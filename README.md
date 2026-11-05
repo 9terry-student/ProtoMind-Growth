@@ -10,14 +10,16 @@ ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증
 
 1. [장기 연구 마스터플랜](docs/PROTOMIND_LONG_TERM_MASTER_PLAN.md) — 최상위 목표·철학·설계 헌장·Track A/B 관계·단계별 목표·평가·운영 규범
 2. [Track B Origin 연구 프로그램](docs/TRACK_B_ORIGIN_RESEARCH_PROGRAM.md) — 언어와 시각 없이 경험으로 개념을 형성하는 학습 루프·실험·검증
-3. [Track A 실험 증거 기록](docs/TRACK_A_EVIDENCE_LEDGER.md) — v1.1~v1.6, 실패 및 GPU 복구, 수치, 원시 산출물 링크
-4. [연구 결정 및 미해결 질문](docs/RESEARCH_DECISIONS_AND_OPEN_QUESTIONS.md) — 설계 선택의 이유, 대안, 후속 검증 질문
+3. [Track A 실험 증거 기록](docs/TRACK_A_EVIDENCE_LEDGER.md) — v1.1~v1.7, 실패 및 GPU 복구, 자연 검색 한계, 원시 산출물 링크
+4. [v1.7 검증 상세](docs/TRACK_A_V1_7_VERIFIED_REPORT.md) — CPU/GPU 완료, 256 후보, 자연 검색 실패와 witness 보강의 차이
+5. [연구 결정 및 미해결 질문](docs/RESEARCH_DECISIONS_AND_OPEN_QUESTIONS.md) — 설계 선택의 이유, 대안, 후속 검증 질문
 
 ## 기본 위치
 
 - 공식 실험 산출물: [Google Drive / ContraMamba-Archive / ProtoMind-TrackA](https://drive.google.com/drive/folders/1_oNITQkQr-flj0yheywvdHAFY6eDdO0R)
 - GitHub: 이 저장소는 연구 계획과 증거의 **텍스트 기록 원본**이며 대형 모델 체크포인트와 ZIP은 기존 Drive에 유지
-- 2026-11-05 현재: Track A v1.6은 CPU 및 복구된 T4×2 GPU 실험 완료; v1.7은 **개발 지시/연구 계획 단계**. Track B는 **구상·초기 실험 설계 단계**.
+- 2026-11-05 현재: Track A **v1.7 CPU 및 Tesla T4×2 실험 완료**. 단, 자연 검색 Recall@8 0/14, witness 보강 Recall@8 12/14 및 GPU 256 후보 정확 실행 11/22로 자연 개념 선택은 미완성. Track B는 **구상·초기 실험 설계 단계(미구현)**.
+- 사용자 확정 방향: 후속 연구는 Git 장기계획과 **내부 세계 이해·분류·분석 과정을 관찰하는 목적**을 기준으로 진행. Track A의 설명·검증 가능성 및 Track B의 자율 경험 학습을 함께 고려.
 
 ## 업데이트 규칙
 
