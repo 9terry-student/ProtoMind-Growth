@@ -175,13 +175,19 @@ CPU/GPU 간 차이, 첫 실패와 복구 성공, 제한된 seed, 최대 과제 �
 - [First failed GPU ZIP](https://drive.google.com/file/d/1BDgQOh8PE6VeuhSRLGXWM52s2pTWP6O7/view)
 - [Final MEMFIX GPU ZIP](https://drive.google.com/file/d/13fXt1Ypi3kb6bna8vQ2K_p8oPhjuBh2V/view)
 
-### v1.7 — 현재 계획, 실행 결과 없음
+### v1.7 — CPU 및 Tesla T4×2 실험 완료; 자연 검색 능력 여전히 취약
 
-- 개발 지시서가 대화에서 작성됨. **공식 소스·CPU·GPU 결과의 완료 보고는 아직 없음**.
-- 목표: Full Attention과 Shortlist 검색 분리; 정답 후보 누락 vs Router 선택 오류 분리; 32/64/128/256 후보; 승인 실패 원인과 비용 감사; APPROVED/ABSTAIN/UNAVAILABLE; Calibration/coverage; 재학습/재승인; MEMFIX 영구 반영.
-- v1.6의 6/6 보존·3/3 습득을 회귀로 보존.
-- v1.7 완료로 처리하려면 실제 원시 실행 로그·노트북/GPU 상태·Drive 파일의 검증이 필요.
-- 지시서 자체는 Git/Drive에 중복 업로드하지 않고 계획의 핵심 내용만 마스터플랜/결정 기록에 보존.
+- **실제 소스/CPU/GPU 검증 완료**. CPU 116 통과·12 CUDA skip, GPU T4×2 각 17 통과; seed937/941 모두 4→256 활성 세포 단계와 fresh/resume 완료. 원본 v2.3 파일 5/5 해시 일치.
+- Full·natural embedding top-k·Central 단계 검색, 승인된 계약 확인, `APPROVED/ABSTAIN/UNAVAILABLE` 분리, Hold 재시도, Calibration, 체크포인트·MEMFIX 반영.
+- 동일 A/B/C 회귀: 기존 선택 **6/6**, 신규 C **3/3**, 과거 평균 ID NMSE **3.7316e-6**.
+- 동일 v1.6 데이터의 신규 32/64 첫 승인 **0/4**. 호출자가 제공한 새 support 128행/독립 gate 64행 이후 32 **2/2**, 64 **1/2** 재승인; 64의 남은 1건 안전 보류. 원인은 학습한 셀 자체의 gate 실패가 아니라 Shadow Router 충돌 및 일부 과거 margin 하락.
+- 별도 함수군 CPU 256 활성 셀: 신규 2/2 재승인, 기존 평가 10/10 유지, 전체 query **12/22 정확 실행**, 실행 12건 조건부 오류 0, 미지 0/8 수락.
+- GPU 256 활성 셀: seed937 마지막 신규 `HOLD`/공개 후보 128, seed941 `APPROVED`/공개 256. 두 seed 전체 **11/22 정확 실행**, 신규 1/2 승인. 활성 셀 수와 공개 후보·승인 query 수는 같지 않음.
+- **자연 검색 Recall@4/8/16/32 = 0/14, 0/14, 1/14, 1/14.** Witness 포함 Recall@8은 **12/14**, 하지만 이미 승인된 계약/데이터를 이용한 것이지 보이지 않은 query에 대한 자연 검색 능력의 증거가 아님.
+- Kaggle 노트북의 직접 업로드는 `KAGGLE_SECRET_UNAVAILABLE`로 실패; 실제 GPU 실험은 PASS. GPU ZIP은 인증된 Drive API로 **별도 업로드 및 검증**. 자동 업로드 경로의 현지 Secret 연결 재검증 필요.
+- **해석 가능성(P17)**: 세포·Router·후보·승인 trace가 연구자에게 내부를 설명할 수 있는 기반이지만, 인간이 이해 가능한 실제 개념 형성과 인과 충실도는 아직 검증되지 않음.
+- [v1.7 실험 상세 기록](TRACK_A_V1_7_VERIFIED_REPORT.md)에서 소스/CPU/검증/확장/GPU 원시 링크와 비용·실패 사항 확인.
+
 
 ## 4. 대조군과 주장 제한
 
@@ -190,7 +196,7 @@ CPU/GPU 간 차이, 첫 실패와 복구 성공, 제한된 seed, 최대 과제 �
 | 함수 입력-출력 적합 신경 세포가 작동 | v1.3 이후 제한된 수학 task에서 가능 |
 | 기존 snapshot 계약은 revision 후 보존 가능 | v1.5 CPU/GPU 통제 실험에서 가능 |
 | 새 query 학습하면서 기존 선택을 보호 | v1.6의 작은 3시드 A/B/C 조건에서 가능 |
-| 더 많은 후보에서도 안정적 새 지식 승인 | **32/64 실패 관찰; 해결 안 됨** |
+| 더 많은 후보에서도 안정적 새 지식 승인 | v1.7에서 **추가 관찰로 32 후보 2/2, 64 후보 1/2 재승인**, 실패 1건 보류. 자연 검색 여전히 약함 |
 | 동적 세포가 동등 예산 비세포 모델보다 일반적으로 우수 | **입증되지 않음**, 초기 버전은 반대 결과 |
 | 인간 언어/문법 없이 자체 물리·인과 개념 발견 | **Track B 미구현**, 증거 없음 |
 | 언어 없이 학습하면 편향이 완전히 사라짐 | **근거 없음** |
