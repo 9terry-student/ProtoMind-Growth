@@ -14,6 +14,7 @@ ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증
 4. [v1.7 검증 상세](docs/TRACK_A_V1_7_VERIFIED_REPORT.md) — CPU/GPU 완료, 256 후보, 자연 검색 실패와 witness 보강의 차이
 5. [연구 결정 및 미해결 질문](docs/RESEARCH_DECISIONS_AND_OPEN_QUESTIONS.md) — 설계 선택의 이유, 대안, 후속 검증 질문
 6. [Track B 실험 증거 원장](docs/TRACK_B_EVIDENCE_LEDGER.md) — Origin v0.1 구현, CPU·GPU 실행, 개념 형성과 개입 증거
+7. [Track B v0.1 독립 검토](docs/TRACK_B_V0_1_INDEPENDENT_REVIEW.md) — 직접 경험과 외부 Hold 검증의 구분, 탐색 신호의 분포 이동, 해석 충실도, 다음 가설
 
 ## 기본 위치
 
