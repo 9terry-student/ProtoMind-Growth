@@ -1,5 +1,24 @@
 # ProtoMind Track B 실험 증거 원장
 
+## Origin v0.3 · 2026-11-06 KST
+
+**EVIDENCE — CPU/GPU 실제 확인 완료, 단 구조·전이 가설은 혼합 결과.** 기존 v0.2 48회 독립 정책 실험과 달리, v0.3은 E0/E1/E2/E3 네 환경 × 시드 3쌍 = **CPU 12회, GPU T4×2 12회 확인 실험**이며 각 실행의 **12개 구조 비교군은 공통 Random 온라인 행동 스트림·본체 배치를 공유**한다. v0.2와 직접 승률 비교나 독립 관측 144회라고 해석하지 않는다.
+
+- 검증서 [Origin v0.3 Validation](https://drive.google.com/file/d/1cU8w6wBT9JxFCE696FrDoNV2fZKmo3y7/view): CPU 24 passed, CUDA 5 skipped, 프로세스 중단/재개. GPU Kaggle v2 두 Tesla T4 워커는 **29 tests passed each**, 확인 실험 12/12, GPU ZIP 내부 `gpu_execution_status.json` `experiment=PASS`, 2워커 exit 0, initial cells 0·pretrained weights 0. GPU v1 첫 실행에는 Adam 상태 소유권 공유로 장치 이동 테스트 실패, **수정된 v2에서 재검증 PASS**. 원본 실패 로그는 CPU 결과 보존으로 보고됨. Kaggle Secret `KAGGLE_SECRET_UNAVAILABLE`은 업로드 문제로 실험 실패 아님. 별도 인증 Drive API로 업로드·검증.
+- 공식 원본 ZIP 독립 확인: [Source ZIP](https://drive.google.com/file/d/1d_u_-8987nYm6nQY99T5BLtmtCvcxEdD/view) 91,894 B, SHA-256 `5560cf0f7cbebabee1dc8ac45bc1ac082862a878bbfef58fe5a8a30306ac5d8b`, 51개 멤버 CRC PASS; [GPU ZIP](https://drive.google.com/file/d/1Ijdsw7EEv_wWoyv4bO-Jz2f048520Riv/view) 70,667,802 B, SHA-256 `3a29cef17ba2a281abab55f65e699a0335a93c0cef5c886262e04a120b85ede8`, 2,765개 멤버 CRC PASS. GPU ZIP 12개의 `/confirm/.../result.json`과 worker logs를 읽어 확인했다. 9개 v0.3 산출물의 Drive 존재를 직접 확인; Drive MD5 재조회·CPU ZIP 전체 원시 파일 재계산까지 했다는 뜻은 아님.
+- [Concept Lifecycle](https://drive.google.com/file/d/1QjT3ZfzapB77fcNqzX9VF9n8AowHm5kd/view): v0.2 Live 64개를 과거/현재 본체, 최초/현재 계수, 옛/새 라우팅에 교차 적용. 동일 옛 적합 데이터로 현재 본체에 다시 적합 시 Final 39/64, gain 변경 40/64 개선. 최초 계수의 한계 기여가 초기 본체에서 더 큰 경우 Final 38/64; 지원 반경 축소로 Final 26/64 개선. 따라서 **본체 갱신에 따른 잔차 노화는 부분 지지되나 모든 원인이 단독 식별된 것은 아님**.
+- CPU 모든 수정군: 신규 셀 15, Refit 54, Revision 6, Hold 248. 별도 구조 변경군: **Split 11, Merge 10, Retire 3**. 독립 *사후 재감사*에서 Refit 53/54, Revision 6/6, Split **8/11** (실패 3건), Merge 10/10, Retire 3/3 승인 기준 통과. 부모·자식·과거 Snapshot 계보 및 보호된 회수 차단 구현. Split의 최초 gate 통과와 후속 독립 감사 성공은 다른 상태.
+- [교차 검증](https://drive.google.com/file/d/1cU8w6wBT9JxFCE696FrDoNV2fZKmo3y7/view): 동일 후보 69개, 조합 36개에서 수집 정책×강건성 분포×16/32/64행×gate 변형. 32행에서 Active·동일 Robust 승인 42/69, 거짓 승인 8/42; Active·변형 Robust 35/69, 거짓 승인 4/35. Self·변형 Robust 25/69, 거짓 승인 2/25. 무조건 탐색 표본 확대가 승인 안정성을 보장하지 않았고, 유용 후보의 거절도 증가하는 tradeoff 확인.
+- [Cross-Environment Transfer](https://drive.google.com/file/d/1h2W92I8ZoX3hyByzNTk3ygiItl_O0Mb8/view): E2는 E0와 일부 행동-좌표 전이 성분을 공유, E3는 E1의 일부 잠재 동역학을 공유하도록 환경 설계. **평가자만 공통 성분을 알고 Core에는 숨김**. E0→E2 공유에서는 세포 제거 대비 원형 재사용 전체 MSE 0.05893→0.05821로 제한적 이득, 반전에서는 악화. E1→E3 공유 원형 사용은 0.03639→0.04029로 악화. 적응 후 원형 재사용 검증 **0/48 승인**. 이는 일반적인 새 환경 가족 간 개념 전이 성공의 증거가 아님.
+- E2 순서가 필요한 2-step 숫자 목표: CPU 공유에서 Random 3/113, 1-step greedy 3/113, 비세포 2-step 91/113, Live 세포 2-step 100/113. 그러나 첫 Live 셀 제거는 **102/113**으로 더 나았고, GPU 공유에서는 세포 91/113 vs 비세포 93/113. **다단계 계획의 유용성은 지지되나 세포/관계의 고유 이득은 확립되지 않음**.
+- [Interpretability](https://drive.google.com/file/d/1AwY5c5hkyq3RKwHW2eNhXfjwsUJY3Dad/view): 기계적 출력 재구성 최대 절대 오차 E0~E3 약 2.98e-8~1.79e-7(CPU); 기능적 환경 결과 예측은 훨씬 부정확하고 **CPU E1 행동 변경 시 역할 설명 MSE가 변화 0 기준보다 악화**. 관계 후보는 두 셀의 동시 제거와 엉켜 있고 독립 edge 효과는 검증하지 않음. 개념 ID와 생애·근거·실패 사례를 read-only 조회 가능.
+- trace 원본 50,420,602 B → gzip 5,806,961 B (**동일 v0.3 기록에서 손실 없는 압축 8.68배**), 별도 ID 인덱스 15,648,610 B. v0.2 48개의 trace 총량과 v0.3 12개의 로그 총량을 직비교해 구조적 압축 효과로 주장하지 않음.
+- **핵심 재현 경고:** GPU/CPU 온라인 행동·관찰의 공통 바이트는 12/12 일치, 하지만 Full 변경 유형별 집계가 같은 시드는 **5/12**뿐; Final MSE 최대 절대 차이 약 **0.00948**. 수치 차이에 의한 구조 분기가 해석 재현성의 새 연구 문제다.
+
+**상태 판단:** v0.3의 구현·CPU·GPU 수행 및 Drive 보존은 완료. 다만 일반적 자율 개념/언어 없는 보편 지능/환경 간 불변성의 발견은 증명되지 않았다. 다음 가설은 backbone drift에 견디는 개념 표현, 필요한 경우만 검증 예산 확대하는 순차 gate, 환경 간 개념 정렬·독립 relation edge 효과, 장치별 구조 결정 안정성.
+
+[공식 Track B 폴더](https://drive.google.com/drive/folders/1h26OEu_xXRcRhk0FsQLwY2xrhwGu8PQ6) · [CPU Results](https://drive.google.com/file/d/1kTBD25bR8Yn5BuOq2L0IeFM8bAV93myB/view) · [v0.2→v0.3](https://drive.google.com/file/d/1MLFhRxLYDRIKffcD_mI96zQRHdhcld0u/view)
+
 ## Origin v0.2 · 2026-11-06 KST
 
 **EVIDENCE** · E0/E1, 8개 arm, 독립 모델·환경 시드 3쌍. CPU 48/48 및 Kaggle Tesla T4×2 48/48, 장치별 온라인 행동 49,152회. CPU 회귀 17 통과·CUDA 전용 4 건너뜀, T4 워커당 21 통과. v0.1 원본은 별도 CPU/GPU 48/48 재현했고 v0.1 CPU 원본의 경험 해시·곡선·평가·Live·활성화가 48/48 일치했다. v0.2는 CPU와 GPU의 경험 해시가 32/48 일치했고 Final MSE 최대 절대 차이가 .00424였다. step 181에서 별도 프로세스로 학습을 재개했다. [검증서](https://drive.google.com/file/d/1Xhj1bOJNUboVTyzRUGmwTME1IC4OmptZ/view?usp=drivesdk) · [CPU 원시 결과](https://drive.google.com/file/d/12vYA-WRdKO_sW604_iEPR7u-VvrbjL0g/view?usp=drivesdk) · [GPU 원시 결과](https://drive.google.com/file/d/1wMmZ6C7d2KARYNJW12sGfZVmYcGizkg2/view?usp=drivesdk) · [Kaggle 실행](https://www.kaggle.com/code/terryterry9/protomind-track-b-origin-v02-t4x2/versions/1)
