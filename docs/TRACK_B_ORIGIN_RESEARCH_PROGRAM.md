@@ -5,6 +5,8 @@
 - 상위 헌장: [ProtoMind 마스터플랜](PROTOMIND_LONG_TERM_MASTER_PLAN.md)
 - 변경·의문: [결정 기록](RESEARCH_DECISIONS_AND_OPEN_QUESTIONS.md)
 
+2026-11-06 후속 기록. Origin v0.1의 구현 범위, 검증 결과 및 원시 자료는 [Track B 실험 증거 원장](TRACK_B_EVIDENCE_LEDGER.md)에 기록한다. 아래 본문은 최초 연구 프로그램이다.
+
 ## 1. 목표와 출발 조건
 
 Track B가 답할 첫 질문:
