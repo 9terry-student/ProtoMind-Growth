@@ -1,0 +1,24 @@
+# ProtoMind-Growth — 장기 연구 기록
+
+ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증)**와 **Track B(비언어적 자율 경험·개념 형성)**, 실험 증거, 장기 로드맵, 변경 의사결정을 Git 이력으로 보존하는 비공개 연구 저장소.
+
+> 기록 기준일: 2026-11-05 (KST). **이 저장소의 문서는 계획과 기록이며, 제안된 기능을 구현 완료로 간주하지 않는다.**
+
+## 읽는 순서
+
+1. [장기 연구 마스터플랜](docs/PROTOMIND_LONG_TERM_MASTER_PLAN.md) — 최상위 목표·철학·설계 헌장·Track A/B 관계·단계별 목표·평가·운영 규범
+2. [Track B Origin 연구 프로그램](docs/TRACK_B_ORIGIN_RESEARCH_PROGRAM.md) — 언어와 시각 없이 경험으로 개념을 형성하는 학습 루프·실험·검증
+3. [Track A 실험 증거 기록](docs/TRACK_A_EVIDENCE_LEDGER.md) — v1.1~v1.6, 실패 및 GPU 복구, 수치, 원시 산출물 링크
+4. [연구 결정 및 미해결 질문](docs/RESEARCH_DECISIONS_AND_OPEN_QUESTIONS.md) — 설계 선택의 이유, 대안, 후속 검증 질문
+
+## 기본 위치
+
+- 공식 실험 산출물: [Google Drive / ContraMamba-Archive / ProtoMind-TrackA](https://drive.google.com/drive/folders/1_oNITQkQr-flj0yheywvdHAFY6eDdO0R)
+- GitHub: 이 저장소는 연구 계획과 증거의 **텍스트 기록 원본**이며 대형 모델 체크포인트와 ZIP은 기존 Drive에 유지
+- 2026-11-05 현재: Track A v1.6은 CPU 및 복구된 T4×2 GPU 실험 완료; v1.7은 **개발 지시/연구 계획 단계**. Track B는 **구상·초기 실험 설계 단계**.
+
+## 업데이트 규칙
+
+새 실험마다 성공·실패·부분 완료를 구별하고, 데이터/모델 시드·환경·원시 결과·코드 해시·비교 공정성을 기록한다. 반증된 가설은 삭제하거나 성공으로 고치지 않고, 변경 이유와 과거 상태를 Git 역사에 남긴다. 연구 방향을 정하는 사용자의 명시적 철학과 모델이 제안한 가설을 구분한다.
+
+**언어 없는 내부 지능을 목표로 하되, 언어 부재가 곧 편향 부재임을 뜻하지 않는다.**
