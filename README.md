@@ -15,13 +15,16 @@ ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증
 5. [연구 결정 및 미해결 질문](docs/RESEARCH_DECISIONS_AND_OPEN_QUESTIONS.md) — 설계 선택의 이유, 대안, 후속 검증 질문
 6. [Track B 실험 증거 원장](docs/TRACK_B_EVIDENCE_LEDGER.md) — Origin v0.1 구현, CPU·GPU 실행, 개념 형성과 개입 증거
 7. [Track B v0.1 독립 검토](docs/TRACK_B_V0_1_INDEPENDENT_REVIEW.md) — 직접 경험과 외부 Hold 검증의 구분, 탐색 신호의 분포 이동, 해석 충실도, 다음 가설
+8. [Track B v0.2 독립 검토](docs/TRACK_B_V0_2_INDEPENDENT_REVIEW.md) — 자기 승인, 세포 기여와 후속 연구 가설
+9. [Track B v0.3 실험 원장](docs/TRACK_B_EVIDENCE_LEDGER.md) — E0~E3, Refit·Split·Merge·Retire, 환경 간 전이, CPU/GPU 결정 불일치
 
 ## 기본 위치
 
 - 공식 실험 산출물: [Google Drive / ContraMamba-Archive / ProtoMind-TrackA](https://drive.google.com/drive/folders/1_oNITQkQr-flj0yheywvdHAFY6eDdO0R)
 - GitHub: 이 저장소는 연구 계획과 증거의 **텍스트 기록 원본**이며 대형 모델 체크포인트와 ZIP은 기존 Drive에 유지
 - 2026-11-05 Track A **v1.7 CPU 및 Tesla T4×2 실험 완료**. 자연 검색 Recall@8 0/14, witness 보강 Recall@8 12/14 및 GPU 256 후보 정확 실행 11/22.
-- 2026-11-06 Track B **Origin v0.1** 수치 환경, 온라인 학습, 동적 잔차 세포, 형성 trace 및 개입 실험 구현. 검증 결과는 [Track B 원장](docs/TRACK_B_EVIDENCE_LEDGER.md), 원시 자료는 [ProtoMind-TrackB](https://drive.google.com/drive/folders/1h26OEu_xXRcRhk0FsQLwY2xrhwGu8PQ6)에 보존.
+- 2026-11-06 Track B **Origin v0.1~v0.3** CPU·Tesla T4×2 검증 결과 보존. v0.3 E0~E3 12/12 확인 실험, 구조 변경·복원 검증 완료. 단, Split 11건 중 3건 독립 감사 실패, E3 기존 세포 직접 전이 악화, CPU/GPU Full 구조 변경 유형 집계 일치 5/12. [Track B 실험 원장](docs/TRACK_B_EVIDENCE_LEDGER.md) 및 [원시 Drive](https://drive.google.com/drive/folders/1h26OEu_xXRcRhk0FsQLwY2xrhwGu8PQ6)를 최종 근거로 사용.
+- **다음 제안(미구현): Origin v0.4**는 기능적 개념 표현의 안정성, 의미가 다른 센서 표현 간 정렬, 검증 예산을 아끼는 순차 승인 및 CPU/GPU 구조 결정의 일치도를 반증 가능한 방법으로 연구. 단순 성능 향상·세포 수 증가를 우선하지 않는다.
 - 사용자 확정 방향: 후속 연구는 Git 장기계획과 **내부 세계 이해·분류·분석 과정을 관찰하는 목적**을 기준으로 진행. Track A의 설명·검증 가능성 및 Track B의 자율 경험 학습을 함께 고려.
 
 ## 업데이트 규칙
