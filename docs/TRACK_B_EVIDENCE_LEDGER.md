@@ -1,5 +1,17 @@
 # ProtoMind Track B 실험 증거 원장
 
+## Origin v0.5 · 2026-11-06 KST
+
+**TESTED** · E2/E5/E5-Null × 3개 시드 CPU 및 실제 Tesla T4×2 각각 9/9 완료. CPU 34 passed·CUDA 7 skipped, T4 워커당 41 passed. v0.4 소스 64개 파일을 그대로 포함했고, v0.4 E4-Negative의 원형 오인 승인 2/10과 독립 감사 잔존 1건을 CPU에서 재현했다.
+
+- **관계 발견.** CPU A2 82개 승인, CUDA 82개 승인. CPU E5의 설계된 0→2 쌍 3/3 승인. E5-Null CPU 27개·GPU 27개 승인으로 잔차 기반 Hold의 특이성 한계를 확인했다. 개념 계보, 경험 출처, 실행 간선은 서로 독립된 구조로 보존했다.
+- **예측과 행동.** CPU E5 Node-only→Graph 최종 1-step MSE 0.011715→0.009280. 실제 계획 CPU 46→50/90, CUDA 46→50/90. CPU 고정 전문가는 50/90. CPU 단일 간선 제거로 64/870의 첫 행동이 바뀌었고, 사전 기록 검산 870/870이 일치했다.
+- **전이.** CPU E4 원본 간선 26개 중 2개, E4-Negative 원본 간선은 0개 재검증을 통과했다. 노드 승인만으로 관계 유효성을 보장하기 어려웠다.
+- **재현성.** Kaggle CPU shadow↔CUDA 경험 해시 9/9, ID 독립 후보 96/96, 공통 후보 판정 96/96, 승인 간선 82/82. 본체 학습·라우팅은 CUDA에서 실행했고 간선의 Ridge 적합은 CPU에서 실행했다.
+- **실패 보존.** 평가 초기 상태가 공유된 첫 CPU 계획 결과를 폐기했다. Kaggle v1·v2 CUDA 초기화 실패 로그를 보존했다. v3에서 CUDA 실행과 계획 검산을 다시 확인했다. Notebook Drive 자동 업로드 상태는 `KAGGLE_SECRET_UNAVAILABLE`. 공식 파일은 Drive 이름·부모·크기·MD5를 재확인했다.
+
+[Source](https://drive.google.com/file/d/1aupn0Q-1Hn-61vsbPb5Xynbbf0W7yH83/view?usp=drivesdk) · [CPU](https://drive.google.com/file/d/1qh_DsT_OKZ2sGFLGSo7BtjEVTp3OTjLb/view?usp=drivesdk) · [GPU](https://drive.google.com/file/d/12svl7HcGwdDsX5EghDOsnRzfjNxTo6Mu/view?usp=drivesdk) · [노트북](https://drive.google.com/file/d/1ntuh5LScy4VRKDX9qAOP0GuIp2UM8otF/view?usp=drivesdk) · [검증](https://drive.google.com/file/d/1hRb56jAzpRF-0Nauy2BgPLEuYQnH8fIP/view?usp=drivesdk) · [검증 상세](TRACK_B_V0_5_VERIFIED_REPORT.md) · [Kaggle v3](https://www.kaggle.com/code/terryterry9/protomind-track-b-origin-v05-t4x2/versions/3)
+
 ## Origin v0.4 · 2026-11-06 KST
 
 **EVIDENCE.** CPU 및 Kaggle Tesla T4×2에서 각각 12/12 확인 실험 완료. CPU 30 passed·CUDA 6 skipped, T4 워커 각각 36/36. 두 장치별 워커에서 독립 프로세스 중단·복원과 CPU↔CUDA Adam 상태 소유권 검증을 통과했다. v0.3의 공식 9개 산출물 해시 및 ZIP 무결성을 재확인했고, 보존 체크포인트로 Full 결정 323건과 손실을 일치 재생했다.
