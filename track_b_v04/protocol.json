@@ -1,0 +1,23 @@
+{
+  "status": "locked after E2 engineering pilot seed 111/9101; before confirmation",
+  "confirmation_seed_pairs": [[137,2101],[271,3301],[389,4901]],
+  "primary_matrix": ["E0","E1","E2","E3"],
+  "cycles": 8,
+  "online": "Per cycle two independently seeded episodes per role. Same exogenous random action policy across arms and devices, plus self-directed held-out actions for active validation.",
+  "updates": "32 Adam updates of 32 sampled observations per cycle. Shared backbone across representation and expert controls.",
+  "expected": {
+    "A": "Floating-point differences may appear before changes in decisions. Weight and device transplants isolate different mechanisms. Stability gains require coverage and audit outcomes.",
+    "B": "An original cell with a compact frozen reference or latent effect may lose less of its birth-time contribution. Measured on final supported rows with unchanged and revised versions. Same-function operational cutoff is normalized effect drift <=0.25 with gain over current backbone.",
+    "C": "E4 learned alignment should improve over direct reuse and lose value under perturbation. E4-Negative should disqualify identity. Persistence-relative accuracy, support, local gain and global protection must all hold.",
+    "D": "Sequential active Hold may save actions while maintaining independent audit quality. Report false approvals, missed useful candidates, unresolved audit outcomes and holds even when unfavorable.",
+    "P17": "Reconstructed numerical correction should match the executed prediction. Exogenous branch outcomes provide a separate test of functional effect and action selection."
+  },
+  "adaptive": {"blocks_per_role":[1,2,4],"rows_per_independent_block":16,"minimum_approval_blocks":2,
+    "stage_two_loss_margin":0.00005,"maximum_looks":3,"theoretical_error_guarantee":false},
+  "decision_probes": {"safety_margin":0.00001,"abstain_band":0.00001,"additive_local_gain_perturbations":[-0.00001,-0.0000001,0,0.0000001,0.00001]},
+  "transfer": {"source":"E2","targets":["E4","E4-Negative"],"target_episodes":{"align":24,"revalidate":8,"final":16},
+    "min_local_support":8,"min_gain":0.035,"max_relative_persistence_mse":0.85,"max_global_regression":0.015,
+    "branch_states":64,"oracle_is_evaluator_only":true,"one_fixed_sensor_family":true},
+  "backbone_comparison": "Evaluation swaps in cycle 4 weights with identical final cells and the birth weights for original cells. This is a frozen evaluation intervention.",
+  "analysis_limits": "Small simulated environments and three independent seed pairs. Descriptive counts and effects. No fixed population error guarantee or general world alignment."
+}

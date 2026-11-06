@@ -1,5 +1,19 @@
 # ProtoMind Track B 실험 증거 원장
 
+## Origin v0.4 · 2026-11-06 KST
+
+**EVIDENCE.** CPU 및 Kaggle Tesla T4×2에서 각각 12/12 확인 실험 완료. CPU 30 passed·CUDA 6 skipped, T4 워커 각각 36/36. 두 장치별 워커에서 독립 프로세스 중단·복원과 CPU↔CUDA Adam 상태 소유권 검증을 통과했다. v0.3의 공식 9개 산출물 해시 및 ZIP 무결성을 재확인했고, 보존 체크포인트로 Full 결정 323건과 손실을 일치 재생했다.
+
+- **구조 재현성.** Kaggle CPU shadow ↔ CUDA에서 온라인 경험 12/12, 유형별 변경 건수 9/12, 모든 승인 사건과 ID 독립 계보 3/12 일치. 로컬 CPU ↔ CUDA에서는 유형별 9/12, 모든 승인 사건 및 계보 6/12. v0.3 유형별 5/12와 비교해 숫자는 개선됐지만 잔차 Final MSE 최대 절대차는 약 .009478로 같은 규모다. 동결 후보 321개 모두 인코더에서 처음 수치 차이가 났고 승인 차이는 0건. 가중치 교차 21/648 승인 변화, 평가 장치만 교체 시 0/648. 독립 학습의 첫 구조 분기는 후보 집합 8건, 검증 손실 1건.
+- **정체성.** CPU 현재 본체에서 최초 잔차 세포 손상 19/30, Anchored 4/52, Action-Effect 9/50. CUDA에서도 잔차 17/24, Anchored 7/50, Action-Effect 7/48. 관측은 세포×분포이며, 생존과 지지 영역이 다르다. 동결 본체는 동일 세포의 평가 개입이다.
+- **정렬.** E4 원형 재승인·독립 감사 CPU와 CUDA 각각 10/10, CPU Final MSE 직접 .119991 → 자율 정렬 .006328. E4-Negative 양 장치에서 2/10 오인 승인, 독립 감사에서 CPU 1건·CUDA 0건 잔존. 이 오인식은 후속 대조에 유지한다.
+- **검증 예산.** 같은 활성 수집 정책의 CPU 순차 검증은 추가 행동 35.7% 절감, 거짓 승인 12→10, 유용 미승인 54→56. CUDA는 36.4% 절감, 거짓 승인 11→9, 유용 미승인 58→57, 감사 미결 승인 1→2. 순차 검증의 장치 간 판정 일치는 공통 후보 232/249로 고정 235/249보다 낮았다.
+- **P17.** CPU에서 최종 예측 검산 192개 경로의 오차 0. 세포를 차단하면 768개 평가자 개입 상태 중 31개에서 행동이 바뀌었다. E4에서 정렬 교란은 151/192 행동을 바꾸고, 세포 차단은 6/192 행동을 바꿨다. 경로 설명과 기능적 동일성 검증을 분리했다.
+
+공식 근거 · [Source ZIP](https://drive.google.com/file/d/1ShPrEruTRHZOur1h8KX2Kj8p8x4X1WbK/view?usp=drivesdk) · [CPU Results](https://drive.google.com/file/d/1LVRcbLQIqNOvJgX-rCQoRhy1TBS55fhD/view?usp=drivesdk) · [GPU Results](https://drive.google.com/file/d/19xEHC2L6qbnQArT99o06krvCWmosAHLO/view?usp=drivesdk) · [Validation](https://drive.google.com/file/d/1kSozUWwh79d3bQUmg8qQ8Ray6zSs9Ds5/view?usp=drivesdk) · [Structural Stability](https://drive.google.com/file/d/1ukZJqi05WtTbVjiKADDaQiY8mAd0PBHm/view?usp=drivesdk) · [Concept Identity](https://drive.google.com/file/d/111W2SsxbBtw4v6RmQFcz-0Gp7y_aQTJ8/view?usp=drivesdk) · [Autonomous Alignment](https://drive.google.com/file/d/1fPAiEceyHCn8CUdLKuYOHrs70ylwWqAp/view?usp=drivesdk) · [Adaptive Validation](https://drive.google.com/file/d/13xcvc_-_2GFH4VaY4LK80mDSIbsePToE/view?usp=drivesdk)
+
+GPU ZIP SHA-256 `70e18b18e60acd763bee6c7ed9ab0f1375c10a413136857d76e10bc04a9655e2`. Kaggle 자동 업로드는 `KAGGLE_SECRET_UNAVAILABLE`. 인증된 Drive API로 GPU ZIP을 별도 보존했고 릴리스 10개 파일의 이름·크기·부모·MD5를 확인했다. [Kaggle 실제 실행](https://www.kaggle.com/code/terryterry9/protomind-track-b-origin-v04-t4x2/versions/1)
+
 ## Origin v0.3 · 2026-11-06 KST
 
 **EVIDENCE — CPU/GPU 실제 확인 완료, 단 구조·전이 가설은 혼합 결과.** 기존 v0.2 48회 독립 정책 실험과 달리, v0.3은 E0/E1/E2/E3 네 환경 × 시드 3쌍 = **CPU 12회, GPU T4×2 12회 확인 실험**이며 각 실행의 **12개 구조 비교군은 공통 Random 온라인 행동 스트림·본체 배치를 공유**한다. v0.2와 직접 승률 비교나 독립 관측 144회라고 해석하지 않는다.
