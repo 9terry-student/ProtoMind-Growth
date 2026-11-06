@@ -17,6 +17,8 @@ ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증
 7. [Track B v0.1 독립 검토](docs/TRACK_B_V0_1_INDEPENDENT_REVIEW.md) — 직접 경험과 외부 Hold 검증의 구분, 탐색 신호의 분포 이동, 해석 충실도, 다음 가설
 8. [Track B v0.2 독립 검토](docs/TRACK_B_V0_2_INDEPENDENT_REVIEW.md) — 자기 승인, 세포 기여와 후속 연구 가설
 9. [Track B v0.3 실험 원장](docs/TRACK_B_EVIDENCE_LEDGER.md) — E0~E3, Refit·Split·Merge·Retire, 환경 간 전이, CPU/GPU 결정 불일치
+10. [Track B v0.4 검증 기록](docs/TRACK_B_V0_4_VERIFIED_REPORT.md) — 구조 재현성, Anchored/Action-Effect, E4 정렬과 Negative 반례
+11. [GraphRAG와 ProtoMind 구조 비교](docs/GRAPH_RAG_COMPARISON_AND_RESEARCH_DIRECTION.md) — 사용자의 유사성 관찰, 차이, 경험 기반 개념 관계 그래프의 검증 가설
 
 ## 기본 위치
 
@@ -26,6 +28,9 @@ ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증
 - 2026-11-06 Track B **Origin v0.1~v0.3** CPU·Tesla T4×2 검증 결과 보존. v0.3 E0~E3 12/12 확인 실험, 구조 변경·복원 검증 완료. 단, Split 11건 중 3건 독립 감사 실패, E3 기존 세포 직접 전이 악화, CPU/GPU Full 구조 변경 유형 집계 일치 5/12. [Track B 실험 원장](docs/TRACK_B_EVIDENCE_LEDGER.md) 및 [원시 Drive](https://drive.google.com/drive/folders/1h26OEu_xXRcRhk0FsQLwY2xrhwGu8PQ6)를 최종 근거로 사용.
 - 2026-11-06 **Origin v0.4 CPU 및 Tesla T4×2 각 12/12 확인 완료**. 유형별 구조 변경 건수 일치 9/12, 같은 Kaggle 환경의 승인 사건·계보 일치 3/12. E4의 정렬 개선과 E4-Negative의 잘못된 원형 재승인을 모두 보존했다. [검증 보고서](docs/TRACK_B_V0_4_VERIFIED_REPORT.md) · [독립 구현](track_b_v04/README.md)
 - 사용자 확정 방향: 후속 연구는 Git 장기계획과 **내부 세계 이해·분류·분석 과정을 관찰하는 목적**을 기준으로 진행. Track A의 설명·검증 가능성 및 Track B의 자율 경험 학습을 함께 고려.
+
+- 2026-11-06 Track B **Origin v0.4 CPU·Tesla T4×2 검증 완료**. E4 자율 정렬에서 예측 MSE 0.119991→0.006328, E4-Negative 2/10 오인 승인. CPU/GPU 변경 유형 집계 9/12이나 전체 승인·ID 독립 계보는 Kaggle CPU shadow↔GPU 3/12 일치. [검증 보고](docs/TRACK_B_V0_4_VERIFIED_REPORT.md).
+- **비교 연구(제안, 미구현):** GraphRAG와 비슷한 그래프형 지식 검색을 참고하되 비언어적 Core의 직접 경험·행동 효과·검증된 인과 관계를 중심으로 별도 기능 그래프가 실제 계획에 기여하는지 시험.
 
 ## 업데이트 규칙
 
