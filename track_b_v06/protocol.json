@@ -1,0 +1,47 @@
+{
+  "version": "v0.6",
+  "title": "ProtoMind Track B v0.6 Online Relation Validation and Adaptive Planning",
+  "base_version": "v0.5",
+  "seeds": [
+    [157, 8101],
+    [283, 9301],
+    [409, 10901]
+  ],
+  "conditions": {
+    "A": "Node-only planning",
+    "B": "Existing v0.5 fixed graph",
+    "C": "v0.6 static relation validation and masking",
+    "D": "v0.6 online relation revalidation and adaptive graph"
+  },
+  "stationary_environments": [
+    "E5",
+    "E5-Null",
+    "E5-Shift",
+    "E5-Changed"
+  ],
+  "dynamic_regime_schedules": {
+    "E5->E5-Changed->E5": [
+      ["E5", 12],
+      ["E5-Changed", 24],
+      ["E5", 24]
+    ],
+    "E5->E5-Null->E5": [
+      ["E5", 12],
+      ["E5-Null", 24],
+      ["E5", 24]
+    ]
+  },
+  "relation_states": [
+    "CANDIDATE",
+    "ACTIVE",
+    "SUSPENDED",
+    "PENDING_REVALIDATION"
+  ],
+  "constraints": {
+    "no_environment_name_in_agent": true,
+    "no_physics_equation_in_agent": true,
+    "no_hardcoded_0_to_2_relation": true,
+    "episode_disjoint_selection_and_confirmation": true,
+    "preserve_original_v05_model_and_edge_weights": true
+  }
+}

@@ -1,5 +1,16 @@
 # ProtoMind Track B 실험 증거 원장
 
+## Origin v0.6 · 2026-11-10 UTC
+
+**TESTED / EXPERIMENTALLY SUPPORTED (예측·오용 제어·재검증 복원) / PARTIALLY SUPPORTED (다단계 계획 이득)** · 공식 v0.5 3시드(`157/8101`, `283/9301`, `409/10901`) 동결 체크포인트를 기반으로 6개 시나리오(`E5`, `E5-Null`, `E5-Shift`, `E5-Changed`, `E5->E5-Changed->E5`, `E5->E5-Null->E5`) × 3시드 × A/B/C/D 4개 조건 = **72회 연속 의사결정 루프 본 확인 실험** 완료. 전체 회귀 테스트 `55 passed, 7 skipped`(CUDA 전용 7개 제외 전수 통과), 시드 0의 24개 실행에 대한 프로세스 중간 종료(`--stop`) 및 복구(`--resume`) 비트 단위 일치 검증 `24/24 PASS`.
+
+- **온라인 관계 모니터 및 상태 전이.** 환경 이름·물리식·하드코딩 간선 없이 에피소드 분리(`0::2` 선택 vs `1::2` 독립 확인, `independent()` 강제)만으로 `CANDIDATE`, `ACTIVE`, `SUSPENDED`, `PENDING_REVALIDATION` 4단계 상태 전이를 수행했다. 원본 v0.5 간선 가중치(`original_edge`)와 본체 모델(`model`)의 SHA-256 해시는 72/72 실행 모두 불변(`True`)으로 보존되었다.
+- **정적 환경(`E5`, `E5-Null`, `E5-Shift`, `E5-Changed`).** `E5`에서는 오탐 중지 0건으로 B·C·D가 동일 성능(`succ 0.5648`, `err 0.2611`, `1-step MSE 0.007544`, Node-only A `0.015135`)을 유지했다. `E5-Changed`에서는 조건 D가 해로운 간선 `(1, 1)` 중지·도착 세포 일관성 마스킹(`coherent_target_masking`)·개정 간선 `(1, 2)` 재활성화를 통해 1-step MSE를 B `0.040353` → C `0.021608` → **D `0.016580`**($d = -5.137$ vs C)으로 낮추고, 최종 목표 오차도 C `0.4926` → **D `0.4513`**($d = -0.954$ vs C, 3시드 모두 D < C)으로 개선했다. `E5-Null`에서도 D의 1-step MSE(`0.008634`)와 오용 빈도(`0.0193`)가 C(`0.009716`, `0.0378`) 및 B(`0.011925`, `0.1127`)보다 낮았다.
+- **다단계 온라인 레짐 전환(`E5->E5-Changed->E5`, `E5->E5-Null->E5`).** 초기 `E5` 워밍업 직후 1회만 검증하는 정적 조건 C는 이후 레짐 전환을 감지하지 못해 중지 0건(`susp = 0.0`)으로 B와 동일하게 퇴화했다. 반면 온라인 적응형 조건 D는 `ACTIVE -> SUSPENDED -> PENDING_REVALIDATION -> ACTIVE(개정 [1, 2]) -> SUSPENDED -> PENDING_REVALIDATION -> ACTIVE(원본 [1, 1] 복원)`의 전 주기를 수행하여, `E5->E5-Changed->E5`에서 1-step MSE(`0.019698 -> 0.015702`), 잘못된 관계 사용 빈도(`0.0435 -> 0.0227`, **47.8% 감소**, $d = -15.000$), 적응 필요 경험 수(`144.0 -> 72.0` 스텝, **50.0% 단축**, $d = -3.000$)를 모두 개선했다. `E5->E5-Null->E5`에서도 1-step MSE(`0.011486 -> 0.010453`), 최종 목표 오차(`0.2825 -> 0.2812`), 적응 경험 수(`192.0 -> 136.0` 스텝), 오용 빈도(`0.0796 -> 0.0537`)를 모두 개선했다.
+- **계획 성공률과의 분리 및 한계 보존.** `E5->E5-Changed->E5`에서 조건 D는 시드 0과 시드 2에서 B/C보다 낮은 최종 목표 오차를 보였으나, 시드 1의 레짐 전환 과도기(중지 후 독립 확인 완료 전 구간)에서 2개 에피소드 성공 차이(`33/60 vs 31/60`)가 발생하여 3시드 평균 성공률이 `0.5389`(A `0.5333` 대비 우위, B/C `0.5500` 대비 `-0.0111`)를 기록했다. 1-step 예측 개선과 다단계 이산 목표 달성률의 차이를 숨기지 않고 분리 보고한다.
+
+[Source ZIP](https://drive.google.com/file/d/10Dn9RpwApT7uiP7o0uR-lpKt_CU-YeVT/view) · [Results ZIP](https://drive.google.com/file/d/1ZVA_RJPhWwnZKBh2UJ2PhJ7J-xtr3_eK/view) · [검증 상세](TRACK_B_V0_6_VERIFIED_REPORT.md) · [구현 패키지](../track_b_v06/README.md) · [확인 실험 요약](../results/v06_confirm/v06_comparison_summary.json) · [시드별 결과 CSV](../results/v06_confirm/per_seed_comparison.csv)
+
 ## Origin v0.5 · 2026-11-06 KST
 
 **TESTED** · E2/E5/E5-Null × 3개 시드 CPU 및 실제 Tesla T4×2 각각 9/9 완료. CPU 34 passed·CUDA 7 skipped, T4 워커당 41 passed. v0.4 소스 64개 파일을 그대로 포함했고, v0.4 E4-Negative의 원형 오인 승인 2/10과 독립 감사 잔존 1건을 CPU에서 재현했다.

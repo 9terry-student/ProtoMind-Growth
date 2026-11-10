@@ -1,0 +1,43 @@
+Protocol: Track_B_v0.6_Online_Relation_Validation_and_Adaptive_Planning | Pilot: False
+
+=== Scenario: E5 ===
+  [A] node_only              | Succ= 55.6% | Err=0.2709 | 1-step MSE=0.015135 | InvUse= 0.00% | Susp=0.0 | Reac=0.0
+  [B] v05_fixed_graph        | Succ= 56.5% | Err=0.2611 | 1-step MSE=0.007544 | InvUse= 2.08% | Susp=0.0 | Reac=0.0
+  [C] v06_static_validation  | Succ= 56.5% | Err=0.2611 | 1-step MSE=0.007544 | InvUse= 2.08% | Susp=0.0 | Reac=0.0
+  [D] v06_online_adaptive    | Succ= 56.5% | Err=0.2611 | 1-step MSE=0.007544 | InvUse= 2.08% | Susp=0.0 | Reac=0.0
+  -> D vs C diff: MSE=+0.000000 (d=+0.00), Err=+0.0000, Succ=+0.00%
+
+=== Scenario: E5-Null ===
+  [A] node_only              | Succ= 50.0% | Err=0.3099 | 1-step MSE=0.011662 | InvUse= 0.00% | Susp=0.0 | Reac=0.0
+  [B] v05_fixed_graph        | Succ= 50.0% | Err=0.3095 | 1-step MSE=0.011925 | InvUse=11.27% | Susp=0.0 | Reac=0.0
+  [C] v06_static_validation  | Succ= 50.0% | Err=0.3058 | 1-step MSE=0.009716 | InvUse= 3.78% | Susp=0.7 | Reac=0.0
+  [D] v06_online_adaptive    | Succ= 50.0% | Err=0.3069 | 1-step MSE=0.008634 | InvUse= 1.93% | Susp=2.0 | Reac=1.0
+  -> D vs C diff: MSE=-0.001081 (d=-0.89), Err=+0.0011, Succ=+0.00%
+
+=== Scenario: E5-Shift ===
+  [A] node_only              | Succ= 56.5% | Err=0.2631 | 1-step MSE=0.011094 | InvUse= 0.00% | Susp=0.0 | Reac=0.0
+  [B] v05_fixed_graph        | Succ= 54.6% | Err=0.2652 | 1-step MSE=0.008794 | InvUse= 1.70% | Susp=0.0 | Reac=0.0
+  [C] v06_static_validation  | Succ= 55.6% | Err=0.2629 | 1-step MSE=0.008842 | InvUse= 1.77% | Susp=0.3 | Reac=0.0
+  [D] v06_online_adaptive    | Succ= 55.6% | Err=0.2601 | 1-step MSE=0.009066 | InvUse= 1.54% | Susp=1.3 | Reac=1.0
+  -> D vs C diff: MSE=+0.000224 (d=+0.77), Err=-0.0028, Succ=+0.00%
+
+=== Scenario: E5-Changed ===
+  [A] node_only              | Succ= 50.0% | Err=0.4465 | 1-step MSE=0.023473 | InvUse= 0.00% | Susp=0.0 | Reac=0.0
+  [B] v05_fixed_graph        | Succ= 50.0% | Err=0.4588 | 1-step MSE=0.040353 | InvUse=12.19% | Susp=0.0 | Reac=0.0
+  [C] v06_static_validation  | Succ= 50.0% | Err=0.4926 | 1-step MSE=0.021608 | InvUse= 0.00% | Susp=1.0 | Reac=0.0
+  [D] v06_online_adaptive    | Succ= 50.0% | Err=0.4513 | 1-step MSE=0.016580 | InvUse= 0.00% | Susp=1.3 | Reac=1.0
+  -> D vs C diff: MSE=-0.005028 (d=-5.14), Err=-0.0412, Succ=+0.00%
+
+=== Scenario: E5->E5-Changed->E5 ===
+  [A] node_only              | Succ= 53.3% | Err=0.3337 | 1-step MSE=0.016717 | InvUse= 0.00% | Susp=0.0 | Reac=0.0
+  [B] v05_fixed_graph        | Succ= 55.0% | Err=0.3113 | 1-step MSE=0.019698 | InvUse= 4.35% | Susp=0.0 | Reac=0.0
+  [C] v06_static_validation  | Succ= 55.0% | Err=0.3113 | 1-step MSE=0.019698 | InvUse= 4.35% | Susp=0.0 | Reac=0.0
+  [D] v06_online_adaptive    | Succ= 53.9% | Err=0.3287 | 1-step MSE=0.015702 | InvUse= 2.27% | Susp=2.7 | Reac=2.3
+  -> D vs C diff: MSE=-0.003996 (d=-0.93), Err=+0.0174, Succ=-1.11%
+
+=== Scenario: E5->E5-Null->E5 ===
+  [A] node_only              | Succ= 51.1% | Err=0.2903 | 1-step MSE=0.012571 | InvUse= 0.00% | Susp=0.0 | Reac=0.0
+  [B] v05_fixed_graph        | Succ= 51.7% | Err=0.2825 | 1-step MSE=0.011486 | InvUse= 7.96% | Susp=0.0 | Reac=0.0
+  [C] v06_static_validation  | Succ= 51.7% | Err=0.2825 | 1-step MSE=0.011486 | InvUse= 7.96% | Susp=0.0 | Reac=0.0
+  [D] v06_online_adaptive    | Succ= 51.1% | Err=0.2812 | 1-step MSE=0.010453 | InvUse= 5.37% | Susp=3.3 | Reac=2.0
+  -> D vs C diff: MSE=-0.001033 (d=-1.12), Err=-0.0013, Succ=-0.56%

@@ -156,6 +156,12 @@
 - **REFUTED.** E5-Null에서 CPU 27개·CUDA 27개가 승인됐다. 동일한 도착 셀을 쓰는 Hold 대조를 이기더라도 환경에 설계된 상호작용의 식별 기준으로 충분하지 않았다.
 - **OPEN.** 능동 개입으로 관찰 이력을 균형화한 뒤 관계를 승인할 수 있는지, 노드 변경을 포함한 온라인 루프에서 보호와 재검증을 함께 유지할 수 있는지, 계획 개선이 환경 가족과 강한 대조군에서 재현되는지 확인할 필요가 있다. [v0.5 검증](TRACK_B_V0_5_VERIFIED_REPORT.md)
 
+### E011 — Track B Origin v0.6의 온라인 관계 재검증, 보정 일관성 마스킹과 적응형 계획
+
+- **EVIDENCE (2026-11-10).** 에피소드 분리(`0::2` 선택 vs `1::2` 독립 확인) 기반 `OnlineRelationMonitor`, `AdaptiveGraphController`, `ContinuousPlanningLoop`를 구현하고 6개 시나리오 × 3시드 × A/B/C/D 4개 조건(72회 본 실험 + 24회 중단·복구 검증)에서 검증했다. 원본 v0.5 본체와 간선 가중치를 변경하지 않고(`original_edge_weights_intact = True`), 환경 반전 시 관계 중지(`ACTIVE -> SUSPENDED`), 온라인 개정 간선 재검증(`SUSPENDED -> PENDING_REVALIDATION -> ACTIVE`), 원환경 복귀 시 원본 간선 복원(`revalidation_confirmed_original_restored`)이 실제 계획 루프에서 작동함을 입증했다.
+- **EVIDENCE (도착 세포 보정 일관성).** `E5-Changed`에서 단일 간선 `(1, 1)`만 정적으로 마스킹(조건 C)하면 같은 도착 세포(`cell 3`)로 들어가는 형제 간선(`2→3`, `5→3`)의 음의 잔차 오프셋 때문에 다단계 계획의 최종 목표 오차가 악화(`0.4926`)됨을 발견했다. 급격히 붕괴된 관계가 재검증을 기다리는 동안 도착 세포의 형제 간선을 보수적으로 함께 마스킹(`coherent_target_masking`)하고 개정 간선 `(1, 2)` 확인 후 해제하는 조건 D는 1-step MSE(`0.021608 -> 0.016580`, $d = -5.137$)와 최종 목표 오차(`0.4926 -> 0.4513`, $d = -0.954$)를 모두 개선했다.
+- **OPEN.** 수동적 온라인 경험 수집만으로는 레짐 전환 직후 관계 중지·재검증 확인까지 4~8 에피소드의 관측 지연이 존재하여 `E5->E5-Changed->E5`의 이산적 계획 성공률(`53.89%` vs B/C `55.00%`)이 1-step 예측 개선만큼 즉각 상승하지 않는 과도기 한계가 확인되었다. 차기 단계에서는 불확실하거나 중지된 관계(`SUSPENDED` / `PENDING_REVALIDATION`)의 출발·도착 세포 쌍을 의도적으로 시험하는 **능동적 관계 탐색(Active Relation Probing)**을 결합하여 재검증 지연 시간을 단축할 수 있는지 검증한다. [v0.6 검증](TRACK_B_V0_6_VERIFIED_REPORT.md)
+
 ## 4. 현재 제안 중인 Track A/B 경계
 
 ### A는 검증 가능한 인프라

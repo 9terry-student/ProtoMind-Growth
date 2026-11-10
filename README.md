@@ -19,6 +19,8 @@ ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증
 9. [Track B v0.3 실험 원장](docs/TRACK_B_EVIDENCE_LEDGER.md) — E0~E3, Refit·Split·Merge·Retire, 환경 간 전이, CPU/GPU 결정 불일치
 10. [Track B v0.4 검증 기록](docs/TRACK_B_V0_4_VERIFIED_REPORT.md) — 구조 재현성, Anchored/Action-Effect, E4 정렬과 Negative 반례
 11. [GraphRAG와 ProtoMind 구조 비교](docs/GRAPH_RAG_COMPARISON_AND_RESEARCH_DIRECTION.md) — 사용자의 유사성 관찰, 차이, 경험 기반 개념 관계 그래프의 검증 가설
+12. [Track B v0.5 검증 기록](docs/TRACK_B_V0_5_VERIFIED_REPORT.md) — 기능적 관계 그래프, 독립 Hold, 단일 간선 개입과 E5-Null 한계
+13. [Track B v0.6 검증 기록](docs/TRACK_B_V0_6_VERIFIED_REPORT.md) — 온라인 관계 재검증, 적응형 그래프 마스킹·개정·복원, 연속 의사결정 루프 및 A/B/C/D 비교 실험
 
 ## 기본 위치
 
@@ -33,6 +35,7 @@ ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증
 - **비교 연구(제안, 미구현):** GraphRAG와 비슷한 그래프형 지식 검색을 참고하되 비언어적 Core의 직접 경험·행동 효과·검증된 인과 관계를 중심으로 별도 기능 그래프가 실제 계획에 기여하는지 시험.
 
 - 2026-11-06 **Origin v0.5 CPU·Tesla T4×2 각 9/9 완료**. E5 CPU 계획 Node-only 46/90 → Graph 50/90, 고정 전문가 50/90. E5-Null CPU 27개·GPU 27개 승인으로 환경 관계 식별의 한계를 보존했다. [검증 보고](docs/TRACK_B_V0_5_VERIFIED_REPORT.md) · [구현](track_b_v05/README.md).
+- 2026-11-10 **Origin v0.6 Online Relation Validation & Adaptive Planning 완료**. 6개 시나리오(`E5`, `E5-Null`, `E5-Shift`, `E5-Changed`, `E5->E5-Changed->E5`, `E5->E5-Null->E5`) × 3시드 × A/B/C/D 4개 조건(72회 본 실험 + 24회 중단·복구 검증) 완료. `E5-Changed`에서 1-step MSE B `0.040353` → C `0.021608` → D `0.016580`, 최종 목표 오차 C `0.4926` → D `0.4513` 개선. 다단계 전환(`E5->E5-Changed->E5`)에서 잘못된 관계 오용 빈도 47.8% 감소(`0.0435→0.0227`), 적응 경험 수 50.0% 단축(`144→72` 스텝) 및 원본 가중치 불변 복원 검증. [검증 보고](docs/TRACK_B_V0_6_VERIFIED_REPORT.md) · [구현](track_b_v06/README.md).
 
 ## 업데이트 규칙
 
