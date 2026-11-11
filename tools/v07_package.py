@@ -24,6 +24,7 @@ def package():
     source.extend(p for p in (ROOT/"evidence/formal").rglob('graph_checkpoint.pt'))
     source.extend((ROOT/"evidence/downloads").glob('*.zip'))
     results=[p for p in (ROOT/"results").rglob('*') if p.is_file()
+             and 'v07_workers' not in p.parts
              and any(part.startswith('v07') for part in p.relative_to(ROOT).parts)]
     results.extend(ROOT.glob('v07_*.log'))
     manifests=[]
