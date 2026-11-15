@@ -16,6 +16,7 @@ def main():
     legacy=json.loads((out/'legacy_regression.json').read_text())['rows']
     freeze=json.loads((ROOT/'docs/v09_confirmation_freeze.json').read_text())
     intervention=json.loads((out/'added_relation_intervention.json').read_text())
+    sample=json.loads((out/'sample_efficiency_fixed_hold.json').read_text())
     def v(c,key):return agg[c][key]['mean']
     def pm(c,key,scale=1,digits=4):
         d=agg[c][key];return f"{d['mean']*scale:.{digits}f} ± {d['sd']*scale:.{digits}f}"
@@ -68,12 +69,18 @@ def main():
     for c in ORDER:
         times=[r['median_seconds']*1000 for r in bench if r['condition']==c]
         lines.append(f"| {c} | {v(c,'initial_parameters'):.1f} | {v(c,'parameters'):.1f} | {v(c,'added_relations'):.1f} | {v(c,'train_seconds'):.3f} | {np.mean(times):.3f} |")
-    lines += ['', 'fixed 행의 추가 모듈 계수는 미사용 저장 슬롯이며 학습 가능 계수는 0이다. 본체·보존된 셀/관계의 공통 크기는 위 추가 계수에 포함하지 않았다. 추론 시간은 oracle·캐시 생성을 제외하고 1,024행 배치, 워밍업 3회, 측정 7회 중앙값을 모델 평균한 값이다. 전체 실험의 평가 시간에는 oracle 준비·관측 생성·파일 I/O가 섞이므로 이를 순수 추론 속도로 해석하지 않는다.',
+    lines += ['', 'fixed 행의 추가 모듈 계수는 미사용 저장 슬롯이며 학습 가능 계수는 0이다. 위 표에서 제외한 공통 본체는 3,836파라미터, 보존된 세포 계수는 390개, 보존된 관계 계수는 모델별 1,026~1,140개다. 기하·증거 ID 등 부가 상태와 파일 바이트 수는 체크포인트와 모델 크기 JSON/manifest를 제공한다. 추론 시간은 oracle·캐시 생성을 제외하고 1,024행 배치, 워밍업 3회, 측정 7회 중앙값을 모델 평균한 값이다. 전체 실험의 평가 시간에는 oracle 준비·관측 생성·파일 I/O가 섞이므로 이를 순수 추론 속도로 해석하지 않는다.',
         '', '모든 조건의 평가 predict 행 수는 실행당 1,251,224행이다. 학습 표본은 실제 1,248관측을 재사용한 수치이고 독립 경험 26,624개가 아니다. 재사용 풀은 936행, 성장 검증 전용 풀은 312행이다. 후보 검증 행 수·시간, 라우팅 및 보존 구조는 체크포인트와 예산 JSON에 별도로 기록했다. GPU가 필요한 규모가 아니어서 무료 Colab 작업은 생성하지 않았다.',
         '', '경험 효율은 각 새 단계 처음 4에피소드 평균 오차의 절반 아래로 내려가는 첫 4에피소드 이동 평균 시점(비중첩 초기 비교 이후)을 실제 행동 수로 측정했다. 미달은 검열값으로 남겼으며 쉬운 경험만 평균해서 효율을 부풀리지 않았다.',
         '', '| 조건 | 25개의 새 단계×모델 중 기준 도달 수 | 도달 사례 중앙 행동 수 |', '|---|---:|---:|']
     for c in ORDER:
         hits=[val for r in rows if r['condition']==c for name,val in r['metrics']['acquisition_actions'].items() if name in ('shift','A','B','AB','reverse') and val is not None]
+        lines.append(f"| {c} | {len(hits)}/25 | {np.median(hits):.0f} |" if hits else f"| {c} | 0/25 | 검열 |")
+    lines += ['', '고정 모델도 위 기준을 5/25 통과했다. 따라서 이 사전 정의 지표에는 초기 상태 난이도 변화가 섞여 있고, 지식 습득의 충분조건으로 해석할 수 없다. 이를 숨기거나 지표를 대체하지 않고 별도의 탐색적 사후 진단을 추가했다.',
+        '', '추가 진단은 고정된 같은 홀드 관측에서 단계 시작 대비 MSE 20% 감소가 4에피소드 간격의 두 연속 탐색에서 유지되는지 검사했다. 측정 해상도는 실제 행동 48회, 검열 한계는 새 단계당 192회다. 확인의 원시 경험과 초기 시드로 학습을 재현했으며, 50실행 모두 최종 계수·생성 이력·학습 곡선·샘플 RNG가 원래 확인과 비트 단위로 일치했다. 추가 독립 모델 학습 반복이 아니며 이 새 역치 역시 확인 후 진단으로만 제시한다.',
+        '', '| 조건 | 고정 홀드 개선 기준 도달 /25 | 도달 사례 중앙 행동 수 |', '|---|---:|---:|']
+    for c in ORDER:
+        hits=[r['acquisition_actions'] for r in sample['rows'] if r['condition']==c and r['acquisition_actions'] is not None]
         lines.append(f"| {c} | {len(hits)}/25 | {np.median(hits):.0f} |" if hits else f"| {c} | 0/25 | 검열 |")
     lines += ['', '![구조와 갱신 전 오차](v09_growth_curves.png)', '', '## 개발에서 보지 않은 모델과 새 기반 학습', '',
         '| 집단 | 조건 | 새 목표 성공 % | 예측 MSE | oracle 손실 |','|---|---|---:|---:|---:|']
