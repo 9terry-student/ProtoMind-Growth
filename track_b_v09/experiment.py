@@ -92,6 +92,7 @@ def run(condition,index,stage,out,limit=None,resume=False):
     flat=[(phase,kind) for phase,(kind,count) in enumerate(SCHEDULE) for _ in range(count)]
     boundaries=np.cumsum([count for _,count in SCHEDULE]).tolist()
     def evaluation(snapshot,current):
+        learner.snapshot(snapshot)
         planned={'old','AB',current}
         for kind in KINDS:evaluations.append(assess(learner,kind,seed+500000,snapshot,kind in planned))
     began=perf_counter()
@@ -106,13 +107,20 @@ def run(condition,index,stage,out,limit=None,resume=False):
             save(ckpt,dict(lock=lock,learner=learner,done=done,evaluations=evaluations,initial_hash=initial_hash,raw=raw))
     save(ckpt,dict(lock=lock,learner=learner,done=done,evaluations=evaluations,initial_hash=initial_hash,raw=raw))
     outrow=dict(lock=lock,done=done,evaluations=evaluations,curves=learner.curves,events=learner.events,
-        budget=learner.budget(),body_sha256=initial_hash,wall_seconds=perf_counter()-began,
+        budget=learner.budget(),knowledge=[k['metadata'] for k in learner.knowledge],body_sha256=initial_hash,wall_seconds=perf_counter()-began,
         experience_sha256=hashlib.sha256(b''.join(e.history.tobytes()+e.actions.tobytes()+e.outcomes.tobytes() for e in raw)).hexdigest())
     (out/'runs').mkdir(parents=True,exist_ok=True);write_json(result,outrow)
     # Shared observation files are stored once per model, with evaluator metadata separate.
     rawfile=out/f'experience_m{index}.npz'
     if not rawfile.exists() or len(np.load(rawfile)['actions'])<done:
         np.savez_compressed(rawfile,history=np.stack([e.history for e in raw]),actions=np.stack([e.actions for e in raw]),outcomes=np.stack([e.outcomes for e in raw]))
+    testfile=out/f'held_observations_m{index}.npz'
+    if not testfile.exists():
+        held={}
+        for kind in KINDS:
+            eps=prediction_set(kind,seed+1300000)
+            held[kind+'_history']=np.stack([e.history for e in eps]);held[kind+'_actions']=np.stack([e.actions for e in eps]);held[kind+'_outcomes']=np.stack([e.outcomes for e in eps])
+        np.savez_compressed(testfile,**held)
     print(json.dumps(dict(stage=stage,model=index,condition=condition,done=done,budget=outrow['budget'])),flush=True)
     return outrow
 
@@ -127,6 +135,8 @@ def main():
     if args.stage=='confirmation':
         freeze=json.loads((ROOT/'docs/v09_confirmation_freeze.json').read_text())
         if freeze['code_sha256']!=lock['code_sha256']:raise ValueError('Runtime not frozen for confirmation')
+        if freeze['models_sha256']!=file_hash(ROOT/'evidence/v09/models.json'):raise ValueError('Bootstrap registry not frozen')
+        if args.models!=protocol_models() or tuple(args.conditions)!=CONDITIONS:raise ValueError('Confirmation must run every frozen model and condition')
         if args.limit is not None:raise ValueError('Confirmation cannot truncate protocol')
     file=out/'execution_lock.json'
     if file.exists():
@@ -137,5 +147,7 @@ def main():
             result=out/'runs'/f'm{index}_{condition}.json'
             if args.resume and result.exists() and json.loads(result.read_text())['done']==sum(n for _,n in SCHEDULE):continue
             run(condition,index,args.stage,out,args.limit,args.resume)
+
+def protocol_models():return [0,1,2,3,4]
 
 if __name__=='__main__':main()

@@ -1,5 +1,5 @@
 {
-  "version": "v09-observation-residual-1",
+  "version": "v09-observation-residual-2",
   "baseline": "7d0195de039eae75d9b97f754b19897beeddde7c",
   "environment": "7 unmarked phases, 104 episodes x 12 random actions shared across every condition; old 8, shift 16, A 16, B 16, AB 16, reverse 16, old 16",
   "seeds": {"pilot":21000000,"development":31000000,"confirmation":71000000,"test":91000000},
@@ -8,7 +8,7 @@
   "confirmation_models": [0,1,2,3,4],
   "learning": "frozen inherited backbone, cells and edges plus trainable residuals; every fourth episode reserved only for growth validation; 8 Adam updates x 32 rows per episode; lr .006; gradient norm <=3",
   "memory": "half samples from latest 6 fit episodes, half uniform all fit episodes; no_replay uses latest 12 fit episodes; no evaluation observations used for updates",
-  "growth": "at most 25 directed action-labelled inherited cell-pair experts plus 5 node experts; actual ParameterDict allocation; ridge candidate on latest 18 fit episodes, validate latest 6 reserved episodes; >=12 fit and >=6 hold rows; gain > max(.0002,.08*before); new coefficients initialize zero; no closed-form weights deployed",
+  "growth": "at most 25 directed action-labelled inherited cell-pair experts plus 5 node experts; actual ParameterDict allocation; ridge candidate on latest 36 fit episodes, validate latest 12 reserved episodes; >=12 fit and >=6 hold rows across >=3 episodes in each pool; gain > max(.0002,.08*before); new coefficients initialize zero; no closed-form weights deployed. no_replay ablates SGD historical sampling, not the reserved structural gate memory.",
   "budget": "identical experience, sample rows, optimizer steps and exhaustive planning rows. neural and all_pairs have exactly 3426 residual parameters; neural_small exactly matches static parameters separately for each bootstrap. Growth cannot exceed 3426. Structured forward contracts all 30 padded slots (3420 MAC per row); full neural ~3335 MAC per row, both <=3500; extra growth solve/gate work and wall time reported separately. Not a claim of identical wall-clock cost.",
   "conditions": ["fixed","neural","neural_small","static","growth","all_pairs","no_replay","no_gate","no_relations","no_plan_use"],
   "evaluation": "phase boundaries and initial snapshot; held random one-step set for six regimes; exhaustive closed-loop planning for old, AB, and current regime; horizons 2,3,4,5, axes 2/3; tolerance .12; feasibility-only reset stratification from fixed goals; original failed grid retained",

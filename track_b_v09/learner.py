@@ -4,6 +4,7 @@ Frozen inherited cells route residual experts. Candidate pair additions are gate
 on episode-disjoint observations. No task/regime identifier or oracle is accepted.
 """
 from copy import deepcopy
+import hashlib
 from time import perf_counter
 import numpy as np
 import torch
@@ -53,6 +54,7 @@ class Learner:
         self.optimizer=torch.optim.Adam(self.net.parameters(),lr=.006)
         self.fit=[];self.hold=[];self.events=[];self.curves=[];self.updates=0;self.train_rows=0
         self.predict_rows=0;self.train_seconds=0.;self.gate_rows=0
+        self.knowledge=[]
     def prepare(self,x,a,source):
         base,target,_=self.base.predict(x,a,source)
         target_action=np.asarray([self.map.get(int(t),int(v)) for t,v in zip(target,a)])
@@ -101,7 +103,7 @@ class Learner:
         self.train_seconds+=perf_counter()-began
     def grow(self):
         if not self.fit or not self.hold:return
-        train=self.fit[-18:];hold=self.hold[-6:]
+        train=self.fit[-36:];hold=self.hold[-12:]
         x,a,y,r=map(np.concatenate,zip(*(e[:4] for e in train)))
         hx,ha,hy,hr=map(np.concatenate,zip(*(e[:4] for e in hold)))
         with torch.no_grad():res=y-self.correction(x,a,r).numpy();hres=hy-self.correction(hx,ha,hr).numpy()
@@ -110,6 +112,7 @@ class Learner:
             if str(s) in self.net.blocks:continue
             take=r[:,s]>0;check=hr[:,s]>0
             if take.sum()<12 or check.sum()<6:continue
+            if sum(np.any(e[3][:,s]) for e in train)<3 or sum(np.any(e[3][:,s]) for e in hold)<3:continue
             coef=np.linalg.solve(f[take].T@f[take]+.4*np.eye(19),f[take].T@res[take])
             before=float(np.square(hres[check]).mean());after=float(np.square(hres[check]-hf[check]@coef).mean())
             self.gate_rows+=int(take.sum()+check.sum())
@@ -121,6 +124,12 @@ class Learner:
                 self.net.add(s)
                 # Zero initialization avoids an unmetered closed-form training advantage.
                 self.optimizer.add_param_group({'params':[self.net.blocks[str(s)]]})
+    def snapshot(self,step):
+        weights={k:v.detach().clone() for k,v in self.net.state_dict().items()}
+        metadata=dict(step=step,parameters=sum(p.numel() for p in self.net.parameters()),
+            sha256=hashlib.sha256(b''.join(k.encode()+v.numpy().tobytes() for k,v in weights.items())).hexdigest(),
+            blocks=[] if self.neural else [dict(slot=int(k),norm=float(v.detach().norm())) for k,v in self.net.blocks.items()])
+        self.knowledge.append(dict(metadata=metadata,weights=weights))
     def budget(self):
         return dict(parameters=sum(p.numel() for p in self.net.parameters()),
             trainable_parameters=0 if self.condition=='fixed' else sum(p.numel() for p in self.net.parameters()),

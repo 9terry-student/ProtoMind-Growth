@@ -58,14 +58,15 @@ def test_growth_requires_independent_observed_gain_and_allocates_real_parameters
         x=rng.uniform(-.5,.5,(n,28)).astype(np.float32);r=np.zeros((n,30),np.float32);r[:,s]=1
         y=np.zeros((n,6),np.float32);y[:,2]=2+x[:,0]
         return x,np.zeros(n,dtype=int),y,r,ident
-    learner.fit=[row(24,'fit/0')];learner.hold=[row(12,'hold/0')]
+    learner.fit=[row(12,f'fit/{j}') for j in range(3)];learner.hold=[row(6,f'hold/{j}') for j in range(3)]
     before=learner.budget()['parameters'];learner.grow()
     assert learner.budget()['parameters']==before+114
     assert torch.count_nonzero(learner.net.blocks[str(s)])==0
     event=next(e for e in learner.events if e['slot']==s)
     assert event['approved'] and set(event['fit_ids']).isdisjoint(event['hold_ids'])
-    control=make('growth',0,9);control.fit=[row(24,'fit/0')];control.hold=[row(12,'hold/0')]
-    control.hold[0][2][:]=0;control.grow()
+    control=make('growth',0,9);control.fit=[row(12,f'fit/{j}') for j in range(3)];control.hold=[row(6,f'hold/{j}') for j in range(3)]
+    for e in control.hold:e[2][:]=0
+    control.grow()
     assert str(s) not in control.net.blocks
 
 @pytest.mark.parametrize('condition',['neural','growth','no_replay'])
