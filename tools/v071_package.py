@@ -27,7 +27,7 @@ def main():
     results=[p for p in research if p.suffix!='.pt']+list(ROOT.glob('v071_*.log'))
     releases=[]
     for label,paths in (('Source',source),('Results',results),('Checkpoints',checkpoints)):
-        path=out/f'ProtoMind_TrackB_v071_{label}_20261111.zip'
+        path=out/f'ProtoMind_TrackB_v071_{label}_20261116.zip'
         if path.exists():raise FileExistsError(path)
         rows=[]
         with ZipFile(path,'x',ZIP_DEFLATED,compresslevel=6) as archive:
@@ -43,6 +43,8 @@ def main():
         write_json(path.with_suffix('.manifest.json'),item)
         releases.append({k:v for k,v in item.items() if k!='files'})
     write_json(out/'release.json',dict(source_commit=commit,archives=releases,
+        fixed_runtime_commit='a29bb40134556fe1b6fdfee9803d27fcd995b21a',
+        finalization_date='2026-11-16',new_experiments_on_resume=0,
         baseline='68028d62973eef988c58738e569945ed2b90eeeb',
         report='docs/TRACK_B_V0_7_1_VERIFIED_REPORT.md',
         provenance='Original v0.7 preserved; v071_smoke is a preflight run before primary-metric warmup correction, not policy selection or confirmation.'))
