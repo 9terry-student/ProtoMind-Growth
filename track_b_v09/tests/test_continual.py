@@ -90,6 +90,23 @@ def test_planner_retains_observed_predecessor_and_numeric_interface():
             return pred,np.full(len(a),3)
     assert choose(Toy(),np.zeros(28,np.float32),1,2,8.,source=7)==1
 
+def test_resume_after_real_dynamic_optimizer_group_allocation(tmp_path):
+    learner=make('growth',0,19);slot=next(s for s in range(5,30) if str(s) not in learner.net.blocks)
+    rng=np.random.default_rng(5)
+    def row(n,ident):
+        x=rng.uniform(-.5,.5,(n,28)).astype(np.float32);route=np.zeros((n,30),np.float32);route[:,slot]=1
+        residual=np.zeros((n,6),np.float32);residual[:,2]=2+x[:,0]
+        return x,np.zeros(n,dtype=int),residual,route,ident
+    learner.fit=[row(12,f'synthetic-fit/{j}') for j in range(3)]
+    learner.hold=[row(6,f'synthetic-hold/{j}') for j in range(3)];learner.grow()
+    assert str(slot) in learner.net.blocks and len(learner.optimizer.param_groups)==2
+    full=deepcopy(learner);path=tmp_path/'grown.pt';save(path,{'learner':learner});resumed=restore(path)['learner']
+    for i in range(4):
+        ep=collect('AB',600+i,i);full.observe(ep);resumed.observe(ep)
+    assert len(resumed.optimizer.param_groups)==2
+    for k,v in full.net.state_dict().items():torch.testing.assert_close(v,resumed.net.state_dict()[k],rtol=0,atol=0)
+    assert torch.count_nonzero(resumed.net.blocks[str(slot)])>0
+
 def test_no_plan_use_really_removes_learned_knowledge_only_from_planning():
     learner=make('no_plan_use',0,12)
     with torch.no_grad():learner.net.bias[2]=.7

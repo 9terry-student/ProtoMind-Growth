@@ -12,6 +12,10 @@ python -m track_b_v09.experiment --stage development --models 0 3 --out results/
 The delivered development/confirmation results are immutable evidence; use a fresh
 output directory for reproduction. Confirmation requires the shipped freeze digest:
 
+First extract the complete delivery ZIP: `evidence/v09/checkpoints/model0.pt`
+through `model4.pt` must exist. Git stores their manifests, while the ZIP/Drive
+backup stores the trusted binary checkpoints.
+
 ```powershell
 python -m track_b_v09.experiment --stage confirmation --out results/v09_confirmation_reproduction
 python -m tools.v09_analyze --out results/v09_confirmation_reproduction
