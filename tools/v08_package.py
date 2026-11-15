@@ -21,6 +21,7 @@ def main():
                  and any(part.startswith('v08') for part in p.relative_to(ROOT).parts))
     paths.extend(ROOT/p for p in ('.gitignore','README.md','evidence/manifest.json'))
     paths.extend(ROOT.glob('v08_*.log'))
+    paths.extend((ROOT/'dist/v08').glob('*.manifest.json'))
     out=ROOT/'dist/v08';out.mkdir(parents=True,exist_ok=True)
     file=out/f'ProtoMind_v08_{args.stage}.zip'
     if file.exists():raise FileExistsError(file)
@@ -33,6 +34,7 @@ def main():
         assert z.testzip() is None
         for row in rows:assert hashlib.sha256(z.read(row['path'])).hexdigest()==row['sha256']
     manifest=dict(stage=args.stage,commit=commit,baseline='539e97e5eb13becff67da4893786b784c1e286fc',
+        file_count=len(rows),checkpoint_files=sum(r['path'].endswith('.pt') for r in rows),
         archive=file.name,bytes=file.stat().st_size,sha256=hashlib.sha256(file.read_bytes()).hexdigest(),files=rows)
     write_json(file.with_suffix('.manifest.json'),manifest)
     print(json.dumps({k:v for k,v in manifest.items() if k!='files'},indent=2))

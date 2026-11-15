@@ -33,6 +33,12 @@ def verify(stage):
                 checked.append(dict(run=rid,sha256=file_sha256(root/'checkpoints'/f'{rid}.pt')))
                 rows.append(result)
             assert all(np.array_equal(starts[0],s) for s in starts[1:])
+    schema=root/'transitions_schema.json'
+    if schema.exists():
+        meta=json.loads(schema.read_text(encoding='utf-8'))
+        assert file_sha256(root/meta['file'])==meta['sha256']
+        assert meta['rows']==sum(r['metrics']['episodes']*12 for r in rows)
+        assert meta['exact_numeric_roundtrip']
     return dict(stage=stage,runs=len(rows),checkpoints=checked,paired_start_groups=len(SCENARIOS)*3,
         environment_actions=sum(r['metrics']['environment_actions'] for r in rows),all_assertions_passed=True)
 

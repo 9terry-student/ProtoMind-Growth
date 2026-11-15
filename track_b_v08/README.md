@@ -22,3 +22,5 @@ python -m tools.v08_package --stage final
 ```
 
 Full source and the three original graph checkpoints are included in each stage archive. Atomic checkpoint integrity sidecars carry SHA-256 and experience digests. Workers use disjoint model-seed directories and resume individual completed runs and partial checkpoints.
+
+Warmup clarification: shared means the same warmup count and reset seeds. N_OL/N_CL have no fixed-edge predictor, so their warmup disagreement rule reduces to uniform exploration. Other conditions retain the original graph-disagreement warmup. N/G have no model adaptation, so this difference cannot affect their subsequent goal plans.
