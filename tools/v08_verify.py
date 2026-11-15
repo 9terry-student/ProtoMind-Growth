@@ -49,13 +49,14 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--stages',nargs='+',default=['development','confirmation']);a=p.parse_args()
     preserved=('track_b_origin','track_b_v02','track_b_v03','track_b_v04','track_b_v05','track_b_v05_relation_diagnostic',
                'track_b_v06','track_b_v07','track_b_v071','results/v071_confirmation','results/v071_development')
-    changed=subprocess.check_output(['git','diff','--name-only','539e97e5eb13becff67da4893786b784c1e286fc','--',*preserved],cwd=ROOT,text=True)
+    git_available=(ROOT/'.git').exists()
+    changed=subprocess.check_output(['git','diff','--name-only','539e97e5eb13becff67da4893786b784c1e286fc','--',*preserved],cwd=ROOT,text=True) if git_available else ''
     assert not changed,changed
     from track_b_v071.experiment import code_digest as legacy_digest
     legacy=legacy_digest()
     prior=json.loads((ROOT/'docs/v071_delivery_receipt_20261116.json').read_text(encoding='utf-8'))
     assert legacy==prior['runtime_sha256']
-    report=dict(code_sha256=code_digest(),preserved_v071_runtime_sha256=legacy,preserved_baseline_unchanged=True,stages=[verify(s) for s in a.stages])
+    report=dict(code_sha256=code_digest(),preserved_v071_runtime_sha256=legacy,preserved_baseline_unchanged=True if git_available else None,baseline_git_diff_checked=git_available,stages=[verify(s) for s in a.stages])
     write_json(ROOT/'results/v08_verification.json',report)
     print(json.dumps({k:v for k,v in report.items() if k!='stages'}))
     print([(s['stage'],s['runs'],s['environment_actions']) for s in report['stages']])

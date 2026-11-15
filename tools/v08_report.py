@@ -25,7 +25,7 @@ def main():
     diag=read('results/v08_initial_diagnosis.json');freeze=read('docs/v08_confirmation_freeze.json')
     verification=read('results/v08_verification.json');environment=read('results/v08_environment.json')
     bench=read('results/v08_planner_benchmark.json')
-    receipt=read('docs/v08_backup_receipt.json');commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
+    receipt=read('docs/v08_backup_receipt.json');commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip() if (ROOT/'.git').exists() else 'archive mode (no Git metadata)'
     a=confirm['overall'];d=a['D'];i=a['I'];cl=a['I_CL'];node=a['N_CL'];u=a['U_CL']
     text=f'''# ProtoMind v0.8 — Adaptive Closed-Loop Reasoning & Goal-Oriented Planning
 
@@ -164,7 +164,7 @@ U_mean은 같은 사후확률과 후보군을 쓰되 기대 관계 효과 하나
 
 ## 10. 재현과 전달물
 
-최종 ZIP은 전체 원본 의존 소스, v0.8 소스와 검사, 세 보존 graph checkpoint, 개발·확인 raw JSON/CSV, 모든 최종 checkpoint와 무결성 sidecar, 단계별 manifest와 로그, 이 보고서를 포함한다. 소스 파일의 바이트 SHA-256을 잠그므로 정확 재현에는 ZIP을 빈 디렉터리에 풀어 그 바이트를 유지한다. Git checkout의 자동 줄바꿈 변환은 runtime digest를 바꿀 수 있다. 같은 결과 디렉터리에서는 명시적 `--resume`을 사용한다.
+로컬 통합 ZIP과 Drive의 세 독립 ZIP을 합친 전달물은 전체 원본 의존 소스, v0.8 소스와 검사, 세 보존 graph checkpoint, 개발·확인 raw JSON/CSV, 모든 최종 checkpoint와 무결성 sidecar, 단계별 manifest와 로그, 이 보고서를 포함한다. Drive에서는 세 ZIP을 같은 빈 폴더에 모두 풀면 된다. 별도 바이너리 결합은 필요 없다. Git 메타데이터가 없는 ZIP 복원에서도 검증·보고서 명령은 작동하고, Git diff 검사는 생략한 사실을 표시하며 보존된 v0.7.1 runtime SHA-256 및 모든 체크포인트 검사는 수행한다. 소스 파일의 바이트 SHA-256을 잠그므로 정확 재현에는 ZIP을 빈 디렉터리에 풀어 그 바이트를 유지한다. Git checkout의 자동 줄바꿈 변환은 runtime digest를 바꿀 수 있다. 같은 결과 디렉터리에서는 명시적 `--resume`을 사용한다.
 
 ```powershell
 python -m track_b_v08.validation

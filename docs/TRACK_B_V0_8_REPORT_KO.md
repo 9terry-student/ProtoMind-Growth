@@ -274,7 +274,7 @@ U_mean은 같은 사후확률과 후보군을 쓰되 기대 관계 효과 하나
 
 최종 검증에서 개발/확인 396개 실행과 같은 수의 최종 체크포인트를 검사했다. 시나리오×모델마다 조건 간 초기 이력이 같고, 모든 환경 행동 예산·원본 모델 SHA-256·원본 관계 무결성·경험 digest가 일치했다. 기존 v0.5~v0.7.1 소스와 공식 결과 디렉터리는 기준 커밋에서 변경되지 않았다. 검증 내역: `results/v08_verification.json`.
 
-확인 전 고정 커밋: `eed2c448d5d8b2093bc7c9765ab80b8303b55719`. 고정 runtime SHA-256: `9ab8db624eeb76cf21c1291675fd646b1b8ef600ec47902ae965c056e20c7a3b`. 이 보고서 생성 당시 HEAD: `a8079d33797a14a4300d36c34814208087ea2315`. 최종 배포 커밋과 Drive readback은 별도 `docs/v08_delivery_receipt.json`에 기록한다.
+확인 전 고정 커밋: `eed2c448d5d8b2093bc7c9765ab80b8303b55719`. 고정 runtime SHA-256: `9ab8db624eeb76cf21c1291675fd646b1b8ef600ec47902ae965c056e20c7a3b`. 이 보고서 생성 당시 HEAD: `36b5285392dfec97fc2cd78633cfbe2cfe618b79`. 최종 배포 커밋과 Drive readback은 별도 `docs/v08_delivery_receipt.json`에 기록한다.
 
 실행 환경: Python 3.13.2, torch 2.12.1+cpu, NumPy 2.5.3, Windows-11-10.0.26200-SP0; local PowerShell, CPU, 작업당 torch thread 1. 정확한 환경은 `results/v08_environment.json`에 보존했다.
 
@@ -291,7 +291,7 @@ I_CL의 남은 oracle 손실 중 77.2%는 마지막 행동 이전에 선택한 p
 
 ## 10. 재현과 전달물
 
-최종 ZIP은 전체 원본 의존 소스, v0.8 소스와 검사, 세 보존 graph checkpoint, 개발·확인 raw JSON/CSV, 모든 최종 checkpoint와 무결성 sidecar, 단계별 manifest와 로그, 이 보고서를 포함한다. 소스 파일의 바이트 SHA-256을 잠그므로 정확 재현에는 ZIP을 빈 디렉터리에 풀어 그 바이트를 유지한다. Git checkout의 자동 줄바꿈 변환은 runtime digest를 바꿀 수 있다. 같은 결과 디렉터리에서는 명시적 `--resume`을 사용한다.
+로컬 통합 ZIP과 Drive의 세 독립 ZIP을 합친 전달물은 전체 원본 의존 소스, v0.8 소스와 검사, 세 보존 graph checkpoint, 개발·확인 raw JSON/CSV, 모든 최종 checkpoint와 무결성 sidecar, 단계별 manifest와 로그, 이 보고서를 포함한다. Drive에서는 세 ZIP을 같은 빈 폴더에 모두 풀면 된다. 별도 바이너리 결합은 필요 없다. Git 메타데이터가 없는 ZIP 복원에서도 검증·보고서 명령은 작동하고, Git diff 검사는 생략한 사실을 표시하며 보존된 v0.7.1 runtime SHA-256 및 모든 체크포인트 검사는 수행한다. 소스 파일의 바이트 SHA-256을 잠그므로 정확 재현에는 ZIP을 빈 디렉터리에 풀어 그 바이트를 유지한다. Git checkout의 자동 줄바꿈 변환은 runtime digest를 바꿀 수 있다. 같은 결과 디렉터리에서는 명시적 `--resume`을 사용한다.
 
 ```powershell
 python -m track_b_v08.validation
