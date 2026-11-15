@@ -11,17 +11,20 @@ from torch import nn
 from track_b_v05.core import features
 from track_b_v05.planning import Prediction
 
-CONDITIONS=('fixed','neural','static','growth','all_pairs','no_replay','no_gate','no_relations','no_plan_use')
+CONDITIONS=('fixed','neural','neural_small','static','growth','all_pairs','no_replay','no_gate','no_relations','no_plan_use')
 
 class Dense(nn.Module):
     # 33*85+85+85*6+6+20 = 3426 trainable coefficients.
-    def __init__(self):
-        super().__init__();self.scale=nn.Parameter(torch.ones(20))
-        self.net=nn.Sequential(nn.Linear(33,85),nn.SiLU(),nn.Linear(85,6))
+    def __init__(self,parameters=3426):
+        super().__init__();width=(parameters-6)//40;extra=parameters-(40*width+6)
+        self.scale=nn.Parameter(torch.ones(min(extra,33)));self.output_scale=nn.Parameter(torch.ones(max(0,extra-33)))
+        self.net=nn.Sequential(nn.Linear(33,width),nn.SiLU(),nn.Linear(width,6))
         nn.init.zeros_(self.net[-1].weight);nn.init.zeros_(self.net[-1].bias)
     def forward(self,x,a):
         z=torch.cat((x,nn.functional.one_hot(a,5).float()),-1)
-        return self.net(torch.cat((z[:,:20]*self.scale,z[:,20:]),-1))
+        n=len(self.scale);m=len(self.output_scale)
+        result=self.net(torch.cat((z[:,:n]*self.scale,z[:,n:]),-1))
+        return torch.cat((result[:,:m]*self.output_scale,result[:,m:]),-1)
 
 class Sparse(nn.Module):
     def __init__(self,slots):
@@ -44,7 +47,9 @@ class Learner:
         if condition=='no_relations':self.initial_slots=set(range(5))
         slots=set(range(30)) if condition=='all_pairs' else self.initial_slots
         torch.manual_seed(seed);self.rng=np.random.default_rng(seed)
-        self.net=Dense() if condition=='neural' else Sparse(slots)
+        self.neural=condition in ('neural','neural_small')
+        self.net=Dense(6+114*len(slots) if condition=='neural_small' else 3426) if self.neural else Sparse(slots)
+        self.initial_parameters=sum(p.numel() for p in self.net.parameters())
         self.optimizer=torch.optim.Adam(self.net.parameters(),lr=.006)
         self.fit=[];self.hold=[];self.events=[];self.curves=[];self.updates=0;self.train_rows=0
         self.predict_rows=0;self.train_seconds=0.;self.gate_rows=0
@@ -56,7 +61,7 @@ class Learner:
         valid=prior>=0;route[np.flatnonzero(valid),5+5*prior[valid]+target_action[valid]]=1
         return base,target,route
     def correction(self,x,a,route):
-        if self.condition=='neural':return self.net(torch.as_tensor(x,dtype=torch.float32),torch.as_tensor(a,dtype=torch.long))
+        if self.neural:return self.net(torch.as_tensor(x,dtype=torch.float32),torch.as_tensor(a,dtype=torch.long))
         return self.net(torch.as_tensor(features(x),dtype=torch.float32),torch.as_tensor(route))
     def predict(self,x,a,source,planning=False):
         base,target,route=self.prepare(x,a,source);self.predict_rows+=len(a)
@@ -66,10 +71,12 @@ class Learner:
     def observe(self,episode):
         x=episode.histories();a=episode.actions;y=episode.outcomes
         # Actual predecessor is reconstructed using the same immutable inherited router.
-        _,target,_=self.base.nodes(x,a);source=np.roll(target,1);source[0]=-1
+        _,_,target=self.base.nodes(x,a);source=np.roll(target,1);source[0]=-1
         base,_,route=self.prepare(x,a,source)
         pred,_=self.predict(x,a,source)
-        self.curves.append(dict(episode=len(self.curves),mse=float(np.square(pred-y).mean()),rows=len(a)))
+        err=float(np.square(pred-y).mean())
+        reference=float(np.median([c['mse'] for c in self.curves[-8:]])) if self.curves else err
+        self.curves.append(dict(episode=len(self.curves),mse=err,rows=len(a),novel=bool(err>max(.002,2*reference))))
         row=(x,a,y-base,route,episode.identity)
         (self.hold if len(self.curves)%4==0 else self.fit).append(row)
         if self.condition=='fixed':return
@@ -116,8 +123,9 @@ class Learner:
                 self.optimizer.add_param_group({'params':[self.net.blocks[str(s)]]})
     def budget(self):
         return dict(parameters=sum(p.numel() for p in self.net.parameters()),
-            initial_parameters=3426 if self.condition=='neural' else 6+114*len(self.initial_slots),
-            active_relations=0 if self.condition=='neural' else sum(int(s)>=5 for s in self.net.blocks),
+            trainable_parameters=0 if self.condition=='fixed' else sum(p.numel() for p in self.net.parameters()),
+            initial_parameters=self.initial_parameters,
+            active_relations=0 if self.neural else sum(int(s)>=5 for s in self.net.blocks),
             updates=self.updates,train_rows=self.train_rows,predict_rows=self.predict_rows,
             train_seconds=self.train_seconds,gate_rows=self.gate_rows,
             replay_rows=sum(len(e[1]) for e in self.fit),reserved_hold_rows=sum(len(e[1]) for e in self.hold))

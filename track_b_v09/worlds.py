@@ -6,7 +6,7 @@ from track_b_v05.environment import Episode
 
 class World:
     def __init__(self, kind, seed):
-        self.kind=kind; self.rng=np.random.default_rng(seed)
+        self.kind=kind; self.seed=seed; self.rng=np.random.default_rng(seed)
     def reset(self):
         self.obs=self.rng.uniform(-.8,.8,6).astype(np.float32);self.prev=-1
         return self.obs.copy()
@@ -47,7 +47,19 @@ def oracle(world,start,horizon,axis,goal):
         span=float(np.ptp(obs[:,axis])),optimal_actions=seq[int(loss.argmin())].tolist())
 
 def tasks(kind,seed):
-    # Fixed factorial grid. No policy results enter selection; includes unreachable goals.
-    for i,(h,axis,goal) in enumerate(((2,2,.1),(4,2,.55),(5,2,1.),(4,3,.65),(5,3,1.),(3,2,-.25))):
-        env=World(kind,seed+i*37);start=initial(env.reset())
+    # Revised from the initial oracle-only audit (before any learner results).
+    # Reset rejection sampling uses only oracle feasibility, never policy failure.
+    specs=((2,2,.1,'reachable'),(4,2,.55,'reachable'),(5,2,1.,'reachable'),
+           (4,3,.25,'reachable'),(5,3,.65,'unreachable'),(3,2,-.25,'easy'),(5,2,1.8,'composition'))
+    for i,(h,axis,goal,stratum) in enumerate(specs):
+        fallback=None
+        for attempt in range(64):
+            env=World(kind,seed+i*37+attempt*101);start=initial(env.reset())
+            stats=oracle(env,start,h,axis,goal)
+            if fallback is None:fallback=(env,start)
+            ok=(stats['best']<=.12 and stats['fraction']<=.5) if stratum=='reachable' else (
+                stats['best']>.12 if stratum=='unreachable' else stats['fraction']>.5 if stratum=='easy' else
+                stats['best']<=.12)
+            if ok:break
+        else:env,start=fallback
         yield env,start,h,axis,goal,.12
