@@ -1,9 +1,10 @@
 """Verify raw experience, model immutability, ablation interventions and checkpoints."""
 import argparse,json
+from dataclasses import asdict
 from pathlib import Path
 import numpy as np
 import torch
-from track_b_origin.persistence import write_json
+from track_b_origin.persistence import write_json,load_checkpoint,encode
 from track_b_v09.experiment import ROOT,restore,file_hash,body_hash
 
 def main():
@@ -14,6 +15,10 @@ def main():
         assert r['done']==104
         state=restore(out/'checkpoints'/f'{f.stem}.pt');states[key]=state
         learner=state['learner'];assert state['done']==104
+        original=load_checkpoint(ROOT/'evidence/v09/checkpoints'/f'model{key[0]}.pt','cpu')
+        cells=tuple(original['bank'].live.values());edges=original['graph'].approved(cells)
+        assert encode([asdict(c) for c in cells])==encode([asdict(c) for c in learner.base.cells])
+        assert encode([asdict(e) for e in edges])==encode([asdict(e) for e in learner.base.edges])
         assert body_hash(learner.base.model)==r['body_sha256']==state['initial_hash']
         assert file_hash(ROOT/'evidence/v09/checkpoints'/f'model{key[0]}.pt')==r['lock']['bootstrap_sha256']
         assert {e[4] for e in learner.fit}.isdisjoint({e[4] for e in learner.hold})
@@ -26,6 +31,7 @@ def main():
         # Numeric held observations are not among fit/hold ids or supplied to observe().
         assert all(ep.identity.startswith('e/') for ep in state['raw'])
         assert len(learner.knowledge)==8
+        assert [k['metadata'] for k in learner.knowledge]==r['knowledge']
         checks.append(dict(run=f.stem,checkpoint_sha256=file_hash(out/'checkpoints'/f'{f.stem}.pt'),passed=True))
     for model in sorted({m for m,c in rows}):
         group=[r for (m,c),r in rows.items() if m==model]

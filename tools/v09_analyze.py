@@ -51,7 +51,13 @@ def main():
         if not models:continue
         paired[left+'_minus_'+right]={key:[by[(m,left)][key]-by[(m,right)][key] for m in models] for key in
             ('new_prediction_mse','new_goal_success','new_oracle_regret','zero_shot_AB_mse','old_forgetting_after')}
-    write_json(out/'analysis.json',dict(replication_unit='independent bootstrap model, descriptive n only',rows=rows,aggregate=aggregate,paired=paired))
+    subsets={}
+    for label,indices in (('blind_models',(1,2,4)),('fresh_bootstraps',(3,4)),('preserved_bootstraps',(0,1,2))):
+        subsets[label]={}
+        for condition in aggregate:
+            group=[r for r in rows if r['model'] in indices and r['condition']==condition]
+            if group:subsets[label][condition]={k:dict(mean=float(np.mean([r['metrics'][k] for r in group])),models=[r['model'] for r in group]) for k in ('new_prediction_mse','new_goal_success','new_oracle_regret')}
+    write_json(out/'analysis.json',dict(replication_unit='independent bootstrap model, descriptive n only',rows=rows,aggregate=aggregate,paired=paired,subsets=subsets))
     with (out/'metrics.csv').open('w',newline='',encoding='utf-8-sig') as stream:
         keys=[k for k,v in rows[0]['metrics'].items() if isinstance(v,(int,float))]
         writer=csv.DictWriter(stream,fieldnames=['model','condition']+keys);writer.writeheader()
