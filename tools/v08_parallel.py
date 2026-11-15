@@ -19,6 +19,19 @@ def main():
     p.add_argument('--conditions',nargs='+',choices=CONDITIONS,default=list(CONDITIONS))
     args=p.parse_args();out=args.out.resolve();began=perf_counter()
     out.mkdir(parents=True,exist_ok=True)
+    # Delivered archives keep canonical results, not redundant worker copies.
+    # Reusing a complete canonical stage must never rerun its experiments.
+    canonical=out/'execution_lock.json'
+    expected=[f'{name}_seed{seed}_{condition}' for name in SCENARIOS for seed in range(3) for condition in args.conditions]
+    complete=canonical.exists() and all((out/'runs'/f'{rid}.json').exists() and
+        (out/'checkpoints'/f'{rid}.pt').exists() and (out/'checkpoints'/f'{rid}.integrity.json').exists() for rid in expected)
+    if complete:
+        lock=json.loads(canonical.read_text(encoding='utf-8'))
+        if (lock['code_sha256']!=code_digest() or lock['stage']!=args.stage or
+            lock['seeds']!=[0,1,2] or lock['conditions']!=args.conditions or lock['scenarios']!=list(SCENARIOS)):
+            raise ValueError('Canonical completed-stage lock mismatch')
+        print(f'Reused {len(expected)} complete canonical runs; no experiments or metadata rewritten',flush=True)
+        return
     def worker(seed):
         target=ROOT/f'results/v08_workers/{out.name}/seed{seed}'
         command=[sys.executable,'-m','track_b_v08.experiment','--out',str(target),

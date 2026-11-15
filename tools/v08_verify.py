@@ -14,7 +14,7 @@ def verify(stage):
     assert lock['code_sha256']==code_digest()
     for scenario,schedule in SCENARIOS.items():
         for seed in range(3):
-            starts=[]
+            starts=[];oracle_references=[]
             for condition in CONDITIONS:
                 rid=f'{scenario}_seed{seed}_{condition}';p=root/'runs'/f'{rid}.json'
                 result=json.loads(p.read_text());state=load_v06_checkpoint(root/'checkpoints'/f'{rid}.pt')
@@ -30,9 +30,12 @@ def verify(stage):
                 assert all(len(ep.actions)==12 for ep in state['episodes'])
                 assert all(x['solver_gap']==0. for e in result['episode_logs'] for x in e['planning_v08'])
                 starts.append(np.stack([ep.history for ep in state['episodes']]))
+                oracle_references.append([(e['horizon'],e['goal'],e['tolerance'],e['oracle_best_error'],e['reachable']) for e in result['episode_logs']])
+                assert all(not e['goal_success'] or e['reachable'] for e in result['episode_logs'])
                 checked.append(dict(run=rid,sha256=file_sha256(root/'checkpoints'/f'{rid}.pt')))
                 rows.append(result)
             assert all(np.array_equal(starts[0],s) for s in starts[1:])
+            assert all(oracle_references[0]==s for s in oracle_references[1:])
     schema=root/'transitions_schema.json'
     if schema.exists():
         meta=json.loads(schema.read_text(encoding='utf-8'))
@@ -48,7 +51,11 @@ def main():
                'track_b_v06','track_b_v07','track_b_v071','results/v071_confirmation','results/v071_development')
     changed=subprocess.check_output(['git','diff','--name-only','539e97e5eb13becff67da4893786b784c1e286fc','--',*preserved],cwd=ROOT,text=True)
     assert not changed,changed
-    report=dict(code_sha256=code_digest(),preserved_baseline_unchanged=True,stages=[verify(s) for s in a.stages])
+    from track_b_v071.experiment import code_digest as legacy_digest
+    legacy=legacy_digest()
+    prior=json.loads((ROOT/'docs/v071_delivery_receipt_20261116.json').read_text(encoding='utf-8'))
+    assert legacy==prior['runtime_sha256']
+    report=dict(code_sha256=code_digest(),preserved_v071_runtime_sha256=legacy,preserved_baseline_unchanged=True,stages=[verify(s) for s in a.stages])
     write_json(ROOT/'results/v08_verification.json',report)
     print(json.dumps({k:v for k,v in report.items() if k!='stages'}))
     print([(s['stage'],s['runs'],s['environment_actions']) for s in report['stages']])

@@ -11,6 +11,23 @@ COMPARISONS=(('N_CL','N_OL','재계획만 추가'),('G_CL','N_CL','고정 관계
     ('U_CL','U_mean','불확실성 분포 전파'),('U_CL','U_no_probe','능동 관계 탐색'),
     ('U_CL','U_no_validation','온라인 관계 검증·수정'))
 
+def legacy_followup_ceiling():
+    result={}
+    for condition in ('D','I'):
+        grouped={s:[] for s in SCENARIOS}
+        for path in (ROOT/'results/v071_confirmation/runs').glob('*_'+condition+'.json'):
+            run=json.loads(path.read_text(encoding='utf-8'))
+            for e in run['episode_logs']:
+                phase=e['phase_index'];offset=e['episode_index']-sum(x['episodes'] for x in run['schedule'][:phase])
+                if 1<=offset<=8 and (len(run['schedule'])==1 or phase>0):
+                    grouped[run['scenario']].append(e)
+        def counts(logs):return dict(episodes=len(logs),successes=sum(e['goal_success'] for e in logs),
+            reachable=sum(e['reachable'] for e in logs),avoidable_failures=sum(e['reachable'] and not e['goal_success'] for e in logs))
+        result[condition]=dict(overall=counts([e for group in grouped.values() for e in group]),
+            by_scenario={name:counts(logs) for name,logs in grouped.items()})
+    write_json(ROOT/'results/v08_legacy_followup_ceiling.json',dict(purpose='Failure-denominator audit only; no policy changes',conditions=result))
+    return result
+
 def pool(rows):
     logs=[e for r in rows for e in r['episode_logs']]
     reach=[e for e in logs if e['reachable']]
@@ -61,6 +78,7 @@ def analyze(stage):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--stage',choices=['development','confirmation'],required=True);a=p.parse_args()
+    legacy_followup_ceiling()
     result=analyze(a.stage);write_json(ROOT/f'results/v08_{a.stage}_analysis.json',result)
     for c,r in result['overall'].items():print(c,f"{r['successes']}/{r['episodes']}",f"reachable {r['reachable_successes']}/{r['reachable']}",f"error {r['final_goal_error_mean']:.6f}",f"loss {r['oracle_planning_loss']:.6f}")
 

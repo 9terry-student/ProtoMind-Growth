@@ -21,6 +21,7 @@ def table(analysis):
 
 def main():
     dev=read('results/v08_development_analysis.json');confirm=read('results/v08_confirmation_analysis.json')
+    legacy=read('results/v08_legacy_followup_ceiling.json')['conditions']
     diag=read('results/v08_initial_diagnosis.json');freeze=read('docs/v08_confirmation_freeze.json')
     verification=read('results/v08_verification.json');environment=read('results/v08_environment.json')
     bench=read('results/v08_planner_benchmark.json')
@@ -34,7 +35,9 @@ def main():
 
 개발 198개 실행과 독립 확인 198개 실행을 모두 완료했다. 각 단계는 3개 보존 모델 × 6개 기존 시나리오 × 11개 조건이다. 확인 단계의 조건별 환경 행동 수는 모두 {d['environment_actions']:,}회다. 추가 GPU 학습이나 Colab은 사용하지 않았다.
 
-기존 I의 확인 성공은 {i['successes']}/{i['episodes']}, 같은 정보 탐색·검증에 관측 기반 재계획을 추가한 I_CL은 {cl['successes']}/{cl['episodes']}였다. oracle 계획 손실은 {i['oracle_planning_loss']:.6f}에서 {cl['oracle_planning_loss']:.6f}로 변했다. 이는 재계획의 효과를 포함하며 관계 학습 자체의 개선으로 해석하지 않는다.
+기존 v0.7.1의 후속 192개 목표를 따로 감사하니 oracle 상한은 103/192였다. D/I는 모두 101/103의 도달 가능 목표에 성공했으며, 피할 수 있었던 두 실패는 E5-Shift에 있었다. Switch-Changed와 Switch-Null의 후속 도달 가능 목표는 이미 모두 성공했다. 따라서 관계 판정 지연 감소가 이 후속 성공률에서 큰 개선으로 나타날 여지는 없었다. 원시 분모 감사는 `results/v08_legacy_followup_ceiling.json`에 보존한다.
+
+v0.8의 새 확인 시드에서 기존 I의 성공은 {i['successes']}/{i['episodes']}, 같은 정보 탐색·검증에 관측 기반 재계획을 추가한 I_CL은 {cl['successes']}/{cl['episodes']}였다. oracle 계획 손실은 {i['oracle_planning_loss']:.6f}에서 {cl['oracle_planning_loss']:.6f}로 변했다. 이는 재계획의 효과를 포함하며 관계 학습 자체의 개선으로 해석하지 않는다.
 
 관계 없는 N_CL은 {node['successes']}/{node['episodes']} 성공, 고정 관계를 추가한 G_CL은 {a['G_CL']['successes']}/{node['episodes']} 성공이었다. 관계 분포를 전파한 U_CL은 {u['successes']}/{u['episodes']} 성공, 평균 효과만 사용하는 U_mean은 {a['U_mean']['successes']}/{u['episodes']} 성공이었다. 모든 조건의 오차·손실·비용 및 부정적 결과를 아래에 함께 제시한다. 확인 결과를 본 뒤 정책을 수정하거나 유리한 조건만 남기지 않았다.
 
@@ -42,7 +45,7 @@ def main():
 
 v0.7.1의 후속 목표 성공 D/I 101/192는 전체 계획 실패를 충분히 설명하지 못했다. 기존 전체 792회 중 도달 가능한 목표는 442회였고, 350회는 같은 행동 공간·같은 시점의 oracle도 허용 오차 안에 도달하지 못했다. D는 도달 가능 목표 427/442, I는 433/442에 성공했다. 성공률에 대한 기존 I의 개선 여지는 9/792 = 1.14%p에 불과했다. 반면 도달 불가능한 목표에서도 최종 오차를 줄일 여지는 남아 있었다.
 
-실제 관측 이력을 공급하는 teacher forcing, 관계 후보 중 실제 다음 관측에 가장 잘 맞는 후보를 고르는 평가 전용 oracle, 원래 다단계 rollout을 구분했다. 관계 oracle은 학습 시점에 존재한 null/original/revision 후보만 사용한다. 미래에 얻은 수정 후보도 사후 진단에는 포함될 수 있으므로 낙관적 후보군 상한이며, 물리적 관계 정답이나 인과성 판정이 아니다.
+실제 관측 이력을 공급하는 teacher forcing, 관계 후보 중 실제 다음 관측에 가장 잘 맞는 후보를 고르는 평가 전용 oracle, 원래 다단계 rollout을 구분했다. 관계 oracle은 보존된 기존 실행 전체에서 저장된 null/original/revision 후보만 사용한다. 미래에 얻은 수정 후보도 사후 진단에는 포함될 수 있으므로 낙관적 후보군 상한이며, 물리적 관계 정답이나 인과성 판정이 아니다.
 
 | 기존 조건 | 피할 수 있었던 실패 | 그 실패의 rollout 말단 목표축 MSE | 실제 이력 기반 마지막 한 단계 MSE | graph teacher MSE, 전체 축 | 후보 관계 oracle 이후 MSE, 전체 축 |
 |---|---:|---:|---:|---:|---:|
@@ -50,6 +53,9 @@ v0.7.1의 후속 목표 성공 D/I 101/192는 전체 계획 실패를 충분히 
     for r in diag['summary']:
         x=r['avoidable_failure_means']
         text+=f"| {r['condition']} | {r['avoidable_failures']} | {x['terminal_rollout_axis_mse']:.6f} | {x['terminal_teacher_axis_mse']:.6f} | {x['graph_teacher_mse']:.6f} | {x['relation_oracle_mse']:.6f} |\n"
+    text+='\n기존 후속 지표의 도달 가능성 분모는 다음과 같고, D/I 결과는 동일했다. 실패 91건 중 89건은 oracle도 도달 불가능했다. 이 감사는 실패 원인 분석이며 고정된 v0.8 정책을 바꾸는 데 사용하지 않았다.\n\n| 기존 후속 시나리오 | 성공 | 도달 가능 | 전체 | 피할 수 있었던 실패 |\n|---|---:|---:|---:|---:|\n'
+    for scenario,r in legacy['I']['by_scenario'].items():
+        text+=f"| {scenario} | {r['successes']} | {r['reachable']} | {r['episodes']} | {r['avoidable_failures']} |\n"
     text+='''
 관계 선택을 사후 최적화해도 남는 오차가 크고, 피할 수 있었던 실패에서 실제 관측 이력의 공급 효과가 컸다. 따라서 관계 탐색 알고리즘을 다시 확장하기보다 관측 피드백과 목표 의사결정 연결을 연구했다. 다만 대부분의 전체 실패는 도달 불가능한 목표에서 발생한다. 이는 재계획으로 제거할 수 있는 실패와 구분해야 한다.
 
@@ -67,6 +73,8 @@ v0.7.1의 후속 목표 성공 D/I 101/192는 전체 계획 실패를 충분히 
     for c in CONDITIONS:text+=f'| {c} | {NAMES[c]} |\n'
     text+='''
 D/I는 보존된 v0.7.1 클래스 그대로 실행한다. D는 v0.7.1 비교 프로토콜에서 사용한 v0.6 온라인 적응 알고리즘이며, 모든 조건에서 warmup 16회·검증 간격 4회의 동일한 비교 설정을 사용한다. 원래 v0.6 및 v0.7.1 정책과의 수치 궤적 회귀 검사는 보존 테스트로 확인했다.
+
+N의 관계 없음은 명시적 관계 그래프를 목표 예측에 쓰지 않는다는 뜻이다. 보존된 이력 기반 세계모델과 node cell은 남기므로 backbone의 암묵적 시간 의존성까지 제거했다는 뜻은 아니다.
 
 N_OL→N_CL은 재계획만의 비교다. N_CL→G_CL은 관계 그래프의 독립 기여다. 두 조건은 에피소드 간 모델 적응이 없고 환경이 매번 재설정되므로 목표 이후 탐색 궤적의 차이가 다음 목표의 학습으로 전달되지 않는다. G_CL→A_CL은 온라인 관계 적응을 추가한다. A_CL→I_CL은 기존 I의 탐색과 조기 검증을 함께 추가하므로 두 기능의 개별 효과를 이 비교 하나에서 분리하지 않는다. U_CL→U_no_probe는 같은 조기 검증 규칙 아래에서 능동 탐색만 제거한다. U_no_validation은 warmup 이후 관계 승인·중지·수정을 멈추지만, 관측 기반 기존 후보의 확률 갱신은 남긴다.
 
@@ -134,7 +142,7 @@ U_mean은 같은 사후확률과 후보군을 쓰되 기대 관계 효과 하나
 
 '''+table(dev)+'''
 
-개발과 확인의 모든 조건을 보존한다. 성공률과 연속 오차가 서로 다른 방향으로 변할 수 있으므로 성공 증가만으로 정책을 평가하지 않는다. 그래프 추가, 탐색 추가, 온라인 검증, 불확실성 전파의 효과가 0이거나 음수인 행도 삭제하지 않았다. `v08_preflight`는 초기에 세 조건을 반까지만 실행한 연결 검사이며, 정책 성능 선택에 쓰지 않았다. 테스트 이전 연결 검사와 최종 실행의 runtime digest가 다른 것은 검증 모듈 추가 등 개발 이력을 그대로 보존했기 때문이다. 공식 개발/확인은 동일한 고정 runtime을 사용했다.
+개발과 확인의 모든 조건을 보존한다. 성공률과 연속 오차가 서로 다른 방향으로 변할 수 있으므로 성공 증가만으로 정책을 평가하지 않는다. 그래프 추가, 탐색 추가, 온라인 검증, 불확실성 전파의 효과가 0이거나 음수인 행도 삭제하지 않았다. `v08_preflight`는 초기에 세 조건을 반까지만 실행한 연결 검사이며, 정책 성능 선택에 쓰지 않았다. 초기 연결 검사 뒤 N/G controller 복구 시 가상의 sync event를 추가하지 않도록 보존된 v0.7 controller의 기존 복구 수정을 사용했고, 정식 검사에서 모든 새 정책의 상태 일치를 확인했다. 테스트 이전 연결 검사와 최종 실행의 runtime digest 차이는 이 수정 및 검증 모듈 추가 이력을 그대로 보존한 것이다. 공식 개발/확인은 동일한 고정 runtime을 사용했다.
 
 ## 8. 검증·복구·보존
 
@@ -172,7 +180,7 @@ python -m track_b_v08.experiment --stage test --out results/new_resume_check --s
 python -m track_b_v08.experiment --stage test --out results/new_resume_check --seeds 0 --conditions U_CL --scenarios E5 --resume --verify-resume
 ```
 
-공식 병렬 명령은 이미 끝난 worker 결과를 재개·병합한다. 새로 다시 계산하려면 다른 `--out` 이름을 사용한다. 확인은 보존된 freeze의 runtime digest가 일치해야 시작한다. 테스트 seed의 추가 결과는 공식 확인 집계에 넣지 않는다.
+공식 병렬 명령은 완성된 canonical 결과가 있으면 실험이나 메타데이터를 다시 쓰지 않고 재사용한다. 이 빠른 재개 경로도 396개 실행에 대해 메타데이터 SHA-256 불변을 확인했다. 진행 중 worker가 남아 있으면 해당 worker 결과를 재개·병합한다. 새로 다시 계산하려면 다른 `--out` 이름을 사용한다. 확인은 보존된 freeze의 runtime digest가 일치해야 시작한다. 테스트 seed의 추가 결과는 공식 확인 집계에 넣지 않는다.
 
 각 공식 단계의 `transitions.csv.gz`에는 온라인 목표 행동과 continuation을 포함한 실제 전환 104,544행이 있으며, 모든 입력 이력·익명 행동 번호·실제 관측을 제공한다. warmup은 온라인 CSV에 중복 계상하지 않고 monitor/bank 증거 상태와 시드로 보존한다. CSV는 체크포인트 수치를 그대로 추출했고 float32 바이트 digest로 무손실 round trip을 검증했다. `transitions_schema.json`에 열 정의와 파일 SHA-256이 있다. 그림 생성만 별도 격리 설치한 matplotlib 3.11.2를 사용했으며, 실험용 NumPy/torch 환경은 바꾸지 않았다.
 
@@ -193,6 +201,10 @@ python -m track_b_v08.experiment --stage test --out results/new_resume_check --s
         interpretation+=f"- {cmp['label']} ({cmp['a']}−{cmp['b']}): 성공률 {100*m['goal_success_rate']['pooled_delta']:+.3f}%p, oracle 손실 {m['oracle_planning_loss']['pooled_delta']:+.6f}. {direction}.\n"
     interpretation+='\n탐색·관계 검증의 유용성은 관련 제거 비교의 최종 목표 지표로 판단하며, 관계 판정이 빨라졌다는 사실만으로 목표 달성 기여를 주장하지 않는다. 3개 모델의 기술적 결과이므로 양의 차이도 일반적인 우월성의 증거로 확대하지 않는다.\n\n'
     text=text.replace('### 시나리오별 성공과 손실',interpretation+'### 시나리오별 성공과 손실')
+    prefix_share=100*a['I_CL']['earlier_actions_oracle_loss']/a['I_CL']['oracle_planning_loss']
+    bottleneck=f'\nI_CL의 남은 oracle 손실 중 {prefix_share:.1f}%는 마지막 행동 이전에 선택한 prefix에서 발생했다. 실제 관측 후 다시 계획해도 이미 선택한 prefix를 되돌릴 수 없으므로, 관측 피드백만으로 잔여 손실이 사라지지는 않는다. 이는 검색 후보를 누락한 solver 오류와 구분되는, 이른 시점의 예측·순위 매김 문제를 조사할 근거다.\n'
+    text=text.replace('## 9. 해석 한계 및 다음 판단','## 9. 해석 한계 및 다음 판단\n'+bottleneck)
+
 
     text=text.replace('## 5. 독립 확인 결과 — 모든 조건','## 5. 독립 확인 결과 — 모든 조건\n\n![독립 확인 주요 지표](v08_confirmation_metrics.png)')
     file=ROOT/'docs/TRACK_B_V0_8_REPORT_KO.md';file.write_text(text,encoding='utf-8');print(file)
