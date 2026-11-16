@@ -63,7 +63,7 @@ def main():
     plt.close(fig)
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
-    for f in sorted((out / 'runs').glob('*_growth.json')):
+    for f in sorted((out / 'runs').glob('m?_growth.json')):
         r = json.loads(f.read_text())
         m = r['lock']['model']
         axes[0].plot([s['step'] for s in r['knowledge']], [s['parameters'] for s in r['knowledge']], marker='o', label=f'model {m}')

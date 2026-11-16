@@ -54,7 +54,7 @@ def main():
     discovery = []
     models_seen = []
 
-    for path in sorted((out / 'checkpoints').glob('*_growth.pt')):
+    for path in sorted((out / 'checkpoints').glob('m?_growth.pt')):
         state = restore(path)
         base = state['learner']
         model = state['lock']['model']

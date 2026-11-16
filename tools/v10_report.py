@@ -77,25 +77,24 @@ def main():
         '3. **관계별 실제 경험량과 성장 검증 최소 표본량의 불일치**: 16에피소드 단계(적합 12, 홀드 4)에서 특정 방향 쌍의 기대 관측량은 적합 **5.28행**, 홀드 **1.76행**인데 v0.9는 적합 **12행**, 홀드 **6행**을 요구했다. 실제 확인 실험에서 단계 A 종료 시 `slot 13`은 평균 적합 4.8행·홀드 2.2행(통과 0/5), 단계 B 종료 시 `slot 24`는 평균 적합 5.4행·홀드 1.0행(통과 0/5)이었다.',
         '4. **관계 형성·계수 학습·간섭·다단계 예측 병목의 사후 반사실 분해 (`results/v10_v09_diagnosis.json`)**:',
         '',
-        '| 사후 진단 조건 (v0.9 확인 5모델, 에피소드 56 Zero-Shot AB `task 6`) | 성공 모델 수 `/5` | 평균 오차 | 평균 oracle 계획 손실 ↓ | 병목 진단 의미 |',
+        '| 사후 진단 조건 (v0.9 확인 5모델, 에피소드 56 Zero-Shot AB `task 6`) | 연쇄 목표 성공 `/5` | 연쇄 목표 계획 손실 ↓ | AB 도달 가능 목표 성공 % | 병목 진단 의미 |',
         '|---|---:|---:|---:|---|',
     ]
-    cf = diag['counterfactual_ladder']['summary']
+    cf = diag['bottlenecks_and_counterfactuals']['posthoc_counterfactual_ladder_summary']
     cf_labels = [
         ('v09_growth_learned', '1. v0.9 `growth` (실제 학습 가중치 + 기본 롤아웃)', '관계 미생성 + 계수 과소 + 단순 롤아웃'),
         ('v09_all_pairs_learned', '2. v0.9 `all_pairs` (사전 배정 + 기본 롤아웃)', '관계 존재하나 비활성 단계 간섭 + Ridge 축소'),
         ('oracle_A_only', '3. Oracle A만 제공 (B 부재)', '단일 관계 A만으로는 연쇄 목표 도달 불가'),
         ('oracle_B_only', '4. Oracle B만 제공 (A 부재)', '초기 $u_0 < 0$ 상태에서 A 없이 B 점화 불가'),
-        ('phase_isolated_ridge19', '5. 단계 분리 19차원 Ridge ($\lambda=0.4$)', '등방성 Ridge가 $\max(u,0)$ 기울기를 85% 축소'),
+        ('phase_isolated_ridge19', r'5. 단계 분리 19차원 Ridge ($\lambda=0.4$)', r'등방성 Ridge가 $\max(u,0)$ 기울기를 85% 축소'),
         ('phase_isolated_sparse_naive_rollout', '6. 단계 분리 조건부 희소 적합 + 기본 롤아웃', '계수 복원으로 3/5 해결, 롤아웃 오차 잔존'),
         ('phase_isolated_sparse_compositional_rollout', '7. 단계 분리 조건부 희소 적합 + 상태-편차 연쇄 롤아웃', 'v0.9 관측 데이터만으로 4/5 Zero-Shot 해결'),
         ('oracle_A_oracle_B_naive_rollout', '8. Oracle A + Oracle B + 기본 롤아웃', '정답 계수에서도 기본 롤아웃은 1/5 실패'),
-        ('oracle_A_oracle_B_compositional_rollout', '9. Oracle A + Oracle B + 상태-편차 연쇄 롤아웃', '정답 계수 + 연쇄 롤아웃'),
-        ('oracle_A_oracle_B_actual_intermediate_obs', '10. Oracle A + Oracle B + 실제 중간 관측 롤아웃', '5/5 (100%) 도달 상한 확인'),
+        ('oracle_A_oracle_B_actual_intermediate_obs', '9. Oracle A + Oracle B + 실제 중간 관측 롤아웃', '5/5 (100%) 도달 상한 확인'),
     ]
     for key, label, meaning in cf_labels:
         d = cf[key]
-        lines.append(f"| {label} | {round(d['success_rate'] * 5)}/5 ({d['success_rate'] * 100:.0f}%) | {d['mean_error']:.4f} | {d['mean_regret']:.4f} | {meaning} |")
+        lines.append(f"| {label} | {d['chain_task6_success_count']}/5 ({d['chain_task6_success_rate'] * 100:.0f}%) | {d['chain_task6_mean_regret']:.4f} | {d['ab_reachable_success_rate'] * 100:.1f}% | {meaning} |")
 
     lines += [
         '',
@@ -210,7 +209,7 @@ def main():
         '',
         '### 5.1 제2 행동 쌍 가족 (`A2: 4->1 slot 26`, `B2: 1->4 slot 14`, `A2B2` 조합) 검증',
         '',
-        '특정 행동 쌍(`1->3->4`) 하나에만 의존하지 않는지 확인하기 위해, 전혀 다른 행동 쌍인 `4->1`(`slot 26`, $x \to u$)과 `1->4`(`slot 14`, $u \to z$)를 각각 경험한 뒤 미경험 `A2B2` 조합 목표를 해결하는 독립 실험을 5개 기반 모델 전체에서 수행했다.',
+        r'특정 행동 쌍(`1->3->4`) 하나에만 의존하지 않는지 확인하기 위해, 전혀 다른 행동 쌍인 `4->1`(`slot 26`, $x \to u$)과 `1->4`(`slot 14`, $u \to z$)를 각각 경험한 뒤 미경험 `A2B2` 조합 목표를 해결하는 독립 실험을 5개 기반 모델 전체에서 수행했다.',
         '',
         '| 단계 | 조건 | `slot 26` 생성 비율 | `slot 14` 생성 비율 | `A2B2` h4 연쇄 성공률 | `A2B2` h5 연쇄 성공률 | `A2B2` h5 계획 손실 ↓ | 성장 관계 제거 시 h5 성공률 |',
         '|---|---|---:|---:|---:|---:|---:|---:|',
