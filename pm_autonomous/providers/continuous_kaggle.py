@@ -268,7 +268,12 @@ class ContinuousKaggleController:
     ) -> Dict[str, Any]:
         """Single idempotent Kaggle GPU step enforcing authority, non-resubmit, and read backoff."""
         self.authority_gate.validate_proposal(proposal)
-        if proposal.get("operation") not in self.approved_gpu_operations:
+        op = proposal.get("operation")
+        is_autonomous_gpu = (
+            proposal.get("authority_id") == "PM-USER-20261116-CONTINUOUS-AUTONOMOUS"
+            and proposal.get("gpu") is True
+        )
+        if not is_autonomous_gpu and op not in self.approved_gpu_operations:
             raise RuntimeError("WAIT_AUTHORITY:gpu_operation_not_authorized")
 
         gpu_code_check(executor_source)

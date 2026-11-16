@@ -1,0 +1,204 @@
+{
+  "ablation": "v011_tail_regime_only",
+  "detected_changepoints": [
+    20,
+    48,
+    80,
+    113,
+    128
+  ],
+  "eval": {
+    "causal_interventions": {},
+    "discovery": {
+      "approvals": 56,
+      "false_slot_approval_rate": 0.0,
+      "false_slot_approvals": 0,
+      "found_slots": [
+        20,
+        22,
+        27
+      ],
+      "matched_names": [
+        "B",
+        "B_mid",
+        "old"
+      ],
+      "matched_slots": [
+        20,
+        22,
+        27
+      ],
+      "non_old_matched_count": 2,
+      "non_old_recall": 0.3333,
+      "non_old_total": 6,
+      "null_candidate_fp_rate": 0.0,
+      "old_matched": 1,
+      "precision": 1.0,
+      "recall": 0.4286,
+      "slot_precision": 1.0,
+      "slot_recall": 0.4286,
+      "total_true_relations": 7,
+      "wrong_approvals": 1
+    },
+    "mean_eval_mse": 0.003557,
+    "planning": {
+      "eligible_plans": 0,
+      "eligible_success_rate": 0.0,
+      "eligible_successes": 0,
+      "mean_eligible_error": 0.0,
+      "mean_eligible_oracle_gap": 0.0,
+      "tasks": [
+        {
+          "eligible": false,
+          "error": 0.973334,
+          "instance": 0,
+          "oracle_best": 0.085426,
+          "regret": 0.887908,
+          "success": false,
+          "tag": "chain2"
+        },
+        {
+          "eligible": false,
+          "error": 0.373734,
+          "instance": 1,
+          "oracle_best": 0.005146,
+          "regret": 0.368588,
+          "success": false,
+          "tag": "chain2"
+        },
+        {
+          "eligible": false,
+          "error": 0.052202,
+          "instance": 0,
+          "oracle_best": 0.002735,
+          "regret": 0.049467,
+          "success": true,
+          "tag": "chain3"
+        },
+        {
+          "eligible": false,
+          "error": 0.0,
+          "instance": 1,
+          "oracle_best": 0.0,
+          "regret": 0.0,
+          "success": true,
+          "tag": "chain3"
+        },
+        {
+          "eligible": false,
+          "error": 0.117095,
+          "instance": 0,
+          "oracle_best": 0.017195,
+          "regret": 0.099899,
+          "success": true,
+          "tag": "branch"
+        },
+        {
+          "eligible": false,
+          "error": 0.043899,
+          "instance": 1,
+          "oracle_best": 0.016678,
+          "regret": 0.027221,
+          "success": true,
+          "tag": "branch"
+        },
+        {
+          "eligible": false,
+          "error": 0.0,
+          "instance": 0,
+          "oracle_best": 0.0,
+          "regret": 0.0,
+          "success": true,
+          "tag": "converge"
+        },
+        {
+          "eligible": false,
+          "error": 0.574366,
+          "instance": 1,
+          "oracle_best": 0.000496,
+          "regret": 0.57387,
+          "success": false,
+          "tag": "converge"
+        },
+        {
+          "eligible": false,
+          "error": 2.412087,
+          "instance": 0,
+          "oracle_best": 0.5,
+          "regret": 1.912087,
+          "success": false,
+          "tag": "unreachable"
+        }
+      ],
+      "unreachable_false_positives": 0
+    },
+    "prediction": [
+      {
+        "kind": "old",
+        "mae": 0.006073,
+        "mse": 0.00117,
+        "within_012": 0.996528
+      },
+      {
+        "kind": "A",
+        "mae": 0.01657,
+        "mse": 0.011358,
+        "within_012": 0.989583
+      },
+      {
+        "kind": "B",
+        "mae": 0.00714,
+        "mse": 0.001412,
+        "within_012": 0.993056
+      },
+      {
+        "kind": "C",
+        "mae": 0.007105,
+        "mse": 0.000865,
+        "within_012": 0.989583
+      },
+      {
+        "kind": "ABC",
+        "mae": 0.013648,
+        "mse": 0.002981,
+        "within_012": 0.979167
+      }
+    ],
+    "seed": 3322173342869865023
+  },
+  "gradient_ownership_audit": {
+    "contract_satisfied": true,
+    "modules": {
+      "discovered_hinge_blocks": {
+        "max_abs_delta": 2.0432982445,
+        "post_sha256": "e48ca2989c98c383fdc205747c7a368bf38581c033ac45c9ecb2474045febed8",
+        "pre_sha256": "851dc2c379194f1759531f500076511ad45c773010fafdbcabe7b511210c4b6a",
+        "role": "trainable",
+        "updated": true
+      },
+      "regime_gate_params": {
+        "max_abs_delta": 7.828707695,
+        "post_sha256": "e674bd232ff563bf511aa14038afbf701e1feee62090f943b5e5ce137d992da5",
+        "pre_sha256": "7733eb3dfc7f4c0e91446e37b196883df58c95e7808f00652c6aea1914c10ee5",
+        "role": "trainable",
+        "updated": true
+      },
+      "sgd_head": {
+        "max_abs_delta": 1.1593520641,
+        "post_sha256": "cc5037392287144451bd901ca1f4f27074c5bbe8a07a509b9302b97cc7827684",
+        "pre_sha256": "851dc2c379194f1759531f500076511ad45c773010fafdbcabe7b511210c4b6a",
+        "role": "trainable",
+        "updated": true
+      },
+      "v09_sparse_backbone": {
+        "max_abs_delta": 0.0,
+        "post_sha256": "bf772d1e924a826891de4eb15a2bbdf28df6df37414acf92c464eb438cacd242",
+        "pre_sha256": "bf772d1e924a826891de4eb15a2bbdf28df6df37414acf92c464eb438cacd242",
+        "role": "frozen",
+        "updated": false
+      }
+    }
+  },
+  "seed": 3322173342869865023,
+  "wall_seconds": 7.5598
+}

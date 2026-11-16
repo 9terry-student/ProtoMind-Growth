@@ -1,0 +1,265 @@
+{
+  "ablation": "v013_low_lr_backbone_adapter",
+  "detected_changepoints": [
+    49,
+    80,
+    88,
+    115,
+    128
+  ],
+  "eval": {
+    "causal_interventions": {},
+    "discovery": {
+      "approvals": 17,
+      "false_slot_approval_rate": 0.0,
+      "false_slot_approvals": 0,
+      "found_slots": [
+        19
+      ],
+      "matched_names": [
+        "old"
+      ],
+      "matched_slots": [
+        19
+      ],
+      "non_old_matched_count": 0,
+      "non_old_recall": 0.0,
+      "non_old_total": 6,
+      "null_candidate_fp_rate": 0.0,
+      "old_matched": 1,
+      "precision": 1.0,
+      "recall": 0.1429,
+      "slot_precision": 1.0,
+      "slot_recall": 0.1429,
+      "total_true_relations": 7,
+      "wrong_approvals": 6
+    },
+    "mean_eval_mse": 0.020064,
+    "planning": {
+      "eligible_plans": 2,
+      "eligible_success_rate": 0.0,
+      "eligible_successes": 0,
+      "mean_eligible_error": 1.396786,
+      "mean_eligible_oracle_gap": 1.396786,
+      "tasks": [
+        {
+          "eligible": false,
+          "error": 0.321861,
+          "instance": 0,
+          "oracle_best": 0.028139,
+          "regret": 0.293722,
+          "success": false,
+          "tag": "chain2"
+        },
+        {
+          "eligible": true,
+          "error": 2.158063,
+          "instance": 1,
+          "oracle_best": 0.0,
+          "regret": 2.158063,
+          "success": false,
+          "tag": "chain2"
+        },
+        {
+          "eligible": false,
+          "error": 0.0,
+          "instance": 0,
+          "oracle_best": 0.0,
+          "regret": 0.0,
+          "success": true,
+          "tag": "chain3"
+        },
+        {
+          "eligible": true,
+          "error": 0.635509,
+          "instance": 1,
+          "oracle_best": 0.0,
+          "regret": 0.635509,
+          "success": false,
+          "tag": "chain3"
+        },
+        {
+          "eligible": false,
+          "error": 0.006815,
+          "instance": 0,
+          "oracle_best": 0.006815,
+          "regret": 0.0,
+          "success": true,
+          "tag": "branch"
+        },
+        {
+          "eligible": false,
+          "error": 0.120147,
+          "instance": 1,
+          "oracle_best": 0.0,
+          "regret": 0.120147,
+          "success": false,
+          "tag": "branch"
+        },
+        {
+          "eligible": false,
+          "error": 0.0447,
+          "instance": 0,
+          "oracle_best": 0.001592,
+          "regret": 0.043108,
+          "success": true,
+          "tag": "converge"
+        },
+        {
+          "eligible": false,
+          "error": 0.180517,
+          "instance": 1,
+          "oracle_best": 0.002976,
+          "regret": 0.177541,
+          "success": false,
+          "tag": "converge"
+        },
+        {
+          "eligible": false,
+          "error": 0.5,
+          "instance": 0,
+          "oracle_best": 0.5,
+          "regret": 0.0,
+          "success": false,
+          "tag": "unreachable"
+        }
+      ],
+      "unreachable_false_positives": 0
+    },
+    "prediction": [
+      {
+        "kind": "old",
+        "mae": 0.08942,
+        "mse": 0.016312,
+        "within_012": 0.71875
+      },
+      {
+        "kind": "A",
+        "mae": 0.084304,
+        "mse": 0.014672,
+        "within_012": 0.767361
+      },
+      {
+        "kind": "B",
+        "mae": 0.107612,
+        "mse": 0.036566,
+        "within_012": 0.704861
+      },
+      {
+        "kind": "C",
+        "mae": 0.080118,
+        "mse": 0.013157,
+        "within_012": 0.791667
+      },
+      {
+        "kind": "ABC",
+        "mae": 0.098255,
+        "mse": 0.019613,
+        "within_012": 0.704861
+      }
+    ],
+    "seed": 7292163868629388953
+  },
+  "forward_usage_perturbation": {
+    "all_passed": true,
+    "checked": true,
+    "modules": {
+      "backbone_adapter": {
+        "passed": true,
+        "predict_batch_max_diff": 0.19462316,
+        "rollout_max_diff": 0.20437443
+      },
+      "discovered_hinge_blocks": {
+        "passed": true,
+        "predict_batch_max_diff": 0.05000004,
+        "rollout_max_diff": 0.27207589
+      },
+      "neural_residual_transition_head": {
+        "passed": true,
+        "predict_batch_max_diff": 2.80984592,
+        "rollout_max_diff": 7.61827612
+      },
+      "regime_gate_params": {
+        "passed": true,
+        "predict_batch_max_diff": 0.00056276,
+        "rollout_max_diff": 0.00474274
+      },
+      "regime_slot_memory": {
+        "passed": true,
+        "predict_batch_max_diff": 0.05000004,
+        "rollout_max_diff": 0.21632808
+      },
+      "sgd_head": {
+        "passed": true,
+        "predict_batch_max_diff": 0.14186285,
+        "rollout_max_diff": 0.11222149
+      }
+    },
+    "regime_prior_alters_forward": true,
+    "regime_prior_max_diff": 0.00131842
+  },
+  "gradient_ownership_audit": {
+    "contract_satisfied": true,
+    "modules": {
+      "backbone_adapter": {
+        "max_abs_delta": 0.0173205286,
+        "post_sha256": "e20a791dbca33df41830ccca9d79cbab70bf4b5fb1ad6f5c5f2fbeed92045ede",
+        "pre_sha256": "e92518bb997d5763f91c8b663afd6801165e1e08ee37c5107f2611bfd7ff32f8",
+        "role": "trainable",
+        "updated": true
+      },
+      "discovered_hinge_blocks": {
+        "max_abs_delta": 0.6639956236,
+        "post_sha256": "d359e7d8542a24db0cfd87a634a182507138570589f0aefe812da57ca86c9f8c",
+        "pre_sha256": "851dc2c379194f1759531f500076511ad45c773010fafdbcabe7b511210c4b6a",
+        "role": "trainable",
+        "updated": true
+      },
+      "neural_residual_transition_head": {
+        "max_abs_delta": 0.3233253956,
+        "post_sha256": "1bd1fa480c08c6e3ad2893d579cb5b071b8a91ca957f5f4c553a5f4ef1745345",
+        "pre_sha256": "93d7db24e8226c570f5cb753ba27691e4c7398043244ff8944f50a4a4a6a754c",
+        "role": "trainable",
+        "updated": true
+      },
+      "regime_gate_params": {
+        "max_abs_delta": 5.7134723663,
+        "post_sha256": "be909bc1ba42080ecd096534ad649c867bce7ccf70668e96e221ecb00f975925",
+        "pre_sha256": "80bc6fe7f8f3bf66c2a756f319bdf440e52a89a43845f05aeaf7782c25721a7c",
+        "role": "trainable",
+        "updated": true
+      },
+      "regime_slot_memory": {
+        "max_abs_delta": 1.0239977837,
+        "post_sha256": "42430dafacfb146b442b390f097dd8e4c4562e5a1f16fd1fb4992a319f6747d7",
+        "pre_sha256": "f304154f59c5bfcec3ffa8e6f889196cc01fbed2b00b6a22dcb180885e0cd347",
+        "role": "trainable",
+        "updated": true
+      },
+      "sgd_head": {
+        "max_abs_delta": 0.5208673477,
+        "post_sha256": "8091c039a3c039a167ecf4f7e8eca35b0893e1ee2b22724d052237a2d8de3b5b",
+        "pre_sha256": "851dc2c379194f1759531f500076511ad45c773010fafdbcabe7b511210c4b6a",
+        "role": "trainable",
+        "updated": true
+      },
+      "v09_sparse_backbone": {
+        "max_abs_delta": 0.0,
+        "post_sha256": "111f34ba436694f346274ae3c9968b97cf14294e47b32bd9e6a035f977cf22eb",
+        "pre_sha256": "111f34ba436694f346274ae3c9968b97cf14294e47b32bd9e6a035f977cf22eb",
+        "role": "frozen",
+        "updated": false
+      }
+    }
+  },
+  "k_step_rollout_mse": {
+    "1": 0.023872,
+    "2": 0.031547,
+    "3": 0.035459,
+    "4": 0.034722,
+    "5": 0.034614
+  },
+  "seed": 7292163868629388953,
+  "slot_scale_nonzero_after_finalize": true,
+  "wall_seconds": 8.8906
+}

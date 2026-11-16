@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import os
 from pathlib import Path
 import shutil
@@ -11,9 +12,13 @@ from typing import Any, Dict, List, Optional
 import uuid
 
 from .adapters import PlatformAdapter, get_platform_adapter
+from .blind_env import FROZEN_V101_CONFIRMATION_SEEDS, generate_disjoint_dev_seeds
 from .broker import ResourceBroker
 from .coordination import ParallelCoordinator
 from .core import (
+    APPROVED_DIAGNOSTIC_OPERATIONS,
+    CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
+    DIAGNOSTIC_AUTHORITY_ID,
     AuthorityGate,
     CheckpointManager,
     Ledger,
@@ -25,43 +30,51 @@ from .core import (
     once_write_json,
     sha_file,
     utc_now_iso,
+    validate_gradient_ownership_contract,
 )
 from .isolation import equivalent, inspect_source, run_isolated_source
 from .ports.v101_diagnostics import (
+    PORTS as DIAGNOSTIC_PORTS,
     evaluate_unlabeled_changepoints_posthoc,
     get_diagnostic_port,
     list_diagnostic_ports,
+)
+from .research_runner import (
+    inspect_research_source,
+    run_research_source,
+    verify_research_agreement,
 )
 from .roles import AntigravityAutonomousBackend, RoleBackend
 from .slots import AwaitingAgentTurn
 
 
-def bootstrap_workspace(
-    paths: RuntimePaths,
-    *,
-    provenance_memory_path: Optional[Path] = None,
-) -> None:
-    """Initialize a fresh, Codex-isolated Antigravity runtime workspace from frozen baseline docs."""
-    paths.ensure_dirs()
+@dataclass(frozen=True)
+class ResearchPort:
+    port_id: str
+    operation: str
+    hypothesis_focus: str
+    title: str
+    contract: str
+    input_schema_desc: str
+    research_mode: bool = True
+
+
+DEFAULT_RESEARCH_OUTPUT_CONTRACT = (
+    "Write a standalone reproducible Python script (NumPy/PyTorch allowed, zero oracle leakage to learner/detector/planner). "
+    "sys.argv[1]=INPUT.json, sys.argv[2]=expected_input_sha256, sys.argv[3]=artifacts_dir. "
+    "Read raw bytes of sys.argv[1], verify sha256 == sys.argv[2]. Use ONLY dev_seeds from INPUT.json (never frozen confirmation seeds). "
+    "Save raw per-seed/per-ablation results and model checkpoints inside artifacts_dir. "
+    "Verify every frozen_modules and trainable_modules entry from proposal['gradient_ownership_contract'] by recording pre_sha256, post_sha256, max_abs_delta, and updated bool. "
+    "Print final single-line JSON to stdout: "
+    "{input_sha256:<actual>, metrics:{...}, ablations:{...}, gradient_ownership_audit:{contract_satisfied:bool, modules:{name:{role,pre_sha256,post_sha256,max_abs_delta,updated}}}, checkpoint_manifest:{name:sha256}, raw_artifacts:{name:path}}."
+)
+
+
+def _baseline_auth_docs(paths: RuntimePaths) -> List[Path]:
     docs = paths.baseline_root / "docs"
     if not docs.is_dir():
         raise RuntimeError(f"INTEGRITY_FAILURE:missing baseline docs in {docs}")
-
-    user_scope = paths.research_root / "authority/USER_AUTHORITY_SCOPE.md"
-    if not user_scope.exists():
-        user_scope.write_text(
-            "# Antigravity Autonomous Research Authority Scope\n\n"
-            "- Approved scope (`PM-USER-20261116-DIAGNOSTIC`): read-only CPU stored-evidence "
-            "structural diagnostics & post-hoc evaluator decomposition on frozen commit "
-            "`a5c971381e0a0c7b96fd01cae72beb06d9ac5efa`.\n"
-            "- No training, no new gradient routes, no external data, no GPU runs without explicit approval.\n"
-            "- No oracle information may ever be exposed to deployed learner/planner policies.\n"
-            "- Proposals outside this scope remain `WAIT_AUTHORITY` with specs preserved.\n",
-            encoding="utf-8",
-            newline="\n",
-        )
-
-    auth_docs = [
+    return [
         docs / "PROTOMIND_LONG_TERM_MASTER_PLAN.md",
         docs / "TRACK_B_ORIGIN_RESEARCH_PROGRAM.md",
         docs / "RESEARCH_DECISIONS_AND_OPEN_QUESTIONS.md",
@@ -74,66 +87,160 @@ def bootstrap_workspace(
         paths.baseline_root / "track_b_v101/protocol.json",
         docs / "v101_confirmation_freeze.json",
         docs / "v101_confirmation_seeds.json",
-        user_scope,
     ]
+
+
+def _write_authority_documents(paths: RuntimePaths, *, overwrite: bool) -> None:
+    user_scope = paths.research_root / "authority/USER_AUTHORITY_SCOPE.md"
+    sci_auth = paths.research_root / "authority/SCIENTIFIC_AUTHORITY.md"
+    scope_md = (
+        "# Antigravity Continuous Autonomous Research Authority Scope\n\n"
+        "- Active Continuous Authority (`PM-USER-20261116-CONTINUOUS-AUTONOMOUS`): Ongoing user-approved "
+        "full autonomous scientific research equivalent to ContraMamba Mechanism under Charter P01-P17.\n"
+        "- Authorized autonomous operations without per-experiment user approval: theory/hypothesis generation, "
+        "new learning/inference mechanisms, architecture creation/modification/removal, parameter & gradient path "
+        "design, loss/objective modification, experiment/evaluation design, CPU & free GPU training, active experience "
+        "collection, ablations & causal interventions, independent verification & falsification, failure analysis, "
+        "theory revision/deprecation, and automatic follow-up cycles.\n"
+        "- Preserved Read-Only Diagnostic Authority (`PM-USER-20261116-DIAGNOSTIC`): Legacy read-only CPU stored-evidence "
+        "& post-hoc evaluator diagnostics on frozen commit `a5c971381e0a0c7b96fd01cae72beb06d9ac5efa`.\n"
+        "- Gradient Ownership Policy: Managed per-candidate as a preregistered scientific contract verified empirically "
+        "by the Independent Reviewer (no uncontracted or conflicting parameter mutations).\n"
+        "- Strictly Forbidden: oracle leakage to learner/planner (`oracle_to_model`/`oracle_to_policy`), reusing frozen "
+        "v0.10.1 confirmation seeds as new-architecture blind tests, modifying frozen baseline `a5c9713` or historical results, "
+        "paid billing/API-key fallback/account switch/quota bypass, or mutating ContraMamba/Codex state.\n"
+        "- Unbounded Discovery Horizon: `normal_max_cycles: null`, `max_versions: null`, `fixed_final_architecture: null`.\n"
+    )
+    sci_md = (
+        "# ProtoMind Scientific Authority Registry Summary\n\n"
+        f"- Primary Authority: `{CONTINUOUS_AUTONOMOUS_AUTHORITY_ID}` (CONTINUOUS_FULL_AUTONOMY)\n"
+        f"- Secondary Legacy Diagnostic Authority: `{DIAGNOSTIC_AUTHORITY_ID}` (READ_ONLY_DIAGNOSTIC)\n"
+        f"- Frozen Baseline Reference: `{paths.baseline_commit}` (IMMUTABLE)\n"
+        "- Charter Invariants: P01-P17, anti-oracle firewall, disjoint dev vs confirmation seeds, "
+        "adversarial P6 independence, checkpoint & raw-result preservation, per-candidate gradient contracts.\n"
+    )
+    if overwrite or not user_scope.exists():
+        user_scope.write_text(scope_md, encoding="utf-8", newline="\n")
+    if overwrite or not sci_auth.exists():
+        sci_auth.write_text(sci_md, encoding="utf-8", newline="\n")
+
     sources = [
         {
             "path": str(p),
             "sha256": sha_file(p),
             "classification": "existing_evidence_or_protocol_not_blanket_approval",
         }
-        for p in auth_docs
+        for p in _baseline_auth_docs(paths)
+    ] + [
+        {
+            "path": str(user_scope),
+            "sha256": sha_file(user_scope),
+            "classification": "current_user_continuous_autonomous_grant",
+        },
+        {
+            "path": str(sci_auth),
+            "sha256": sha_file(sci_auth),
+            "classification": "current_user_continuous_autonomous_grant",
+        },
     ]
+
     auth_reg = paths.research_root / "authority/AUTHORITY_REGISTRY.json"
-    if not auth_reg.exists():
+    if overwrite or not auth_reg.exists():
         atomic_write_json(
             auth_reg,
             {
-                "schema": 1,
+                "schema": 2,
                 "agent_id": paths.agent_id,
+                "active_authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
                 "authorities": [
                     {
-                        "id": "PM-USER-20261116-DIAGNOSTIC",
+                        "id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
+                        "scope": "Ongoing full autonomous ProtoMind research under P01-P17 (theories, architectures, gradient contracts, training, active collection, causal ablations, independent review, theory revision, follow-up)",
+                        "derivative_only": False,
+                        "ongoing_grant": True,
+                        "oracle_to_model": False,
+                        "paid_or_quota_bypass": False,
+                    },
+                    {
+                        "id": DIAGNOSTIC_AUTHORITY_ID,
                         "scope": "CPU stored-evidence and post-hoc evaluator diagnostics; no training",
                         "derivative_only": True,
-                    }
+                    },
                 ],
                 "sources": sources,
             },
         )
 
-    for rel_name, payload in (
-        (
-            "authority/FORBIDDEN_OPERATIONS.json",
+    forbidden_payload = {
+        "forbidden": [
+            "CM source/state/task/process mutation",
+            "Codex live TaskQueue/continuous overwrite",
+            "oracle truth into learner/planner/detector",
+            "uncontracted or conflicting gradient ownership",
+            "frozen baseline or historical cycle retroactive mutation",
+            "confirmation seed reuse for development tuning or seed replacement",
+            "paid/API-key/account/quota bypass fallback",
+            "unknown-outcome resubmission",
+        ]
+    }
+    forb_path = paths.research_root / "authority/FORBIDDEN_OPERATIONS.json"
+    if overwrite or not forb_path.exists():
+        atomic_write_json(forb_path, forbidden_payload)
+
+    grad_path = paths.research_root / "authority/GRADIENT_OWNERSHIP_REGISTRY.json"
+    if overwrite or not grad_path.exists():
+        existing_grad = load_json(grad_path) if grad_path.exists() else {}
+        atomic_write_json(
+            grad_path,
             {
-                "forbidden": [
-                    "CM source/state/task/process mutation",
-                    "Codex live TaskQueue/continuous overwrite",
-                    "oracle truth into learner/planner",
-                    "new gradient without explicit approval",
-                    "confirmation tuning or seed replacement",
-                    "paid/API-key/account fallback",
-                    "unknown-outcome resubmission",
-                ]
-            },
-        ),
-        (
-            "authority/GRADIENT_OWNERSHIP_REGISTRY.json",
-            {
-                "approved_new_training_paths": [],
+                "contract_mode": "PER_CANDIDATE_PREREGISTERED_AND_INDEPENDENTLY_VERIFIED",
+                "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
                 "baseline_v101": "optimizer owns sgd_head only; sparse net under torch.no_grad()",
-                "current_execution": "NO_TRAINING_ALL_MODEL_STATE_READ_ONLY",
-                "new_gradient": "WAIT_AUTHORITY",
+                "registered_contracts": existing_grad.get("registered_contracts", []),
             },
-        ),
-        (
-            "authority/SEED_REGISTRY.json",
-            load_json(docs / "v101_confirmation_seeds.json"),
-        ),
-    ):
-        dest = paths.research_root / rel_name
-        if not dest.exists():
-            once_write_json(dest, payload)
+        )
+
+
+def upgrade_workspace_authority(paths: RuntimePaths) -> None:
+    """Upgrade an existing workspace's Scientific Authority files without touching historical cycles or memory."""
+    paths.ensure_dirs()
+    _write_authority_documents(paths, overwrite=True)
+
+    docs = paths.baseline_root / "docs"
+    seed_dest = paths.research_root / "authority/SEED_REGISTRY.json"
+    if not seed_dest.exists():
+        once_write_json(seed_dest, load_json(docs / "v101_confirmation_seeds.json"))
+
+    goal_path = paths.research_root / "state/GOAL.json"
+    atomic_write_json(
+        goal_path,
+        {
+            "agent_id": paths.agent_id,
+            "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
+            "normal_max_cycles": None,
+            "max_versions": None,
+            "fixed_final_architecture": None,
+            "objective": "ProtoMind P01-P17; continuous autonomous discovery of learning principles, architectures, and verifiable compositional generalization",
+            "resources": ["cpu", "free_gpu_if_available"],
+            "kaggle_prefix": paths.kaggle_prefix,
+            "git_branch": paths.agent_branch,
+        },
+    )
+
+
+def bootstrap_workspace(
+    paths: RuntimePaths,
+    *,
+    provenance_memory_path: Optional[Path] = None,
+) -> None:
+    """Initialize a fresh, Codex-isolated Antigravity runtime workspace from frozen baseline docs."""
+    paths.ensure_dirs()
+    _write_authority_documents(paths, overwrite=False)
+
+    docs = paths.baseline_root / "docs"
+    seed_dest = paths.research_root / "authority/SEED_REGISTRY.json"
+    if not seed_dest.exists():
+        once_write_json(seed_dest, load_json(docs / "v101_confirmation_seeds.json"))
 
     goal_path = paths.research_root / "state/GOAL.json"
     if not goal_path.exists():
@@ -141,9 +248,12 @@ def bootstrap_workspace(
             goal_path,
             {
                 "agent_id": paths.agent_id,
+                "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
                 "normal_max_cycles": None,
-                "objective": "ProtoMind P01-P17; independent Antigravity autonomous architecture & diagnostic research within authority",
-                "resources": ["cpu"],
+                "max_versions": None,
+                "fixed_final_architecture": None,
+                "objective": "ProtoMind P01-P17; continuous autonomous discovery of learning principles, architectures, and verifiable compositional generalization",
+                "resources": ["cpu", "free_gpu_if_available"],
                 "kaggle_prefix": paths.kaggle_prefix,
                 "git_branch": paths.agent_branch,
             },
@@ -171,7 +281,7 @@ def bootstrap_workspace(
                 "technical_failures": [],
                 "scientific_failures": ["v0.10.1 does not demonstrate blind compositional generalization"],
                 "forbidden": [],
-                "awaiting_authority": ["new gradient routes; new model training / GPU protocol"],
+                "awaiting_authority": [],
                 "next_questions": [
                     "Regime interference across inactive vs active phases",
                     "Upstream-gated active support starvation and hold shortage",
@@ -193,6 +303,7 @@ class AntigravityResearchEngine:
         backend: Optional[RoleBackend] = None,
         coordinator: Optional[ParallelCoordinator] = None,
         auto_drive_sync: bool = False,
+        auto_git_backup: bool = False,
     ) -> None:
         self.paths = paths
         self.adapter = adapter or get_platform_adapter()
@@ -202,6 +313,7 @@ class AntigravityResearchEngine:
         self.checkpoints = CheckpointManager(paths.research_root, paths.agent_id)
         self.coordinator = coordinator or ParallelCoordinator(paths)
         self.auto_drive_sync = auto_drive_sync
+        self.auto_git_backup = auto_git_backup
 
     def _status_path(self) -> Path:
         return self.paths.research_root / "state/STATUS.json"
@@ -243,6 +355,112 @@ class AntigravityResearchEngine:
             lines.append(f"- **{k}**: `{state[k]}`")
         self._status_md_path().write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
+    def re_adjudicate_awaiting_authority(self) -> List[Dict[str, Any]]:
+        """Re-evaluate previously parked WAIT_AUTHORITY proposals under active AuthorityGate scope.
+
+        Preserves original archived WAIT_AUTHORITY artifacts immutably while logging
+        `WAIT_AUTHORITY_REEVALUATED` and promoting eligible candidates into `hypotheses/runnable/`.
+        """
+        self.paths.ensure_dirs()
+        self.authority_gate.verify_sources()
+        await_dir = self.paths.research_root / "hypotheses/awaiting_authority"
+        runnable_dir = self.paths.research_root / "hypotheses/runnable"
+        registry = load_json(self.paths.research_root / "authority/AUTHORITY_REGISTRY.json")
+        has_autonomous_grant = any(
+            a.get("id") == CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
+            for a in registry.get("authorities", [])
+        )
+        if not has_autonomous_grant:
+            return []
+
+        ledger_db = self.paths.research_root / "registry/events.sqlite"
+        jsonl_snap = self.paths.research_root / "registry/events_snapshot.jsonl"
+        ledger = (
+            Ledger.restore_from_jsonl(jsonl_snap, ledger_db)
+            if (not ledger_db.exists() and jsonl_snap.exists())
+            else Ledger(ledger_db)
+        )
+        decisions: List[Dict[str, Any]] = []
+        try:
+            ledger.verify()
+            for p in sorted(await_dir.glob("*.json")):
+                if p.name.endswith(".readjudicated.json"):
+                    continue
+                archived = load_json(p)
+                if archived.get("status") != "WAIT_AUTHORITY":
+                    continue
+                proposal = dict(archived.get("proposal") or {})
+                hid = str(proposal.get("hypothesis_id") or p.stem)
+                receipt_path = await_dir / f"{hid}.readjudicated.json"
+                if receipt_path.exists():
+                    continue
+
+                # Build candidate promoted under CONTINUOUS_AUTONOMOUS_AUTHORITY_ID if eligible
+                promoted = dict(proposal)
+                promoted["authority_id"] = CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
+                if hid == "H-V011-REGIME-CHANGEPOINT-ARCH":
+                    promoted["hypothesis_id"] = "H-V011-REGIME-CHANGEPOINT-ARCH-V1"
+                    promoted["parent_hypothesis_id"] = "H-V011-CHANGEPOINT-PREREQ"
+                    promoted["operation"] = "candidate_v011_regime_architecture"
+                    promoted["implementation"] = "v011_tail_regime_active_probe_v1"
+                    promoted["evidence"] = (
+                        str(proposal.get("evidence", ""))
+                        + " Cycle 4 falsified bottom-75% trimmed AR-RLS CUSUM (F1=0.0), showing regime shifts concentrate in upper-tail conditional residuals."
+                    ).strip()
+                    promoted["mechanism"] = (
+                        "Dual-regime causal architecture without bottom trimming: "
+                        "(1) upper-tail surprise & bidirectional sliding window / action-conditional slice divergence for regime segmentation, "
+                        "(2) active boundary-seeking exploration targeting high-uncertainty candidate slots near estimated threshold, "
+                        "(3) per-regime conditional hinge slot memory with frozen-anchor non-forgetting preservation."
+                    )
+                    promoted["ablations"] = (
+                        "Compare v101_growth_baseline vs v011_tail_regime_only vs v011_active_probe_only vs v011_full vs v011_no_preserve across fresh disjoint secrets.randbits(63) seeds."
+                    )
+                    promoted["gradient_ownership_contract"] = {
+                        "trainable_modules": ["sgd_head", "regime_gate_params", "discovered_hinge_blocks"],
+                        "frozen_modules": ["v09_sparse_backbone"],
+                        "forbidden_gradient_paths": ["oracle_truth", "v09_sparse_backbone"],
+                        "update_rule": "adam_on_sgd_head_plus_regime_weighted_conditional_ols_and_frozen_anchor_preservation",
+                        "verification_method": "Independent Reviewer verifies SHA-256 invariance on v09_sparse_backbone before/after training and recomputes seed-level & ablation metrics.",
+                    }
+                    promoted["output_contract"] = DEFAULT_RESEARCH_OUTPUT_CONTRACT
+                    promoted["unresolved"] = "Requires live multi-seed execution, ablation, and Independent Reviewer verification."
+
+                try:
+                    psha = self.authority_gate.validate_proposal(promoted)
+                    status = "ELIGIBLE_PROMOTED"
+                    reason = f"Authorized under {CONTINUOUS_AUTONOMOUS_AUTHORITY_ID}"
+                    dest_runnable = runnable_dir / f"{promoted['hypothesis_id']}.json"
+                    once_write_json(dest_runnable, promoted)
+                except RuntimeError as exc:
+                    psha = None
+                    status = "REMAINS_BLOCKED"
+                    reason = str(exc)
+
+                receipt = {
+                    "original_hypothesis_id": hid,
+                    "original_reason": archived.get("reason"),
+                    "promoted_hypothesis_id": promoted.get("hypothesis_id") if status == "ELIGIBLE_PROMOTED" else None,
+                    "promoted_sha256": psha,
+                    "decision": status,
+                    "reason": reason,
+                    "evaluated_at": utc_now_iso(),
+                }
+                once_write_json(receipt_path, receipt)
+                ledger.add("WAIT_AUTHORITY_REEVALUATED", receipt)
+                if status == "ELIGIBLE_PROMOTED":
+                    self.memory.record_cycle_update(
+                        cycle_id=f"readjudicate-{hid}",
+                        resolved_awaiting_prefixes=[f"{hid}:"],
+                        next_question=f"Execute re-authorized {promoted['hypothesis_id']} with Cycle 4 tail-regime + gradient contract.",
+                        parent_hypothesis_id=hid,
+                    )
+                decisions.append(receipt)
+            ledger.export_jsonl(jsonl_snap)
+        finally:
+            ledger.close()
+        return decisions
+
     def _select_next_awaiting_or_runnable(self, ledger: Ledger) -> Optional[Dict[str, Any]]:
         runnable_dir = self.paths.research_root / "hypotheses/runnable"
         seen = {x.get("sha256") for x in ledger.records("QUEUED_PROPOSAL_DECISION")}
@@ -279,18 +497,28 @@ class AntigravityResearchEngine:
             awaiting_entry=f"{hid}: {reason}",
         )
 
-    def _best_effort_post_sync(self) -> None:
-        if not self.auto_drive_sync:
+    def _best_effort_post_sync(self, *, stage_label: Optional[str] = None) -> None:
+        if not (self.auto_drive_sync or self.auto_git_backup):
             return
         drive_receipt: Optional[Dict[str, Any]] = None
-        try:
-            from .drive_sync import sync_antigravity_to_drive
-            drive_receipt = sync_antigravity_to_drive(self.paths)
-        except Exception as exc:
-            atomic_write_json(
-                self.paths.research_root / "state/DRIVE_SYNC_WARNING.json",
-                {"failed_at": utc_now_iso(), "error": str(exc)[:500]},
-            )
+        if self.auto_drive_sync:
+            try:
+                from .drive_sync import sync_antigravity_to_drive
+                drive_receipt = sync_antigravity_to_drive(self.paths, stage_label=stage_label)
+            except Exception as exc:
+                atomic_write_json(
+                    self.paths.research_root / "state/DRIVE_SYNC_WARNING.json",
+                    {"failed_at": utc_now_iso(), "stage": stage_label, "error": str(exc)[:500]},
+                )
+        if self.auto_git_backup:
+            try:
+                from .drive_sync import sync_research_snapshot_to_repo
+                sync_research_snapshot_to_repo(self.paths, stage_label=stage_label, commit_and_push=True)
+            except Exception as exc:
+                atomic_write_json(
+                    self.paths.research_root / "state/GIT_BACKUP_WARNING.json",
+                    {"failed_at": utc_now_iso(), "stage": stage_label, "error": str(exc)[:500]},
+                )
         try:
             from .restore import save_recovery_pointer
             save_recovery_pointer(self.paths, drive_receipt=drive_receipt)
@@ -346,6 +574,7 @@ class AntigravityResearchEngine:
                     },
                 )
                 ledger.export_jsonl(jsonl_snap)
+                self._best_effort_post_sync(stage_label=f"AWAITING_{exc.role.upper()}")
                 raise
             except Exception as exc:
                 msg = str(exc)
@@ -358,6 +587,7 @@ class AntigravityResearchEngine:
                     "KAGGLE_QUOTA",
                     "WAIT_RESOURCE",
                     "WAIT_AUTHORITY",
+                    "FORBIDDEN_OPERATION",
                     "TRANSIENT_FAILURE",
                     "UNKNOWN_OUTCOME",
                     "INTEGRITY_FAILURE",
@@ -376,11 +606,62 @@ class AntigravityResearchEngine:
                     state.pop("cycle_path", None)
                 self.save_status(state, status=category, reason=msg)
                 ledger.export_jsonl(jsonl_snap)
-                self._best_effort_post_sync()
+                self._best_effort_post_sync(stage_label=f"STATUS_{category}")
                 raise
             finally:
                 ledger.close()
                 broker.close()
+
+    def _build_research_port_and_input(
+        self,
+        *,
+        proposal: Dict[str, Any],
+        cycle_dir: Path,
+        memory: Dict[str, Any],
+    ) -> tuple[ResearchPort, Path]:
+        port_id = str(proposal.get("implementation") or proposal.get("hypothesis_id"))
+        contract_text = str(proposal.get("output_contract") or DEFAULT_RESEARCH_OUTPUT_CONTRACT)
+        port = ResearchPort(
+            port_id=port_id,
+            operation=str(proposal["operation"]),
+            hypothesis_focus=str(proposal["hypothesis_id"]),
+            title=str(proposal.get("question", port_id))[:180],
+            contract=contract_text,
+            input_schema_desc=(
+                "{cycle_id, hypothesis_id, operation, baseline_root, baseline_commit, "
+                "dev_seeds:list[int], excluded_confirmation_seeds:list[int], "
+                "gradient_ownership_contract:dict, artifacts_dir:str, memory_summary:dict}"
+            ),
+            research_mode=True,
+        )
+        inp_path = cycle_dir / "INPUT.json"
+        if not inp_path.exists():
+            seed_count = int(proposal.get("dev_seed_count", 3))
+            dev_seeds = generate_disjoint_dev_seeds(
+                seed_count,
+                registry_path=self.paths.research_root / "authority/DEV_SEED_REGISTRY.json",
+                purpose=f"{proposal['hypothesis_id']}:{cycle_dir.name}",
+            )
+            artifacts_dir = cycle_dir / "raw_artifacts"
+            artifacts_dir.mkdir(parents=True, exist_ok=True)
+            once_write_json(
+                inp_path,
+                {
+                    "schema": "pm_autonomous_research_input_v1",
+                    "cycle_id": cycle_dir.name,
+                    "hypothesis_id": proposal["hypothesis_id"],
+                    "operation": proposal["operation"],
+                    "baseline_root": str(self.paths.baseline_root),
+                    "baseline_commit": self.paths.baseline_commit,
+                    "dev_seeds": dev_seeds,
+                    "excluded_confirmation_seeds": sorted(FROZEN_V101_CONFIRMATION_SEEDS),
+                    "gradient_ownership_contract": proposal["gradient_ownership_contract"],
+                    "memory_revisions": memory.get("revisions", 0),
+                    "recent_falsified": [f.get("hypothesis_id") for f in memory.get("falsified", [])[-5:]],
+                    "recent_next_questions": memory.get("next_questions", [])[-4:],
+                },
+            )
+        return port, inp_path
 
     def _execute_cycle_body(
         self,
@@ -391,11 +672,11 @@ class AntigravityResearchEngine:
         broker: ResourceBroker,
     ) -> Dict[str, Any]:
         proposal_path = cycle_dir / "PROPOSAL.json"
+        memory = self.memory.load()
         if not proposal_path.exists():
             self.save_status(state, "CHECK_AUTHORITY", status="RUNNING")
             goal = load_json(self.paths.research_root / "state/GOAL.json")
             once_write_json(cycle_dir / "GOAL_SNAPSHOT.json", goal)
-            memory = self.memory.load()
             done_records = ledger.records("CYCLE_COMPLETED")
             completed_ports = [r.get("port_id") for r in done_records if r.get("port_id")]
             completed_hids = [r.get("hypothesis_id") for r in done_records if r.get("hypothesis_id")]
@@ -429,27 +710,47 @@ class AntigravityResearchEngine:
 
         self.save_status(state, "VALIDATE_PROPOSAL")
         proposal_sha = self.authority_gate.validate_proposal(proposal)
-        port_id = proposal.get("implementation", "v101_event_summary_v1")
-        port = get_diagnostic_port(port_id)
-        if proposal.get("operation") != port.operation:
-            raise RuntimeError(f"WAIT_AUTHORITY:operation_port_mismatch:{proposal.get('operation')}!={port.operation}")
 
-        if not (cycle_dir / "INPUT.json").exists():
-            port.collect_input(self.paths.baseline_root, cycle_dir / "INPUT.json")
-        inp_path = cycle_dir / "INPUT.json"
+        port_id = proposal.get("implementation", "v101_event_summary_v1")
+        is_diagnostic_port = (
+            proposal.get("authority_id") == DIAGNOSTIC_AUTHORITY_ID
+            or (
+                proposal.get("operation") in APPROVED_DIAGNOSTIC_OPERATIONS
+                and port_id in DIAGNOSTIC_PORTS
+                and not proposal.get("training")
+                and not proposal.get("new_gradient")
+            )
+        )
+
+        if is_diagnostic_port:
+            port: Any = get_diagnostic_port(port_id)
+            if proposal.get("operation") != port.operation:
+                raise RuntimeError(f"WAIT_AUTHORITY:operation_port_mismatch:{proposal.get('operation')}!={port.operation}")
+            if not (cycle_dir / "INPUT.json").exists():
+                port.collect_input(self.paths.baseline_root, cycle_dir / "INPUT.json")
+            inp_path = cycle_dir / "INPUT.json"
+            research_mode = False
+        else:
+            port, inp_path = self._build_research_port_and_input(
+                proposal=proposal,
+                cycle_dir=cycle_dir,
+                memory=memory,
+            )
+            research_mode = True
 
         port_identity = digest(
             {
                 "port_id": port.port_id,
+                "hypothesis_id": proposal["hypothesis_id"],
                 "input_sha256": sha_file(inp_path),
                 "contract_sha256": digest(port.contract),
                 "protocol_sha256": sha_file(self.paths.baseline_root / "track_b_v101/protocol.json"),
             }
         )
-        identity = digest({k: proposal[k] for k in ("question", "falsifier", "implementation")})
+        identity = digest({k: proposal[k] for k in ("hypothesis_id", "question", "falsifier", "implementation")})
 
         done_records = ledger.records("CYCLE_COMPLETED")
-        if any(x.get("port_identity") == port_identity and x.get("cycle_id") != cycle_id for x in done_records):
+        if not research_mode and any(x.get("port_identity") == port_identity and x.get("cycle_id") != cycle_id for x in done_records):
             raise RuntimeError(f"WAIT_AUTHORITY:duplicate completed port {port.port_id}")
 
         self.save_status(state, "CLAIM_AND_COORDINATE")
@@ -481,10 +782,41 @@ class AntigravityResearchEngine:
         lease_id = broker.acquire(
             resource="cpu",
             observation=obs,
-            estimate=20.0,
+            estimate=30.0 if research_mode else 20.0,
             agent_id=self.paths.agent_id,
             telemetry_mode=self.backend.telemetry_mode,
         )
+        artifacts_dir = cycle_dir / "raw_artifacts"
+        artifacts_dir.mkdir(parents=True, exist_ok=True)
+        rev_artifacts_dir = cycle_dir / "reviewer_raw_artifacts"
+        rev_artifacts_dir.mkdir(parents=True, exist_ok=True)
+
+        def _exec_run(source_code: str, wd: Path, art_dir: Path, out_p: Path) -> Dict[str, Any]:
+            if research_mode:
+                return run_research_source(
+                    source=source_code,
+                    input_path=inp_path,
+                    output_path=out_p,
+                    work_dir=wd,
+                    artifacts_dir=art_dir,
+                    repo_root=self.paths.repo_root,
+                    baseline_root=self.paths.baseline_root,
+                    adapter=self.adapter,
+                )
+            return run_isolated_source(
+                source=source_code,
+                input_path=inp_path,
+                output_path=out_p,
+                work_dir=wd,
+                adapter=self.adapter,
+            )
+
+        def _inspect_fn(source_code: str) -> None:
+            if research_mode:
+                inspect_research_source(source_code)
+            else:
+                inspect_source(source_code)
+
         try:
             self.save_status(state, "EXECUTOR")
             exec_code_path = cycle_dir / "EXECUTOR_CODE.json"
@@ -505,7 +837,7 @@ class AntigravityResearchEngine:
             )
             try:
                 self.save_status(state, "TEST")
-                inspect_source(active_exec["python_source"])
+                _inspect_fn(active_exec["python_source"])
                 static_path = (
                     cycle_dir / "STATIC_TEST_REPAIR.json"
                     if (cycle_dir / "EXECUTOR_REPAIR_CODE.json").exists()
@@ -514,21 +846,14 @@ class AntigravityResearchEngine:
                 if not static_path.exists():
                     once_write_json(
                         static_path,
-                        {"passed": True, "source_sha256": digest(active_exec["python_source"])},
+                        {"passed": True, "source_sha256": digest(active_exec["python_source"]), "research_mode": research_mode},
                     )
                 self.save_status(state, "EXPERIMENT")
                 if not (cycle_dir / "EXECUTOR_RESULT.json").exists():
-                    run_isolated_source(
-                        source=active_exec["python_source"],
-                        input_path=inp_path,
-                        output_path=cycle_dir / "EXECUTOR_RESULT.json",
-                        work_dir=exec_work_dir,
-                        adapter=self.adapter,
-                    )
+                    _exec_run(active_exec["python_source"], exec_work_dir, artifacts_dir, cycle_dir / "EXECUTOR_RESULT.json")
             except Exception as exc:
                 if not self.backend.uses_slot_ledger or (cycle_dir / "EXECUTOR_RESULT.json").exists():
                     raise
-                # Bounded single-shot repair slot preserving original code and error immutably.
                 err_info = {
                     "reason": str(exc)[-3000:],
                     "original_source": ex["python_source"],
@@ -544,18 +869,17 @@ class AntigravityResearchEngine:
                     )
                     once_write_json(repair_path, rep)
                 active_exec = load_json(repair_path)
-                inspect_source(active_exec["python_source"])
+                _inspect_fn(active_exec["python_source"])
                 if not (cycle_dir / "STATIC_TEST_REPAIR.json").exists():
                     once_write_json(
                         cycle_dir / "STATIC_TEST_REPAIR.json",
-                        {"passed": True, "source_sha256": digest(active_exec["python_source"])},
+                        {"passed": True, "source_sha256": digest(active_exec["python_source"]), "research_mode": research_mode},
                     )
-                run_isolated_source(
-                    source=active_exec["python_source"],
-                    input_path=inp_path,
-                    output_path=cycle_dir / "EXECUTOR_RESULT.json",
-                    work_dir=self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair",
-                    adapter=self.adapter,
+                _exec_run(
+                    active_exec["python_source"],
+                    self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair",
+                    artifacts_dir,
+                    cycle_dir / "EXECUTOR_RESULT.json",
                 )
         finally:
             broker.release(lease_id, telemetry_mode=self.backend.telemetry_mode)
@@ -584,18 +908,17 @@ class AntigravityResearchEngine:
             rev_lease = broker.acquire(
                 resource="cpu",
                 observation=obs_rev,
-                estimate=20.0,
+                estimate=30.0 if research_mode else 20.0,
                 agent_id=self.paths.agent_id,
                 telemetry_mode=self.backend.telemetry_mode,
             )
             try:
                 try:
-                    run_isolated_source(
-                        source=active_rev["python_source"],
-                        input_path=inp_path,
-                        output_path=cycle_dir / "REVIEWER_RESULT.json",
-                        work_dir=self.paths.workspaces_root / "cycles" / cycle_id / "reviewer",
-                        adapter=self.adapter,
+                    _exec_run(
+                        active_rev["python_source"],
+                        self.paths.workspaces_root / "cycles" / cycle_id / "reviewer",
+                        rev_artifacts_dir,
+                        cycle_dir / "REVIEWER_RESULT.json",
                     )
                 except Exception as exc:
                     if not self.backend.uses_slot_ledger or (cycle_dir / "REVIEWER_RESULT.json").exists():
@@ -616,22 +939,61 @@ class AntigravityResearchEngine:
                         )
                         once_write_json(rep_rev_path, rep_rev)
                     active_rev = load_json(rep_rev_path)
-                    run_isolated_source(
-                        source=active_rev["python_source"],
-                        input_path=inp_path,
-                        output_path=cycle_dir / "REVIEWER_RESULT.json",
-                        work_dir=self.paths.workspaces_root / "cycles" / cycle_id / "reviewer-repair",
-                        adapter=self.adapter,
+                    _exec_run(
+                        active_rev["python_source"],
+                        self.paths.workspaces_root / "cycles" / cycle_id / "reviewer-repair",
+                        rev_artifacts_dir,
+                        cycle_dir / "REVIEWER_RESULT.json",
                     )
             finally:
                 broker.release(rev_lease, telemetry_mode=self.backend.telemetry_mode)
 
         independent = load_json(cycle_dir / "REVIEWER_RESULT.json")
         actual = load_json(cycle_dir / "EXECUTOR_RESULT.json")
-        if not equivalent(independent, actual) or active_rev.get("verdict") != "VERIFIED_DIAGNOSTIC":
-            if claim_key:
-                self.coordinator.release_claim(claim_key, reason="REVIEW_MISMATCH_OR_REJECTION")
-            raise RuntimeError("INTEGRITY_FAILURE:review mismatch or rejection")
+
+        gradient_audit_receipt: Any = "NO_TRAINING_NO_MODEL_UPDATE"
+        if research_mode:
+            if active_rev.get("verdict") != "VERIFIED_RESEARCH":
+                if claim_key:
+                    self.coordinator.release_claim(claim_key, reason="REVIEW_REJECTION_RESEARCH")
+                raise RuntimeError("INTEGRITY_FAILURE:review mismatch or rejection")
+            gradient_audit_receipt = verify_research_agreement(
+                executor_result=actual,
+                reviewer_result=independent,
+                contract=proposal["gradient_ownership_contract"],
+                training=bool(proposal.get("training")),
+                new_gradient=bool(proposal.get("new_gradient")),
+            )
+            grad_reg_path = self.paths.research_root / "authority/GRADIENT_OWNERSHIP_REGISTRY.json"
+            grad_reg = load_json(grad_reg_path) if grad_reg_path.exists() else {}
+            registered = list(grad_reg.get("registered_contracts", []))
+            if not any(c.get("cycle_id") == cycle_id for c in registered):
+                registered.append(
+                    {
+                        "cycle_id": cycle_id,
+                        "hypothesis_id": proposal["hypothesis_id"],
+                        "contract": validate_gradient_ownership_contract(
+                            proposal["gradient_ownership_contract"],
+                            require_trainable_nonempty=bool(proposal.get("training") or proposal.get("new_gradient")),
+                        ),
+                        "verified_audit": gradient_audit_receipt["executor_audit"],
+                        "recorded_at": utc_now_iso(),
+                    }
+                )
+            grad_reg.update(
+                {
+                    "contract_mode": "PER_CANDIDATE_PREREGISTERED_AND_INDEPENDENTLY_VERIFIED",
+                    "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
+                    "baseline_v101": "optimizer owns sgd_head only; sparse net under torch.no_grad()",
+                    "registered_contracts": registered,
+                }
+            )
+            atomic_write_json(grad_reg_path, grad_reg)
+        else:
+            if not equivalent(independent, actual) or active_rev.get("verdict") != "VERIFIED_DIAGNOSTIC":
+                if claim_key:
+                    self.coordinator.release_claim(claim_key, reason="REVIEW_MISMATCH_OR_REJECTION")
+                raise RuntimeError("INTEGRITY_FAILURE:review mismatch or rejection")
 
         self.save_status(state, "SCIENTIFIC_INTERPRETATION")
         posthoc_eval: Optional[Dict[str, Any]] = None
@@ -652,7 +1014,7 @@ class AntigravityResearchEngine:
                 proposal=proposal,
                 metrics=actual["metrics"],
                 reviewer_feedback=active_rev,
-                posthoc_evaluation=posthoc_eval,
+                posthoc_evaluation=posthoc_eval or actual.get("ablations"),
             )
             once_write_json(interp_path, interp)
         interp = load_json(interp_path)
@@ -666,6 +1028,11 @@ class AntigravityResearchEngine:
                 capture_output=True,
                 text=True,
             ).stdout.strip()
+            sci_verdict = (
+                f"{str(interp.get('assessment') or 'EVALUATED').upper()}_VERIFIED_BY_INDEPENDENT_REVIEWER"
+                if research_mode
+                else "DIAGNOSTIC_VERIFIED_WITHIN_BASELINE_SCOPE"
+            )
             record = {
                 "research_id": "ProtoMind",
                 "agent_id": self.paths.agent_id,
@@ -682,16 +1049,19 @@ class AntigravityResearchEngine:
                 "source_sha256": digest(active_exec["python_source"]),
                 "data_sha256": sha_file(inp_path),
                 "protocol_sha256": sha_file(self.paths.baseline_root / "track_b_v101/protocol.json"),
-                "gradient_contract": "NO_TRAINING_NO_MODEL_UPDATE",
+                "gradient_contract": proposal.get("gradient_ownership_contract") if research_mode else "NO_TRAINING_NO_MODEL_UPDATE",
+                "gradient_ownership_audit": gradient_audit_receipt,
                 "raw_result_manifest": {
                     "executor": sha_file(cycle_dir / "EXECUTOR_RESULT.json"),
                     "reviewer": sha_file(cycle_dir / "REVIEWER_RESULT.json"),
                 },
                 "metrics": actual["metrics"],
+                "ablations": actual.get("ablations"),
+                "checkpoint_manifest": actual.get("checkpoint_manifest"),
                 "posthoc_evaluation": posthoc_eval,
                 "reviewer_verdict": active_rev["verdict"],
                 "critic_assessment": interp.get("assessment"),
-                "scientific_verdict": "DIAGNOSTIC_VERIFIED_WITHIN_BASELINE_SCOPE",
+                "scientific_verdict": sci_verdict,
                 "next_action": interp.get("next_experiment") or active_rev["next_question"],
                 "proposal_fingerprint": identity,
                 "port_identity": port_identity,
@@ -740,12 +1110,16 @@ class AntigravityResearchEngine:
             if "PARTIAL" in assessment and falsified_entry is None
             else None
         )
+        executed_tags = ["new architecture training"] if (research_mode and proposal.get("training")) else None
+        impl_entry = f"{proposal['hypothesis_id']} ({port.port_id})" if research_mode else None
         rev_num, mem_sha = self.memory.record_cycle_update(
             cycle_id=cycle_id,
             confirmed_entry={
                 "cycle_id": cycle_id,
                 "port_id": port.port_id,
+                "hypothesis_id": proposal["hypothesis_id"],
                 "metrics": actual["metrics"],
+                "ablations": actual.get("ablations"),
                 "posthoc_evaluation": posthoc_eval,
                 "execution_provenance": self.backend.execution_provenance,
                 "scope": port.title,
@@ -753,6 +1127,8 @@ class AntigravityResearchEngine:
             },
             partially_supported_entry=partial_entry,
             falsified_entry=falsified_entry,
+            implemented_entry=impl_entry,
+            executed_tags=executed_tags,
             next_question=interp.get("next_experiment") or active_rev["next_question"],
             parent_hypothesis_id=proposal["hypothesis_id"],
         )
@@ -768,7 +1144,7 @@ class AntigravityResearchEngine:
         state["completed_cycles"] = len({r["cycle_id"] for r in ledger.records("CYCLE_COMPLETED")})
         state.pop("cycle_path", None)
         self.save_status(state, "DIRECTOR", status="IDLE", reason="CYCLE_COMPLETED")
-        self._best_effort_post_sync()
+        self._best_effort_post_sync(stage_label=f"CYCLE_{state['completed_cycles']}_COMPLETED")
         return record
 
     def _archive_cycle(self, src_dir: Path, dest_dir: Path, manifest: Dict[str, str]) -> None:

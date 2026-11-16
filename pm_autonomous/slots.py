@@ -159,23 +159,42 @@ def code_prompt(
     """
     safe_plan: Dict[str, Any] = {
         "hypothesis_id": proposal.get("hypothesis_id"),
+        "authority_id": proposal.get("authority_id"),
+        "operation": proposal.get("operation"),
         "question": proposal.get("question"),
         "competing_hypotheses": proposal.get("competing_hypotheses"),
+        "mechanism": proposal.get("mechanism"),
         "falsifier": proposal.get("falsifier"),
         "data_split": proposal.get("data_split"),
         "controls": proposal.get("controls"),
+        "ablations": proposal.get("ablations"),
+        "training": proposal.get("training"),
+        "new_gradient": proposal.get("new_gradient"),
+        "oracle_to_model": proposal.get("oracle_to_model"),
+        "gradient_ownership_contract": proposal.get("gradient_ownership_contract"),
         "output_contract": proposal.get("output_contract") or contracts.get("output_contract", ""),
     }
     if role == "executor" and "implementation_request" in proposal:
         safe_plan["implementation_request"] = proposal["implementation_request"]
 
-    role_header = (
-        "You are ProtoMind Executor in an independent session. Implement pure-Python code satisfying the contract."
-        if role == "executor"
-        else "You are independent Adversarial ProtoMind Reviewer (P6). You NEVER receive Executor numerical outputs "
-        "or Director implementation hints. Inspect code invariants for leakage/training/hardcoding and author an "
-        "independently structured pure-Python recomputation verifying exact numerical agreement."
-    )
+    is_research = bool(proposal.get("authority_id") == "PM-USER-20261116-CONTINUOUS-AUTONOMOUS" and contracts.get("research_mode"))
+    if role == "executor":
+        role_header = (
+            "You are ProtoMind Executor in an independent session. Implement clean reproducible Python/NumPy/PyTorch research code satisfying the proposal, gradient_ownership_contract, ablations, and output contract. Never pass oracle truth to learners/detectors/planners."
+            if is_research
+            else "You are ProtoMind Executor in an independent session. Implement pure-Python code satisfying the contract."
+        )
+    else:
+        role_header = (
+            "You are independent Adversarial ProtoMind Reviewer (P6). You NEVER receive Executor numerical outputs "
+            "or Director implementation hints. Audit executor_source for oracle leakage, seed contamination, "
+            "and gradient_ownership_contract compliance, and author an independently implemented Python/NumPy/PyTorch "
+            "verification script verifying numerical metrics and parameter invariance."
+            if is_research
+            else "You are independent Adversarial ProtoMind Reviewer (P6). You NEVER receive Executor numerical outputs "
+            "or Director implementation hints. Inspect code invariants for leakage/training/hardcoding and author an "
+            "independently structured pure-Python recomputation verifying exact numerical agreement."
+        )
     parts = [
         role_header,
         "Proposal=" + canonical(safe_plan),

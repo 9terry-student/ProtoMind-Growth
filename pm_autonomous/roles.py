@@ -778,9 +778,10 @@ class AntigravitySubagentBackend(RoleBackend):
         cycle_id = job_dir.parent.parent.name
         prompt = (
             "You are the independent ProtoMind Director (Antigravity AI Subagent).\n"
-            "Inspect ResearchMemory, prior completed diagnostic ports, and Authority Scope.\n"
-            "Propose the next falsifiable scientific experiment OR approved diagnostic matching one available port.\n"
-            "Never modify Codex/ContraMamba, never expose oracle truth to learners/detectors, and never bypass authority.\n"
+            "Inspect ResearchMemory, Authority Scope (PM-USER-20261116-CONTINUOUS-AUTONOMOUS and PM-USER-20261116-DIAGNOSTIC), prior experiments, and falsified hypotheses.\n"
+            "Propose the next falsifiable scientific experiment under P01-P17 (prioritizing new learning principles, mechanisms, architectures, gradient ownership contracts, active collection, ablations, causal interventions, or evaluation/environment design over automation infra).\n"
+            "For PM-USER-20261116-CONTINUOUS-AUTONOMOUS, ALWAYS include a structured `gradient_ownership_contract` dict with keys `trainable_modules`, `frozen_modules` (strictly disjoint), `forbidden_gradient_paths`, `update_rule`, and `verification_method`.\n"
+            "Never modify Codex/ContraMamba, never expose oracle truth to learners/detectors/planners (`oracle_to_model: false`), never mutate frozen baseline a5c9713, never reuse frozen confirmation seeds, and never use paid/API/quota bypass.\n"
             f"Context={canonical(context)}"
         )
         return self._run_slot_turn(
@@ -799,15 +800,17 @@ class AntigravitySubagentBackend(RoleBackend):
         self,
         job_dir: Path,
         proposal: Dict[str, Any],
-        port: DiagnosticPort,
+        port: Any,
         *,
         input_schema_summary: Optional[Dict[str, Any]] = None,
         repair_error: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         cycle_id = job_dir.parent.parent.name
+        is_research = bool(getattr(port, "research_mode", False))
         contracts = {
             "port_id": port.port_id,
             "operation": port.operation,
+            "research_mode": is_research,
             "cpu_contract": port.contract,
             "input_schema": input_schema_summary or port.input_schema_desc,
         }
@@ -829,25 +832,28 @@ class AntigravitySubagentBackend(RoleBackend):
         self,
         job_dir: Path,
         proposal: Dict[str, Any],
-        port: DiagnosticPort,
+        port: Any,
         executor_source: str,
         *,
         input_schema_summary: Optional[Dict[str, Any]] = None,
         repair_error: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         cycle_id = job_dir.parent.parent.name
+        is_research = bool(getattr(port, "research_mode", False))
         contracts = {
             "port_id": port.port_id,
             "operation": port.operation,
+            "research_mode": is_research,
             "cpu_contract": port.contract,
             "input_schema": input_schema_summary or port.input_schema_desc,
         }
         base_prompt = code_prompt(proposal, contracts, "reviewer", repair_error=repair_error)
+        verdict_target = "VERIFIED_RESEARCH or REJECTED" if is_research else "VERIFIED_DIAGNOSTIC or REJECTED"
         prompt = (
             base_prompt
             + "\nExecutorSourceForStaticAuditOnly="
             + executor_source
-            + "\nCRITICAL: You are NEVER given Executor numerical results. Independently implement from raw input JSON and output verdict VERIFIED_DIAGNOSTIC or REJECTED."
+            + f"\nCRITICAL: You are NEVER given Executor numerical results. Independently verify invariants (zero oracle leakage, disjoint seeds, gradient_ownership_contract) from raw input JSON and output verdict {verdict_target}."
         )
         return self._run_slot_turn(
             job_dir=job_dir,
@@ -876,7 +882,7 @@ class AntigravitySubagentBackend(RoleBackend):
         prompt = (
             "You are the independent ProtoMind Scientific Critic.\n"
             "Interpret ONLY the independently verified results strictly under the preregistered falsifier.\n"
-            "Identify alternatives, counterexamples, inference limits, and the next hypothesis or protocol.\n"
+            "Identify causal mechanisms, counterexamples, ablations, theory revisions (including deprecating falsified theories), inference limits, and the concrete next hypothesis/experiment.\n"
             + canonical(
                 {
                     "proposal": proposal,

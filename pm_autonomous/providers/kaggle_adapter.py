@@ -143,7 +143,11 @@ class PMKaggleAdapter:
     ) -> Dict[str, Any]:
         # Always validate base Scientific Authority & proposal invariants first.
         self.authority_gate.validate_proposal(proposal)
-        if proposal.get("operation") not in approved_gpu_operations:
+        is_autonomous_gpu = (
+            proposal.get("authority_id") == "PM-USER-20261116-CONTINUOUS-AUTONOMOUS"
+            and proposal.get("gpu") is True
+        )
+        if not is_autonomous_gpu and proposal.get("operation") not in approved_gpu_operations:
             raise RuntimeError(
                 "WAIT_AUTHORITY:No approved PM GPU/Kaggle training protocol registered; "
                 "new gradient/architecture runs remain closed pending explicit authorization"

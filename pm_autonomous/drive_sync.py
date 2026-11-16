@@ -1,20 +1,40 @@
-"""Cross-session Google Drive sync for Antigravity Autonomous Research (Codex-isolated)."""
+"""Cross-session Google Drive & GitHub snapshot backup for Antigravity Autonomous Research (Codex-isolated)."""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from .core import RuntimePaths, atomic_write_json, sha_file, utc_now_iso
+from .core import (
+    RuntimePaths,
+    atomic_write_json,
+    digest,
+    load_json,
+    sha_file,
+    utc_now_iso,
+)
 
 PROTOMIND_RESEARCH_FOLDER_ID = "1CGWsm4DqQIUCdwO1V-bd0FLzdKRimwRu"
 TASK_QUEUE_FOLDER_ID = "1GZPgtphrwTwSOcQCB_ZXWX9pJJgBl9h-"
+
+HISTORICAL_CYCLE_IDS = frozenset(
+    {
+        None,
+        "ag-e3615165f9b14785",
+        "ag-1528eb40fa3d4a7a",
+        "ag-f39315869a994758",
+        "ag-ceb017526e634a5b",
+    }
+)
 
 
 def _run_gdrive(args: List[str]) -> str:
@@ -25,7 +45,7 @@ def _run_gdrive(args: List[str]) -> str:
 
 
 def _ls_folder(folder_id: str) -> List[Dict[str, Any]]:
-    raw = _run_gdrive(["--json", "readonly", "ls", folder_id])
+    raw = _run_gdrive(["--json", "readonly", "ls", folder_id, "--max", "0"])
     data = json.loads(raw) if raw.strip() else []
     if isinstance(data, dict) and "files" in data:
         return list(data["files"])
@@ -43,9 +63,17 @@ def ensure_drive_folder(parent_id: str, name: str) -> str:
     raise RuntimeError(f"Failed to locate created Drive folder {name} under {parent_id}")
 
 
-def upsert_file_in_folder(folder_id: str, local_path: Path, remote_name: Optional[str] = None) -> Dict[str, Any]:
+def upsert_file_in_folder(
+    folder_id: str,
+    local_path: Path,
+    remote_name: Optional[str] = None,
+    *,
+    folder_listing: Optional[List[Dict[str, Any]]] = None,
+    verify_tar_manifest: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
     name = remote_name or local_path.name
-    existing = next((it for it in _ls_folder(folder_id) if it.get("name") == name), None)
+    items = folder_listing if folder_listing is not None else _ls_folder(folder_id)
+    existing = next((it for it in items if it.get("name") == name), None)
     with tempfile.TemporaryDirectory() as tmpdir:
         src = local_path
         if name != local_path.name:
@@ -55,37 +83,220 @@ def upsert_file_in_folder(folder_id: str, local_path: Path, remote_name: Optiona
             _run_gdrive(["mutate", "update", str(existing["id"]), str(src)])
             file_id = str(existing["id"])
         else:
-            _run_gdrive(["mutate", "upload", str(src), "--parent", folder_id])
-            created = next((it for it in _ls_folder(folder_id) if it.get("name") == name), None)
-            if not created:
-                raise RuntimeError(f"Uploaded file {name} not visible in folder {folder_id}")
-            file_id = str(created["id"])
+            out = _run_gdrive(["mutate", "upload", str(src), "--parent", folder_id])
+            m = re.search(r"\(ID:\s*([^)]+)\)", out)
+            if m:
+                file_id = m.group(1).strip()
+            else:
+                created = next((it for it in _ls_folder(folder_id) if it.get("name") == name), None)
+                if not created:
+                    raise RuntimeError(f"Uploaded file {name} not visible in folder {folder_id}")
+                file_id = str(created["id"])
 
     with tempfile.TemporaryDirectory() as verify_dir:
         rb_path = Path(verify_dir) / name
         _run_gdrive(["readonly", "download", file_id, "-o", str(rb_path)])
         readback_sha = sha_file(rb_path)
+        members_verified: Optional[bool] = None
+        if verify_tar_manifest is not None:
+            members_verified = _verify_tar_members_sha256(rb_path, verify_tar_manifest)
 
     local_sha = sha_file(local_path)
-    return {
+    verified = (readback_sha == local_sha) and (members_verified is None or members_verified is True)
+    res: Dict[str, Any] = {
         "file_id": file_id,
         "name": name,
+        "bytes": local_path.stat().st_size,
         "local_sha256": local_sha,
         "readback_sha256": readback_sha,
-        "verified": readback_sha == local_sha,
+        "verified": verified,
+    }
+    if members_verified is not None:
+        res["tar_members_verified"] = members_verified
+    return res
+
+
+def _verify_tar_members_sha256(tar_path: Path, expected_manifest: Dict[str, Dict[str, Any]]) -> bool:
+    found: Dict[str, str] = {}
+    with tarfile.open(tar_path, "r:gz") as tf:
+        for member in tf.getmembers():
+            if not member.isfile():
+                continue
+            fh = tf.extractfile(member)
+            if fh is None:
+                return False
+            h = hashlib.sha256()
+            while True:
+                chunk = fh.read(65536)
+                if not chunk:
+                    break
+                h.update(chunk)
+            found[member.name] = h.hexdigest()
+    if set(found.keys()) != set(expected_manifest.keys()):
+        return False
+    return all(found[k] == expected_manifest[k]["sha256"] for k in expected_manifest)
+
+
+def _write_deterministic_tar_gz(dest_tar: Path, entries: List[Tuple[str, Path]]) -> Dict[str, Dict[str, Any]]:
+    manifest: Dict[str, Dict[str, Any]] = {}
+    dest_tar.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(dest_tar, "w:gz", compresslevel=6) as tf:
+        for rel_name, src_path in sorted(entries, key=lambda x: x[0]):
+            info = tf.gettarinfo(str(src_path), arcname=rel_name)
+            info.uid = 0
+            info.gid = 0
+            info.uname = "antigravity"
+            info.gname = "antigravity"
+            info.mtime = 0
+            with open(src_path, "rb") as fh:
+                tf.addfile(info, fh)
+            manifest[rel_name] = {
+                "sha256": sha_file(src_path),
+                "bytes": src_path.stat().st_size,
+            }
+    return manifest
+
+
+def build_memory_provenance(research_root: Path) -> Dict[str, Any]:
+    """Classify each ResearchMemory revision into reconstructed-historical vs live-VM-original."""
+    mem_dir = research_root / "memory"
+    entries: List[Dict[str, Any]] = []
+    for p in sorted(mem_dir.glob("revision-*.json")):
+        data = load_json(p)
+        rev_num = int(data.get("revisions", -1))
+        cids = {c.get("cycle_id") for c in data.get("confirmed_facts", [])}
+        falsified_cids = {f.get("cycle_id") for f in data.get("falsified", [])}
+        all_cids = cids | falsified_cids
+        is_reconstructed_historical = (rev_num <= 5) and all_cids.issubset(HISTORICAL_CYCLE_IDS)
+        entries.append(
+            {
+                "file": p.name,
+                "revision": rev_num,
+                "sha256": sha_file(p),
+                "bytes": p.stat().st_size,
+                "provenance_class": (
+                    "RECONSTRUCTED_HISTORICAL_DURING_VM_RECOVERY"
+                    if is_reconstructed_historical
+                    else "LIVE_VM_ORIGINAL"
+                ),
+                "note": (
+                    "Historical Cycles 0-4 / wait-authority lineage reconstructed on 2026-11-16T16:42Z from Cycle 4 external snapshot & ledger during VM recovery; preserved read-only without modifying Cycle 0-4 facts."
+                    if is_reconstructed_historical
+                    else "Live VM original revision generated during post-upgrade continuous autonomous execution (Cycle 5+)."
+                ),
+                "confirmed_cycle_ids": [c.get("cycle_id") for c in data.get("confirmed_facts", []) if c.get("cycle_id")],
+            }
+        )
+    latest_p = mem_dir / "LATEST.json"
+    return {
+        "schema": "pm_ag_memory_provenance_v1",
+        "generated_at": utc_now_iso(),
+        "latest_revision": load_json(latest_p).get("revisions") if latest_p.exists() else None,
+        "latest_sha256": sha_file(latest_p) if latest_p.exists() else None,
+        "revisions": entries,
     }
 
 
-def sync_antigravity_to_drive(paths: RuntimePaths, extra_files: Optional[List[Path]] = None) -> Dict[str, Any]:
-    """Upload Antigravity status, claims, ledger snapshot, memory, and awaiting specs to dedicated Drive folders.
+def _collect_cycle_entries(research_root: Path, cycle_id: str) -> List[Tuple[str, Path]]:
+    entries: List[Tuple[str, Path]] = []
+    exp_dir = research_root / "experiments" / cycle_id
+    if exp_dir.exists():
+        for p in sorted(exp_dir.rglob("*")):
+            if p.is_file():
+                entries.append((f"experiments/{cycle_id}/{p.relative_to(exp_dir).as_posix()}", p))
+    art_dir = research_root / "artifacts" / cycle_id
+    if art_dir.exists():
+        for p in sorted(art_dir.rglob("*")):
+            if p.is_file():
+                entries.append((f"artifacts/{cycle_id}/{p.relative_to(art_dir).as_posix()}", p))
+    ckpt_dir = research_root / "checkpoints/antigravity" / cycle_id
+    if ckpt_dir.exists():
+        for p in sorted(ckpt_dir.rglob("*")):
+            if p.is_file():
+                entries.append((f"checkpoints/antigravity/{cycle_id}/{p.relative_to(ckpt_dir).as_posix()}", p))
+    slots_root = research_root / "slots"
+    if slots_root.exists():
+        for slot_dir in sorted(slots_root.iterdir()):
+            job_p = slot_dir / "job.json"
+            if not job_p.is_file():
+                continue
+            try:
+                job = load_json(job_p)
+            except Exception:
+                continue
+            if job.get("cycle_id") == cycle_id:
+                for p in sorted(slot_dir.rglob("*")):
+                    if p.is_file():
+                        entries.append((f"slots/{slot_dir.name}/{p.relative_to(slot_dir).as_posix()}", p))
+    return entries
 
-    NEVER touches Codex's TaskQueue/continuous/ folder.
+
+def _upsert_cached_file(
+    *,
+    folder_id: str,
+    folder_items: List[Dict[str, Any]],
+    local_path: Path,
+    remote_name: str,
+    cache: Dict[str, Any],
+    cache_key: str,
+) -> Dict[str, Any]:
+    local_sha = sha_file(local_path)
+    existing = next((it for it in folder_items if it.get("name") == remote_name), None)
+    prev = cache.get(cache_key)
+    if (
+        existing
+        and isinstance(prev, dict)
+        and prev.get("verified") is True
+        and prev.get("local_sha256") == local_sha
+        and prev.get("file_id") == str(existing["id"])
+    ):
+        return {**prev, "name": remote_name, "cached": True}
+    res = upsert_file_in_folder(
+        folder_id,
+        local_path,
+        remote_name=remote_name,
+        folder_listing=folder_items,
+    )
+    res["cached"] = False
+    cache[cache_key] = res
+    return res
+
+
+def sync_antigravity_to_drive(
+    paths: RuntimePaths,
+    extra_files: Optional[List[Path]] = None,
+    *,
+    stage_label: Optional[str] = None,
+    include_cycles: bool = True,
+    include_code_snapshot: bool = True,
+) -> Dict[str, Any]:
+    """Upload full Antigravity state, memory lineage, ledger, cycles, checkpoints, and code to Drive with SHA-256 readback.
+
+    NEVER touches Codex's TaskQueue/continuous/ folder or overwrites newer state with older snapshots.
     """
     tq_ag_id = ensure_drive_folder(TASK_QUEUE_FOLDER_ID, "antigravity")
     ag_root_id = ensure_drive_folder(PROTOMIND_RESEARCH_FOLDER_ID, "AntigravityContinuous")
     ag_await_id = ensure_drive_folder(ag_root_id, "awaiting_authority")
+    ag_runnable_id = ensure_drive_folder(ag_root_id, "runnable")
+    ag_mem_id = ensure_drive_folder(ag_root_id, "memory")
+    ag_cycles_id = ensure_drive_folder(ag_root_id, "cycles")
+    ag_code_id = ensure_drive_folder(ag_root_id, "code_snapshot")
+
+    cache_path = paths.research_root / "state/DRIVE_FILE_CACHE.json"
+    cache: Dict[str, Any] = load_json(cache_path) if cache_path.exists() else {}
+    file_cache: Dict[str, Any] = dict(cache.get("files", {}))
+    cycle_cache: Dict[str, Any] = dict(cache.get("cycles", {}))
+
+    tq_items = _ls_folder(tq_ag_id)
+    root_items = _ls_folder(ag_root_id)
+    await_items = _ls_folder(ag_await_id)
+    runnable_items = _ls_folder(ag_runnable_id)
+    mem_items = _ls_folder(ag_mem_id)
+    cycles_items = _ls_folder(ag_cycles_id)
+    code_items = _ls_folder(ag_code_id)
 
     receipts: List[Dict[str, Any]] = []
+
     for rel in (
         "state/STATUS.json",
         "state/STATUS.md",
@@ -95,46 +306,450 @@ def sync_antigravity_to_drive(paths: RuntimePaths, extra_files: Optional[List[Pa
     ):
         lp = paths.research_root / rel
         if lp.exists():
-            receipts.append(upsert_file_in_folder(tq_ag_id, lp))
+            receipts.append(
+                _upsert_cached_file(
+                    folder_id=tq_ag_id,
+                    folder_items=tq_items,
+                    local_path=lp,
+                    remote_name=lp.name,
+                    cache=file_cache,
+                    cache_key=f"tq:{lp.name}",
+                )
+            )
+
+    mem_prov = build_memory_provenance(paths.research_root)
+    mem_prov_path = paths.research_root / "memory/MEMORY_PROVENANCE.json"
+    atomic_write_json(mem_prov_path, mem_prov)
 
     for rel in (
         "memory/LATEST.json",
+        "memory/MEMORY_PROVENANCE.json",
         "registry/events_snapshot.jsonl",
+        "registry/events.sqlite",
         "authority/AUTHORITY_REGISTRY.json",
+        "authority/USER_AUTHORITY_SCOPE.md",
+        "authority/SCIENTIFIC_AUTHORITY.md",
+        "authority/GRADIENT_OWNERSHIP_REGISTRY.json",
+        "authority/DEV_SEED_REGISTRY.json",
+        "authority/SEED_REGISTRY.json",
+        "authority/FORBIDDEN_OPERATIONS.json",
         "registry/claims/CLAIMS.json",
     ):
         lp = paths.research_root / rel
         if lp.exists():
             rname = "ResearchMemory_LATEST.json" if rel == "memory/LATEST.json" else lp.name
-            receipts.append(upsert_file_in_folder(ag_root_id, lp, remote_name=rname))
+            receipts.append(
+                _upsert_cached_file(
+                    folder_id=ag_root_id,
+                    folder_items=root_items,
+                    local_path=lp,
+                    remote_name=rname,
+                    cache=file_cache,
+                    cache_key=f"root:{rname}",
+                )
+            )
+
+    for mp in sorted((paths.research_root / "memory").glob("*.json")):
+        receipts.append(
+            _upsert_cached_file(
+                folder_id=ag_mem_id,
+                folder_items=mem_items,
+                local_path=mp,
+                remote_name=mp.name,
+                cache=file_cache,
+                cache_key=f"mem:{mp.name}",
+            )
+        )
 
     for p in sorted((paths.research_root / "hypotheses/awaiting_authority").glob("*.json")):
-        receipts.append(upsert_file_in_folder(ag_await_id, p))
+        receipts.append(
+            _upsert_cached_file(
+                folder_id=ag_await_id,
+                folder_items=await_items,
+                local_path=p,
+                remote_name=p.name,
+                cache=file_cache,
+                cache_key=f"await:{p.name}",
+            )
+        )
+
+    for p in sorted((paths.research_root / "hypotheses/runnable").glob("*.json")):
+        receipts.append(
+            _upsert_cached_file(
+                folder_id=ag_runnable_id,
+                folder_items=runnable_items,
+                local_path=p,
+                remote_name=p.name,
+                cache=file_cache,
+                cache_key=f"runnable:{p.name}",
+            )
+        )
+
+    cycle_receipts: Dict[str, Any] = {}
+    if include_cycles and (paths.research_root / "experiments").exists():
+        for cdir in sorted((paths.research_root / "experiments").iterdir()):
+            if not cdir.is_dir():
+                continue
+            cid = cdir.name
+            entries = _collect_cycle_entries(paths.research_root, cid)
+            if not entries:
+                continue
+            inner_manifest = {
+                rel: {"sha256": sha_file(src), "bytes": src.stat().st_size}
+                for rel, src in entries
+            }
+            content_digest = digest(inner_manifest)
+            bundle_name = f"cycle_{cid}.tar.gz"
+            manifest_name = f"cycle_{cid}_MANIFEST_SHA256.json"
+            existing_b = next((it for it in cycles_items if it.get("name") == bundle_name), None)
+            existing_m = next((it for it in cycles_items if it.get("name") == manifest_name), None)
+            prev_c = cycle_cache.get(cid)
+            if (
+                existing_b
+                and existing_m
+                and isinstance(prev_c, dict)
+                and prev_c.get("content_digest") == content_digest
+                and prev_c.get("verified") is True
+                and prev_c.get("bundle", {}).get("file_id") == str(existing_b["id"])
+                and prev_c.get("manifest", {}).get("file_id") == str(existing_m["id"])
+            ):
+                cycle_receipts[cid] = {**prev_c, "cached": True}
+                receipts.append({**prev_c["bundle"], "cached": True})
+                receipts.append({**prev_c["manifest"], "cached": True})
+                continue
+
+            with tempfile.TemporaryDirectory() as td:
+                td_p = Path(td)
+                tar_p = td_p / bundle_name
+                written_manifest = _write_deterministic_tar_gz(tar_p, entries)
+                tar_sha = sha_file(tar_p)
+                man_p = td_p / manifest_name
+                atomic_write_json(
+                    man_p,
+                    {
+                        "cycle_id": cid,
+                        "generated_at": utc_now_iso(),
+                        "content_digest": content_digest,
+                        "bundle_name": bundle_name,
+                        "bundle_sha256": tar_sha,
+                        "bundle_bytes": tar_p.stat().st_size,
+                        "file_count": len(written_manifest),
+                        "files": written_manifest,
+                    },
+                )
+                b_res = upsert_file_in_folder(
+                    ag_cycles_id,
+                    tar_p,
+                    remote_name=bundle_name,
+                    folder_listing=cycles_items,
+                    verify_tar_manifest=written_manifest,
+                )
+                m_res = upsert_file_in_folder(
+                    ag_cycles_id,
+                    man_p,
+                    remote_name=manifest_name,
+                    folder_listing=cycles_items,
+                )
+            c_rec = {
+                "cycle_id": cid,
+                "content_digest": content_digest,
+                "file_count": len(inner_manifest),
+                "verified": bool(b_res.get("verified") and m_res.get("verified")),
+                "bundle": b_res,
+                "manifest": m_res,
+                "cached": False,
+            }
+            cycle_cache[cid] = c_rec
+            cycle_receipts[cid] = c_rec
+            receipts.append(b_res)
+            receipts.append(m_res)
+
+    if include_code_snapshot and (paths.repo_root / "pm_autonomous").exists():
+        code_entries: List[Tuple[str, Path]] = []
+        for p in sorted((paths.repo_root / "pm_autonomous").rglob("*")):
+            if p.is_file() and "__pycache__" not in p.parts and not p.name.endswith(".pyc"):
+                code_entries.append((f"pm_autonomous/{p.relative_to(paths.repo_root / 'pm_autonomous').as_posix()}", p))
+        code_manifest = {rel: {"sha256": sha_file(src), "bytes": src.stat().st_size} for rel, src in code_entries}
+        code_digest = digest(code_manifest)
+        prev_code = cache.get("code_snapshot")
+        existing_cb = next((it for it in code_items if it.get("name") == "pm_autonomous_code.tar.gz"), None)
+        existing_cm = next((it for it in code_items if it.get("name") == "pm_autonomous_code_MANIFEST_SHA256.json"), None)
+        if (
+            existing_cb
+            and existing_cm
+            and isinstance(prev_code, dict)
+            and prev_code.get("content_digest") == code_digest
+            and prev_code.get("verified") is True
+            and prev_code.get("bundle", {}).get("file_id") == str(existing_cb["id"])
+            and prev_code.get("manifest", {}).get("file_id") == str(existing_cm["id"])
+        ):
+            receipts.append({**prev_code["bundle"], "cached": True})
+            receipts.append({**prev_code["manifest"], "cached": True})
+        else:
+            with tempfile.TemporaryDirectory() as td:
+                td_p = Path(td)
+                tar_p = td_p / "pm_autonomous_code.tar.gz"
+                written_manifest = _write_deterministic_tar_gz(tar_p, code_entries)
+                man_p = td_p / "pm_autonomous_code_MANIFEST_SHA256.json"
+                atomic_write_json(
+                    man_p,
+                    {
+                        "generated_at": utc_now_iso(),
+                        "content_digest": code_digest,
+                        "bundle_sha256": sha_file(tar_p),
+                        "file_count": len(written_manifest),
+                        "files": written_manifest,
+                    },
+                )
+                cb_res = upsert_file_in_folder(
+                    ag_code_id,
+                    tar_p,
+                    remote_name="pm_autonomous_code.tar.gz",
+                    folder_listing=code_items,
+                    verify_tar_manifest=written_manifest,
+                )
+                cm_res = upsert_file_in_folder(
+                    ag_code_id,
+                    man_p,
+                    remote_name="pm_autonomous_code_MANIFEST_SHA256.json",
+                    folder_listing=code_items,
+                )
+            cache["code_snapshot"] = {
+                "content_digest": code_digest,
+                "verified": bool(cb_res.get("verified") and cm_res.get("verified")),
+                "bundle": cb_res,
+                "manifest": cm_res,
+            }
+            receipts.append(cb_res)
+            receipts.append(cm_res)
 
     for fp in extra_files or []:
         if Path(fp).is_file():
-            receipts.append(upsert_file_in_folder(ag_root_id, Path(fp)))
+            receipts.append(upsert_file_in_folder(ag_root_id, Path(fp), folder_listing=root_items))
+
+    status_obj = load_json(paths.research_root / "state/STATUS.json") if (paths.research_root / "state/STATUS.json").exists() else {}
+    backup_manifest = {
+        "schema": "pm_ag_drive_backup_manifest_v2",
+        "synced_at": utc_now_iso(),
+        "stage_label": stage_label or status_obj.get("stage"),
+        "completed_cycles": status_obj.get("completed_cycles"),
+        "hypothesis_id": status_obj.get("hypothesis_id"),
+        "memory_revisions": mem_prov.get("latest_revision"),
+        "memory_provenance": mem_prov,
+        "cycles_verified": {cid: {"file_count": v["file_count"], "bundle_sha256": v["bundle"]["local_sha256"], "verified": v["verified"]} for cid, v in cycle_receipts.items()},
+        "all_sha256_verified": all(r.get("verified") for r in receipts),
+    }
+    manifest_local = paths.research_root / "state/BACKUP_MANIFEST.json"
+    atomic_write_json(manifest_local, backup_manifest)
+    receipts.append(
+        upsert_file_in_folder(
+            ag_root_id,
+            manifest_local,
+            remote_name="BACKUP_MANIFEST.json",
+            folder_listing=root_items,
+        )
+    )
+
+    cache["files"] = file_cache
+    cache["cycles"] = cycle_cache
+    atomic_write_json(cache_path, cache)
 
     report = {
         "synced_at": utc_now_iso(),
+        "stage_label": stage_label or status_obj.get("stage"),
         "task_queue_antigravity_folder_id": tq_ag_id,
         "antigravity_continuous_folder_id": ag_root_id,
+        "subfolders": {
+            "memory": ag_mem_id,
+            "cycles": ag_cycles_id,
+            "code_snapshot": ag_code_id,
+            "awaiting_authority": ag_await_id,
+            "runnable": ag_runnable_id,
+        },
         "all_sha256_verified": all(r.get("verified") for r in receipts),
+        "total_files_checked": len(receipts),
         "files": receipts,
     }
     atomic_write_json(paths.research_root / "state/DRIVE_SYNC_RECEIPT.json", report)
     return report
 
 
+def sync_research_snapshot_to_repo(
+    paths: RuntimePaths,
+    *,
+    stage_label: Optional[str] = None,
+    commit_and_push: bool = True,
+) -> Dict[str, Any]:
+    """Mirror verified workspace research artifacts, checkpoints, memory, authority, and ledger into the repo branch and optionally commit+push."""
+    snap_root = paths.repo_root / "research_snapshots/antigravity"
+    snap_root.mkdir(parents=True, exist_ok=True)
+    mem_prov = build_memory_provenance(paths.research_root)
+    atomic_write_json(paths.research_root / "memory/MEMORY_PROVENANCE.json", mem_prov)
+
+    manifest_entries: Dict[str, Dict[str, Any]] = {}
+
+    def _mirror_file(src: Path, rel_dest: str) -> None:
+        if not src.is_file():
+            return
+        dest = snap_root / rel_dest
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        src_sha = sha_file(src)
+        if not dest.is_file() or sha_file(dest) != src_sha:
+            shutil.copyfile(src, dest)
+        dest_sha = sha_file(dest)
+        if dest_sha != src_sha:
+            raise RuntimeError(f"INTEGRITY_FAILURE:snapshot_copy_sha256_mismatch:{rel_dest}")
+        manifest_entries[rel_dest] = {"sha256": dest_sha, "bytes": dest.stat().st_size}
+
+    def _mirror_tree(src_dir: Path, rel_prefix: str) -> None:
+        if not src_dir.exists():
+            return
+        for p in sorted(src_dir.rglob("*")):
+            if p.is_file():
+                _mirror_file(p, f"{rel_prefix}/{p.relative_to(src_dir).as_posix()}")
+
+    _mirror_tree(paths.research_root / "memory", "memory")
+    _mirror_tree(paths.research_root / "authority", "authority")
+    _mirror_tree(paths.research_root / "hypotheses", "hypotheses")
+    _mirror_tree(paths.research_root / "checkpoints/antigravity", "checkpoints")
+    for rel in (
+        "registry/events_snapshot.jsonl",
+        "registry/events.sqlite",
+        "registry/claims/CLAIMS.json",
+        "state/STATUS.json",
+        "state/STATUS.md",
+        "state/GOAL.json",
+        "state/LATEST_RESULT.json",
+        "state/DRIVE_SYNC_RECEIPT.json",
+        "state/BACKUP_MANIFEST.json",
+    ):
+        _mirror_file(paths.research_root / rel, rel)
+
+    if (paths.research_root / "experiments").exists():
+        for cdir in sorted((paths.research_root / "experiments").iterdir()):
+            if cdir.is_dir():
+                _mirror_tree(cdir, f"cycles/{cdir.name}")
+
+    snap_manifest = {
+        "schema": "pm_ag_git_snapshot_manifest_v1",
+        "generated_at": utc_now_iso(),
+        "stage_label": stage_label,
+        "file_count": len(manifest_entries),
+        "memory_provenance": mem_prov,
+        "files": manifest_entries,
+    }
+    atomic_write_json(snap_root / "SNAPSHOT_SHA256_MANIFEST.json", snap_manifest)
+
+    git_result: Dict[str, Any] = {
+        "snapshot_dir": str(snap_root),
+        "file_count": len(manifest_entries),
+        "all_sha256_verified": True,
+        "committed": False,
+        "pushed": False,
+    }
+    if commit_and_push and (paths.repo_root / ".git").exists():
+        branch_proc = subprocess.run(
+            ["git", "-C", str(paths.repo_root), "rev-parse", "--abbrev-ref", "HEAD"],
+            capture_output=True,
+            text=True,
+        )
+        branch = branch_proc.stdout.strip()
+        if branch != paths.agent_branch:
+            raise RuntimeError(f"FORBIDDEN_OPERATION:refuse_backup_on_wrong_branch:{branch}!={paths.agent_branch}")
+        subprocess.run(
+            ["git", "-C", str(paths.repo_root), "add", "pm_autonomous", "research_snapshots/antigravity"],
+            check=True,
+        )
+        diff_proc = subprocess.run(
+            ["git", "-C", str(paths.repo_root), "diff", "--cached", "--quiet"],
+            check=False,
+        )
+        if diff_proc.returncode != 0:
+            st = load_json(paths.research_root / "state/STATUS.json") if (paths.research_root / "state/STATUS.json").exists() else {}
+            msg = (
+                f"Antigravity backup: cycles={st.get('completed_cycles', 0)} "
+                f"stage={stage_label or st.get('stage', 'SYNC')} "
+                f"hypothesis={st.get('hypothesis_id', 'NONE')}"
+            )
+            subprocess.run(["git", "-C", str(paths.repo_root), "commit", "-m", msg], check=True)
+            git_result["committed"] = True
+        push_proc = subprocess.run(
+            ["git", "-C", str(paths.repo_root), "push", "origin", paths.agent_branch],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if push_proc.returncode != 0:
+            raise RuntimeError(f"GIT_PUSH_FAILED:{push_proc.stderr.strip() or push_proc.stdout.strip()}")
+        head_sha = subprocess.run(
+            ["git", "-C", str(paths.repo_root), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        remote_sha = subprocess.run(
+            ["git", "-C", str(paths.repo_root), "rev-parse", f"origin/{paths.agent_branch}"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        git_result["pushed"] = head_sha == remote_sha
+        git_result["git_head"] = head_sha
+        git_result["remote_head"] = remote_sha
+    return git_result
+
+
+def backup_all_external(
+    paths: RuntimePaths,
+    *,
+    stage_label: Optional[str] = None,
+    sync_drive: bool = True,
+    sync_git: bool = True,
+    extra_files: Optional[List[Path]] = None,
+) -> Dict[str, Any]:
+    """Perform synchronized Drive + GitHub external backup with SHA-256 verification and recovery pointer update."""
+    from .restore import save_recovery_pointer
+
+    drive_receipt: Optional[Dict[str, Any]] = None
+    git_receipt: Optional[Dict[str, Any]] = None
+    if sync_drive:
+        drive_receipt = sync_antigravity_to_drive(paths, extra_files=extra_files, stage_label=stage_label)
+    if sync_git:
+        git_receipt = sync_research_snapshot_to_repo(paths, stage_label=stage_label, commit_and_push=True)
+    pointer_path = save_recovery_pointer(paths, drive_receipt=drive_receipt)
+    return {
+        "backed_up_at": utc_now_iso(),
+        "stage_label": stage_label,
+        "drive": drive_receipt,
+        "git": git_receipt,
+        "pointer_path": str(pointer_path),
+    }
+
+
 def main() -> int:
     from .supervisor import default_runtime_paths
-    parser = argparse.ArgumentParser(description="Sync Antigravity autonomous state to dedicated Drive folders")
+
+    parser = argparse.ArgumentParser(description="Sync Antigravity autonomous state to Drive and GitHub")
     parser.add_argument("--extra", nargs="*", default=[], help="Additional artifact files to upload")
+    parser.add_argument("--stage", default=None, help="Stage label for backup manifest & git commit")
+    parser.add_argument("--push-git", action="store_true", help="Also mirror snapshot into research_snapshots/ and push Git branch")
+    parser.add_argument("--save-pointer", action="store_true", help="Also update recovery pointer")
     args = parser.parse_args()
     paths = default_runtime_paths()
-    res = sync_antigravity_to_drive(paths, [Path(x) for x in args.extra])
+    if args.push_git or args.save_pointer:
+        res = backup_all_external(
+            paths,
+            stage_label=args.stage,
+            sync_drive=True,
+            sync_git=bool(args.push_git),
+            extra_files=[Path(x) for x in args.extra],
+        )
+        ok = (res["drive"] or {}).get("all_sha256_verified", True) and ((res["git"] or {}).get("pushed", True) if args.push_git else True)
+    else:
+        res = sync_antigravity_to_drive(paths, [Path(x) for x in args.extra], stage_label=args.stage)
+        ok = bool(res["all_sha256_verified"])
     print(json.dumps(res, indent=2))
-    return 0 if res["all_sha256_verified"] else 1
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

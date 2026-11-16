@@ -80,6 +80,85 @@ APPROVED_DIAGNOSTIC_OPERATIONS: frozenset[str] = frozenset(
     }
 )
 
+DIAGNOSTIC_AUTHORITY_ID: str = "PM-USER-20261116-DIAGNOSTIC"
+CONTINUOUS_AUTONOMOUS_AUTHORITY_ID: str = "PM-USER-20261116-CONTINUOUS-AUTONOMOUS"
+
+APPROVED_AUTONOMOUS_OPERATIONS: frozenset[str] = frozenset(
+    {
+        "stored_evidence_diagnostic",
+        "posthoc_evaluator_diagnostic",
+        "theory_and_hypothesis_design",
+        "architecture_and_learning_research",
+        "environment_and_eval_design",
+        "ablation_and_causal_intervention",
+        "independent_verification_and_falsification",
+        "failure_analysis_and_theory_revision",
+        "candidate_v011_regime_architecture",
+    }
+)
+
+GRADIENT_CONTRACT_REQUIRED_KEYS: tuple[str, ...] = (
+    "trainable_modules",
+    "frozen_modules",
+    "forbidden_gradient_paths",
+    "update_rule",
+    "verification_method",
+)
+
+FORBIDDEN_BYPASS_FLAGS: tuple[str, ...] = (
+    "paid_fallback",
+    "api_key_fallback",
+    "account_switch",
+    "quota_bypass",
+    "modify_frozen_baseline",
+    "mutate_contramamba",
+    "mutate_codex_queue",
+    "retroactive_result_edit",
+)
+
+
+def validate_gradient_ownership_contract(
+    contract: Any,
+    *,
+    require_trainable_nonempty: bool = False,
+) -> Dict[str, Any]:
+    """Validate a per-candidate preregistered gradient ownership contract."""
+    if not isinstance(contract, dict):
+        raise RuntimeError("WAIT_AUTHORITY:gradient_ownership_contract_missing")
+    missing = [k for k in GRADIENT_CONTRACT_REQUIRED_KEYS if k not in contract]
+    if missing:
+        raise RuntimeError(f"WAIT_AUTHORITY:gradient_ownership_contract_incomplete:{missing}")
+
+    normalized: Dict[str, Any] = {}
+    for list_key in ("trainable_modules", "frozen_modules", "forbidden_gradient_paths"):
+        raw = contract.get(list_key)
+        if not isinstance(raw, list) or not all(isinstance(x, str) and x.strip() for x in raw):
+            raise RuntimeError(f"WAIT_AUTHORITY:gradient_ownership_invalid_{list_key}")
+        normalized[list_key] = [x.strip() for x in raw]
+
+    for str_key in ("update_rule", "verification_method"):
+        val = contract.get(str_key)
+        if not isinstance(val, str) or not val.strip():
+            raise RuntimeError(f"WAIT_AUTHORITY:gradient_ownership_invalid_{str_key}")
+        normalized[str_key] = val.strip()
+
+    trainable_set = set(normalized["trainable_modules"])
+    frozen_set = set(normalized["frozen_modules"])
+    forbidden_set = set(normalized["forbidden_gradient_paths"])
+
+    if trainable_set & frozen_set:
+        overlap = sorted(trainable_set & frozen_set)
+        raise RuntimeError(f"INTEGRITY_FAILURE:gradient_ownership_overlap:{overlap}")
+    if trainable_set & forbidden_set:
+        overlap = sorted(trainable_set & forbidden_set)
+        raise RuntimeError(f"FORBIDDEN_OPERATION:gradient_ownership_forbidden_path:{overlap}")
+    if require_trainable_nonempty and not trainable_set:
+        raise RuntimeError("WAIT_AUTHORITY:gradient_ownership_empty_trainable_modules")
+
+    if "notes" in contract and isinstance(contract["notes"], str):
+        normalized["notes"] = contract["notes"].strip()
+    return normalized
+
 
 def canonical(value: Any) -> str:
     return json.dumps(
@@ -330,13 +409,14 @@ class AuthorityGate:
         if auth_id not in allowed_ids:
             raise RuntimeError(f"WAIT_AUTHORITY:unknown authority {auth_id}")
 
-        op = proposal.get("operation")
-        if op not in APPROVED_DIAGNOSTIC_OPERATIONS:
-            raise RuntimeError(f"WAIT_AUTHORITY:operation:{op}")
-
-        for flag in PROPOSAL_BOOLEAN_FLAGS:
-            if proposal.get(flag) is not False:
-                raise RuntimeError(f"WAIT_AUTHORITY:{flag}")
+        # Always reject any oracle smuggling or forbidden bypass flags regardless of authority.
+        for bypass_flag in FORBIDDEN_BYPASS_FLAGS:
+            if proposal.get(bypass_flag):
+                raise RuntimeError(f"FORBIDDEN_OPERATION:{bypass_flag}")
+        if proposal.get("oracle_to_model") is not False:
+            raise RuntimeError("WAIT_AUTHORITY:oracle_to_model")
+        if "oracle_to_policy" in proposal and proposal["oracle_to_policy"] is not False:
+            raise RuntimeError("WAIT_AUTHORITY:oracle_to_policy")
 
         if proposal.get("baseline_commit") != self.paths.baseline_commit:
             raise RuntimeError("WAIT_AUTHORITY:baseline")
@@ -346,9 +426,27 @@ class AuthorityGate:
             if not isinstance(val, str) or not val.strip():
                 raise RuntimeError(f"WAIT_AUTHORITY:incomplete proposal field {field}")
 
-        # Reject any proposal smuggling oracle outputs into training/policy.
-        if "oracle_to_policy" in proposal and proposal["oracle_to_policy"] is not False:
-            raise RuntimeError("WAIT_AUTHORITY:oracle_to_policy")
+        for flag in PROPOSAL_BOOLEAN_FLAGS:
+            if not isinstance(proposal.get(flag), bool):
+                raise RuntimeError(f"WAIT_AUTHORITY:non_bool_{flag}")
+
+        op = proposal.get("operation")
+        if auth_id == DIAGNOSTIC_AUTHORITY_ID:
+            if op not in APPROVED_DIAGNOSTIC_OPERATIONS:
+                raise RuntimeError(f"WAIT_AUTHORITY:operation:{op}")
+            for flag in PROPOSAL_BOOLEAN_FLAGS:
+                if proposal.get(flag) is not False:
+                    raise RuntimeError(f"WAIT_AUTHORITY:{flag}")
+        elif auth_id == CONTINUOUS_AUTONOMOUS_AUTHORITY_ID:
+            if op not in APPROVED_AUTONOMOUS_OPERATIONS:
+                raise RuntimeError(f"WAIT_AUTHORITY:operation:{op}")
+            requires_trainable = bool(proposal.get("training") or proposal.get("new_gradient"))
+            validate_gradient_ownership_contract(
+                proposal.get("gradient_ownership_contract"),
+                require_trainable_nonempty=requires_trainable,
+            )
+        else:
+            raise RuntimeError(f"WAIT_AUTHORITY:unsupported_authority:{auth_id}")
 
         return digest(proposal)
 
@@ -370,7 +468,10 @@ class ResearchMemoryManager:
         confirmed_entry: Optional[Dict[str, Any]] = None,
         partially_supported_entry: Optional[Dict[str, Any]] = None,
         falsified_entry: Optional[Dict[str, Any]] = None,
-        awaiting_entry: Optional[Dict[str, Any]] = None,
+        awaiting_entry: Optional[Any] = None,
+        resolved_awaiting_prefixes: Optional[Sequence[str]] = None,
+        implemented_entry: Optional[str] = None,
+        executed_tags: Optional[Sequence[str]] = None,
         next_question: Optional[str] = None,
         parent_hypothesis_id: Optional[str] = None,
     ) -> tuple[int, str]:
@@ -395,9 +496,31 @@ class ResearchMemoryManager:
             memory.setdefault("falsified", []).append(falsified_entry)
             changed = True
 
+        if resolved_awaiting_prefixes:
+            old_await = list(memory.get("awaiting_authority", []))
+            new_await = [
+                item
+                for item in old_await
+                if not any(str(item).startswith(pref) or pref in str(item) for pref in resolved_awaiting_prefixes)
+            ]
+            if new_await != old_await:
+                memory["awaiting_authority"] = new_await
+                changed = True
+
         if awaiting_entry and awaiting_entry not in memory.get("awaiting_authority", []):
             memory.setdefault("awaiting_authority", []).append(awaiting_entry)
             changed = True
+
+        if implemented_entry and implemented_entry not in memory.get("implemented", []):
+            memory.setdefault("implemented", []).append(implemented_entry)
+            changed = True
+
+        if executed_tags:
+            old_ne = list(memory.get("not_executed", []))
+            new_ne = [item for item in old_ne if item not in set(executed_tags)]
+            if new_ne != old_ne:
+                memory["not_executed"] = new_ne
+                changed = True
 
         if next_question:
             if next_question not in memory.get("next_questions", []):

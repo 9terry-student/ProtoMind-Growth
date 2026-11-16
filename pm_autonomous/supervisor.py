@@ -20,7 +20,7 @@ from typing import Any, Dict, Optional
 
 from .adapters import get_platform_adapter
 from .core import Ledger, RuntimePaths, atomic_write_json, load_json, utc_now_iso
-from .engine import AntigravityResearchEngine, bootstrap_workspace
+from .engine import AntigravityResearchEngine, bootstrap_workspace, upgrade_workspace_authority
 from .restore import restore_workspace_from_snapshot, save_recovery_pointer
 from .roles import AntigravityAutonomousBackend, AntigravitySubagentBackend
 from .slots import AwaitingAgentTurn, submit_slot_response_file
@@ -228,10 +228,17 @@ def run_continuous_loop(
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Antigravity Continuous Autonomous Research Supervisor")
     parser.add_argument("--bootstrap", action="store_true", help="Initialize isolated Antigravity workspace")
+    parser.add_argument("--upgrade-authority", action="store_true", help="Update Scientific Authority to ongoing continuous autonomous scope")
+    parser.add_argument("--readjudicate", action="store_true", help="Re-evaluate parked WAIT_AUTHORITY candidates under current authority")
     parser.add_argument("--once", action="store_true", help="Run a single autonomous research cycle")
     parser.add_argument("--daemon", action="store_true", help="Run continuous autonomous loop until stopped/WAIT_AUTHORITY")
     parser.add_argument("--mode", choices=("deterministic", "subagent"), default="deterministic")
-    parser.add_argument("--auto-sync-drive", action="store_true", help="Sync state to Drive on cycle completion")
+    parser.add_argument("--auto-sync-drive", action="store_true", default=True, help="Sync state to Drive on stage/cycle completion (default: enabled)")
+    parser.add_argument("--no-auto-sync-drive", action="store_false", dest="auto_sync_drive", help="Disable automatic Drive sync")
+    parser.add_argument("--auto-git-backup", action="store_true", default=True, help="Mirror snapshots & push Git branch on stage/cycle completion (default: enabled)")
+    parser.add_argument("--no-auto-git-backup", action="store_false", dest="auto_git_backup", help="Disable automatic Git snapshot commit/push")
+    parser.add_argument("--backup-now", action="store_true", help="Immediately perform full Drive + GitHub SHA-256 verified backup and update recovery pointer")
+    parser.add_argument("--stage-label", default=None, help="Optional stage label for --backup-now")
     parser.add_argument("--max-cycles", type=int, default=None, help="Maximum cycles before clean exit")
     parser.add_argument("--poll-interval", type=float, default=2.0, help="Sleep seconds between cycles")
     parser.add_argument("--stop", action="store_true", help="Write STOP_REQUEST.json for clean checkpoint stop")
@@ -259,6 +266,17 @@ def main(argv: Optional[list[str]] = None) -> int:
         bootstrap_workspace(paths)
         print(f"Bootstrapped Antigravity workspace at {paths.research_root}")
 
+    if args.upgrade_authority:
+        upgrade_workspace_authority(paths)
+        print(f"Upgraded Scientific Authority at {paths.research_root}")
+
+    if args.readjudicate:
+        eng_ra = AntigravityResearchEngine(paths, adapter=get_platform_adapter())
+        decisions = eng_ra.re_adjudicate_awaiting_authority()
+        print(decisions)
+        if not (args.once or args.daemon):
+            return 0
+
     if args.submit_slot:
         slot_dir = Path(args.submit_slot[0])
         payload = load_json(Path(args.submit_slot[1]))
@@ -269,6 +287,18 @@ def main(argv: Optional[list[str]] = None) -> int:
             subagent_conversation_id=args.subagent_id,
         )
         print(f"Committed slot capsule {cap['slot_id']} (role={cap['role']}, sha256={cap['response_sha256']})")
+        return 0
+
+    if args.backup_now:
+        from .drive_sync import backup_all_external
+        import json as _json
+        res = backup_all_external(
+            paths,
+            stage_label=args.stage_label or "MANUAL_BACKUP",
+            sync_drive=args.auto_sync_drive,
+            sync_git=args.auto_git_backup,
+        )
+        print(_json.dumps(res, indent=2))
         return 0
 
     if args.restore:
@@ -300,6 +330,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         adapter=get_platform_adapter(),
         backend=backend,
         auto_drive_sync=args.auto_sync_drive,
+        auto_git_backup=args.auto_git_backup,
     )
     if args.once:
         res = run_continuous_loop(
@@ -320,7 +351,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(res)
         return 0
 
-    if not args.bootstrap:
+    if not (args.bootstrap or args.upgrade_authority or args.readjudicate):
         parser.print_help()
     return 0
 
