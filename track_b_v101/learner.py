@@ -44,7 +44,7 @@ V101_CONDITIONS = (
     'growth', 'all_pairs', 'no_gate', 'no_preserve', 'no_cond_fit',
     'no_learned_hinge', 'no_chain_rollout', 'no_relations', 'no_plan_use',
 )
-HINGE_CONDITIONS = ('growth', 'no_preserve', 'no_learned_hinge', 'no_chain_rollout', 'no_plan_use')
+HINGE_CONDITIONS = ('growth', 'all_pairs', 'no_gate', 'no_preserve', 'no_learned_hinge', 'no_chain_rollout', 'no_plan_use', 'no_relations')
 
 
 class Dense(nn.Module):
@@ -102,7 +102,7 @@ class Learner:
         self.cells = tuple(cells)
         self.map = {c.identity: c.action for c in cells}
         self.initial_slots = set(range(5)) | {5 + self.map[e.source[0]] * 5 + self.map[e.target[0]] for e in edges}
-        if condition == 'no_relations':
+        if condition in V101_CONDITIONS:
             self.initial_slots = set(range(5))
         slots = set(range(30)) if condition in ('v09_all_pairs', 'all_pairs') else set(self.initial_slots)
         torch.manual_seed(seed)
@@ -150,12 +150,17 @@ class Learner:
             # Blind initialization: no prior knowledge of environment decay rates or privileged axis 0
             self.gamma = np.zeros(6, dtype=np.float32)
             self.driver_axis = np.arange(6, dtype=np.int32)
+        self.node_fit_rows = 0
+        self.relation_fit_rows = 0
         self.plan_delta = np.zeros(6, dtype=np.float32)
 
     def prepare(self, x, a, source):
         base, target, _ = self.base.predict(x, a, source)
-        target_action = np.asarray([self.map.get(int(t), int(v)) for t, v in zip(target, a)])
-        prior = np.asarray([self.map.get(int(s), -1) for s in source])
+        target_action = np.asarray(a) if self.v101_mode else np.asarray([self.map.get(int(t), int(v)) for t, v in zip(target, a)])
+        if self.v101_mode:
+            prior = np.where(np.sum(x[:, 18:23], axis=1) > 0, np.argmax(x[:, 18:23], axis=1), -1)
+        else:
+            prior = np.asarray([self.map.get(int(s), -1) for s in source])
         route = np.zeros((len(a), 30), np.float32)
         route[np.arange(len(a)), target_action] = 1
         valid = prior >= 0
@@ -209,7 +214,10 @@ class Learner:
     def correction(self, x, a, route, planning=False, base_pred=None):
         if self.neural:
             return self.net(torch.as_tensor(x, dtype=torch.float32), torch.as_tensor(a, dtype=torch.long))
-        f_t = torch.as_tensor(features(x), dtype=torch.float32)
+        relation_x = x.copy()
+        if planning and self.condition == 'no_chain_rollout':
+            relation_x[:, :6] = getattr(self, 'planning_anchor', x[0, :6])
+        f_t = torch.as_tensor(features(relation_x), dtype=torch.float32)
         if not self.v10_mode:
             return self.net(f_t, torch.as_tensor(route))
         gated_route = route.copy()
@@ -716,332 +724,112 @@ class Learner:
 
     @staticmethod
     def _fit_hinge_1d(u, y_tilde, noise_sd, allow_shift=True):
-        tau_act = max(0.08, 2.5 * noise_sd)
-        tau_inact = max(0.04, 1.5 * noise_sd)
-        act_idx = np.flatnonzero(y_tilde > tau_act)
-        inact_idx = np.flatnonzero(np.abs(y_tilde) <= tau_inact)
-        if len(act_idx) == 0 or np.max(y_tilde) < max(0.16, 3.3 * noise_sd):
-            return None
-        cands = [0.0]
-        if allow_shift and len(act_idx) >= 2 and np.ptp(u[act_idx]) >= 0.12:
-            A_mat = np.column_stack((u[act_idx], np.ones(len(act_idx))))
-            slope, intercept = np.linalg.lstsq(A_mat, y_tilde[act_idx], rcond=None)[0]
-            if 0.85 < slope < 2.25:
-                th_ols = float(-intercept / slope)
-                if -0.40 <= th_ols <= 0.35:
-                    cands.append(th_ols)
-                    cands.extend(np.clip(th_ols + np.linspace(-0.04, 0.04, 9), -0.40, 0.35).tolist())
-
-        def eval_th(th):
-            shifted = abs(th) > 1e-6
-            phi = np.maximum(u - th, 0.0)
-            act = (phi > 0.05) & (y_tilde > tau_act)
-            inact = phi <= 0.01
-            if not shifted:
-                if act.sum() < 1:
-                    return None
-                if act.sum() == 1 and (inact.sum() < 3 or np.max(y_tilde[act]) < 0.17 or np.sqrt(np.mean(y_tilde[inact] ** 2)) > 0.025):
-                    return None
-                if inact.sum() == 0 and act.sum() < 3:
-                    return None
-            else:
-                if act.sum() < 2 or np.ptp(u[act]) < 0.12:
-                    return None
-                if act.sum() == 2 and (inact.sum() < 1 or np.max(y_tilde[act]) < 0.28):
-                    return None
-            if inact.sum() > 0 and np.sqrt(np.mean(y_tilde[inact] ** 2)) > max(0.045, 1.7 * noise_sd):
-                return None
-            valid = (phi <= 0.06) | (y_tilde >= tau_act)
-            if valid.sum() < len(u):
-                return None
-            c = float((phi[act] @ y_tilde[act]) / (phi[act] @ phi[act] + 1e-4))
-            min_c = 0.85 if shifted else 0.45
-            if not (min_c < c < 2.25):
-                return None
-            mse_val = float(np.mean((y_tilde[valid] - c * phi[valid]) ** 2))
-            mse_act = float(np.mean((y_tilde[act] - c * phi[act]) ** 2))
-            init_mse = float(np.mean(y_tilde[valid] ** 2))
-            sse_gain = float(np.sum(y_tilde[valid] ** 2) - np.sum((y_tilde[valid] - c * phi[valid]) ** 2))
-            if mse_act > max(0.0025, 0.04 * float(np.mean(y_tilde[act] ** 2))):
-                return None
-            min_init = 0.020 if shifted else (0.005 if act.sum() == 1 else 0.015)
-            if init_mse - mse_val < max(min_init, 0.82 * init_mse) or sse_gain < 0.025:
-                return None
-            return dict(th=float(th), c=c, mse=mse_val, mse_act=mse_act, init_mse=init_mse, sse_gain=sse_gain)
-
-        res0 = eval_th(0.0)
-        best = res0
-        for th in cands[1:]:
-            r = eval_th(float(th))
-            if r is None:
-                continue
-            has_subzero_act = (th < -0.04) and np.any((u > th + 0.03) & (u <= 0.02) & (y_tilde > tau_act))
-            has_pos_inact = (th > 0.04) and np.any((u >= 0.04) & (u <= th + 0.02) & (np.abs(y_tilde) <= tau_inact))
-            strong_fit_gain = (res0 is None) or (r['mse_act'] < 0.25 * res0['mse_act'] and r['mse'] < 0.75 * res0['mse'])
-            if has_subzero_act or has_pos_inact or strong_fit_gain:
-                if best is None or r['mse'] < best['mse'] * 0.95:
-                    best = r
-        return best
+        from .fitting import fit_hinge
+        return fit_hinge(u, y_tilde, noise_sd, allow_shift)
 
     def _fit_slot_sparse_v101(self, ep_list, s, bank_x, bank_r, noise_std):
-        if len(ep_list) < 2:
+        from .fitting import fit_relation
+        if not ep_list:
             return None, 0., 0., None
-        x_all = np.concatenate([e[0][e[3][:, s] > 0] for e in ep_list])
-        r_all = np.concatenate([self._clean_ep_residual(e, bank_x, bank_r)[e[3][:, s] > 0] for e in ep_list])
-        f_s = features(x_all)
+        x = np.concatenate([e[0][e[3][:, s] > 0] for e in ep_list])
+        y = np.concatenate([self._clean_ep_residual(e, bank_x, bank_r)[e[3][:, s] > 0] for e in ep_list])
+        self.relation_fit_rows += len(x)
         if self.condition == 'no_cond_fit':
-            for d in range(6):
-                yd = r_all[:, d]
-                if np.max(np.abs(yd)) >= max(0.15, 3.1 * noise_std[d]):
-                    w_ridge = np.linalg.solve(f_s.T @ f_s + 0.4 * np.eye(19), f_s.T @ r_all).astype(np.float32)
-                    before = float(np.mean(r_all ** 2))
-                    after = float(np.mean((r_all - f_s @ w_ridge) ** 2))
-                    return w_ridge, before, after, None
+            # Same observations and gate, but an unconditional pair-wise mean.
+            if len(x) < 12:
+                return None, 0., 0., None
+            w = np.zeros((19, 6), np.float32)
+            w[0] = y.mean(axis=0)
+            return w, float(np.mean(y*y)), float(np.mean((y-w[0])**2)), None
+        spec = fit_relation(x[:, :6], y, noise_std, self.condition != 'no_learned_hinge')
+        if spec is None:
             return None, 0., 0., None
-        if self.condition in ('all_pairs', 'no_gate'):
-            if np.max(np.abs(r_all)) >= 0.06:
-                w_perm = np.linalg.solve(f_s.T @ f_s + 0.20 * np.eye(19), f_s.T @ r_all).astype(np.float32)
-                before = float(np.mean(r_all ** 2))
-                after = float(np.mean((r_all - f_s @ w_perm) ** 2))
-                return w_perm, before, after, None
-            return None, 0., 0., None
-
-        allow_shift = self.condition != 'no_learned_hinge'
-        # Only already-discovered slots can flip to negative output sign; new discoveries have positive response
-        y_signs = (1.0, -1.0) if s in self.discovered else (1.0,)
-        for d in range(6):
-            yd = r_all[:, d]
-            if np.max(np.abs(yd)) < max(0.16, 3.3 * noise_std[d]):
-                continue
-            best_res = None
-            best_spec = None
-            for s_y in y_signs:
-                y_tilde = s_y * yd
-                if np.max(y_tilde) < max(0.16, 3.3 * noise_std[d]):
-                    continue
-                for k in range(6):
-                    for s_dir in (1.0, -1.0):
-                        u = s_dir * x_all[:, k]
-                        res = self._fit_hinge_1d(u, y_tilde, float(noise_std[d]), allow_shift=allow_shift)
-                        if res is None:
-                            continue
-                        penalty = (1.04 if s_dir < 0 else 1.0) * (1.05 if abs(res['th']) > 1e-6 else 1.0)
-                        score = res['mse'] * penalty
-                        if best_res is None or score < best_res['score']:
-                            c_signed = float(s_y * res['c'])
-                            best_res = dict(**res, score=score)
-                            best_spec = dict(k=k, d=d, s_dir=s_dir, th=res['th'], c=c_signed)
-            if best_spec is not None:
-                w = self._make_hinge_block(
-                    best_spec['k'], best_spec['d'], best_spec['s_dir'], best_spec['th'], best_spec['c'],
-                )
-                return w, best_res['init_mse'], best_res['mse'], best_spec
-        return None, 0., 0., None
+        w = self._make_hinge_block(spec['k'], spec['d'], spec['s_dir'], spec['th'], spec['c'])
+        return w, float(np.mean(y*y)), float(np.mean((y-self._eval_block(x, w))**2)), spec
 
     def grow_v101(self):
-        if not self.fit or not self.hold:
+        # Fit-only nuisance estimation. Held episodes never select axes, thresholds,
+        # slopes or node coefficients. Validation tests exactly one fitted candidate.
+        if len(self.fit) < 6 or len(self.hold) < 3:
             return
-        all_rows = self.fit + self.hold
-        self.node_bank_x, self.node_bank_r = self._build_node_bank(all_rows, set(self.discovered.keys()))
-        if not self.use_outcome_node:
-            valid_seq = [e for e in all_rows if len(e[0]) > 1 and np.allclose(e[0][1:, 6:12], e[0][:-1, :6], atol=1e-5)]
-            if valid_seq:
-                x_chron = np.concatenate([e[0][:-1, :6] for e in valid_seq])
-                a_chron = np.concatenate([e[1][:-1] for e in valid_seq])
-                y_chron = np.concatenate([e[0][1:, :6] for e in valid_seq])
-                for d_ax in range(6):
-                    if np.mean((y_chron[:, d_ax] - x_chron[:, d_ax]) ** 2) < 1e-5:
-                        self.gamma[d_ax] = 1.0
-                    else:
-                        drv = int(self.driver_axis[d_ax])
-                        design = np.column_stack((x_chron[:, d_ax], np.ones(len(x_chron)), x_chron[:, drv], np.eye(5)[a_chron]))
-                        coef = np.linalg.lstsq(design, y_chron[:, d_ax], rcond=None)[0]
-                        self.gamma[d_ax] = float(np.clip(coef[0], 0.0, 0.98))
-
-        if len(all_rows) < 6 or (0 < len(self.curves) < 12) or self.condition == 'no_relations':
-            self.node_lut = self._compile_node_lut(self.node_bank_x, self.node_bank_r)
+        began = perf_counter()
+        fit = self.fit[-12:] if self.condition == 'no_preserve' else self.fit
+        hold = self.hold[-4:] if self.condition == 'no_preserve' else self.hold
+        bx, br = self._build_node_bank(fit, set(self.discovered))
+        self.node_fit_rows += sum(len(e[1]) for e in fit)
+        base_gamma, base_driver = self.gamma.copy(), self.driver_axis.copy()
+        base_outcome = self.use_outcome_node
+        if not base_outcome:
             return
-
-        rec_fit = self.fit[-12:]
-        rec_hold = self.hold[-4:]
-        rec_all = rec_fit + rec_hold
-        r_win = np.concatenate([self._clean_ep_residual(e, self.node_bank_x, self.node_bank_r) for e in rec_all])
-        rt_win = np.concatenate([e[3] for e in rec_all])
-
-        any_novel_active = False
-        window_alphas = {}
-        for s in range(5, 30):
-            src_a, tgt_a = (s - 5) // 5, (s - 5) % 5
-            if src_a == tgt_a:
-                continue
-            if self.condition in ('all_pairs', 'no_gate', 'no_cond_fit') and s in self.initial_slots and s not in self.baseline_slots:
-                # For unstructured Ridge ablations, keep inherited initial slots except baseline slot aligned with v0.10 capacity
-                if len(self.baseline_slots) > 0:
+        if self.condition != 'no_relations':
+            for slot in range(5, 30):
+                src, tgt = divmod(slot-5, 5)
+                if src == tgt:
                     continue
-            other_mask = (rt_win[:, tgt_a] > 0) & (rt_win[:, s] == 0)
-            for d_s in self.discovered:
-                if d_s != s:
-                    other_mask &= (rt_win[:, d_s] == 0)
-            r_other = r_win[other_mask]
-            if len(r_other) >= 4:
-                sq_sorted = np.sort(r_other ** 2, axis=0)
-                keep_n = max(3, int(0.85 * len(sq_sorted)))
-                other_std = np.sqrt(np.mean(sq_sorted[:keep_n], axis=0))
-            elif len(r_other) >= 2:
-                other_std = np.sqrt(np.mean(r_other ** 2, axis=0))
-            else:
-                other_std = np.full(6, 0.035)
-            noise_std = np.maximum(other_std, 0.032)
-
-            f_eps = [e for e in rec_fit if np.any(e[3][:, s] > 0)]
-            h_eps = [e for e in rec_hold if np.any(e[3][:, s] > 0)]
-            all_eps = f_eps + h_eps
-            if len(all_eps) < 2:
-                continue
-            fit_rows_cnt = int(sum((e[3][:, s] > 0).sum() for e in f_eps))
-            hold_rows_cnt = int(sum((e[3][:, s] > 0).sum() for e in h_eps))
-            self.gate_rows += fit_rows_cnt + hold_rows_cnt
-
-            bx_s, br_s = self._build_node_bank(all_rows, set(self.discovered.keys()) | {s})
-            w_win, before, after, spec_win = self._fit_slot_sparse_v101(all_eps, s, bx_s, br_s, noise_std)
-            if w_win is not None and self.condition != 'no_gate' and len(h_eps) >= 2 and hold_rows_cnt >= 6:
-                w_fit_only, _, _, _ = self._fit_slot_sparse_v101(f_eps, s, bx_s, br_s, noise_std)
-                w_check = w_fit_only if w_fit_only is not None else w_win
-                xh_s = np.concatenate([e[0][e[3][:, s] > 0] for e in h_eps])
-                rh_s = np.concatenate([self._clean_ep_residual(e, bx_s, br_s)[e[3][:, s] > 0] for e in h_eps])
-                h_before = float(np.mean(rh_s ** 2))
-                h_after = float(np.mean((rh_s - self._eval_block(xh_s, w_check)) ** 2))
-                if h_before - h_after <= max(0.0002, 0.08 * h_before):
-                    w_win = None
-                    spec_win = None
-            approved = w_win is not None
-
-            if s not in self.discovered and s not in self.initial_slots and (approved or (fit_rows_cnt >= 2 and hold_rows_cnt >= 1)):
-                self.events.append(dict(
-                    at=len(self.curves),
-                    slot=s,
-                    fit_ids=[e[4] for e in rec_fit],
-                    hold_ids=[e[4] for e in rec_hold],
-                    fit_rows=fit_rows_cnt,
-                    hold_rows=hold_rows_cnt,
-                    before=float(before),
-                    after=float(after),
-                    approved=bool(approved),
-                ))
-
-            if approved:
-                if s not in self.discovered:
-                    self.discovered[s] = len(self.curves)
-                    self.active_ep_bank[s] = {}
-                    if len(self.curves) <= 24 and len(self.baseline_slots) == 0:
-                        self.baseline_slots.add(s)
-                    if str(s) not in self.net.blocks:
-                        self.net.add(s)
-                        self.sgd_head.add(s)
-                        self.optimizer.add_param_group({'params': [self.sgd_head.blocks[str(s)]]})
-
-                if self.condition == 'no_preserve':
-                    w_final = w_win
-                    if spec_win is not None:
-                        self.discovered_specs[s] = dict(**spec_win, c_ref=spec_win['c'], w_ref=w_win.copy())
-                else:
-                    old_spec = self.discovered_specs.get(s)
-                    regime_mod = False
-                    if old_spec is not None and spec_win is not None:
-                        same_axis = (spec_win['k'] == old_spec['k'] and spec_win['d'] == old_spec['d'] and spec_win['s_dir'] == old_spec['s_dir'])
-                        if same_axis:
-                            ratio = spec_win['c'] / old_spec['c_ref'] if abs(old_spec['c_ref']) > 1e-4 else 1.0
-                            if abs(spec_win['c']) > abs(old_spec['c_ref']) * 1.15 and spec_win['c'] * old_spec['c_ref'] > 0:
-                                # Upgraded from damped/shifted initial observation to full reference gain
-                                self.active_ep_bank[s] = {}
-                                old_spec = None
-                            elif ratio < 0.72 or ratio > 1.28:
-                                regime_mod = True
-                    if regime_mod:
-                        w_final = w_win
-                    else:
-                        for e in all_eps:
-                            ms = e[3][:, s] > 0
-                            xe_s = e[0][ms]
-                            re_s = self._clean_ep_residual(e, bx_s, br_s)[ms]
-                            pe_s = self._eval_block(xe_s, w_win)
-                            if np.max(np.abs(pe_s)) <= 0.10 or float(np.sum(pe_s * re_s)) >= 0.45 * float(np.sum(pe_s ** 2)):
-                                self.active_ep_bank[s][e[4]] = e
-                        bank_eps = list(self.active_ep_bank[s].values())
-                        w_bank, _, _, spec_bank = self._fit_slot_sparse_v101(bank_eps, s, bx_s, br_s, noise_std)
-                        w_final = w_bank if w_bank is not None else w_win
-                        sp_use = spec_bank if spec_bank is not None else spec_win
-                        if sp_use is not None:
-                            self.discovered_specs[s] = dict(**sp_use, c_ref=sp_use['c'], w_ref=w_final.copy())
-                with torch.no_grad():
-                    self.net.blocks[str(s)].copy_(torch.as_tensor(w_final))
-                window_alphas[s] = 1.0
-                if s not in self.baseline_slots:
-                    any_novel_active = True
-            elif s in self.discovered and str(s) in self.net.blocks:
-                x_rec_s = np.concatenate([e[0][e[3][:, s] > 0] for e in all_eps])
-                r_rec_s = np.concatenate([self._clean_ep_residual(e, bx_s, br_s)[e[3][:, s] > 0] for e in all_eps])
-                if self.condition == 'no_preserve':
-                    if self.hinge_mode:
-                        w_decay = np.zeros((19, 6), dtype=np.float32)
-                    else:
-                        f_rec = features(x_rec_s)
-                        w_decay = np.linalg.solve(f_rec.T @ f_rec + 0.8 * np.eye(19), f_rec.T @ r_rec_s).astype(np.float32)
-                    with torch.no_grad():
-                        self.net.blocks[str(s)].copy_(torch.as_tensor(w_decay))
-                elif s in self.discovered_specs:
-                    sp = self.discovered_specs[s]
-                    phi_s = np.maximum(sp['s_dir'] * x_rec_s[:, sp['k']] - sp['th'], 0.0)
-                    yd_s = r_rec_s[:, sp['d']]
-                    act_m = phi_s > 0.08
-                    if act_m.sum() >= 1:
-                        c_win = float((phi_s[act_m] @ yd_s[act_m]) / (phi_s[act_m] @ phi_s[act_m] + 1e-4))
-                        ratio = c_win / sp['c_ref'] if abs(sp['c_ref']) > 1e-4 else 0.0
-                        rms_err = float(np.sqrt(np.mean((yd_s[act_m] - c_win * phi_s[act_m]) ** 2)))
-                        if 0.72 <= ratio <= 1.28:
-                            with torch.no_grad():
-                                self.net.blocks[str(s)].copy_(torch.as_tensor(sp['w_ref']))
-                            window_alphas[s] = 1.0
-                            if s not in self.baseline_slots:
-                                any_novel_active = True
-                        elif abs(c_win) > 0.45 and rms_err <= max(0.09, 0.35 * abs(c_win)):
-                            w_mod = self._make_hinge_block(sp['k'], sp['d'], sp['s_dir'], sp['th'], c_win)
-                            with torch.no_grad():
-                                self.net.blocks[str(s)].copy_(torch.as_tensor(w_mod))
-                            window_alphas[s] = 1.0
-                            if s not in self.baseline_slots:
-                                any_novel_active = True
-                        else:
-                            if s in self.baseline_slots:
-                                w_zero = np.zeros((19, 6), dtype=np.float32)
-                                with torch.no_grad():
-                                    self.net.blocks[str(s)].copy_(torch.as_tensor(w_zero))
-                                window_alphas[s] = 0.0
-                            else:
-                                with torch.no_grad():
-                                    self.net.blocks[str(s)].copy_(torch.as_tensor(sp['w_ref']))
-                                window_alphas[s] = float(np.clip(ratio, 0.0, 1.0))
-                                if window_alphas[s] >= 0.35:
-                                    any_novel_active = True
-                else:
-                    w_cur = self.net.blocks[str(s)].detach().numpy()
-                    preds_rec = self._eval_block(x_rec_s, w_cur)
-                    if np.sum(preds_rec ** 2) > 0.15:
-                        alpha = float(np.sum(preds_rec * r_rec_s) / (np.sum(preds_rec ** 2) + 1e-4))
-                        window_alphas[s] = float(np.clip(alpha, 0.0, 1.0))
-                        if window_alphas[s] >= 0.35 and s not in self.baseline_slots:
-                            any_novel_active = True
-
-        for s in self.discovered:
-            if s in self.baseline_slots:
-                self.slot_gate[s] = 1.0
-            elif any_novel_active:
-                self.slot_gate[s] = 1.0
-            else:
-                self.slot_gate[s] = window_alphas.get(s, 0.0)
-
-        self.node_bank_x, self.node_bank_r = self._build_node_bank(all_rows, set(self.discovered.keys()))
+                fe = [e for e in fit if np.any(e[3][:, slot])]
+                he = [e for e in hold if np.any(e[3][:, slot])]
+                nf = sum(int((e[3][:, slot] > 0).sum()) for e in fe)
+                nh = sum(int((e[3][:, slot] > 0).sum()) for e in he)
+                if nf < 12 or nh < 8 or len(fe) < 3 or len(he) < 3:
+                    continue
+                # Candidate exclusion prevents its own residual entering its node bank.
+                cbx, cbr = self._build_node_bank(fit, set(self.discovered) | {slot})
+                self.node_fit_rows += sum(len(e[1]) for e in fit)
+                noise = np.full(6, .04)
+                w, before, after, spec = self._fit_slot_sparse_v101(fe, slot, cbx, cbr, noise)
+                event = dict(at=len(self.curves), slot=slot, fit_ids=[e[4] for e in fe],
+                             hold_ids=[e[4] for e in he], fit_rows=nf, hold_rows=nh,
+                             approved=False, before=before, after=after, spec=spec)
+                if w is not None:
+                    hx = np.concatenate([e[0][e[3][:, slot] > 0] for e in he])
+                    hy = np.concatenate([self._clean_ep_residual(e, cbx, cbr)[e[3][:, slot] > 0] for e in he])
+                    hp = self._eval_block(hx, w)
+                    hb, ha = float(np.mean(hy**2)), float(np.mean((hy-hp)**2))
+                    # A fit/hold gate plus identifiable active and inactive branches.
+                    support = True
+                    if spec is not None:
+                        u = spec['s_dir'] * hx[:, spec['k']]
+                        active = u > spec['th'] + .05
+                        inactive = u < spec['th'] - .03
+                        support = bool(active.sum() >= 3 and inactive.sum() >= 2 and np.ptp(u[active]) >= .15)
+                    per_ep_gain = []
+                    for e in he:
+                        m = e[3][:, slot] > 0
+                        ey = self._clean_ep_residual(e, cbx, cbr)[m]
+                        ep = self._eval_block(e[0][m], w)
+                        per_ep_gain.append(float(np.sum(ey**2)-np.sum((ey-ep)**2)))
+                    approved = support and hb-ha > max(.001, .70*hb) and sum(g > 0 for g in per_ep_gain) >= 3
+                    if self.condition == 'no_gate':
+                        approved = True
+                    event.update(hold_before=hb, hold_after=ha, hold_support=support, approved=bool(approved))
+                    self.gate_rows += nh
+                    if approved:
+                        if slot not in self.discovered:
+                            self.discovered[slot] = len(self.curves)
+                            if str(slot) not in self.net.blocks:
+                                self.net.add(slot)
+                                self.sgd_head.add(slot)
+                                self.optimizer.add_param_group({'params':[self.sgd_head.blocks[str(slot)]]})
+                        if spec is not None:
+                            self.discovered_specs[slot] = dict(spec)
+                        with torch.no_grad():
+                            self.net.blocks[str(slot)].copy_(torch.as_tensor(w))
+                        self.slot_gate[slot] = 1.
+                self.events.append(event)
+                self.gamma, self.driver_axis = base_gamma.copy(), base_driver.copy()
+                self.use_outcome_node = base_outcome
+        self.node_bank_x, self.node_bank_r = self._build_node_bank(fit, set(self.discovered))
         self.node_lut = self._compile_node_lut(self.node_bank_x, self.node_bank_r)
+        # Memory ablation physically discards observations and prediction caches.
+        if self.condition == 'no_preserve':
+            self.fit, self.hold = self.fit[-12:], self.hold[-4:]
+            kept = {e[4] for e in self.fit + self.hold}
+            self.ep_base = {k:v for k,v in self.ep_base.items() if k in kept}
+            for slot in list(self.discovered):
+                if not any(e.get('slot') == slot and e.get('approved') for e in self.events[-20:]):
+                    with torch.no_grad():
+                        self.net.blocks[str(slot)].zero_()
+        self.train_seconds += perf_counter()-began
 
     def _compile_node_lut(self, bank_x, bank_r):
         lut = np.zeros((5, 4097, 6), dtype=np.float32)
@@ -1102,6 +890,9 @@ class Learner:
             predict_rows=self.predict_rows,
             train_seconds=self.train_seconds,
             gate_rows=self.gate_rows,
+            node_fit_rows=self.node_fit_rows, relation_fit_rows=self.relation_fit_rows,
+            auxiliary_parameters=0 if self.sgd_head is None else sum(p.numel() for p in self.sgd_head.parameters()),
+            node_lut_scalars=int(self.node_lut.size), node_bank_scalars=sum(v.size for v in self.node_bank_x.values())+sum(v.size for v in self.node_bank_r.values()),
             replay_rows=sum(len(e[1]) for e in self.fit),
             reserved_hold_rows=sum(len(e[1]) for e in self.hold),
         )

@@ -64,7 +64,7 @@ class BlindWorldSpec:
     def __init__(self, seed):
         self.seed = int(seed)
         rng = np.random.default_rng(seed)
-        drv = int(rng.integers(1, 6))
+        drv = int(rng.integers(0, 6))
         rem = [i for i in range(6) if i != drv]
         rng.shuffle(rem)
         # Axes: (driver, y_aux, z1_target, u1_inter, u2_inter, z2_target)
@@ -81,36 +81,33 @@ class BlindWorldSpec:
         self.slot_B_branch = 5 + 5 * a3 + a0
         self.slot_D_conv = 5 + 5 * a4 + a1
 
-        self.gamma = np.zeros(6, dtype=np.float32)
+        self.gamma = rng.uniform(.05, .75, 6).astype(np.float32)
         self.gamma[drv] = 1.0
-        self.gamma[rem[0]] = float(rng.uniform(0.30, 0.39))
-        self.gamma[rem[1]] = float(rng.uniform(0.15, 0.19))
-        self.gamma[rem[2]] = float(rng.uniform(0.35, 0.39))
-        self.gamma[rem[3]] = float(rng.uniform(0.29, 0.33))
-        self.gamma[rem[4]] = float(rng.uniform(0.15, 0.19))
-
-        base_offs = np.array([0.68, 0.58, -0.68, -0.48, 0.23], dtype=np.float32)
-        self.offsets = base_offs[np.argsort(self.act_perm)]
-
-        # Randomized activation conditions (excluding canonical -0.30) and gains
-        self.dir_A = float(rng.choice([-1.0, 1.0]))
-        self.th_A = float(rng.uniform(-0.23, -0.16))
-        self.c_A = float(rng.uniform(1.28, 1.36))
-
-        self.th_B = float(rng.uniform(-0.12, -0.05))
-        self.c_B = float(rng.uniform(1.55, 1.64))
-
-        self.th_B_mid = 0.0
-        self.c_B_mid = float(rng.uniform(1.44, 1.52))
-
-        self.th_C = 0.0
-        self.c_C = float(rng.uniform(1.58, 1.66))
-
-        self.th_B_branch = 0.0
-        self.c_B_branch = float(rng.uniform(1.28, 1.36))
-
-        self.c_D_conv = float(rng.uniform(1.56, 1.66))
-        self.c_old = float(rng.uniform(1.62, 1.72))
+        self.offsets = rng.uniform(-.8, .8, 5).astype(np.float32)
+        self.dir_A = float(rng.choice([-1., 1.]))
+        self.th_A = float(rng.uniform(-.5, .5))
+        self.th_B = float(rng.uniform(-.5, .5))
+        self.th_B_mid = float(rng.uniform(-.5, .5))
+        self.th_C = float(rng.uniform(-.5, .5))
+        self.th_B_branch = float(rng.uniform(-.5, .5))
+        for name in ('A','B','B_mid','C','B_branch','D_conv','old'):
+            setattr(self, 'c_'+name, float(rng.uniform(.55, 2.1)*rng.choice([-1.,1.])))
+        # Evaluator-only truth; never serialized into the learner's input.
+        self.relations = {}
+        definitions = (
+            ('old', self.slot_old, drv, rem[1], 'old'),
+            ('A', self.slot_A, drv, rem[2], 'A'),
+            ('B', self.slot_B, rem[2], rem[1], 'B'),
+            ('B_mid', self.slot_B_mid, rem[2], rem[3], 'B'),
+            ('C', self.slot_C, rem[3], rem[4], 'C'),
+            ('B_branch', self.slot_B_branch, rem[2], rem[4], 'B'),
+            ('D_conv', self.slot_D_conv, drv, rem[2], 'C'),
+        )
+        for name, slot, k, d, phase in definitions:
+            th = getattr(self, 'th_'+name, float(rng.uniform(-.5,.5)))
+            direction = self.dir_A if name == 'A' else float(rng.choice([-1.,1.]))
+            self.relations[name] = dict(slot=int(slot), k=int(k), d=int(d), s_dir=direction,
+                                        th=th, c=getattr(self, 'c_'+name), phase=phase)
 
         u1_typ = self.c_A * (0.62 - self.th_A)
         self.goal_chain2_h4 = round(float(-0.28 + self.c_B * (u1_typ - self.th_B) * 0.90), 2)
@@ -170,57 +167,22 @@ class BlindWorld:
     def transition(self, obs, action, prev):
         sp = self.spec
         drv, ay, az1, au1, au2, az2 = sp.axes
-        a0, a1, a2, a3, a4 = sp.act_perm
-        x_drv, y_v, z1_v, u1_v, u2_v, z2_v = (
-            obs[..., drv], obs[..., ay], obs[..., az1], obs[..., au1], obs[..., au2], obs[..., az2]
-        )
-        offset = sp.offsets[action]
-        gain = -1.0 if self.kind == 'reverse' else 0.55 if self.kind == 'shift' else 1.0
-
-        act_drv_pos = np.maximum(sp.dir_A * x_drv, 0.0)
-        act_A_hinge = np.maximum(sp.dir_A * x_drv - sp.th_A, 0.0)
-        act_B_hinge = np.maximum(u1_v - sp.th_B, 0.0)
-        act_u1_pos = np.maximum(u1_v, 0.0)
-        act_u2_pos = np.maximum(u2_v, 0.0)
-
-        r_old = (prev == a0) * (action == a2) * act_drv_pos * gain
-        r_A = 0.0 if 'A' in self.disable else (prev == a1) * (action == a3) * act_A_hinge
-        r_B = 0.0 if 'B' in self.disable else (prev == a3) * (action == a4) * act_B_hinge
-        r_B_mid = 0.0 if 'B_mid' in self.disable else (prev == a3) * (action == a2) * act_u1_pos
-        r_C = 0.0 if 'C' in self.disable else (prev == a2) * (action == a4) * act_u2_pos
-        r_B_br = 0.0 if 'B_branch' in self.disable else (prev == a3) * (action == a0) * act_u1_pos
-        r_D_cv = 0.0 if 'D_conv' in self.disable else (prev == a4) * (action == a1) * act_A_hinge
-
-        use_a = self.kind in ('A', 'ABC', 'reverse')
-        use_b = self.kind in ('B', 'ABC', 'reverse')
-        use_c = self.kind in ('C', 'ABC', 'reverse')
-
-        out = np.empty_like(obs, dtype=np.float32)
-        out[..., drv] = x_drv
-        out[..., ay] = sp.gamma[ay] * y_v + offset + 0.20 * np.sin(7.0 * x_drv)
-        out[..., az1] = (
-            sp.gamma[az1] * z1_v
-            + np.where(action == a2, 0.10, -0.25)
-            + sp.c_old * r_old
-            + use_b * sp.c_B * r_B
-        )
-        out[..., au1] = (
-            sp.gamma[au1] * u1_v
-            + 0.28 * np.sin(7.0 * x_drv + action)
-            + use_a * sp.c_A * r_A
-            + use_c * sp.c_D_conv * r_D_cv
-        )
-        out[..., au2] = (
-            sp.gamma[au2] * u2_v
-            + 0.28 * np.cos(5.0 * x_drv - action)
-            + use_b * sp.c_B_mid * r_B_mid
-        )
-        out[..., az2] = (
-            sp.gamma[az2] * z2_v
-            + np.where(action == a4, 0.08, -0.22)
-            + use_b * sp.c_B_branch * r_B_br
-            + use_c * sp.c_C * r_C
-        )
+        _, _, a2, _, a4 = sp.act_perm
+        obs, action, prev = np.asarray(obs), np.asarray(action), np.asarray(prev)
+        x = obs[..., drv]
+        out = (sp.gamma * obs).astype(np.float32)
+        out[..., ay] += sp.offsets[action] + .20*np.sin(7*x)
+        out[..., az1] += np.where(action == a2, .10, -.25)
+        out[..., au1] += .28*np.sin(7*x+action)
+        out[..., au2] += .28*np.cos(5*x-action)
+        out[..., az2] += np.where(action == a4, .08, -.22)
+        slot = 5 + 5*prev + action
+        for name, r in sp.relations.items():
+            active = r['phase'] == 'old' or self.kind in (r['phase'], 'ABC', 'reverse')
+            if not active or name in self.disable:
+                continue
+            gain = (-1. if self.kind == 'reverse' else .55 if self.kind == 'shift' else 1.) if name == 'old' else 1.
+            out[..., r['d']] += (slot == r['slot']) * (prev >= 0) * r['c'] * gain * np.maximum(r['s_dir']*obs[..., r['k']]-r['th'], 0.)
         return out.astype(np.float32)
 
 

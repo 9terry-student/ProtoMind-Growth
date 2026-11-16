@@ -5,6 +5,7 @@ from track_b_origin.representation import advance
 
 
 def choose(learner, history, horizon, axis, goal, source=-1):
+    learner.planning_anchor = history[:6].copy()
     seq = np.asarray(list(product(range(5), repeat=horizon)), dtype=np.int64)
     if getattr(learner, 'use_chain_rollout', False) and getattr(learner, 'condition', '') not in ('fixed', 'no_plan_use'):
         pred = learner.rollout_sequences(history, seq, source)
