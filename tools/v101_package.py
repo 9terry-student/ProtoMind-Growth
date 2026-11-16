@@ -31,6 +31,7 @@ def main():
     paths += [ROOT / '.gitignore']
     # Preserve earlier stage manifests; the current archive has its own external manifest.
     paths += list(out.glob('*.manifest.json'))
+    paths += list(out.glob('*.parts.json'))
     rows = []
     with ZipFile(archive, 'x', ZIP_DEFLATED, compresslevel=4) as z:
         for f in sorted(set(paths)):
