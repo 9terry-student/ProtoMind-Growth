@@ -69,6 +69,35 @@
 
 ---
 
-## 4. Cycle 7 (`ag-07dd5b43d1894ebe`, `H-V013-CROSS-REGIME-LIBRARY-AND-SAME-WORLD-ROLLOUT`) — 진행 중
+## 4. Cycle 7 (`ag-07dd5b43d1894ebe`, `H-V013-CROSS-REGIME-LIBRARY-AND-SAME-WORLD-ROLLOUT`) 실측 결과
 
-*(Cycle 7 실행, P6 독립 검증 및 Critic 판정 완료 후 실측 표와 해석 추가 예정)*
+- **Provenance**: `LIVE_ANTIGRAVITY_AI_SUBAGENT` (`v013_cross_regime_library_direct_v1`, Executor 총 실행 `223.2573s`, 타임아웃 수정·학습 조건 완화 **없음**)
+- **개발 시드 (`5`개, 완전 분리)**: `[7292163868629388953, 9214384728957201726, 3201769424732240686, 5297918460448023304, 8747793560828157953]` (주의: Seed `8747793560828157953`은 `eligible_plans = 0`으로 확인되어 분모 왜곡 보고됨)
+- **Gradient Ownership 계약 및 실측 감사 (`contract_satisfied: true` 전 6개 arm 통과)**:
+  - `v09_sparse_backbone` 전 arm 완전 동결 (`max_abs_delta = 0.0`, `111f34ba436694f3...`)
+  - `backbone_adapter`는 `v013_low_lr_backbone_adapter`에서만 갱신(`updated: true`, `max_abs_delta = 0.0173205286`), 나머지 5개 arm 동결(`0.0`)
+  - 런타임 불변식 전수 통과: `forward_usage_perturbation_all_passed = true`, `regime_prior_alters_forward_all_passed = true`, `slot_scale_nonzero_after_finalize_all_passed = true`
+
+| Arm | `mean_recall` | `mean_A_recall` | `mean_chain_recall` | `mean_precision` | `false_slot_rate` | `eligible_success_rate` | `mean_eligible_error` | `mean_eval_mse` | `k_step_rollout_mse` (`k=1 / k=5`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `cycle5_v011_baseline` | **`0.45714`** | `0.20` | **`0.40`** | `0.75002` | `0.0` | **`0.20`** | **`0.619941`** | `0.006400` | `0.005363` / `0.008940` |
+| `v013_cross_regime_full_direct` (주 후보) | `0.40002` | **`0.40`** | `0.30` | `0.90286` | `0.0` | `0.10` | `0.718699` | `0.017127` | `0.019559` / `0.041498` |
+| `v013_cross_regime_library_only` | `0.25716` | `0.0` | `0.133333` | `0.75334` | `0.09362` | `0.0` | `0.995353` | `0.015937` | `0.018930` / `0.034301` |
+| `v013_low_lr_backbone_adapter` | `0.40002` | **`0.40`** | `0.30` | `0.90286` | `0.0` | `0.10` | `0.718699` | `0.017160` | `0.019647` / `0.041805` |
+| **`v013_lut_backbone_ablation`** | **`0.45716`** | **`0.40`** | `0.366667` | **`0.93808`** | `0.00896` | `0.10` | `0.716508` | **`0.003188`** | **`0.004442` / `0.008592`** |
+| `all_pairs` (부정 대조군) | `0.28572` | `0.20` | `0.20` | `0.10` | `0.64684` (`4047` FP) | `0.0` | `0.934281` | `0.016219` | `0.020548` / `0.038698` |
+| `no_plan_use` (보정 비활성 대조군) | `0.40002` | `0.40` | `0.30` | `0.90286` | `0.0` | `0.0` | `1.292726` | `0.017127` | `0.090541` / `0.387812` |
+
+- **판정 (`Reviewer`: `VERIFIED_RESEARCH` [P6 완전 일치] / `Critic`: `FALSIFIED`)**:
+  - **반증 사유**: 주 후보 `v013_cross_regime_full_direct`가 사전 등록 기준(`mean_recall > 0.75`, `mean_A_recall >= 0.80`, `mean_eligible_success_rate > 0.60`)에 크게 미달했고, `cycle5_v011_baseline` 대비 동일-월드 `k`-step 롤아웃 MSE가 `3.65x~4.64x` 악화(`0.019559..0.041498` vs `0.005363..0.008940`)되었으며, 베이스라인이 100% 해결한 Seed `3201769424732240686`(`recall=1.0`, `2/2`, `err=0.034026`)에서 모든 `v013` 변형이 후퇴하였다.
+  - **코드/실험 교란 요인 및 과학적 규명 (Cycle 8 피벗 근거)**:
+    1. **잔차 스케일 교란**: `v013_lut_backbone_ablation`이 `_lut_lookup_torch` 전환과 동시에 `NeuralResidualTransitionHead(direct_mode=False)`를 통해 잔차 출력 스케일을 `2.5 -> 0.14`(`17.9x` 축소)로 낮추면서 `eval_mse`가 `5.37x` 개선(`0.017127 -> 0.003188`)되었다. 직접 통과 대 잔차 스케일 분리 진단(`2x2`)이 필요하다.
+    2. **통계적 MSE vs 인과적 계획 3중 분리**: `v013_lut_backbone_ablation`이 최저 `eval_mse`(`0.003188`)와 `k`-step 롤아웃 MSE(`0.004442..0.008592`)를 달성하고도 `eligible_success_rate = 0.10`에 머물러, 단순 롤아웃 MSE 저하만으로는 상류 root(`A`)·허브(`B`)의 이산 임계 메커니즘 발견 및 조합 계획 성공이 보장되지 않음을 실증하였다.
+    3. **과잉 필터링 및 캐시 잔차**: `CrossRegimeRelationLibrary`의 `active_ep_frac >= 0.40` 컷오프·다중 임계치·기록 시점 `cand_lut` 캐싱과 `no_plan_use`의 전체 `apply_corrections=False` 비활성화가 개선 대상으로 도출되었다.
+
+---
+
+## 5. Cycle 8 이후 연속 자율 연구 — 진행 중
+
+*(Cycle 8: Critic 피벗 권고에 따른 `2x2` 백본·잔차 스케일 교란 분리 및 활성 임계치 횡단 탐색/신경-기호 잠재 슬롯 전이 모델 연구 실행 중)*
+
