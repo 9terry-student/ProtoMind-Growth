@@ -637,10 +637,13 @@ class AntigravityResearchEngine:
         inp_path = cycle_dir / "INPUT.json"
         if not inp_path.exists():
             seed_count = int(proposal.get("dev_seed_count", 3))
+            min_elig = int(proposal.get("min_eligible_plans", 1 if proposal.get("require_eligible_plans") else 0))
             dev_seeds = generate_disjoint_dev_seeds(
                 seed_count,
                 registry_path=self.paths.research_root / "authority/DEV_SEED_REGISTRY.json",
                 purpose=f"{proposal['hypothesis_id']}:{cycle_dir.name}",
+                baseline_root=self.paths.baseline_root if min_elig > 0 else None,
+                min_eligible_plans=min_elig,
             )
             artifacts_dir = cycle_dir / "raw_artifacts"
             artifacts_dir.mkdir(parents=True, exist_ok=True)

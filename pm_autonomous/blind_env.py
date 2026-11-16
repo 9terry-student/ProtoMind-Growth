@@ -53,6 +53,8 @@ def generate_disjoint_dev_seeds(
     registry_path: Optional[Path] = None,
     purpose: str = "continuous_autonomous_dev",
     existing_exclude: Iterable[int] = (),
+    baseline_root: Optional[Path] = None,
+    min_eligible_plans: int = 0,
 ) -> List[int]:
     """Generate fresh cryptographically random seeds (>= 10^12) disjoint from frozen confirmation seeds."""
     excluded = set(FROZEN_V101_CONFIRMATION_SEEDS) | {int(s) for s in existing_exclude}
@@ -61,11 +63,25 @@ def generate_disjoint_dev_seeds(
         for batch in reg.get("batches", []):
             excluded.update(int(s) for s in batch.get("seeds", []))
 
+    suite_fn = None
+    if int(min_eligible_plans) > 0:
+        if baseline_root is None:
+            raise ValueError("baseline_root is required when min_eligible_plans > 0")
+        _ensure_baseline_on_path(baseline_root)
+        from track_b_v101.experiment import suite as _suite_fn
+
+        suite_fn = _suite_fn
+
     seeds: List[int] = []
     while len(seeds) < count:
         cand = secrets.randbits(63)
         if cand >= 10**12 and cand not in excluded:
             excluded.add(cand)
+            if suite_fn is not None:
+                tasks = suite_fn(cand)
+                elig_count = sum(1 for t in tasks if getattr(t, "kind", None) == "elig")
+                if elig_count < int(min_eligible_plans):
+                    continue
             seeds.append(cand)
 
     if registry_path:
@@ -77,6 +93,7 @@ def generate_disjoint_dev_seeds(
                 "purpose": purpose,
                 "seeds": seeds,
                 "disjoint_from_v101_confirmation": True,
+                "min_eligible_plans": int(min_eligible_plans),
             }
         )
         atomic_write_json(rp, reg)
