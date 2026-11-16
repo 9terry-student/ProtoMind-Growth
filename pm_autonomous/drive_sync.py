@@ -687,13 +687,20 @@ def sync_research_snapshot_to_repo(
             text=True,
             check=True,
         ).stdout.strip()
-        remote_sha = subprocess.run(
-            ["git", "-C", str(paths.repo_root), "rev-parse", f"origin/{paths.agent_branch}"],
+        ls_proc = subprocess.run(
+            ["git", "-C", str(paths.repo_root), "ls-remote", "origin", f"refs/heads/{paths.agent_branch}"],
             capture_output=True,
             text=True,
             check=True,
-        ).stdout.strip()
-        git_result["pushed"] = head_sha == remote_sha
+        )
+        remote_sha = ls_proc.stdout.strip().split()[0] if ls_proc.stdout.strip() else ""
+        subprocess.run(
+            ["git", "-C", str(paths.repo_root), "update-ref", f"refs/remotes/origin/{paths.agent_branch}", remote_sha],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        git_result["pushed"] = bool(remote_sha and head_sha == remote_sha)
         git_result["git_head"] = head_sha
         git_result["remote_head"] = remote_sha
     return git_result
