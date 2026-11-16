@@ -29,6 +29,8 @@ def main():
     paths += [f for f in (ROOT / 'results').glob('v101*') for f in f.rglob('*') if f.is_file() and '__pycache__' not in f.parts]
     paths += [f for f in (ROOT / 'evidence').rglob('*.pt') if 'downloads' not in f.parts]
     paths += [ROOT / '.gitignore']
+    # Preserve earlier stage manifests; the current archive has its own external manifest.
+    paths += list(out.glob('*.manifest.json'))
     rows = []
     with ZipFile(archive, 'x', ZIP_DEFLATED, compresslevel=4) as z:
         for f in sorted(set(paths)):
