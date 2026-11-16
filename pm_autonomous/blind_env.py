@@ -73,13 +73,21 @@ def generate_disjoint_dev_seeds(
         suite_fn = _suite_fn
 
     seeds: List[int] = []
+    attempts = 0
+    max_attempts = max(200, int(count) * 50)
     while len(seeds) < count:
+        attempts += 1
+        if attempts > max_attempts:
+            raise RuntimeError(f"Failed to sample {count} disjoint seeds satisfying min_eligible_plans={min_eligible_plans}")
         cand = secrets.randbits(63)
         if cand >= 10**12 and cand not in excluded:
             excluded.add(cand)
             if suite_fn is not None:
                 tasks = suite_fn(cand)
-                elig_count = sum(1 for t in tasks if getattr(t, "kind", None) == "elig")
+                elig_count = sum(
+                    1 for t in tasks
+                    if (t.get("eligible") if isinstance(t, dict) else getattr(t, "eligible", False))
+                )
                 if elig_count < int(min_eligible_plans):
                     continue
             seeds.append(cand)
