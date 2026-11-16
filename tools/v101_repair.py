@@ -3,6 +3,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 p = root / 'track_b_v101/learner.py'
 s = p.read_text(encoding='utf-8')
+assert 'from .fitting import fit_hinge' not in s, 'already applied; restore recovery source before migration'
 s = s.replace("HINGE_CONDITIONS = ('growth', 'no_preserve', 'no_learned_hinge', 'no_chain_rollout', 'no_plan_use')", "HINGE_CONDITIONS = ('growth', 'all_pairs', 'no_gate', 'no_preserve', 'no_learned_hinge', 'no_chain_rollout', 'no_plan_use', 'no_relations')")
 s = s.replace("if condition == 'no_relations':", "if condition in V101_CONDITIONS:")
 s = s.replace("        self.plan_delta = np.zeros(6, dtype=np.float32)\n\n    def prepare", "        self.node_fit_rows = 0\n        self.relation_fit_rows = 0\n        self.plan_delta = np.zeros(6, dtype=np.float32)\n\n    def prepare", 1)

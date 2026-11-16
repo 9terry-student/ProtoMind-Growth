@@ -4,7 +4,7 @@ Provides:
 1. Canonical Compositional World (World) for direct blind re-verification under
    fresh unexposed seeds.
 2. Procedural Blind Randomized Compositional World (BlindWorldSpec, BlindWorld)
-   with randomized observation axes (driver != 0), randomized action indices,
+   with randomized observation axes, randomized action indices,
    randomized decay/relation coefficients, randomized activation thresholds/directions,
    and multi-length / multi-topology compositions (length-2 chains, length-3 3-hop
    chains, branching DAGs, convergent DAGs, and negative controls).
@@ -57,7 +57,7 @@ class World:
 class BlindWorldSpec:
     """Procedural generator for blind compositional environments.
 
-    Randomizes observation axes (driver guaranteed != 0), action indices, baseline
+    Randomizes all six observation axes, action indices, baseline
     decay coefficients, relation slopes, and activation thresholds/directions.
     Never passed to learner or planner.
     """

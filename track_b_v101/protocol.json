@@ -1,13 +1,49 @@
 {
-  "version": "v0.10.1-blind-1",
+  "version": "v0.10.1-blind-2",
   "baseline": "21c8b774ed4ae51e89b89a503a3bdd986a840eca",
-  "conditions": ["v10_growth", "growth", "neural", "all_pairs", "no_preserve", "no_cond_fit", "no_chain_rollout", "no_plan_use", "no_relations", "no_learned_hinge"],
-  "schedule": [["old",16],["A",32],["B",32],["C",32],["ABC",16],["old",16]],
+  "conditions": [
+    "v10_growth",
+    "growth",
+    "neural",
+    "all_pairs",
+    "no_preserve",
+    "no_cond_fit",
+    "no_chain_rollout",
+    "no_plan_use",
+    "no_relations",
+    "no_learned_hinge"
+  ],
+  "schedule": [
+    [
+      "old",
+      16
+    ],
+    [
+      "A",
+      32
+    ],
+    [
+      "B",
+      32
+    ],
+    [
+      "C",
+      32
+    ],
+    [
+      "ABC",
+      16
+    ],
+    [
+      "old",
+      16
+    ]
+  ],
   "episode_length": 16,
   "learning": "Existing frozen v09 bootstrap model plus inherited graph and residual learner. Blind residual routing uses numeric last action. Fit-only node coefficients/axes; signed two-parameter hinge search over all numeric inputs/outputs. At least 12 fit rows, 8 hold rows, three independent fit and hold episodes. Fit-active>=5, inactive>=3, active spread>=.2; hold-active>=3, inactive>=2, active spread>=.15. Held residual gain >=70%, absolute >=.001, positive episode gains in >=3 held episodes. Held samples are reused across sequential gates; no multiplicity-adjusted causal claim.",
   "capacity_control": "all_pairs and growth use identical hinge estimator, data, gate, learning and planning. Only preallocation differs. Both execute the same padded contractions. SGD auxiliary head and numeric banks/LUT counted separately.",
   "world": "Recovered BlindWorld, broadened: all six driver axes, random action permutation, gamma .05-.75 (invariant driver=1), per-relation signed strengths .55-2.1, directions +/- and thresholds -.5 to .5, random action offsets -.8 to .8. Two-/three-edge chains, branching, convergent paths in a fixed six-coordinate family. Observations may exceed training support; preserve failures. This is a bounded hinge/diagonal-transition family, not arbitrary physics.",
-  "composition": "Evaluate episode112 BEFORE any ABC experience, and episode128 after ABC. Training and evaluation streams disjoint. Two fixed starts x four topology definitions per world. All worlds and all starts retained. Numeric goal selected from 65 endpoint quantiles by maximum worst leave-one-required-relation-out oracle gap. Eligible only if full oracle <=.12, every required relation deletion oracle >.16 and reachable action fraction<=.1. Ineligible task coverage reported, no replacement. One oracle-unreachable control per world.",
+  "composition": "Evaluate ep112 before ABC, ep128 after ABC. Four exact evaluation subgraphs (old plus required edges only) x two preassigned driver values -.75 and +.75; other coordinates from fresh resets. All worlds/starts retained without replacement. 65 endpoint quantiles choose max worst relation-deletion oracle gap. Eligible only full<=.12, all required deletions>.16, fraction<=.1. Include unreachable control. Ineligible tasks and coverage preserved. Learner receives no subgraph identifier.",
   "negative_controls": "Exact growth checkpoint at112: zero learned relation blocks; or permute learned blocks into anonymous nonself slots using seed+391. No learner updates or oracle input. Also train no_relations.",
   "metrics": "Full relation match: exact slot,input/output,direction and sign; threshold error<=.12, slope relative error<=25%. Slot-only precision/recall also reported. Wrong approvals include incorrect relation specifications. Null candidate FPR separate. Success at .12, exact oracle regret, MSE/MAE/coordinate accuracy, knowledge recall retention and old-world MSE retention, experience, all parameter/bank/compute costs. Undefined precision recorded null.",
   "confirmation": "Freeze source hashes, protocol and all five bootstrap hashes in a pushed commit before secrets-based seed generation. Five fresh 63-bit seeds generated afterward. Seed values are unique environment units, paired conditions and bootstrap0..4; fixed bootstrap bank is reused. No tuning, world filtering, or seed replacement after confirmation. All exposed 191000000 and prior environments are development-only. CPU, two processes, deterministic torch, checkpoints every16 episodes and SHA256 sidecars. Code/protocol/seed/bootstrap mismatch refuses resume.",

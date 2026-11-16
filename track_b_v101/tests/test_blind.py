@@ -170,6 +170,21 @@ def test_planning_ablations_have_identical_learned_weights():
         np.testing.assert_array_equal(g.node_lut,learners[0].node_lut)
 
 
+def test_preallocation_does_not_leak_auxiliary_bias_into_predictions():
+    g=make('growth',0,123)
+    a=make('all_pairs',0,123)
+    sp=BlindWorldSpec(191000013)
+    for i in range(32):
+        ep=collect_blind('A',191004000+i,i,sp,16)
+        g.observe(ep)
+        a.observe(ep)
+    test=collect_blind('ABC',191009000,'probe',sp,16)
+    x=test.histories()
+    gp,_=g.predict(x,test.actions,np.full(16,-1))
+    ap,_=a.predict(x,test.actions,np.full(16,-1))
+    np.testing.assert_array_equal(gp,ap)
+
+
 def test_oracle_eligibility_is_auditable_and_no_worlds_replaced():
     rows=suite(191000000)
     assert len(rows)==9

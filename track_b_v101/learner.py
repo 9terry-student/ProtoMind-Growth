@@ -1,6 +1,6 @@
 """Learner consumes only numeric histories, anonymous actions and observations.
 
-Removes all v0.10 environment-specific assumptions:
+Replaces selected v0.10 environment-specific constants within a bounded family:
 1. Zero-initialized gamma (all 6 axis decay factors learned from transitions).
 2. Generalized per-axis driver coordinate identification (no privileged axis 0).
 3. Uniform slot discovery and adaptation across all 20 non-self directed action
@@ -336,7 +336,10 @@ class Learner:
                 self.train_rows += 32
             if self.v10_mode:
                 with torch.no_grad():
-                    self.net.bias.copy_(1e-5 * self.sgd_head.bias.detach())
+                    if self.v101_mode:
+                        self.net.bias.zero_()
+                    else:
+                        self.net.bias.copy_(1e-5 * self.sgd_head.bias.detach())
         self.train_seconds += perf_counter() - began
 
     def grow(self):
@@ -829,7 +832,7 @@ class Learner:
                 if not any(e.get('slot') == slot and e.get('approved') for e in self.events[-20:]):
                     with torch.no_grad():
                         self.net.blocks[str(slot)].zero_()
-        self.train_seconds += perf_counter()-began
+        # observe() accounts for the entire growth and optimizer interval once.
 
     def _compile_node_lut(self, bank_x, bank_r):
         lut = np.zeros((5, 4097, 6), dtype=np.float32)

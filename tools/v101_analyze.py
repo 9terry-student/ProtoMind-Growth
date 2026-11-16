@@ -38,6 +38,8 @@ def summarize(directory):
                      relation_recall=disc['recall'] if full_specs else None,
                      slot_precision=disc['slot_precision'],slot_recall=disc['slot_recall'],
                      wrong_approval_rate=disc['wrong_approval_rate'] if full_specs else None,
+                     relations_found=len(disc['discovered']),relations_matched=len(disc['matched']) if full_specs else None,
+                     approvals=disc['approvals'],wrong_approvals=disc['wrong_approvals'] if full_specs else None,
                      false_slot_approval_rate=disc['false_slot_approval_rate'],
                      null_candidate_fpr=disc['null_candidate_false_positive_rate'],
                      parameters=r['budget']['parameters'],auxiliary_parameters=r['budget'].get('auxiliary_parameters',0),
@@ -61,13 +63,22 @@ def summarize(directory):
             end=next((e for e in rows if e['seed']==r['seed'] and e['condition']==c and e['at']==144),None)
             if end:
                 atpost=next(e for e in rows if e['seed']==r['seed'] and e['condition']==c and e['at']==POST)
-                retention.append(dict(seed=r['seed'],relation_recall_ratio=end['relation_recall']/atpost['relation_recall'] if atpost['relation_recall'] else None,
+                original=next(x for x in directory.joinpath('runs').glob('*.json') if x.name==f"s{r['seed']}_{c}.json")
+                raw=json.loads(original.read_text())
+                postmatched=set(next(e for e in raw['evaluations'] if e['at']==POST)['discovery']['matched'])
+                endmatched=set(next(e for e in raw['evaluations'] if e['at']==144)['discovery']['matched'])
+                retention.append(dict(seed=r['seed'],relation_knowledge_retention=len(postmatched&endmatched)/len(postmatched) if postmatched else None,
                                       old_mse_after_return=end['old_mse'],old_mse_at_zero_shot=r['old_mse']))
         numeric=[k for k in selected[0] if k not in ('seed','condition','at','eligible','attempted')]
         item=dict(condition=c,environment_units=len(selected),eligible=sum(r['eligible'] for r in selected),attempted=sum(r['attempted'] for r in selected),
                   coverage=sum(r['eligible'] for r in selected)/sum(r['attempted'] for r in selected),
                   units=selected,retention=retention)
         item.update({k:mean([r[k] for r in selected]) for k in numeric})
+        found=sum(r['relations_found'] for r in selected)
+        matched=sum(r['relations_matched'] or 0 for r in selected)
+        item['pooled_relation_precision']=matched/found if found and any(r['relations_matched'] is not None for r in selected) else None
+        item['environments_with_eligible_tasks']=sum(r['success'] is not None for r in selected)
+        item['environments_with_discoveries']=sum(r['relations_found']>0 for r in selected)
         summary.append(item)
     paired=[]
     growth={r['seed']:r for r in rows if r['condition']=='growth' and r['at']==ZERO_SHOT}

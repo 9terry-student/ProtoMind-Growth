@@ -86,12 +86,15 @@ def suite(seed):
         # Fixed start count. No replacement of an unsuccessful environment.
         for instance in range(2):
             reset_seed = seed+800000+j*1009+instance*73
-            env = BlindWorld('ABC',reset_seed,sp)
+            disabled = tuple(name for name in sp.relations if name not in ('old',)+req)
+            env = BlindWorld('ABC',reset_seed,sp,disable=disabled)
             start = initial(env.reset())
+            # Both signs are fixed in advance; no replacement or favorable-start search.
+            start[sp.axes[0]] = -.75 if instance == 0 else .75
             seq = sequences(h)
             end = terminal(env,start,seq)[:,axis]
             candidates = np.unique(np.quantile(end,np.linspace(0,1,65)))
-            cfs = {name: terminal(BlindWorld('ABC',reset_seed,sp,disable=(name,)),start,seq)[:,axis] for name in req}
+            cfs = {name: terminal(BlindWorld('ABC',reset_seed,sp,disable=disabled+(name,)),start,seq)[:,axis] for name in req}
             separation = np.min(np.stack([nearest(v,candidates) for v in cfs.values()]),axis=0)
             goal = float(candidates[int(np.argmax(separation))])
             best = float(np.min(np.abs(end-goal)))
@@ -100,19 +103,20 @@ def suite(seed):
             eligible = best <= .12 and all(v>.16 for v in cf_best.values()) and fraction <= .1
             rows.append(dict(tag=tag,instance=instance,horizon=h,axis=axis,goal=goal,tolerance=.12,
                              reset_seed=reset_seed,start=start,oracle_best=best,cf_best=cf_best,
-                             oracle_fraction=fraction,eligible=bool(eligible),required=list(req)))
+                             oracle_fraction=fraction,eligible=bool(eligible),required=list(req),disabled=list(disabled)))
     # Guaranteed unreachable numerical negative control, retained for every world.
     env = BlindWorld('ABC',seed+999991,sp)
     start = initial(env.reset())
     end = terminal(env,start,sequences(4))[:,z]
     rows.append(dict(tag='unreachable',instance=0,horizon=4,axis=z,goal=float(end.max()+.5),tolerance=.12,
-                     reset_seed=seed+999991,start=start,oracle_best=.5,cf_best={},oracle_fraction=0.,eligible=False,required=[]))
+                     reset_seed=seed+999991,start=start,oracle_best=.5,cf_best={},oracle_fraction=0.,eligible=False,required=[],disabled=[]))
     return rows
 
 
 def execute(learner, seed, task):
-    env = BlindWorld('ABC',task['reset_seed'],BlindWorldSpec(seed))
+    env = BlindWorld('ABC',task['reset_seed'],BlindWorldSpec(seed),disable=task['disabled'])
     env.reset()
+    env.obs=np.array(task['start'][:6],copy=True)
     history = np.array(task['start'],copy=True)
     source, actions, actuals, predictions = -1, [], [], []
     for remaining in range(task['horizon'],0,-1):
@@ -154,7 +158,8 @@ def is_match(s, truth):
 def discovery(learner, seed):
     truth = {r['slot']:r for r in BlindWorldSpec(seed).relations.values()}
     specs = getattr(learner,'discovered_specs',{})
-    found = set(getattr(learner,'discovered',{}))
+    ever_found = set(getattr(learner,'discovered',{}))
+    found = {s for s in ever_found if str(s) in getattr(learner.net,'blocks',{}) and float(learner.net.blocks[str(s)].detach().norm())>1e-6}
     matched = [s for s in found if s in truth and is_match(specs.get(s),truth[s])]
     approved = [e for e in learner.events if e.get('approved')]
     bad = [e for e in approved if e['slot'] not in truth or not is_match(e.get('spec'),truth[e['slot']])]
@@ -166,7 +171,7 @@ def discovery(learner, seed):
                 approvals=len(approved),wrong_approvals=len(bad),wrong_approval_rate=len(bad)/len(approved) if approved else None,
                 false_slot_approval_rate=len(false_slot)/len(approved) if approved else None,
                 null_candidate_false_positive_rate=len(false_slot)/len(null_candidates) if null_candidates else None,
-                truth=truth)
+                truth=truth,ever_discovered=sorted(ever_found))
 
 
 def save(path,state):
@@ -236,6 +241,8 @@ def run(condition, seed, index, out, limit=None):
                                 control.net.blocks[str(dest)].data.copy_(weights[k])
                         evaluation['negative_controls'][mode]=[execute(control,seed,t) for t in suite(seed)]
             state['evaluations'].append(evaluation)
+            if n+1 in (ZERO_SHOT,POST):
+                save(out/'checkpoints'/f'{label}_ep{n+1}.pt',state)
         assert body_hash(learner.base.model)==state['body_sha256'], 'inherited backbone changed'
         if state['done']%16==0:
             save(ckpt,state)
