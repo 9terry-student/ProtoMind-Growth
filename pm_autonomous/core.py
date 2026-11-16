@@ -416,6 +416,25 @@ class ResearchMemoryManager:
         atomic_write_json(self.latest_path, memory)
         return memory["revisions"], sha_file(self.latest_path)
 
+    def verify_lineage(self) -> int:
+        """Enforce ContraMamba monotone prefix invariant across all ResearchMemory revisions."""
+        latest = self.load()
+        revs = sorted(self.memory_dir.glob("revision-*.json"))
+        if not revs:
+            raise RuntimeError("MEMORY_MISSING_REVISIONS")
+        prev_confirmed: List[Any] = []
+        for idx, rp in enumerate(revs):
+            snap = load_json(rp)
+            if int(snap.get("revisions", -1)) != idx:
+                raise RuntimeError(f"MEMORY_REVISION_GAP:{rp.name}")
+            confirmed = snap.get("confirmed_facts", [])
+            if confirmed[: len(prev_confirmed)] != prev_confirmed:
+                raise RuntimeError(f"MEMORY_HEAD_WOULD_FORK_OR_REGRESS:{rp.name}")
+            prev_confirmed = confirmed
+        if latest != load_json(revs[-1]):
+            raise RuntimeError("MEMORY_LATEST_POINTER_DRIFT")
+        return int(latest.get("revisions", 0))
+
 
 class CheckpointManager:
     """Agent-namespaced immutable checkpoint registry preventing cross-agent overwrites."""

@@ -1,0 +1,111 @@
+{
+  "audit_version": "1.0.0",
+  "audit_date_utc": "2026-11-16",
+  "reference_system": "ContraMamba Mechanism Continuous Autonomous Research (C:\\Users\\Home1\\AppData\\Local\\ContraMamba + Drive ContraMamba-Research / ContraMamba-Archive)",
+  "target_system": "ProtoMind Antigravity Independent Copy (/home/antigravity/ProtoMind-Growth-worktree/pm_autonomous/)",
+  "isolation_guarantees": {
+    "contramamba_untouched": true,
+    "codex_drive_folder_untouched": "TaskQueue/continuous/ never mutated",
+    "original_repo_main_untouched": "9terry-student/ProtoMind-Growth main untouched",
+    "frozen_baseline_untouched": "a5c971381e0a0c7b96fd01cae72beb06d9ac5efa read-only",
+    "kaggle_namespace": "pm-ag-",
+    "git_branch": "research/antigravity-autonomous"
+  },
+  "reconstructed_provenance_notes": {
+    "continuous_contracts_and_sdk": "Existing Drive backup lacked providers/sdk.mjs and ContraMamba continuous_contracts.py differed in ProtoMind slot contracts; sdk_portable.mjs and pm_autonomous/slots.py RoleSlotLedger + AntigravitySubagentBackend are explicitly labeled independent replacement/ports rather than masquerading as restored Windows original binaries."
+  },
+  "capability_matrix": [
+    {
+      "contramamba_source": "continuous_slots.py",
+      "pm_autonomous_target": "pm_autonomous/slots.py (RoleSlotLedger, RoleContract, submit_slot_response_file, AwaitingAgentTurn)",
+      "status": "EQUIVALENT_IMPLEMENTED_AND_VERIFIED",
+      "capabilities": [
+        "UUID slot_dir with REQUEST.json (chmod 0444), job.json, binding.json, slot/dispatch.sqlite, INTENT.json, RESULT_CAPSULE.json",
+        "Strict SLOT_ALREADY_CONSUMED / tamper protection against post-dispatch request mutation",
+        "code_prompt() strips implementation hints and results for reviewer/p6 roles",
+        "Pause/resume bridge via AwaitingAgentTurn + supervisor.py --submit-slot"
+      ],
+      "verification": "Unit tests in test_contramamba_equivalence.py + live Cycle 4 (ag-ceb017526e634a5b)"
+    },
+    {
+      "contramamba_source": "continuous_quota.py / quota classification",
+      "pm_autonomous_target": "pm_autonomous/slots.py (classify_slot_failure_v2, FAILURE_CLASSIFICATION_V2.json) + pm_autonomous/quota.py",
+      "status": "EQUIVALENT_IMPLEMENTED_AND_VERIFIED",
+      "capabilities": [
+        "usedPercent >= 100 checked before ordinaryUsageAllowed",
+        "UNKNOWN_OUTCOME non-resend invariant",
+        "Structured v2 slot failure triage writing FAILURE_CLASSIFICATION_V2.json"
+      ],
+      "verification": "Unit tests in test_quota_and_defects.py & test_contramamba_equivalence.py"
+    },
+    {
+      "contramamba_source": "continuous_kaggle.py",
+      "pm_autonomous_target": "pm_autonomous/providers/continuous_kaggle.py (ContinuousKaggleController)",
+      "status": "EQUIVALENT_IMPLEMENTED_UNIT_VERIFIED_NO_LIVE_CREDS",
+      "capabilities": [
+        "pm-ag- namespace isolation",
+        "Exact preflight_quota() math (total_time_allowed, minimum_time_allowed, time_used, time_reserved, is_pay_to_scale_enabled == False)",
+        "AST gpu_code_check(), single GPU_SUBMIT_INTENT.json non-resubmit on UNKNOWN_OUTCOME",
+        "read_operation() exponential backoff 10 * 2**min(n-1,5) capped at 300s honoring Retry-After with exhaustion at 8",
+        "park_gpu() / pending_gpu_due() CPU fallback"
+      ],
+      "verification": "SimulatedKaggleTransport unit tests in test_contramamba_equivalence.py (NO live Kaggle API credentials in VM)"
+    },
+    {
+      "contramamba_source": "continuous_loop.py",
+      "pm_autonomous_target": "pm_autonomous/engine.py (AntigravityResearchEngine) + pm_autonomous/supervisor.py",
+      "status": "EQUIVALENT_IMPLEMENTED_AND_VERIFIED",
+      "capabilities": [
+        "Checkpointed stages: RECOVER -> CHECK_AUTHORITY -> DIRECTOR -> VALIDATE_PROPOSAL -> CLAIM_AND_COORDINATE -> ACQUIRE_RESOURCES -> EXPERIMENT -> INDEPENDENT_REVIEW -> SCIENTIFIC_INTERPRETATION -> ARCHIVE -> UPDATE_MEMORY -> SYNC_COORDINATION",
+        "critic_turn generating INTERPRETATION.json",
+        "Bounded single-shot executor-repair and reviewer-repair slots preserving original STATIC_TEST.json / STATIC_TEST_REPAIR.json",
+        "Supervisor --once bounded transient exit + --daemon clean stop via STOP_REQUEST.json / SIGTERM"
+      ],
+      "verification": "Live Cycle 4 AI-subagent execution (including live reviewer-repair!) + test_contramamba_equivalence.py"
+    },
+    {
+      "contramamba_source": "continuous_runtime.py / isolation & P6 verification",
+      "pm_autonomous_target": "pm_autonomous/isolation.py (equivalent(), run_isolated_source) + pm_autonomous/adapters/",
+      "status": "EQUIVALENT_IMPLEMENTED_AND_VERIFIED",
+      "capabilities": [
+        "Recursive equivalent(a, b, rel_tol=1e-7, abs_tol=1e-10) distinguishing bool vs int and checking finite floats",
+        "OS-agnostic PlatformAdapter + protect_read_only() (chmod 0444)",
+        "python -I -S -X utf8 + sys.addaudithook read-only CPU sandbox (with pure-Python class support via __build_class__)"
+      ],
+      "verification": "test_authority_and_isolation.py + test_contramamba_equivalence.py + Cycle 1-4 executions"
+    },
+    {
+      "contramamba_source": "continuous_memory.py",
+      "pm_autonomous_target": "pm_autonomous/core.py (ResearchMemoryManager, verify_lineage) + pm_autonomous/restore.py",
+      "status": "EQUIVALENT_IMPLEMENTED_AND_VERIFIED",
+      "capabilities": [
+        "Immutable sequential revision-000000..N snapshots",
+        "Monotone confirmed_facts prefix invariant verify_lineage()",
+        "Falsified/partially_supported tracking alongside confirmed empirical measurements",
+        "Persistent ~/.gemini/jetski/pm_ag_recovery/LATEST_POINTER.json + restore_workspace_from_snapshot()"
+      ],
+      "verification": "Live --restore verification after Cycle 4 (revisions 0..5) + tampering tests"
+    },
+    {
+      "contramamba_source": "Multi-host claim coordination",
+      "pm_autonomous_target": "pm_autonomous/coordination.py (GhCliRefTransport, InMemoryRefCasTransport, ParallelCoordinator)",
+      "status": "EQUIVALENT_PLUS_LIVE_GITHUB_CAS_VERIFIED",
+      "capabilities": [
+        "Linearizable distributed locking via refs/heads/ag-claims/* fast-forward Compare-And-Swap (gh api)",
+        "Explicit LOCAL_SINGLE_HOST_ONLY labeling when local CLAIMS.json fallback is used",
+        "Read-only avoidance of Codex active/completed claims"
+      ],
+      "verification": "8-thread race test (InMemoryRefCasTransport) + live GitHub ref create/conflict/CAS/delete smoke test on 9terry-student/ProtoMind-Growth"
+    },
+    {
+      "contramamba_source": "continuous_sdk.mjs",
+      "pm_autonomous_target": "pm_autonomous/roles.py (AntigravitySubagentBackend) + pm_autonomous/providers/sdk_portable.mjs",
+      "status": "ADAPTER_REPLACED_FOR_ANTIGRAVITY",
+      "capabilities": [
+        "Bridges native Antigravity subagents (pm-ag-director, pm-ag-executor, pm-ag-reviewer, pm-ag-critic) without inventing unsupported shell Codex APIs",
+        "Strict provenance separation: LIVE_ANTIGRAVITY_AI_SUBAGENT vs DETERMINISTIC_SCRIPTED_BACKEND vs SIMULATED_TEST_ONLY"
+      ],
+      "verification": "Live Cycle 4 end-to-end execution across all 4 subagent roles + reviewer-repair"
+    }
+  ]
+}

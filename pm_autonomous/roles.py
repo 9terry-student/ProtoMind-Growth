@@ -6,23 +6,41 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .core import digest, load_json, once_write_json
+from .core import canonical, digest, load_json, once_write_json, sha_file, utc_now_iso
 from .isolation import inspect_source
 from .ports.v101_diagnostics import DiagnosticPort, get_diagnostic_port
+from .slots import (
+    AwaitingAgentTurn,
+    PM_ROLE_SCHEMAS,
+    RoleSlotLedger,
+    classify_slot_failure_v2,
+    code_prompt,
+    validate_role_response,
+)
 
 
 class RoleBackend(ABC):
-    """Defines strictly separated Director, Executor, and Adversarial Reviewer roles."""
+    """Defines strictly separated Director, Executor, Adversarial Reviewer, and Critic roles."""
 
     backend_mode: str = "ANTIGRAVITY_AUTONOMOUS"
     telemetry_mode: str = "OBSERVED"
+    execution_provenance: str = "DETERMINISTIC_SCRIPTED_BACKEND"
+    uses_slot_ledger: bool = False
 
     @abstractmethod
     def director_turn(self, job_dir: Path, context: Dict[str, Any]) -> Dict[str, Any]:
         """Generate the next falsifiable scientific proposal from current memory and open hypotheses."""
 
     @abstractmethod
-    def executor_turn(self, job_dir: Path, proposal: Dict[str, Any], port: DiagnosticPort) -> Dict[str, Any]:
+    def executor_turn(
+        self,
+        job_dir: Path,
+        proposal: Dict[str, Any],
+        port: DiagnosticPort,
+        *,
+        input_schema_summary: Optional[Dict[str, Any]] = None,
+        repair_error: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         """Implement standalone pure-Python analysis code matching `port.contract`."""
 
     @abstractmethod
@@ -32,9 +50,31 @@ class RoleBackend(ABC):
         proposal: Dict[str, Any],
         port: DiagnosticPort,
         executor_source: str,
+        *,
+        input_schema_summary: Optional[Dict[str, Any]] = None,
+        repair_error: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Adversarially inspect `executor_source` (NEVER seeing Executor counts/results) and author
         an independently structured recomputation script."""
+
+    def critic_turn(
+        self,
+        job_dir: Path,
+        *,
+        proposal: Dict[str, Any],
+        metrics: Dict[str, Any],
+        reviewer_feedback: Dict[str, Any],
+        posthoc_evaluation: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Interpret verified results strictly under preregistered falsifier rules."""
+        return {
+            "assessment": "INCONCLUSIVE",
+            "interpretation": f"Verified diagnostic metrics for {proposal.get('hypothesis_id')} within frozen baseline scope.",
+            "counterexamples": [],
+            "theory_update": "Diagnostic statistics verified numerically; causal/new-architecture transfer remains unconfirmed until authorized training runs.",
+            "next_experiment": reviewer_feedback.get("next_question") or proposal.get("unresolved", ""),
+            "limitations": [reviewer_feedback.get("limitations", "Post-hoc frozen diagnostic only.")],
+        }
 
 
 _EXECUTOR_SOURCES: Dict[str, str] = {
@@ -544,7 +584,15 @@ class AntigravityAutonomousBackend(RoleBackend):
             "unresolved": "Requires explicit user authorization for new training / track_b_v011 protocol.",
         }
 
-    def executor_turn(self, job_dir: Path, proposal: Dict[str, Any], port: DiagnosticPort) -> Dict[str, Any]:
+    def executor_turn(
+        self,
+        job_dir: Path,
+        proposal: Dict[str, Any],
+        port: DiagnosticPort,
+        *,
+        input_schema_summary: Optional[Dict[str, Any]] = None,
+        repair_error: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         src = _EXECUTOR_SOURCES[port.port_id]
         inspect_source(src)
         return {
@@ -558,6 +606,9 @@ class AntigravityAutonomousBackend(RoleBackend):
         proposal: Dict[str, Any],
         port: DiagnosticPort,
         executor_source: str,
+        *,
+        input_schema_summary: Optional[Dict[str, Any]] = None,
+        repair_error: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         # Adversarial inspection of Executor code WITHOUT seeing Executor's numeric outputs.
         inspect_source(executor_source)
@@ -593,6 +644,7 @@ class SimulatedTestProviderBackend(RoleBackend):
 
     backend_mode = "SIMULATED_TEST_PROVIDER"
     telemetry_mode = "SIMULATED"
+    execution_provenance = "SIMULATED_TEST_ONLY"
 
     def __init__(self, *, fault_mode: Optional[str] = None) -> None:
         self.fault_mode = fault_mode
@@ -609,7 +661,15 @@ class SimulatedTestProviderBackend(RoleBackend):
             raise RuntimeError("TRANSIENT_FAILURE:simulated_503")
         return AntigravityAutonomousBackend().director_turn(job_dir, context)
 
-    def executor_turn(self, job_dir: Path, proposal: Dict[str, Any], port: DiagnosticPort) -> Dict[str, Any]:
+    def executor_turn(
+        self,
+        job_dir: Path,
+        proposal: Dict[str, Any],
+        port: DiagnosticPort,
+        *,
+        input_schema_summary: Optional[Dict[str, Any]] = None,
+        repair_error: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         return AntigravityAutonomousBackend().executor_turn(job_dir, proposal, port)
 
     def reviewer_turn(
@@ -618,9 +678,224 @@ class SimulatedTestProviderBackend(RoleBackend):
         proposal: Dict[str, Any],
         port: DiagnosticPort,
         executor_source: str,
+        *,
+        input_schema_summary: Optional[Dict[str, Any]] = None,
+        repair_error: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         res = AntigravityAutonomousBackend().reviewer_turn(job_dir, proposal, port, executor_source)
         if self.fault_mode == "REVIEW_MISMATCH":
             # Corrupt reviewer output deterministically to verify integrity rejection.
             res["python_source"] = res["python_source"].replace("len(doc[\"runs\"])", "999")
         return res
+
+
+class AntigravitySubagentBackend(RoleBackend):
+    """ContraMamba-equivalent slot-ledger adapter for real Antigravity AI Subagents.
+
+    Uses immutable UUID slots (`RoleSlotLedger`):
+    - Writes `REQUEST.json`, `PROMPT.md`, `OUTPUT_SCHEMA.json`, and `INTENT.json`.
+    - If `RESULT_CAPSULE.json` is already committed for this binding (submitted by a real
+      Antigravity `invoke_subagent` turn), verifies integrity and returns the structured JSON.
+    - If `FAILURE.json` exists, triages via `classify_slot_failure_v2` without resending.
+    - If `INTENT.json` exists with neither result nor failure, pauses cleanly with
+      `AwaitingAgentTurn` so the Antigravity orchestrator (`/goal` or interactive session)
+      executes the isolated subagent and commits the signed capsule.
+    """
+
+    backend_mode = "ANTIGRAVITY_AI_SUBAGENT_SLOTS"
+    telemetry_mode = "OBSERVED"
+    execution_provenance = "LIVE_ANTIGRAVITY_AI_SUBAGENT"
+    uses_slot_ledger = True
+
+    def __init__(self, research_root: Path) -> None:
+        self.research_root = Path(research_root)
+        self.slots = RoleSlotLedger(self.research_root)
+
+    def _run_slot_turn(
+        self,
+        *,
+        job_dir: Path,
+        cycle_id: str,
+        role: str,
+        prompt: str,
+        source_meta: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        job_dir.mkdir(parents=True, exist_ok=True)
+        binding_path = job_dir / f"{role}-slot-binding.json"
+        schema = PM_ROLE_SCHEMAS[role]
+        request = {
+            "prompt": prompt,
+            "source": source_meta,
+            "output_schema": schema,
+        }
+        if binding_path.exists():
+            binding = load_json(binding_path)
+            slot = Path(binding["slot_dir"])
+            persisted = load_json(slot / "REQUEST.json")
+            if persisted.get("source") != source_meta or persisted.get("output_schema") != schema:
+                raise RuntimeError("INTEGRITY_FAILURE:SLOT_REQUEST_CHANGED_ON_RESUME")
+        else:
+            slot = self.slots.allocate(
+                cycle_id=cycle_id,
+                role=role,
+                request=request,
+                provenance={"backend": self.backend_mode, "agent_id": "antigravity"},
+            )
+            once_write_json(
+                binding_path,
+                {"slot_id": slot.name, "slot_dir": str(slot), "role": role, "cycle_id": cycle_id},
+            )
+            (slot / "PROMPT.md").write_text(prompt + "\n", encoding="utf-8", newline="\n")
+            once_write_json(slot / "OUTPUT_SCHEMA.json", schema)
+
+        capsule_path = slot / "RESULT_CAPSULE.json"
+        if capsule_path.exists():
+            cap = self.slots.load_verified_result(slot)
+            once_write_json(
+                job_dir / f"{role}-SLOT_RECEIPT.json",
+                {
+                    "slot_id": slot.name,
+                    "execution_provenance": cap.get("execution_provenance"),
+                    "subagent_conversation_id": cap.get("subagent_conversation_id"),
+                    "response_sha256": cap.get("response_sha256"),
+                    "ledger_hash": cap.get("ledger_hash"),
+                },
+            )
+            return cap["response"]
+
+        failure_path = slot / "FAILURE.json"
+        if failure_path.exists():
+            triaged = classify_slot_failure_v2(slot)
+            raise RuntimeError(f"{triaged.get('category', 'TRANSIENT_FAILURE')}:slot_{slot.name}")
+
+        intent_path = slot / "INTENT.json"
+        if not intent_path.exists():
+            self.slots.claim_intent(slot, execution_mode=self.execution_provenance)
+
+        raise AwaitingAgentTurn(slot_id=slot.name, role=role, slot_dir=slot, cycle_id=cycle_id)
+
+    def director_turn(self, job_dir: Path, context: Dict[str, Any]) -> Dict[str, Any]:
+        cycle_id = job_dir.parent.parent.name
+        prompt = (
+            "You are the independent ProtoMind Director (Antigravity AI Subagent).\n"
+            "Inspect ResearchMemory, prior completed diagnostic ports, and Authority Scope.\n"
+            "Propose the next falsifiable scientific experiment OR approved diagnostic matching one available port.\n"
+            "Never modify Codex/ContraMamba, never expose oracle truth to learners/detectors, and never bypass authority.\n"
+            f"Context={canonical(context)}"
+        )
+        return self._run_slot_turn(
+            job_dir=job_dir,
+            cycle_id=cycle_id,
+            role="director",
+            prompt=prompt,
+            source_meta={
+                "cycle_id": cycle_id,
+                "baseline_commit": context.get("baseline_commit"),
+                "memory_sha256": digest(context.get("memory", {})),
+            },
+        )
+
+    def executor_turn(
+        self,
+        job_dir: Path,
+        proposal: Dict[str, Any],
+        port: DiagnosticPort,
+        *,
+        input_schema_summary: Optional[Dict[str, Any]] = None,
+        repair_error: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        cycle_id = job_dir.parent.parent.name
+        contracts = {
+            "port_id": port.port_id,
+            "operation": port.operation,
+            "cpu_contract": port.contract,
+            "input_schema": input_schema_summary or port.input_schema_desc,
+        }
+        prompt = code_prompt(proposal, contracts, "executor", repair_error=repair_error)
+        return self._run_slot_turn(
+            job_dir=job_dir,
+            cycle_id=cycle_id,
+            role="executor",
+            prompt=prompt,
+            source_meta={
+                "cycle_id": cycle_id,
+                "port_id": port.port_id,
+                "proposal_sha256": digest(proposal),
+                "repair_of": (repair_error or {}).get("original_code_sha256"),
+            },
+        )
+
+    def reviewer_turn(
+        self,
+        job_dir: Path,
+        proposal: Dict[str, Any],
+        port: DiagnosticPort,
+        executor_source: str,
+        *,
+        input_schema_summary: Optional[Dict[str, Any]] = None,
+        repair_error: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        cycle_id = job_dir.parent.parent.name
+        contracts = {
+            "port_id": port.port_id,
+            "operation": port.operation,
+            "cpu_contract": port.contract,
+            "input_schema": input_schema_summary or port.input_schema_desc,
+        }
+        base_prompt = code_prompt(proposal, contracts, "reviewer", repair_error=repair_error)
+        prompt = (
+            base_prompt
+            + "\nExecutorSourceForStaticAuditOnly="
+            + executor_source
+            + "\nCRITICAL: You are NEVER given Executor numerical results. Independently implement from raw input JSON and output verdict VERIFIED_DIAGNOSTIC or REJECTED."
+        )
+        return self._run_slot_turn(
+            job_dir=job_dir,
+            cycle_id=cycle_id,
+            role="reviewer",
+            prompt=prompt,
+            source_meta={
+                "cycle_id": cycle_id,
+                "port_id": port.port_id,
+                "proposal_sha256": digest(proposal),
+                "executor_source_sha256": digest(executor_source),
+                "repair_of": (repair_error or {}).get("original_code_sha256"),
+            },
+        )
+
+    def critic_turn(
+        self,
+        job_dir: Path,
+        *,
+        proposal: Dict[str, Any],
+        metrics: Dict[str, Any],
+        reviewer_feedback: Dict[str, Any],
+        posthoc_evaluation: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        cycle_id = job_dir.parent.parent.name
+        prompt = (
+            "You are the independent ProtoMind Scientific Critic.\n"
+            "Interpret ONLY the independently verified results strictly under the preregistered falsifier.\n"
+            "Identify alternatives, counterexamples, inference limits, and the next hypothesis or protocol.\n"
+            + canonical(
+                {
+                    "proposal": proposal,
+                    "verified_metrics": metrics,
+                    "posthoc_evaluation": posthoc_evaluation,
+                    "reviewer_findings": reviewer_feedback.get("findings"),
+                    "reviewer_limitations": reviewer_feedback.get("limitations"),
+                }
+            )
+        )
+        return self._run_slot_turn(
+            job_dir=job_dir,
+            cycle_id=cycle_id,
+            role="critic",
+            prompt=prompt,
+            source_meta={
+                "cycle_id": cycle_id,
+                "proposal_sha256": digest(proposal),
+                "metrics_sha256": digest(metrics),
+            },
+        )
+

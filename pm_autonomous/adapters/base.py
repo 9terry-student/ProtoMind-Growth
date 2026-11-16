@@ -61,3 +61,11 @@ class PlatformAdapter(ABC):
     @abstractmethod
     def isolated_subprocess_env(self) -> Dict[str, str]:
         """Minimal environment variables needed to run Python in isolated mode (-I -S)."""
+
+    def protect_read_only(self, path: Path) -> None:
+        """Seal an immutable artifact read-only at OS permission level (best-effort)."""
+        try:
+            Path(path).chmod(0o444)
+        except OSError:
+            pass
+

@@ -352,6 +352,136 @@ SUPPORT_PLANNING_CONTRACT = (
 )
 
 
+def collect_unlabeled_trace_input(baseline_root: Path, dest: Path) -> Path:
+    """Export strictly ORACLE-FREE, LABEL-FREE trajectory tensors from frozen growth experience_s*.npz.
+
+    NEVER includes BlindWorldSpec, phase names ('old','A','B','C','ABC'), true transition
+    boundaries, true thresholds, or true slopes. Designed so an autonomous AI Executor and
+    Independent Reviewer can build and verify pure observation-only regime/changepoint detectors.
+    """
+    results_dir = baseline_root / "results/v101_confirmation"
+    runs, manifest = _load_confirmation_runs(baseline_root)
+    growth_runs = sorted(
+        (r for r in runs if r["lock"]["condition"] == "growth"),
+        key=lambda r: int(r["lock"]["seed"]),
+    )
+
+    unlabeled_runs = []
+    for idx, run in enumerate(growth_runs):
+        seed = int(run["lock"]["seed"])
+        raw_path = results_dir / f"experience_s{seed}.npz"
+        manifest[raw_path.name] = sha_file(raw_path)
+        with np.load(raw_path, allow_pickle=False) as raw:
+            hist = raw["history"].copy()
+            acts = raw["actions"].copy()
+            outs = raw["outcomes"].copy()
+
+        seed_digest = sha_file(raw_path)[:16]
+        episodes = []
+        n_ep = int(acts.shape[0])
+        for ep in range(n_ep):
+            episodes.append(
+                {
+                    "ep": ep,
+                    "x0": [round(float(v), 6) for v in hist[ep, :6].tolist()],
+                    "actions": [int(a) for a in acts[ep].tolist()],
+                    "outcomes": [[round(float(v), 6) for v in row] for row in outs[ep].tolist()],
+                }
+            )
+        unlabeled_runs.append(
+            {
+                "run_index": idx,
+                "trace_id": f"growth_trace_{idx}_{seed_digest}",
+                "num_episodes": n_ep,
+                "steps_per_episode": int(acts.shape[1]),
+                "obs_dim": 6,
+                "num_actions": 5,
+                "episodes": episodes,
+            }
+        )
+
+    payload = {
+        "schema": "v101_unlabeled_trace_input_v1",
+        "classification": "ORACLE_FREE_STORED_TRAJECTORY_DIAGNOSTIC",
+        "oracle_fields_present": False,
+        "runs": unlabeled_runs,
+        "source_manifest": manifest,
+    }
+    once_write_json(dest, payload)
+    return dest
+
+
+UNLABELED_TRACE_CONTRACT = (
+    "Write a standalone top-level pure-Python script (no analyze_row or analyze_records). "
+    "Import ONLY json, hashlib, sys, math, collections, decimal. Read raw bytes from sys.argv[1], "
+    "verify sys.argv[2] SHA-256, parse JSON. Runs contain ONLY unlabeled trajectories "
+    "(ep 0..143, x0[6], actions[16], outcomes[16][6]) with ZERO phase labels or hardcoded episode indices. "
+    "Fit an observation-only, zero-oracle baseline transition/residual predictor using ONLY causal or trace data "
+    "(e.g., AR/action-conditional transition model and/or sliding vs cumulative distribution shift metrics) "
+    "and detect unsupervised regime changepoint episodes `predicted_changepoints_by_run` (list of 5 sorted int lists). "
+    "Print JSON: {input_sha256:<actual>, metrics:{run_count:int, total_episodes:int, "
+    "predicted_changepoints_by_run:list[list[int]], mean_detected_per_run:float, "
+    "mean_within_episode_mse:float, peak_residual_shift_score:float}, details:{...}}."
+)
+
+
+def evaluate_unlabeled_changepoints_posthoc(
+    predicted_by_run: List[List[int]],
+    *,
+    true_boundaries: tuple[int, ...] = (16, 48, 80, 112, 128),
+    tolerance: int = 5,
+) -> Dict[str, Any]:
+    """Strictly post-hoc scorer matching unsupervised predicted changepoints to frozen v101 phase shifts."""
+    tp = 0
+    fp = 0
+    fn = 0
+    abs_errs: List[int] = []
+    signed_lags: List[int] = []
+    per_boundary_hits = {str(b): 0 for b in true_boundaries}
+    total_runs = len(predicted_by_run)
+
+    for preds in predicted_by_run:
+        clean_preds = sorted(set(int(x) for x in preds))
+        used_preds: set[int] = set()
+        for b in true_boundaries:
+            best_p = None
+            best_dist = tolerance + 1
+            for p in clean_preds:
+                if p in used_preds:
+                    continue
+                d = abs(p - b)
+                if d <= tolerance and d < best_dist:
+                    best_dist = d
+                    best_p = p
+            if best_p is not None:
+                used_preds.add(best_p)
+                tp += 1
+                abs_errs.append(abs(best_p - b))
+                signed_lags.append(best_p - b)
+                per_boundary_hits[str(b)] += 1
+            else:
+                fn += 1
+        fp += len(clean_preds) - len(used_preds)
+
+    precision = tp / max(1, tp + fp)
+    recall = tp / max(1, tp + fn)
+    f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
+    return {
+        "tolerance_episodes": tolerance,
+        "true_boundaries": list(true_boundaries),
+        "runs_evaluated": total_runs,
+        "true_positives": tp,
+        "false_positives": fp,
+        "false_negatives": fn,
+        "precision": round(precision, 4),
+        "recall": round(recall, 4),
+        "f1": round(f1, 4),
+        "mean_abs_error_matched": round(sum(abs_errs) / len(abs_errs), 3) if abs_errs else None,
+        "mean_signed_lag_matched": round(sum(signed_lags) / len(signed_lags), 3) if signed_lags else None,
+        "per_boundary_recall": {k: round(v / max(1, total_runs), 4) for k, v in per_boundary_hits.items()},
+    }
+
+
 PORTS: Dict[str, DiagnosticPort] = {
     "v101_event_summary_v1": DiagnosticPort(
         port_id="v101_event_summary_v1",
@@ -380,6 +510,15 @@ PORTS: Dict[str, DiagnosticPort] = {
         input_schema_desc="{relations:[{seed,relation,phase,fit_reg:{rows,active,inactive,spread},hold_reg:{rows,active,inactive,spread}}],plans:[{seed,tag,eligible,learner_success,learner_error,oracle_error,oracle_success}]}",
         collect_input=collect_support_planning_input,
     ),
+    "v101_unlabeled_trace_diagnostic_v1": DiagnosticPort(
+        port_id="v101_unlabeled_trace_diagnostic_v1",
+        operation="stored_evidence_diagnostic",
+        hypothesis_focus="H-V011-PREREQUISITE",
+        title="Oracle-Free Unlabeled Trajectory Regime Changepoint & Residual Shift Diagnostic",
+        contract=UNLABELED_TRACE_CONTRACT,
+        input_schema_desc="{oracle_fields_present:false,runs:[{run_index,trace_id,num_episodes,steps_per_episode,obs_dim,num_actions,episodes:[{ep,x0[6],actions[16],outcomes[16][6]}]}]}",
+        collect_input=collect_unlabeled_trace_input,
+    ),
 }
 
 
@@ -391,3 +530,4 @@ def get_diagnostic_port(port_id: str) -> DiagnosticPort:
     if port_id not in PORTS:
         raise KeyError(f"Unknown diagnostic port: {port_id}")
     return PORTS[port_id]
+

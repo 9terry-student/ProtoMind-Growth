@@ -21,6 +21,9 @@ from typing import Any, Dict, Optional
 from .adapters import get_platform_adapter
 from .core import Ledger, RuntimePaths, atomic_write_json, load_json, utc_now_iso
 from .engine import AntigravityResearchEngine, bootstrap_workspace
+from .restore import restore_workspace_from_snapshot, save_recovery_pointer
+from .roles import AntigravityAutonomousBackend, AntigravitySubagentBackend
+from .slots import AwaitingAgentTurn, submit_slot_response_file
 
 
 def default_runtime_paths() -> RuntimePaths:
@@ -44,6 +47,7 @@ def run_continuous_loop(
     max_cycles: Optional[int] = None,
     poll_interval_seconds: float = 5.0,
     transient_backoff_seconds: float = 10.0,
+    max_transient_failures: Optional[int] = None,
 ) -> Dict[str, Any]:
     paths = engine.paths
     stop_flag = False
@@ -60,6 +64,7 @@ def run_continuous_loop(
     old_int = signal.signal(signal.SIGINT, _on_sig)
 
     completed_this_run = 0
+    consecutive_transient = 0
     last_record: Optional[Dict[str, Any]] = None
     _write_daemon_state(
         paths,
@@ -82,6 +87,7 @@ def run_continuous_loop(
             try:
                 last_record = engine.run_single_cycle()
                 completed_this_run += 1
+                consecutive_transient = 0
                 _write_daemon_state(
                     paths,
                     {
@@ -92,6 +98,32 @@ def run_continuous_loop(
                         "status": "RUNNING",
                     },
                 )
+            except AwaitingAgentTurn as exc:
+                _write_daemon_state(
+                    paths,
+                    {
+                        "running": False,
+                        "updated_at": utc_now_iso(),
+                        "completed_this_run": completed_this_run,
+                        "status": "AWAITING_AGENT_TURN",
+                        "pending_slot": {
+                            "slot_id": exc.slot_id,
+                            "role": exc.role,
+                            "slot_dir": str(exc.slot_dir),
+                            "cycle_id": exc.cycle_id,
+                        },
+                    },
+                )
+                return {
+                    "status": "AWAITING_AGENT_TURN",
+                    "completed_this_run": completed_this_run,
+                    "pending_slot": {
+                        "slot_id": exc.slot_id,
+                        "role": exc.role,
+                        "slot_dir": str(exc.slot_dir),
+                        "cycle_id": exc.cycle_id,
+                    },
+                }
             except RuntimeError as exc:
                 msg = str(exc)
                 cat = msg.split(":", 1)[0]
@@ -154,6 +186,19 @@ def run_continuous_loop(
                         },
                     )
                     return {"status": "CODEX_QUOTA", "reason": msg, "completed_this_run": completed_this_run}
+                consecutive_transient += 1
+                if max_transient_failures is not None and consecutive_transient >= max_transient_failures:
+                    _write_daemon_state(
+                        paths,
+                        {
+                            "running": False,
+                            "updated_at": utc_now_iso(),
+                            "completed_this_run": completed_this_run,
+                            "status": cat,
+                            "reason": msg,
+                        },
+                    )
+                    return {"status": cat, "reason": msg, "completed_this_run": completed_this_run}
                 time.sleep(transient_backoff_seconds)
                 continue
 
@@ -185,11 +230,17 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--bootstrap", action="store_true", help="Initialize isolated Antigravity workspace")
     parser.add_argument("--once", action="store_true", help="Run a single autonomous research cycle")
     parser.add_argument("--daemon", action="store_true", help="Run continuous autonomous loop until stopped/WAIT_AUTHORITY")
+    parser.add_argument("--mode", choices=("deterministic", "subagent"), default="deterministic")
+    parser.add_argument("--auto-sync-drive", action="store_true", help="Sync state to Drive on cycle completion")
     parser.add_argument("--max-cycles", type=int, default=None, help="Maximum cycles before clean exit")
     parser.add_argument("--poll-interval", type=float, default=2.0, help="Sleep seconds between cycles")
     parser.add_argument("--stop", action="store_true", help="Write STOP_REQUEST.json for clean checkpoint stop")
     parser.add_argument("--clear-stop", action="store_true", help="Clear STOP_REQUEST.json before resuming")
     parser.add_argument("--status", action="store_true", help="Print current controller and ledger status")
+    parser.add_argument("--submit-slot", nargs=2, metavar=("SLOT_DIR", "RESPONSE_JSON"), help="Commit verified subagent response JSON into pending slot")
+    parser.add_argument("--subagent-id", default=None, help="Subagent conversation ID recorded alongside --submit-slot")
+    parser.add_argument("--save-pointer", action="store_true", help="Save recovery pointer under ~/.gemini/jetski/pm_ag_recovery/")
+    parser.add_argument("--restore", action="store_true", help="Restore & verify events.sqlite + memory lineage from snapshot")
     parser.add_argument("--research-root", type=Path, default=None)
     parser.add_argument("--baseline-root", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -208,6 +259,28 @@ def main(argv: Optional[list[str]] = None) -> int:
         bootstrap_workspace(paths)
         print(f"Bootstrapped Antigravity workspace at {paths.research_root}")
 
+    if args.submit_slot:
+        slot_dir = Path(args.submit_slot[0])
+        payload = load_json(Path(args.submit_slot[1]))
+        cap = submit_slot_response_file(
+            slot_dir,
+            payload,
+            execution_provenance="LIVE_ANTIGRAVITY_AI_SUBAGENT",
+            subagent_conversation_id=args.subagent_id,
+        )
+        print(f"Committed slot capsule {cap['slot_id']} (role={cap['role']}, sha256={cap['response_sha256']})")
+        return 0
+
+    if args.restore:
+        res = restore_workspace_from_snapshot(paths)
+        print(res)
+        return 0
+
+    if args.save_pointer:
+        p = save_recovery_pointer(paths)
+        print(f"Saved recovery pointer at {p}")
+        return 0
+
     stop_file = paths.research_root / "state/STOP_REQUEST.json"
     if args.stop:
         atomic_write_json(stop_file, {"requested_at": utc_now_iso(), "reason": "CLI_STOP"})
@@ -221,9 +294,20 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(st_file.read_text(encoding="utf-8") if st_file.exists() else '{"status":"UNINITIALIZED"}')
         return 0
 
-    engine = AntigravityResearchEngine(paths, adapter=get_platform_adapter())
+    backend = AntigravitySubagentBackend(paths.research_root) if args.mode == "subagent" else AntigravityAutonomousBackend()
+    engine = AntigravityResearchEngine(
+        paths,
+        adapter=get_platform_adapter(),
+        backend=backend,
+        auto_drive_sync=args.auto_sync_drive,
+    )
     if args.once:
-        res = run_continuous_loop(engine, max_cycles=1, poll_interval_seconds=0.0)
+        res = run_continuous_loop(
+            engine,
+            max_cycles=1,
+            poll_interval_seconds=0.0,
+            max_transient_failures=1,
+        )
         print(res)
         return 0
     if args.daemon:
@@ -231,6 +315,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             engine,
             max_cycles=args.max_cycles,
             poll_interval_seconds=args.poll_interval,
+            max_transient_failures=5,
         )
         print(res)
         return 0
@@ -242,3 +327,4 @@ def main(argv: Optional[list[str]] = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

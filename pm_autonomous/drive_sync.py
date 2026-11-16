@@ -12,7 +12,6 @@ import tempfile
 from typing import Any, Dict, List, Optional
 
 from .core import RuntimePaths, atomic_write_json, sha_file, utc_now_iso
-from .supervisor import default_runtime_paths
 
 PROTOMIND_RESEARCH_FOLDER_ID = "1CGWsm4DqQIUCdwO1V-bd0FLzdKRimwRu"
 TASK_QUEUE_FOLDER_ID = "1GZPgtphrwTwSOcQCB_ZXWX9pJJgBl9h-"
@@ -128,6 +127,7 @@ def sync_antigravity_to_drive(paths: RuntimePaths, extra_files: Optional[List[Pa
 
 
 def main() -> int:
+    from .supervisor import default_runtime_paths
     parser = argparse.ArgumentParser(description="Sync Antigravity autonomous state to dedicated Drive folders")
     parser.add_argument("--extra", nargs="*", default=[], help="Additional artifact files to upload")
     args = parser.parse_args()

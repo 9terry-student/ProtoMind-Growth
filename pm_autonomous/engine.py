@@ -26,9 +26,14 @@ from .core import (
     sha_file,
     utc_now_iso,
 )
-from .isolation import inspect_source, run_isolated_source
-from .ports.v101_diagnostics import get_diagnostic_port
+from .isolation import equivalent, inspect_source, run_isolated_source
+from .ports.v101_diagnostics import (
+    evaluate_unlabeled_changepoints_posthoc,
+    get_diagnostic_port,
+    list_diagnostic_ports,
+)
 from .roles import AntigravityAutonomousBackend, RoleBackend
+from .slots import AwaitingAgentTurn
 
 
 def bootstrap_workspace(
@@ -187,6 +192,7 @@ class AntigravityResearchEngine:
         adapter: Optional[PlatformAdapter] = None,
         backend: Optional[RoleBackend] = None,
         coordinator: Optional[ParallelCoordinator] = None,
+        auto_drive_sync: bool = False,
     ) -> None:
         self.paths = paths
         self.adapter = adapter or get_platform_adapter()
@@ -195,6 +201,7 @@ class AntigravityResearchEngine:
         self.memory = ResearchMemoryManager(paths.research_root)
         self.checkpoints = CheckpointManager(paths.research_root, paths.agent_id)
         self.coordinator = coordinator or ParallelCoordinator(paths)
+        self.auto_drive_sync = auto_drive_sync
 
     def _status_path(self) -> Path:
         return self.paths.research_root / "state/STATUS.json"
@@ -272,6 +279,24 @@ class AntigravityResearchEngine:
             awaiting_entry=f"{hid}: {reason}",
         )
 
+    def _best_effort_post_sync(self) -> None:
+        if not self.auto_drive_sync:
+            return
+        drive_receipt: Optional[Dict[str, Any]] = None
+        try:
+            from .drive_sync import sync_antigravity_to_drive
+            drive_receipt = sync_antigravity_to_drive(self.paths)
+        except Exception as exc:
+            atomic_write_json(
+                self.paths.research_root / "state/DRIVE_SYNC_WARNING.json",
+                {"failed_at": utc_now_iso(), "error": str(exc)[:500]},
+            )
+        try:
+            from .restore import save_recovery_pointer
+            save_recovery_pointer(self.paths, drive_receipt=drive_receipt)
+        except Exception:
+            pass
+
     def run_single_cycle(self) -> Dict[str, Any]:
         """Run or resume one complete scientific cycle under host lock & hash-chained ledger."""
         self.paths.ensure_dirs()
@@ -289,6 +314,7 @@ class AntigravityResearchEngine:
                 ledger.verify()
                 broker.recover()
                 state = self.load_status()
+                state.pop("pending_slot", None)
                 self.save_status(state, "RECOVER", status="RUNNING")
 
                 if "cycle_path" not in state:
@@ -304,6 +330,23 @@ class AntigravityResearchEngine:
                     cycle_id = cycle_dir.name
 
                 return self._execute_cycle_body(state, cycle_dir, cycle_id, ledger, broker)
+            except AwaitingAgentTurn as exc:
+                state = self.load_status()
+                self.save_status(
+                    state,
+                    status="AWAITING_AGENT_TURN",
+                    reason=f"Awaiting {exc.role} subagent response for slot {exc.slot_id}",
+                    pending_slot={
+                        "slot_id": exc.slot_id,
+                        "role": exc.role,
+                        "slot_dir": str(exc.slot_dir),
+                        "cycle_id": exc.cycle_id,
+                        "prompt_path": str(exc.slot_dir / "PROMPT.md"),
+                        "schema_path": str(exc.slot_dir / "OUTPUT_SCHEMA.json"),
+                    },
+                )
+                ledger.export_jsonl(jsonl_snap)
+                raise
             except Exception as exc:
                 msg = str(exc)
                 category = msg.split(":", 1)[0]
@@ -333,6 +376,7 @@ class AntigravityResearchEngine:
                     state.pop("cycle_path", None)
                 self.save_status(state, status=category, reason=msg)
                 ledger.export_jsonl(jsonl_snap)
+                self._best_effort_post_sync()
                 raise
             finally:
                 ledger.close()
@@ -355,6 +399,15 @@ class AntigravityResearchEngine:
             done_records = ledger.records("CYCLE_COMPLETED")
             completed_ports = [r.get("port_id") for r in done_records if r.get("port_id")]
             completed_hids = [r.get("hypothesis_id") for r in done_records if r.get("hypothesis_id")]
+            available_ports = [
+                {
+                    "port_id": p.port_id,
+                    "operation": p.operation,
+                    "hypothesis_focus": p.hypothesis_focus,
+                    "title": p.title,
+                }
+                for p in list_diagnostic_ports()
+            ]
 
             self.save_status(state, "DIRECTOR")
             proposal = self.backend.director_turn(
@@ -365,6 +418,7 @@ class AntigravityResearchEngine:
                     "baseline_commit": self.paths.baseline_commit,
                     "completed_ports": completed_ports,
                     "completed_hypothesis_ids": completed_hids,
+                    "available_ports": available_ports,
                     "prior_fingerprints": ledger.records("PROPOSAL_FINGERPRINT"),
                 },
             )
@@ -439,20 +493,68 @@ class AntigravityResearchEngine:
                 once_write_json(exec_code_path, ex)
             ex = load_json(exec_code_path)
 
-            self.save_status(state, "TEST")
-            inspect_source(ex["python_source"])
-            once_write_json(
-                cycle_dir / "STATIC_TEST.json",
-                {"passed": True, "source_sha256": digest(ex["python_source"])},
+            active_exec = (
+                load_json(cycle_dir / "EXECUTOR_REPAIR_CODE.json")
+                if (cycle_dir / "EXECUTOR_REPAIR_CODE.json").exists()
+                else ex
             )
-
-            self.save_status(state, "EXPERIMENT")
-            if not (cycle_dir / "EXECUTOR_RESULT.json").exists():
+            exec_work_dir = (
+                self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair"
+                if (cycle_dir / "EXECUTOR_REPAIR_CODE.json").exists()
+                else self.paths.workspaces_root / "cycles" / cycle_id / "executor"
+            )
+            try:
+                self.save_status(state, "TEST")
+                inspect_source(active_exec["python_source"])
+                static_path = (
+                    cycle_dir / "STATIC_TEST_REPAIR.json"
+                    if (cycle_dir / "EXECUTOR_REPAIR_CODE.json").exists()
+                    else cycle_dir / "STATIC_TEST.json"
+                )
+                if not static_path.exists():
+                    once_write_json(
+                        static_path,
+                        {"passed": True, "source_sha256": digest(active_exec["python_source"])},
+                    )
+                self.save_status(state, "EXPERIMENT")
+                if not (cycle_dir / "EXECUTOR_RESULT.json").exists():
+                    run_isolated_source(
+                        source=active_exec["python_source"],
+                        input_path=inp_path,
+                        output_path=cycle_dir / "EXECUTOR_RESULT.json",
+                        work_dir=exec_work_dir,
+                        adapter=self.adapter,
+                    )
+            except Exception as exc:
+                if not self.backend.uses_slot_ledger or (cycle_dir / "EXECUTOR_RESULT.json").exists():
+                    raise
+                # Bounded single-shot repair slot preserving original code and error immutably.
+                err_info = {
+                    "reason": str(exc)[-3000:],
+                    "original_source": ex["python_source"],
+                    "original_code_sha256": digest(ex["python_source"]),
+                }
+                repair_path = cycle_dir / "EXECUTOR_REPAIR_CODE.json"
+                if not repair_path.exists():
+                    rep = self.backend.executor_turn(
+                        cycle_dir / "roles/executor-repair",
+                        proposal,
+                        port,
+                        repair_error=err_info,
+                    )
+                    once_write_json(repair_path, rep)
+                active_exec = load_json(repair_path)
+                inspect_source(active_exec["python_source"])
+                if not (cycle_dir / "STATIC_TEST_REPAIR.json").exists():
+                    once_write_json(
+                        cycle_dir / "STATIC_TEST_REPAIR.json",
+                        {"passed": True, "source_sha256": digest(active_exec["python_source"])},
+                    )
                 run_isolated_source(
-                    source=ex["python_source"],
+                    source=active_exec["python_source"],
                     input_path=inp_path,
                     output_path=cycle_dir / "EXECUTOR_RESULT.json",
-                    work_dir=self.paths.workspaces_root / "cycles" / cycle_id / "executor",
+                    work_dir=self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair",
                     adapter=self.adapter,
                 )
         finally:
@@ -463,10 +565,20 @@ class AntigravityResearchEngine:
         if not review_path.exists():
             # Independent Reviewer receives ONLY proposal, port contract, and executor_source.
             # Executor counts/results are NEVER supplied.
-            rev = self.backend.reviewer_turn(cycle_dir / "roles/reviewer", proposal, port, ex["python_source"])
+            rev = self.backend.reviewer_turn(
+                cycle_dir / "roles/reviewer",
+                proposal,
+                port,
+                active_exec["python_source"],
+            )
             once_write_json(review_path, rev)
         rev = load_json(review_path)
 
+        active_rev = (
+            load_json(cycle_dir / "REVIEW_REPAIR.json")
+            if (cycle_dir / "REVIEW_REPAIR.json").exists()
+            else rev
+        )
         if not (cycle_dir / "REVIEWER_RESULT.json").exists():
             obs_rev = self.adapter.observe_cpu().to_dict()
             rev_lease = broker.acquire(
@@ -477,24 +589,74 @@ class AntigravityResearchEngine:
                 telemetry_mode=self.backend.telemetry_mode,
             )
             try:
-                run_isolated_source(
-                    source=rev["python_source"],
-                    input_path=inp_path,
-                    output_path=cycle_dir / "REVIEWER_RESULT.json",
-                    work_dir=self.paths.workspaces_root / "cycles" / cycle_id / "reviewer",
-                    adapter=self.adapter,
-                )
+                try:
+                    run_isolated_source(
+                        source=active_rev["python_source"],
+                        input_path=inp_path,
+                        output_path=cycle_dir / "REVIEWER_RESULT.json",
+                        work_dir=self.paths.workspaces_root / "cycles" / cycle_id / "reviewer",
+                        adapter=self.adapter,
+                    )
+                except Exception as exc:
+                    if not self.backend.uses_slot_ledger or (cycle_dir / "REVIEWER_RESULT.json").exists():
+                        raise
+                    err_info = {
+                        "reason": str(exc)[-3000:],
+                        "original_source": rev["python_source"],
+                        "original_code_sha256": digest(rev["python_source"]),
+                    }
+                    rep_rev_path = cycle_dir / "REVIEW_REPAIR.json"
+                    if not rep_rev_path.exists():
+                        rep_rev = self.backend.reviewer_turn(
+                            cycle_dir / "roles/reviewer-repair",
+                            proposal,
+                            port,
+                            active_exec["python_source"],
+                            repair_error=err_info,
+                        )
+                        once_write_json(rep_rev_path, rep_rev)
+                    active_rev = load_json(rep_rev_path)
+                    run_isolated_source(
+                        source=active_rev["python_source"],
+                        input_path=inp_path,
+                        output_path=cycle_dir / "REVIEWER_RESULT.json",
+                        work_dir=self.paths.workspaces_root / "cycles" / cycle_id / "reviewer-repair",
+                        adapter=self.adapter,
+                    )
             finally:
                 broker.release(rev_lease, telemetry_mode=self.backend.telemetry_mode)
 
         independent = load_json(cycle_dir / "REVIEWER_RESULT.json")
         actual = load_json(cycle_dir / "EXECUTOR_RESULT.json")
-        if independent != actual or rev.get("verdict") != "VERIFIED_DIAGNOSTIC":
+        if not equivalent(independent, actual) or active_rev.get("verdict") != "VERIFIED_DIAGNOSTIC":
             if claim_key:
                 self.coordinator.release_claim(claim_key, reason="REVIEW_MISMATCH_OR_REJECTION")
             raise RuntimeError("INTEGRITY_FAILURE:review mismatch or rejection")
 
         self.save_status(state, "SCIENTIFIC_INTERPRETATION")
+        posthoc_eval: Optional[Dict[str, Any]] = None
+        if port.port_id == "v101_unlabeled_trace_diagnostic_v1" and "predicted_changepoints_by_run" in actual.get("metrics", {}):
+            preds = actual["metrics"]["predicted_changepoints_by_run"]
+            posthoc_eval = {
+                "classification": "POSTHOC_FROZEN_BOUNDARY_EVALUATION",
+                "tolerance_3": evaluate_unlabeled_changepoints_posthoc(preds, tolerance=3),
+                "tolerance_5": evaluate_unlabeled_changepoints_posthoc(preds, tolerance=5),
+            }
+            if not (cycle_dir / "POSTHOC_EVALUATION.json").exists():
+                once_write_json(cycle_dir / "POSTHOC_EVALUATION.json", posthoc_eval)
+
+        interp_path = cycle_dir / "INTERPRETATION.json"
+        if not interp_path.exists():
+            interp = self.backend.critic_turn(
+                cycle_dir / "roles/critic",
+                proposal=proposal,
+                metrics=actual["metrics"],
+                reviewer_feedback=active_rev,
+                posthoc_evaluation=posthoc_eval,
+            )
+            once_write_json(interp_path, interp)
+        interp = load_json(interp_path)
+
         exp_rec_path = cycle_dir / "EXPERIMENT_RECORD.json"
         if exp_rec_path.exists():
             record = load_json(exp_rec_path)
@@ -508,6 +670,7 @@ class AntigravityResearchEngine:
                 "research_id": "ProtoMind",
                 "agent_id": self.paths.agent_id,
                 "backend_mode": self.backend.backend_mode,
+                "execution_provenance": self.backend.execution_provenance,
                 "telemetry_mode": self.backend.telemetry_mode,
                 "cycle_id": cycle_id,
                 "port_id": port.port_id,
@@ -516,7 +679,7 @@ class AntigravityResearchEngine:
                 "authority_id": proposal["authority_id"],
                 "baseline_commit": proposal["baseline_commit"],
                 "candidate_commit": cand_commit,
-                "source_sha256": digest(ex["python_source"]),
+                "source_sha256": digest(active_exec["python_source"]),
                 "data_sha256": sha_file(inp_path),
                 "protocol_sha256": sha_file(self.paths.baseline_root / "track_b_v101/protocol.json"),
                 "gradient_contract": "NO_TRAINING_NO_MODEL_UPDATE",
@@ -525,9 +688,11 @@ class AntigravityResearchEngine:
                     "reviewer": sha_file(cycle_dir / "REVIEWER_RESULT.json"),
                 },
                 "metrics": actual["metrics"],
-                "reviewer_verdict": rev["verdict"],
+                "posthoc_evaluation": posthoc_eval,
+                "reviewer_verdict": active_rev["verdict"],
+                "critic_assessment": interp.get("assessment"),
                 "scientific_verdict": "DIAGNOSTIC_VERIFIED_WITHIN_BASELINE_SCOPE",
-                "next_action": rev["next_question"],
+                "next_action": interp.get("next_experiment") or active_rev["next_question"],
                 "proposal_fingerprint": identity,
                 "port_identity": port_identity,
                 "completed_at": utc_now_iso(),
@@ -549,31 +714,61 @@ class AntigravityResearchEngine:
         self._archive_cycle(cycle_dir, archive_dest, manifest)
 
         self.save_status(state, "UPDATE_MEMORY")
+        self.memory.verify_lineage()
         if not any(x.get("cycle_id") == cycle_id for x in ledger.records("CYCLE_COMPLETED")):
             ledger.add("CYCLE_COMPLETED", record)
+        assessment = str(interp.get("assessment") or "").upper()
+        falsified_entry = (
+            {
+                "cycle_id": cycle_id,
+                "hypothesis_id": proposal["hypothesis_id"],
+                "port_id": port.port_id,
+                "assessment": assessment,
+                "summary": str(interp.get("interpretation", ""))[:500],
+            }
+            if "FALSIF" in assessment
+            else None
+        )
+        partial_entry = (
+            {
+                "cycle_id": cycle_id,
+                "hypothesis_id": proposal["hypothesis_id"],
+                "port_id": port.port_id,
+                "assessment": assessment,
+                "summary": str(interp.get("interpretation", ""))[:500],
+            }
+            if "PARTIAL" in assessment and falsified_entry is None
+            else None
+        )
         rev_num, mem_sha = self.memory.record_cycle_update(
             cycle_id=cycle_id,
             confirmed_entry={
                 "cycle_id": cycle_id,
                 "port_id": port.port_id,
                 "metrics": actual["metrics"],
+                "posthoc_evaluation": posthoc_eval,
+                "execution_provenance": self.backend.execution_provenance,
                 "scope": port.title,
                 "result_sha256": sha_file(cycle_dir / "EXECUTOR_RESULT.json"),
             },
-            next_question=rev["next_question"],
+            partially_supported_entry=partial_entry,
+            falsified_entry=falsified_entry,
+            next_question=interp.get("next_experiment") or active_rev["next_question"],
             parent_hypothesis_id=proposal["hypothesis_id"],
         )
+        self.memory.verify_lineage()
         ledger.add("MEMORY_REVISION", {"revision": rev_num, "sha256": mem_sha})
 
         self.save_status(state, "SYNC_COORDINATION")
         if claim_key:
-            self.coordinator.complete_claim(claim_key, cycle_id=cycle_id, verdict=rev["verdict"])
+            self.coordinator.complete_claim(claim_key, cycle_id=cycle_id, verdict=active_rev["verdict"])
         atomic_write_json(self.paths.research_root / "state/LATEST_RESULT.json", record)
         ledger.export_jsonl(self.paths.research_root / "registry/events_snapshot.jsonl")
 
         state["completed_cycles"] = len({r["cycle_id"] for r in ledger.records("CYCLE_COMPLETED")})
         state.pop("cycle_path", None)
         self.save_status(state, "DIRECTOR", status="IDLE", reason="CYCLE_COMPLETED")
+        self._best_effort_post_sync()
         return record
 
     def _archive_cycle(self, src_dir: Path, dest_dir: Path, manifest: Dict[str, str]) -> None:

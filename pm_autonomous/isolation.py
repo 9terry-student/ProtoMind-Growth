@@ -4,13 +4,34 @@ from __future__ import annotations
 
 import ast
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
 from typing import Any, Dict
 
 from .adapters.base import PlatformAdapter
-from .core import once_write_json, sha_file
+from .core import atomic_write_json, once_write_json, sha_file
+
+
+def equivalent(a: Any, b: Any, *, rel_tol: float = 1e-7, abs_tol: float = 1e-10) -> bool:
+    """ContraMamba recursive numeric/structure equivalence verifier.
+
+    Distinct bool vs int handling; finite float comparison within tolerance.
+    """
+    if type(a) in (float, int) and type(b) in (float, int):
+        return (
+            math.isfinite(a)
+            and math.isfinite(b)
+            and math.isclose(a, b, rel_tol=rel_tol, abs_tol=abs_tol)
+        )
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(equivalent(a[k], b[k], rel_tol=rel_tol, abs_tol=abs_tol) for k in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(equivalent(x, y, rel_tol=rel_tol, abs_tol=abs_tol) for x, y in zip(a, b))
+    return a == b
 
 ALLOWED_IMPORTS: frozenset[str] = frozenset({"json", "math", "collections", "decimal", "hashlib", "sys"})
 FORBIDDEN_NAMES: frozenset[str] = frozenset(
@@ -114,12 +135,13 @@ def audit(event, args):
 sys.addaudithook(audit)
 
 BUILTINS = {
+    "__build_class__": builtins.__build_class__,
     "abs": abs, "all": all, "any": any, "bool": bool, "dict": dict,
     "enumerate": enumerate, "filter": filter, "float": float, "int": int,
     "isinstance": isinstance, "len": len, "list": list, "map": map,
-    "max": max, "min": min, "next": next, "open": open, "pow": pow,
+    "max": max, "min": min, "next": next, "object": object, "open": open, "pow": pow,
     "print": print, "range": range, "round": round, "set": set,
-    "sorted": sorted, "str": str, "sum": sum, "tuple": tuple, "zip": zip,
+    "sorted": sorted, "str": str, "sum": sum, "super": super, "tuple": tuple, "zip": zip,
     "Exception": Exception, "RuntimeError": RuntimeError, "ValueError": ValueError,
 }
 
@@ -163,7 +185,7 @@ def run_isolated_source(
         code_path.write_text(source, encoding="utf-8", newline="\n")
 
     harness_path = work_dir / "_cpu_harness.py"
-    if not harness_path.exists():
+    if not harness_path.exists() or harness_path.read_text(encoding="utf-8") != ISOLATED_HARNESS_CODE:
         harness_path.write_text(ISOLATED_HARNESS_CODE, encoding="utf-8", newline="\n")
 
     input_sha = sha_file(input_path)
@@ -177,7 +199,7 @@ def run_isolated_source(
         encoding="utf-8",
         timeout=timeout,
     )
-    once_write_json(
+    atomic_write_json(
         work_dir / "EXECUTION.json",
         {
             "returncode": proc.returncode,
