@@ -1,0 +1,445 @@
+"""Platform-independent durable primitives for ProtoMind Antigravity Autonomous Research."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import sqlite3
+import uuid
+from typing import Any, Dict, Iterable, List, Optional, Sequence
+
+STAGES: tuple[str, ...] = (
+    "RECOVER",
+    "CHECK_AUTHORITY",
+    "DIRECTOR",
+    "CLAIM_AND_COORDINATE",
+    "VALIDATE_PROPOSAL",
+    "ACQUIRE_RESOURCES",
+    "EXECUTOR",
+    "TEST",
+    "EXPERIMENT",
+    "INDEPENDENT_REVIEW",
+    "SCIENTIFIC_INTERPRETATION",
+    "ARCHIVE",
+    "UPDATE_MEMORY",
+    "SYNC_COORDINATION",
+)
+
+MEMORY_CATEGORIES: tuple[str, ...] = (
+    "confirmed_facts",
+    "partially_supported",
+    "falsified",
+    "unconfirmed",
+    "implemented",
+    "not_executed",
+    "technical_failures",
+    "scientific_failures",
+    "forbidden",
+    "awaiting_authority",
+    "next_questions",
+)
+
+PROPOSAL_REQUIRED_TEXT_FIELDS: tuple[str, ...] = (
+    "question",
+    "evidence",
+    "competing_hypotheses",
+    "mechanism",
+    "falsifier",
+    "implementation",
+    "data_split",
+    "controls",
+    "ablations",
+    "independent_validation",
+    "resources",
+    "success",
+    "failure",
+    "unresolved",
+    "hypothesis_id",
+    "parent_hypothesis_id",
+    "authority_id",
+    "baseline_commit",
+    "operation",
+)
+
+PROPOSAL_BOOLEAN_FLAGS: tuple[str, ...] = (
+    "training",
+    "oracle_to_model",
+    "new_gradient",
+    "external_data",
+    "gpu",
+)
+
+APPROVED_DIAGNOSTIC_OPERATIONS: frozenset[str] = frozenset(
+    {
+        "stored_evidence_diagnostic",
+        "posthoc_evaluator_diagnostic",
+    }
+)
+
+
+def canonical(value: Any) -> str:
+    return json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+
+
+def digest(value: Any) -> str:
+    return hashlib.sha256(canonical(value).encode("utf-8")).hexdigest()
+
+
+def sha_file(path: str | Path) -> str:
+    with open(path, "rb") as fh:
+        return hashlib.file_digest(fh, "sha256").hexdigest()
+
+
+def sha_bytes_crlf(path: str | Path) -> str:
+    raw = Path(path).read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def load_json(path: str | Path) -> Any:
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+
+
+def atomic_write_json(path: str | Path, value: Any) -> None:
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(f"{target.name}.{uuid.uuid4().hex}.tmp")
+    with open(tmp, "x", encoding="utf-8", newline="\n") as fh:
+        fh.write(canonical(value) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, target)
+
+
+def once_write_json(path: str | Path, value: Any) -> None:
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    raw = canonical(value) + "\n"
+    if target.exists():
+        if target.read_text(encoding="utf-8") != raw:
+            raise RuntimeError(f"INTEGRITY_FAILURE:immutable conflict {target}")
+        return
+    with open(target, "x", encoding="utf-8", newline="\n") as fh:
+        fh.write(raw)
+        fh.flush()
+        os.fsync(fh.fileno())
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+@dataclass(frozen=True)
+class RuntimePaths:
+    """Isolated runtime configuration for the Antigravity autonomous research system."""
+
+    research_root: Path
+    broker_root: Path
+    workspaces_root: Path
+    baseline_root: Path
+    repo_root: Path
+    baseline_commit: str = "a5c971381e0a0c7b96fd01cae72beb06d9ac5efa"
+    agent_id: str = "antigravity"
+    agent_branch: str = "research/antigravity-autonomous"
+    kaggle_prefix: str = "pm-ag-"
+    drive_sync_config: Optional[Path] = None
+    cm_state_path: Optional[Path] = None
+
+    def ensure_dirs(self) -> None:
+        for sub in (
+            "authority",
+            "state",
+            "state/quota",
+            "registry",
+            "registry/queue",
+            "registry/claims",
+            "memory",
+            "hypotheses",
+            "hypotheses/runnable",
+            "hypotheses/awaiting_authority",
+            "experiments",
+            "artifacts",
+            "evidence",
+            "checkpoints",
+        ):
+            (self.research_root / sub).mkdir(parents=True, exist_ok=True)
+        (self.broker_root / "ledger").mkdir(parents=True, exist_ok=True)
+        (self.workspaces_root / "cycles").mkdir(parents=True, exist_ok=True)
+        (self.workspaces_root / "isolated-tests").mkdir(parents=True, exist_ok=True)
+
+
+class Ledger:
+    """Append-only SHA-256 hash-chained SQLite event ledger with portable JSONL export."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(self.path, timeout=30, isolation_level=None)
+        self.db.executescript(
+            "PRAGMA journal_mode=WAL;"
+            "PRAGMA synchronous=FULL;"
+            "CREATE TABLE IF NOT EXISTS events("
+            "seq INTEGER PRIMARY KEY, kind TEXT, payload TEXT, previous TEXT, hash TEXT UNIQUE);"
+            "CREATE TRIGGER IF NOT EXISTS no_update BEFORE UPDATE ON events "
+            "BEGIN SELECT RAISE(ABORT,'append only'); END;"
+            "CREATE TRIGGER IF NOT EXISTS no_delete BEFORE DELETE ON events "
+            "BEGIN SELECT RAISE(ABORT,'append only'); END;"
+        )
+
+    def close(self) -> None:
+        self.db.close()
+
+    def verify(self) -> str:
+        prev = "0" * 64
+        expected_seq = 1
+        for seq, kind, payload_raw, previous, row_hash in self.db.execute(
+            "SELECT seq, kind, payload, previous, hash FROM events ORDER BY seq"
+        ):
+            if seq != expected_seq or previous != prev or digest([seq, kind, payload_raw, previous]) != row_hash:
+                raise RuntimeError("INTEGRITY_FAILURE:ledger")
+            prev = row_hash
+            expected_seq += 1
+        return prev
+
+    def add(self, kind: str, payload: Any) -> str:
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            prev = self.verify()
+            seq = self.db.execute("SELECT COUNT(*) FROM events").fetchone()[0] + 1
+            payload_raw = canonical(payload)
+            row_hash = digest([seq, kind, payload_raw, prev])
+            self.db.execute(
+                "INSERT INTO events VALUES(?,?,?,?,?)",
+                (seq, kind, payload_raw, prev, row_hash),
+            )
+            self.db.execute("COMMIT")
+            return row_hash
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            raise
+
+    def records(self, kind: str) -> List[Dict[str, Any]]:
+        return [
+            json.loads(row[0])
+            for row in self.db.execute(
+                "SELECT payload FROM events WHERE kind=? ORDER BY seq", (kind,)
+            )
+        ]
+
+    def export_jsonl(self, dest: str | Path) -> str:
+        """Export hash-chained events to deterministic JSONL for cross-session Git/Drive sync."""
+        self.verify()
+        lines = []
+        for seq, kind, payload_raw, previous, row_hash in self.db.execute(
+            "SELECT seq, kind, payload, previous, hash FROM events ORDER BY seq"
+        ):
+            lines.append(
+                canonical(
+                    {
+                        "seq": seq,
+                        "kind": kind,
+                        "payload": json.loads(payload_raw),
+                        "previous": previous,
+                        "hash": row_hash,
+                    }
+                )
+            )
+        dest_path = Path(dest)
+        dest_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest_path.with_name(f"{dest_path.name}.{uuid.uuid4().hex}.tmp")
+        with open(tmp, "x", encoding="utf-8", newline="\n") as fh:
+            fh.write("\n".join(lines) + ("\n" if lines else ""))
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, dest_path)
+        return sha_file(dest_path)
+
+    @classmethod
+    def restore_from_jsonl(cls, jsonl_path: str | Path, db_path: str | Path) -> "Ledger":
+        """Restore and cryptographically verify an append-only ledger from exported JSONL."""
+        src = Path(jsonl_path)
+        target = Path(db_path)
+        if target.exists():
+            ledger = cls(target)
+            ledger.verify()
+            return ledger
+        ledger = cls(target)
+        prev = "0" * 64
+        lines = [line for line in src.read_text(encoding="utf-8").splitlines() if line.strip()]
+        ledger.db.execute("BEGIN IMMEDIATE")
+        try:
+            for idx, line in enumerate(lines, start=1):
+                entry = json.loads(line)
+                seq = entry["seq"]
+                kind = entry["kind"]
+                payload_raw = canonical(entry["payload"])
+                previous = entry["previous"]
+                row_hash = entry["hash"]
+                if seq != idx or previous != prev or digest([seq, kind, payload_raw, previous]) != row_hash:
+                    raise RuntimeError("INTEGRITY_FAILURE:ledger jsonl restore")
+                ledger.db.execute(
+                    "INSERT INTO events VALUES(?,?,?,?,?)",
+                    (seq, kind, payload_raw, previous, row_hash),
+                )
+                prev = row_hash
+            ledger.db.execute("COMMIT")
+        except BaseException:
+            ledger.db.execute("ROLLBACK")
+            ledger.close()
+            raise
+        return ledger
+
+
+class AuthorityGate:
+    """Enforces ProtoMind P01-P17, baseline immutability, gradient ownership, and no-oracle guarantees."""
+
+    def __init__(self, paths: RuntimePaths) -> None:
+        self.paths = paths
+
+    def verify_sources(self) -> None:
+        registry_path = self.paths.research_root / "authority/AUTHORITY_REGISTRY.json"
+        if not registry_path.exists():
+            raise RuntimeError("INTEGRITY_FAILURE:missing AUTHORITY_REGISTRY.json")
+        reg = load_json(registry_path)
+        for src in reg.get("sources", []):
+            p = Path(src["path"])
+            if not p.exists():
+                raise RuntimeError(f"INTEGRITY_FAILURE:missing authority source {p}")
+            actual_raw = sha_file(p)
+            expected_raw = src["sha256"]
+            if actual_raw != expected_raw:
+                crlf_sha = src.get("crlf_sha256")
+                if crlf_sha and sha_bytes_crlf(p) == crlf_sha:
+                    continue
+                raise RuntimeError(f"INTEGRITY_FAILURE:authority source drift {p}")
+
+    def validate_proposal(self, proposal: Dict[str, Any]) -> str:
+        self.verify_sources()
+        registry = load_json(self.paths.research_root / "authority/AUTHORITY_REGISTRY.json")
+        allowed_ids = {item["id"] for item in registry.get("authorities", [])}
+        auth_id = proposal.get("authority_id")
+        if auth_id not in allowed_ids:
+            raise RuntimeError(f"WAIT_AUTHORITY:unknown authority {auth_id}")
+
+        op = proposal.get("operation")
+        if op not in APPROVED_DIAGNOSTIC_OPERATIONS:
+            raise RuntimeError(f"WAIT_AUTHORITY:operation:{op}")
+
+        for flag in PROPOSAL_BOOLEAN_FLAGS:
+            if proposal.get(flag) is not False:
+                raise RuntimeError(f"WAIT_AUTHORITY:{flag}")
+
+        if proposal.get("baseline_commit") != self.paths.baseline_commit:
+            raise RuntimeError("WAIT_AUTHORITY:baseline")
+
+        for field in PROPOSAL_REQUIRED_TEXT_FIELDS:
+            val = proposal.get(field)
+            if not isinstance(val, str) or not val.strip():
+                raise RuntimeError(f"WAIT_AUTHORITY:incomplete proposal field {field}")
+
+        # Reject any proposal smuggling oracle outputs into training/policy.
+        if "oracle_to_policy" in proposal and proposal["oracle_to_policy"] is not False:
+            raise RuntimeError("WAIT_AUTHORITY:oracle_to_policy")
+
+        return digest(proposal)
+
+
+class ResearchMemoryManager:
+    """Manages structured versioned ResearchMemory with strict revision manifests."""
+
+    def __init__(self, root: Path) -> None:
+        self.memory_dir = Path(root) / "memory"
+        self.latest_path = self.memory_dir / "LATEST.json"
+
+    def load(self) -> Dict[str, Any]:
+        return load_json(self.latest_path)
+
+    def record_cycle_update(
+        self,
+        *,
+        cycle_id: str,
+        confirmed_entry: Optional[Dict[str, Any]] = None,
+        partially_supported_entry: Optional[Dict[str, Any]] = None,
+        falsified_entry: Optional[Dict[str, Any]] = None,
+        awaiting_entry: Optional[Dict[str, Any]] = None,
+        next_question: Optional[str] = None,
+        parent_hypothesis_id: Optional[str] = None,
+    ) -> tuple[int, str]:
+        memory = self.load()
+        changed = False
+
+        if confirmed_entry and not any(
+            x.get("cycle_id") == cycle_id for x in memory.get("confirmed_facts", [])
+        ):
+            memory.setdefault("confirmed_facts", []).append(confirmed_entry)
+            changed = True
+
+        if partially_supported_entry and not any(
+            x.get("cycle_id") == cycle_id for x in memory.get("partially_supported", [])
+        ):
+            memory.setdefault("partially_supported", []).append(partially_supported_entry)
+            changed = True
+
+        if falsified_entry and not any(
+            x.get("cycle_id") == cycle_id for x in memory.get("falsified", [])
+        ):
+            memory.setdefault("falsified", []).append(falsified_entry)
+            changed = True
+
+        if awaiting_entry and awaiting_entry not in memory.get("awaiting_authority", []):
+            memory.setdefault("awaiting_authority", []).append(awaiting_entry)
+            changed = True
+
+        if next_question:
+            if next_question not in memory.get("next_questions", []):
+                memory.setdefault("next_questions", []).append(next_question)
+            unconf = {"question": next_question, "parent": parent_hypothesis_id or "ROOT"}
+            if unconf not in memory.get("unconfirmed", []):
+                memory.setdefault("unconfirmed", []).append(unconf)
+            changed = True
+
+        if not changed:
+            return memory.get("revisions", 0), sha_file(self.latest_path)
+
+        memory["revisions"] = int(memory.get("revisions", 0)) + 1
+        rev_path = self.memory_dir / f"revision-{memory['revisions']:06d}.json"
+        once_write_json(rev_path, memory)
+        atomic_write_json(self.latest_path, memory)
+        return memory["revisions"], sha_file(self.latest_path)
+
+
+class CheckpointManager:
+    """Agent-namespaced immutable checkpoint registry preventing cross-agent overwrites."""
+
+    def __init__(self, root: Path, agent_id: str) -> None:
+        self.base = Path(root) / "checkpoints" / agent_id
+        self.base.mkdir(parents=True, exist_ok=True)
+        self.agent_id = agent_id
+
+    def save_stage_checkpoint(self, cycle_id: str, stage: str, state: Dict[str, Any]) -> Path:
+        dest = self.base / cycle_id / f"{stage}.json"
+        payload = {
+            "agent_id": self.agent_id,
+            "cycle_id": cycle_id,
+            "stage": stage,
+            "saved_at": utc_now_iso(),
+            "state": state,
+        }
+        atomic_write_json(dest, payload)
+        return dest
+
+    def load_latest_cycle_checkpoint(self, cycle_id: str) -> Optional[Dict[str, Any]]:
+        cdir = self.base / cycle_id
+        if not cdir.exists():
+            return None
+        files = sorted(cdir.glob("*.json"), key=lambda p: p.stat().st_mtime)
+        return load_json(files[-1]) if files else None

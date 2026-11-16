@@ -1,0 +1,244 @@
+"""Continuous Execution Supervisor & Cross-Session Auto-Resume for Antigravity.
+
+Supports:
+1. Within-VM continuous daemon execution (`--daemon`) honoring stop signals,
+   quota reset timestamps, transient backoff, and max-cycle bounds.
+2. Cross-session durable state synchronization (`--sync-drive` / `--restore-drive`)
+   into Antigravity's dedicated Drive namespace (`TaskQueue/antigravity/`,
+   `AntigravityContinuous/`) without altering Codex's live `TaskQueue/continuous/` files.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import time
+from typing import Any, Dict, Optional
+
+from .adapters import get_platform_adapter
+from .core import Ledger, RuntimePaths, atomic_write_json, load_json, utc_now_iso
+from .engine import AntigravityResearchEngine, bootstrap_workspace
+
+
+def default_runtime_paths() -> RuntimePaths:
+    home = Path.home()
+    return RuntimePaths(
+        research_root=home / "pm_ag_workspace/research",
+        broker_root=home / "pm_ag_workspace/broker",
+        workspaces_root=home / "pm_ag_workspace/workspaces",
+        baseline_root=home / "pm_workspace/baselines/v101-a5c9713",
+        repo_root=home / "ProtoMind-Growth-worktree",
+    )
+
+
+def _write_daemon_state(paths: RuntimePaths, payload: Dict[str, Any]) -> None:
+    atomic_write_json(paths.research_root / "state/DAEMON_STATUS.json", payload)
+
+
+def run_continuous_loop(
+    engine: AntigravityResearchEngine,
+    *,
+    max_cycles: Optional[int] = None,
+    poll_interval_seconds: float = 5.0,
+    transient_backoff_seconds: float = 10.0,
+) -> Dict[str, Any]:
+    paths = engine.paths
+    stop_flag = False
+
+    def _on_sig(signum: int, _frame: Any) -> None:
+        nonlocal stop_flag
+        stop_flag = True
+        atomic_write_json(
+            paths.research_root / "state/STOP_REQUEST.json",
+            {"requested_at": utc_now_iso(), "signal": signum},
+        )
+
+    old_term = signal.signal(signal.SIGTERM, _on_sig)
+    old_int = signal.signal(signal.SIGINT, _on_sig)
+
+    completed_this_run = 0
+    last_record: Optional[Dict[str, Any]] = None
+    _write_daemon_state(
+        paths,
+        {"running": True, "started_at": utc_now_iso(), "completed_this_run": 0, "status": "RUNNING"},
+    )
+    try:
+        while not stop_flag:
+            if (paths.research_root / "state/STOP_REQUEST.json").exists():
+                _write_daemon_state(
+                    paths,
+                    {
+                        "running": False,
+                        "stopped_at": utc_now_iso(),
+                        "completed_this_run": completed_this_run,
+                        "status": "STOPPED",
+                    },
+                )
+                return {"status": "STOPPED", "completed_this_run": completed_this_run, "last_record": last_record}
+
+            try:
+                last_record = engine.run_single_cycle()
+                completed_this_run += 1
+                _write_daemon_state(
+                    paths,
+                    {
+                        "running": True,
+                        "updated_at": utc_now_iso(),
+                        "completed_this_run": completed_this_run,
+                        "last_cycle_id": last_record.get("cycle_id"),
+                        "status": "RUNNING",
+                    },
+                )
+            except RuntimeError as exc:
+                msg = str(exc)
+                cat = msg.split(":", 1)[0]
+                if cat in ("STOPPED", "INTEGRITY_FAILURE", "UNKNOWN_OUTCOME", "ORDINARY_USAGE_DENIED", "PAID_GATE_BLOCKED"):
+                    _write_daemon_state(
+                        paths,
+                        {
+                            "running": False,
+                            "updated_at": utc_now_iso(),
+                            "completed_this_run": completed_this_run,
+                            "status": cat,
+                            "reason": msg,
+                        },
+                    )
+                    return {"status": cat, "reason": msg, "completed_this_run": completed_this_run}
+                if cat == "WAIT_AUTHORITY":
+                    _write_daemon_state(
+                        paths,
+                        {
+                            "running": False,
+                            "updated_at": utc_now_iso(),
+                            "completed_this_run": completed_this_run,
+                            "status": "WAIT_AUTHORITY_IDLE",
+                            "reason": msg,
+                        },
+                    )
+                    return {
+                        "status": "WAIT_AUTHORITY_IDLE",
+                        "reason": msg,
+                        "completed_this_run": completed_this_run,
+                        "last_record": last_record,
+                    }
+                if cat == "CODEX_QUOTA":
+                    st_file = paths.research_root / "state/STATUS.json"
+                    st = load_json(st_file) if st_file.exists() else {}
+                    plan = st.get("auto_resume") or {}
+                    nb = plan.get("not_before_unix")
+                    if isinstance(nb, (int, float)) and nb > time.time():
+                        sleep_for = max(1.0, float(nb) - time.time())
+                        _write_daemon_state(
+                            paths,
+                            {
+                                "running": True,
+                                "updated_at": utc_now_iso(),
+                                "completed_this_run": completed_this_run,
+                                "status": "WAIT_RESET",
+                                "not_before_unix": nb,
+                            },
+                        )
+                        time.sleep(min(sleep_for, 60.0))
+                        continue
+                    _write_daemon_state(
+                        paths,
+                        {
+                            "running": False,
+                            "updated_at": utc_now_iso(),
+                            "completed_this_run": completed_this_run,
+                            "status": "CODEX_QUOTA_NO_RESET_PLAN",
+                            "reason": msg,
+                        },
+                    )
+                    return {"status": "CODEX_QUOTA", "reason": msg, "completed_this_run": completed_this_run}
+                time.sleep(transient_backoff_seconds)
+                continue
+
+            if max_cycles is not None and completed_this_run >= max_cycles:
+                _write_daemon_state(
+                    paths,
+                    {
+                        "running": False,
+                        "updated_at": utc_now_iso(),
+                        "completed_this_run": completed_this_run,
+                        "status": "COMPLETED_MAX_CYCLES",
+                    },
+                )
+                return {
+                    "status": "COMPLETED_MAX_CYCLES",
+                    "completed_this_run": completed_this_run,
+                    "last_record": last_record,
+                }
+            time.sleep(poll_interval_seconds)
+    finally:
+        signal.signal(signal.SIGTERM, old_term)
+        signal.signal(signal.SIGINT, old_int)
+
+    return {"status": "STOPPED", "completed_this_run": completed_this_run, "last_record": last_record}
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Antigravity Continuous Autonomous Research Supervisor")
+    parser.add_argument("--bootstrap", action="store_true", help="Initialize isolated Antigravity workspace")
+    parser.add_argument("--once", action="store_true", help="Run a single autonomous research cycle")
+    parser.add_argument("--daemon", action="store_true", help="Run continuous autonomous loop until stopped/WAIT_AUTHORITY")
+    parser.add_argument("--max-cycles", type=int, default=None, help="Maximum cycles before clean exit")
+    parser.add_argument("--poll-interval", type=float, default=2.0, help="Sleep seconds between cycles")
+    parser.add_argument("--stop", action="store_true", help="Write STOP_REQUEST.json for clean checkpoint stop")
+    parser.add_argument("--clear-stop", action="store_true", help="Clear STOP_REQUEST.json before resuming")
+    parser.add_argument("--status", action="store_true", help="Print current controller and ledger status")
+    parser.add_argument("--research-root", type=Path, default=None)
+    parser.add_argument("--baseline-root", type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    paths = default_runtime_paths()
+    if args.research_root or args.baseline_root:
+        paths = RuntimePaths(
+            research_root=args.research_root or paths.research_root,
+            broker_root=(args.research_root.parent / "broker") if args.research_root else paths.broker_root,
+            workspaces_root=(args.research_root.parent / "workspaces") if args.research_root else paths.workspaces_root,
+            baseline_root=args.baseline_root or paths.baseline_root,
+            repo_root=paths.repo_root,
+        )
+
+    if args.bootstrap:
+        bootstrap_workspace(paths)
+        print(f"Bootstrapped Antigravity workspace at {paths.research_root}")
+
+    stop_file = paths.research_root / "state/STOP_REQUEST.json"
+    if args.stop:
+        atomic_write_json(stop_file, {"requested_at": utc_now_iso(), "reason": "CLI_STOP"})
+        print("Wrote STOP_REQUEST.json")
+        return 0
+    if args.clear_stop and stop_file.exists():
+        stop_file.unlink()
+
+    if args.status:
+        st_file = paths.research_root / "state/STATUS.json"
+        print(st_file.read_text(encoding="utf-8") if st_file.exists() else '{"status":"UNINITIALIZED"}')
+        return 0
+
+    engine = AntigravityResearchEngine(paths, adapter=get_platform_adapter())
+    if args.once:
+        res = run_continuous_loop(engine, max_cycles=1, poll_interval_seconds=0.0)
+        print(res)
+        return 0
+    if args.daemon:
+        res = run_continuous_loop(
+            engine,
+            max_cycles=args.max_cycles,
+            poll_interval_seconds=args.poll_interval,
+        )
+        print(res)
+        return 0
+
+    if not args.bootstrap:
+        parser.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
