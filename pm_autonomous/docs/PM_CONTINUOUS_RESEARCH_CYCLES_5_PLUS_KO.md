@@ -1,4 +1,4 @@
-# ProtoMind Antigravity 완전 자율 과학 연구 보고서 (Cycles 5~8+)
+# ProtoMind Antigravity 완전 자율 과학 연구 보고서 (Cycles 5~9+)
 
 - **승인 권한 체계**: `PM-USER-20261116-CONTINUOUS-AUTONOMOUS` (헌장 P01~P17 준수, ContraMamba Mechanism 동등 지속적 완전 자율 연구 승인; 기존 `PM-USER-20261116-DIAGNOSTIC` 읽기 전용 진단 권한 별도 보존)
 - **기준 과학 커밋**: `a5c971381e0a0c7b96fd01cae72beb06d9ac5efa` (원본 `/home/antigravity/9terry-student/ProtoMind-Growth` `main` 및 Cycles 1~4 역사적 기록 **무변경 보존**)
@@ -126,7 +126,33 @@
 
 ---
 
-## 6. Cycle 9 (`H-V015-PURE-REGIME-ANALYTIC-ELBOW-AND-COLLISION-SAFE-LUT-V1`) — 진행 중
+## 6. Cycle 9 (`ag-bafcbccacf5e43ce`, `H-V015-PURE-REGIME-ANALYTIC-ELBOW-AND-COLLISION-SAFE-LUT-V1`) 실측 결과
 
-*(Cycle 8 Critic 권고에 따른 순수-국면 필터링, 연속 해석적 조각별 선형 임계치(`th, c`) 솔버, 동일-`(k, d)` 충돌 방지 국면별 슬롯 메모리 기반 Cycle 9 연구 진행 중)*
+- **Provenance**: `LIVE_ANTIGRAVITY_AI_SUBAGENT` (`v015_pure_regime_analytic_elbow_v1`, Executor 총 실행 `158.6248s < 220s`, 타임아웃·학습 조건 완화 **없음**; `Reviewer` P6 독립 검증 공유 지표 완전 일치 통과)
+- **개발 시드 (`5`개, 전수 `eligible_plans >= 1`, 완전 분리)**: `[5430582402985206880, 8211303194060996127, 4599101412337666216, 4930874854382770192, 7044312959952740440]`
+- **Gradient Ownership 계약 및 실측 감사 (`contract_satisfied: true` 전 6개 arm 통과)**:
+  - `v09_sparse_backbone` 전 arm 완전 동결 (`max_abs_delta = 0.0`, `442f19dfe919338a...`)
+  - `latent_slot_transition_model`은 `v015_additive_distilled_latent_refinement` (+ post-hoc `no_plan_use_hinges`)에서만 갱신(`updated: true`, `max_abs_delta = 0.1875976771`), 나머지 4개 arm 완전 동결(`0.0`)
+  - 런타임 불변식 전수 통과: `forward_usage_perturbation_all_passed = true`, `regime_prior_alters_forward_all_passed = true`, `slot_scale_nonzero_after_finalize_all_passed = true`
 
+| Arm | `mean_recall` | `mean_A_recall` | `mean_chain_recall` | `mean_precision` | `false_slot_rate` | `mean_matched_th_err` | `eligible_success_rate` | `mean_eligible_error` | `mean_eval_mse` | `k_step_rollout_mse` (`k=1 / k=5`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `v015_pure_regime_analytic_elbow` | `0.45716` | **`0.80`** | `0.40` | `0.77` | `0.03126` (`4` FP) | `0.007495` | **`0.40`** (`2/5` 시드) | **`0.406603`** | `0.002917` | `0.004114` / `0.006220` |
+| `v015_analytic_elbow_only` | `0.37144` | `0.60` | `0.266667` | `0.86` | `0.0509` (`14` FP) | `0.014775` | `0.20` (`1/5` 시드) | `0.575412` | `0.003732` | `0.004782` / `0.006554` |
+| `v015_pure_regime_quantile_grid` | `0.48572` | **`0.80`** | `0.433333` | `0.65834` | `0.0448` (`9` FP) | `0.022175` | `0.20` (`1/5` 시드) | `0.559109` | `0.003447` | `0.004303` / `0.006286` |
+| **`v015_additive_distilled_latent_refinement`** (우승 피벗) | **`0.48572`** | **`0.80`** | **`0.433333`** | **`0.86`** | **`0.02386`** (`3` FP) | **`0.007413`** | **`0.40`** (`2/5` 시드) | **`0.406603`** | **`0.002745`** | **`0.003912` / `0.005808`** |
+| `all_pairs` (부정 대조군) | `0.25716` | `0.40` | `0.233333` | `0.09` | `0.64836` (`2650` FP) | `0.053768` | `0.0` | `0.845379` | `0.002525` | `0.005476` / `0.008656` |
+| `no_plan_use_hinges` (우승 피벗 비-old 비활성) | `0.48572` | `0.80` | `0.433333` | `0.86` | `0.02386` | `0.007413` | `0.0` | `0.843545` | `0.002745` | `0.006037` / `0.007867` |
+
+- **인과 개입 검증 (`v015_additive_distilled_latent_refinement`)**: `remove_discovered_hinges` (`0.0`, 오차 `1.223178`) 및 `shuffle_discovered_hinges` (`0.0`, 오차 `1.223225`), `no_plan_use_hinges` (`0.0`, 오차 `0.843545`) 대비 `+40%p` 계획 성공률 및 `~2.1x~3.0x` 오차 감소를 입증하였다.
+- **판정 (`Reviewer`: `VERIFIED_RESEARCH` [P6 완전 일치] / `Critic`: `FALSIFIED`)**:
+  - **2-요인 결합 및 가산 `K=5` 증류 효과 확증**: 순수 국면 분할 + 연속 해석적 `elbow` 솔버를 결합하자 `mean_A_recall`이 `0.0 -> 0.80`, `mean_matched_th_abs_err`가 `0.022175 -> 0.007413`(`3x` 정밀화), `eligible_success_rate`가 `0.20`(단일 요인)에서 `0.40`으로 2배 향상되었으며, `_lut_lookup_torch` 위에 `res_scale=0.14` 가산 잔차 + `1-step & K=5` `L_distill`을 얹은 `v015_additive_distilled_latent_refinement`가 Cycle 8의 `7.31x` 드리프트를 완전히 제거하고 최저 `eval_mse`(`0.002745`) 및 `k=1..5` 롤아웃 MSE(`0.003912..0.005808`)를 달성하였다.
+  - **반증 사유 (`mean_recall = 0.48572 <= 0.70`, `eligible_success_rate = 0.40 < 0.45`) 및 새롭게 규명된 2대 병목**:
+    1. **추가 전용 중첩 `seg_entries` 오염**: `CrossRegimeRelationLibrary.seg_entries[slot]`가 `_grow()` 반복(`E=8..144`)에서 분할 이전의 낡은 구간 `(40, 56)`, `(48, 64)`, `(72, 88)` 및 `(E-16, E)` 창을 삭제하지 않고 누적시켜, Seed `8211303194060996127`의 `B_branch (slot=24)`(`243`회 방문)·Seed `4930874854382770192`의 `B (slot=7)`·Seed `7044312959952740440`의 `B_branch (slot=28)`에서 비활성 국면(`y=0.0`)이 활성 국면(`y=+0.71`)과 재혼합되어 `_fit_hinge_1d` 실패(`post=None`) 또는 음수 `hold_r2`(`-0.1039`, `-1.3681`)를 유발하였다.
+    2. **초기 `old` 관계의 `node_lut` 흡수 및 `t=16` 미분할**: Seed `8211303194060996127`에서는 `E<=16` 구간 `_build_node_bank`가 미승인 `old (slot=26)`의 힌지를 행동별 `node_lut`에 흡수해 버렸고(`(0,16)` `seg_mse=0.00025`), Seed `7044312959952740440`에서는 `t=16` 분할 누락으로 `A (slot=19)`가 조기 편향(`th=-0.3076` vs `-0.0992`)으로 잠겼다. 또한 `discovered_hinge_blocks`와 `_cand_lut_cache` 마스크가 여전히 전역 `slot` 기준이며 체크포인트에 `node_lut`/`active_slots`/`events`가 빠져 순수 체크포인트 추론이 제한되었다.
+
+---
+
+## 7. Cycle 10 (`H-V016-NONOVERLAPPING-PURE-EPISODE-MEMORY-AND-PER-REGIME-ISOLATION-V1`) — 진행 중
+
+*(Cycle 9 Critic 권고에 따른 매 `_grow()` 비-중첩 현재-분할 재구성 + 에피소드 단위 잔차 순도 필터링 + 초기 `old` LUT 흡수 방지 + 완전 국면별 `(r, s)` 격리 및 전체 상태 체크포인트 직렬화 기반 Cycle 10 연구 진행 중)*
