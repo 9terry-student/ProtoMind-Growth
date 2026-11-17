@@ -24,6 +24,7 @@ from .core import (
     Ledger,
     ResearchMemoryManager,
     RuntimePaths,
+    append_error_log,
     atomic_write_json,
     digest,
     load_json,
@@ -31,6 +32,7 @@ from .core import (
     sha_file,
     utc_now_iso,
     validate_gradient_ownership_contract,
+    write_heartbeat,
 )
 from .isolation import equivalent, inspect_source, run_isolated_source
 from .ports.v101_diagnostics import (
@@ -348,6 +350,15 @@ class AntigravityResearchEngine:
         self._write_status_md(state)
         cycle_id = Path(state["cycle_path"]).name if "cycle_path" in state else "controller"
         self.checkpoints.save_stage_checkpoint(cycle_id, state.get("stage", "UNKNOWN"), dict(state))
+        pending = state.get("pending_slot") or {}
+        write_heartbeat(
+            self.paths.research_root,
+            stage=state.get("stage", "UNKNOWN"),
+            status=state.get("status", "RUNNING"),
+            cycle_id=cycle_id,
+            slot_id=pending.get("slot_id"),
+            role=pending.get("role"),
+        )
 
     def _write_status_md(self, state: Dict[str, Any]) -> None:
         lines = ["# ProtoMind Antigravity 자율 연구 상태", ""]
@@ -591,6 +602,8 @@ class AntigravityResearchEngine:
                     "TRANSIENT_FAILURE",
                     "UNKNOWN_OUTCOME",
                     "INTEGRITY_FAILURE",
+                    "ENVIRONMENT_MISMATCH",
+                    "SUBAGENT_TIMEOUT",
                 ):
                     category = "TRANSIENT_FAILURE"
                 state = self.load_status()
@@ -598,6 +611,13 @@ class AntigravityResearchEngine:
                 ledger.add(
                     "FAILURE_REVISION",
                     {"cycle_id": cid, "status": category, "error": msg, "time": time.time()},
+                )
+                append_error_log(
+                    self.paths.research_root,
+                    stage=state.get("stage", "UNKNOWN"),
+                    category=category,
+                    error=msg,
+                    cycle_id=cid,
                 )
                 if category == "WAIT_AUTHORITY" and "cycle_path" in state:
                     pfile = Path(state["cycle_path"]) / "PROPOSAL.json"
@@ -771,6 +791,24 @@ class AntigravityResearchEngine:
             once_write_json(cycle_dir / "COORDINATION_CLAIM.json", {"claim_id": claim_key})
         else:
             claim_key = load_json(cycle_dir / "COORDINATION_CLAIM.json")["claim_id"]
+            claims_map = self.coordinator._load_claims().get("claims", {})
+            existing_claim = claims_map.get(claim_key)
+            if (
+                not existing_claim
+                or existing_claim.get("status") == "RELEASED"
+                or (
+                    existing_claim.get("status") == "ACTIVE"
+                    and float(existing_claim.get("expires_at", 0.0)) <= time.time()
+                )
+            ):
+                claim_res = self.coordinator.claim(
+                    cycle_id=cycle_id,
+                    hypothesis_id=proposal["hypothesis_id"],
+                    port_identity=port_identity,
+                    proposal_fingerprint=identity,
+                )
+                if not claim_res.acquired:
+                    raise RuntimeError(f"WAIT_RESOURCE:coordination_conflict:{claim_res.reason}")
 
         if not (cycle_dir / "REGISTERED.json").exists():
             ledger.add(
@@ -805,6 +843,8 @@ class AntigravityResearchEngine:
                     repo_root=self.paths.repo_root,
                     baseline_root=self.paths.baseline_root,
                     adapter=self.adapter,
+                    heartbeat_path=self.paths.research_root / "state/HEARTBEAT.json",
+                    error_log_root=self.paths.research_root,
                 )
             return run_isolated_source(
                 source=source_code,
@@ -828,62 +868,62 @@ class AntigravityResearchEngine:
                 once_write_json(exec_code_path, ex)
             ex = load_json(exec_code_path)
 
-            active_exec = (
-                load_json(cycle_dir / "EXECUTOR_REPAIR_CODE.json")
-                if (cycle_dir / "EXECUTOR_REPAIR_CODE.json").exists()
-                else ex
-            )
-            exec_work_dir = (
-                self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair"
-                if (cycle_dir / "EXECUTOR_REPAIR_CODE.json").exists()
-                else self.paths.workspaces_root / "cycles" / cycle_id / "executor"
-            )
-            try:
-                self.save_status(state, "TEST")
-                _inspect_fn(active_exec["python_source"])
-                static_path = (
-                    cycle_dir / "STATIC_TEST_REPAIR.json"
-                    if (cycle_dir / "EXECUTOR_REPAIR_CODE.json").exists()
-                    else cycle_dir / "STATIC_TEST.json"
-                )
-                if not static_path.exists():
-                    once_write_json(
-                        static_path,
-                        {"passed": True, "source_sha256": digest(active_exec["python_source"]), "research_mode": research_mode},
+            repair_specs = [
+                (cycle_dir / "EXECUTOR_REPAIR_2_CODE.json", cycle_dir / "STATIC_TEST_REPAIR_2.json", cycle_dir / "roles/executor-repair-2", self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair-2"),
+                (cycle_dir / "EXECUTOR_REPAIR_CODE.json", cycle_dir / "STATIC_TEST_REPAIR.json", cycle_dir / "roles/executor-repair", self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair"),
+            ]
+            active_exec = ex
+            static_path = cycle_dir / "STATIC_TEST.json"
+            exec_work_dir = self.paths.workspaces_root / "cycles" / cycle_id / "executor"
+            for r_code_p, r_static_p, _, r_wd in repair_specs:
+                if r_code_p.exists():
+                    active_exec = load_json(r_code_p)
+                    static_path = r_static_p
+                    exec_work_dir = r_wd
+                    break
+
+            for attempt_idx in range(3):
+                try:
+                    self.save_status(state, "TEST")
+                    _inspect_fn(active_exec["python_source"])
+                    if not static_path.exists():
+                        once_write_json(
+                            static_path,
+                            {"passed": True, "source_sha256": digest(active_exec["python_source"]), "research_mode": research_mode},
+                        )
+                    self.save_status(state, "EXPERIMENT")
+                    if not (cycle_dir / "EXECUTOR_RESULT.json").exists():
+                        _exec_run(active_exec["python_source"], exec_work_dir, artifacts_dir, cycle_dir / "EXECUTOR_RESULT.json")
+                    break
+                except Exception as exc:
+                    msg = str(exc)
+                    if (
+                        not self.backend.uses_slot_ledger
+                        or (cycle_dir / "EXECUTOR_RESULT.json").exists()
+                        or msg.startswith("ENVIRONMENT_MISMATCH:")
+                        or msg.startswith("FORBIDDEN_OPERATION:")
+                        or attempt_idx >= 2
+                    ):
+                        raise
+                    err_info = {
+                        "attempt": attempt_idx + 1,
+                        "reason": msg[-3000:],
+                        "original_source": active_exec["python_source"],
+                        "original_code_sha256": digest(active_exec["python_source"]),
+                    }
+                    next_spec = (
+                        repair_specs[1] if attempt_idx == 0 else repair_specs[0]
                     )
-                self.save_status(state, "EXPERIMENT")
-                if not (cycle_dir / "EXECUTOR_RESULT.json").exists():
-                    _exec_run(active_exec["python_source"], exec_work_dir, artifacts_dir, cycle_dir / "EXECUTOR_RESULT.json")
-            except Exception as exc:
-                if not self.backend.uses_slot_ledger or (cycle_dir / "EXECUTOR_RESULT.json").exists():
-                    raise
-                err_info = {
-                    "reason": str(exc)[-3000:],
-                    "original_source": ex["python_source"],
-                    "original_code_sha256": digest(ex["python_source"]),
-                }
-                repair_path = cycle_dir / "EXECUTOR_REPAIR_CODE.json"
-                if not repair_path.exists():
-                    rep = self.backend.executor_turn(
-                        cycle_dir / "roles/executor-repair",
-                        proposal,
-                        port,
-                        repair_error=err_info,
-                    )
-                    once_write_json(repair_path, rep)
-                active_exec = load_json(repair_path)
-                _inspect_fn(active_exec["python_source"])
-                if not (cycle_dir / "STATIC_TEST_REPAIR.json").exists():
-                    once_write_json(
-                        cycle_dir / "STATIC_TEST_REPAIR.json",
-                        {"passed": True, "source_sha256": digest(active_exec["python_source"]), "research_mode": research_mode},
-                    )
-                _exec_run(
-                    active_exec["python_source"],
-                    self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair",
-                    artifacts_dir,
-                    cycle_dir / "EXECUTOR_RESULT.json",
-                )
+                    repair_path, static_path, repair_role_dir, exec_work_dir = next_spec
+                    if not repair_path.exists():
+                        rep = self.backend.executor_turn(
+                            repair_role_dir,
+                            proposal,
+                            port,
+                            repair_error=err_info,
+                        )
+                        once_write_json(repair_path, rep)
+                    active_exec = load_json(repair_path)
         finally:
             broker.release(lease_id, telemetry_mode=self.backend.telemetry_mode)
 

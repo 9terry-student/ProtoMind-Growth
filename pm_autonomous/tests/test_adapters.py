@@ -12,6 +12,8 @@ from pm_autonomous.adapters import LinuxAdapter, WindowsAdapter, get_platform_ad
 
 
 def test_linux_adapter_host_lock_exclusive(tmp_path: Path) -> None:
+    if os.name == "nt":
+        pytest.skip("LinuxAdapter uses POSIX fcntl")
     adapter = LinuxAdapter()
     lock_file = tmp_path / "controller.lock"
     with adapter.host_lock(lock_file):
@@ -24,6 +26,8 @@ def test_linux_adapter_host_lock_exclusive(tmp_path: Path) -> None:
 
 
 def test_linux_adapter_process_snapshot_and_cpu() -> None:
+    if os.name == "nt":
+        pytest.skip("LinuxAdapter requires /proc")
     adapter = LinuxAdapter()
     snap = adapter.process_snapshot()
     pid = os.getpid()

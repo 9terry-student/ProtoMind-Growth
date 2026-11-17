@@ -6,12 +6,23 @@ import ast
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
-from typing import Any, Dict, Iterable, Optional
+import time
+from typing import Any, Dict, Iterable, List, Optional, Sequence
 
+from .adapters import get_platform_adapter
 from .adapters.base import PlatformAdapter
-from .core import atomic_write_json, load_json, once_write_json, sha_file, validate_gradient_ownership_contract
+from .core import (
+    append_error_log,
+    atomic_write_json,
+    load_json,
+    once_write_json,
+    sha_file,
+    utc_now_iso,
+    validate_gradient_ownership_contract,
+)
 from .isolation import equivalent
 
 ALLOWED_RESEARCH_IMPORT_ROOTS: frozenset[str] = frozenset(
@@ -82,12 +93,17 @@ work_dir = pathlib.Path(sys.argv[4]).resolve()
 artifacts_dir = pathlib.Path(sys.argv[5]).resolve()
 artifacts_dir.mkdir(parents=True, exist_ok=True)
 
-try:
+if os.environ.get("PM_REQUIRE_TORCH") == "1":
     import torch
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
-except Exception:
-    pass
+else:
+    try:
+        import torch
+        torch.set_num_threads(1)
+        torch.use_deterministic_algorithms(True)
+    except Exception:
+        pass
 
 def audit(event, args):
     if event == "open":
@@ -122,6 +138,110 @@ exec(code, {"__name__": "__main__", "__file__": str(code_path)})
 """
 
 
+def resolve_research_python(
+    *,
+    preferred: Optional[str] = None,
+    adapter: Optional[PlatformAdapter] = None,
+    require_torch: bool = True,
+    extra_candidates: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """Locate and verify a Python interpreter whose isolated subprocess env matches research dependencies."""
+    active_adapter = adapter or get_platform_adapter()
+    raw_candidates: List[str] = []
+    for item in (
+        preferred,
+        os.environ.get("PM_RESEARCH_PYTHON"),
+        sys.executable,
+    ):
+        if item:
+            raw_candidates.append(str(item))
+    home = Path.home()
+    for rel in (
+        ".venv/bin/python",
+        "venv/bin/python",
+        "pm_venv/bin/python",
+        ".venv/Scripts/python.exe",
+        "venv/Scripts/python.exe",
+    ):
+        cand = home / rel
+        if cand.exists():
+            raw_candidates.append(str(cand))
+    for cmd in ("python3", "python"):
+        found = shutil.which(cmd)
+        if found:
+            raw_candidates.append(found)
+    for item in extra_candidates or ():
+        if item:
+            raw_candidates.append(str(item))
+
+    seen: set[str] = set()
+    candidates: List[str] = []
+    for c in raw_candidates:
+        try:
+            key = str(Path(c).resolve()) if Path(c).exists() else c
+        except OSError:
+            key = c
+        if key not in seen:
+            seen.add(key)
+            candidates.append(c)
+
+    probe_code = (
+        "import json, sys, numpy; "
+        + ("import torch; tv = torch.__version__; " if require_torch else "tv = None; ")
+        + "print(json.dumps({'executable': sys.executable, 'numpy': numpy.__version__, 'torch': tv}))"
+    )
+    probed: List[Dict[str, Any]] = []
+    for cand in candidates:
+        if not Path(cand).exists() and shutil.which(cand) is None:
+            continue
+        env = active_adapter.isolated_subprocess_env(python_exe=cand)
+        try:
+            proc = subprocess.run(
+                [cand, "-X", "utf8", "-c", probe_code],
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=20,
+            )
+        except Exception as exc:
+            probed.append({"candidate": cand, "ok": False, "error": str(exc)})
+            continue
+        if proc.returncode == 0:
+            try:
+                info = json.loads(proc.stdout.strip().splitlines()[-1])
+                return {
+                    "python_exe": cand,
+                    "resolved_executable": info.get("executable", cand),
+                    "numpy_version": info.get("numpy"),
+                    "torch_version": info.get("torch"),
+                    "probed": probed,
+                }
+            except Exception as exc:
+                probed.append({"candidate": cand, "ok": False, "error": f"invalid_probe_output:{exc}"})
+        else:
+            err = (proc.stderr or proc.stdout or f"exit={proc.returncode}").strip()[-300:]
+            probed.append({"candidate": cand, "ok": False, "error": err})
+
+    raise RuntimeError(f"ENVIRONMENT_MISMATCH:torch_unavailable_in_executor_env:{json.dumps(probed)}")
+
+
+def _artifacts_progress(artifacts_dir: Path) -> tuple[int, float]:
+    count = 0
+    latest_mtime = 0.0
+    if artifacts_dir.exists():
+        for p in artifacts_dir.rglob("*"):
+            if p.is_file():
+                count += 1
+                try:
+                    mt = p.stat().st_mtime
+                    if mt > latest_mtime:
+                        latest_mtime = mt
+                except OSError:
+                    pass
+    return count, latest_mtime
+
+
 def run_research_source(
     *,
     source: str,
@@ -132,15 +252,27 @@ def run_research_source(
     repo_root: Path,
     baseline_root: Path,
     adapter: PlatformAdapter,
-    python_exe: str = sys.executable,
-    timeout: int = 240,
+    python_exe: Optional[str] = None,
+    timeout: int = 300,
+    stall_timeout: Optional[int] = None,
+    heartbeat_interval: float = 5.0,
+    heartbeat_path: Optional[Path] = None,
+    error_log_root: Optional[Path] = None,
+    require_torch: bool = True,
 ) -> Dict[str, Any]:
-    """Execute authorized NumPy/PyTorch research code inside write-fenced CPU subprocess."""
+    """Execute authorized NumPy/PyTorch research code inside write-fenced CPU subprocess with heartbeats."""
     inspect_research_source(source)
     work_dir = Path(work_dir)
     artifacts_dir = Path(artifacts_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
     artifacts_dir.mkdir(parents=True, exist_ok=True)
+
+    py_info = resolve_research_python(
+        preferred=python_exe,
+        adapter=adapter,
+        require_torch=require_torch,
+    )
+    resolved_py = py_info["python_exe"]
 
     code_path = work_dir / "experiment_script.py"
     if code_path.exists() and code_path.read_text(encoding="utf-8") != source:
@@ -153,49 +285,165 @@ def run_research_source(
         harness_path.write_text(RESEARCH_HARNESS_CODE, encoding="utf-8", newline="\n")
 
     input_sha = sha_file(input_path)
-    env = adapter.isolated_subprocess_env()
+    env = adapter.isolated_subprocess_env(python_exe=resolved_py)
     env["PYTHONPATH"] = os.pathsep.join([str(repo_root.resolve()), str(baseline_root.resolve())])
+    env["PM_BASELINE_ROOT"] = str(baseline_root.resolve())
+    env["PM_REQUIRE_TORCH"] = "1" if require_torch else "0"
+    env["TORCHINDUCTOR_CACHE_DIR"] = str((work_dir / "_torch_cache").resolve())
+    env["TORCH_HOME"] = str((work_dir / "_torch_home").resolve())
     env["OMP_NUM_THREADS"] = "1"
     env["MKL_NUM_THREADS"] = "1"
 
-    proc = subprocess.run(
-        [
-            python_exe,
-            "-X",
-            "utf8",
-            str(harness_path),
-            str(code_path),
-            str(input_path),
-            input_sha,
-            str(work_dir),
-            str(artifacts_dir),
-        ],
-        cwd=work_dir,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        timeout=timeout,
-    )
-    atomic_write_json(
-        work_dir / "EXECUTION.json",
-        {
-            "returncode": proc.returncode,
-            "stdout_tail": proc.stdout[-4000:],
-            "stderr_tail": proc.stderr[-4000:],
-            "source_sha256": sha_file(code_path),
-            "input_sha256": input_sha,
-        },
-    )
+    stdout_log = work_dir / "_stdout.log"
+    stderr_log = work_dir / "_stderr.log"
+    work_hb = work_dir / "HEARTBEAT.json"
+
+    start_ts = time.monotonic()
+    last_progress_ts = start_ts
+    last_hb_ts = 0.0
+    prev_art_sig = _artifacts_progress(artifacts_dir)
+    prev_out_size = 0
+    prev_err_size = 0
+    timed_out_reason: Optional[str] = None
+
+    with open(stdout_log, "wb") as out_fh, open(stderr_log, "wb") as err_fh:
+        proc = subprocess.Popen(
+            [
+                resolved_py,
+                "-X",
+                "utf8",
+                str(harness_path),
+                str(code_path),
+                str(input_path),
+                input_sha,
+                str(work_dir),
+                str(artifacts_dir),
+            ],
+            cwd=work_dir,
+            env=env,
+            stdout=out_fh,
+            stderr=err_fh,
+        )
+
+        def _emit_hb(status: str) -> None:
+            now_mono = time.monotonic()
+            art_cnt, art_mt = _artifacts_progress(artifacts_dir)
+            payload = {
+                "schema": "pm_ag_subprocess_heartbeat_v1",
+                "updated_at": utc_now_iso(),
+                "unix_ts": time.time(),
+                "status": status,
+                "pid": proc.pid,
+                "python_exe": resolved_py,
+                "elapsed_seconds": round(now_mono - start_ts, 3),
+                "artifact_count": art_cnt,
+                "latest_artifact_mtime": art_mt,
+                "stdout_bytes": stdout_log.stat().st_size if stdout_log.exists() else 0,
+                "stderr_bytes": stderr_log.stat().st_size if stderr_log.exists() else 0,
+                "seconds_since_progress": round(now_mono - last_progress_ts, 3),
+            }
+            atomic_write_json(work_hb, payload)
+            if heartbeat_path is not None:
+                atomic_write_json(heartbeat_path, payload)
+
+        try:
+            while True:
+                rc = proc.poll()
+                now_mono = time.monotonic()
+                art_sig = _artifacts_progress(artifacts_dir)
+                out_size = stdout_log.stat().st_size if stdout_log.exists() else 0
+                err_size = stderr_log.stat().st_size if stderr_log.exists() else 0
+                if art_sig != prev_art_sig or out_size != prev_out_size or err_size != prev_err_size:
+                    last_progress_ts = now_mono
+                    prev_art_sig = art_sig
+                    prev_out_size = out_size
+                    prev_err_size = err_size
+
+                if now_mono - last_hb_ts >= max(0.2, heartbeat_interval):
+                    _emit_hb("RUNNING" if rc is None else "FINISHED")
+                    last_hb_ts = now_mono
+
+                if rc is not None:
+                    break
+
+                elapsed = now_mono - start_ts
+                if stall_timeout is not None and (now_mono - last_progress_ts) > float(stall_timeout):
+                    timed_out_reason = f"RESEARCH_STALLED:no_progress_for_{round(now_mono - last_progress_ts, 1)}s"
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=5)
+                    break
+                if timeout is not None and elapsed > float(timeout):
+                    timed_out_reason = f"RESEARCH_TIMEOUT:exceeded_{timeout}s"
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=5)
+                    break
+                time.sleep(min(0.25, max(0.05, heartbeat_interval / 4.0)))
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+
+    elapsed_total = round(time.monotonic() - start_ts, 3)
+    stdout_text = stdout_log.read_text(encoding="utf-8", errors="replace") if stdout_log.exists() else ""
+    stderr_text = stderr_log.read_text(encoding="utf-8", errors="replace") if stderr_log.exists() else ""
+    art_cnt, _ = _artifacts_progress(artifacts_dir)
+    exec_doc = {
+        "returncode": proc.returncode,
+        "python_exe": resolved_py,
+        "torch_version": py_info.get("torch_version"),
+        "numpy_version": py_info.get("numpy_version"),
+        "elapsed_seconds": elapsed_total,
+        "artifact_count": art_cnt,
+        "timed_out_reason": timed_out_reason,
+        "stdout_tail": stdout_text[-4000:],
+        "stderr_tail": stderr_text[-4000:],
+        "source_sha256": sha_file(code_path),
+        "input_sha256": input_sha,
+    }
+    atomic_write_json(work_dir / "EXECUTION.json", exec_doc)
+
+    def _log_err(cat: str, msg: str) -> None:
+        if error_log_root is not None:
+            append_error_log(
+                error_log_root,
+                stage="EXPERIMENT",
+                category=cat,
+                error=msg,
+                details={
+                    "work_dir": str(work_dir),
+                    "python_exe": resolved_py,
+                    "elapsed_seconds": elapsed_total,
+                    "artifact_count": art_cnt,
+                },
+            )
+
+    if timed_out_reason is not None:
+        msg = f"TRANSIENT_FAILURE:{timed_out_reason}:{stderr_text[-800:]}"
+        _log_err("TRANSIENT_FAILURE", msg)
+        raise RuntimeError(msg)
     if proc.returncode != 0:
-        raise RuntimeError(f"TRANSIENT_FAILURE:RESEARCH_CODE:{proc.stderr[-1200:]}")
-    raw_out = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else ""
+        msg = f"TRANSIENT_FAILURE:RESEARCH_CODE:{stderr_text[-1200:]}"
+        _log_err("TRANSIENT_FAILURE", msg)
+        raise RuntimeError(msg)
+    raw_out = stdout_text.strip().splitlines()[-1] if stdout_text.strip() else ""
     try:
         value = json.loads(raw_out)
     except ValueError as exc:
-        raise RuntimeError(f"TRANSIENT_FAILURE:RESEARCH_INVALID_JSON:{raw_out[:400]}") from exc
+        msg = f"TRANSIENT_FAILURE:RESEARCH_INVALID_JSON:{raw_out[:400]}"
+        _log_err("TRANSIENT_FAILURE", msg)
+        raise RuntimeError(msg) from exc
     if value.get("input_sha256") != input_sha:
-        raise RuntimeError("INTEGRITY_FAILURE:research input sha256 mismatch")
+        msg = "INTEGRITY_FAILURE:research input sha256 mismatch"
+        _log_err("INTEGRITY_FAILURE", msg)
+        raise RuntimeError(msg)
     once_write_json(output_path, value)
     return value
 
@@ -249,6 +497,16 @@ def verify_gradient_ownership_audit(
     }
 
 
+NON_DETERMINISTIC_TIMING_METRIC_KEYS = frozenset(
+    {
+        "elapsed_seconds",
+        "mean_wall_seconds",
+        "wall_seconds",
+        "wall_seconds_total",
+    }
+)
+
+
 def verify_research_agreement(
     *,
     executor_result: Dict[str, Any],
@@ -276,8 +534,11 @@ def verify_research_agreement(
     if not isinstance(ex_metrics, dict) or not isinstance(rev_metrics, dict):
         raise RuntimeError("INTEGRITY_FAILURE:research_metrics_missing")
 
-    # Compare all overlapping metric keys (or full dict if schema matches) with tight tolerance.
-    shared_keys = sorted(set(ex_metrics.keys()) & set(rev_metrics.keys()))
+    # Compare all overlapping deterministic metric keys with tight tolerance;
+    # exclude wall-clock timing telemetry which naturally varies between runs.
+    all_shared_keys = sorted(set(ex_metrics.keys()) & set(rev_metrics.keys()))
+    timing_excluded = [k for k in all_shared_keys if k in NON_DETERMINISTIC_TIMING_METRIC_KEYS]
+    shared_keys = [k for k in all_shared_keys if k not in NON_DETERMINISTIC_TIMING_METRIC_KEYS]
     if not shared_keys:
         raise RuntimeError("INTEGRITY_FAILURE:reviewer_no_shared_verified_metrics")
 
@@ -290,6 +551,7 @@ def verify_research_agreement(
 
     return {
         "agreed_keys": shared_keys,
+        "timing_keys_excluded": timing_excluded,
         "executor_audit": ex_audit,
         "reviewer_audit": rev_audit,
     }

@@ -7,19 +7,21 @@ import sqlite3
 
 import pytest
 
-from pm_autonomous.adapters import LinuxAdapter
+from pm_autonomous.adapters import get_platform_adapter
 from pm_autonomous.core import AuthorityGate, Ledger, RuntimePaths
 from pm_autonomous.engine import bootstrap_workspace
 from pm_autonomous.isolation import inspect_source, run_isolated_source
+from pm_autonomous.supervisor import default_runtime_paths
 
 
 def _paths(tmp_path: Path) -> RuntimePaths:
+    d = default_runtime_paths()
     return RuntimePaths(
         research_root=tmp_path / "research",
         broker_root=tmp_path / "broker",
         workspaces_root=tmp_path / "workspaces",
-        baseline_root=Path("/home/antigravity/pm_workspace/baselines/v101-a5c9713"),
-        repo_root=Path("/home/antigravity/ProtoMind-Growth-worktree"),
+        baseline_root=d.baseline_root,
+        repo_root=Path(__file__).resolve().parents[2],
     )
 
 
@@ -75,7 +77,7 @@ def test_isolation_blocks_forbidden_imports_and_file_writes(tmp_path: Path) -> N
             input_path=inp,
             output_path=out,
             work_dir=tmp_path / "w",
-            adapter=LinuxAdapter(),
+            adapter=get_platform_adapter(),
         )
 
 

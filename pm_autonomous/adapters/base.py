@@ -59,7 +59,7 @@ class PlatformAdapter(ABC):
         """Return Node.js executable path if available."""
 
     @abstractmethod
-    def isolated_subprocess_env(self) -> Dict[str, str]:
+    def isolated_subprocess_env(self, python_exe: Optional[str] = None) -> Dict[str, str]:
         """Minimal environment variables needed to run Python in isolated mode (-I -S)."""
 
     def protect_read_only(self, path: Path) -> None:

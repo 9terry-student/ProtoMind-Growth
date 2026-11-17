@@ -14,12 +14,14 @@ from pm_autonomous.supervisor import run_continuous_loop
 
 
 def _paths(tmp_path: Path) -> RuntimePaths:
+    from pm_autonomous.supervisor import default_runtime_paths
+    d = default_runtime_paths()
     return RuntimePaths(
         research_root=tmp_path / "research",
         broker_root=tmp_path / "broker",
         workspaces_root=tmp_path / "workspaces",
-        baseline_root=Path("/home/antigravity/pm_workspace/baselines/v101-a5c9713"),
-        repo_root=Path("/home/antigravity/ProtoMind-Growth-worktree"),
+        baseline_root=d.baseline_root,
+        repo_root=Path(__file__).resolve().parents[2],
     )
 
 
@@ -41,11 +43,11 @@ def test_fault_injection_quota_unknown_outcome_and_review_mismatch(tmp_path: Pat
 
 
 def test_stop_at_checkpoint_and_resume_with_jsonl_ledger_recovery(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from pm_autonomous.adapters import CpuObservation, LinuxAdapter
+    from pm_autonomous.adapters import CpuObservation, get_platform_adapter
 
     p = _paths(tmp_path)
     bootstrap_workspace(p)
-    adapter = LinuxAdapter()
+    adapter = get_platform_adapter()
     monkeypatch.setattr(
         adapter,
         "observe_cpu",

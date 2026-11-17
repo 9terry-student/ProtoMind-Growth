@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+import time
+from typing import Any, Callable, Dict, List, Optional
 
-from .core import canonical, digest, load_json, once_write_json, sha_file, utc_now_iso
+from .core import append_error_log, atomic_write_json, canonical, digest, load_json, once_write_json, sha_file, utc_now_iso
 from .isolation import inspect_source
 from .ports.v101_diagnostics import DiagnosticPort, get_diagnostic_port
 from .slots import (
@@ -707,9 +708,62 @@ class AntigravitySubagentBackend(RoleBackend):
     execution_provenance = "LIVE_ANTIGRAVITY_AI_SUBAGENT"
     uses_slot_ledger = True
 
-    def __init__(self, research_root: Path) -> None:
+    def __init__(
+        self,
+        research_root: Path,
+        *,
+        slot_timeout_seconds: float = 600.0,
+        max_slot_attempts: int = 3,
+        clock: Optional[Callable[[], float]] = None,
+    ) -> None:
         self.research_root = Path(research_root)
         self.slots = RoleSlotLedger(self.research_root)
+        self.slot_timeout_seconds = float(slot_timeout_seconds)
+        self.max_slot_attempts = int(max_slot_attempts)
+        self._clock: Callable[[], float] = clock or time.time
+
+    def _resolve_slot_dir(self, binding: Dict[str, Any]) -> Path:
+        raw = Path(binding["slot_dir"])
+        if raw.exists():
+            return raw
+        return self.slots.slots_dir / str(binding["slot_id"])
+
+    def _allocate_and_bind(
+        self,
+        *,
+        job_dir: Path,
+        binding_path: Path,
+        attempts_path: Path,
+        cycle_id: str,
+        role: str,
+        request: Dict[str, Any],
+        prompt: str,
+        schema: Dict[str, Any],
+        attempt: int,
+    ) -> Path:
+        slot = self.slots.allocate(
+            cycle_id=cycle_id,
+            role=role,
+            request=request,
+            provenance={"backend": self.backend_mode, "agent_id": "antigravity"},
+            attempt=attempt,
+            timeout_seconds=self.slot_timeout_seconds,
+        )
+        binding_doc = {
+            "slot_id": slot.name,
+            "slot_dir": str(slot),
+            "role": role,
+            "cycle_id": cycle_id,
+            "attempt": attempt,
+            "timeout_seconds": self.slot_timeout_seconds,
+        }
+        atomic_write_json(binding_path, binding_doc)
+        attempts = load_json(attempts_path) if attempts_path.exists() else {"role": role, "cycle_id": cycle_id, "attempts": []}
+        attempts["attempts"].append({**binding_doc, "allocated_at": utc_now_iso()})
+        atomic_write_json(attempts_path, attempts)
+        (slot / "PROMPT.md").write_text(prompt + "\n", encoding="utf-8", newline="\n")
+        once_write_json(slot / "OUTPUT_SCHEMA.json", schema)
+        return slot
 
     def _run_slot_turn(
         self,
@@ -722,6 +776,7 @@ class AntigravitySubagentBackend(RoleBackend):
     ) -> Dict[str, Any]:
         job_dir.mkdir(parents=True, exist_ok=True)
         binding_path = job_dir / f"{role}-slot-binding.json"
+        attempts_path = job_dir / f"{role}-slot-attempts.json"
         schema = PM_ROLE_SCHEMAS[role]
         request = {
             "prompt": prompt,
@@ -730,23 +785,24 @@ class AntigravitySubagentBackend(RoleBackend):
         }
         if binding_path.exists():
             binding = load_json(binding_path)
-            slot = Path(binding["slot_dir"])
+            slot = self._resolve_slot_dir(binding)
             persisted = load_json(slot / "REQUEST.json")
             if persisted.get("source") != source_meta or persisted.get("output_schema") != schema:
                 raise RuntimeError("INTEGRITY_FAILURE:SLOT_REQUEST_CHANGED_ON_RESUME")
+            current_attempt = int(binding.get("attempt") or load_json(slot / "job.json").get("attempt", 1))
         else:
-            slot = self.slots.allocate(
+            current_attempt = 1
+            slot = self._allocate_and_bind(
+                job_dir=job_dir,
+                binding_path=binding_path,
+                attempts_path=attempts_path,
                 cycle_id=cycle_id,
                 role=role,
                 request=request,
-                provenance={"backend": self.backend_mode, "agent_id": "antigravity"},
+                prompt=prompt,
+                schema=schema,
+                attempt=current_attempt,
             )
-            once_write_json(
-                binding_path,
-                {"slot_id": slot.name, "slot_dir": str(slot), "role": role, "cycle_id": cycle_id},
-            )
-            (slot / "PROMPT.md").write_text(prompt + "\n", encoding="utf-8", newline="\n")
-            once_write_json(slot / "OUTPUT_SCHEMA.json", schema)
 
         capsule_path = slot / "RESULT_CAPSULE.json"
         if capsule_path.exists():
@@ -755,6 +811,7 @@ class AntigravitySubagentBackend(RoleBackend):
                 job_dir / f"{role}-SLOT_RECEIPT.json",
                 {
                     "slot_id": slot.name,
+                    "attempt": current_attempt,
                     "execution_provenance": cap.get("execution_provenance"),
                     "subagent_conversation_id": cap.get("subagent_conversation_id"),
                     "response_sha256": cap.get("response_sha256"),
@@ -763,10 +820,57 @@ class AntigravitySubagentBackend(RoleBackend):
             )
             return cap["response"]
 
+        timed_out, timeout_reason = self.slots.is_timed_out(
+            slot,
+            now=self._clock(),
+            default_timeout_seconds=self.slot_timeout_seconds,
+        )
         failure_path = slot / "FAILURE.json"
+        if timed_out and not failure_path.exists():
+            self.slots.record_failure(
+                slot,
+                category="SUBAGENT_TIMEOUT",
+                message=timeout_reason,
+                confirmed_failure=True,
+                details={"attempt": current_attempt, "role": role, "cycle_id": cycle_id},
+            )
+            append_error_log(
+                self.research_root,
+                stage=role.upper(),
+                category="SUBAGENT_TIMEOUT",
+                error=timeout_reason,
+                cycle_id=cycle_id,
+                slot_id=slot.name,
+                details={"attempt": current_attempt},
+            )
+
         if failure_path.exists():
             triaged = classify_slot_failure_v2(slot)
-            raise RuntimeError(f"{triaged.get('category', 'TRANSIENT_FAILURE')}:slot_{slot.name}")
+            cat = str(triaged.get("category", "TRANSIENT_FAILURE"))
+            non_retryable = {"CODEX_QUOTA", "ORDINARY_USAGE_DENIED", "PAID_GATE_BLOCKED", "UNKNOWN_OUTCOME", "INTEGRITY_FAILURE"}
+            if cat in non_retryable:
+                raise RuntimeError(f"{cat}:slot_{slot.name}")
+            if current_attempt < self.max_slot_attempts:
+                next_attempt = current_attempt + 1
+                retry_prompt = (
+                    prompt
+                    + f"\nPreviousAttemptFailure={canonical({'attempt': current_attempt, 'slot_id': slot.name, 'category': cat, 'message': triaged.get('message', '')})}"
+                )
+                retry_req = {"prompt": retry_prompt, "source": source_meta, "output_schema": schema}
+                slot = self._allocate_and_bind(
+                    job_dir=job_dir,
+                    binding_path=binding_path,
+                    attempts_path=attempts_path,
+                    cycle_id=cycle_id,
+                    role=role,
+                    request=retry_req,
+                    prompt=retry_prompt,
+                    schema=schema,
+                    attempt=next_attempt,
+                )
+                self.slots.claim_intent(slot, execution_mode=self.execution_provenance)
+                raise AwaitingAgentTurn(slot_id=slot.name, role=role, slot_dir=slot, cycle_id=cycle_id)
+            raise RuntimeError(f"TRANSIENT_FAILURE:subagent_max_attempts_exceeded:{role}:slot_{slot.name}")
 
         intent_path = slot / "INTENT.json"
         if not intent_path.exists():

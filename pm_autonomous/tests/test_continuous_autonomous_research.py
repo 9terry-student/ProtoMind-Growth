@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from pm_autonomous.adapters import LinuxAdapter
+from pm_autonomous.adapters import get_platform_adapter
+from pm_autonomous.supervisor import default_runtime_paths
 from pm_autonomous.blind_env import (
     FROZEN_V101_CONFIRMATION_SEEDS,
     BlindEnvSession,
@@ -31,8 +32,8 @@ from pm_autonomous.research_runner import inspect_research_source, verify_gradie
 from pm_autonomous.roles import RoleBackend
 
 
-BASELINE = Path("/home/antigravity/pm_workspace/baselines/v101-a5c9713")
-REPO = Path("/home/antigravity/ProtoMind-Growth-worktree")
+BASELINE = default_runtime_paths().baseline_root
+REPO = Path(__file__).resolve().parents[2]
 
 
 def _paths(tmp_path: Path) -> RuntimePaths:
@@ -131,7 +132,7 @@ def test_continuous_authority_allows_research_and_blocks_leakage_and_bypass(tmp_
 def test_kaggle_gpu_authorization_respects_authority_scope_and_fail_closed(tmp_path: Path) -> None:
     paths = _paths(tmp_path)
     bootstrap_workspace(paths)
-    broker = ResourceBroker(paths.broker_root / "ledger/leases.sqlite", LinuxAdapter())
+    broker = ResourceBroker(paths.broker_root / "ledger/leases.sqlite", get_platform_adapter())
     adapter = PMKaggleAdapter(
         paths=paths,
         manifest={"kernel_ref": "pm-antigravity/pm-ag-gpu-test"},
@@ -267,7 +268,7 @@ def test_upgrade_authority_and_readjudicate_wait_authority(tmp_path: Path) -> No
     assert goal["fixed_final_architecture"] is None
     assert goal["authority_id"] == CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
 
-    engine = AntigravityResearchEngine(paths, adapter=LinuxAdapter())
+    engine = AntigravityResearchEngine(paths, adapter=get_platform_adapter())
     decisions = engine.re_adjudicate_awaiting_authority()
     assert len(decisions) == 1
     assert decisions[0]["decision"] == "ELIGIBLE_PROMOTED"
@@ -377,7 +378,7 @@ def test_continuous_research_cycle_end_to_end(tmp_path: Path) -> None:
     paths = _paths(tmp_path)
     bootstrap_workspace(paths)
     backend = _ResearchMockBackend(paths.baseline_commit)
-    engine = AntigravityResearchEngine(paths, adapter=LinuxAdapter(), backend=backend)
+    engine = AntigravityResearchEngine(paths, adapter=get_platform_adapter(), backend=backend)
 
     rec = engine.run_single_cycle()
     assert rec["authority_id"] == CONTINUOUS_AUTONOMOUS_AUTHORITY_ID

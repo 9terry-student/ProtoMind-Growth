@@ -11,6 +11,7 @@ Supports:
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import signal
 import subprocess
@@ -28,6 +29,16 @@ from .slots import AwaitingAgentTurn, submit_slot_response_file
 
 def default_runtime_paths() -> RuntimePaths:
     home = Path.home()
+    if os.name == "nt" and not (home / "pm_ag_workspace").exists():
+        win_base = Path(r"C:\pm-ag-workspace")
+        win_baseline = Path(r"C:\pm-research-workspaces\baselines\v101-a5c9713")
+        return RuntimePaths(
+            research_root=win_base / "research",
+            broker_root=win_base / "broker",
+            workspaces_root=win_base / "workspaces",
+            baseline_root=win_baseline,
+            repo_root=win_base / "ProtoMind-Growth-worktree",
+        )
     return RuntimePaths(
         research_root=home / "pm_ag_workspace/research",
         broker_root=home / "pm_ag_workspace/broker",

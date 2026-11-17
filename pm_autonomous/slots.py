@@ -9,17 +9,19 @@ and ``continuous_quota.py`` mechanisms for ProtoMind, bridging both:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import sqlite3
+import time
 from typing import Any, Dict, List, Optional
 import uuid
 
 from .adapters import PlatformAdapter, get_platform_adapter
-from .core import canonical, digest, load_json, once_write_json, sha_file, utc_now_iso
+from .core import atomic_write_json, canonical, digest, load_json, once_write_json, sha_file, utc_now_iso
 from .quota import classify_provider_error
 
 PM_ROLE_SCHEMAS: Dict[str, Dict[str, Any]] = {
@@ -271,6 +273,8 @@ class RoleSlotLedger:
         role: str,
         request: Dict[str, Any],
         provenance: Dict[str, Any],
+        attempt: int = 1,
+        timeout_seconds: float = 600.0,
     ) -> Path:
         if role not in PM_ROLE_SCHEMAS:
             raise RuntimeError(f"ROLE_UNKNOWN:{role}")
@@ -287,9 +291,12 @@ class RoleSlotLedger:
                 "job_id": job_id,
                 "cycle_id": cycle_id,
                 "role": role,
+                "attempt": int(attempt),
+                "timeout_seconds": float(timeout_seconds),
                 "provenance": provenance,
                 "request_sha256": sha_file(slot / "REQUEST.json"),
                 "created_at": utc_now_iso(),
+                "created_at_unix": time.time(),
             },
         )
         once_write_json(
@@ -304,6 +311,95 @@ class RoleSlotLedger:
         for fn in ("REQUEST.json", "job.json", "binding.json"):
             self.adapter.protect_read_only(slot / fn)
         return slot
+
+    def record_heartbeat(
+        self,
+        slot: Path,
+        *,
+        stage: str = "RUNNING",
+        progress: Optional[Dict[str, Any]] = None,
+    ) -> Path:
+        self.verify_slot_binding(slot)
+        payload: Dict[str, Any] = {
+            "schema": "pm_slot_heartbeat_v1",
+            "slot_id": slot.name,
+            "stage": stage,
+            "updated_at": utc_now_iso(),
+            "unix_ts": time.time(),
+        }
+        if progress is not None:
+            payload["progress"] = progress
+        dest = slot / "HEARTBEAT.json"
+        atomic_write_json(dest, payload)
+        return dest
+
+    def is_timed_out(
+        self,
+        slot: Path,
+        *,
+        now: Optional[float] = None,
+        default_timeout_seconds: float = 600.0,
+    ) -> tuple[bool, str]:
+        if (slot / "RESULT_CAPSULE.json").exists() or (slot / "FAILURE.json").exists():
+            return False, "FINALIZED"
+        intent_path = slot / "INTENT.json"
+        if not intent_path.exists():
+            return False, "NOT_CLAIMED"
+        job = self.verify_slot_binding(slot)
+        timeout_sec = float(job.get("timeout_seconds") or default_timeout_seconds)
+        if timeout_sec <= 0:
+            return False, "NO_TIMEOUT"
+        cur = time.time() if now is None else float(now)
+
+        # Latest liveness timestamp is max(claimed_at, HEARTBEAT.unix_ts)
+        intent = load_json(intent_path)
+        claimed_iso = str(intent.get("claimed_at") or "")
+        last_active = datetime.fromisoformat(claimed_iso.replace("Z", "+00:00")).timestamp() if claimed_iso else float(job.get("created_at_unix", cur))
+        hb_path = slot / "HEARTBEAT.json"
+        if hb_path.exists():
+            try:
+                hb = load_json(hb_path)
+                hb_ts = float(hb.get("unix_ts", 0.0))
+                if hb_ts > last_active:
+                    last_active = hb_ts
+            except Exception:
+                pass
+        idle = cur - last_active
+        if idle > timeout_sec:
+            return True, f"SUBAGENT_TIMEOUT:slot_{slot.name}_idle_{round(idle, 1)}s_exceeded_{timeout_sec}s"
+        return False, f"ACTIVE_IDLE_{round(idle, 1)}s"
+
+    def record_failure(
+        self,
+        slot: Path,
+        *,
+        category: str,
+        message: str,
+        confirmed_failure: bool = True,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        self.verify_slot_binding(slot)
+        failure_path = slot / "FAILURE.json"
+        if failure_path.exists():
+            return load_json(failure_path)
+        body: Dict[str, Any] = {
+            "schema": "pm_slot_failure_v1",
+            "slot_id": slot.name,
+            "category": category,
+            "confirmed_failure": bool(confirmed_failure),
+            "message": message,
+            "recorded_at": utc_now_iso(),
+        }
+        if details is not None:
+            body["details"] = details
+        self._append_event(
+            slot,
+            "FAILURE",
+            {"category": category, "message": message[:500], "confirmed_failure": bool(confirmed_failure)},
+        )
+        once_write_json(failure_path, body)
+        self.adapter.protect_read_only(failure_path)
+        return body
 
     def verify_slot_binding(self, slot: Path) -> Dict[str, Any]:
         job = load_json(slot / "job.json")

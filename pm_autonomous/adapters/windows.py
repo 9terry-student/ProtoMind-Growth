@@ -105,16 +105,29 @@ class WindowsAdapter(PlatformAdapter):
             return str(default)
         return shutil.which("node")
 
-    def isolated_subprocess_env(self) -> Dict[str, str]:
+    def isolated_subprocess_env(self, python_exe: Optional[str] = None) -> Dict[str, str]:
         env = {
             k: v
             for k, v in os.environ.items()
             if k.upper() in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA")
         }
+        if python_exe:
+            py_dir = Path(python_exe).resolve().parent
+            path_parts = [str(py_dir)]
+            lib_bin = py_dir.parent / "Library" / "bin"
+            if lib_bin.is_dir():
+                path_parts.append(str(lib_bin))
+            sys_root = env.get("SYSTEMROOT") or env.get("SystemRoot") or r"C:\Windows"
+            path_parts.append(str(Path(sys_root) / "System32"))
+            env["PATH"] = os.pathsep.join(path_parts)
         env.update(
             CUDA_VISIBLE_DEVICES="-1",
             OMP_NUM_THREADS="1",
             MKL_NUM_THREADS="1",
+            OPENBLAS_NUM_THREADS="1",
+            NUMEXPR_NUM_THREADS="1",
             PYTHONUTF8="1",
+            USERNAME="pm_sandbox",
+            USER="pm_sandbox",
         )
         return env

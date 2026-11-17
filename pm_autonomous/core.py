@@ -184,6 +184,11 @@ def sha_bytes_crlf(path: str | Path) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def sha_bytes_lf(path: str | Path) -> str:
+    raw = Path(path).read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(raw).hexdigest()
+
+
 def load_json(path: str | Path) -> Any:
     return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
@@ -215,6 +220,73 @@ def once_write_json(path: str | Path, value: Any) -> None:
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def write_heartbeat(
+    research_root: str | Path,
+    *,
+    stage: str,
+    status: str,
+    cycle_id: Optional[str] = None,
+    slot_id: Optional[str] = None,
+    role: Optional[str] = None,
+    pid: Optional[int] = None,
+    progress: Optional[Dict[str, Any]] = None,
+) -> Path:
+    """Persist atomic liveness heartbeat for long-running stages and subagent waits."""
+    dest = Path(research_root) / "state/HEARTBEAT.json"
+    import time as _time
+
+    payload: Dict[str, Any] = {
+        "schema": "pm_ag_heartbeat_v1",
+        "updated_at": utc_now_iso(),
+        "unix_ts": _time.time(),
+        "stage": stage,
+        "status": status,
+        "pid": pid if pid is not None else os.getpid(),
+    }
+    if cycle_id is not None:
+        payload["cycle_id"] = cycle_id
+    if slot_id is not None:
+        payload["slot_id"] = slot_id
+    if role is not None:
+        payload["role"] = role
+    if progress is not None:
+        payload["progress"] = progress
+    atomic_write_json(dest, payload)
+    return dest
+
+
+def append_error_log(
+    research_root: str | Path,
+    *,
+    stage: str,
+    category: str,
+    error: str,
+    cycle_id: Optional[str] = None,
+    slot_id: Optional[str] = None,
+    details: Optional[Dict[str, Any]] = None,
+) -> Path:
+    """Append structured failure/diagnostic event to `logs/errors.jsonl`."""
+    dest = Path(research_root) / "logs/errors.jsonl"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    entry: Dict[str, Any] = {
+        "timestamp": utc_now_iso(),
+        "stage": stage,
+        "category": category,
+        "error": error,
+    }
+    if cycle_id is not None:
+        entry["cycle_id"] = cycle_id
+    if slot_id is not None:
+        entry["slot_id"] = slot_id
+    if details is not None:
+        entry["details"] = details
+    with open(dest, "a", encoding="utf-8", newline="\n") as fh:
+        fh.write(canonical(entry) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+    return dest
 
 
 @dataclass(frozen=True)
@@ -384,13 +456,29 @@ class AuthorityGate:
     def __init__(self, paths: RuntimePaths) -> None:
         self.paths = paths
 
+    def _resolve_source_path(self, raw_path: str) -> Path:
+        p = Path(raw_path)
+        if p.exists():
+            return p
+        norm = raw_path.replace("\\", "/")
+        for marker in ("/v101-a5c9713/", "/baselines/v101-a5c9713/"):
+            if marker in norm:
+                candidate = self.paths.baseline_root / norm.split(marker, 1)[1]
+                if candidate.exists():
+                    return candidate
+        if "/research/" in norm:
+            candidate = self.paths.research_root / norm.split("/research/", 1)[1]
+            if candidate.exists():
+                return candidate
+        return p
+
     def verify_sources(self) -> None:
         registry_path = self.paths.research_root / "authority/AUTHORITY_REGISTRY.json"
         if not registry_path.exists():
             raise RuntimeError("INTEGRITY_FAILURE:missing AUTHORITY_REGISTRY.json")
         reg = load_json(registry_path)
         for src in reg.get("sources", []):
-            p = Path(src["path"])
+            p = self._resolve_source_path(str(src["path"]))
             if not p.exists():
                 raise RuntimeError(f"INTEGRITY_FAILURE:missing authority source {p}")
             actual_raw = sha_file(p)
@@ -398,6 +486,10 @@ class AuthorityGate:
             if actual_raw != expected_raw:
                 crlf_sha = src.get("crlf_sha256")
                 if crlf_sha and sha_bytes_crlf(p) == crlf_sha:
+                    continue
+                if p.suffix.lower() in (".md", ".json", ".txt") and (
+                    sha_bytes_lf(p) == expected_raw or sha_bytes_crlf(p) == expected_raw
+                ):
                     continue
                 raise RuntimeError(f"INTEGRITY_FAILURE:authority source drift {p}")
 

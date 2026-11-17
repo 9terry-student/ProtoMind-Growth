@@ -16,12 +16,14 @@ from pm_autonomous.providers import PMKaggleAdapter, SimulatedKaggleTransport, v
 
 
 def _make_paths(tmp_path: Path) -> RuntimePaths:
+    from pm_autonomous.supervisor import default_runtime_paths
+    d = default_runtime_paths()
     return RuntimePaths(
         research_root=tmp_path / "research",
         broker_root=tmp_path / "broker",
         workspaces_root=tmp_path / "workspaces",
-        baseline_root=Path("/home/antigravity/pm_workspace/baselines/v101-a5c9713"),
-        repo_root=Path("/home/antigravity/ProtoMind-Growth-worktree"),
+        baseline_root=d.baseline_root,
+        repo_root=Path(__file__).resolve().parents[2],
     )
 
 
@@ -84,6 +86,6 @@ def test_sdk_portable_mjs_syntax_valid() -> None:
     node = shutil.which("node")
     if not node:
         pytest.skip("node not installed")
-    sdk_path = Path("/home/antigravity/ProtoMind-Growth-worktree/pm_autonomous/providers/sdk_portable.mjs")
+    sdk_path = Path(__file__).resolve().parents[2] / "pm_autonomous/providers/sdk_portable.mjs"
     proc = subprocess.run([node, "--check", str(sdk_path)], capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr

@@ -134,12 +134,19 @@ class LinuxAdapter(PlatformAdapter):
     def find_node_executable(self) -> Optional[str]:
         return shutil.which("node")
 
-    def isolated_subprocess_env(self) -> Dict[str, str]:
+    def isolated_subprocess_env(self, python_exe: Optional[str] = None) -> Dict[str, str]:
         env = {
             k: os.environ[k]
             for k in ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TEMP", "TMP")
             if k in os.environ
         }
+        if python_exe:
+            py_dir = Path(python_exe).resolve().parent
+            env["PATH"] = f"{py_dir}{os.pathsep}{env.get('PATH', '')}".rstrip(os.pathsep)
+            lib_dir = py_dir.parent / "lib"
+            if lib_dir.is_dir():
+                existing_ld = os.environ.get("LD_LIBRARY_PATH", "")
+                env["LD_LIBRARY_PATH"] = f"{lib_dir}{os.pathsep}{existing_ld}".rstrip(os.pathsep)
         env.update(
             CUDA_VISIBLE_DEVICES="-1",
             OMP_NUM_THREADS="1",
@@ -147,5 +154,6 @@ class LinuxAdapter(PlatformAdapter):
             OPENBLAS_NUM_THREADS="1",
             NUMEXPR_NUM_THREADS="1",
             PYTHONUTF8="1",
+            USER="pm_sandbox",
         )
         return env

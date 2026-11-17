@@ -58,7 +58,8 @@ def _make_paths(tmp_path: Path, baseline: Path) -> RuntimePaths:
 
 
 def _baseline_root() -> Path:
-    return Path("/home/antigravity/pm_workspace/baselines/v101-a5c9713")
+    from pm_autonomous.supervisor import default_runtime_paths
+    return default_runtime_paths().baseline_root
 
 
 def test_uuid_slots_non_reuse_and_tamper_rejection(tmp_path: Path) -> None:
@@ -427,7 +428,7 @@ def test_unlabeled_trace_port_contains_zero_oracle_labels(tmp_path: Path) -> Non
 
 
 def test_isolation_supports_pure_python_classes_and_falsified_memory(tmp_path: Path) -> None:
-    from pm_autonomous.adapters.linux import LinuxAdapter
+    from pm_autonomous.adapters import get_platform_adapter
     from pm_autonomous.isolation import run_isolated_source
     from pm_autonomous.core import sha_file
     from pm_autonomous.supervisor import run_continuous_loop
@@ -453,7 +454,7 @@ def test_isolation_supports_pure_python_classes_and_falsified_memory(tmp_path: P
         input_path=inp,
         output_path=out,
         work_dir=tmp_path / "cls_work",
-        adapter=LinuxAdapter(),
+        adapter=get_platform_adapter(),
     )
     assert res["input_sha256"] == sha
     assert res["metrics"]["ans"] == 21
