@@ -36,6 +36,7 @@ from .core import (
 )
 from .isolation import equivalent, inspect_source, run_isolated_source
 from .p18_contract import (
+    NON_SUCCESS_RESEARCH_REVIEW_VERDICTS,
     P18_CHARTER_VERSION,
     audit_input_payload,
     build_director_selection_context,
@@ -1099,8 +1100,10 @@ class AntigravityResearchEngine:
 
         p18_active = is_p18_goal_active(goal)
         gradient_audit_receipt: Any = "NO_TRAINING_NO_MODEL_UPDATE"
+        allowed_research_verdicts = ("VERIFIED_RESEARCH",) + NON_SUCCESS_RESEARCH_REVIEW_VERDICTS
+        rev_verdict = str(active_rev.get("verdict") or "")
         if research_mode:
-            if active_rev.get("verdict") != "VERIFIED_RESEARCH":
+            if rev_verdict not in allowed_research_verdicts:
                 if claim_key:
                     self.coordinator.release_claim(claim_key, reason="REVIEW_REJECTION_RESEARCH")
                 raise RuntimeError("INTEGRITY_FAILURE:review mismatch or rejection")
@@ -1174,7 +1177,11 @@ class AntigravityResearchEngine:
                 interp,
                 proposal=proposal,
                 runtime_p18_receipt=p18_runtime_audit,
+                reviewer_verdict=rev_verdict,
             )
+        elif research_mode and rev_verdict != "VERIFIED_RESEARCH":
+            if str(interp.get("assessment") or "").strip().upper() in ("CONFIRMED", "SUPPORTED"):
+                raise RuntimeError(f"INTEGRITY_FAILURE:non_verified_review_claimed_confirmed:{rev_verdict}")
 
         exp_rec_path = cycle_dir / "EXPERIMENT_RECORD.json"
         if exp_rec_path.exists():
@@ -1185,11 +1192,15 @@ class AntigravityResearchEngine:
                 capture_output=True,
                 text=True,
             ).stdout.strip()
-            sci_verdict = (
-                f"{str(interp.get('assessment') or 'EVALUATED').upper()}_VERIFIED_BY_INDEPENDENT_REVIEWER"
-                if research_mode
-                else "DIAGNOSTIC_VERIFIED_WITHIN_BASELINE_SCOPE"
-            )
+            assessment_upper = str(interp.get("assessment") or "EVALUATED").upper()
+            if research_mode:
+                sci_verdict = (
+                    f"{assessment_upper}_VERIFIED_BY_INDEPENDENT_REVIEWER"
+                    if rev_verdict == "VERIFIED_RESEARCH"
+                    else f"{assessment_upper}_REVIEW_{rev_verdict}"
+                )
+            else:
+                sci_verdict = "DIAGNOSTIC_VERIFIED_WITHIN_BASELINE_SCOPE"
             record = {
                 "research_id": "ProtoMind",
                 "agent_id": self.paths.agent_id,
@@ -1216,6 +1227,7 @@ class AntigravityResearchEngine:
                 "ablations": actual.get("ablations"),
                 "checkpoint_manifest": actual.get("checkpoint_manifest"),
                 "posthoc_evaluation": posthoc_eval,
+                "execution_recovery_audit": actual.get("execution_recovery_audit"),
                 "reviewer_verdict": active_rev["verdict"],
                 "critic_assessment": interp.get("assessment"),
                 "scientific_verdict": sci_verdict,

@@ -1009,7 +1009,12 @@ class AntigravitySubagentBackend(RoleBackend):
             "input_schema": input_schema_summary or port.input_schema_desc,
         }
         base_prompt = code_prompt(proposal, contracts, "reviewer", repair_error=repair_error)
-        verdict_target = "VERIFIED_RESEARCH or REJECTED" if is_research else "VERIFIED_DIAGNOSTIC or REJECTED"
+        verdict_target = (
+            "VERIFIED_RESEARCH, PARTIAL_VERIFIED_BUDGET_EXCEEDED, INCOMPLETE_TIMEOUT, or REJECTED "
+            "(NEVER emit VERIFIED_RESEARCH if execution exceeded its preregistered budget, timed out, or only partial arms could be verified)"
+            if is_research
+            else "VERIFIED_DIAGNOSTIC or REJECTED"
+        )
         prompt = (
             base_prompt
             + "\nExecutorSourceForStaticAuditOnly="

@@ -76,6 +76,11 @@ DISCOVERY_TIERS: tuple[str, ...] = (
     "HUMAN_UNKNOWN_DISCOVERY",
 )
 
+NON_SUCCESS_RESEARCH_REVIEW_VERDICTS: tuple[str, ...] = (
+    "PARTIAL_VERIFIED_BUDGET_EXCEEDED",
+    "INCOMPLETE_TIMEOUT",
+)
+
 PRIOR_KNOWLEDGE_INVENTORY_KEYS: tuple[str, ...] = (
     "initial_parameters_and_pretraining",
     "prior_experience_and_accumulated_knowledge",
@@ -595,6 +600,7 @@ def validate_p18_critic_output(
     *,
     proposal: Dict[str, Any],
     runtime_p18_receipt: Optional[Dict[str, Any]] = None,
+    reviewer_verdict: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Enforce Section 8 structured report fields, Section 9 equivalence vs superiority, and outcome classification."""
     if not isinstance(interp, dict):
@@ -616,6 +622,15 @@ def validate_p18_critic_output(
     discovery_tier = interp.get("discovery_tier")
     if discovery_tier not in DISCOVERY_TIERS:
         raise RuntimeError(f"INTEGRITY_FAILURE:p18_invalid_discovery_tier:{discovery_tier}")
+
+    if reviewer_verdict is not None and reviewer_verdict != "VERIFIED_RESEARCH":
+        assessment = str(interp.get("assessment") or "").strip().upper()
+        if assessment in ("CONFIRMED", "SUPPORTED"):
+            raise RuntimeError(f"INTEGRITY_FAILURE:non_verified_review_claimed_confirmed:{reviewer_verdict}:{assessment}")
+        if outcome_class in ("VERIFIED_SCIENTIFIC_DISCOVERY", "NEW_CORE_AUTONOMOUS_DISCOVERY_CAPABILITY"):
+            raise RuntimeError(f"INTEGRITY_FAILURE:non_verified_review_claimed_discovery:{reviewer_verdict}:{outcome_class}")
+        if discovery_tier != "NONE_OR_PRECURSOR":
+            raise RuntimeError(f"INTEGRITY_FAILURE:non_verified_review_claimed_discovery_tier:{reviewer_verdict}:{discovery_tier}")
 
     causal = interp.get("causal_evidence")
     if not isinstance(causal, dict):

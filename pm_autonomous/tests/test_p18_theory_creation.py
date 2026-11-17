@@ -488,3 +488,86 @@ def test_p18_formal_hybrid_and_external_transfer_control_cycles(tmp_path: Path) 
     rec_c = engine_ctrl.run_single_cycle()
     assert rec_c["gradient_ownership_audit"]["p18_audit"]["independent_core_discovery_eligible"] is False
     assert rec_c["discovery_tier"] == "NONE_OR_PRECURSOR"
+
+
+class _NonSuccessReviewMockBackend(_FormalAndHybridMockBackend):
+    def __init__(
+        self,
+        proposal: Dict[str, Any],
+        *,
+        verdict: str,
+        critic_assessment: str = "FALSIFIED",
+        critic_outcome: str = "HYPOTHESIS_FALSIFICATION_OR_BOTTLENECK_ISOLATION",
+        critic_tier: str = "NONE_OR_PRECURSOR",
+    ) -> None:
+        super().__init__(proposal, verification_domain=proposal["verification_domain"])
+        self.verdict = verdict
+        self.critic_assessment = critic_assessment
+        self.critic_outcome = critic_outcome
+        self.critic_tier = critic_tier
+
+    def reviewer_turn(self, job_dir, proposal, port, executor_source, *, input_schema_summary=None, repair_error=None):
+        out = super().reviewer_turn(
+            job_dir,
+            proposal,
+            port,
+            executor_source,
+            input_schema_summary=input_schema_summary,
+            repair_error=repair_error,
+        )
+        out["verdict"] = self.verdict
+        return out
+
+    def critic_turn(self, job_dir, *, proposal, metrics, reviewer_feedback, posthoc_evaluation=None):
+        payload = _full_critic_payload(
+            proposal,
+            cycle_outcome_classification=self.critic_outcome,
+            discovery_tier=self.critic_tier,
+        )
+        payload["assessment"] = self.critic_assessment
+        return payload
+
+
+def test_p18_partial_verified_budget_exceeded_verdict_and_rejected_fail_closed(tmp_path: Path) -> None:
+    # 1. Partial/budget-exceeded review cannot claim VERIFIED_BY_INDEPENDENT_REVIEWER or CONFIRMED or discovery
+    partial_paths = _paths(tmp_path / "partial")
+    bootstrap_workspace(partial_paths)
+    prop_ok = _p18_proposal(partial_paths.baseline_commit, hypothesis_id="H-P18-PARTIAL-1")
+    engine_ok = AntigravityResearchEngine(
+        partial_paths,
+        adapter=get_platform_adapter(),
+        backend=_NonSuccessReviewMockBackend(prop_ok, verdict="PARTIAL_VERIFIED_BUDGET_EXCEEDED"),
+    )
+    rec = engine_ok.run_single_cycle()
+    assert rec["reviewer_verdict"] == "PARTIAL_VERIFIED_BUDGET_EXCEEDED"
+    assert rec["critic_assessment"] == "FALSIFIED"
+    assert rec["scientific_verdict"] == "FALSIFIED_REVIEW_PARTIAL_VERIFIED_BUDGET_EXCEEDED"
+    assert "VERIFIED_BY_INDEPENDENT_REVIEWER" not in rec["scientific_verdict"]
+
+    # 2. Attempting CONFIRMED or discovery tier under PARTIAL_VERIFIED_BUDGET_EXCEEDED fails closed
+    bad_confirm_paths = _paths(tmp_path / "bad_confirm")
+    bootstrap_workspace(bad_confirm_paths)
+    prop_bad = _p18_proposal(bad_confirm_paths.baseline_commit, hypothesis_id="H-P18-PARTIAL-BAD")
+    with pytest.raises(RuntimeError, match="INTEGRITY_FAILURE:non_verified_review_claimed_confirmed"):
+        AntigravityResearchEngine(
+            bad_confirm_paths,
+            adapter=get_platform_adapter(),
+            backend=_NonSuccessReviewMockBackend(
+                prop_bad,
+                verdict="PARTIAL_VERIFIED_BUDGET_EXCEEDED",
+                critic_assessment="CONFIRMED",
+                critic_outcome="VERIFIED_SCIENTIFIC_DISCOVERY",
+                critic_tier="INDEPENDENT_REDISCOVERY",
+            ),
+        ).run_single_cycle()
+
+    # 3. REJECTED verdict still raises INTEGRITY_FAILURE fail-closed
+    rej_paths = _paths(tmp_path / "rejected")
+    bootstrap_workspace(rej_paths)
+    prop_rej = _p18_proposal(rej_paths.baseline_commit, hypothesis_id="H-P18-REJECTED")
+    with pytest.raises(RuntimeError, match="INTEGRITY_FAILURE:review mismatch or rejection"):
+        AntigravityResearchEngine(
+            rej_paths,
+            adapter=get_platform_adapter(),
+            backend=_NonSuccessReviewMockBackend(prop_rej, verdict="REJECTED"),
+        ).run_single_cycle()
