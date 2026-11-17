@@ -809,6 +809,8 @@ class AntigravityResearchEngine:
                 )
                 if not claim_res.acquired:
                     raise RuntimeError(f"WAIT_RESOURCE:coordination_conflict:{claim_res.reason}")
+                claim_key = claim_res.claim_id
+                atomic_write_json(cycle_dir / "COORDINATION_CLAIM.json", {"claim_id": claim_key})
 
         if not (cycle_dir / "REGISTERED.json").exists():
             ledger.add(
