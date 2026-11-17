@@ -1,4 +1,4 @@
-# ProtoMind Antigravity 완전 자율 과학 연구 보고서 (Cycles 5~7+)
+# ProtoMind Antigravity 완전 자율 과학 연구 보고서 (Cycles 5~8+)
 
 - **승인 권한 체계**: `PM-USER-20261116-CONTINUOUS-AUTONOMOUS` (헌장 P01~P17 준수, ContraMamba Mechanism 동등 지속적 완전 자율 연구 승인; 기존 `PM-USER-20261116-DIAGNOSTIC` 읽기 전용 진단 권한 별도 보존)
 - **기준 과학 커밋**: `a5c971381e0a0c7b96fd01cae72beb06d9ac5efa` (원본 `/home/antigravity/9terry-student/ProtoMind-Growth` `main` 및 Cycles 1~4 역사적 기록 **무변경 보존**)
@@ -97,7 +97,36 @@
 
 ---
 
-## 5. Cycle 8 이후 연속 자율 연구 — 진행 중
+## 5. Cycle 8 (`ag-c18d1fd484a942e5`, `H-V014-DECONFOUNDED-RECOMP-AND-THRESHOLD-STRADDLING-V1`) 실측 결과
 
-*(Cycle 8: Critic 피벗 권고에 따른 `2x2` 백본·잔차 스케일 교란 분리 및 활성 임계치 횡단 탐색/신경-기호 잠재 슬롯 전이 모델 연구 실행 중)*
+- **Provenance**: `LIVE_ANTIGRAVITY_AI_SUBAGENT` (`v014_deconfounded_pivot_v1`, Executor 총 실행 `173.9724s < 220s`, 타임아웃 수정·학습 조건 완화 **없음**; Reviewer 스크립트 버그 2건 수리 후 `REVIEWER_RESULT_v1_buggy.json` 보존 및 `REVIEW_REPAIR.json` 감사, `Reviewer` P6 31/31 공유 지표 완전 일치 통과)
+- **개발 시드 (`5`개, 전수 `eligible_plans >= 1`, 완전 분리)**: `[2665573366583385849, 3730588450272559642, 8336268870740846939, 1790725610003670338, 8667820535051852185]`
+- **Gradient Ownership 계약 및 실측 감사 (`contract_satisfied: true` 전 8개 arm 통과)**:
+  - `v09_sparse_backbone` 전 arm 완전 동결 (`max_abs_delta = 0.0`, `f523ae07126c095c...`)
+  - `latent_slot_transition_model`은 `v014_distilled_latent_slot_pivot` (+ post-hoc `no_plan_use_hinges`)에서만 갱신(`updated: true`, `max_abs_delta = 0.3443146944`), 나머지 6개 arm 동결(`0.0`)
+  - 런타임 불변식 전수 통과: `forward_usage_perturbation_all_passed = true`, `regime_prior_alters_forward_all_passed = true`, `slot_scale_nonzero_after_finalize_all_passed = true`
+
+| Arm | `mean_recall` | `mean_A_recall` | `mean_chain_recall` | `mean_precision` | `false_slot_rate` | `eligible_success_rate` | `mean_eligible_error` | `mean_eval_mse` | `k_step_rollout_mse` (`k=1 / k=5`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `deconf_direct_scale25` | `0.25716` | `0.0` | `0.233333` | `0.56428` | `0.12878` (`19` FP) | `0.0` | `1.148605` | `0.015327` | `0.017555` / `0.035896` |
+| `deconf_direct_scale014` | `0.25718` | `0.0` | `0.20` | `0.65` | `0.12878` (`19` FP) | `0.0` | `1.143333` | `0.016427` | `0.020607` / `0.041161` |
+| `deconf_lut_scale25` | `0.17146` | `0.0` | `0.133333` | `0.49` | `0.18614` (`36` FP) | `0.0` | `1.162601` | `0.002725` | `0.004498` / `0.017497` |
+| `deconf_lut_scale014` | `0.25718` | `0.0` | `0.20` | `0.65` | `0.12878` (`19` FP) | **`0.20`** (`1/5` 시드) | `0.901921` | `0.002411` | `0.004324` / `0.011441` |
+| **`v014_frozen_lut_recomp_straddle`** (피벗 1) | `0.25714` | `0.0` | `0.20` | `0.61668` | `0.04444` (`2` FP) | **`0.0`** | `1.06108` | **`0.001939`** | **`0.003205` / `0.008319`** |
+| `v014_distilled_latent_slot_pivot` (피벗 2) | **`0.28572`** | `0.0` | `0.233333` | **`0.68334`** | **`0.04286`** (`3` FP) | **`0.0`** | `1.112566` | `0.014168` (`7.31x` 드리프트) | `0.016603` / `0.030052` |
+| `all_pairs` (부정 대조군) | `0.42858` | `0.0` | `0.40` | `0.15` | `0.6479` (`2799` FP) | `0.26666` | `0.713228` | `0.002471` | `0.004173` / `0.009634` |
+| `no_plan_use_hinges` (피벗 2 힌지 비활성) | `0.28572` | `0.0` | `0.233333` | `0.68334` | `0.04286` (`3` FP) | **`0.0`** | `1.129555` | `0.014168` | `0.017306` / `0.030447` |
+
+- **판정 (`Reviewer`: `VERIFIED_RESEARCH` [P6 31/31 완전 일치] / `Critic`: `FALSIFIED`)**:
+  - **`H1_SCALE_AND_LUT_CONFOUND` 확증**: `_lut_lookup_torch`가 `res_scale`과 무관하게 1-step `eval_mse`를 `~5.6x~6.8x` 개선(`0.015327/0.016427 -> 0.002725/0.002411`)함을 직교 `2x2` 분해로 입증하였고, `res_scale=0.14`가 `k=5` 롤아웃 안정성(`0.011441` vs `0.017497`) 및 오탐 억제(`19` vs `36` FP)에 우수함을 확인하였다.
+  - **`H2` 및 `H3` 반증·근본 원인 규명**:
+    1. **비순수 국면 풀링 및 `t=16` 경계 미검출**: GLR 분할이 `t=16` (`old->A`) 경계를 놓치거나 `[22,75]`, `[12,48]`처럼 `A` 활성/비활성 국면을 혼합했고, `recomp_mode`가 전 국면을 풀링하여 `A` 잔차와 하류(`D_conv`, `A`와 동일 `(k, d=rem[2])` 표적) 잔차가 희석·오염되었다.
+    2. **33-점 분위수 임계치 양자화 편향**: Seed `3730588450272559642`에서 `slot 24 (A)`가 정확한 `k=5, d=1, s=+1, c=-1.228`로 승인되고도 `np.quantile(u, linspace(0.08, 0.85, 33))` 이산 탐색과 국면 혼합으로 `th_fit=-0.2597` vs `th_true=-0.4137`(`|Δth|=0.154 > 0.12`)로 판정 탈락하였다(`all_pairs`조차 `mean_A_recall=0.0`).
+    3. **잠재 모델 베이스 대체 드리프트**: `LatentSlotTransitionModel`이 `_anchor_base_t`를 대체하면서 `K=5` 언롤에는 증류 손실 `L_distill`을 누락해 `eval_mse`가 `7.31x` 악화(`0.001939 -> 0.014168`)되었다.
+
+---
+
+## 6. Cycle 9 (`H-V015-PURE-REGIME-ANALYTIC-ELBOW-AND-COLLISION-SAFE-LUT-V1`) — 진행 중
+
+*(Cycle 8 Critic 권고에 따른 순수-국면 필터링, 연속 해석적 조각별 선형 임계치(`th, c`) 솔버, 동일-`(k, d)` 충돌 방지 국면별 슬롯 메모리 기반 Cycle 9 연구 진행 중)*
 
