@@ -4,10 +4,10 @@
 - **completed_cycles**: `10`
 - **cycle_path**: `C:\pm-ag-workspace\research\experiments\ag-1850c7e323cf499e`
 - **git_branch**: `research/antigravity-autonomous`
-- **hypothesis_id**: `H-V016-NONOVERLAPPING-PURE-EPISODE-MEMORY-AND-PER-REGIME-ISOLATION-V1`
+- **hypothesis_id**: `H-P18-C11-COMPETING-THEORY-DISCRIMINATION-V1`
 - **kaggle_prefix**: `pm-ag-`
-- **pending_slot**: `{'slot_id': 'fbcf504e78ea443f99ecd2c6aa6946dc', 'role': 'director', 'slot_dir': 'C:\\pm-ag-workspace\\research\\slots\\fbcf504e78ea443f99ecd2c6aa6946dc', 'cycle_id': 'ag-1850c7e323cf499e', 'prompt_path': 'C:\\pm-ag-workspace\\research\\slots\\fbcf504e78ea443f99ecd2c6aa6946dc\\PROMPT.md', 'schema_path': 'C:\\pm-ag-workspace\\research\\slots\\fbcf504e78ea443f99ecd2c6aa6946dc\\OUTPUT_SCHEMA.json'}`
-- **reason**: `Awaiting director subagent response for slot fbcf504e78ea443f99ecd2c6aa6946dc`
-- **stage**: `DIRECTOR`
+- **pending_slot**: `{'slot_id': 'faff6a9f01ab483bb367cc2f882e7014', 'role': 'executor', 'slot_dir': 'C:\\pm-ag-workspace\\research\\slots\\faff6a9f01ab483bb367cc2f882e7014', 'cycle_id': 'ag-1850c7e323cf499e', 'prompt_path': 'C:\\pm-ag-workspace\\research\\slots\\faff6a9f01ab483bb367cc2f882e7014\\PROMPT.md', 'schema_path': 'C:\\pm-ag-workspace\\research\\slots\\faff6a9f01ab483bb367cc2f882e7014\\OUTPUT_SCHEMA.json'}`
+- **reason**: `Awaiting executor subagent response for slot faff6a9f01ab483bb367cc2f882e7014`
+- **stage**: `EXECUTOR`
 - **status**: `AWAITING_AGENT_TURN`
-- **updated_at**: `2026-11-17T17:05:05.768922+00:00`
+- **updated_at**: `2026-11-17T17:13:33.180383+00:00`
