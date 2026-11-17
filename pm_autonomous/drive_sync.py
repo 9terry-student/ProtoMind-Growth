@@ -351,6 +351,7 @@ def sync_antigravity_to_local_drive(
         "registry/events_snapshot.jsonl",
         "registry/events.sqlite",
         "authority/AUTHORITY_REGISTRY.json",
+        "authority/RESEARCH_CONSTITUTION.md",
         "authority/USER_AUTHORITY_SCOPE.md",
         "authority/SCIENTIFIC_AUTHORITY.md",
         "authority/GRADIENT_OWNERSHIP_REGISTRY.json",
@@ -604,6 +605,7 @@ def sync_antigravity_to_drive(
         "registry/events_snapshot.jsonl",
         "registry/events.sqlite",
         "authority/AUTHORITY_REGISTRY.json",
+        "authority/RESEARCH_CONSTITUTION.md",
         "authority/USER_AUTHORITY_SCOPE.md",
         "authority/SCIENTIFIC_AUTHORITY.md",
         "authority/GRADIENT_OWNERSHIP_REGISTRY.json",
@@ -936,7 +938,7 @@ def sync_research_snapshot_to_repo(
         if branch != paths.agent_branch:
             raise RuntimeError(f"FORBIDDEN_OPERATION:refuse_backup_on_wrong_branch:{branch}!={paths.agent_branch}")
         subprocess.run(
-            ["git", "-C", str(paths.repo_root), "add", "pm_autonomous", "research_snapshots/antigravity"],
+            ["git", "-C", str(paths.repo_root), "add", "docs", "pm_autonomous", "research_snapshots/antigravity"],
             check=True,
         )
         diff_proc = subprocess.run(

@@ -73,6 +73,34 @@ def _auto_proposal(baseline_commit: str, **overrides) -> dict:
         "new_gradient": True,
         "external_data": False,
         "gpu": False,
+        "research_domain": "theory_formation_prediction_and_falsification",
+        "functional_capability_tested": [
+            "A_autonomous_concept_and_hypothesis_generation",
+            "B_explanatory_system_and_prediction_generation",
+        ],
+        "verification_domain": "EMPIRICAL",
+        "initialization_regime": "COLD_START",
+        "hypothesis_origin": "EXTERNAL_RESEARCH_AGENT",
+        "external_knowledge_transfer": False,
+        "independent_core_discovery_claim": False,
+        "prior_knowledge_inventory": {
+            "initial_parameters_and_pretraining": "Random seed cold start initialization; zero pretraining.",
+            "prior_experience_and_accumulated_knowledge": "None; fresh learner per episode.",
+            "human_provided_structures_grammars_objectives": "Optimizer step and numeric I/O interface.",
+            "prespecified_hypotheses_and_search_space": "Precursor mechanism comparison H1 vs H2.",
+            "external_agent_intervention_scope": "Director formulated experimental hypothesis and scaffold.",
+            "protomind_core_generated_artifacts": "Candidate internal representations learned from blind observations.",
+            "evaluator_only_hidden_truth": "Blind environment regime boundaries held strictly evaluator-only.",
+        },
+        "selection_rationale": {
+            "prior_falsifications_reviewed": "Cycle 4 CUSUM failure reviewed.",
+            "primary_bottleneck_targeted": "Regime boundary detection and compositional recall.",
+            "expected_information_gain": "Isolates tail-surprise boundary probe effect.",
+            "cost_budget_justification": "CPU-only fast unit budget.",
+            "redundancy_and_non_repetition_check": "Non-duplicate test hypothesis.",
+            "core_autonomous_discovery_relevance": "Tests precursor segmentation for autonomous concept formation.",
+            "goal_objective_alignment": "Aligned with P18 Autonomous Scientific Theory Creation precursor research.",
+        },
         "gradient_ownership_contract": {
             "trainable_modules": ["sgd_head", "regime_gate"],
             "frozen_modules": ["v09_sparse_backbone"],
@@ -313,6 +341,31 @@ ckpt = np.array([float(len(data["dev_seeds"])), 0.25], dtype=np.float32)
 ckpt_p = art_dir / "head_ckpt.npy"
 np.save(ckpt_p, ckpt)
 ckpt_sha = hashlib.sha256(ckpt_p.read_bytes()).hexdigest()
+_p18_info_audit = {
+    "data": {"clean": True, "details": "Blind dev_seeds only; no external answers."},
+    "prompts": {"clean": True, "details": "Nonlinguistic input only."},
+    "teacher_signals": {"clean": True, "details": "No external teacher signal."},
+    "rewards": {"clean": True, "details": "Standard predictive loss only."},
+    "model_initialization": {"clean": True, "details": "Random cold start weights."},
+    "memory": {"clean": True, "details": "Fresh memory isolated from external theories."},
+    "training_loss": {"clean": True, "details": "Self-supervised observation loss only."},
+    "evaluation_path": {"clean": True, "details": "Independent unseen episodes evaluated separately."},
+}
+_p18_ef_audit = {
+    "verification_domain": "EMPIRICAL",
+    "formal_verified_by_axioms": False,
+    "empirical_verified_by_independent_observation": True,
+    "environment_causal_experiment_performed": True,
+    "internal_model_causal_intervention_performed": True,
+    "formal_proof_establishes_empirical_law": False,
+}
+_p18_prov_audit = {
+    "independent_core_discovery_eligible": True,
+    "human_specified_prior": ["Adam update rule", "scalar observation interface"],
+    "external_research_agent": ["Experimental hypothesis H-AUTO-TEST-1 and test harness"],
+    "protomind_core_generated": ["Trained candidate weights and internal regime representations"],
+    "evaluator_only": ["Hidden seed phase boundaries and oracle targets"],
+}
 out = {
     "input_sha256": actual_sha,
     "metrics": {"mean_seed_count": float(len(data["dev_seeds"])), "eligible_success_rate": 0.5},
@@ -325,6 +378,9 @@ out = {
             "v09_sparse_backbone": {"role": "frozen", "pre_sha256": "999", "post_sha256": "999", "max_abs_delta": 0.0, "updated": False},
         },
     },
+    "information_flow_audit": _p18_info_audit,
+    "empirical_vs_formal_audit": _p18_ef_audit,
+    "discovery_provenance_audit": _p18_prov_audit,
     "checkpoint_manifest": {"head_ckpt": ckpt_sha},
     "raw_artifacts": {"head_ckpt": str(ckpt_p)},
 }
@@ -341,6 +397,31 @@ import hashlib, json, pathlib, sys
 raw = pathlib.Path(sys.argv[1]).read_bytes()
 actual_sha = hashlib.sha256(raw).hexdigest()
 data = json.loads(raw.decode("utf-8"))
+_p18_info_audit = {
+    "data": {"clean": True, "details": "Blind dev_seeds only; no external answers."},
+    "prompts": {"clean": True, "details": "Nonlinguistic input only."},
+    "teacher_signals": {"clean": True, "details": "No external teacher signal."},
+    "rewards": {"clean": True, "details": "Standard predictive loss only."},
+    "model_initialization": {"clean": True, "details": "Random cold start weights."},
+    "memory": {"clean": True, "details": "Fresh memory isolated from external theories."},
+    "training_loss": {"clean": True, "details": "Self-supervised observation loss only."},
+    "evaluation_path": {"clean": True, "details": "Independent unseen episodes evaluated separately."},
+}
+_p18_ef_audit = {
+    "verification_domain": "EMPIRICAL",
+    "formal_verified_by_axioms": False,
+    "empirical_verified_by_independent_observation": True,
+    "environment_causal_experiment_performed": True,
+    "internal_model_causal_intervention_performed": True,
+    "formal_proof_establishes_empirical_law": False,
+}
+_p18_prov_audit = {
+    "independent_core_discovery_eligible": True,
+    "human_specified_prior": ["Adam update rule", "scalar observation interface"],
+    "external_research_agent": ["Experimental hypothesis H-AUTO-TEST-1 and test harness"],
+    "protomind_core_generated": ["Trained candidate weights and internal regime representations"],
+    "evaluator_only": ["Hidden seed phase boundaries and oracle targets"],
+}
 out = {
     "input_sha256": actual_sha,
     "metrics": {"mean_seed_count": float(len(data["dev_seeds"])), "eligible_success_rate": 0.5},
@@ -352,31 +433,63 @@ out = {
             "v09_sparse_backbone": {"role": "frozen", "pre_sha256": "999", "post_sha256": "999", "max_abs_delta": 0.0, "updated": False},
         },
     },
+    "information_flow_audit": _p18_info_audit,
+    "empirical_vs_formal_audit": _p18_ef_audit,
+    "discovery_provenance_audit": _p18_prov_audit,
 }
 print(json.dumps(out))
 '''
         return {
             "verdict": "VERIFIED_RESEARCH",
-            "findings": ["Frozen backbone sha unchanged", "Disjoint >=10^12 dev seeds used"],
+            "findings": ["Frozen backbone sha unchanged", "Disjoint >=10^12 dev seeds used", "P18 audits clean"],
             "limitations": ["Synthetic unit test mock"],
             "python_source": src,
             "next_question": "Test follow-up hypothesis",
+            "information_flow_audit_summary": "All 8 information-flow channels verified clean.",
+            "empirical_vs_formal_separation": "Verified empirically via independent seed observations; no formal proof claimed.",
         }
 
     def critic_turn(self, job_dir, *, proposal, metrics, reviewer_feedback, posthoc_evaluation=None):
         return {
             "assessment": "PARTIALLY_SUPPORTED",
-            "interpretation": "Verified continuous research cycle mechanics end-to-end.",
+            "interpretation": "Verified continuous research cycle mechanics end-to-end under P18.",
             "counterexamples": "None in unit test.",
-            "theory_update": "Keep per-candidate gradient ownership audit active.",
-            "next_experiment": "Run real multi-seed H-V011-REGIME-CHANGEPOINT-ARCH-V1.",
+            "theory_update": "Keep per-candidate gradient ownership and P18 8-channel isolation audits active.",
+            "next_experiment": "Run real multi-seed autonomous discovery probe.",
             "limitations": "Mock backend test.",
+            "scientific_question": proposal["question"],
+            "prior_knowledge_inventory": proposal["prior_knowledge_inventory"],
+            "hypothesis_origin": proposal["hypothesis_origin"],
+            "core_generated_discoveries": "None beyond precursor candidate weights; mock unit test.",
+            "competing_explanations": "H1 tail-surprise probe vs H2 baseline without probe.",
+            "functional_capability_tested": proposal["functional_capability_tested"],
+            "causal_evidence": {
+                "internal_model_interventions": "Verified gradient ownership on trainable vs frozen modules.",
+                "environment_interventions": "Evaluated active boundary probe vs no_probe ablation across unseen dev seeds.",
+            },
+            "novel_prediction_evidence": "Unseen dev seed eligible_success_rate=0.5 recorded independently.",
+            "formal_verification_evidence": "Not applicable; EMPIRICAL verification domain.",
+            "falsification_result": "Not falsified on unit threshold; precursor check only.",
+            "capability_progress": "Precursor mechanism instrumentation verified.",
+            "information_gain": "Confirms P18 contract pipeline isolation end-to-end.",
+            "compute_and_interaction_cost": "Minimal CPU unit-test cost.",
+            "next_research_implications": "Proceed to test genuine Core autonomous concept/theory formation.",
+            "cycle_outcome_classification": "RESEARCH_AUTOMATION_OR_INFRA_IMPROVEMENT",
+            "discovery_tier": "NONE_OR_PRECURSOR",
+            "theory_comparison_basis": {
+                "equivalent_explanatory_power": False,
+                "claims_scientific_superiority": False,
+                "substantive_prediction_or_scope_improvement": True,
+            },
         }
 
 
 def test_continuous_research_cycle_end_to_end(tmp_path: Path) -> None:
     paths = _paths(tmp_path)
     bootstrap_workspace(paths)
+    goal = json.loads((paths.research_root / "state/GOAL.json").read_text(encoding="utf-8"))
+    assert goal["charter"] == "P01-P18"
+    assert "Autonomous Scientific Theory Creation" in goal["objective"]
     backend = _ResearchMockBackend(paths.baseline_commit)
     engine = AntigravityResearchEngine(paths, adapter=get_platform_adapter(), backend=backend)
 
@@ -384,6 +497,13 @@ def test_continuous_research_cycle_end_to_end(tmp_path: Path) -> None:
     assert rec["authority_id"] == CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
     assert rec["reviewer_verdict"] == "VERIFIED_RESEARCH"
     assert rec["gradient_ownership_audit"]["executor_audit"]["verified"] is True
+    assert rec["gradient_ownership_audit"]["p18_audit"]["all_channels_clean"] is True
+    assert rec["independent_core_discovery_eligible"] is True
+    assert rec["cycle_outcome_classification"] == "RESEARCH_AUTOMATION_OR_INFRA_IMPROVEMENT"
+    assert rec["discovery_tier"] == "NONE_OR_PRECURSOR"
+    assert rec["verification_domain"] == "EMPIRICAL"
+    assert rec["initialization_regime"] == "COLD_START"
+    assert rec["hypothesis_origin"] == "EXTERNAL_RESEARCH_AGENT"
     assert not backend.reviewer_saw_implementation_hint
 
     grad_reg = json.loads((paths.research_root / "authority/GRADIENT_OWNERSHIP_REGISTRY.json").read_text(encoding="utf-8"))
@@ -392,6 +512,9 @@ def test_continuous_research_cycle_end_to_end(tmp_path: Path) -> None:
 
     mem = ResearchMemoryManager(paths.research_root)
     assert mem.verify_lineage() == 1
+    latest_mem = mem.load()
+    assert len(latest_mem.get("cycle_evaluations", [])) == 1
+    assert latest_mem["cycle_evaluations"][0]["research_domain"] == "theory_formation_prediction_and_falsification"
 
 
 def test_memory_provenance_and_snapshot_sha256_mirror(tmp_path: Path) -> None:

@@ -773,11 +773,12 @@ class AntigravitySubagentBackend(RoleBackend):
         role: str,
         prompt: str,
         source_meta: Dict[str, Any],
+        schema_override: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         job_dir.mkdir(parents=True, exist_ok=True)
         binding_path = job_dir / f"{role}-slot-binding.json"
         attempts_path = job_dir / f"{role}-slot-attempts.json"
-        schema = PM_ROLE_SCHEMAS[role]
+        schema = schema_override or PM_ROLE_SCHEMAS[role]
         request = {
             "prompt": prompt,
             "source": source_meta,
@@ -879,14 +880,67 @@ class AntigravitySubagentBackend(RoleBackend):
         raise AwaitingAgentTurn(slot_id=slot.name, role=role, slot_dir=slot, cycle_id=cycle_id)
 
     def director_turn(self, job_dir: Path, context: Dict[str, Any]) -> Dict[str, Any]:
+        from .p18_contract import (
+            CANONICAL_RESEARCH_DOMAINS,
+            FUNCTIONAL_CAPABILITIES,
+            INITIALIZATION_REGIMES,
+            PRIOR_KNOWLEDGE_INVENTORY_KEYS,
+            PROVENANCE_CATEGORIES,
+            SELECTION_RATIONALE_KEYS,
+            VERIFICATION_DOMAINS,
+            build_director_selection_context,
+            is_p18_goal_active,
+        )
+
         cycle_id = job_dir.parent.parent.name
+        goal = context.get("goal", {}) or {}
+        p18_active = is_p18_goal_active(goal)
+        selection_brief = context.get("p18_selection_brief") or build_director_selection_context(
+            memory=context.get("memory", {}) or {},
+            done_records=context.get("completed_cycle_records", ()) or (),
+            goal=goal,
+        )
+        enriched_context = {**context, "p18_selection_brief": selection_brief}
+
+        schema_override: Optional[Dict[str, Any]] = None
+        if p18_active:
+            schema_override = {
+                "required": list(PM_ROLE_SCHEMAS["director"]["required"])
+                + [
+                    "research_domain",
+                    "functional_capability_tested",
+                    "verification_domain",
+                    "initialization_regime",
+                    "hypothesis_origin",
+                    "external_knowledge_transfer",
+                    "independent_core_discovery_claim",
+                    "prior_knowledge_inventory",
+                    "selection_rationale",
+                ],
+                "prior_knowledge_inventory_required": list(PRIOR_KNOWLEDGE_INVENTORY_KEYS),
+                "selection_rationale_required": list(SELECTION_RATIONALE_KEYS),
+                "enums": {
+                    "functional_capability_tested": list(FUNCTIONAL_CAPABILITIES),
+                    "verification_domain": list(VERIFICATION_DOMAINS),
+                    "initialization_regime": list(INITIALIZATION_REGIMES),
+                    "provenance_categories": list(PROVENANCE_CATEGORIES),
+                    "canonical_research_domains": list(CANONICAL_RESEARCH_DOMAINS),
+                },
+            }
+
         prompt = (
-            "You are the independent ProtoMind Director (Antigravity AI Subagent).\n"
-            "Inspect ResearchMemory, Authority Scope (PM-USER-20261116-CONTINUOUS-AUTONOMOUS and PM-USER-20261116-DIAGNOSTIC), prior experiments, and falsified hypotheses.\n"
-            "Propose the next falsifiable scientific experiment under P01-P17 (prioritizing new learning principles, mechanisms, architectures, gradient ownership contracts, active collection, ablations, causal interventions, or evaluation/environment design over automation infra).\n"
-            "For PM-USER-20261116-CONTINUOUS-AUTONOMOUS, ALWAYS include a structured `gradient_ownership_contract` dict with keys `trainable_modules`, `frozen_modules` (strictly disjoint), `forbidden_gradient_paths`, `update_rule`, and `verification_method`.\n"
-            "Never modify Codex/ContraMamba, never expose oracle truth to learners/detectors/planners (`oracle_to_model: false`), never mutate frozen baseline a5c9713, never reuse frozen confirmation seeds, and never use paid/API/quota bypass.\n"
-            f"Context={canonical(context)}"
+            "You are the independent ProtoMind Director (Antigravity AI Subagent) operating under Charter P01-P18.\n"
+            "Inspect ResearchMemory, GOAL.json (Autonomous Scientific Theory Creation objective), Authority Scope "
+            "(PM-USER-20261116-CONTINUOUS-AUTONOMOUS and PM-USER-20261116-DIAGNOSTIC), prior falsifications, and p18_selection_brief.\n"
+            "Top-level objective (P18): develop a nonlinguistic intelligence capable of autonomously forming, testing, revising, and extending novel concepts, representations, explanatory theories, and scientific or mathematical knowledge through environmental interaction, internal reasoning, thought experiments, and formally verifiable inference, without injecting human scientific answers as learned knowledge.\n"
+            "CRITICAL P18 SELECTION RULES:\n"
+            "1. Existing learning principle, architecture, and compositional generalization work are PRECURSOR MECHANISM studies; intermediate metrics (relation discovery, MSE, memory growth, planning rate, compositional generalization) are intermediate validations, NOT ultimate success criteria.\n"
+            "2. Do NOT treat cells, Router, World Model, Mamba, Transformer, hinge, LUT, latent representations, or gradient learning as mandatory final architectures; adopt simpler alternatives or new paradigms if evidence favors them.\n"
+            "3. On repeated failures/stagnation, STOP meaningless reruns of identical failed settings and do NOT automatically add complexity; isolate bottlenecks via high-information-gain comparative experiments targeting Core's autonomous discovery capabilities (A-F).\n"
+            "4. Distinguish EMPIRICAL vs FORMAL vs HYBRID verification strictly, specify initialization_regime (COLD_START / ACCUMULATED_KNOWLEDGE / EXTERNALLY_INITIALIZED), full prior_knowledge_inventory (7 keys), selection_rationale (7 keys), and NEVER reclassify an external Director-chosen problem as PROTOMIND_CORE_GENERATED.\n"
+            "5. For PM-USER-20261116-CONTINUOUS-AUTONOMOUS, ALWAYS include a structured `gradient_ownership_contract` dict with keys `trainable_modules`, `frozen_modules` (strictly disjoint), `forbidden_gradient_paths`, `update_rule`, and `verification_method`.\n"
+            "Never modify Codex/ContraMamba, never expose oracle truth or external-agent solved answers to independent Core discovery paths (`oracle_to_model: false`), never mutate frozen baseline a5c9713 or Cycles 1-10, never reuse frozen v0.10.1 confirmation seeds, and never use paid/API/quota bypass.\n"
+            f"Context={canonical(enriched_context)}"
         )
         return self._run_slot_turn(
             job_dir=job_dir,
@@ -897,7 +951,10 @@ class AntigravitySubagentBackend(RoleBackend):
                 "cycle_id": cycle_id,
                 "baseline_commit": context.get("baseline_commit"),
                 "memory_sha256": digest(context.get("memory", {})),
+                "goal_sha256": digest(goal),
+                "p18_required": p18_active,
             },
+            schema_override=schema_override,
         )
 
     def executor_turn(
@@ -982,11 +1039,36 @@ class AntigravitySubagentBackend(RoleBackend):
         reviewer_feedback: Dict[str, Any],
         posthoc_evaluation: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
+        from .p18_contract import (
+            CYCLE_OUTCOME_CLASSES,
+            DISCOVERY_TIERS,
+            STRUCTURED_REPORT_FIELDS,
+        )
+
         cycle_id = job_dir.parent.parent.name
+        p18_required = proposal.get("authority_id") == "PM-USER-20261116-CONTINUOUS-AUTONOMOUS"
+        schema_override: Optional[Dict[str, Any]] = None
+        if p18_required:
+            schema_override = {
+                "required": list(PM_ROLE_SCHEMAS["critic"]["required"])
+                + list(STRUCTURED_REPORT_FIELDS)
+                + ["cycle_outcome_classification", "discovery_tier", "theory_comparison_basis"],
+                "enums": {
+                    "cycle_outcome_classification": list(CYCLE_OUTCOME_CLASSES),
+                    "discovery_tier": list(DISCOVERY_TIERS),
+                },
+            }
+
         prompt = (
-            "You are the independent ProtoMind Scientific Critic.\n"
+            "You are the independent ProtoMind Scientific Critic operating under Charter P01-P18.\n"
             "Interpret ONLY the independently verified results strictly under the preregistered falsifier.\n"
             "Identify causal mechanisms, counterexamples, ablations, theory revisions (including deprecating falsified theories), inference limits, and the concrete next hypothesis/experiment.\n"
+            "P18 CRITIC RULES:\n"
+            "- Populate ALL 14 structured report fields (scientific_question, prior_knowledge_inventory, hypothesis_origin, core_generated_discoveries, competing_explanations, functional_capability_tested, causal_evidence, novel_prediction_evidence, formal_verification_evidence, falsification_result, capability_progress, information_gain, compute_and_interaction_cost, next_research_implications).\n"
+            "- Inside `causal_evidence`, ALWAYS separate `internal_model_interventions` from `environment_interventions`.\n"
+            "- Strictly separate formal mathematical proof (axioms & inference rules) from empirical natural-world validation; NEVER claim empirical natural law from formal deduction alone.\n"
+            "- Novelty, parsimony, and elegance do NOT replace accuracy/verification; NEVER report equivalent explanatory power as verified scientific superiority (`theory_comparison_basis`).\n"
+            "- Classify `cycle_outcome_classification` into one of the 6 P18 categories and `discovery_tier` accurately; NEVER classify external knowledge transfer or externally initialized runs as independent Core discovery.\n"
             + canonical(
                 {
                     "proposal": proposal,
@@ -1006,6 +1088,8 @@ class AntigravitySubagentBackend(RoleBackend):
                 "cycle_id": cycle_id,
                 "proposal_sha256": digest(proposal),
                 "metrics_sha256": digest(metrics),
+                "p18_required": p18_required,
             },
+            schema_override=schema_override,
         )
 

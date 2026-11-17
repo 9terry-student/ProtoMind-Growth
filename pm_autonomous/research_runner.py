@@ -31,6 +31,7 @@ ALLOWED_RESEARCH_IMPORT_ROOTS: frozenset[str] = frozenset(
         "copy",
         "dataclasses",
         "decimal",
+        "fractions",
         "functools",
         "hashlib",
         "itertools",
@@ -40,6 +41,7 @@ ALLOWED_RESEARCH_IMPORT_ROOTS: frozenset[str] = frozenset(
         "pathlib",
         "pm_autonomous",
         "random",
+        "re",
         "statistics",
         "sys",
         "time",
@@ -64,8 +66,10 @@ FORBIDDEN_RESEARCH_NAMES: frozenset[str] = frozenset(
 )
 
 
-def inspect_research_source(source: str) -> bool:
-    """AST static check for authorized research scripts (NumPy/Torch allowed, system escapes denied)."""
+def inspect_research_source(source: str, *, proposal: Optional[Dict[str, Any]] = None) -> bool:
+    """AST static check for authorized research scripts (NumPy/Torch allowed, system escapes & Core leaks denied)."""
+    from .p18_contract import audit_source_information_flow
+
     tree = ast.parse(source)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -80,6 +84,7 @@ def inspect_research_source(source: str) -> bool:
                 raise RuntimeError(f"FORBIDDEN_OPERATION:research_import_from:{mod}")
         elif isinstance(node, ast.Name) and node.id in FORBIDDEN_RESEARCH_NAMES:
             raise RuntimeError(f"FORBIDDEN_OPERATION:research_name:{node.id}")
+    audit_source_information_flow(source, proposal)
     return True
 
 
@@ -514,8 +519,12 @@ def verify_research_agreement(
     contract: Dict[str, Any],
     training: bool,
     new_gradient: bool,
+    proposal: Optional[Dict[str, Any]] = None,
+    require_p18_audits: bool = False,
 ) -> Dict[str, Any]:
-    """Verify both Executor & Independent Reviewer pass gradient-ownership and numeric equivalence."""
+    """Verify both Executor & Independent Reviewer pass gradient-ownership, P18 isolation, and numeric equivalence."""
+    from .p18_contract import validate_runtime_p18_audits
+
     ex_audit = verify_gradient_ownership_audit(
         contract,
         executor_result.get("gradient_ownership_audit"),
@@ -528,6 +537,14 @@ def verify_research_agreement(
         training=training,
         new_gradient=new_gradient,
     )
+
+    p18_audit: Optional[Dict[str, Any]] = None
+    if require_p18_audits or "information_flow_audit" in executor_result or "information_flow_audit" in reviewer_result:
+        p18_audit = validate_runtime_p18_audits(
+            proposal=proposal or {},
+            executor_result=executor_result,
+            reviewer_result=reviewer_result,
+        )
 
     ex_metrics = executor_result.get("metrics")
     rev_metrics = reviewer_result.get("metrics")
@@ -554,4 +571,5 @@ def verify_research_agreement(
         "timing_keys_excluded": timing_excluded,
         "executor_audit": ex_audit,
         "reviewer_audit": rev_audit,
+        "p18_audit": p18_audit,
     }

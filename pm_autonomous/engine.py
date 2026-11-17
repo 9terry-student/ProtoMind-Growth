@@ -35,6 +35,14 @@ from .core import (
     write_heartbeat,
 )
 from .isolation import equivalent, inspect_source, run_isolated_source
+from .p18_contract import (
+    P18_CHARTER_VERSION,
+    audit_input_payload,
+    build_director_selection_context,
+    build_goal_payload,
+    is_p18_goal_active,
+    validate_p18_critic_output,
+)
 from .ports.v101_diagnostics import (
     PORTS as DIAGNOSTIC_PORTS,
     evaluate_unlabeled_changepoints_posthoc,
@@ -62,13 +70,20 @@ class ResearchPort:
 
 
 DEFAULT_RESEARCH_OUTPUT_CONTRACT = (
-    "Write a standalone reproducible Python script (NumPy/PyTorch allowed, zero oracle leakage to learner/detector/planner). "
+    "Write a standalone reproducible Python script (NumPy/PyTorch allowed, zero oracle leakage to learner/detector/planner, "
+    "and zero external-agent theory injection into independent Core discovery). "
     "sys.argv[1]=INPUT.json, sys.argv[2]=expected_input_sha256, sys.argv[3]=artifacts_dir. "
     "Read raw bytes of sys.argv[1], verify sha256 == sys.argv[2]. Use ONLY dev_seeds from INPUT.json (never frozen confirmation seeds). "
     "Save raw per-seed/per-ablation results and model checkpoints inside artifacts_dir. "
     "Verify every frozen_modules and trainable_modules entry from proposal['gradient_ownership_contract'] by recording pre_sha256, post_sha256, max_abs_delta, and updated bool. "
+    "Audit all 8 information-flow channels (data, prompts, teacher_signals, rewards, model_initialization, memory, training_loss, evaluation_path), "
+    "empirical vs formal separation (empirical_vs_formal_audit), and provenance separation (discovery_provenance_audit). "
     "Print final single-line JSON to stdout: "
-    "{input_sha256:<actual>, metrics:{...}, ablations:{...}, gradient_ownership_audit:{contract_satisfied:bool, modules:{name:{role,pre_sha256,post_sha256,max_abs_delta,updated}}}, checkpoint_manifest:{name:sha256}, raw_artifacts:{name:path}}."
+    "{input_sha256:<actual>, metrics:{...}, ablations:{...}, gradient_ownership_audit:{contract_satisfied:bool, modules:{name:{role,pre_sha256,post_sha256,max_abs_delta,updated}}}, "
+    "information_flow_audit:{data:{clean:bool,details:str}, prompts:..., teacher_signals:..., rewards:..., model_initialization:..., memory:..., training_loss:..., evaluation_path:...}, "
+    "empirical_vs_formal_audit:{verification_domain:str, formal_verified_by_axioms:bool, empirical_verified_by_independent_observation:bool, environment_causal_experiment_performed:bool, internal_model_causal_intervention_performed:bool}, "
+    "discovery_provenance_audit:{human_specified_prior:..., external_research_agent:..., protomind_core_generated:..., evaluator_only:..., independent_core_discovery_eligible:bool}, "
+    "checkpoint_manifest:{name:sha256}, raw_artifacts:{name:path}}."
 )
 
 
@@ -95,22 +110,42 @@ def _baseline_auth_docs(paths: RuntimePaths) -> List[Path]:
 def _write_authority_documents(paths: RuntimePaths, *, overwrite: bool) -> None:
     user_scope = paths.research_root / "authority/USER_AUTHORITY_SCOPE.md"
     sci_auth = paths.research_root / "authority/SCIENTIFIC_AUTHORITY.md"
+    constitution_dest = paths.research_root / "authority/RESEARCH_CONSTITUTION.md"
+    repo_const = paths.repo_root / "docs/RESEARCH_CONSTITUTION.md"
+    baseline_plan = paths.baseline_root / "docs/PROTOMIND_LONG_TERM_MASTER_PLAN.md"
+    src_const = repo_const if repo_const.is_file() else baseline_plan
+    if (overwrite or not constitution_dest.exists()) and src_const.is_file():
+        constitution_dest.write_text(src_const.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+
     scope_md = (
         "# Antigravity Continuous Autonomous Research Authority Scope\n\n"
         "- Active Continuous Authority (`PM-USER-20261116-CONTINUOUS-AUTONOMOUS`): Ongoing user-approved "
-        "full autonomous scientific research equivalent to ContraMamba Mechanism under Charter P01-P17.\n"
+        "full autonomous scientific research under Charter P01-P18 (Autonomous Scientific Theory Creation).\n"
+        "- Top-Level Research Objective (P18): Develop a nonlinguistic intelligence capable of autonomously forming, "
+        "testing, revising, and extending novel concepts, representations, explanatory theories, and scientific or "
+        "mathematical knowledge through environmental interaction, internal reasoning, thought experiments, and formally "
+        "verifiable inference, without injecting human scientific answers as learned knowledge. Existing learning "
+        "principles, architectures, and compositional generalization work are precursor mechanism studies.\n"
+        "- Architecture Non-Fixation: Cells, Router, World Model, Mamba, Transformer, hinge, LUT, latent "
+        "representations, and gradient learning are NOT fixed mandatory architectures; structures may be created, "
+        "modified, or removed based on scientific evidence.\n"
         "- Authorized autonomous operations without per-experiment user approval: theory/hypothesis generation, "
-        "new learning/inference mechanisms, architecture creation/modification/removal, parameter & gradient path "
-        "design, loss/objective modification, experiment/evaluation design, CPU & free GPU training, active experience "
-        "collection, ablations & causal interventions, independent verification & falsification, failure analysis, "
-        "theory revision/deprecation, and automatic follow-up cycles.\n"
+        "new learning/inference mechanisms, representation/concept invention, formal/mathematical discovery, "
+        "architecture creation/modification/removal, parameter & gradient path design, loss/objective modification, "
+        "experiment/evaluation design, CPU & free GPU training, active experience collection, ablations & causal "
+        "interventions, independent verification & falsification, failure analysis, theory revision/deprecation, "
+        "and automatic follow-up cycles.\n"
+        "- User-Reserved Authority: Only the user may modify ProtoMind's top-level research objective or Charter P01-P18.\n"
         "- Preserved Read-Only Diagnostic Authority (`PM-USER-20261116-DIAGNOSTIC`): Legacy read-only CPU stored-evidence "
         "& post-hoc evaluator diagnostics on frozen commit `a5c971381e0a0c7b96fd01cae72beb06d9ac5efa`.\n"
         "- Gradient Ownership Policy: Managed per-candidate as a preregistered scientific contract verified empirically "
         "by the Independent Reviewer (no uncontracted or conflicting parameter mutations).\n"
-        "- Strictly Forbidden: oracle leakage to learner/planner (`oracle_to_model`/`oracle_to_policy`), reusing frozen "
-        "v0.10.1 confirmation seeds as new-architecture blind tests, modifying frozen baseline `a5c9713` or historical results, "
-        "paid billing/API-key fallback/account switch/quota bypass, or mutating ContraMamba/Codex state.\n"
+        "- Strictly Forbidden: oracle leakage to learner/planner (`oracle_to_model`/`oracle_to_policy`), injecting external "
+        "research-agent answers/theories into independent Core discovery paths, reclassifying external Director problems "
+        "as Core-self-set, conflating formal proofs with empirical natural laws, reporting equivalence as superiority, "
+        "reusing frozen v0.10.1 confirmation seeds as new-architecture blind tests, modifying frozen baseline `a5c9713` "
+        "or Cycles 1-10 historical results, paid billing/API-key fallback/account switch/quota bypass, or mutating "
+        "ContraMamba/Codex state.\n"
         "- Unbounded Discovery Horizon: `normal_max_cycles: null`, `max_versions: null`, `fixed_final_architecture: null`.\n"
     )
     sci_md = (
@@ -118,8 +153,10 @@ def _write_authority_documents(paths: RuntimePaths, *, overwrite: bool) -> None:
         f"- Primary Authority: `{CONTINUOUS_AUTONOMOUS_AUTHORITY_ID}` (CONTINUOUS_FULL_AUTONOMY)\n"
         f"- Secondary Legacy Diagnostic Authority: `{DIAGNOSTIC_AUTHORITY_ID}` (READ_ONLY_DIAGNOSTIC)\n"
         f"- Frozen Baseline Reference: `{paths.baseline_commit}` (IMMUTABLE)\n"
-        "- Charter Invariants: P01-P17, anti-oracle firewall, disjoint dev vs confirmation seeds, "
-        "adversarial P6 independence, checkpoint & raw-result preservation, per-candidate gradient contracts.\n"
+        f"- Charter Invariants: {P18_CHARTER_VERSION}, anti-oracle firewall, 8-channel Core-vs-external isolation, "
+        "empirical vs formal verification separation, internal-model vs environment causal intervention separation, "
+        "disjoint dev vs confirmation seeds, adversarial P6 independence, checkpoint & raw-result preservation, "
+        "per-candidate gradient contracts, user-reserved P01-P18 & objective amendment authority.\n"
     )
     if overwrite or not user_scope.exists():
         user_scope.write_text(scope_md, encoding="utf-8", newline="\n")
@@ -145,19 +182,29 @@ def _write_authority_documents(paths: RuntimePaths, *, overwrite: bool) -> None:
             "classification": "current_user_continuous_autonomous_grant",
         },
     ]
+    if constitution_dest.is_file():
+        sources.append(
+            {
+                "path": str(constitution_dest),
+                "sha256": sha_file(constitution_dest),
+                "classification": "current_user_p18_charter_amendment",
+            }
+        )
 
     auth_reg = paths.research_root / "authority/AUTHORITY_REGISTRY.json"
     if overwrite or not auth_reg.exists():
         atomic_write_json(
             auth_reg,
             {
-                "schema": 2,
+                "schema": 3,
+                "charter": P18_CHARTER_VERSION,
                 "agent_id": paths.agent_id,
                 "active_authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
+                "top_level_objective_change_authority": "USER_ONLY",
                 "authorities": [
                     {
                         "id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
-                        "scope": "Ongoing full autonomous ProtoMind research under P01-P17 (theories, architectures, gradient contracts, training, active collection, causal ablations, independent review, theory revision, follow-up)",
+                        "scope": "Ongoing full autonomous ProtoMind research under P01-P18 (Autonomous Scientific Theory Creation: theories, concept/representation invention, formal proofs, internal reasoning, architectures, gradient contracts, training, active collection, causal ablations, independent review, theory revision, follow-up)",
                         "derivative_only": False,
                         "ongoing_grant": True,
                         "oracle_to_model": False,
@@ -178,8 +225,13 @@ def _write_authority_documents(paths: RuntimePaths, *, overwrite: bool) -> None:
             "CM source/state/task/process mutation",
             "Codex live TaskQueue/continuous overwrite",
             "oracle truth into learner/planner/detector",
+            "external research agent theory/answer injection into independent Core discovery paths",
+            "reclassifying external Director research question as Core-self-set problem",
+            "conflating formal mathematical proof with natural-world empirical verification",
+            "reporting equivalent explanatory power as verified scientific superiority",
             "uncontracted or conflicting gradient ownership",
-            "frozen baseline or historical cycle retroactive mutation",
+            "frozen baseline or Cycle 1-10 historical retroactive mutation",
+            "top-level objective or P01-P18 charter modification without user authority",
             "confirmation seed reuse for development tuning or seed replacement",
             "paid/API-key/account/quota bypass fallback",
             "unknown-outcome resubmission",
@@ -214,19 +266,16 @@ def upgrade_workspace_authority(paths: RuntimePaths) -> None:
         once_write_json(seed_dest, load_json(docs / "v101_confirmation_seeds.json"))
 
     goal_path = paths.research_root / "state/GOAL.json"
+    existing_goal = load_json(goal_path) if goal_path.exists() else None
     atomic_write_json(
         goal_path,
-        {
-            "agent_id": paths.agent_id,
-            "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
-            "normal_max_cycles": None,
-            "max_versions": None,
-            "fixed_final_architecture": None,
-            "objective": "ProtoMind P01-P17; continuous autonomous discovery of learning principles, architectures, and verifiable compositional generalization",
-            "resources": ["cpu", "free_gpu_if_available"],
-            "kaggle_prefix": paths.kaggle_prefix,
-            "git_branch": paths.agent_branch,
-        },
+        build_goal_payload(
+            agent_id=paths.agent_id,
+            authority_id=CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
+            kaggle_prefix=paths.kaggle_prefix,
+            git_branch=paths.agent_branch,
+            existing_goal=existing_goal,
+        ),
     )
 
 
@@ -248,17 +297,12 @@ def bootstrap_workspace(
     if not goal_path.exists():
         atomic_write_json(
             goal_path,
-            {
-                "agent_id": paths.agent_id,
-                "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
-                "normal_max_cycles": None,
-                "max_versions": None,
-                "fixed_final_architecture": None,
-                "objective": "ProtoMind P01-P17; continuous autonomous discovery of learning principles, architectures, and verifiable compositional generalization",
-                "resources": ["cpu", "free_gpu_if_available"],
-                "kaggle_prefix": paths.kaggle_prefix,
-                "git_branch": paths.agent_branch,
-            },
+            build_goal_payload(
+                agent_id=paths.agent_id,
+                authority_id=CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
+                kaggle_prefix=paths.kaggle_prefix,
+                git_branch=paths.agent_branch,
+            ),
         )
 
     mem_latest = paths.research_root / "memory/LATEST.json"
@@ -436,6 +480,37 @@ class AntigravityResearchEngine:
                     }
                     promoted["output_contract"] = DEFAULT_RESEARCH_OUTPUT_CONTRACT
                     promoted["unresolved"] = "Requires live multi-seed execution, ablation, and Independent Reviewer verification."
+                    promoted.setdefault("research_domain", "concept_and_representation_invention")
+                    promoted.setdefault("functional_capability_tested", ["A_autonomous_concept_and_hypothesis_generation", "B_explanatory_system_and_prediction_generation"])
+                    promoted.setdefault("verification_domain", "EMPIRICAL")
+                    promoted.setdefault("initialization_regime", "COLD_START")
+                    promoted.setdefault("hypothesis_origin", "EXTERNAL_RESEARCH_AGENT")
+                    promoted.setdefault("external_knowledge_transfer", False)
+                    promoted.setdefault("independent_core_discovery_claim", False)
+                    promoted.setdefault(
+                        "prior_knowledge_inventory",
+                        {
+                            "initial_parameters_and_pretraining": "Randomly initialized sgd_head/regime_gate/hinge blocks alongside frozen v09_sparse_backbone.",
+                            "prior_experience_and_accumulated_knowledge": "None across seeds (fresh per-seed BlindEnvSession).",
+                            "human_provided_structures_grammars_objectives": "Piecewise-linear 1D hinge parametrization, regime gate, MSE objective.",
+                            "prespecified_hypotheses_and_search_space": "Candidate (k, d, s_dir, slot) space on 6D observations and 5 discrete actions.",
+                            "external_agent_intervention_scope": "External agents design architecture, training loop, and evaluation harness; zero oracle or theory answers injected into Core.",
+                            "protomind_core_generated_artifacts": "Online estimated changepoints, slot specs, hinge parameters, and planning rollouts.",
+                            "evaluator_only_hidden_truth": "BlindWorldSpec true_th, true_c, phase boundaries, and compositional suite tasks.",
+                        },
+                    )
+                    promoted.setdefault(
+                        "selection_rationale",
+                        {
+                            "prior_falsifications_reviewed": "Cycle 4 falsified bottom-75% trimmed AR-RLS CUSUM (F1=0.0).",
+                            "primary_bottleneck_targeted": "Pooled-regime interference and boundary support starvation.",
+                            "expected_information_gain": "Isolates tail-surprise segmentation and active probing impact on recall and planning.",
+                            "cost_budget_justification": "Small multi-seed CPU execution.",
+                            "redundancy_and_non_repetition_check": "First live execution of re-authorized H-V011-REGIME-CHANGEPOINT-ARCH-V1.",
+                            "core_autonomous_discovery_relevance": "Precursor mechanism test toward autonomous concept discovery.",
+                            "goal_objective_alignment": "Precursor mechanism study aligned with P18 Autonomous Scientific Theory Creation.",
+                        },
+                    )
 
                 try:
                     psha = self.authority_gate.validate_proposal(promoted)
@@ -667,23 +742,37 @@ class AntigravityResearchEngine:
             )
             artifacts_dir = cycle_dir / "raw_artifacts"
             artifacts_dir.mkdir(parents=True, exist_ok=True)
-            once_write_json(
-                inp_path,
-                {
-                    "schema": "pm_autonomous_research_input_v1",
-                    "cycle_id": cycle_dir.name,
-                    "hypothesis_id": proposal["hypothesis_id"],
-                    "operation": proposal["operation"],
-                    "baseline_root": str(self.paths.baseline_root),
-                    "baseline_commit": self.paths.baseline_commit,
-                    "dev_seeds": dev_seeds,
-                    "excluded_confirmation_seeds": sorted(FROZEN_V101_CONFIRMATION_SEEDS),
-                    "gradient_ownership_contract": proposal["gradient_ownership_contract"],
-                    "memory_revisions": memory.get("revisions", 0),
-                    "recent_falsified": [f.get("hypothesis_id") for f in memory.get("falsified", [])[-5:]],
-                    "recent_next_questions": memory.get("next_questions", [])[-4:],
+            goal_path = self.paths.research_root / "state/GOAL.json"
+            goal_obj = load_json(goal_path) if goal_path.exists() else {}
+            inp_payload = {
+                "schema": "pm_autonomous_research_input_v2",
+                "cycle_id": cycle_dir.name,
+                "hypothesis_id": proposal["hypothesis_id"],
+                "operation": proposal["operation"],
+                "baseline_root": str(self.paths.baseline_root),
+                "baseline_commit": self.paths.baseline_commit,
+                "dev_seeds": dev_seeds,
+                "excluded_confirmation_seeds": sorted(FROZEN_V101_CONFIRMATION_SEEDS),
+                "gradient_ownership_contract": proposal["gradient_ownership_contract"],
+                "goal_objective": goal_obj.get("objective", ""),
+                "p18_isolation_policy": {
+                    "charter": goal_obj.get("charter", P18_CHARTER_VERSION),
+                    "verification_domain": proposal.get("verification_domain"),
+                    "initialization_regime": proposal.get("initialization_regime"),
+                    "hypothesis_origin": proposal.get("hypothesis_origin"),
+                    "external_knowledge_transfer": bool(proposal.get("external_knowledge_transfer", False)),
+                    "independent_core_discovery_claim": bool(proposal.get("independent_core_discovery_claim", False)),
+                    "director_problem_origin": "EXTERNAL_RESEARCH_AGENT",
                 },
-            )
+                "memory_revisions": memory.get("revisions", 0),
+                "recent_falsified": [f.get("hypothesis_id") for f in memory.get("falsified", [])[-5:]],
+                "recent_next_questions": memory.get("next_questions", [])[-4:],
+                "recent_cycle_evaluations": memory.get("cycle_evaluations", [])[-5:],
+            }
+            audit_input_payload(inp_payload, proposal)
+            once_write_json(inp_path, inp_payload)
+        else:
+            audit_input_payload(load_json(inp_path), proposal)
         return port, inp_path
 
     def _execute_cycle_body(
@@ -696,9 +785,10 @@ class AntigravityResearchEngine:
     ) -> Dict[str, Any]:
         proposal_path = cycle_dir / "PROPOSAL.json"
         memory = self.memory.load()
+        goal_path = self.paths.research_root / "state/GOAL.json"
+        goal = load_json(goal_path) if goal_path.exists() else {}
         if not proposal_path.exists():
             self.save_status(state, "CHECK_AUTHORITY", status="RUNNING")
-            goal = load_json(self.paths.research_root / "state/GOAL.json")
             once_write_json(cycle_dir / "GOAL_SNAPSHOT.json", goal)
             done_records = ledger.records("CYCLE_COMPLETED")
             completed_ports = [r.get("port_id") for r in done_records if r.get("port_id")]
@@ -712,6 +802,11 @@ class AntigravityResearchEngine:
                 }
                 for p in list_diagnostic_ports()
             ]
+            selection_brief = build_director_selection_context(
+                memory=memory,
+                done_records=done_records,
+                goal=goal,
+            )
 
             self.save_status(state, "DIRECTOR")
             proposal = self.backend.director_turn(
@@ -722,8 +817,10 @@ class AntigravityResearchEngine:
                     "baseline_commit": self.paths.baseline_commit,
                     "completed_ports": completed_ports,
                     "completed_hypothesis_ids": completed_hids,
+                    "completed_cycle_records": done_records,
                     "available_ports": available_ports,
                     "prior_fingerprints": ledger.records("PROPOSAL_FINGERPRINT"),
+                    "p18_selection_brief": selection_brief,
                 },
             )
             once_write_json(proposal_path, proposal)
@@ -732,7 +829,7 @@ class AntigravityResearchEngine:
         state["hypothesis_id"] = proposal["hypothesis_id"]
 
         self.save_status(state, "VALIDATE_PROPOSAL")
-        proposal_sha = self.authority_gate.validate_proposal(proposal)
+        proposal_sha = self.authority_gate.validate_proposal(proposal, from_external_director=True)
 
         port_id = proposal.get("implementation", "v101_event_summary_v1")
         is_diagnostic_port = (
@@ -775,6 +872,10 @@ class AntigravityResearchEngine:
         done_records = ledger.records("CYCLE_COMPLETED")
         if not research_mode and any(x.get("port_identity") == port_identity and x.get("cycle_id") != cycle_id for x in done_records):
             raise RuntimeError(f"WAIT_AUTHORITY:duplicate completed port {port.port_id}")
+        if research_mode and is_p18_goal_active(goal) and any(
+            x.get("proposal_fingerprint") == identity and x.get("cycle_id") != cycle_id for x in done_records
+        ):
+            raise RuntimeError(f"WAIT_AUTHORITY:meaningless_duplicate_of_prior_cycle:{proposal['hypothesis_id']}")
 
         self.save_status(state, "CLAIM_AND_COORDINATE")
         claim_key: Optional[str] = None
@@ -858,7 +959,7 @@ class AntigravityResearchEngine:
 
         def _inspect_fn(source_code: str) -> None:
             if research_mode:
-                inspect_research_source(source_code)
+                inspect_research_source(source_code, proposal=proposal)
             else:
                 inspect_source(source_code)
 
@@ -996,6 +1097,7 @@ class AntigravityResearchEngine:
         independent = load_json(cycle_dir / "REVIEWER_RESULT.json")
         actual = load_json(cycle_dir / "EXECUTOR_RESULT.json")
 
+        p18_active = is_p18_goal_active(goal)
         gradient_audit_receipt: Any = "NO_TRAINING_NO_MODEL_UPDATE"
         if research_mode:
             if active_rev.get("verdict") != "VERIFIED_RESEARCH":
@@ -1008,6 +1110,8 @@ class AntigravityResearchEngine:
                 contract=proposal["gradient_ownership_contract"],
                 training=bool(proposal.get("training")),
                 new_gradient=bool(proposal.get("new_gradient")),
+                proposal=proposal,
+                require_p18_audits=p18_active,
             )
             grad_reg_path = self.paths.research_root / "authority/GRADIENT_OWNERSHIP_REGISTRY.json"
             grad_reg = load_json(grad_reg_path) if grad_reg_path.exists() else {}
@@ -1063,6 +1167,14 @@ class AntigravityResearchEngine:
             )
             once_write_json(interp_path, interp)
         interp = load_json(interp_path)
+        p18_critic_summary: Optional[Dict[str, Any]] = None
+        if research_mode and p18_active:
+            p18_runtime_audit = gradient_audit_receipt.get("p18_audit") if isinstance(gradient_audit_receipt, dict) else None
+            p18_critic_summary = validate_p18_critic_output(
+                interp,
+                proposal=proposal,
+                runtime_p18_receipt=p18_runtime_audit,
+            )
 
         exp_rec_path = cycle_dir / "EXPERIMENT_RECORD.json"
         if exp_rec_path.exists():
@@ -1112,6 +1224,39 @@ class AntigravityResearchEngine:
                 "port_identity": port_identity,
                 "completed_at": utc_now_iso(),
             }
+            if research_mode and p18_active:
+                record.update(
+                    {
+                        "charter": P18_CHARTER_VERSION,
+                        "goal_objective": goal.get("objective"),
+                        "research_domain": proposal.get("research_domain"),
+                        "verification_domain": proposal.get("verification_domain"),
+                        "initialization_regime": proposal.get("initialization_regime"),
+                        "external_knowledge_transfer": proposal.get("external_knowledge_transfer"),
+                        "independent_core_discovery_claim": proposal.get("independent_core_discovery_claim"),
+                        "independent_core_discovery_eligible": bool(
+                            (gradient_audit_receipt.get("p18_audit") or {}).get("independent_core_discovery_eligible")
+                            if isinstance(gradient_audit_receipt, dict)
+                            else False
+                        ),
+                        "cycle_outcome_classification": p18_critic_summary["cycle_outcome_classification"] if p18_critic_summary else None,
+                        "discovery_tier": p18_critic_summary["discovery_tier"] if p18_critic_summary else None,
+                        "scientific_question": interp.get("scientific_question"),
+                        "prior_knowledge_inventory": interp.get("prior_knowledge_inventory"),
+                        "hypothesis_origin": interp.get("hypothesis_origin"),
+                        "core_generated_discoveries": interp.get("core_generated_discoveries"),
+                        "competing_explanations": interp.get("competing_explanations"),
+                        "functional_capability_tested": interp.get("functional_capability_tested"),
+                        "causal_evidence": interp.get("causal_evidence"),
+                        "novel_prediction_evidence": interp.get("novel_prediction_evidence"),
+                        "formal_verification_evidence": interp.get("formal_verification_evidence"),
+                        "falsification_result": interp.get("falsification_result"),
+                        "capability_progress": interp.get("capability_progress"),
+                        "information_gain": interp.get("information_gain"),
+                        "compute_and_interaction_cost": interp.get("compute_and_interaction_cost"),
+                        "next_research_implications": interp.get("next_research_implications"),
+                    }
+                )
             once_write_json(exp_rec_path, record)
 
         self.save_status(state, "ARCHIVE")
@@ -1157,25 +1302,66 @@ class AntigravityResearchEngine:
         )
         executed_tags = ["new architecture training"] if (research_mode and proposal.get("training")) else None
         impl_entry = f"{proposal['hypothesis_id']} ({port.port_id})" if research_mode else None
+        structured_eval: Optional[Dict[str, Any]] = None
+        if research_mode and p18_active:
+            structured_eval = {
+                "cycle_id": cycle_id,
+                "hypothesis_id": proposal["hypothesis_id"],
+                "port_id": port.port_id,
+                "research_domain": proposal.get("research_domain"),
+                "verification_domain": proposal.get("verification_domain"),
+                "initialization_regime": proposal.get("initialization_regime"),
+                "external_knowledge_transfer": proposal.get("external_knowledge_transfer"),
+                "independent_core_discovery_eligible": record.get("independent_core_discovery_eligible"),
+                "cycle_outcome_classification": record.get("cycle_outcome_classification"),
+                "discovery_tier": record.get("discovery_tier"),
+                "scientific_question": interp.get("scientific_question"),
+                "prior_knowledge_inventory": interp.get("prior_knowledge_inventory"),
+                "hypothesis_origin": interp.get("hypothesis_origin"),
+                "core_generated_discoveries": interp.get("core_generated_discoveries"),
+                "competing_explanations": interp.get("competing_explanations"),
+                "functional_capability_tested": interp.get("functional_capability_tested"),
+                "causal_evidence": interp.get("causal_evidence"),
+                "novel_prediction_evidence": interp.get("novel_prediction_evidence"),
+                "formal_verification_evidence": interp.get("formal_verification_evidence"),
+                "falsification_result": interp.get("falsification_result"),
+                "capability_progress": interp.get("capability_progress"),
+                "information_gain": interp.get("information_gain"),
+                "compute_and_interaction_cost": interp.get("compute_and_interaction_cost"),
+                "next_research_implications": interp.get("next_research_implications"),
+            }
+        confirmed_entry: Dict[str, Any] = {
+            "cycle_id": cycle_id,
+            "port_id": port.port_id,
+            "hypothesis_id": proposal["hypothesis_id"],
+            "metrics": actual["metrics"],
+            "ablations": actual.get("ablations"),
+            "posthoc_evaluation": posthoc_eval,
+            "execution_provenance": self.backend.execution_provenance,
+            "scope": port.title,
+            "result_sha256": sha_file(cycle_dir / "EXECUTOR_RESULT.json"),
+        }
+        if structured_eval is not None:
+            confirmed_entry.update(
+                {
+                    "cycle_outcome_classification": structured_eval["cycle_outcome_classification"],
+                    "discovery_tier": structured_eval["discovery_tier"],
+                    "functional_capability_tested": structured_eval["functional_capability_tested"],
+                    "hypothesis_origin": structured_eval["hypothesis_origin"],
+                    "verification_domain": structured_eval["verification_domain"],
+                    "initialization_regime": structured_eval["initialization_regime"],
+                }
+            )
         rev_num, mem_sha = self.memory.record_cycle_update(
             cycle_id=cycle_id,
-            confirmed_entry={
-                "cycle_id": cycle_id,
-                "port_id": port.port_id,
-                "hypothesis_id": proposal["hypothesis_id"],
-                "metrics": actual["metrics"],
-                "ablations": actual.get("ablations"),
-                "posthoc_evaluation": posthoc_eval,
-                "execution_provenance": self.backend.execution_provenance,
-                "scope": port.title,
-                "result_sha256": sha_file(cycle_dir / "EXECUTOR_RESULT.json"),
-            },
+            confirmed_entry=confirmed_entry,
             partially_supported_entry=partial_entry,
             falsified_entry=falsified_entry,
             implemented_entry=impl_entry,
             executed_tags=executed_tags,
             next_question=interp.get("next_experiment") or active_rev["next_question"],
             parent_hypothesis_id=proposal["hypothesis_id"],
+            structured_evaluation=structured_eval,
         )
         self.memory.verify_lineage()
         ledger.add("MEMORY_REVISION", {"revision": rev_num, "sha256": mem_sha})

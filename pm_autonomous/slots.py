@@ -136,7 +136,12 @@ def classify_slot_failure_v2(slot: Path) -> Dict[str, Any]:
     return derived
 
 
-def validate_role_response(role: str, payload: Any) -> Dict[str, Any]:
+def validate_role_response(
+    role: str,
+    payload: Any,
+    *,
+    p18_required: bool = False,
+) -> Dict[str, Any]:
     if role not in PM_ROLE_SCHEMAS:
         raise RuntimeError(f"INTEGRITY_FAILURE:unknown role {role}")
     if not isinstance(payload, dict):
@@ -145,6 +150,18 @@ def validate_role_response(role: str, payload: Any) -> Dict[str, Any]:
     missing = [k for k in req if k not in payload]
     if missing:
         raise RuntimeError(f"INTEGRITY_FAILURE:{role} missing required fields {missing}")
+    if p18_required:
+        from .p18_contract import validate_p18_critic_output, validate_p18_proposal
+
+        if role == "director":
+            is_diagnostic = payload.get("authority_id") == "PM-USER-20261116-DIAGNOSTIC"
+            validate_p18_proposal(
+                payload,
+                require_structured_fields=not is_diagnostic,
+                from_external_director=True,
+            )
+        elif role == "critic":
+            validate_p18_critic_output(payload, proposal=payload)
     return payload
 
 
@@ -154,7 +171,7 @@ def code_prompt(
     role: str,
     repair_error: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """Construct isolated prompt for Executor or Independent Reviewer (P6).
+    """Construct isolated prompt for Executor or Independent Reviewer (P6 / P18).
 
     Matches ContraMamba isolation invariant: Reviewer/P6 NEVER receives
     ``implementation_request`` or Executor numerical results.
@@ -174,6 +191,14 @@ def code_prompt(
         "new_gradient": proposal.get("new_gradient"),
         "oracle_to_model": proposal.get("oracle_to_model"),
         "gradient_ownership_contract": proposal.get("gradient_ownership_contract"),
+        "research_domain": proposal.get("research_domain"),
+        "functional_capability_tested": proposal.get("functional_capability_tested"),
+        "verification_domain": proposal.get("verification_domain"),
+        "initialization_regime": proposal.get("initialization_regime"),
+        "hypothesis_origin": proposal.get("hypothesis_origin"),
+        "external_knowledge_transfer": proposal.get("external_knowledge_transfer"),
+        "independent_core_discovery_claim": proposal.get("independent_core_discovery_claim"),
+        "prior_knowledge_inventory": proposal.get("prior_knowledge_inventory"),
         "output_contract": proposal.get("output_contract") or contracts.get("output_contract", ""),
     }
     if role == "executor" and "implementation_request" in proposal:
@@ -182,16 +207,22 @@ def code_prompt(
     is_research = bool(proposal.get("authority_id") == "PM-USER-20261116-CONTINUOUS-AUTONOMOUS" and contracts.get("research_mode"))
     if role == "executor":
         role_header = (
-            "You are ProtoMind Executor in an independent session. Implement clean reproducible Python/NumPy/PyTorch research code satisfying the proposal, gradient_ownership_contract, ablations, and output contract. Never pass oracle truth to learners/detectors/planners."
+            "You are ProtoMind Executor in an independent session under Charter P01-P18. "
+            "Implement clean reproducible Python/NumPy/PyTorch research code satisfying the proposal, "
+            "gradient_ownership_contract, ablations, P18 isolation rules (NEVER inject oracle truth or "
+            "external-agent solved theories into independent Core discovery paths), empirical vs formal "
+            "verification separation, and the output contract (including information_flow_audit across all 8 "
+            "channels, empirical_vs_formal_audit, and discovery_provenance_audit)."
             if is_research
             else "You are ProtoMind Executor in an independent session. Implement pure-Python code satisfying the contract."
         )
     else:
         role_header = (
-            "You are independent Adversarial ProtoMind Reviewer (P6). You NEVER receive Executor numerical outputs "
-            "or Director implementation hints. Audit executor_source for oracle leakage, seed contamination, "
-            "and gradient_ownership_contract compliance, and author an independently implemented Python/NumPy/PyTorch "
-            "verification script verifying numerical metrics and parameter invariance."
+            "You are independent Adversarial ProtoMind Reviewer (P6/P18). You NEVER receive Executor numerical outputs "
+            "or Director implementation hints. Audit executor_source for oracle leakage, external-theory injection into Core, "
+            "seed contamination, empirical vs formal verification conflation, and gradient_ownership_contract compliance, "
+            "and author an independently implemented Python/NumPy/PyTorch verification script verifying numerical metrics, "
+            "parameter invariance, 8-channel information_flow_audit, empirical_vs_formal_audit, and discovery_provenance_audit."
             if is_research
             else "You are independent Adversarial ProtoMind Reviewer (P6). You NEVER receive Executor numerical outputs "
             "or Director implementation hints. Inspect code invariants for leakage/training/hardcoding and author an "
@@ -437,7 +468,12 @@ class RoleSlotLedger:
     ) -> Dict[str, Any]:
         job = self.verify_slot_binding(slot)
         role = job["role"]
-        validate_role_response(role, response)
+        req_doc = load_json(slot / "REQUEST.json")
+        src_meta = req_doc.get("source") or {}
+        p18_req = bool(src_meta.get("p18_required")) or (
+            role == "director" and response.get("authority_id") == "PM-USER-20261116-CONTINUOUS-AUTONOMOUS"
+        )
+        validate_role_response(role, response, p18_required=p18_req)
         intent_path = slot / "INTENT.json"
         if not intent_path.exists():
             raise RuntimeError("INTEGRITY_FAILURE:commit_result without INTENT.json")

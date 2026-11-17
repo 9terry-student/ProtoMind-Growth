@@ -93,6 +93,13 @@
 - 경계: 해석 가능성도 **관찰 가능한 내부 구조 + 인과 개입 실험**으로 검증한다. 내부 세포 ID와 로그가 있다는 이유만으로 충분하다고 주장하지 않음.
 - 다음 후보: Track A의 Retrieval→Router→Revision 경로의 기계적 설명·개입 분석 강화와 Track B Origin의 비언어적 자율 경험 기반 초기 실험을 병행(이 병행은 현재 **연구 제안**).
 
+### D013 — P18 연구 헌장 개정 및 자율 과학 이론 창조 목표 전환
+- 출처: **USER-DIRECTED**, 2026-11-18
+- 핵심: ProtoMind의 최상위 연구 목적을 단순 중간 지표(관계 발견, 예측 MSE 감소, 기억 성장, 계획 성공률, 조합 일반화)에서 **외부 경험 및 내부 추론·사고실험·형식적 증명을 통한 자율적인 새로운 지식과 과학 이론의 창조(P18)**로 전환하고 `GOAL.json`에 반영한다.
+- 아키텍처 비고정: 세포, Router, World Model, Mamba, Transformer, hinge, LUT, 잠재 표현, gradient 기반 학습 등 어떤 특정 구조도 최종 필수 아키텍처로 고정하지 않으며, 기존 연구는 선행 메커니즘 연구로 위치한다.
+- 평가·격리 규약: (1) 기능적 검증 6대 축(A~F) 분리, (2) 수학적 체계 내부의 형식적 증명과 자연 세계의 경험적 검증의 엄격한 분리, (3) 내부 모델 개입 vs 환경 인과 실험 분리, (4) 초기 출발 조건(`COLD_START`, `ACCUMULATED_KNOWLEDGE`, `EXTERNALLY_INITIALIZED`) 및 발견 출처(`HUMAN_SPECIFIED_PRIOR`, `EXTERNAL_RESEARCH_AGENT`, `PROTOMIND_CORE_GENERATED`, `EVALUATOR_ONLY`) 관리와 8개 경로(`data`, `prompts`, `teacher_signals`, `rewards`, `model_initialization`, `memory`, `training_loss`, `evaluation_path`) 정보 유입 감사, (5) 14개 구조화 보고 필드 및 6종 사이클 성과 분류 도입.
+- 보존·권한: 기존 Cycle 1~10(원시자료, 코드, 결과, 판정, v0.10.1 확인 시드, ResearchMemory Revision 0~14)과 P01~P17은 소급 수정하지 않으며, `PM-USER-20261116-CONTINUOUS-AUTONOMOUS`를 유지하되 최상위 목적 및 P01~P18 변경 권한은 사용자에게만 귀속한다.
+
 ## 3. 연구 운영상의 결정과 증거
 
 ### E001 — v1.2의 수치 정밀성은 자율 학습의 증거가 아님
@@ -225,3 +232,10 @@
 - 다음 검증과 미해결 대안:
 
 **중요:** '더 멋진 모델 설계'를 추구하기 위해 사용자의 본래 목표(언어 독립, 직접 경험, 자기 형성)를 조용히 대체해서는 안 된다. 그러나 특정 구조가 실패하는 증거가 있다면 해당 구조를 바꾸는 제안 자체는 금지되지 않는다.
+
+### 2026-11-18 변경 기록 (P18 헌장 개정)
+- 날짜/Track/버전: 2026-11-18 / Antigravity Autonomous Research (`research/antigravity-autonomous`, Cycle 11 전환)
+- 구분: USER-DIRECTED (D013)
+- 신규 결정: `RESEARCH_CONSTITUTION.md` 및 `PROTOMIND_LONG_TERM_MASTER_PLAN.md`에 **P18(자율적인 새로운 지식과 과학 이론의 창조)** 추가, `GOAL.json` objective 전환, Director/Critic/ResearchMemory/선택 로직 및 8개 경로 정보 유입 감사 계약 통합.
+- 이전 결정·문서 위치: P01~P17, D001~D012, E001~E011, Cycle 1~10 및 `ResearchMemory` Revision 0~14 무변경 보존.
+- 복구 가능 상태: `9cbecfc0683dfa6067f486cda8c0dbb0edb0dfca` (Cycle 10 완료 시점).

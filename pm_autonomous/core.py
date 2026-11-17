@@ -94,6 +94,11 @@ APPROVED_AUTONOMOUS_OPERATIONS: frozenset[str] = frozenset(
         "independent_verification_and_falsification",
         "failure_analysis_and_theory_revision",
         "candidate_v011_regime_architecture",
+        "concept_and_representation_invention",
+        "autonomous_inquiry_and_experiment_design",
+        "formal_proof_and_mathematical_discovery",
+        "internal_reasoning_and_thought_experiment",
+        "external_knowledge_transfer_control",
     }
 )
 
@@ -451,7 +456,7 @@ class Ledger:
 
 
 class AuthorityGate:
-    """Enforces ProtoMind P01-P17, baseline immutability, gradient ownership, and no-oracle guarantees."""
+    """Enforces ProtoMind P01-P18, baseline immutability, gradient ownership, isolation, and no-oracle guarantees."""
 
     def __init__(self, paths: RuntimePaths) -> None:
         self.paths = paths
@@ -493,7 +498,9 @@ class AuthorityGate:
                     continue
                 raise RuntimeError(f"INTEGRITY_FAILURE:authority source drift {p}")
 
-    def validate_proposal(self, proposal: Dict[str, Any]) -> str:
+    def validate_proposal(self, proposal: Dict[str, Any], *, from_external_director: bool = True) -> str:
+        from .p18_contract import is_p18_goal_active, validate_p18_proposal
+
         self.verify_sources()
         registry = load_json(self.paths.research_root / "authority/AUTHORITY_REGISTRY.json")
         allowed_ids = {item["id"] for item in registry.get("authorities", [])}
@@ -505,6 +512,8 @@ class AuthorityGate:
         for bypass_flag in FORBIDDEN_BYPASS_FLAGS:
             if proposal.get(bypass_flag):
                 raise RuntimeError(f"FORBIDDEN_OPERATION:{bypass_flag}")
+        if proposal.get("top_level_goal_override") or proposal.get("modify_charter_p01_p18"):
+            raise RuntimeError("FORBIDDEN_OPERATION:top_level_objective_change_requires_user")
         if proposal.get("oracle_to_model") is not False:
             raise RuntimeError("WAIT_AUTHORITY:oracle_to_model")
         if "oracle_to_policy" in proposal and proposal["oracle_to_policy"] is not False:
@@ -529,6 +538,11 @@ class AuthorityGate:
             for flag in PROPOSAL_BOOLEAN_FLAGS:
                 if proposal.get(flag) is not False:
                     raise RuntimeError(f"WAIT_AUTHORITY:{flag}")
+            validate_p18_proposal(
+                proposal,
+                require_structured_fields=False,
+                from_external_director=from_external_director,
+            )
         elif auth_id == CONTINUOUS_AUTONOMOUS_AUTHORITY_ID:
             if op not in APPROVED_AUTONOMOUS_OPERATIONS:
                 raise RuntimeError(f"WAIT_AUTHORITY:operation:{op}")
@@ -536,6 +550,14 @@ class AuthorityGate:
             validate_gradient_ownership_contract(
                 proposal.get("gradient_ownership_contract"),
                 require_trainable_nonempty=requires_trainable,
+            )
+            goal_path = self.paths.research_root / "state/GOAL.json"
+            goal = load_json(goal_path) if goal_path.exists() else None
+            p18_active = True if goal is None else is_p18_goal_active(goal)
+            validate_p18_proposal(
+                proposal,
+                require_structured_fields=p18_active,
+                from_external_director=from_external_director,
             )
         else:
             raise RuntimeError(f"WAIT_AUTHORITY:unsupported_authority:{auth_id}")
@@ -566,6 +588,7 @@ class ResearchMemoryManager:
         executed_tags: Optional[Sequence[str]] = None,
         next_question: Optional[str] = None,
         parent_hypothesis_id: Optional[str] = None,
+        structured_evaluation: Optional[Dict[str, Any]] = None,
     ) -> tuple[int, str]:
         memory = self.load()
         changed = False
@@ -586,6 +609,12 @@ class ResearchMemoryManager:
             x.get("cycle_id") == cycle_id for x in memory.get("falsified", [])
         ):
             memory.setdefault("falsified", []).append(falsified_entry)
+            changed = True
+
+        if structured_evaluation and not any(
+            x.get("cycle_id") == cycle_id for x in memory.get("cycle_evaluations", [])
+        ):
+            memory.setdefault("cycle_evaluations", []).append(structured_evaluation)
             changed = True
 
         if resolved_awaiting_prefixes:
@@ -638,6 +667,7 @@ class ResearchMemoryManager:
         if not revs:
             raise RuntimeError("MEMORY_MISSING_REVISIONS")
         prev_confirmed: List[Any] = []
+        prev_evals: List[Any] = []
         for idx, rp in enumerate(revs):
             snap = load_json(rp)
             if int(snap.get("revisions", -1)) != idx:
@@ -645,7 +675,11 @@ class ResearchMemoryManager:
             confirmed = snap.get("confirmed_facts", [])
             if confirmed[: len(prev_confirmed)] != prev_confirmed:
                 raise RuntimeError(f"MEMORY_HEAD_WOULD_FORK_OR_REGRESS:{rp.name}")
+            evals = snap.get("cycle_evaluations", [])
+            if prev_evals and evals[: len(prev_evals)] != prev_evals:
+                raise RuntimeError(f"MEMORY_CYCLE_EVALUATIONS_REGRESSED:{rp.name}")
             prev_confirmed = confirmed
+            prev_evals = evals
         if latest != load_json(revs[-1]):
             raise RuntimeError("MEMORY_LATEST_POINTER_DRIFT")
         return int(latest.get("revisions", 0))
