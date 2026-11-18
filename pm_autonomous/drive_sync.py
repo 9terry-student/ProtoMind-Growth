@@ -231,13 +231,19 @@ def build_memory_provenance(research_root: Path) -> Dict[str, Any]:
             }
         )
     latest_p = mem_dir / "LATEST.json"
-    return {
+    provenance = {
         "schema": "pm_ag_memory_provenance_v1",
-        "generated_at": utc_now_iso(),
         "latest_revision": load_json(latest_p).get("revisions") if latest_p.exists() else None,
         "latest_sha256": sha_file(latest_p) if latest_p.exists() else None,
         "revisions": entries,
     }
+    provenance_path = mem_dir / "MEMORY_PROVENANCE.json"
+    if provenance_path.exists():
+        previous = load_json(provenance_path)
+        generated_at = previous.pop("generated_at", None)
+        if isinstance(generated_at, str) and previous == provenance:
+            return {**provenance, "generated_at": generated_at}
+    return {**provenance, "generated_at": utc_now_iso()}
 
 
 def _collect_cycle_entries(research_root: Path, cycle_id: str) -> List[Tuple[str, Path]]:

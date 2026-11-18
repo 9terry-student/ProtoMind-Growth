@@ -113,7 +113,7 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
     clock = 2_000_000_000
     fail_wait = True
     lost_controller = True
-    rejected_director = False
+    rejected_directors = 0
     memory_interrupted = True
     original = core.atomic_write_json
     run_research = engine.run_research_source
@@ -136,7 +136,7 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
         return {"included_only": True}
 
     def launch(_cli, attempt, _timeout, _stop):
-        nonlocal lost_controller, rejected_director
+        nonlocal lost_controller, rejected_directors
         slot = attempt.parent.parent
         job = load_json(slot / "job.json")
         role, cid = job["role"], job["cycle_id"]
@@ -158,13 +158,18 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
                 execution_scope=DEV_SCOPE, question=f"Does control {index} refute the modular hypothesis?",
                 implementation=f"synthetic_probe_{index}", budget_ceiling={"preregistered_budget_seconds": 150},
             )
-            if not rejected_director:
-                rejected_director = True
+            if rejected_directors == 0:
+                rejected_directors += 1
                 payload["prior_knowledge_inventory"]["initial_parameters_and_pretraining"] = {"wrong_type": True}
+            elif rejected_directors == 1:
+                rejected_directors += 1
+                assert "PreviousAttemptFailure=" in request["prompt"]
+                assert "p18_incomplete_prior_knowledge_inventory" in request["prompt"]
+                payload["gradient_ownership_contract"]["trainable_modules"] = []
             else:
                 if index == 1:
                     assert "PreviousAttemptFailure=" in request["prompt"]
-                    assert "p18_incomplete_prior_knowledge_inventory" in request["prompt"]
+                    assert "gradient_ownership_empty_trainable_modules" in request["prompt"]
                 proposals[cid] = payload
         else:
             payload = proposals[cid]
@@ -228,12 +233,13 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
     with pytest.raises(KeyboardInterrupt, match="immutable revision"):
         run()
     assert run()["status"] == "COMPLETE"
-    assert len(calls) == 14 and len({slot_id for slot_id, _, _ in calls}) == 13
-    assert len(probes) == 15
+    assert len(calls) == 15 and len({slot_id for slot_id, _, _ in calls}) == 14
+    assert len(probes) == 16
     rejected = root / "slots" / calls[1][0]
     assert load_json(rejected / "FAILURE.json")["category"] == worker.DIRECTOR_REJECTION
     assert (rejected / "CODEX_CLI/attempt-02/REJECTED_RESPONSE.json").is_file()
-    assert calls[2][0] != calls[1][0]
+    assert len({call[0] for call in calls[1:4]}) == 3
+    assert load_json(root / "slots" / calls[2][0] / "FAILURE.json")["category"] == worker.DIRECTOR_REJECTION
     assert all(sha_file(path) == sha for path, sha in initial.items())
     assert not (old_slot / "CODEX_CLI").exists()
     assert ResearchMemoryManager(root).verify_lineage() == 3
@@ -255,7 +261,8 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
     assert len(receipts) == 4
     assert all(load_json(p)["git"]["pushed"] and load_json(p)["drive"]["files"] > 0 for p in receipts)
     assert _git(paths.repo_root, "rev-parse", "HEAD") == _git(tmp_path / "remote", "rev-parse", f"refs/heads/{paths.agent_branch}")
-    assert sha_file(root / "memory/LATEST.json") == sha_file(drive_root / "AntigravityContinuous/memory/LATEST.json")
+    for name in ("LATEST.json", "MEMORY_PROVENANCE.json", "revision-000003.json"):
+        assert sha_file(root / "memory" / name) == sha_file(drive_root / "AntigravityContinuous/memory" / name)
 
 
 def test_process_kill_preserves_pending_quota_wait(tmp_path):

@@ -55,7 +55,8 @@ RETRYABLE = {"CODEX_QUOTA", "TRANSIENT_FAILURE", "ORDINARY_USAGE_DENIED"}
 DIRECTOR_REJECTION = "DIRECTOR_RESPONSE_REJECTED"
 DIRECTOR_CORRECTABLE = (
     "WAIT_AUTHORITY:p18_", "WAIT_AUTHORITY:operation:", "WAIT_AUTHORITY:incomplete proposal",
-    "WAIT_AUTHORITY:non_bool_", "INTEGRITY_FAILURE:director missing required fields",
+    "WAIT_AUTHORITY:non_bool_", "WAIT_AUTHORITY:gradient_ownership_",
+    "INTEGRITY_FAILURE:director missing required fields",
     "INTEGRITY_FAILURE:director expected ", "INTEGRITY_FAILURE:director output schema ",
 )
 
