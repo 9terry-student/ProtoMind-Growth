@@ -112,3 +112,26 @@ def test_protocol_successor_keeps_old_issuance_and_receipts(tmp_path, monkeypatc
             verify_successor(paths, successor, db)
     finally:
         db.close()
+
+
+
+def test_windows_atomic_status_retries_transient_sharing_violation(tmp_path, monkeypatch):
+    from pm_autonomous import core
+
+    replace = core.os.replace
+    attempts = []
+
+    def briefly_busy(src, dst):
+        attempts.append(dst)
+        if len(attempts) == 1:
+            exc = PermissionError("synthetic Windows sharing violation")
+            exc.winerror = 32
+            raise exc
+        return replace(src, dst)
+
+    monkeypatch.setattr(core.os, "replace", briefly_busy)
+    target = tmp_path / "state.json"
+    atomic_write_json(target, {"status": "WAIT_RESET"})
+    assert attempts == [target, target]
+    assert load_json(target)["status"] == "WAIT_RESET"
+    assert not list(tmp_path.glob("*.tmp"))
