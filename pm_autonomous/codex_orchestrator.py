@@ -1,0 +1,353 @@
+"""Drive pending research slots with source-only, subscription-backed Codex CLI turns."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from threading import Timer
+import time
+from typing import Any
+from uuid import UUID
+
+from .adapters import get_platform_adapter
+from .core import (
+    PROPOSAL_BOOLEAN_FLAGS, PROPOSAL_REQUIRED_TEXT_FIELDS, atomic_write_json, check_scientific_hold,
+    digest, load_json, sha_file, utc_now_iso,
+)
+from .quota import classify_codex_admission, classify_provider_error, extract_codex_bucket
+from .roles import CodexSlotBackend
+from .slots import RoleSlotLedger, validate_slot_response
+from .supervisor import default_runtime_paths, main as supervisor
+
+
+# The slot contracts allow role-specific nested and optional values. Transport the
+# existing JSON object as text in a strict CLI schema and validate it locally.
+ENVELOPE = {
+    "type": "object",
+    "properties": {"response_json": {"type": "string"}},
+    "required": ["response_json"],
+    "additionalProperties": False,
+}
+CLI_CONFIG = (
+    "-c", 'forced_login_method="chatgpt"',
+    "-c", 'model_provider="openai"',
+    "-c", 'chatgpt_base_url="https://chatgpt.com/backend-api/"',
+    "-c", 'approval_policy="never"',
+    "-c", 'web_search="disabled"',
+    "-c", "mcp_servers={}",
+    "--disable", "plugins",
+    "--disable", "apps",
+    "--disable", "hooks",
+    "--disable", "shell_tool",
+    "--disable", "multi_agent",
+    "--disable", "multi_agent_v2",
+)
+RETRYABLE = {"CODEX_QUOTA", "TRANSIENT_FAILURE", "ORDINARY_USAGE_DENIED"}
+
+
+def cli_environment() -> dict[str, str]:
+    # Do not inherit API keys, custom endpoints, proxy credentials or app tools.
+    names = {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE",
+             "LOCALAPPDATA", "APPDATA", "HOME", "CODEX_HOME", "COMSPEC"}
+    return {key: value for key, value in os.environ.items() if key.upper() in names}
+
+
+def observe_quota(cli: str, cwd: Path) -> dict[str, Any]:
+    """Check ChatGPT account and included capacity before each new dispatch."""
+    proc = subprocess.Popen(
+        [cli, "app-server", *CLI_CONFIG], cwd=cwd, env=cli_environment(),
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        text=True, encoding="utf-8",
+    )
+    timer = Timer(20, proc.kill)
+    timer.start()
+    try:
+        assert proc.stdin is not None and proc.stdout is not None
+
+        def send(message: dict) -> None:
+            proc.stdin.write(json.dumps(message) + "\n")
+            proc.stdin.flush()
+
+        def rpc(number: int, method: str, **params: Any) -> dict:
+            send({"id": number, "method": method, **({"params": params} if params else {})})
+            for line in proc.stdout:
+                reply = json.loads(line)
+                if reply.get("id") == number:
+                    if not isinstance(reply.get("result"), dict):
+                        break
+                    return reply["result"]
+            raise RuntimeError(f"UNKNOWN_OUTCOME:Codex quota observer could not complete {method}")
+
+        rpc(1, "initialize", clientInfo={"name": "pm_codex_slots", "version": "1"})
+        send({"method": "initialized"})
+        account = rpc(2, "account/read", refreshToken=False)
+        if (account.get("account") or {}).get("type") != "chatgpt":
+            raise RuntimeError("ORDINARY_USAGE_DENIED:ChatGPT authentication required")
+        limits = rpc(3, "account/rateLimits/read")
+    finally:
+        timer.cancel()
+        proc.kill()
+        proc.communicate()
+
+    receipt = {"source": "codex_app_server:account/rateLimits/read",
+               "observed_at": utc_now_iso(), "limits": limits}
+    admission = classify_codex_admission(receipt)
+    if not admission.allowed:
+        reset = (admission.reset_plan or {}).get("reset_at_utc")
+        raise RuntimeError(f"{admission.category}:{admission.reason}" + (f" until {reset}" if reset else ""))
+
+    bucket = extract_codex_bucket(limits)
+    assert bucket is not None
+    credits = bucket.get("credits") or {}
+    if (
+        bucket.get("spendControlReached") is not False
+        or credits.get("hasCredits") is not False or credits.get("unlimited") is not False
+        or str(credits.get("balance")) not in {"0", "0.0", "0.00"}
+    ):
+        raise RuntimeError("PAID_GATE_BLOCKED:cannot exclude purchased credit usage")
+    return {"source": receipt["source"], "observed_at": receipt["observed_at"],
+            "primary": bucket["primary"], "secondary": bucket["secondary"]}
+
+
+def read_turn(events_path: Path) -> tuple[str, str, dict | None, str]:
+    """Accept only a complete single-turn CLI stream with a genuine thread ID."""
+    if not events_path.is_file():
+        return "", "", None, "UNKNOWN_OUTCOME"
+    thread_id = ""
+    answer = ""
+    usage = None
+    failed = ""
+    started = False
+    try:
+        with events_path.open(encoding="utf-8") as events:
+            for line in events:
+                event = json.loads(line)
+                kind = event["type"]
+                if usage is not None or failed:
+                    raise ValueError("events after the terminal event")
+                if kind == "thread.started" and not thread_id:
+                    thread_id = str(UUID(event["thread_id"]))
+                elif kind == "turn.started" and thread_id and not started:
+                    started = True
+                elif kind in {"item.started", "item.updated", "item.completed"} and started:
+                    item = event["item"]
+                    if item["type"] not in {"reasoning", "agent_message"}:
+                        raise RuntimeError("INTEGRITY_FAILURE:Codex role used a tool")
+                    if kind == "item.completed" and item["type"] == "agent_message":
+                        answer = item["text"]
+                elif kind == "turn.completed" and started and answer:
+                    usage = event["usage"]
+                    if not isinstance(usage, dict):
+                        raise ValueError("missing usage")
+                elif kind == "turn.failed" and started:
+                    failed = event["error"]["message"]
+                elif kind != "error":
+                    raise ValueError("unexpected CLI event")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise RuntimeError("UNKNOWN_OUTCOME:invalid Codex event stream") from exc
+    category = "COMPLETED" if usage is not None else classify_provider_error(
+        failed, confirmed_failure=bool(failed), completed=False, has_answer=bool(answer),
+    )
+    return thread_id, answer, usage, category
+
+
+def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path) -> None:
+    deadline = time.monotonic() + timeout
+    with (attempt / "prompt.txt").open("rb") as stdin, (attempt / "events.jsonl").open("xb") as events, (
+        attempt / "stderr.log"
+    ).open("xb") as stderr:
+        proc = subprocess.Popen(
+            [cli, "exec", "--ignore-user-config", "--ephemeral", *CLI_CONFIG, "--sandbox", "read-only",
+             "--skip-git-repo-check", "--json", "--output-schema", str(attempt / "transport_schema.json"), "-"],
+            cwd=attempt / "sandbox", env=cli_environment(), stdin=stdin, stdout=events, stderr=stderr,
+        )
+        try:
+            while proc.poll() is None:
+                if stop.exists():
+                    raise RuntimeError("STOPPED:stop requested during role turn")
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("UNKNOWN_OUTCOME:Codex dispatch timed out")
+                time.sleep(0.25)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            events.flush()
+            os.fsync(events.fileno())
+    atomic_write_json(attempt / "PROCESS_EXIT.json", {"returncode": proc.returncode, "at": utc_now_iso()})
+
+
+def service_slot(
+    research_root: Path, status: dict, cli: str, supervisor_args: list[str], *, retry: bool,
+) -> None:
+    pending = status["pending_slot"]
+    ledger = RoleSlotLedger(research_root)
+    slot = Path(pending["slot_dir"]).resolve()
+    if slot.parent != ledger.slots_dir.resolve() or slot.name != pending["slot_id"]:
+        raise RuntimeError("INTEGRITY_FAILURE:pending slot directory mismatch")
+    job = ledger.verify_slot_binding(slot)
+    cycle_id, role = job["cycle_id"], job["role"]
+    if cycle_id != pending["cycle_id"] or role != pending["role"]:
+        raise RuntimeError("INTEGRITY_FAILURE:pending slot role/cycle mismatch")
+    check_scientific_hold(research_root, cycle_id)
+    state = ledger.snapshot(slot)
+    ledger.verify_intent(slot, state)
+    if "failure" in state or (slot / "FAILURE.json").exists():
+        raise RuntimeError("INTEGRITY_FAILURE:pending slot already has failure")
+    if (slot / "RESULT_CAPSULE.json").is_file():
+        result = ledger.load_verified_result(slot)
+        if not result.get("subagent_conversation_id") or result["execution_provenance"] not in {
+            CodexSlotBackend.execution_provenance, "LIVE_ANTIGRAVITY_AI_SUBAGENT",
+        }:
+            raise RuntimeError("INTEGRITY_FAILURE:existing result missing live role provenance")
+        return
+
+    request = load_json(slot / "REQUEST.json")
+    schema = load_json(slot / "OUTPUT_SCHEMA.json")
+    if schema != request["output_schema"] or request["role"] != role:
+        raise RuntimeError("INTEGRITY_FAILURE:slot output schema or role mismatch")
+    prompt = (
+        "Work only from the role packet below. Do not use tools, inspect files, run programs, or submit a slot. "
+        "Supply the full role response object as JSON text in the response_json field. "
+        "Follow this slot contract: " + json.dumps(schema)
+    )
+    if role == "director":
+        prompt += (
+            "\nThese fields must be nonempty plain JSON strings: " + ", ".join(PROPOSAL_REQUIRED_TEXT_FIELDS)
+            + ". These flags must be JSON booleans: " + ", ".join(sorted(PROPOSAL_BOOLEAN_FLAGS)) + "."
+            + " For research, set a finite numeric budget_ceiling.preregistered_budget_seconds and use only local CPU data."
+        )
+    if role == "critic":
+        prompt += "\nReturn assessment as a concise verdict string. Use the Supervisor verification receipt for paired execution evidence."
+    prompt += "\n\n" + request["prompt"]
+    run_dir = slot / "CODEX_CLI"
+    run_dir.mkdir(exist_ok=True)
+    previous = sorted(run_dir.glob("attempt-*"))
+    binding = {"slot_id": slot.name, "request_sha256": job["request_sha256"],
+               "intent_sha256": sha_file(slot / "INTENT.json"), "prompt_digest": digest(prompt)}
+    stop = research_root / "state/STOP_REQUEST.json"
+    attempt = previous[-1] if previous else run_dir / "attempt-01"
+    if (attempt / "DISPATCH.json").is_file():
+        dispatch = load_json(attempt / "DISPATCH.json")
+        if dispatch.get("binding") != binding:
+            raise RuntimeError("INTEGRITY_FAILURE:Codex dispatch request drift")
+        _, _, _, category = read_turn(attempt / "events.jsonl")
+        if category in RETRYABLE and retry and len(previous) < 3 and "result" not in state:
+            attempt = run_dir / f"attempt-{len(previous) + 1:02d}"
+    if not (attempt / "DISPATCH.json").is_file():
+        if "result" in state:
+            raise RuntimeError("INTEGRITY_FAILURE:result ledger event without the original Codex evidence")
+        if stop.exists():
+            raise RuntimeError("STOPPED:stop requested before dispatch")
+        sandbox = attempt / "sandbox"
+        sandbox.mkdir(parents=True, exist_ok=True)
+        if any(sandbox.iterdir()):
+            raise RuntimeError("INTEGRITY_FAILURE:Codex sandbox must be empty")
+        quota = observe_quota(cli, sandbox)
+        if stop.exists():
+            raise RuntimeError("STOPPED:stop requested after quota check")
+        timeout = float(job["timeout_seconds"])
+        if not math.isfinite(timeout) or not 0 < timeout <= 3600:
+            raise RuntimeError("INTEGRITY_FAILURE:invalid slot timeout")
+        atomic_write_json(attempt / "transport_schema.json", ENVELOPE)
+        (attempt / "prompt.txt").write_text(prompt, encoding="utf-8", newline="\n")
+        atomic_write_json(attempt / "DISPATCH.json", {
+            "binding": binding, "source": "codex exec --json", "cli_sha256": sha_file(cli), "quota": quota,
+            "created_at": utc_now_iso(),
+        })
+        launch_turn(cli, attempt, timeout, stop)
+
+    thread_id, answer, usage, category = read_turn(attempt / "events.jsonl")
+    if category != "COMPLETED":
+        raise RuntimeError(f"{category}:slot {slot.name}, attempt evidence kept at {attempt}")
+    envelope = json.loads(answer)
+    if not isinstance(envelope, dict) or set(envelope) != {"response_json"} or not isinstance(envelope["response_json"], str):
+        raise RuntimeError("INTEGRITY_FAILURE:invalid Codex transport envelope")
+    payload = validate_slot_response(role, request, json.loads(envelope["response_json"]))
+    evidence = {"thread_id": thread_id, "usage": usage, "response_sha256": digest(payload),
+                "events_sha256": sha_file(attempt / "events.jsonl"), **binding}
+    evidence_path = attempt / "COMPLETION.json"
+    if evidence_path.exists() and load_json(evidence_path) != evidence:
+        raise RuntimeError("INTEGRITY_FAILURE:Codex completion evidence drift")
+    atomic_write_json(evidence_path, evidence)
+    response_path = attempt / "response.json"
+    atomic_write_json(response_path, payload)
+    if stop.exists():
+        raise RuntimeError("STOPPED:validated response is ready for submission on resume")
+    supervisor([*supervisor_args, "--submit-slot", str(slot), str(response_path), "--subagent-id", thread_id])
+
+
+def drive(research_root: Path, cli: str, supervisor_args: list[str], *, max_cycles: int,
+          max_turns: int, retry: bool) -> dict:
+    state_dir = research_root / "state"
+    status_path = state_dir / "STATUS.json"
+    registry_dir = research_root / "registry"
+    if not status_path.is_file() or not any(
+        (registry_dir / name).is_file() for name in ("events.sqlite", "events_snapshot.jsonl")
+    ):
+        raise RuntimeError("INTEGRITY_FAILURE:existing initialized research root required")
+    with get_platform_adapter().host_lock(state_dir / "codex-orchestrator.lock"):
+        initial_count = load_json(status_path).get("completed_cycles", 0)
+        turns = 0
+        while True:
+            status = load_json(status_path)
+            cycle_path = status.get("cycle_path")
+            if cycle_path:
+                check_scientific_hold(research_root, Path(cycle_path).name)
+            completed = status.get("completed_cycles", 0) - initial_count
+            if completed >= max_cycles or (state_dir / "STOP_REQUEST.json").exists():
+                return {"status": "STOPPED" if completed < max_cycles else "COMPLETE",
+                        "completed_this_run": completed, "processed_slots": turns}
+            if status.get("status") == "AWAITING_AGENT_TURN":
+                if turns >= max_turns:
+                    return {"status": "TURN_LIMIT", "completed_this_run": completed, "processed_slots": turns}
+                service_slot(research_root, status, cli, supervisor_args, retry=retry)
+                turns += 1
+            supervisor([*supervisor_args, "--once"])
+            daemon = load_json(state_dir / "DAEMON_STATUS.json")
+            if daemon.get("status") not in {"AWAITING_AGENT_TURN", "COMPLETED_MAX_CYCLES", "STOPPED"}:
+                return daemon
+            if daemon.get("status") == "STOPPED" and not daemon.get("completed_this_run"):
+                return daemon
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--research-root", type=Path, default=default_runtime_paths().research_root)
+    parser.add_argument("--baseline-root", type=Path)
+    parser.add_argument("--max-cycles", type=int, default=1)
+    parser.add_argument("--max-turns", type=int, default=8)
+    parser.add_argument("--retry-confirmed-failure", action="store_true")
+    parser.add_argument("--no-auto-sync-drive", action="store_true")
+    parser.add_argument("--no-auto-git-backup", action="store_true")
+    args = parser.parse_args(argv)
+    if min(args.max_cycles, args.max_turns) <= 0:
+        parser.error("limits must be positive")
+    root = args.research_root.resolve()
+    supervisor_args = ["--mode", "codex-slots", "--research-root", str(root)]
+    if args.baseline_root:
+        supervisor_args += ["--baseline-root", str(args.baseline_root.resolve())]
+    for flag in ("no-auto-sync-drive", "no-auto-git-backup"):
+        if getattr(args, flag.replace("-", "_")):
+            supervisor_args.append("--" + flag)
+    cli = shutil.which("codex")
+    if not cli:
+        print(json.dumps({"status": "ENVIRONMENT_MISMATCH", "reason": "Codex CLI is not installed"}))
+        return 1
+    try:
+        result = drive(root, cli, supervisor_args, max_cycles=args.max_cycles,
+                       max_turns=args.max_turns, retry=args.retry_confirmed_failure)
+        print(json.dumps(result))
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(json.dumps({"status": str(exc).split(":", 1)[0], "reason": str(exc)}))
+        return 1
+    return 0 if result["status"] in {"COMPLETE", "TURN_LIMIT", "STOPPED"} else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

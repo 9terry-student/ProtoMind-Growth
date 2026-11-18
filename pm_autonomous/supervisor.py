@@ -20,7 +20,7 @@ import time
 from typing import Any, Dict, Optional
 
 from .adapters import get_platform_adapter
-from .core import Ledger, RuntimePaths, atomic_write_json, load_json, utc_now_iso
+from .core import Ledger, RuntimePaths, atomic_write_json, check_scientific_hold, load_json, utc_now_iso
 from .engine import AntigravityResearchEngine, bootstrap_workspace, upgrade_workspace_authority
 from .restore import restore_workspace_from_snapshot, save_recovery_pointer
 from .roles import AntigravityAutonomousBackend, AntigravitySubagentBackend, CodexSlotBackend
@@ -139,7 +139,8 @@ def run_continuous_loop(
                 msg = str(exc)
                 cat = msg.split(":", 1)[0]
                 if cat in (
-                    "STOPPED", "INTEGRITY_FAILURE", "UNKNOWN_OUTCOME", "ORDINARY_USAGE_DENIED", "PAID_GATE_BLOCKED"
+                    "STOPPED", "INTEGRITY_FAILURE", "UNKNOWN_OUTCOME", "ORDINARY_USAGE_DENIED", "PAID_GATE_BLOCKED",
+                    "SCIENTIFIC_HOLD",
                 ) or msg.startswith("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:"):
                     _write_daemon_state(
                         paths,
@@ -298,6 +299,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         slot_root = slot_dir.parent.parent
         provenance = AntigravitySubagentBackend.execution_provenance
         with get_platform_adapter().host_lock(slot_root / "state/controller.lock"):
+            ledger = RoleSlotLedger(slot_root)
+            job = ledger.verify_slot_binding(slot_dir)
+            check_scientific_hold(slot_root, job["cycle_id"])
             if args.mode == "codex-slots":
                 status = load_json(slot_root / "state/STATUS.json")
                 pending = status.get("pending_slot") or {}
@@ -309,7 +313,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                     raise RuntimeError("INTEGRITY_FAILURE:slot is no longer the current pending turn")
                 provenance = CodexSlotBackend.execution_provenance
                 if (slot_dir / "RESULT_CAPSULE.json").exists():
-                    prior = RoleSlotLedger(slot_root).load_verified_result(slot_dir)
+                    prior = ledger.load_verified_result(slot_dir)
                     if (
                         prior.get("execution_provenance") != provenance
                         or prior.get("subagent_conversation_id") != args.subagent_id
@@ -317,6 +321,11 @@ def main(argv: Optional[list[str]] = None) -> int:
                         raise RuntimeError("INTEGRITY_FAILURE:slot already submitted by a different session")
                 elif (slot_dir / "FAILURE.json").exists():
                     raise RuntimeError("INTEGRITY_FAILURE:slot already has a failure record")
+                roles_dir = slot_root / "experiments" / job["cycle_id"] / "roles"
+                for path in roles_dir.glob("*/*-SLOT_RECEIPT.json"):
+                    receipt = load_json(path)
+                    if receipt.get("slot_id") != slot_dir.name and receipt.get("subagent_conversation_id") == args.subagent_id:
+                        raise RuntimeError("INTEGRITY_FAILURE:slot session already used by another role turn")
             cap = submit_slot_response_file(
                 slot_dir,
                 payload,

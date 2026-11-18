@@ -98,6 +98,11 @@ expected = sys.argv[3]
 work_dir = pathlib.Path(sys.argv[4]).resolve()
 artifacts_dir = pathlib.Path(sys.argv[5]).resolve()
 artifacts_dir.mkdir(parents=True, exist_ok=True)
+read_roots = tuple(pathlib.Path(p) for p in json.loads(os.environ.get("PM_RESEARCH_READ_ROOTS", "[]")))
+read_files = {pathlib.Path(p) for p in json.loads(os.environ.get("PM_RESEARCH_READ_FILES", "[]"))}
+
+def inside(path, roots):
+    return any(path == root or root in path.parents for root in roots)
 
 if os.environ.get("PM_REQUIRE_TORCH") == "1":
     import torch
@@ -107,23 +112,33 @@ if os.environ.get("PM_REQUIRE_TORCH") == "1":
 def audit(event, args):
     if event == "open":
         path, mode, flags = args
-        if not isinstance(mode, str):
-            return
-        is_write = any(c in mode for c in "wax+") or (
-            isinstance(flags, int) and bool(flags & (1 | 2 | 64 | 512 | 1024))
+        is_write = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (
+            isinstance(flags, int) and bool(flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND))
         )
-        if is_write:
+        if is_write or read_roots:
             if not isinstance(path, (str, bytes, os.PathLike)):
-                raise PermissionError("RESEARCH_WRITE_PATH_DENIED")
+                raise PermissionError("RESEARCH_OPEN_PATH_DENIED")
             resolved = pathlib.Path(os.fsdecode(path)).resolve()
-            allowed = (
-                resolved == work_dir
-                or work_dir in resolved.parents
-                or resolved == artifacts_dir
-                or artifacts_dir in resolved.parents
-            )
-            if not allowed:
+            if is_write and not inside(resolved, (work_dir, artifacts_dir)):
                 raise PermissionError(f"RESEARCH_WRITE_OUTSIDE_SANDBOX:{resolved}")
+            if not is_write and resolved not in read_files and not inside(resolved, read_roots):
+                raise PermissionError(f"RESEARCH_READ_OUTSIDE_SANDBOX:{resolved}")
+    if read_roots and event in {"os.listdir", "os.scandir"}:
+        path = args[0] if args else None
+        path = "." if path is None else path
+        if not isinstance(path, (str, bytes, os.PathLike)) or not inside(pathlib.Path(os.fsdecode(path)).resolve(), read_roots):
+            raise PermissionError("RESEARCH_DIRECTORY_READ_OUTSIDE_SANDBOX")
+    if read_roots and event in {
+        "os.remove", "os.rmdir", "os.mkdir", "os.rename", "os.truncate", "os.chmod", "os.utime",
+        "os.link", "os.symlink",
+    }:
+        paths = args[:2] if event in {"os.rename", "os.link", "os.symlink"} else args[:1]
+        if event in {"os.link", "os.symlink"} or any(
+            not isinstance(p, (str, bytes, os.PathLike))
+            or not inside(pathlib.Path(os.fsdecode(p)).resolve(), (work_dir, artifacts_dir))
+            for p in paths
+        ):
+            raise PermissionError("RESEARCH_PATH_MUTATION_OUTSIDE_SANDBOX")
     if event.startswith(("socket.", "subprocess.", "ctypes.", "winreg.")) or event in {
         "os.system", "os.spawn", "os.posix_spawn", "os.exec", "os.startfile",
         "os.fork", "os.chdir",
@@ -458,6 +473,7 @@ def run_research_source(
     heartbeat_path: Optional[Path] = None,
     error_log_root: Optional[Path] = None,
     require_torch: bool = True,
+    restrict_role_reads: bool = False,
     extra_env: Optional[Dict[str, str]] = None,
     clock: Callable[[], float] = time.monotonic,
     sleep_fn: Callable[[float], None] = time.sleep,
@@ -497,6 +513,18 @@ def run_research_source(
     env["MKL_NUM_THREADS"] = "1"
     if extra_env:
         env.update({str(k): str(v) for k, v in extra_env.items()})
+    if restrict_role_reads:
+        source_roots = [
+            path for root in (repo_root, baseline_root)
+            for path in (root / "pm_autonomous", *root.glob("track_b_*")) if path.is_dir()
+        ]
+        interpreter = Path(resolved_py).resolve()
+        env["PM_RESEARCH_READ_ROOTS"] = json.dumps([
+            str(p.resolve()) for p in (work_dir, artifacts_dir, interpreter.parent, *source_roots)
+        ])
+        env["PM_RESEARCH_READ_FILES"] = json.dumps([
+            str(p.resolve()) for p in (input_path, baseline_root / "evidence/v09/checkpoints/model0.pt")
+        ])
 
     effective_unit_timeout = unit_timeout if unit_timeout is not None else timeout
 
@@ -650,6 +678,8 @@ def run_research_source(
                 proc.wait(timeout=5)
 
     elapsed_total = round(clock() - start_ts, 3)
+    if max_total_wall_seconds is not None and timed_out_reason is None and elapsed_total > max_total_wall_seconds:
+        timed_out_reason = f"RESEARCH_TOTAL_WALL_CEILING:exceeded_{max_total_wall_seconds}s"
     stdout_text = stdout_log.read_text(encoding="utf-8", errors="replace") if stdout_log.exists() else ""
     stderr_text = stderr_log.read_text(encoding="utf-8", errors="replace") if stderr_log.exists() else ""
     art_cnt, _, _ = _artifacts_progress(artifacts_dir)
@@ -671,6 +701,7 @@ def run_research_source(
         "max_rss_mib": max_rss_mib,
         "timed_out_reason": timed_out_reason,
         "stdout_tail": stdout_text[-4000:],
+        "stdout_sha256": sha_file(stdout_log),
         "stderr_tail": stderr_text[-4000:],
         "source_sha256": sha_file(code_path),
         "input_sha256": input_sha,

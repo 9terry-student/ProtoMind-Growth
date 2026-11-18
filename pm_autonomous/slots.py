@@ -21,7 +21,10 @@ from typing import Any, Dict, List, Optional
 import uuid
 
 from .adapters import PlatformAdapter, get_platform_adapter
-from .core import atomic_write_json, canonical, digest, load_json, once_write_json, sha_file, utc_now_iso
+from .core import (
+    PROPOSAL_BOOLEAN_FLAGS, PROPOSAL_REQUIRED_TEXT_FIELDS,
+    atomic_write_json, canonical, digest, load_json, once_write_json, sha_file, utc_now_iso,
+)
 from .quota import classify_provider_error
 
 PM_ROLE_SCHEMAS: Dict[str, Dict[str, Any]] = {
@@ -150,6 +153,10 @@ def validate_role_response(
     missing = [k for k in req if k not in payload]
     if missing:
         raise RuntimeError(f"INTEGRITY_FAILURE:{role} missing required fields {missing}")
+    if role in ("executor", "reviewer") and (
+        not isinstance(payload["python_source"], str) or not payload["python_source"].strip()
+    ):
+        raise RuntimeError(f"INTEGRITY_FAILURE:{role} requires Python source text")
     if p18_required:
         from .p18_contract import validate_p18_critic_output, validate_p18_proposal
 
@@ -162,6 +169,44 @@ def validate_role_response(
             )
         elif role == "critic":
             validate_p18_critic_output(payload, proposal=payload)
+    return payload
+
+
+def validate_slot_response(
+    role: str, request: Dict[str, Any], response: Any, *, strict_schema: bool = True,
+) -> Dict[str, Any]:
+    source = request.get("source") or {}
+    p18_required = bool(source.get("p18_required")) or (
+        role == "director" and isinstance(response, dict)
+        and response.get("authority_id") == "PM-USER-20261116-CONTINUOUS-AUTONOMOUS"
+    )
+    payload = validate_role_response(role, response, p18_required=p18_required)
+    # Historic Antigravity diagnostic responses predate enforcing the supplementary schema.
+    if not strict_schema:
+        return payload
+    if role in ("reviewer", "critic"):
+        field = "verdict" if role == "reviewer" else "assessment"
+        if not isinstance(payload[field], str) or not payload[field].strip():
+            raise RuntimeError(f"INTEGRITY_FAILURE:{role} expected nonempty text in {field}")
+    if role == "director":
+        for field in PROPOSAL_REQUIRED_TEXT_FIELDS:
+            if not isinstance(payload.get(field), str) or not payload[field].strip():
+                raise RuntimeError(f"INTEGRITY_FAILURE:director expected nonempty text in {field}")
+        for flag in PROPOSAL_BOOLEAN_FLAGS:
+            if not isinstance(payload.get(flag), bool):
+                raise RuntimeError(f"INTEGRITY_FAILURE:director expected boolean {flag}")
+    schema = request.get("output_schema", {})
+    missing = [field for field in schema.get("required", []) if field not in payload]
+    if missing:
+        raise RuntimeError(f"INTEGRITY_FAILURE:{role} output schema missing fields {missing}")
+    for field, choices in schema.get("enums", {}).items():
+        if field in payload and payload[field] not in choices:
+            values = payload[field]
+            if (
+                field != "functional_capability_tested" or not isinstance(values, list)
+                or not values or any(value not in choices for value in values)
+            ):
+                raise RuntimeError(f"INTEGRITY_FAILURE:{role} output schema invalid enum {field}")
     return payload
 
 
@@ -233,6 +278,12 @@ def code_prompt(
         "Proposal=" + canonical(safe_plan),
         "Contracts=" + canonical(contracts),
     ]
+    if not is_research:
+        parts.append(
+            "Use only the diagnostic harness imports json, math, collections, decimal, hashlib, and sys. "
+            "Use its input-only open() and sys.argv. It rejects private attributes and calls to type, "
+            "getattr, setattr, delattr, globals, locals, vars, eval, exec, compile, and input."
+        )
     if repair_error:
         parts.append("RepairTarget=" + canonical(repair_error))
     return "\n".join(parts)
@@ -246,8 +297,12 @@ class RoleSlotLedger:
         self.slots_dir.mkdir(parents=True, exist_ok=True)
         self.adapter = adapter or get_platform_adapter()
 
-    def _slot_db(self, slot: Path) -> sqlite3.Connection:
-        db = sqlite3.connect(slot / "slot/dispatch.sqlite", timeout=30, isolation_level=None)
+    def _slot_db(self, slot: Path, *, initialize: bool = False) -> sqlite3.Connection:
+        path = (slot / "slot/dispatch.sqlite").resolve()
+        if initialize:
+            db = sqlite3.connect(path, timeout=30, isolation_level=None)
+        else:
+            db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=30, isolation_level=None)
         db.executescript(
             "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;"
             "CREATE TABLE IF NOT EXISTS slot_events("
@@ -269,8 +324,12 @@ class RoleSlotLedger:
                 prev = ehash
             if kind == "INTENT" and any(r[1] == "INTENT" for r in rows):
                 raise RuntimeError("SLOT_ALREADY_CONSUMED:duplicate claim")
-            if kind == "RESULT" and (not any(r[1] == "INTENT" for r in rows) or any(r[1] == "RESULT" for r in rows)):
+            if kind == "RESULT" and (
+                not any(r[1] == "INTENT" for r in rows) or any(r[1] in {"RESULT", "FAILURE"} for r in rows)
+            ):
                 raise RuntimeError("INTEGRITY_FAILURE:RESULT_ORDER_OR_DUPLICATE")
+            if kind == "FAILURE" and any(r[1] in {"RESULT", "FAILURE"} for r in rows):
+                raise RuntimeError("INTEGRITY_FAILURE:FAILURE_AFTER_TERMINAL_EVENT")
             seq = len(rows) + 1
             raw = canonical(payload)
             rhash = digest([seq, kind, raw, prev])
@@ -293,8 +352,14 @@ class RoleSlotLedger:
         finally:
             db.close()
         out: Dict[str, Any] = {"head": {"seq": len(rows), "hash": rows[-1][4] if rows else "0" * 64}}
-        for _, kind, raw, _, _ in rows:
+        prev = "0" * 64
+        for index, (seq, kind, raw, previous, row_hash) in enumerate(rows, 1):
+            if seq != index or previous != prev or digest([seq, kind, raw, prev]) != row_hash:
+                raise RuntimeError("INTEGRITY_FAILURE:slot ledger corrupted")
+            if kind.lower() in out:
+                raise RuntimeError("INTEGRITY_FAILURE:duplicate slot ledger event")
             out[kind.lower()] = json.loads(raw)
+            prev = row_hash
         return out
 
     def allocate(
@@ -313,7 +378,7 @@ class RoleSlotLedger:
         slot = self.slots_dir / job_id
         (slot / "slot").mkdir(parents=True, exist_ok=True)
         # Initialize slot sqlite BEFORE writing binding manifest.
-        self._slot_db(slot).close()
+        self._slot_db(slot, initialize=True).close()
         req_payload = {"schema": "pm_role_request_v2", "role": role, **request}
         once_write_json(slot / "REQUEST.json", req_payload)
         once_write_json(
@@ -439,6 +504,8 @@ class RoleSlotLedger:
             raise RuntimeError("INTEGRITY_FAILURE:slot id mismatch")
         if sha_file(slot / "REQUEST.json") != binding.get("request_sha256"):
             raise RuntimeError("INTEGRITY_FAILURE:slot REQUEST tamper detected")
+        if job.get("request_sha256") != binding.get("request_sha256"):
+            raise RuntimeError("INTEGRITY_FAILURE:slot request binding mismatch")
         if sha_file(slot / "job.json") != binding.get("job_sha256"):
             raise RuntimeError("INTEGRITY_FAILURE:slot job tamper detected")
         return job
@@ -457,6 +524,18 @@ class RoleSlotLedger:
         once_write_json(slot / "INTENT.json", intent_doc)
         return intent_doc
 
+    def verify_intent(self, slot: Path, state: Dict[str, Any]) -> None:
+        intent = state.get("intent")
+        if not intent or not (slot / "INTENT.json").is_file():
+            raise RuntimeError("INTEGRITY_FAILURE:missing slot intent")
+        intent_hash = digest([1, "INTENT", canonical(intent), "0" * 64])
+        if (
+            intent.get("slot_id") != slot.name
+            or intent.get("request_sha256") != sha_file(slot / "REQUEST.json")
+            or load_json(slot / "INTENT.json") != {**intent, "ledger_hash": intent_hash}
+        ):
+            raise RuntimeError("INTEGRITY_FAILURE:slot intent mismatch")
+
     def commit_result(
         self,
         slot: Path,
@@ -468,15 +547,15 @@ class RoleSlotLedger:
     ) -> Dict[str, Any]:
         job = self.verify_slot_binding(slot)
         role = job["role"]
-        req_doc = load_json(slot / "REQUEST.json")
-        src_meta = req_doc.get("source") or {}
-        p18_req = bool(src_meta.get("p18_required")) or (
-            role == "director" and response.get("authority_id") == "PM-USER-20261116-CONTINUOUS-AUTONOMOUS"
+        validate_slot_response(
+            role, load_json(slot / "REQUEST.json"), response,
+            strict_schema=execution_provenance == "LIVE_CODEX_SLOT_AGENT",
         )
-        validate_role_response(role, response, p18_required=p18_req)
         intent_path = slot / "INTENT.json"
-        if not intent_path.exists():
-            raise RuntimeError("INTEGRITY_FAILURE:commit_result without INTENT.json")
+        state = self.snapshot(slot)
+        self.verify_intent(slot, state)
+        if "failure" in state or (slot / "FAILURE.json").exists():
+            raise RuntimeError("INTEGRITY_FAILURE:slot already has a failure record")
         intent_sha = sha_file(intent_path)
         raw_json = canonical(response)
         resp_sha = digest(response)
@@ -496,30 +575,42 @@ class RoleSlotLedger:
             "completed_at": utc_now_iso(),
         }
         capsule_path = slot / "RESULT_CAPSULE.json"
+        event = {
+            "intent_sha256": intent_sha,
+            "response_sha256": resp_sha,
+            "execution_provenance": execution_provenance,
+            "subagent_conversation_id": subagent_conversation_id,
+        }
         if capsule_path.exists():
-            existing = load_json(capsule_path)
-            if existing.get("response_sha256") != resp_sha:
+            existing = self.load_verified_result(slot)
+            if any(existing.get(key) != value for key, value in event.items()):
                 raise RuntimeError("INTEGRITY_FAILURE:RESULT_CAPSULE conflict")
             return existing
-        head_hash = self._append_event(
-            slot,
-            "RESULT",
-            {
-                "intent_sha256": intent_sha,
-                "response_sha256": resp_sha,
-                "execution_provenance": execution_provenance,
-                "subagent_conversation_id": subagent_conversation_id,
-            },
-        )
+        if "result" in state:
+            if state["result"] != event:
+                raise RuntimeError("INTEGRITY_FAILURE:slot already submitted by a different session or response")
+            head_hash = state["head"]["hash"]
+        else:
+            head_hash = self._append_event(slot, "RESULT", event)
         capsule["ledger_hash"] = head_hash
-        once_write_json(capsule_path, capsule)
+        atomic_write_json(capsule_path, capsule)
         self.adapter.protect_read_only(capsule_path)
         return capsule
 
     def load_verified_result(self, slot: Path) -> Dict[str, Any]:
-        self.verify_slot_binding(slot)
+        job = self.verify_slot_binding(slot)
+        state = self.snapshot(slot)
+        self.verify_intent(slot, state)
         capsule = load_json(slot / "RESULT_CAPSULE.json")
-        intent = load_json(slot / "INTENT.json")
+        event = state.get("result")
+        if (
+            not event or "failure" in state or state["head"]["seq"] != 2
+            or capsule.get("ledger_hash") != state["head"]["hash"]
+            or any(capsule.get(key) != value for key, value in event.items())
+            or capsule.get("slot_id") != slot.name or capsule.get("role") != job["role"]
+            or capsule.get("cycle_id") != job["cycle_id"]
+        ):
+            raise RuntimeError("INTEGRITY_FAILURE:slot capsule ledger mismatch")
         if capsule.get("intent_sha256") != sha_file(slot / "INTENT.json"):
             raise RuntimeError("INTEGRITY_FAILURE:capsule intent sha mismatch")
         if capsule.get("request_sha256") != sha_file(slot / "REQUEST.json"):
@@ -527,6 +618,10 @@ class RoleSlotLedger:
         parsed = json.loads(capsule["raw_json"])
         if digest(parsed) != capsule.get("response_sha256") or parsed != capsule.get("response"):
             raise RuntimeError("INTEGRITY_FAILURE:capsule response tamper")
+        validate_slot_response(
+            job["role"], load_json(slot / "REQUEST.json"), parsed,
+            strict_schema=capsule["execution_provenance"] == "LIVE_CODEX_SLOT_AGENT",
+        )
         return capsule
 
 

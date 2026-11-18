@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -26,6 +28,7 @@ from .core import (
     RuntimePaths,
     append_error_log,
     atomic_write_json,
+    check_scientific_hold,
     digest,
     load_json,
     once_write_json,
@@ -57,7 +60,7 @@ from .research_runner import (
     run_research_source,
     verify_research_agreement,
 )
-from .roles import AntigravityAutonomousBackend, RoleBackend
+from .roles import AntigravityAutonomousBackend, CodexSlotBackend, RoleBackend
 from .slots import AwaitingAgentTurn
 
 
@@ -622,6 +625,9 @@ class AntigravityResearchEngine:
         self.authority_gate.verify_sources()
 
         with self.adapter.host_lock(self.paths.research_root / "state/controller.lock"):
+            current = self.load_status()
+            if current.get("cycle_path"):
+                check_scientific_hold(self.paths.research_root, Path(current["cycle_path"]).name)
             ledger_db = self.paths.research_root / "registry/events.sqlite"
             jsonl_snap = self.paths.research_root / "registry/events_snapshot.jsonl"
             if not ledger_db.exists() and jsonl_snap.exists():
@@ -846,6 +852,13 @@ class AntigravityResearchEngine:
                 and not proposal.get("new_gradient")
             )
         )
+        research_budget = None
+        if self.enforce_preregistered_budget and not is_diagnostic_port:
+            if proposal.get("gpu") or proposal.get("external_data"):
+                raise RuntimeError("WAIT_AUTHORITY:Codex slot execution is limited to local CPU experiments")
+            research_budget = extract_preregistered_budget_seconds(proposal)
+            if research_budget is None or not math.isfinite(research_budget):
+                raise RuntimeError("WAIT_AUTHORITY:finite preregistered wall-clock budget required")
 
         if is_diagnostic_port:
             port: Any = get_diagnostic_port(port_id)
@@ -941,6 +954,66 @@ class AntigravityResearchEngine:
         rev_artifacts_dir.mkdir(parents=True, exist_ok=True)
 
         def _exec_run(source_code: str, wd: Path, art_dir: Path, out_p: Path) -> Dict[str, Any]:
+            budget_left = research_budget
+            if isinstance(self.backend, CodexSlotBackend):
+                _inspect_fn(source_code)
+                if wd.name.startswith("reviewer") and source_code.strip() == active_exec["python_source"].strip():
+                    raise RuntimeError("INTEGRITY_FAILURE:Reviewer reused Executor source")
+                input_sha = sha_file(inp_path)
+                role_prefix = wd.name.split("-", 1)[0]
+                attempt = wd / "SUBPROCESS_INTENT.json"
+                if attempt.exists():
+                    intent = load_json(attempt)
+                    execution = wd / "EXECUTION.json"
+                    if not execution.is_file():
+                        raise RuntimeError(f"UNKNOWN_OUTCOME:interrupted experiment attempt {wd.name}")
+                    receipt = load_json(execution)
+                    code = wd / ("experiment_script.py" if research_mode else "analysis.py")
+                    if (
+                        not code.is_file() or code.read_text(encoding="utf-8") != source_code
+                        or intent.get("source_digest") != digest(source_code)
+                        or intent.get("input_sha256") != input_sha
+                        or receipt.get("source_sha256") != sha_file(code)
+                        or receipt.get("input_sha256") != input_sha
+                    ):
+                        raise RuntimeError("INTEGRITY_FAILURE:subprocess receipt binding mismatch")
+                    timed_out = receipt.get("timed_out_reason") or ""
+                    if timed_out.startswith("RESEARCH_TOTAL_WALL_CEILING:"):
+                        raise RuntimeError(f"TRANSIENT_FAILURE:{timed_out}")
+                    if receipt.get("returncode") != 0 or receipt.get("timed_out_reason"):
+                        raise RuntimeError(f"TRANSIENT_FAILURE:previous {wd.name} experiment attempt failed")
+                    if research_mode:
+                        stdout_log = wd / "_stdout.log"
+                        if not stdout_log.is_file() or sha_file(stdout_log) != receipt.get("stdout_sha256"):
+                            raise RuntimeError("INTEGRITY_FAILURE:subprocess stdout receipt mismatch")
+                        stdout = stdout_log.read_text(encoding="utf-8")
+                    else:
+                        stdout = receipt["stdout"]
+                    try:
+                        result = json.loads(stdout.strip().splitlines()[-1] if research_mode else stdout)
+                    except (ValueError, IndexError) as exc:
+                        raise RuntimeError("TRANSIENT_FAILURE:previous experiment returned invalid JSON") from exc
+                    if not isinstance(result, dict) or result.get("input_sha256") != receipt["input_sha256"]:
+                        raise RuntimeError("INTEGRITY_FAILURE:recovered result input mismatch")
+                    once_write_json(out_p, result)
+                    return result
+                if budget_left is not None:
+                    for marker in sorted(wd.parent.glob(f"{role_prefix}*/SUBPROCESS_INTENT.json")):
+                        execution = marker.parent / "EXECUTION.json"
+                        if not execution.is_file():
+                            raise RuntimeError(f"UNKNOWN_OUTCOME:previous experiment attempt {marker.parent.name}")
+                        elapsed = load_json(execution).get("elapsed_seconds")
+                        if type(elapsed) not in (int, float) or not math.isfinite(elapsed) or elapsed < 0:
+                            raise RuntimeError("INTEGRITY_FAILURE:invalid previous attempt duration")
+                        budget_left -= elapsed
+                    if budget_left <= 0:
+                        raise RuntimeError("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:role budget exhausted")
+                wd.mkdir(parents=True, exist_ok=True)
+                once_write_json(attempt, {
+                    "source_digest": digest(source_code),
+                    "input_sha256": sha_file(inp_path),
+                    "budget_seconds": budget_left,
+                })
             if research_mode:
                 unit_t = proposal.get("unit_timeout_seconds")
                 stall_t = proposal.get("stall_timeout_seconds", 180.0)
@@ -957,14 +1030,13 @@ class AntigravityResearchEngine:
                     adapter=self.adapter,
                     timeout=None,
                     unit_timeout=int(unit_t) if unit_t is not None else None,
-                    max_total_wall_seconds=(
-                        extract_preregistered_budget_seconds(proposal) if self.enforce_preregistered_budget else None
-                    ),
+                    max_total_wall_seconds=budget_left,
                     stall_timeout=float(stall_t) if stall_t is not None else None,
                     spin_timeout=float(spin_t) if spin_t is not None else None,
                     max_rss_mib=float(rss_lim) if rss_lim is not None else None,
                     heartbeat_path=self.paths.research_root / "state/HEARTBEAT.json",
                     error_log_root=self.paths.research_root,
+                    restrict_role_reads=isinstance(self.backend, CodexSlotBackend),
                 )
             return run_isolated_source(
                 source=source_code,
@@ -1022,6 +1094,7 @@ class AntigravityResearchEngine:
                         or (cycle_dir / "EXECUTOR_RESULT.json").exists()
                         or msg.startswith("ENVIRONMENT_MISMATCH:")
                         or msg.startswith("FORBIDDEN_OPERATION:")
+                        or msg.startswith(("UNKNOWN_OUTCOME:", "INTEGRITY_FAILURE:"))
                         or msg.startswith("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:")
                         or attempt_idx >= 2
                     ):
@@ -1088,6 +1161,7 @@ class AntigravityResearchEngine:
                     if (
                         not self.backend.uses_slot_ledger
                         or (cycle_dir / "REVIEWER_RESULT.json").exists()
+                        or str(exc).startswith(("UNKNOWN_OUTCOME:", "INTEGRITY_FAILURE:"))
                         or str(exc).startswith("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:")
                     ):
                         raise
@@ -1198,7 +1272,18 @@ class AntigravityResearchEngine:
                 cycle_dir / "roles/critic",
                 proposal=proposal,
                 metrics=actual["metrics"],
-                reviewer_feedback=active_rev,
+                reviewer_feedback={
+                    **active_rev,
+                    "supervisor_verification": {
+                        "independently_executed": True,
+                        "deterministic_results_agree": True,
+                        "reviewer_verdict": rev_verdict,
+                        "input_sha256": sha_file(inp_path),
+                        "executor_result_sha256": sha_file(cycle_dir / "EXECUTOR_RESULT.json"),
+                        "reviewer_result_sha256": sha_file(cycle_dir / "REVIEWER_RESULT.json"),
+                        "budget_audit": budget_audit,
+                    },
+                },
                 posthoc_evaluation=posthoc_eval or actual.get("ablations"),
             )
             once_write_json(interp_path, interp)

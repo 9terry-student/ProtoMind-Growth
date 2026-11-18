@@ -198,6 +198,21 @@ def load_json(path: str | Path) -> Any:
     return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
+def check_scientific_hold(research_root: Path, cycle_id: str) -> None:
+    cycle = research_root / "experiments" / cycle_id
+    hold_path = cycle / "SCIENTIFIC_HOLD.json"
+    if not hold_path.exists():
+        return
+    hold = load_json(hold_path)
+    if (
+        hold.get("cycle_id") != cycle_id
+        or hold.get("proposal_sha256") != sha_file(cycle / "PROPOSAL.json")
+        or not hold.get("reason")
+    ):
+        raise RuntimeError("INTEGRITY_FAILURE:scientific hold binding")
+    raise RuntimeError(f"SCIENTIFIC_HOLD:{cycle_id}:{hold['reason']}")
+
+
 def atomic_write_json(path: str | Path, value: Any) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)

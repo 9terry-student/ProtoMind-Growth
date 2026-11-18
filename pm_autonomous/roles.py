@@ -707,6 +707,7 @@ class AntigravitySubagentBackend(RoleBackend):
     telemetry_mode = "OBSERVED"
     execution_provenance = "LIVE_ANTIGRAVITY_AI_SUBAGENT"
     uses_slot_ledger = True
+    expire_pending_intents = True
 
     def __init__(
         self,
@@ -821,11 +822,13 @@ class AntigravitySubagentBackend(RoleBackend):
             )
             return cap["response"]
 
-        timed_out, timeout_reason = self.slots.is_timed_out(
-            slot,
-            now=self._clock(),
-            default_timeout_seconds=self.slot_timeout_seconds,
-        )
+        timed_out, timeout_reason = False, ""
+        if self.expire_pending_intents:
+            timed_out, timeout_reason = self.slots.is_timed_out(
+                slot,
+                now=self._clock(),
+                default_timeout_seconds=self.slot_timeout_seconds,
+            )
         failure_path = slot / "FAILURE.json"
         if timed_out and not failure_path.exists():
             self.slots.record_failure(
@@ -1090,6 +1093,7 @@ class AntigravitySubagentBackend(RoleBackend):
                     "posthoc_evaluation": posthoc_evaluation,
                     "reviewer_findings": reviewer_feedback.get("findings"),
                     "reviewer_limitations": reviewer_feedback.get("limitations"),
+                    "supervisor_verification": reviewer_feedback.get("supervisor_verification"),
                 }
             )
         )
@@ -1113,4 +1117,6 @@ class CodexSlotBackend(AntigravitySubagentBackend):
 
     backend_mode = "CODEX_RESEARCH_SLOTS"
     execution_provenance = "LIVE_CODEX_SLOT_AGENT"
+    # Dispatch duration is measured by the external runner, not by time in the pending queue.
+    expire_pending_intents = False
 
