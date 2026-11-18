@@ -476,8 +476,15 @@ class RoleSlotLedger:
     ) -> Dict[str, Any]:
         self.verify_slot_binding(slot)
         failure_path = slot / "FAILURE.json"
+        event = {"category": category, "message": message[:500], "confirmed_failure": bool(confirmed_failure)}
+        prior = self.snapshot(slot).get("failure")
+        if prior is not None and prior != event:
+            raise RuntimeError("INTEGRITY_FAILURE:slot failure ledger event drift")
         if failure_path.exists():
-            return load_json(failure_path)
+            stored = load_json(failure_path)
+            if prior != event or stored.get("details") != details:
+                raise RuntimeError("INTEGRITY_FAILURE:slot failure receipt drift")
+            return stored
         body: Dict[str, Any] = {
             "schema": "pm_slot_failure_v1",
             "slot_id": slot.name,
@@ -488,11 +495,8 @@ class RoleSlotLedger:
         }
         if details is not None:
             body["details"] = details
-        self._append_event(
-            slot,
-            "FAILURE",
-            {"category": category, "message": message[:500], "confirmed_failure": bool(confirmed_failure)},
-        )
+        if prior is None:
+            self._append_event(slot, "FAILURE", event)
         once_write_json(failure_path, body)
         self.adapter.protect_read_only(failure_path)
         return body

@@ -18,8 +18,8 @@ from uuid import UUID
 
 from .adapters import get_platform_adapter
 from .core import (
-    PROPOSAL_BOOLEAN_FLAGS, PROPOSAL_REQUIRED_TEXT_FIELDS, Ledger, ResearchMemoryManager, RuntimePaths,
-    atomic_write_json, check_scientific_hold, digest, load_json, sha_file, utc_now_iso,
+    PROPOSAL_BOOLEAN_FLAGS, PROPOSAL_REQUIRED_TEXT_FIELDS, AuthorityGate, Ledger, ResearchMemoryManager,
+    RuntimePaths, atomic_write_json, check_scientific_hold, digest, load_json, once_write_json, sha_file, utc_now_iso,
 )
 from .drive_sync import backup_research_boundary
 from .quota import classify_codex_admission, classify_provider_error, extract_codex_bucket, reset_plan
@@ -52,6 +52,12 @@ CLI_CONFIG = (
     "--disable", "multi_agent_v2",
 )
 RETRYABLE = {"CODEX_QUOTA", "TRANSIENT_FAILURE", "ORDINARY_USAGE_DENIED"}
+DIRECTOR_REJECTION = "DIRECTOR_RESPONSE_REJECTED"
+DIRECTOR_CORRECTABLE = (
+    "WAIT_AUTHORITY:p18_", "WAIT_AUTHORITY:operation:", "WAIT_AUTHORITY:incomplete proposal",
+    "WAIT_AUTHORITY:non_bool_", "INTEGRITY_FAILURE:director missing required fields",
+    "INTEGRITY_FAILURE:director expected ", "INTEGRITY_FAILURE:director output schema ",
+)
 
 
 class CodexQuotaExhausted(RuntimeError):
@@ -228,6 +234,7 @@ def _wait_after_rejected_turn(cli: str, attempt: Path, binding: dict) -> None:
 def service_slot(
     research_root: Path, status: dict, cli: str, supervisor_args: list[str], *, retry: bool,
     auto_retry_quota: bool = False,
+    director_gate: AuthorityGate | None = None,
 ) -> None:
     pending = status["pending_slot"]
     ledger = RoleSlotLedger(research_root)
@@ -241,7 +248,11 @@ def service_slot(
     check_scientific_hold(research_root, cycle_id)
     state = ledger.snapshot(slot)
     ledger.verify_intent(slot, state)
-    if "failure" in state or (slot / "FAILURE.json").exists():
+    recovering_rejection = (
+        director_gate is not None and role == "director"
+        and (state.get("failure") or {}).get("category") == DIRECTOR_REJECTION
+    )
+    if ("failure" in state or (slot / "FAILURE.json").exists()) and not recovering_rejection:
         raise RuntimeError("INTEGRITY_FAILURE:pending slot already has failure")
     if (slot / "RESULT_CAPSULE.json").is_file():
         result = ledger.load_verified_result(slot)
@@ -297,8 +308,8 @@ def service_slot(
         elif category == "CODEX_QUOTA" and auto_retry_quota and "result" not in state:
             _wait_after_rejected_turn(cli, attempt, binding)
     if not (attempt / "DISPATCH.json").is_file():
-        if "result" in state:
-            raise RuntimeError("INTEGRITY_FAILURE:result ledger event without the original Codex evidence")
+        if "result" in state or recovering_rejection:
+            raise RuntimeError("INTEGRITY_FAILURE:terminal ledger event without the original Codex evidence")
         if stop.exists():
             raise RuntimeError("STOPPED:stop requested before dispatch")
         if role == "reviewer" and "\nExecutorSourceForStaticAuditOnly=" in request["prompt"]:
@@ -342,7 +353,27 @@ def service_slot(
     envelope = json.loads(answer)
     if not isinstance(envelope, dict) or set(envelope) != {"response_json"} or not isinstance(envelope["response_json"], str):
         raise RuntimeError("INTEGRITY_FAILURE:invalid Codex transport envelope")
-    payload = validate_slot_response(role, request, json.loads(envelope["response_json"]))
+    raw_response = json.loads(envelope["response_json"])
+    try:
+        payload = validate_slot_response(role, request, raw_response)
+        if role == "director" and director_gate is not None:
+            director_gate.validate_proposal(payload)
+    except RuntimeError as exc:
+        if role != "director" or director_gate is None or not str(exc).startswith(DIRECTOR_CORRECTABLE):
+            raise
+        evidence = {
+            **binding, "thread_id": thread_id, "usage": usage,
+            "raw_response_sha256": digest(raw_response),
+            "events_sha256": sha_file(attempt / "events.jsonl"), "validation_error": str(exc),
+        }
+        once_write_json(attempt / "REJECTED_RESPONSE.json", evidence)
+        ledger.record_failure(
+            slot, category=DIRECTOR_REJECTION, message=str(exc),
+            details={"rejection_sha256": sha_file(attempt / "REJECTED_RESPONSE.json")},
+        )
+        return  # The Supervisor creates a new repair slot with this failure in its request.
+    if recovering_rejection:
+        raise RuntimeError("INTEGRITY_FAILURE:previously rejected Director response changed outcome")
     evidence = {"thread_id": thread_id, "usage": usage, "response_sha256": digest(payload),
                 "events_sha256": sha_file(attempt / "events.jsonl"), **binding}
     evidence_path = attempt / "COMPLETION.json"
@@ -441,7 +472,8 @@ def drive(
                     report("ROLE_TURN", running=True, pending_slot=status["pending_slot"])
                     try:
                         service_slot(research_root, status, cli, supervisor_args, retry=retry,
-                                     auto_retry_quota=continuous)
+                                     auto_retry_quota=continuous,
+                                     director_gate=AuthorityGate(runtime_paths) if continuous else None)
                     except CodexQuotaExhausted as exc:
                         if not (continuous or wait_for_quota_reset):
                             raise

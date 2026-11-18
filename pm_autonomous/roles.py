@@ -7,7 +7,10 @@ from pathlib import Path
 import time
 from typing import Any, Callable, Dict, List, Optional
 
-from .core import append_error_log, atomic_write_json, canonical, digest, load_json, once_write_json, sha_file, utc_now_iso
+from .core import (
+    APPROVED_AUTONOMOUS_OPERATIONS, append_error_log, atomic_write_json, canonical, digest,
+    load_json, once_write_json, sha_file, utc_now_iso,
+)
 from .isolation import inspect_source
 from .ports.v101_diagnostics import DiagnosticPort, get_diagnostic_port
 from .slots import (
@@ -969,7 +972,13 @@ class AntigravitySubagentBackend(RoleBackend):
             )
         if self.supports_scientific_hold:
             prompt += (
-                "\nIf the proposed effect is non-identifiable or the controls cannot distinguish the claim, "
+                "\nFor continuous research, use one exact operation from this authority allowlist: "
+                + ", ".join(sorted(APPROVED_AUTONOMOUS_OPERATIONS)) + ". "
+                "Use descriptive nonempty strings for each prior_knowledge_inventory and selection_rationale value. "
+                "Do not use nested JSON objects as values in those two dictionaries. "
+                "Use only local CPU, set external_data and gpu false, and specify a positive numeric "
+                "budget_ceiling.preregistered_budget_seconds.\n"
+                "If the proposed effect is non-identifiable or the controls cannot distinguish the claim, "
                 "include a nonempty scientific_hold_reason explaining why. "
                 "The Supervisor retains the proposal and stops before input or seed allocation."
             )

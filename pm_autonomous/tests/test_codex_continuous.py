@@ -113,6 +113,7 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
     clock = 2_000_000_000
     fail_wait = True
     lost_controller = True
+    rejected_director = False
     memory_interrupted = True
     original = core.atomic_write_json
     run_research = engine.run_research_source
@@ -135,7 +136,7 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
         return {"included_only": True}
 
     def launch(_cli, attempt, _timeout, _stop):
-        nonlocal lost_controller
+        nonlocal lost_controller, rejected_director
         slot = attempt.parent.parent
         job = load_json(slot / "job.json")
         role, cid = job["role"], job["cycle_id"]
@@ -157,7 +158,14 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
                 execution_scope=DEV_SCOPE, question=f"Does control {index} refute the modular hypothesis?",
                 implementation=f"synthetic_probe_{index}", budget_ceiling={"preregistered_budget_seconds": 150},
             )
-            proposals[cid] = payload
+            if not rejected_director:
+                rejected_director = True
+                payload["prior_knowledge_inventory"]["initial_parameters_and_pretraining"] = {"wrong_type": True}
+            else:
+                if index == 1:
+                    assert "PreviousAttemptFailure=" in request["prompt"]
+                    assert "p18_incomplete_prior_knowledge_inventory" in request["prompt"]
+                proposals[cid] = payload
         else:
             payload = proposals[cid]
             fake = _FormalAndHybridMockBackend(payload)
@@ -220,8 +228,12 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
     with pytest.raises(KeyboardInterrupt, match="immutable revision"):
         run()
     assert run()["status"] == "COMPLETE"
-    assert len(calls) == 13 and len({slot_id for slot_id, _, _ in calls}) == 12
-    assert len(probes) == 14
+    assert len(calls) == 14 and len({slot_id for slot_id, _, _ in calls}) == 13
+    assert len(probes) == 15
+    rejected = root / "slots" / calls[1][0]
+    assert load_json(rejected / "FAILURE.json")["category"] == worker.DIRECTOR_REJECTION
+    assert (rejected / "CODEX_CLI/attempt-02/REJECTED_RESPONSE.json").is_file()
+    assert calls[2][0] != calls[1][0]
     assert all(sha_file(path) == sha for path, sha in initial.items())
     assert not (old_slot / "CODEX_CLI").exists()
     assert ResearchMemoryManager(root).verify_lineage() == 3

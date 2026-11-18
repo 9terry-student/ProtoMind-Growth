@@ -24,6 +24,8 @@ python -B -m pm_autonomous.supervisor --mode codex-slots --successor-of ag-b08b2
 python -B -m pm_autonomous.codex_orchestrator --continuous
 ```
 
+완료 이벤트가 있는 Director 응답이 필드 계약이나 작업 유형 검사에서 거부되면 원본과 거부 영수증을 보존한다. 기존 역할 원장이 구체적인 거부 사유가 포함된 새 교정 슬롯을 할당한다.
+
 사이클을 마치면 다음 Director 호출 전에 SQLite·JSONL·ResearchMemory와 슬롯 영수증을 Drive와 Git 연구 브랜치에 백업한다. Drive SHA-256 읽기 확인과 Git 원격 HEAD 확인을 기록한다. 백업 중 일시적 장애가 나면 같은 경계를 재확인한다. `WAIT_BACKUP` 상태에서 현재 작업 트리와 Git/Drive 영수증을 대조할 수 있다. Drive Desktop 경로의 읽기 영수증은 마운트의 바이트를 검사한다.
 
 ## 상태, 중지, 실행
