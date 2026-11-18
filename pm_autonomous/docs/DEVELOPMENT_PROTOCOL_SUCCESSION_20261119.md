@@ -11,3 +11,7 @@
 공식 승계 ag-2becbb7523ca0d08에서 독립 Director가 두 행동으로 구별 가능한 전이 이론을 사전등록했다. 개발 시드 8개를 발급했고 기존·동결 시드와 교집합은 0개였다. 두 구현의 계획 비용은 32초, 고정 상한은 60초다. 일측 정확 이항검정에서 8개 중 7승의 귀무꼬리 확률은 0.03515625, 사전에 정한 대립 승률 0.90에서 계획 검정력은 0.81310473이다. 과학적 판정은 독립 재현과 Critic 기록에 따른다.
 
 독립 Reviewer는 ag-2becbb7523ca0d08에서 시드를 세계에 매핑하는 규칙이 사전등록에 없다는 이유로 재현을 거부했다. 해당 CPU 출력과 거부 영수증을 보존하며 과학적 판정을 부여하지 않는다. 별도 승계 ag-b7be09d0b67a0573부터 Director가 PM_SHA256_DRAW_V1의 이름별 범위와 세계 구성 규칙을 발급 전에 등록해야 한다. Executor와 Reviewer는 같은 사전등록 규칙으로 세계를 복원하며 서로의 소스와 수치 결과에 접근하지 않는다.
+
+최종 코드 회귀에서 103개가 통과했고 2개를 건너뛰었다. Windows Git 백업에서 긴 산출물 경로가 거부되어 ProtoMind 저장소에 한해 core.longpaths를 활성화했다. 자동 백업이 생성한 변경 134개의 경로와 파일 해시를 대조한 뒤 스냅샷을 완료했다.
+
+ag-b7be09d0b67a0573의 독립 Director는 최소최대 단일 탐침 가설을 사전등록했다. 개발 시드 24개와 17승 기준, 계획 비용 44초와 CPU 상한 60초를 고정했다. Executor와 독립 Reviewer가 실행됐으며 24개 쌍별 효과 벡터가 일치했다. 원 Executor 결과의 empirical_verified_by_independent_observation 값은 false, Reviewer 결과는 true다. 기존 무결성 검사는 INTEGRITY_FAILURE:empirical_domain_missing_observation_verification:executor를 반환했다. 원본 감사와 수치 결과를 보존하고 Critic을 열지 않았다. 이 사이클에서 확정된 과학적 판정은 없다.
