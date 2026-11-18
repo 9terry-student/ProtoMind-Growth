@@ -815,7 +815,9 @@ class AntigravityResearchEngine:
             input_schema_desc=(
                 "{cycle_id, hypothesis_id, operation, baseline_root, baseline_commit, "
                 "dev_seeds:list[int], excluded_confirmation_seeds:list[int], "
-                "gradient_ownership_contract:dict, artifacts_dir:str, memory_summary:dict}"
+                "gradient_ownership_contract:dict, goal_objective, p18_isolation_policy:dict, "
+                "memory_revisions:int, recent_falsified:list, recent_next_questions:list, recent_cycle_evaluations:list, "
+                "development_protocol_sha256?:str}. The writable artifact directory is sys.argv[3], outside the JSON."
             ),
             research_mode=True,
         )

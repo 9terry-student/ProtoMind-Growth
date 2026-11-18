@@ -28,6 +28,8 @@ RUNNER_INSTRUCTIONS = (
     "metrics.paired_effects, including non-wins and ties. Use the exact registered estimand and controls. "
     "Use only allowlisted imports (for example sys, json, pathlib, random, math, hashlib, itertools or numpy). "
     "No subprocess, multiprocessing, inspect, os, tempfile, external data, or generated code. Keep all work inside the runner. "
+    "Read INPUT through sys.argv[1] and use sys.argv[3] as the artifact directory. INPUT has no artifacts_dir field. "
+    "Use the Supervisor's baseline_commit value without probing the baseline filesystem or .git. "
     "Start with a small bounded workload. Emit real semantic progress using pm_autonomous.research_runner if needed. "
     "Supply the registered ownership audit and the eight P18 information flow channels when required."
 )
