@@ -277,6 +277,9 @@ def code_prompt(
         "prior_knowledge_inventory": proposal.get("prior_knowledge_inventory"),
         "output_contract": proposal.get("output_contract") or contracts.get("output_contract", ""),
     }
+    if proposal.get("seed_issuance"):
+        from .seed_protocol import DIRECTOR_FIELDS
+        safe_plan.update({key: proposal.get(key) for key in DIRECTOR_FIELDS})
     if role == "executor" and "implementation_request" in proposal:
         safe_plan["implementation_request"] = proposal["implementation_request"]
 
@@ -309,6 +312,9 @@ def code_prompt(
         "Proposal=" + canonical(safe_plan),
         "Contracts=" + canonical(contracts),
     ]
+    if is_research and proposal.get("seed_issuance"):
+        from .seed_protocol import RUNNER_INSTRUCTIONS
+        parts.append(RUNNER_INSTRUCTIONS)
     if not is_research:
         parts.append(
             "Use only the diagnostic harness imports json, math, collections, decimal, hashlib, and sys. "

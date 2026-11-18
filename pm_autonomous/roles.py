@@ -13,6 +13,7 @@ from .core import (
 )
 from .isolation import inspect_source
 from .ports.v101_diagnostics import DiagnosticPort, get_diagnostic_port
+from .seed_protocol import DIRECTOR_FIELDS, DIRECTOR_INSTRUCTIONS
 from .slots import (
     AwaitingAgentTurn,
     PM_ROLE_SCHEMAS,
@@ -580,7 +581,8 @@ class AntigravityAutonomousBackend(RoleBackend):
             "mechanism": "Separate prediction residual stability by local context/window before hinge fitting; preserve discovered relations across phase switches without overwriting active heads; direct exploratory rollouts toward high-uncertainty boundary regions of candidate slots.",
             "falsifier": "If unseen compositional task success on blind seeds stays < 20% or all_pairs false discovery exceeds 10% across confirmation seeds, reject mechanism.",
             "implementation": "track_b_v011 candidate (awaiting authority before training/evaluation execution)",
-            "data_split": "Strictly disjoint blind development seeds vs untouched confirmation seeds; zero oracle to learner/planner.",
+            "data_split": "Development seeds: 3. Blind development only with no oracle to learner/planner.",
+            "dev_seed_count": 3,
             "controls": "v101_growth baseline, no_gate, all_pairs, no_preserve, no_plan_use.",
             "ablations": "Regime-windowing only vs boundary probing only vs combined.",
             "independent_validation": "Adversarial Reviewer audits gradient ownership (sgd_head isolation) and blind seed separation.",
@@ -986,6 +988,10 @@ class AntigravitySubagentBackend(RoleBackend):
                 "set execution_scope to LOCAL_CPU_DEVELOPMENT_ONLY, and use only fresh development seeds "
                 "issued by the Supervisor. Do not request formal confirmation, existing seeds or seed custody."
             )
+        if context.get("require_development_protocol"):
+            prompt += "\n" + DIRECTOR_INSTRUCTIONS
+            schema_override = dict(schema_override or PM_ROLE_SCHEMAS["director"])
+            schema_override["required"] = [*schema_override["required"], *DIRECTOR_FIELDS]
         if self.supports_scientific_hold:
             prompt += (
                 "\nFor continuous research, use one exact operation from this authority allowlist: "
@@ -1013,6 +1019,7 @@ class AntigravitySubagentBackend(RoleBackend):
                 "memory_sha256": digest(context.get("memory", {})),
                 "goal_sha256": digest(goal),
                 "p18_required": p18_active,
+                **({"require_development_protocol": True} if context.get("require_development_protocol") else {}),
                 **({"parent_hypothesis_id": context["required_parent_hypothesis_id"]}
                    if context.get("required_parent_hypothesis_id") else {}),
                 **({"succession_sha256": digest(context["scientific_succession"])}

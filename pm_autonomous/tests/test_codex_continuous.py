@@ -193,6 +193,11 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
                 if assessment == "FALSIFIED":
                     payload.update(interpretation="Preregistered metric missed the locked threshold.",
                                    discovery_tier="NONE_OR_PRECURSOR", falsification_result="threshold missed")
+        if role in {"executor", "reviewer"}:
+            effects = [0.0 if cid == successor.name else 1.0] * 8
+            payload["python_source"] = payload["python_source"].replace(
+                "print(json.dumps(out))", f"out['metrics']['paired_effects'] = {effects!r}\nprint(json.dumps(out))"
+            )
         write_events(
             attempt / "events.jsonl", *common,
             {"type": "item.completed", "item": {

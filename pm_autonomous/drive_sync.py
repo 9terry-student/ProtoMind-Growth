@@ -1126,7 +1126,13 @@ def backup_research_boundary(paths: RuntimePaths, status: Dict[str, Any], *, syn
         if any(slot.glob(f"CODEX_CLI/attempt-*/{REPAIR_AUTHORIZATION}")) and failure_file.is_file():
             verify_response_repair_authorization(slot, load_json(failure_file))
             label = f"ROLE_REPAIR_{slot.name}_AUTHORIZED"
-        elif (slot / "RESULT_CAPSULE.json").is_file() and load_json(slot / "REQUEST.json").get("response_repair_of"):
+        elif (slot / "RESULT_CAPSULE.json").is_file():
+            from .succession import FILE as SUCCESSION_FILE
+
+            succession = root / "experiments" / cycle_id / SUCCESSION_FILE
+            protocol_successor = succession.is_file() and load_json(succession)["schema"] == "pm_protocol_hold_succession_v1"
+            if not protocol_successor and not load_json(slot / "REQUEST.json").get("response_repair_of"):
+                return
             ledger.load_verified_result(slot)
             label = f"ROLE_REPAIR_{slot.name}_RECEIVED"
         else:

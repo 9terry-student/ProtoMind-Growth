@@ -61,6 +61,7 @@ from .research_runner import (
     verify_research_agreement,
 )
 from .roles import AntigravityAutonomousBackend, CodexSlotBackend, RoleBackend
+from .seed_protocol import development_count, score_development_protocol, validate_development_protocol
 from .slots import AwaitingAgentTurn, RoleSlotLedger
 from .succession import DEV_SCOPE, journal_successor, require_continuous_authority, verify_successor
 
@@ -680,7 +681,8 @@ class AntigravityResearchEngine:
                     "DIRECTOR",
                     cycle_path=str(successor),
                     status="SUCCESSOR_READY",
-                    reason="SCIENTIFIC_HOLD_SUCCESSION",
+                    reason=("PROTOCOL_HOLD_SUCCESSION" if context["schema"] == "pm_protocol_hold_succession_v1"
+                            else "SCIENTIFIC_HOLD_SUCCESSION"),
                 )
                 return context
             finally:
@@ -818,13 +820,23 @@ class AntigravityResearchEngine:
             research_mode=True,
         )
         inp_path = cycle_dir / "INPUT.json"
+        protocol_path = cycle_dir / "DEVELOPMENT_PROTOCOL.json"
+        protocol = None
+        require_protocol = self.continuous_codex or (isinstance(self.backend, CodexSlotBackend) and not inp_path.exists())
+        if protocol_path.is_file() or (require_protocol and not (cycle_dir / DEVELOPMENT_INPUT_HOLD).is_file()):
+            protocol = validate_development_protocol(proposal)
+            once_write_json(protocol_path, {**protocol, "proposal_sha256": sha_file(cycle_dir / "PROPOSAL.json")})
         if not inp_path.exists():
-            seed_count = int(proposal.get("dev_seed_count", 3))
+            seed_count = development_count(proposal)
+            seed_registry = self.paths.research_root / "authority/SEED_REGISTRY.json"
+            registered_confirmation = load_json(seed_registry)["seeds"] if seed_registry.is_file() else []
+            excluded_confirmation = set(FROZEN_V101_CONFIRMATION_SEEDS) | set(registered_confirmation)
             min_elig = int(proposal.get("min_eligible_plans", 1 if proposal.get("require_eligible_plans") else 0))
             dev_seeds = generate_disjoint_dev_seeds(
                 seed_count,
                 registry_path=self.paths.research_root / "authority/DEV_SEED_REGISTRY.json",
                 purpose=f"{proposal['hypothesis_id']}:{cycle_dir.name}",
+                existing_exclude=excluded_confirmation,
                 baseline_root=self.paths.baseline_root if min_elig > 0 else None,
                 min_eligible_plans=min_elig,
                 resume_registered_batch=True,
@@ -841,7 +853,8 @@ class AntigravityResearchEngine:
                 "baseline_root": str(self.paths.baseline_root),
                 "baseline_commit": self.paths.baseline_commit,
                 "dev_seeds": dev_seeds,
-                "excluded_confirmation_seeds": sorted(FROZEN_V101_CONFIRMATION_SEEDS),
+                "excluded_confirmation_seeds": sorted(excluded_confirmation),
+                **({"development_protocol_sha256": sha_file(protocol_path)} if protocol else {}),
                 "gradient_ownership_contract": proposal["gradient_ownership_contract"],
                 "goal_objective": goal_obj.get("objective", ""),
                 "p18_isolation_policy": {
@@ -861,7 +874,23 @@ class AntigravityResearchEngine:
             audit_input_payload(inp_payload, proposal)
             once_write_json(inp_path, inp_payload)
         else:
-            audit_input_payload(load_json(inp_path), proposal)
+            issued = load_json(inp_path)
+            audit_input_payload(issued, proposal)
+            if protocol:
+                registry = self.paths.research_root / "authority"
+                prior = load_json(registry / "DEV_SEED_REGISTRY.json")["batches"]
+                confirmation = registry / "SEED_REGISTRY.json"
+                excluded = set(FROZEN_V101_CONFIRMATION_SEEDS) | set(load_json(confirmation)["seeds"] if confirmation.is_file() else [])
+                purpose = f"{proposal['hypothesis_id']}:{cycle_dir.name}"
+                seeds = issued["dev_seeds"]
+                earlier = {seed for batch in prior if batch["purpose"] != purpose for seed in batch["seeds"]}
+                if (
+                    issued.get("development_protocol_sha256") != sha_file(protocol_path)
+                    or len(seeds) != protocol["dev_seed_count"] or len(set(seeds)) != len(seeds)
+                    or set(seeds) & (excluded | earlier)
+                    or [b["seeds"] for b in prior if b["purpose"] == purpose] != [seeds]
+                ):
+                    raise RuntimeError("INTEGRITY_FAILURE:issued development seeds differ from locked protocol")
         return port, inp_path
 
     @staticmethod
@@ -953,6 +982,7 @@ class AntigravityResearchEngine:
                     "prior_fingerprints": prior_fingerprints,
                     "p18_selection_brief": selection_brief,
                     **({"required_parent_hypothesis_id": parent} if parent else {}),
+                    **({"require_development_protocol": True} if isinstance(self.backend, CodexSlotBackend) else {}),
                     **({"scientific_succession": succession} if succession else {}),
                 },
             )
@@ -1438,6 +1468,10 @@ class AntigravityResearchEngine:
                 raise RuntimeError("INTEGRITY_FAILURE:review mismatch or rejection")
 
         self.save_status(state, "SCIENTIFIC_INTERPRETATION")
+        protocol_path = cycle_dir / "DEVELOPMENT_PROTOCOL.json"
+        protocol_decision = score_development_protocol(load_json(protocol_path), actual, independent) if protocol_path.exists() else None
+        if protocol_decision is not None:
+            once_write_json(cycle_dir / "DEVELOPMENT_DECISION.json", protocol_decision)
         posthoc_eval: Optional[Dict[str, Any]] = None
         if port.port_id == "v101_unlabeled_trace_diagnostic_v1" and "predicted_changepoints_by_run" in actual.get("metrics", {}):
             preds = actual["metrics"]["predicted_changepoints_by_run"]
@@ -1465,12 +1499,15 @@ class AntigravityResearchEngine:
                         "executor_result_sha256": sha_file(cycle_dir / "EXECUTOR_RESULT.json"),
                         "reviewer_result_sha256": sha_file(cycle_dir / "REVIEWER_RESULT.json"),
                         "budget_audit": budget_audit,
+                        "development_decision": protocol_decision,
                     },
                 },
                 posthoc_evaluation=posthoc_eval or actual.get("ablations"),
             )
             once_write_json(interp_path, interp)
         interp = load_json(interp_path)
+        if protocol_decision and not protocol_decision["passes"] and interp.get("assessment", "").strip().upper() in {"CONFIRMED", "SUPPORTED"}:
+            raise RuntimeError("INTEGRITY_FAILURE:Critic endorsement contradicts locked statistical decision")
         p18_critic_summary: Optional[Dict[str, Any]] = None
         if research_mode and p18_active:
             p18_runtime_audit = gradient_audit_receipt.get("p18_audit") if isinstance(gradient_audit_receipt, dict) else None

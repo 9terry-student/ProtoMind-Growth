@@ -25,6 +25,7 @@ from .core import (
 from .drive_sync import backup_research_boundary
 from .quota import classify_codex_admission, classify_provider_error, extract_codex_bucket, reset_plan
 from .roles import CodexSlotBackend
+from .seed_protocol import validate_development_protocol
 from .slots import REPAIR_AUTHORIZATION, RESPONSE_INVALID, RESPONSE_REJECTION, RoleSlotLedger, validate_slot_response
 from .supervisor import default_runtime_paths, main as supervisor
 from .succession import FILE as SUCCESSION_FILE, require_continuous_authority, verify_successor
@@ -62,7 +63,7 @@ RETRYABLE = {"CODEX_QUOTA", "TRANSIENT_FAILURE", "ORDINARY_USAGE_DENIED"}
 DIRECTOR_REJECTION = "DIRECTOR_RESPONSE_REJECTED"
 DIRECTOR_CORRECTABLE = (
     "WAIT_AUTHORITY:p18_", "WAIT_AUTHORITY:operation:", "WAIT_AUTHORITY:incomplete proposal",
-    "WAIT_AUTHORITY:non_bool_", "WAIT_AUTHORITY:gradient_ownership_",
+    "WAIT_AUTHORITY:non_bool_", "WAIT_AUTHORITY:gradient_ownership_", "WAIT_PROTOCOL:seed_contract:",
     "INTEGRITY_FAILURE:director missing required fields",
     "INTEGRITY_FAILURE:director expected ", "INTEGRITY_FAILURE:director output schema ",
 )
@@ -516,6 +517,8 @@ def service_slot(
         payload = validate_slot_response(role, request, raw_response)
         if role == "director" and director_gate is not None:
             director_gate.validate_proposal(payload)
+            if request.get("source", {}).get("require_development_protocol") and not payload.get("scientific_hold_reason"):
+                validate_development_protocol(payload)
     except RuntimeError as exc:
         if role != "director" or director_gate is None or not str(exc).startswith(DIRECTOR_CORRECTABLE):
             raise
@@ -651,11 +654,15 @@ def drive(
                     if (
                         continuous and (sync_drive or sync_git)
                         and (pending_dir / "RESULT_CAPSULE.json").is_file()
-                        and load_json(pending_dir / "REQUEST.json").get("response_repair_of")
                         and not (state_dir / "backup-receipts" / f"ROLE_REPAIR_{pending_dir.name}_RECEIVED.json").is_file()
                     ):
-                        # Back up the verified replacement capsule before the Supervisor uses its source.
-                        continue
+                        packet = load_json(pending_dir / "REQUEST.json")
+                        succession_file = cycle / SUCCESSION_FILE if cycle else None
+                        protocol_successor = (succession_file and succession_file.is_file()
+                                              and load_json(succession_file)["schema"] == "pm_protocol_hold_succession_v1")
+                        if packet.get("response_repair_of") or protocol_successor:
+                            # Verify a durable backup before the controller consumes the capsule.
+                            continue
                     turns += 1
                 report("SUPERVISOR", running=True)
                 supervisor([*supervisor_args, "--once"])
