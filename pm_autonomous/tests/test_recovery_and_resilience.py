@@ -23,7 +23,7 @@ from pm_autonomous.research_runner import (
 )
 from pm_autonomous.roles import AntigravitySubagentBackend
 from pm_autonomous.slots import AwaitingAgentTurn, RoleSlotLedger
-from pm_autonomous.supervisor import default_runtime_paths
+from pm_autonomous.supervisor import default_runtime_paths, main
 
 
 def _paths(tmp_path: Path) -> RuntimePaths:
@@ -35,6 +35,41 @@ def _paths(tmp_path: Path) -> RuntimePaths:
         baseline_root=d.baseline_root,
         repo_root=Path(__file__).resolve().parents[2],
     )
+
+
+def test_codex_submission_preserves_existing_intent_and_checks_pending_slot(tmp_path: Path) -> None:
+    research_root = tmp_path / "research"
+    ledger = RoleSlotLedger(research_root)
+    slot = ledger.allocate(cycle_id="ag-test", role="executor", request={}, provenance={})
+    ledger.claim_intent(slot, execution_mode="LIVE_ANTIGRAVITY_AI_SUBAGENT")
+    original_intent = sha_file(slot / "INTENT.json")
+    response = tmp_path / "response.json"
+    response.write_text(json.dumps({"summary": "isolated test", "python_source": "pass"}), encoding="utf-8")
+    status = research_root / "state/STATUS.json"
+    status.parent.mkdir(parents=True)
+    status.write_text(json.dumps({"status": "RUNNING"}), encoding="utf-8")
+    args = [
+        "--mode", "codex-slots", "--subagent-id", "codex-test-session",
+        "--submit-slot", str(slot), str(response),
+    ]
+
+    with pytest.raises(RuntimeError, match="no longer the current pending turn"):
+        main(args)
+    assert not (slot / "RESULT_CAPSULE.json").exists()
+
+    status.write_text(json.dumps({
+        "status": "AWAITING_AGENT_TURN",
+        "pending_slot": {"slot_id": slot.name, "slot_dir": str(slot)},
+    }), encoding="utf-8")
+    assert main(args) == 0
+    cap = ledger.load_verified_result(slot)
+    assert cap["intent_sha256"] == original_intent
+    assert cap["execution_provenance"] == "LIVE_CODEX_SLOT_AGENT"
+    assert cap["subagent_conversation_id"] == "codex-test-session"
+    assert main(args) == 0
+    args[3] = "another-session"
+    with pytest.raises(RuntimeError, match="already submitted by a different session"):
+        main(args)
 
 
 def test_resolve_research_python_and_torch_mismatch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -42,6 +42,7 @@ from .p18_contract import (
     build_director_selection_context,
     build_goal_payload,
     evaluate_budget_compliance,
+    extract_preregistered_budget_seconds,
     is_p18_goal_active,
     validate_p18_critic_output,
 )
@@ -352,6 +353,7 @@ class AntigravityResearchEngine:
         coordinator: Optional[ParallelCoordinator] = None,
         auto_drive_sync: bool = False,
         auto_git_backup: bool = False,
+        enforce_preregistered_budget: bool = False,
     ) -> None:
         self.paths = paths
         self.adapter = adapter or get_platform_adapter()
@@ -362,6 +364,7 @@ class AntigravityResearchEngine:
         self.coordinator = coordinator or ParallelCoordinator(paths)
         self.auto_drive_sync = auto_drive_sync
         self.auto_git_backup = auto_git_backup
+        self.enforce_preregistered_budget = enforce_preregistered_budget
 
     def _status_path(self) -> Path:
         return self.paths.research_root / "state/STATUS.json"
@@ -954,6 +957,9 @@ class AntigravityResearchEngine:
                     adapter=self.adapter,
                     timeout=None,
                     unit_timeout=int(unit_t) if unit_t is not None else None,
+                    max_total_wall_seconds=(
+                        extract_preregistered_budget_seconds(proposal) if self.enforce_preregistered_budget else None
+                    ),
                     stall_timeout=float(stall_t) if stall_t is not None else None,
                     spin_timeout=float(spin_t) if spin_t is not None else None,
                     max_rss_mib=float(rss_lim) if rss_lim is not None else None,
@@ -1016,6 +1022,7 @@ class AntigravityResearchEngine:
                         or (cycle_dir / "EXECUTOR_RESULT.json").exists()
                         or msg.startswith("ENVIRONMENT_MISMATCH:")
                         or msg.startswith("FORBIDDEN_OPERATION:")
+                        or msg.startswith("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:")
                         or attempt_idx >= 2
                     ):
                         raise
@@ -1078,7 +1085,11 @@ class AntigravityResearchEngine:
                         cycle_dir / "REVIEWER_RESULT.json",
                     )
                 except Exception as exc:
-                    if not self.backend.uses_slot_ledger or (cycle_dir / "REVIEWER_RESULT.json").exists():
+                    if (
+                        not self.backend.uses_slot_ledger
+                        or (cycle_dir / "REVIEWER_RESULT.json").exists()
+                        or str(exc).startswith("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:")
+                    ):
                         raise
                     err_info = {
                         "reason": str(exc)[-3000:],

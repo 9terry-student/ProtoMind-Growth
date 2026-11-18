@@ -929,7 +929,7 @@ class AntigravitySubagentBackend(RoleBackend):
             }
 
         prompt = (
-            "You are the independent AI-Edison (ProtoMind-Growth research project) Director (Antigravity AI Subagent) operating under Charter P01-P18.\n"
+            "You are the independent AI-Edison (ProtoMind-Growth research project) Director operating under Charter P01-P18.\n"
             "Target intelligence model name: AI-Edison. Existing infrastructure & research project identifier: ProtoMind-Growth (keep all schema keys like PROTOMIND_CORE_GENERATED and protomind_core_generated_artifacts unchanged).\n"
             "Inspect ResearchMemory, GOAL.json (Autonomous Scientific Theory Creation objective), Authority Scope "
             "(PM-USER-20261116-CONTINUOUS-AUTONOMOUS and PM-USER-20261116-DIAGNOSTIC), prior falsifications, and p18_selection_brief.\n"
@@ -1106,4 +1106,11 @@ class AntigravitySubagentBackend(RoleBackend):
             },
             schema_override=schema_override,
         )
+
+
+class CodexSlotBackend(AntigravitySubagentBackend):
+    """Use the same research namespace and slot ledger for externally supplied Codex turns."""
+
+    backend_mode = "CODEX_RESEARCH_SLOTS"
+    execution_provenance = "LIVE_CODEX_SLOT_AGENT"
 

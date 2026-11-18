@@ -23,8 +23,8 @@ from .adapters import get_platform_adapter
 from .core import Ledger, RuntimePaths, atomic_write_json, load_json, utc_now_iso
 from .engine import AntigravityResearchEngine, bootstrap_workspace, upgrade_workspace_authority
 from .restore import restore_workspace_from_snapshot, save_recovery_pointer
-from .roles import AntigravityAutonomousBackend, AntigravitySubagentBackend
-from .slots import AwaitingAgentTurn, submit_slot_response_file
+from .roles import AntigravityAutonomousBackend, AntigravitySubagentBackend, CodexSlotBackend
+from .slots import AwaitingAgentTurn, RoleSlotLedger, submit_slot_response_file
 
 
 def default_runtime_paths() -> RuntimePaths:
@@ -138,7 +138,9 @@ def run_continuous_loop(
             except RuntimeError as exc:
                 msg = str(exc)
                 cat = msg.split(":", 1)[0]
-                if cat in ("STOPPED", "INTEGRITY_FAILURE", "UNKNOWN_OUTCOME", "ORDINARY_USAGE_DENIED", "PAID_GATE_BLOCKED"):
+                if cat in (
+                    "STOPPED", "INTEGRITY_FAILURE", "UNKNOWN_OUTCOME", "ORDINARY_USAGE_DENIED", "PAID_GATE_BLOCKED"
+                ) or msg.startswith("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:"):
                     _write_daemon_state(
                         paths,
                         {
@@ -243,7 +245,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--readjudicate", action="store_true", help="Re-evaluate parked WAIT_AUTHORITY candidates under current authority")
     parser.add_argument("--once", action="store_true", help="Run a single autonomous research cycle")
     parser.add_argument("--daemon", action="store_true", help="Run continuous autonomous loop until stopped/WAIT_AUTHORITY")
-    parser.add_argument("--mode", choices=("deterministic", "subagent"), default="deterministic")
+    parser.add_argument("--mode", choices=("deterministic", "subagent", "codex-slots"), default="deterministic")
     parser.add_argument("--auto-sync-drive", action="store_true", default=True, help="Sync state to Drive on stage/cycle completion (default: enabled)")
     parser.add_argument("--no-auto-sync-drive", action="store_false", dest="auto_sync_drive", help="Disable automatic Drive sync")
     parser.add_argument("--auto-git-backup", action="store_true", default=True, help="Mirror snapshots & push Git branch on stage/cycle completion (default: enabled)")
@@ -289,14 +291,38 @@ def main(argv: Optional[list[str]] = None) -> int:
             return 0
 
     if args.submit_slot:
-        slot_dir = Path(args.submit_slot[0])
+        if args.mode == "codex-slots" and not args.subagent_id:
+            parser.error("--mode codex-slots --submit-slot requires --subagent-id")
+        slot_dir = Path(args.submit_slot[0]).resolve()
         payload = load_json(Path(args.submit_slot[1]))
-        cap = submit_slot_response_file(
-            slot_dir,
-            payload,
-            execution_provenance="LIVE_ANTIGRAVITY_AI_SUBAGENT",
-            subagent_conversation_id=args.subagent_id,
-        )
+        slot_root = slot_dir.parent.parent
+        provenance = AntigravitySubagentBackend.execution_provenance
+        with get_platform_adapter().host_lock(slot_root / "state/controller.lock"):
+            if args.mode == "codex-slots":
+                status = load_json(slot_root / "state/STATUS.json")
+                pending = status.get("pending_slot") or {}
+                if (
+                    status.get("status") != "AWAITING_AGENT_TURN"
+                    or pending.get("slot_id") != slot_dir.name
+                    or Path(pending.get("slot_dir", "")).resolve() != slot_dir
+                ):
+                    raise RuntimeError("INTEGRITY_FAILURE:slot is no longer the current pending turn")
+                provenance = CodexSlotBackend.execution_provenance
+                if (slot_dir / "RESULT_CAPSULE.json").exists():
+                    prior = RoleSlotLedger(slot_root).load_verified_result(slot_dir)
+                    if (
+                        prior.get("execution_provenance") != provenance
+                        or prior.get("subagent_conversation_id") != args.subagent_id
+                    ):
+                        raise RuntimeError("INTEGRITY_FAILURE:slot already submitted by a different session")
+                elif (slot_dir / "FAILURE.json").exists():
+                    raise RuntimeError("INTEGRITY_FAILURE:slot already has a failure record")
+            cap = submit_slot_response_file(
+                slot_dir,
+                payload,
+                execution_provenance=provenance,
+                subagent_conversation_id=args.subagent_id,
+            )
         print(f"Committed slot capsule {cap['slot_id']} (role={cap['role']}, sha256={cap['response_sha256']})")
         return 0
 
@@ -335,13 +361,19 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(st_file.read_text(encoding="utf-8") if st_file.exists() else '{"status":"UNINITIALIZED"}')
         return 0
 
-    backend = AntigravitySubagentBackend(paths.research_root) if args.mode == "subagent" else AntigravityAutonomousBackend()
+    if args.mode == "codex-slots":
+        backend = CodexSlotBackend(paths.research_root)
+    elif args.mode == "subagent":
+        backend = AntigravitySubagentBackend(paths.research_root)
+    else:
+        backend = AntigravityAutonomousBackend()
     engine = AntigravityResearchEngine(
         paths,
         adapter=get_platform_adapter(),
         backend=backend,
         auto_drive_sync=args.auto_sync_drive,
         auto_git_backup=args.auto_git_backup,
+        enforce_preregistered_budget=args.mode == "codex-slots",
     )
     if args.once:
         res = run_continuous_loop(
