@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 
 from pm_autonomous import codex_orchestrator as worker
-from pm_autonomous import engine
+from pm_autonomous import core, engine
 from pm_autonomous.core import PROPOSAL_REQUIRED_TEXT_FIELDS, atomic_write_json, check_scientific_hold, load_json, sha_file
 from pm_autonomous.roles import CodexSlotBackend
 from pm_autonomous.slots import PM_ROLE_SCHEMAS, RoleSlotLedger
@@ -135,6 +135,21 @@ def test_scientific_hold_blocks_dispatch(tmp_path):
     atomic_write_json(cycle / "PROPOSAL.json", {"hypothesis_id": "H-DIFFERENT"})
     with pytest.raises(RuntimeError, match="scientific hold binding"):
         check_scientific_hold(tmp_path, cycle.name)
+
+
+def test_scientific_hold_applies_to_archive_restored_without_hold(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    monkeypatch.setattr(core, "__file__", str(repo / "pm_autonomous/core.py"))
+    research = tmp_path / "research"
+    cycle = research / "experiments/ag-fixture"
+    atomic_write_json(cycle / "PROPOSAL.json", {"hypothesis_id": "H-FIXTURE"})
+    snapshot = repo / "research_snapshots/antigravity/cycles/ag-fixture/SCIENTIFIC_HOLD.json"
+    atomic_write_json(snapshot, {
+        "cycle_id": cycle.name, "proposal_sha256": sha_file(cycle / "PROPOSAL.json"), "reason": "unidentified",
+    })
+    assert not (cycle / snapshot.name).exists()
+    with pytest.raises(RuntimeError, match="SCIENTIFIC_HOLD"):
+        check_scientific_hold(research, cycle.name)
 
 
 @pytest.mark.parametrize("execution_finished", [True, False])

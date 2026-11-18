@@ -201,12 +201,20 @@ def load_json(path: str | Path) -> Any:
 def check_scientific_hold(research_root: Path, cycle_id: str) -> None:
     cycle = research_root / "experiments" / cycle_id
     hold_path = cycle / "SCIENTIFIC_HOLD.json"
+    # A restored cycle archive can predate a later hold recorded on the research branch.
+    git_hold = Path(__file__).resolve().parents[1] / "research_snapshots/antigravity/cycles" / cycle_id / hold_path.name
+    if git_hold.is_file():
+        if hold_path.is_file() and load_json(hold_path) != load_json(git_hold):
+            raise RuntimeError("INTEGRITY_FAILURE:local and snapshot scientific holds disagree")
+        hold_path = git_hold
     if not hold_path.exists():
         return
     hold = load_json(hold_path)
+    proposal = cycle / "PROPOSAL.json"
     if (
         hold.get("cycle_id") != cycle_id
-        or hold.get("proposal_sha256") != sha_file(cycle / "PROPOSAL.json")
+        or not proposal.is_file()
+        or hold.get("proposal_sha256") not in (sha_file(proposal), sha_bytes_lf(proposal))
         or not hold.get("reason")
     ):
         raise RuntimeError("INTEGRITY_FAILURE:scientific hold binding")
