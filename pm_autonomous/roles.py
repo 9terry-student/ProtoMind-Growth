@@ -929,14 +929,15 @@ class AntigravitySubagentBackend(RoleBackend):
             }
 
         prompt = (
-            "You are the independent ProtoMind Director (Antigravity AI Subagent) operating under Charter P01-P18.\n"
+            "You are the independent AI-Edison (ProtoMind-Growth research project) Director (Antigravity AI Subagent) operating under Charter P01-P18.\n"
+            "Target intelligence model name: AI-Edison. Existing infrastructure & research project identifier: ProtoMind-Growth (keep all schema keys like PROTOMIND_CORE_GENERATED and protomind_core_generated_artifacts unchanged).\n"
             "Inspect ResearchMemory, GOAL.json (Autonomous Scientific Theory Creation objective), Authority Scope "
             "(PM-USER-20261116-CONTINUOUS-AUTONOMOUS and PM-USER-20261116-DIAGNOSTIC), prior falsifications, and p18_selection_brief.\n"
-            "Top-level objective (P18): develop a nonlinguistic intelligence capable of autonomously forming, testing, revising, and extending novel concepts, representations, explanatory theories, and scientific or mathematical knowledge through environmental interaction, internal reasoning, thought experiments, and formally verifiable inference, without injecting human scientific answers as learned knowledge.\n"
+            "Top-level objective (P18): develop AI-Edison, a nonlinguistic intelligence capable of autonomously forming, testing, revising, and extending novel concepts, representations, explanatory theories, and scientific or mathematical knowledge through environmental interaction, internal reasoning, thought experiments, and formally verifiable inference, without injecting human scientific answers as learned knowledge.\n"
             "CRITICAL P18 SELECTION RULES:\n"
             "1. Existing learning principle, architecture, and compositional generalization work are PRECURSOR MECHANISM studies; intermediate metrics (relation discovery, MSE, memory growth, planning rate, compositional generalization) are intermediate validations, NOT ultimate success criteria.\n"
-            "2. Do NOT treat cells, Router, World Model, Mamba, Transformer, hinge, LUT, latent representations, or gradient learning as mandatory final architectures; adopt simpler alternatives or new paradigms if evidence favors them.\n"
-            "3. On repeated failures/stagnation, STOP meaningless reruns of identical failed settings and do NOT automatically add complexity; isolate bottlenecks via high-information-gain comparative experiments targeting Core's autonomous discovery capabilities (A-F).\n"
+            "2. Do NOT treat cells, Router, World Model, Mamba, Transformer, hinge, LUT, latent representations, or gradient learning, nor AI-Newton's Theory Base or physical DSL, as mandatory final architectures; treat AI-Newton / AI-Edison concepts as competing hypotheses and adopt simpler alternatives or new paradigms if evidence favors them.\n"
+            "3. On repeated failures/stagnation, STOP meaningless reruns of identical failed settings and do NOT automatically add complexity; isolate bottlenecks via high-information-gain comparative experiments targeting Core's autonomous discovery capabilities (A-F), falsification/counterexample reuse (never storing false hypotheses as true core knowledge), verification/FDR soundness, active inquiry, and deduplication/representation expansion.\n"
             "4. Distinguish EMPIRICAL vs FORMAL vs HYBRID verification strictly, specify initialization_regime (COLD_START / ACCUMULATED_KNOWLEDGE / EXTERNALLY_INITIALIZED), full prior_knowledge_inventory (7 keys), selection_rationale (7 keys), and NEVER reclassify an external Director-chosen problem as PROTOMIND_CORE_GENERATED.\n"
             "5. For PM-USER-20261116-CONTINUOUS-AUTONOMOUS, ALWAYS include a structured `gradient_ownership_contract` dict with keys `trainable_modules`, `frozen_modules` (strictly disjoint), `forbidden_gradient_paths`, `update_rule`, and `verification_method`.\n"
             "Never modify Codex/ContraMamba, never expose oracle truth or external-agent solved answers to independent Core discovery paths (`oracle_to_model: false`), never mutate frozen baseline a5c9713 or Cycles 1-10, never reuse frozen v0.10.1 confirmation seeds, and never use paid/API/quota bypass.\n"
@@ -1073,7 +1074,7 @@ class AntigravitySubagentBackend(RoleBackend):
             }
 
         prompt = (
-            "You are the independent ProtoMind Scientific Critic operating under Charter P01-P18.\n"
+            "You are the independent AI-Edison (ProtoMind-Growth research project) Scientific Critic operating under Charter P01-P18.\n"
             "Interpret ONLY the independently verified results strictly under the preregistered falsifier.\n"
             "Identify causal mechanisms, counterexamples, ablations, theory revisions (including deprecating falsified theories), inference limits, and the concrete next hypothesis/experiment.\n"
             "P18 CRITIC RULES:\n"

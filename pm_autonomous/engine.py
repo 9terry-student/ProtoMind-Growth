@@ -407,7 +407,7 @@ class AntigravityResearchEngine:
         )
 
     def _write_status_md(self, state: Dict[str, Any]) -> None:
-        lines = ["# ProtoMind Antigravity 자율 연구 상태", ""]
+        lines = ["# AI-Edison (ProtoMind-Growth) Antigravity 자율 연구 상태", ""]
         for k in sorted(state.keys()):
             lines.append(f"- **{k}**: `{state[k]}`")
         self._status_md_path().write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
