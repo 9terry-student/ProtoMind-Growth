@@ -1110,6 +1110,30 @@ def backup_research_boundary(paths: RuntimePaths, status: Dict[str, Any], *, syn
     if status.get("status") == "SUCCESSOR_READY":
         cycle_id = Path(status["cycle_path"]).name
         label = f"SUCCESSOR_{cycle_id}_READY"
+    elif status.get("status") == "AWAITING_AGENT_TURN":
+        from .slots import REPAIR_AUTHORIZATION, RoleSlotLedger, verify_response_repair_authorization
+
+        pending = status["pending_slot"]
+        ledger = RoleSlotLedger(root)
+        slot = (ledger.slots_dir / pending["slot_id"]).resolve()
+        if slot.parent != ledger.slots_dir.resolve() or slot != Path(pending["slot_dir"]).resolve():
+            raise RuntimeError("INTEGRITY_FAILURE:role repair backup slot path mismatch")
+        job = ledger.verify_slot_binding(slot)
+        cycle_id = job["cycle_id"]
+        if cycle_id != pending["cycle_id"]:
+            raise RuntimeError("INTEGRITY_FAILURE:role repair backup cycle mismatch")
+        failure_file = slot / "FAILURE.json"
+        if any(slot.glob(f"CODEX_CLI/attempt-*/{REPAIR_AUTHORIZATION}")) and failure_file.is_file():
+            verify_response_repair_authorization(slot, load_json(failure_file))
+            label = f"ROLE_REPAIR_{slot.name}_AUTHORIZED"
+        elif (slot / "RESULT_CAPSULE.json").is_file() and load_json(slot / "REQUEST.json").get("response_repair_of"):
+            ledger.load_verified_result(slot)
+            label = f"ROLE_REPAIR_{slot.name}_RECEIVED"
+        else:
+            return
+    elif status.get("status") == "WAIT_PROTOCOL":
+        cycle_id = Path(status["cycle_path"]).name
+        label = f"CYCLE_{cycle_id}_WAIT_PROTOCOL"
     elif status.get("status") == "IDLE" and status.get("reason") == "CYCLE_COMPLETED":
         result = load_json(root / "state/LATEST_RESULT.json")
         cycle_id = result["cycle_id"]

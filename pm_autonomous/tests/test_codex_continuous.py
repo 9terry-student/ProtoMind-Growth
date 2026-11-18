@@ -196,7 +196,7 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
         write_events(
             attempt / "events.jsonl", *common,
             {"type": "item.completed", "item": {
-                "type": "agent_message", "text": json.dumps({"response_json": json.dumps(payload)}),
+                "type": "agent_message", "text": json.dumps(payload if role == "executor" else {"response_json": json.dumps(payload)}),
             }},
             {"type": "turn.completed", "usage": {"output_tokens": 1}},
         )
@@ -300,9 +300,9 @@ def launch(cli, attempt, timeout, stop):
                  {'type': 'thread.started', 'thread_id': str(uuid4())},
                  {'type': 'turn.started'},
                  {'type': 'item.completed', 'item': {
-                     'type': 'agent_message', 'text': json.dumps({'response_json': json.dumps({
+                     'type': 'agent_message', 'text': json.dumps({
                          'summary': 'synthetic', 'python_source': 'pass',
-                     })}),
+                     }),
                  }},
                  {'type': 'turn.completed', 'usage': {'output_tokens': 1}})
 

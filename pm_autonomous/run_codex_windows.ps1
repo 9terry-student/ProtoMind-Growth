@@ -3,6 +3,21 @@ $repo = Split-Path -Parent $PSScriptRoot
 $researchRoot = 'C:\pm-ag-workspace\research'
 if (Test-Path -LiteralPath "$researchRoot\state\STOP_REQUEST.json") { exit 0 }
 
+$driverPath = Join-Path $researchRoot 'state\CODEX_DRIVER_STATUS.json'
+$statusPath = Join-Path $researchRoot 'state\STATUS.json'
+if ((Test-Path -LiteralPath $driverPath) -and (Test-Path -LiteralPath $statusPath)) {
+    $driver = Get-Content -LiteralPath $driverPath -Raw | ConvertFrom-Json
+    $status = Get-Content -LiteralPath $statusPath -Raw | ConvertFrom-Json
+    $pending = $status.pending_slot
+    if ($driver.status -eq 'CODEX_RESPONSE_INVALID' -and $pending -and
+        $driver.pending_slot.slot_id -eq $pending.slot_id -and $pending.slot_id -match '^[a-f0-9]{32}$') {
+        $run = Join-Path $researchRoot ('slots\' + $pending.slot_id + '\CODEX_CLI')
+        if (-not (Get-ChildItem -Path "$run\attempt-*\RESPONSE_REPAIR_AUTHORIZATION.json" -File -ErrorAction SilentlyContinue)) {
+            exit 0
+        }
+    }
+}
+
 $python = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'
 if (-not (Test-Path -LiteralPath $python)) {
     throw 'ProtoMind Python 3.13 executable is unavailable'

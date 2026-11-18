@@ -75,6 +75,37 @@ PM_ROLE_SCHEMAS: Dict[str, Dict[str, Any]] = {
 }
 
 
+RESPONSE_INVALID = "CODEX_RESPONSE_INVALID"
+RESPONSE_REJECTION = "RESPONSE_REJECTION.json"
+REPAIR_AUTHORIZATION = "RESPONSE_REPAIR_AUTHORIZATION.json"
+
+
+def verify_response_repair_authorization(slot: Path, failure: Dict[str, Any]) -> Dict[str, Any]:
+    """Verify the original completed stream and the explicit repair authorization."""
+    paths = list(slot.glob(f"CODEX_CLI/attempt-*/{REPAIR_AUTHORIZATION}"))
+    if len(paths) != 1:
+        raise RuntimeError("INTEGRITY_FAILURE:response repair lacks one authorization")
+    path = paths[0]
+    authorization = load_json(path)
+    evidence = load_json(path.with_name(RESPONSE_REJECTION))
+    expected = {
+        "schema": "pm_codex_response_repair_authorization_v1", "slot_id": slot.name,
+        "original_thread_id": evidence["thread_id"], "rejection_sha256": sha_file(path.with_name(RESPONSE_REJECTION)),
+        "policy": "new_role_slot_verify_source_before_execution",
+    }
+    if (
+        authorization != expected or failure.get("category") != RESPONSE_INVALID
+        or failure.get("confirmed_failure") is not True
+        or failure.get("details") != {**expected, "authorization_sha256": sha_file(path)}
+        or evidence.get("slot_id") != slot.name or evidence.get("status") != RESPONSE_INVALID
+        or evidence.get("events_sha256") != sha_file(path.with_name("events.jsonl"))
+        or evidence.get("dispatch_sha256") != sha_file(path.with_name("DISPATCH.json"))
+        or evidence.get("process_exit_sha256") != sha_file(path.with_name("PROCESS_EXIT.json"))
+    ):
+        raise RuntimeError("INTEGRITY_FAILURE:response repair evidence drift")
+    return authorization
+
+
 class AwaitingAgentTurn(RuntimeError):
     """Raised cleanly when an Antigravity slot packet awaits a real subagent turn."""
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import replace
 from datetime import datetime
+from hashlib import sha256
 import json
 import math
 import os
@@ -24,7 +25,7 @@ from .core import (
 from .drive_sync import backup_research_boundary
 from .quota import classify_codex_admission, classify_provider_error, extract_codex_bucket, reset_plan
 from .roles import CodexSlotBackend
-from .slots import RoleSlotLedger, validate_slot_response
+from .slots import REPAIR_AUTHORIZATION, RESPONSE_INVALID, RESPONSE_REJECTION, RoleSlotLedger, validate_slot_response
 from .supervisor import default_runtime_paths, main as supervisor
 from .succession import FILE as SUCCESSION_FILE, require_continuous_authority, verify_successor
 
@@ -35,6 +36,12 @@ ENVELOPE = {
     "type": "object",
     "properties": {"response_json": {"type": "string"}},
     "required": ["response_json"],
+    "additionalProperties": False,
+}
+EXECUTOR_SCHEMA = {
+    "type": "object",
+    "properties": {"summary": {"type": "string"}, "python_source": {"type": "string"}},
+    "required": ["summary", "python_source"],
     "additionalProperties": False,
 }
 CLI_CONFIG = (
@@ -59,6 +66,61 @@ DIRECTOR_CORRECTABLE = (
     "INTEGRITY_FAILURE:director missing required fields",
     "INTEGRITY_FAILURE:director expected ", "INTEGRITY_FAILURE:director output schema ",
 )
+
+
+class InvalidCodexResponse(RuntimeError):
+    def __init__(self, layer: str, reason: str, *, location: dict | None = None,
+                 inner_sha256: str | None = None) -> None:
+        super().__init__(f"{RESPONSE_INVALID}:{layer}:{reason}")
+        self.details = {"layer": layer, "reason": reason, "location": location, "inner_sha256": inner_sha256}
+
+
+def _strict_json(text: str) -> Any:
+    def unique(pairs: list[tuple[str, Any]]) -> dict:
+        obj: dict = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError("duplicate JSON property")
+            obj[key] = value
+        return obj
+
+    def reject_constant(_name: str) -> None:
+        raise ValueError("nonfinite JSON constant")
+
+    return json.loads(text, object_pairs_hook=unique, parse_constant=reject_constant)
+
+
+def _decode_response(answer: str, transport: dict) -> dict:
+    def parse(text: str, layer: str, *, inner_sha256: str | None = None) -> Any:
+        try:
+            return _strict_json(text)
+        except json.JSONDecodeError as exc:
+            raise InvalidCodexResponse(
+                layer, exc.msg, location={"line": exc.lineno, "column": exc.colno, "offset": exc.pos},
+                inner_sha256=inner_sha256,
+            ) from exc
+        except (ValueError, RecursionError) as exc:
+            raise InvalidCodexResponse(layer, "invalid JSON values or structure", inner_sha256=inner_sha256) from exc
+
+    response = parse(answer, "transport")
+    if transport == ENVELOPE:
+        if not isinstance(response, dict) or set(response) != {"response_json"} or not isinstance(response["response_json"], str):
+            raise InvalidCodexResponse("transport", "expected one response_json string")
+        raw = response["response_json"]
+        response = parse(raw, "response_json", inner_sha256=sha256(raw.encode("utf-8", errors="surrogatepass")).hexdigest())
+    if not isinstance(response, dict):
+        raise InvalidCodexResponse("role_payload", "expected a JSON object")
+    if transport == EXECUTOR_SCHEMA and (
+        set(response) != {"summary", "python_source"}
+        or any(not isinstance(value, str) or not value.strip() for value in response.values())
+    ):
+        raise InvalidCodexResponse("role_payload", "expected nonempty summary and python_source strings")
+    try:
+        # Reject lone surrogate characters before persistence, including in nested values.
+        json.dumps(response, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except (ValueError, UnicodeError, RecursionError) as exc:
+        raise InvalidCodexResponse("role_payload", "invalid Unicode or nonfinite value") from exc
+    return response
 
 
 class CodexQuotaExhausted(RuntimeError):
@@ -147,7 +209,7 @@ def read_turn(events_path: Path) -> tuple[str, str, dict | None, str]:
     try:
         with events_path.open(encoding="utf-8") as events:
             for line in events:
-                event = json.loads(line)
+                event = _strict_json(line)
                 kind = event["type"]
                 if usage is not None or failed:
                     raise ValueError("events after the terminal event")
@@ -161,6 +223,8 @@ def read_turn(events_path: Path) -> tuple[str, str, dict | None, str]:
                         raise RuntimeError("INTEGRITY_FAILURE:Codex role used a tool")
                     if kind == "item.completed" and item["type"] == "agent_message":
                         answer = item["text"]
+                        if not isinstance(answer, str):
+                            raise ValueError("invalid agent message text")
                 elif kind == "turn.completed" and started and answer:
                     usage = event["usage"]
                     if not isinstance(usage, dict):
@@ -169,7 +233,7 @@ def read_turn(events_path: Path) -> tuple[str, str, dict | None, str]:
                     failed = event["error"]["message"]
                 elif kind != "error":
                     raise ValueError("unexpected CLI event")
-    except (KeyError, TypeError, ValueError) as exc:
+    except (KeyError, TypeError, ValueError, RecursionError) as exc:
         raise RuntimeError("UNKNOWN_OUTCOME:invalid Codex event stream") from exc
     category = "COMPLETED" if usage is not None else classify_provider_error(
         failed, confirmed_failure=bool(failed), completed=False, has_answer=bool(answer),
@@ -232,10 +296,77 @@ def _wait_after_rejected_turn(cli: str, attempt: Path, binding: dict) -> None:
     raise RuntimeError("CODEX_QUOTA_NO_RESET_PLAN:confirmed rejection lacks an observed reset")
 
 
+def _record_unknown_stream(attempt: Path) -> None:
+    observation = attempt / "OUTCOME_OBSERVATION.json"
+    if not observation.exists():
+        atomic_write_json(observation, {
+            "category": "UNKNOWN_OUTCOME", "reason": "invalid or incomplete event stream",
+            "observed_at": utc_now_iso(),
+        })
+
+
+def _read_attempt(attempt: Path) -> tuple[str, str, dict | None, str]:
+    try:
+        turn = read_turn(attempt / "events.jsonl")
+        exit_path = attempt / "PROCESS_EXIT.json"
+        if turn[3] == "COMPLETED" and exit_path.exists():
+            returncode = load_json(exit_path).get("returncode")
+            if type(returncode) is not int or returncode != 0:
+                raise RuntimeError("UNKNOWN_OUTCOME:completed event conflicts with recorded process exit")
+        return turn
+    except RuntimeError as exc:
+        if str(exc).startswith("UNKNOWN_OUTCOME:"):
+            _record_unknown_stream(attempt)
+        raise
+
+
+def _record_response_rejection(
+    ledger: RoleSlotLedger, slot: Path, attempt: Path, binding: dict, thread_id: str, answer: str,
+    usage: dict, error: InvalidCodexResponse, *, authorize: bool,
+    expected_dev_seeds: int | None,
+) -> None:
+    exit_path = attempt / "PROCESS_EXIT.json"
+    rejection = attempt / RESPONSE_REJECTION
+    evidence = {
+        **binding, "status": RESPONSE_INVALID, "thread_id": thread_id, "usage": usage,
+        "events_sha256": sha_file(attempt / "events.jsonl"),
+        "dispatch_sha256": sha_file(attempt / "DISPATCH.json"),
+        "process_exit_sha256": sha_file(exit_path) if exit_path.is_file() else None,
+        "answer_sha256": sha256(answer.encode("utf-8", errors="surrogatepass")).hexdigest(),
+        **error.details,
+    }
+    once_write_json(rejection, evidence)
+    authorization_path = attempt / REPAIR_AUTHORIZATION
+    if not authorize and not authorization_path.is_file():
+        raise error
+    returncode = load_json(exit_path).get("returncode") if exit_path.is_file() else None
+    if type(returncode) is not int or returncode != 0:
+        raise RuntimeError("UNKNOWN_OUTCOME:response repair requires a successful original process exit")
+    if expected_dev_seeds is not None:
+        from .engine import record_development_input_hold
+
+        cycle = ledger.slots_dir.parent / "experiments" / load_json(slot / "job.json")["cycle_id"]
+        if cycle.resolve().parent != (ledger.slots_dir.parent / "experiments").resolve():
+            raise RuntimeError("INTEGRITY_FAILURE:repair cycle path mismatch")
+        record_development_input_hold(cycle, expected_dev_seeds, slot.name)
+    authorization = {
+        "schema": "pm_codex_response_repair_authorization_v1", "slot_id": slot.name,
+        "original_thread_id": thread_id, "rejection_sha256": sha_file(rejection),
+        "policy": "new_role_slot_verify_source_before_execution",
+    }
+    once_write_json(authorization_path, authorization)
+    ledger.record_failure(
+        slot, category=RESPONSE_INVALID, message=str(error),
+        details={**authorization, "authorization_sha256": sha_file(authorization_path)},
+    )
+
+
 def service_slot(
     research_root: Path, status: dict, cli: str, supervisor_args: list[str], *, retry: bool,
     auto_retry_quota: bool = False,
     director_gate: AuthorityGate | None = None,
+    authorize_response_repair: bool = False,
+    expected_dev_seeds: int | None = None,
 ) -> None:
     pending = status["pending_slot"]
     ledger = RoleSlotLedger(research_root)
@@ -253,9 +384,12 @@ def service_slot(
         director_gate is not None and role == "director"
         and (state.get("failure") or {}).get("category") == DIRECTOR_REJECTION
     )
-    if ("failure" in state or (slot / "FAILURE.json").exists()) and not recovering_rejection:
+    recovering_response_repair = (state.get("failure") or {}).get("category") == RESPONSE_INVALID
+    if ("failure" in state or (slot / "FAILURE.json").exists()) and not (recovering_rejection or recovering_response_repair):
         raise RuntimeError("INTEGRITY_FAILURE:pending slot already has failure")
     if (slot / "RESULT_CAPSULE.json").is_file():
+        if authorize_response_repair:
+            raise RuntimeError("INTEGRITY_FAILURE:completed capsule cannot authorize a replacement role")
         result = ledger.load_verified_result(slot)
         if not result.get("subagent_conversation_id") or result["execution_provenance"] not in {
             CodexSlotBackend.execution_provenance, "LIVE_ANTIGRAVITY_AI_SUBAGENT",
@@ -267,10 +401,25 @@ def service_slot(
     schema = load_json(slot / "OUTPUT_SCHEMA.json")
     if schema != request["output_schema"] or request["role"] != role:
         raise RuntimeError("INTEGRITY_FAILURE:slot output schema or role mismatch")
+    run_dir = slot / "CODEX_CLI"
+    previous = sorted(run_dir.glob("attempt-*"), key=lambda path: int(path.name[8:]))
+    if any(int(path.name[8:]) != index for index, path in enumerate(previous, 1)):
+        raise RuntimeError("INTEGRITY_FAILURE:Codex attempt sequence gap")
+    attempt = previous[-1] if previous else run_dir / "attempt-01"
+    transport_file = attempt / "transport_schema.json"
+    transport = EXECUTOR_SCHEMA if role == "executor" else ENVELOPE
+    recorded = attempt if (attempt / "DISPATCH.json").is_file() else (previous[-2] if len(previous) > 1 else None)
+    if recorded:
+        transport = load_json(recorded / transport_file.name)
+        if transport != ENVELOPE and (role != "executor" or transport != EXECUTOR_SCHEMA):
+            raise RuntimeError("INTEGRITY_FAILURE:unrecognized recorded Codex transport")
+    if authorize_response_repair and not (attempt / "DISPATCH.json").is_file():
+        raise RuntimeError("UNKNOWN_OUTCOME:response repair requires original dispatch evidence")
     prompt = (
         "Work only from the role packet below. Do not use tools, inspect files, run programs, or submit a slot. "
-        "Supply the full role response object as JSON text in the response_json field. "
-        "Follow this slot contract: " + json.dumps(schema)
+        + ("Supply summary and python_source directly as JSON string fields. " if transport == EXECUTOR_SCHEMA
+           else "Supply the full role response object as JSON text in the response_json field. ")
+        + "Follow this slot contract: " + json.dumps(schema)
     )
     if role == "director":
         prompt += (
@@ -281,15 +430,11 @@ def service_slot(
     if role == "critic":
         prompt += "\nReturn assessment as a concise verdict string. Use the Supervisor verification receipt for paired execution evidence."
     prompt += "\n\n" + request["prompt"]
-    run_dir = slot / "CODEX_CLI"
     run_dir.mkdir(exist_ok=True)
-    previous = sorted(run_dir.glob("attempt-*"), key=lambda path: int(path.name[8:]))
-    if any(int(path.name[8:]) != index for index, path in enumerate(previous, 1)):
-        raise RuntimeError("INTEGRITY_FAILURE:Codex attempt sequence gap")
     binding = {"slot_id": slot.name, "request_sha256": job["request_sha256"],
                "intent_sha256": sha_file(slot / "INTENT.json"), "prompt_digest": digest(prompt)}
     stop = research_root / "state/STOP_REQUEST.json"
-    attempt = previous[-1] if previous else run_dir / "attempt-01"
+    turn = None
     if len(previous) > 1 and not (attempt / "DISPATCH.json").exists() and not retry:
         allowed_retry = auto_retry_quota and (attempt / "QUOTA_WAIT.json").is_file()
         if allowed_retry:
@@ -303,13 +448,16 @@ def service_slot(
         dispatch = load_json(attempt / "DISPATCH.json")
         if dispatch.get("binding") != binding:
             raise RuntimeError("INTEGRITY_FAILURE:Codex dispatch request drift")
-        _, _, _, category = read_turn(attempt / "events.jsonl")
-        if category in RETRYABLE and retry and len(previous) < 3 and "result" not in state:
-            attempt = run_dir / f"attempt-{len(previous) + 1:02d}"
-        elif category == "CODEX_QUOTA" and auto_retry_quota and "result" not in state:
-            _wait_after_rejected_turn(cli, attempt, binding)
+        turn = _read_attempt(attempt)
+        category = turn[3]
+        if not authorize_response_repair:
+            if category in RETRYABLE and retry and len(previous) < 3 and "result" not in state:
+                attempt = run_dir / f"attempt-{len(previous) + 1:02d}"
+                turn = None
+            elif category == "CODEX_QUOTA" and auto_retry_quota and "result" not in state:
+                _wait_after_rejected_turn(cli, attempt, binding)
     if not (attempt / "DISPATCH.json").is_file():
-        if "result" in state or recovering_rejection:
+        if "result" in state or recovering_rejection or recovering_response_repair:
             raise RuntimeError("INTEGRITY_FAILURE:terminal ledger event without the original Codex evidence")
         if stop.exists():
             raise RuntimeError("STOPPED:stop requested before dispatch")
@@ -334,7 +482,7 @@ def service_slot(
         timeout = float(job["timeout_seconds"])
         if not math.isfinite(timeout) or not 0 < timeout <= 3600:
             raise RuntimeError("INTEGRITY_FAILURE:invalid slot timeout")
-        atomic_write_json(attempt / "transport_schema.json", ENVELOPE)
+        atomic_write_json(attempt / "transport_schema.json", transport)
         (attempt / "prompt.txt").write_text(prompt, encoding="utf-8", newline="\n")
         atomic_write_json(attempt / "DISPATCH.json", {
             "binding": binding, "source": "codex exec --json", "cli_sha256": sha_file(cli), "quota": quota,
@@ -342,7 +490,7 @@ def service_slot(
         })
         launch_turn(cli, attempt, timeout, stop)
 
-    thread_id, answer, usage, category = read_turn(attempt / "events.jsonl")
+    thread_id, answer, usage, category = turn or _read_attempt(attempt)
     if category != "COMPLETED":
         if not (attempt / "OUTCOME_OBSERVATION.json").exists():
             atomic_write_json(attempt / "OUTCOME_OBSERVATION.json", {
@@ -350,11 +498,20 @@ def service_slot(
             })
         if category == "CODEX_QUOTA" and auto_retry_quota:
             _wait_after_rejected_turn(cli, attempt, binding)
+        if authorize_response_repair:
+            raise RuntimeError("UNKNOWN_OUTCOME:response repair requires the original completed turn")
         raise RuntimeError(f"{category}:slot {slot.name}, attempt evidence kept at {attempt}")
-    envelope = json.loads(answer)
-    if not isinstance(envelope, dict) or set(envelope) != {"response_json"} or not isinstance(envelope["response_json"], str):
-        raise RuntimeError("INTEGRITY_FAILURE:invalid Codex transport envelope")
-    raw_response = json.loads(envelope["response_json"])
+    try:
+        raw_response = _decode_response(answer, transport)
+    except InvalidCodexResponse as exc:
+        assert usage is not None
+        _record_response_rejection(
+            ledger, slot, attempt, binding, thread_id, answer, usage, exc, authorize=authorize_response_repair,
+            expected_dev_seeds=expected_dev_seeds,
+        )
+        return
+    if authorize_response_repair or recovering_response_repair or (attempt / RESPONSE_REJECTION).exists():
+        raise RuntimeError("INTEGRITY_FAILURE:response repair does not match a malformed completed response")
     try:
         payload = validate_slot_response(role, request, raw_response)
         if role == "director" and director_gate is not None:
@@ -435,7 +592,7 @@ def drive(
                     return report(state, reason=status.get("reason"))
                 if runtime_paths is not None and (continuous or (cycle and (cycle / SUCCESSION_FILE).is_file())):
                     require_continuous_authority(runtime_paths)
-                    if state in {"AWAITING_AGENT_TURN", "SUCCESSOR_READY"} or (
+                    if state in {"AWAITING_AGENT_TURN", "SUCCESSOR_READY", "WAIT_PROTOCOL"} or (
                         (sync_drive or sync_git) and state == "IDLE" and status.get("reason") == "CYCLE_COMPLETED"
                     ):
                         with adapter.host_lock(state_dir / "controller.lock"):
@@ -465,6 +622,11 @@ def drive(
                         if state == "WAIT_BACKUP":
                             time.sleep(poll_seconds)
                             continue
+                if continuous and state == "WAIT_PROTOCOL":
+                    report("WAIT_PROTOCOL", running=True, reason=status.get("reason"))
+                    while not stop.exists() and load_json(status_path) == status:
+                        time.sleep(poll_seconds)
+                    continue
                 if max_cycles is not None and completed >= max_cycles:
                     return report("COMPLETE")
                 if state == "AWAITING_AGENT_TURN":
@@ -485,6 +647,15 @@ def drive(
                                 break
                             time.sleep(min(remaining, 2.0))
                         continue
+                    pending_dir = Path(status["pending_slot"]["slot_dir"])
+                    if (
+                        continuous and (sync_drive or sync_git)
+                        and (pending_dir / "RESULT_CAPSULE.json").is_file()
+                        and load_json(pending_dir / "REQUEST.json").get("response_repair_of")
+                        and not (state_dir / "backup-receipts" / f"ROLE_REPAIR_{pending_dir.name}_RECEIVED.json").is_file()
+                    ):
+                        # Back up the verified replacement capsule before the Supervisor uses its source.
+                        continue
                     turns += 1
                 report("SUPERVISOR", running=True)
                 supervisor([*supervisor_args, "--once"])
@@ -494,10 +665,12 @@ def drive(
                     report(outcome, running=True, reason=daemon.get("reason"))
                     time.sleep(poll_seconds)
                     continue
-                if outcome not in {"AWAITING_AGENT_TURN", "COMPLETED_MAX_CYCLES"}:
+                if outcome not in {"AWAITING_AGENT_TURN", "COMPLETED_MAX_CYCLES", "WAIT_PROTOCOL"}:
                     return report(outcome, reason=daemon.get("reason"))
         except (OSError, ValueError, RuntimeError) as exc:
-            report(str(exc).split(":", 1)[0], reason=str(exc))
+            category = str(exc).split(":", 1)[0]
+            extra = {"pending_slot": status.get("pending_slot")} if category in {RESPONSE_INVALID, "UNKNOWN_OUTCOME"} else {}
+            report(category, reason=str(exc), **extra)
             raise
 
 
@@ -509,12 +682,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-cycles", type=int)
     parser.add_argument("--max-turns", type=int)
     parser.add_argument("--retry-confirmed-failure", action="store_true")
+    parser.add_argument("--authorize-response-repair", metavar="SLOT_ID",
+                        help="Authorize one repair slot for a completed, rejected response without dispatching a turn")
+    parser.add_argument("--expected-dev-seeds", type=int, metavar="COUNT",
+                        help="Pin the documented expected dev seed count during repair authorization")
     parser.add_argument("--wait-for-quota-reset", action="store_true")
     parser.add_argument("--no-auto-sync-drive", action="store_true")
     parser.add_argument("--no-auto-git-backup", action="store_true")
     args = parser.parse_args(argv)
     if any(limit is not None and limit <= 0 for limit in (args.max_cycles, args.max_turns)):
         parser.error("limits must be positive")
+    if args.expected_dev_seeds is not None and (not args.authorize_response_repair or args.expected_dev_seeds < 1):
+        parser.error("--expected-dev-seeds requires a positive count and --authorize-response-repair")
+    if args.authorize_response_repair and (args.continuous or args.retry_confirmed_failure):
+        parser.error("response repair authorization is a separate operation")
     if args.continuous and args.retry_confirmed_failure:
         parser.error("unattended mode only retries confirmed quota rejections with a verified reset")
     max_cycles = args.max_cycles if args.continuous or args.max_cycles is not None else 1
@@ -543,6 +724,21 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"status": "ENVIRONMENT_MISMATCH", "reason": "Codex CLI is not installed"}))
         return 1
     try:
+        if args.authorize_response_repair:
+            with get_platform_adapter().host_lock(root / "state/codex-orchestrator.lock"), (
+                get_platform_adapter().host_lock(root / "state/controller.lock")
+            ):
+                require_continuous_authority(paths)
+                status = load_json(root / "state/STATUS.json")
+                if (status.get("status") != "AWAITING_AGENT_TURN"
+                        or (status.get("pending_slot") or {}).get("slot_id") != args.authorize_response_repair):
+                    raise RuntimeError("INTEGRITY_FAILURE:repair slot is not the current pending turn")
+                service_slot(
+                    root, status, cli, supervisor_args, retry=False, authorize_response_repair=True,
+                    expected_dev_seeds=args.expected_dev_seeds,
+                )
+            print(json.dumps({"status": "RESPONSE_REPAIR_AUTHORIZED", "slot_id": args.authorize_response_repair}))
+            return 0
         result = drive(
             root, cli, supervisor_args, max_cycles=max_cycles, max_turns=max_turns,
             retry=args.retry_confirmed_failure, wait_for_quota_reset=args.wait_for_quota_reset,
@@ -552,8 +748,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result))
     except (OSError, ValueError, RuntimeError) as exc:
         print(json.dumps({"status": str(exc).split(":", 1)[0], "reason": str(exc)}))
-        return 1
-    return 0 if result["status"] in {"COMPLETE", "TURN_LIMIT", "STOPPED"} else 1
+        return 0 if args.continuous and str(exc).split(":", 1)[0] in {RESPONSE_INVALID, "UNKNOWN_OUTCOME"} else 1
+    return 0 if result["status"] in {"COMPLETE", "TURN_LIMIT", "STOPPED"} or (
+        args.continuous and result["status"] in {RESPONSE_INVALID, "UNKNOWN_OUTCOME"}
+    ) else 1
 
 
 if __name__ == "__main__":

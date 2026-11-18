@@ -65,6 +65,39 @@ from .slots import AwaitingAgentTurn, RoleSlotLedger
 from .succession import DEV_SCOPE, journal_successor, require_continuous_authority, verify_successor
 
 
+DEVELOPMENT_INPUT_HOLD = "DEVELOPMENT_INPUT_HOLD.json"
+
+
+def record_development_input_hold(cycle: Path, expected_seeds: int, repair_slot_id: str) -> None:
+    """Preserve a known mismatch between preregistration and the issued input."""
+    source = cycle / "INPUT.json"
+    seeds = load_json(source)["dev_seeds"]
+    if len(seeds) != expected_seeds:
+        once_write_json(cycle / DEVELOPMENT_INPUT_HOLD, {
+            "schema": "pm_development_input_hold_v1", "cycle_id": cycle.name, "repair_slot_id": repair_slot_id,
+            "proposal_sha256": sha_file(cycle / "PROPOSAL.json"), "input_sha256": sha_file(source),
+            "expected_dev_seeds": expected_seeds, "issued_dev_seeds": len(seeds),
+        })
+
+
+def check_development_input_hold(cycle: Path, input_path: Path) -> None:
+    marker = cycle / DEVELOPMENT_INPUT_HOLD
+    if not marker.is_file():
+        return
+    hold = load_json(marker)
+    if (
+        hold.get("schema") != "pm_development_input_hold_v1" or hold.get("cycle_id") != cycle.name
+        or hold.get("proposal_sha256") != sha_file(cycle / "PROPOSAL.json")
+        or hold.get("input_sha256") != sha_file(input_path)
+        or hold.get("issued_dev_seeds") != len(load_json(input_path)["dev_seeds"])
+    ):
+        raise RuntimeError("INTEGRITY_FAILURE:development input hold binding mismatch")
+    raise RuntimeError(
+        f"WAIT_PROTOCOL:preregistration requires {hold['expected_dev_seeds']} development seeds; "
+        f"immutable input issued {hold['issued_dev_seeds']}"
+    )
+
+
 @dataclass(frozen=True)
 class ResearchPort:
     port_id: str
@@ -723,6 +756,7 @@ class AntigravityResearchEngine:
                     "PAID_GATE_BLOCKED",
                     "KAGGLE_QUOTA",
                     "WAIT_RESOURCE",
+                    "WAIT_PROTOCOL",
                     "WAIT_AUTHORITY",
                     "FORBIDDEN_OPERATION",
                     "TRANSIENT_FAILURE",
@@ -1231,6 +1265,7 @@ class AntigravityResearchEngine:
                             static_path,
                             {"passed": True, "source_sha256": digest(active_exec["python_source"]), "research_mode": research_mode},
                         )
+                    check_development_input_hold(cycle_dir, inp_path)
                     self.save_status(state, "EXPERIMENT")
                     if not (cycle_dir / "EXECUTOR_RESULT.json").exists():
                         _exec_run(active_exec["python_source"], exec_work_dir, artifacts_dir, cycle_dir / "EXECUTOR_RESULT.json")
@@ -1242,7 +1277,7 @@ class AntigravityResearchEngine:
                         or (cycle_dir / "EXECUTOR_RESULT.json").exists()
                         or msg.startswith("ENVIRONMENT_MISMATCH:")
                         or msg.startswith("FORBIDDEN_OPERATION:")
-                        or msg.startswith(("UNKNOWN_OUTCOME:", "INTEGRITY_FAILURE:"))
+                        or msg.startswith(("UNKNOWN_OUTCOME:", "INTEGRITY_FAILURE:", "WAIT_PROTOCOL:"))
                         or msg.startswith("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:")
                         or attempt_idx >= 2
                     ):

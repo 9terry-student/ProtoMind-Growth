@@ -9,7 +9,7 @@ import pytest
 
 from pm_autonomous import codex_orchestrator as worker
 from pm_autonomous import core, engine
-from pm_autonomous.core import PROPOSAL_REQUIRED_TEXT_FIELDS, atomic_write_json, check_scientific_hold, load_json, sha_file
+from pm_autonomous.core import PROPOSAL_REQUIRED_TEXT_FIELDS, atomic_write_json, check_scientific_hold, digest, load_json, sha_file
 from pm_autonomous.roles import CodexSlotBackend
 from pm_autonomous.slots import PM_ROLE_SCHEMAS, RoleSlotLedger
 from pm_autonomous.supervisor import default_runtime_paths
@@ -50,7 +50,7 @@ def test_confirmed_quota_retry_preserves_slot_and_source(tmp_path, monkeypatch):
         else:
             terminal = [
                 {"type": "item.completed", "item": {
-                    "type": "agent_message", "text": json.dumps({"response_json": json.dumps(payload)}),
+                    "type": "agent_message", "text": json.dumps(payload),
                 }},
                 {"type": "turn.completed", "usage": {"output_tokens": 10}},
             ]
@@ -285,3 +285,161 @@ def test_cpu_subprocess_is_not_reexecuted_after_interruption(tmp_path, monkeypat
         with pytest.raises(RuntimeError, match="UNKNOWN_OUTCOME:interrupted experiment attempt"):
             controller.run_single_cycle()
         assert calls == ["executor"]
+
+
+
+def _legacy_attempt(slot, answer, *, complete=True, returncode=0):
+    request = load_json(slot / "REQUEST.json")
+    attempt = slot / "CODEX_CLI/attempt-01"
+    attempt.mkdir(parents=True)
+    prompt = (
+        "Work only from the role packet below. Do not use tools, inspect files, run programs, or submit a slot. "
+        "Supply the full role response object as JSON text in the response_json field. "
+        "Follow this slot contract: " + json.dumps(request["output_schema"]) + "\n\n" + request["prompt"]
+    )
+    atomic_write_json(attempt / "transport_schema.json", worker.ENVELOPE)
+    atomic_write_json(attempt / "DISPATCH.json", {"binding": {
+        "slot_id": slot.name, "request_sha256": sha_file(slot / "REQUEST.json"),
+        "intent_sha256": sha_file(slot / "INTENT.json"), "prompt_digest": digest(prompt),
+    }})
+    session = str(uuid4())
+    thread = {"type": "thread.started", "thread_id": session}
+    message = {"type": "item.completed", "item": {"type": "agent_message", "text": answer}}
+    terminal = [{"type": "turn.completed", "usage": {"output_tokens": 12}}] if complete else []
+    write_events(attempt / "events.jsonl", thread, {"type": "turn.started"}, message, *terminal)
+    atomic_write_json(attempt / "PROCESS_EXIT.json", {"returncode": returncode})
+    return attempt, session
+
+
+def test_malformed_completed_response_requires_explicit_repair_and_resumes(tmp_path, monkeypatch):
+    ledger, slot, status = pending_executor(tmp_path)
+    source = r'{"summary":"synthetic","python_source":"buf = b' + "'" + r'\0' + "'" + '"}'
+    attempt, session = _legacy_attempt(slot, json.dumps({"response_json": source}))
+    original = {p: sha_file(p) for p in attempt.iterdir() if p.is_file()}
+
+    def never_dispatch(*_args, **_kwargs):
+        pytest.fail("original Codex request was dispatched again")
+
+    monkeypatch.setattr(worker, "observe_quota", never_dispatch)
+    monkeypatch.setattr(worker, "launch_turn", never_dispatch)
+    for _ in range(2):
+        with pytest.raises(worker.InvalidCodexResponse, match="CODEX_RESPONSE_INVALID:response_json"):
+            worker.service_slot(tmp_path, status, "unused", [], retry=True)
+    rejection = load_json(attempt / worker.RESPONSE_REJECTION)
+    assert rejection["layer"] == "response_json"
+    assert rejection["location"]["offset"] == source.index(r"\0")
+    assert rejection["thread_id"] == session
+    assert rejection["events_sha256"] == original[attempt / "events.jsonl"]
+    assert not (slot / "FAILURE.json").exists()
+
+    record_failure = RoleSlotLedger.record_failure
+
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(RoleSlotLedger, "record_failure", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        worker.service_slot(tmp_path, status, "unused", [], retry=False, authorize_response_repair=True)
+    assert (attempt / worker.REPAIR_AUTHORIZATION).is_file()
+    assert ledger.snapshot(slot)["head"]["seq"] == 1
+    monkeypatch.setattr(RoleSlotLedger, "record_failure", record_failure)
+    for _ in range(2):
+        worker.service_slot(tmp_path, status, "unused", [], retry=True)
+    assert ledger.snapshot(slot)["head"]["seq"] == 2
+    failure = load_json(slot / "FAILURE.json")
+    assert worker.RESPONSE_INVALID == failure["category"]
+    assert failure["details"]["original_thread_id"] == session
+    assert not (slot / "RESULT_CAPSULE.json").exists()
+    assert not (attempt.parent / "attempt-02").exists()
+    assert all(sha_file(path) == value for path, value in original.items())
+
+
+@pytest.mark.parametrize("corruption", ["missing_terminal", "truncated_event"])
+def test_incomplete_or_corrupt_event_stream_never_authorizes_repair(tmp_path, monkeypatch, corruption):
+    ledger, slot, status = pending_executor(tmp_path)
+    attempt, _ = _legacy_attempt(slot, "bad", complete=False)
+    if corruption == "truncated_event":
+        with (attempt / "events.jsonl").open("a", encoding="utf-8") as out:
+            out.write('{"type":"turn.compl')
+    monkeypatch.setattr(worker, "launch_turn", lambda *_: pytest.fail("unexpected dispatch"))
+    for authorize in (False, True):
+        with pytest.raises(RuntimeError, match="UNKNOWN_OUTCOME"):
+            worker.service_slot(tmp_path, status, "unused", [], retry=True, authorize_response_repair=authorize)
+    assert ledger.snapshot(slot)["head"]["seq"] == 1
+    assert load_json(attempt / "OUTCOME_OBSERVATION.json")["category"] == "UNKNOWN_OUTCOME"
+    assert not (attempt / worker.REPAIR_AUTHORIZATION).exists()
+    assert not (attempt.parent / "attempt-02").exists()
+
+
+@pytest.mark.parametrize("answer,layer", [
+    (r'{"summary":"fixture","python_source":"a\0"}', "transport"),
+    ('{"summary":"fixture","summary":"other","python_source":"pass"}', "transport"),
+    ('{"summary":42,"python_source":"pass"}', "role_payload"),
+])
+def test_direct_transport_validates_json_types_and_values(answer, layer):
+    with pytest.raises(worker.InvalidCodexResponse, match=f"CODEX_RESPONSE_INVALID:{layer}"):
+        worker._decode_response(answer, worker.EXECUTOR_SCHEMA)
+
+
+def test_direct_executor_schema_preserves_python_escapes_on_the_same_slot(tmp_path, monkeypatch):
+    ledger, slot, status = pending_executor(tmp_path)
+    payload = {"summary": "synthetic", "python_source": r"pad = b'\0'; msg = 'line\nnext'"}
+    calls = []
+    session = str(uuid4())
+
+    def launch(_cli, attempt, _timeout, _stop):
+        assert load_json(attempt / "transport_schema.json") == worker.EXECUTOR_SCHEMA
+        calls.append(attempt)
+        write_events(attempt / "events.jsonl", {"type": "thread.started", "thread_id": session},
+                     {"type": "turn.started"},
+                     {"type": "item.completed", "item": {"type": "agent_message", "text": json.dumps(payload)}},
+                     {"type": "turn.completed", "usage": {"output_tokens": 12}})
+
+    monkeypatch.setattr(worker, "launch_turn", launch)
+    monkeypatch.setattr(worker, "observe_quota", lambda *_: {})
+    argv = ["--mode", "codex-slots", "--research-root", str(tmp_path)]
+    for _ in range(2):
+        worker.service_slot(tmp_path, status, __file__, argv, retry=False)
+    cap = ledger.load_verified_result(slot)
+    assert len(calls) == 1 and cap["response"] == payload and cap["subagent_conversation_id"] == session
+
+
+def test_issued_seed_mismatch_is_preserved_and_blocks_before_execution(tmp_path):
+    atomic_write_json(tmp_path / "PROPOSAL.json", {"data_split": "24 seeds preregistered"})
+    atomic_write_json(tmp_path / "INPUT.json", {"dev_seeds": [11, 22, 33]})
+    hashes = {name: sha_file(tmp_path / name) for name in ("INPUT.json", "PROPOSAL.json")}
+    engine.record_development_input_hold(tmp_path, 24, "fixture")
+    with pytest.raises(RuntimeError, match="WAIT_PROTOCOL:preregistration requires 24"):
+        engine.check_development_input_hold(tmp_path, tmp_path / "INPUT.json")
+    assert all(sha_file(tmp_path / name) == expected for name, expected in hashes.items())
+    atomic_write_json(tmp_path / "INPUT.json", {"dev_seeds": list(range(24))})
+    with pytest.raises(RuntimeError, match="INTEGRITY_FAILURE:development input hold binding"):
+        engine.check_development_input_hold(tmp_path, tmp_path / "INPUT.json")
+
+
+
+def test_authorized_repair_uses_a_distinct_bound_role_slot(tmp_path):
+    backend = CodexSlotBackend(tmp_path)
+    job_dir = tmp_path / "experiments/ag-fixture/roles/executor"
+    port = engine.get_diagnostic_port("v101_event_summary_v1")
+    proposal = {"hypothesis_id": "H-FIXTURE"}
+
+    with pytest.raises(engine.AwaitingAgentTurn) as pending:
+        backend.executor_turn(job_dir, proposal, port)
+    slot = pending.value.slot_dir
+    raw = r'{"summary":"fixture","python_source":"pad = b' + "'" + r'\0' + "'" + '"}'
+    attempt, session = _legacy_attempt(slot, json.dumps({"response_json": raw}))
+    status = {"pending_slot": {
+        "slot_id": slot.name, "slot_dir": str(slot), "role": "executor", "cycle_id": "ag-fixture",
+    }}
+    worker.service_slot(tmp_path, status, "unused", [], retry=False, authorize_response_repair=True)
+    with pytest.raises(engine.AwaitingAgentTurn) as replacement:
+        backend.executor_turn(job_dir, proposal, port)
+    new_slot = replacement.value.slot_dir
+    new = load_json(new_slot / "REQUEST.json")
+    assert new_slot != slot
+    assert new["source"] == load_json(slot / "REQUEST.json")["source"]
+    assert new["response_repair_of"]["original_thread_id"] == session
+    assert new["response_repair_of"]["rejection_sha256"] == sha_file(attempt / worker.RESPONSE_REJECTION)
+    assert load_json(new_slot / "job.json")["attempt"] == 2
+    assert not (slot / "CODEX_CLI/attempt-02").exists()

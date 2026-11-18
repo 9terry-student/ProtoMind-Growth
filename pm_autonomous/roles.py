@@ -17,7 +17,9 @@ from .slots import (
     AwaitingAgentTurn,
     PM_ROLE_SCHEMAS,
     RoleSlotLedger,
+    RESPONSE_INVALID,
     classify_slot_failure_v2,
+    verify_response_repair_authorization,
     code_prompt,
     validate_role_response,
 )
@@ -871,6 +873,20 @@ class AntigravitySubagentBackend(RoleBackend):
                     + f"\nPreviousAttemptFailure={canonical({'attempt': current_attempt, 'slot_id': slot.name, 'category': cat, 'message': triaged.get('message', '')})}"
                 )
                 retry_req = {"prompt": retry_prompt, "source": source_meta, "output_schema": schema}
+                if cat == RESPONSE_INVALID:
+                    authorization = verify_response_repair_authorization(slot, triaged)
+                    retry_req["response_repair_of"] = authorization
+                    retry_req["prompt"] += (
+                        "\nRepairAuthorization=" + canonical(authorization) +
+                        "\nThe previous completed response failed transport validation and was never executed. "
+                        "Produce a new valid implementation in this separate repair role. Keep the original "
+                        "hypothesis, registered design, and inputs fixed. Use only the Supervisor's existing "
+                        "research runner isolation. Do not import or call subprocess, inspect, os or tempfile, "
+                        "dynamically compile Python, or allocate seeds. Verify Python syntax before returning source. "
+                        "If the input is ineligible under the preregistration, the code must stop before any experiment "
+                        "and must not relax the design or its thresholds."
+                    )
+                    retry_prompt = retry_req["prompt"]
                 slot = self._allocate_and_bind(
                     job_dir=job_dir,
                     binding_path=binding_path,

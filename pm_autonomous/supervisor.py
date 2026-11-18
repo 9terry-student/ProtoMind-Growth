@@ -141,7 +141,7 @@ def run_continuous_loop(
                 cat = msg.split(":", 1)[0]
                 if cat in (
                     "STOPPED", "INTEGRITY_FAILURE", "UNKNOWN_OUTCOME", "ORDINARY_USAGE_DENIED", "PAID_GATE_BLOCKED",
-                    "SCIENTIFIC_HOLD",
+                    "SCIENTIFIC_HOLD", "WAIT_PROTOCOL",
                 ) or msg.startswith("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:"):
                     _write_daemon_state(
                         paths,
