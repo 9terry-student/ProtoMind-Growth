@@ -6,8 +6,7 @@
 - **git_branch**: `research/antigravity-autonomous`
 - **hypothesis_id**: `H-P18-C15-PERSISTENT-SUBEXPRESSION-CAUSAL-REUSE-V1`
 - **kaggle_prefix**: `pm-ag-`
-- **pending_slot**: `{'slot_id': '8478286fb0b147169e991cb77dd11bbe', 'role': 'executor', 'slot_dir': 'C:\\pm-ag-workspace\\research\\slots\\8478286fb0b147169e991cb77dd11bbe', 'cycle_id': 'ag-7fde996837b9e468', 'prompt_path': 'C:\\pm-ag-workspace\\research\\slots\\8478286fb0b147169e991cb77dd11bbe\\PROMPT.md', 'schema_path': 'C:\\pm-ag-workspace\\research\\slots\\8478286fb0b147169e991cb77dd11bbe\\OUTPUT_SCHEMA.json'}`
-- **reason**: `Awaiting executor subagent response for slot 8478286fb0b147169e991cb77dd11bbe`
+- **reason**: `WAIT_PROTOCOL:preregistration requires 24 development seeds; immutable input issued 3`
 - **stage**: `EXECUTOR`
-- **status**: `AWAITING_AGENT_TURN`
-- **updated_at**: `2026-11-18T20:02:43.211962+00:00`
+- **status**: `WAIT_PROTOCOL`
+- **updated_at**: `2026-11-18T20:08:51.726488+00:00`
