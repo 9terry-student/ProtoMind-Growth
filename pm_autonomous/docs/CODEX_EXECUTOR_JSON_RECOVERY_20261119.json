@@ -17,7 +17,29 @@
     "python_error_line": 277,
     "copy_executed": false
   },
+  "live_repair": {
+    "replacement_slot_id": "8478286fb0b147169e991cb77dd11bbe",
+    "replacement_thread_id": "01a1f041-29ec-79a3-be28-9d344ad55328",
+    "replacement_events_sha256": "aa4cf57b02e88965c1bf014cf95c16b7a386d526382acbb00a8862ff1a27181d",
+    "replacement_response_sha256": "06dfc175b16f61ce03d4460c19a42cf54a8fc2aac0f5d1f02c1947a79cc3a473",
+    "original_request_retransmissions": 0,
+    "new_codex_repair_turns": 1,
+    "parse_status": "COMPLETED",
+    "static_audit": "FORBIDDEN_OPERATION:research_import:multiprocessing",
+    "experiment_executed": false
+  },
   "validation": [
+    {
+      "suite": "test_codex_orchestrator.py",
+      "passed": 21,
+      "scope": "Final guard, interrupted recovery, and response-layer regression"
+    },
+    {
+      "suite": "pm_autonomous/tests",
+      "passed": 91,
+      "skipped": 2,
+      "scope": "Full suite before moving the pinned input check ahead of source inspection"
+    },
     {
       "suite": "test_codex_orchestrator.py and test_codex_continuous.py",
       "passed": 22,

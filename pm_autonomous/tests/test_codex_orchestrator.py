@@ -227,7 +227,7 @@ def test_submit_rejects_another_research_root(tmp_path):
     assert not (slot / "RESULT_CAPSULE.json").exists()
 
 
-@pytest.mark.parametrize("execution_finished", [True, False])
+@pytest.mark.parametrize("execution_finished", [True, False, None], ids=["completed", "unknown", "protocol_hold"])
 def test_cpu_subprocess_is_not_reexecuted_after_interruption(tmp_path, monkeypatch, execution_finished):
     paths = replace(default_runtime_paths(), research_root=tmp_path / "research",
                     broker_root=tmp_path / "broker", workspaces_root=tmp_path / "workspaces")
@@ -244,7 +244,7 @@ def test_cpu_subprocess_is_not_reexecuted_after_interruption(tmp_path, monkeypat
     }
 
     def collect(_baseline, path):
-        atomic_write_json(path, {"values": [2, 3]})
+        atomic_write_json(path, {"values": [2, 3], "dev_seeds": [11, 22, 33]})
         return path
 
     source = (
@@ -260,7 +260,13 @@ def test_cpu_subprocess_is_not_reexecuted_after_interruption(tmp_path, monkeypat
     }
     monkeypatch.setattr(engine, "get_diagnostic_port", lambda _: replace(port, collect_input=collect))
     monkeypatch.setattr(backend, "director_turn", lambda *_a, **_k: proposal)
-    monkeypatch.setattr(backend, "executor_turn", lambda *_a, **_k: {"python_source": source})
+    def executor(job_dir, *_args, **_kwargs):
+        if execution_finished is None:
+            engine.record_development_input_hold(job_dir.parent.parent, 24, "synthetic")
+            return {"python_source": "import multiprocessing"}
+        return {"python_source": source}
+
+    monkeypatch.setattr(backend, "executor_turn", executor)
     monkeypatch.setattr(backend, "reviewer_turn", lambda *_a, **_k: review)
     monkeypatch.setattr(backend, "critic_turn", lambda *_a, **_k: {"assessment": "SATISFIED"})
     run_isolated = engine.run_isolated_source
@@ -276,6 +282,14 @@ def test_cpu_subprocess_is_not_reexecuted_after_interruption(tmp_path, monkeypat
 
     monkeypatch.setattr(engine, "run_isolated_source", interrupt)
     controller = engine.AntigravityResearchEngine(paths, backend=backend, enforce_preregistered_budget=True)
+    if execution_finished is None:
+        with pytest.raises(RuntimeError, match="WAIT_PROTOCOL:preregistration requires 24"):
+            controller.run_single_cycle()
+        assert not calls
+        cycle = Path(controller.load_status()["cycle_path"])
+        assert not (cycle / "STATIC_TEST.json").exists()
+        assert not (cycle / "EXECUTOR_RESULT.json").exists()
+        return
     with pytest.raises(KeyboardInterrupt):
         controller.run_single_cycle()
     if execution_finished:

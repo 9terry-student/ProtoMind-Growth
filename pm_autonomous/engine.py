@@ -1241,6 +1241,7 @@ class AntigravityResearchEngine:
                 ex = self.backend.executor_turn(cycle_dir / "roles/executor", proposal, port)
                 once_write_json(exec_code_path, ex)
             ex = load_json(exec_code_path)
+            check_development_input_hold(cycle_dir, inp_path)
 
             repair_specs = [
                 (cycle_dir / "EXECUTOR_REPAIR_2_CODE.json", cycle_dir / "STATIC_TEST_REPAIR_2.json", cycle_dir / "roles/executor-repair-2", self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair-2"),
@@ -1265,7 +1266,6 @@ class AntigravityResearchEngine:
                             static_path,
                             {"passed": True, "source_sha256": digest(active_exec["python_source"]), "research_mode": research_mode},
                         )
-                    check_development_input_hold(cycle_dir, inp_path)
                     self.save_status(state, "EXPERIMENT")
                     if not (cycle_dir / "EXECUTOR_RESULT.json").exists():
                         _exec_run(active_exec["python_source"], exec_work_dir, artifacts_dir, cycle_dir / "EXECUTOR_RESULT.json")
@@ -1277,7 +1277,7 @@ class AntigravityResearchEngine:
                         or (cycle_dir / "EXECUTOR_RESULT.json").exists()
                         or msg.startswith("ENVIRONMENT_MISMATCH:")
                         or msg.startswith("FORBIDDEN_OPERATION:")
-                        or msg.startswith(("UNKNOWN_OUTCOME:", "INTEGRITY_FAILURE:", "WAIT_PROTOCOL:"))
+                        or msg.startswith(("UNKNOWN_OUTCOME:", "INTEGRITY_FAILURE:"))
                         or msg.startswith("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:")
                         or attempt_idx >= 2
                     ):
