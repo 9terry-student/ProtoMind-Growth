@@ -953,6 +953,20 @@ class AntigravitySubagentBackend(RoleBackend):
             "Never modify Codex/ContraMamba, never expose oracle truth or external-agent solved answers to independent Core discovery paths (`oracle_to_model: false`), never mutate frozen baseline a5c9713 or Cycles 1-10, never reuse frozen v0.10.1 confirmation seeds, and never use paid/API/quota bypass.\n"
             f"Context={canonical(enriched_context)}"
         )
+        if context.get("required_parent_hypothesis_id"):
+            prompt += (
+                "\nPreregister a new, distinct falsifiable hypothesis in response to the predecessor's evidence. "
+                "Use required_parent_hypothesis_id exactly as parent_hypothesis_id. "
+                "Set a new hypothesis_id, design controls and distinguish the competing mechanisms. "
+                "Do not repeat the previous experiment or change its thresholds."
+            )
+        if context.get("scientific_succession"):
+            prompt += (
+                "\nThe held slot is permanently excluded. The reserved preregistration and synthetic results "
+                "are background only. Preregister a different local CPU development hypothesis, "
+                "set execution_scope to LOCAL_CPU_DEVELOPMENT_ONLY, and use only fresh development seeds "
+                "issued by the Supervisor. Do not request formal confirmation, existing seeds or seed custody."
+            )
         if self.supports_scientific_hold:
             prompt += (
                 "\nIf the proposed effect is non-identifiable or the controls cannot distinguish the claim, "
@@ -970,6 +984,10 @@ class AntigravitySubagentBackend(RoleBackend):
                 "memory_sha256": digest(context.get("memory", {})),
                 "goal_sha256": digest(goal),
                 "p18_required": p18_active,
+                **({"parent_hypothesis_id": context["required_parent_hypothesis_id"]}
+                   if context.get("required_parent_hypothesis_id") else {}),
+                **({"succession_sha256": digest(context["scientific_succession"])}
+                   if context.get("scientific_succession") else {}),
             },
             schema_override=schema_override,
         )

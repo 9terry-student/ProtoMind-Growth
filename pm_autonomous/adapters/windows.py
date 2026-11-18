@@ -28,6 +28,7 @@ class WindowsAdapter(PlatformAdapter):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         fh = open(path, "a+b")
+        acquired = False
         try:
             fh.seek(0)
             if not fh.read(1):
@@ -36,13 +37,15 @@ class WindowsAdapter(PlatformAdapter):
             fh.seek(0)
             try:
                 msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                acquired = True
             except OSError as exc:
                 raise RuntimeError("ALREADY_RUNNING") from exc
             yield
         finally:
             try:
-                fh.seek(0)
-                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                if acquired:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
             finally:
                 fh.close()
 

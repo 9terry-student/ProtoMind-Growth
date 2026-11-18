@@ -197,7 +197,8 @@ def classify_provider_error(
         return "ORDINARY_USAGE_DENIED"
     if any(tok in text for tok in ("spend control", "billing", "payment required", "402")):
         return "PAID_GATE_BLOCKED"
-    if any(tok in text for tok in ("usage limit", "quota", "limit reached", "insufficient_quota", "plus_rate_limit_reached")):
+    if any(tok in text for tok in ("usage limit reached", "usage limit has been reached", "quota exceeded", "quota reached",
+                                "limit reached", "insufficient_quota", "plus_rate_limit_reached")):
         return "CODEX_QUOTA"
     if any(tok in text for tok in ("429", "temporar", "timeout", "timed out", "500", "502", "503", "504", "econn", "network")):
         return "TRANSIENT_FAILURE"

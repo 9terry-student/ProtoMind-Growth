@@ -2,6 +2,30 @@
 
 Windows 운영 작업 트리는 `C:/pm-ag-workspace/ProtoMind-Growth-worktree`, 공식 연구 루트는 `C:/pm-ag-workspace/research`다. 실행기는 `pm_autonomous.codex_orchestrator`, 상태와 슬롯 계약의 진입점은 `pm_autonomous.supervisor`다.
 
+## Windows 상시 실행과 과학적 승계
+
+`C:/pm-ag-workspace/ProtoMind-Growth-worktree`의 `pm_autonomous/register_codex_windows.ps1`이 `ProtoMind Codex Autonomous Research` 작업을 등록한다. 로그인과 5분 간격의 복구 트리거를 사용한다. 같은 Windows 사용자 세션에서 Codex 구독 인증, Git 자격 증명, Drive Desktop 마운트를 사용한다. 재부팅 뒤 사용자가 로그인하면 원래 원장을 재개한다. 상태는 `research/state/CODEX_DRIVER_STATUS.json`의 PID와 작업 스케줄러를 함께 확인한다. `STOP_REQUEST.json`은 예약 작업의 재실행에도 적용된다.
+
+```powershell
+Set-Location 'C:/pm-ag-workspace/ProtoMind-Growth-worktree'
+Get-ScheduledTask -TaskName 'ProtoMind Codex Autonomous Research'
+Get-Content 'C:/pm-ag-workspace/research/state/CODEX_DRIVER_STATUS.json'
+python -B -m pm_autonomous.supervisor --mode codex-slots --stop
+```
+
+`--continuous`에서 사이클과 역할 호출의 기본 상한은 모두 해제되며 각 실험의 사전등록 예산은 적용된다. 새 호출 전에 구독 한도와 구매 크레딧 잔액을 검사한다. 공급자가 확인한 모든 소진 창의 초기화 시각 중 가장 늦은 시각을 지난 뒤 공급자를 다시 조회한다. 공급자가 명시적으로 한도 소진을 응답했고 결과가 없는 시도는 그 근거와 reset 영수증을 남기고 같은 슬롯에서 재개한다. 확인할 수 없는 호출이나 실험은 증거를 보존하고 보류한다.
+
+`--successor-of`는 현재 보류와 독립 Director 사전등록, 기존 슬롯의 INTENT와 원장, 활성 승인권한을 검증한다. 별도 사이클에 승계 증거와 원장 이벤트를 기록하고 새 Director 진입점을 지정한다. V1은 계속 제출과 실행이 차단된다. V2의 합성 잠금과 설계 노트는 다음 Director가 읽는 증거다. V2 정식 실행을 위해 별도 프로토콜이 요구하는 잠금과 시드 봉인은 기존 규약에 따른다. 새 Director가 별도 가설을 개발 전용으로 사전등록할 때 기존 개발 시드와 동결 확인 시드를 제외한다.
+
+```powershell
+# 공식 최초 승계에 한 번 사용
+python -B -m pm_autonomous.supervisor --mode codex-slots --successor-of ag-b08b25c1adb745ff
+# 수동 실행과 예약 작업 중 하나로 실행
+python -B -m pm_autonomous.codex_orchestrator --continuous
+```
+
+사이클을 마치면 다음 Director 호출 전에 SQLite·JSONL·ResearchMemory와 슬롯 영수증을 Drive와 Git 연구 브랜치에 백업한다. Drive SHA-256 읽기 확인과 Git 원격 HEAD 확인을 기록한다. 백업 중 일시적 장애가 나면 같은 경계를 재확인한다. `WAIT_BACKUP` 상태에서 현재 작업 트리와 Git/Drive 영수증을 대조할 수 있다. Drive Desktop 경로의 읽기 영수증은 마운트의 바이트를 검사한다.
+
 ## 상태, 중지, 실행
 
 ```powershell
@@ -13,7 +37,7 @@ python -B -m pm_autonomous.supervisor --mode codex-slots --stop
 
 `--status`는 파일을 변경하지 않고 과학적 보류와 원래 저장된 단계 상태를 함께 표시한다. `--stop`은 현재 작업의 정지 요청을 기록한다. 역할 호출은 중단될 수 있으며 완료 영수증을 확인할 수 없는 경우 재개 시 중복 실행을 차단한다. CPU 작업은 실행기와 체크포인트의 정지 경계를 따른다.
 
-현재 Cycle 15는 `SCIENTIFIC_HOLD`다. 아래 명령은 실행 가능한 별도 연구의 원장과 현재 작업을 확인한 경우 사용한다. 새 CLI 호출 전에는 같은 ChatGPT 계정의 자동 충전 상태, 포함 한도와 잔액을 확인한다. 공급자 조회는 포함 한도와 구매 크레딧 사용 여부를 검사한다. 자동 충전 상태는 운영자가 계정 설정에서 확인한다.
+Cycle 15 V1은 `SCIENTIFIC_HOLD` 상태로 보존한다. 아래 명령은 실행 가능한 별도 연구의 원장과 현재 작업을 확인한 경우 사용한다. 새 CLI 호출 전에는 같은 ChatGPT 계정의 자동 충전 상태, 포함 한도와 잔액을 확인한다. 공급자 조회는 포함 한도와 구매 크레딧 사용 여부를 검사한다. 자동 충전 상태는 운영자가 계정 설정에서 확인한다.
 
 ```powershell
 python -B -m pm_autonomous.supervisor --mode codex-slots --clear-stop --status

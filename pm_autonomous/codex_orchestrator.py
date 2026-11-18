@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
+from datetime import datetime
 import json
 import math
 import os
@@ -16,13 +18,15 @@ from uuid import UUID
 
 from .adapters import get_platform_adapter
 from .core import (
-    PROPOSAL_BOOLEAN_FLAGS, PROPOSAL_REQUIRED_TEXT_FIELDS, atomic_write_json, check_scientific_hold,
-    digest, load_json, sha_file, utc_now_iso,
+    PROPOSAL_BOOLEAN_FLAGS, PROPOSAL_REQUIRED_TEXT_FIELDS, Ledger, ResearchMemoryManager, RuntimePaths,
+    atomic_write_json, check_scientific_hold, digest, load_json, sha_file, utc_now_iso,
 )
-from .quota import classify_codex_admission, classify_provider_error, extract_codex_bucket
+from .drive_sync import backup_research_boundary
+from .quota import classify_codex_admission, classify_provider_error, extract_codex_bucket, reset_plan
 from .roles import CodexSlotBackend
 from .slots import RoleSlotLedger, validate_slot_response
 from .supervisor import default_runtime_paths, main as supervisor
+from .succession import FILE as SUCCESSION_FILE, require_continuous_authority, verify_successor
 
 
 # The slot contracts allow role-specific nested and optional values. Transport the
@@ -51,9 +55,10 @@ RETRYABLE = {"CODEX_QUOTA", "TRANSIENT_FAILURE", "ORDINARY_USAGE_DENIED"}
 
 
 class CodexQuotaExhausted(RuntimeError):
-    def __init__(self, plan: dict[str, Any]) -> None:
+    def __init__(self, plan: dict[str, Any], receipt: dict[str, Any] | None = None) -> None:
         super().__init__(f"CODEX_QUOTA:EXHAUSTED until {plan['reset_at_utc']}")
         self.plan = plan
+        self.receipt = receipt
 
 
 def cli_environment() -> dict[str, str]:
@@ -105,7 +110,7 @@ def observe_quota(cli: str, cwd: Path) -> dict[str, Any]:
     admission = classify_codex_admission(receipt)
     if not admission.allowed:
         if admission.reset_plan is not None:
-            raise CodexQuotaExhausted(admission.reset_plan)
+            raise CodexQuotaExhausted(admission.reset_plan, receipt)
         raise RuntimeError(f"{admission.category}:{admission.reason}")
 
     bucket = extract_codex_bucket(limits)
@@ -191,8 +196,38 @@ def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path) -> None:
     atomic_write_json(attempt / "PROCESS_EXIT.json", {"returncode": proc.returncode, "at": utc_now_iso()})
 
 
+def _save_quota_wait(path: Path, binding: dict, exc: CodexQuotaExhausted) -> None:
+    atomic_write_json(path, {"binding": binding, "plan": exc.plan, "receipt": exc.receipt})
+
+
+def _wait_from_disk(path: Path, binding: dict, *, require_receipt: bool) -> CodexQuotaExhausted:
+    stored = load_json(path)
+    plan, receipt = stored["plan"], stored.get("receipt")
+    if stored.get("binding") != binding or type(plan.get("not_before_unix")) is not int:
+        raise RuntimeError("INTEGRITY_FAILURE:quota wait binding mismatch")
+    if receipt is not None:
+        seen = datetime.fromisoformat(receipt["observed_at"]).timestamp()
+        if reset_plan(receipt, now=seen) != plan:
+            raise RuntimeError("INTEGRITY_FAILURE:quota reset differs from provider receipt")
+    elif require_receipt:
+        raise RuntimeError("CODEX_QUOTA_NO_RESET_PLAN:previous reset lacks the provider receipt")
+    return CodexQuotaExhausted(plan, receipt)
+
+
+def _wait_after_rejected_turn(cli: str, attempt: Path, binding: dict) -> None:
+    # Only an explicit terminal quota rejection with zero answer reaches here.
+    try:
+        observe_quota(cli, attempt / "sandbox")
+    except CodexQuotaExhausted as exc:
+        next_attempt = attempt.with_name(f"attempt-{int(attempt.name[8:]) + 1:02d}")
+        _save_quota_wait(next_attempt / "QUOTA_WAIT.json", binding, exc)
+        raise
+    raise RuntimeError("CODEX_QUOTA_NO_RESET_PLAN:confirmed rejection lacks an observed reset")
+
+
 def service_slot(
     research_root: Path, status: dict, cli: str, supervisor_args: list[str], *, retry: bool,
+    auto_retry_quota: bool = False,
 ) -> None:
     pending = status["pending_slot"]
     ledger = RoleSlotLedger(research_root)
@@ -236,13 +271,22 @@ def service_slot(
     prompt += "\n\n" + request["prompt"]
     run_dir = slot / "CODEX_CLI"
     run_dir.mkdir(exist_ok=True)
-    previous = sorted(run_dir.glob("attempt-*"))
+    previous = sorted(run_dir.glob("attempt-*"), key=lambda path: int(path.name[8:]))
+    if any(int(path.name[8:]) != index for index, path in enumerate(previous, 1)):
+        raise RuntimeError("INTEGRITY_FAILURE:Codex attempt sequence gap")
     binding = {"slot_id": slot.name, "request_sha256": job["request_sha256"],
                "intent_sha256": sha_file(slot / "INTENT.json"), "prompt_digest": digest(prompt)}
     stop = research_root / "state/STOP_REQUEST.json"
     attempt = previous[-1] if previous else run_dir / "attempt-01"
     if len(previous) > 1 and not (attempt / "DISPATCH.json").exists() and not retry:
-        raise RuntimeError("CODEX_RETRY_REQUIRES_OPT_IN:use --retry-confirmed-failure for the pending retry")
+        allowed_retry = auto_retry_quota and (attempt / "QUOTA_WAIT.json").is_file()
+        if allowed_retry:
+            prior = previous[-2]
+            prior_dispatch = load_json(prior / "DISPATCH.json")
+            _, _, _, prior_category = read_turn(prior / "events.jsonl")
+            allowed_retry = prior_dispatch.get("binding") == binding and prior_category == "CODEX_QUOTA"
+        if not allowed_retry:
+            raise RuntimeError("CODEX_RETRY_REQUIRES_OPT_IN:pending retry lacks an explicit quota rejection")
     if (attempt / "DISPATCH.json").is_file():
         dispatch = load_json(attempt / "DISPATCH.json")
         if dispatch.get("binding") != binding:
@@ -250,6 +294,8 @@ def service_slot(
         _, _, _, category = read_turn(attempt / "events.jsonl")
         if category in RETRYABLE and retry and len(previous) < 3 and "result" not in state:
             attempt = run_dir / f"attempt-{len(previous) + 1:02d}"
+        elif category == "CODEX_QUOTA" and auto_retry_quota and "result" not in state:
+            _wait_after_rejected_turn(cli, attempt, binding)
     if not (attempt / "DISPATCH.json").is_file():
         if "result" in state:
             raise RuntimeError("INTEGRITY_FAILURE:result ledger event without the original Codex evidence")
@@ -263,16 +309,13 @@ def service_slot(
             raise RuntimeError("INTEGRITY_FAILURE:Codex sandbox must be empty")
         wait_path = attempt / "QUOTA_WAIT.json"
         if wait_path.is_file():
-            wait = load_json(wait_path)
-            plan = wait["plan"]
-            if wait.get("binding") != binding or type(plan.get("not_before_unix")) is not int:
-                raise RuntimeError("INTEGRITY_FAILURE:quota wait binding mismatch")
-            if time.time() < plan["not_before_unix"]:
-                raise CodexQuotaExhausted(plan)
+            wait = _wait_from_disk(wait_path, binding, require_receipt=auto_retry_quota and len(previous) > 1)
+            if time.time() < wait.plan["not_before_unix"]:
+                raise wait
         try:
             quota = observe_quota(cli, sandbox)
         except CodexQuotaExhausted as exc:
-            atomic_write_json(wait_path, {"binding": binding, "plan": exc.plan, "observed_at": utc_now_iso()})
+            _save_quota_wait(wait_path, binding, exc)
             raise
         if stop.exists():
             raise RuntimeError("STOPPED:stop requested after quota check")
@@ -289,9 +332,12 @@ def service_slot(
 
     thread_id, answer, usage, category = read_turn(attempt / "events.jsonl")
     if category != "COMPLETED":
-        atomic_write_json(attempt / "OUTCOME_OBSERVATION.json", {
-            "category": category, "thread_id": thread_id or None, "observed_at": utc_now_iso(),
-        })
+        if not (attempt / "OUTCOME_OBSERVATION.json").exists():
+            atomic_write_json(attempt / "OUTCOME_OBSERVATION.json", {
+                "category": category, "thread_id": thread_id or None, "observed_at": utc_now_iso(),
+            })
+        if category == "CODEX_QUOTA" and auto_retry_quota:
+            _wait_after_rejected_turn(cli, attempt, binding)
         raise RuntimeError(f"{category}:slot {slot.name}, attempt evidence kept at {attempt}")
     envelope = json.loads(answer)
     if not isinstance(envelope, dict) or set(envelope) != {"response_json"} or not isinstance(envelope["response_json"], str):
@@ -310,8 +356,12 @@ def service_slot(
     supervisor([*supervisor_args, "--submit-slot", str(slot), str(response_path), "--subagent-id", thread_id])
 
 
-def drive(research_root: Path, cli: str, supervisor_args: list[str], *, max_cycles: int,
-          max_turns: int, retry: bool, wait_for_quota_reset: bool = False) -> dict:
+def drive(
+    research_root: Path, cli: str, supervisor_args: list[str], *, max_cycles: int | None,
+    max_turns: int | None, retry: bool, wait_for_quota_reset: bool = False, continuous: bool = False,
+    runtime_paths: RuntimePaths | None = None, sync_drive: bool = False, sync_git: bool = False,
+    poll_seconds: float = 30.0,
+) -> dict:
     state_dir = research_root / "state"
     status_path = state_dir / "STATUS.json"
     registry_dir = research_root / "registry"
@@ -319,64 +369,123 @@ def drive(research_root: Path, cli: str, supervisor_args: list[str], *, max_cycl
         (registry_dir / name).is_file() for name in ("events.sqlite", "events_snapshot.jsonl")
     ):
         raise RuntimeError("INTEGRITY_FAILURE:existing initialized research root required")
-    with get_platform_adapter().host_lock(state_dir / "codex-orchestrator.lock"):
+    if continuous and runtime_paths is None:
+        raise ValueError("continuous mode requires runtime paths")
+    adapter = get_platform_adapter()
+    stop = state_dir / "STOP_REQUEST.json"
+    with adapter.host_lock(state_dir / "codex-orchestrator.lock"):
         initial_count = load_json(status_path).get("completed_cycles", 0)
         turns = 0
-        while True:
-            status = load_json(status_path)
-            cycle_path = status.get("cycle_path")
-            if cycle_path:
-                check_scientific_hold(research_root, Path(cycle_path).name)
-            completed = status.get("completed_cycles", 0) - initial_count
-            if completed >= max_cycles or (state_dir / "STOP_REQUEST.json").exists():
-                return {"status": "STOPPED" if completed < max_cycles else "COMPLETE",
-                        "completed_this_run": completed, "processed_slots": turns}
-            if status.get("status") == "AWAITING_AGENT_TURN":
-                if turns >= max_turns:
-                    return {"status": "TURN_LIMIT", "completed_this_run": completed, "processed_slots": turns}
-                try:
-                    service_slot(research_root, status, cli, supervisor_args, retry=retry)
-                except CodexQuotaExhausted as exc:
-                    if not wait_for_quota_reset:
-                        raise
-                    atomic_write_json(state_dir / "DAEMON_STATUS.json", {
-                        "status": "WAIT_RESET", "running": True, "updated_at": utc_now_iso(),
-                        "completed_this_run": completed, "auto_resume": exc.plan,
-                    })
-                    stop = state_dir / "STOP_REQUEST.json"
-                    while not stop.exists():
-                        remaining = exc.plan["not_before_unix"] - time.time()
-                        if remaining <= 0:
-                            break
-                        time.sleep(min(remaining, 2.0))
-                    if stop.exists():
-                        atomic_write_json(state_dir / "DAEMON_STATUS.json", {
-                            "status": "STOPPED", "running": False, "updated_at": utc_now_iso(),
-                            "completed_this_run": completed,
-                        })
+        completed = 0
+
+        def report(label: str, *, running: bool = False, **details: Any) -> dict:
+            data = {"status": label, "running": running, "pid": os.getpid(), "updated_at": utc_now_iso(),
+                    "completed_this_run": completed, "processed_slots": turns, **details}
+            atomic_write_json(state_dir / "CODEX_DRIVER_STATUS.json", data)
+            return data
+
+        report("STARTING", running=True)
+        try:
+            while True:
+                status = load_json(status_path)
+                completed = status.get("completed_cycles", 0) - initial_count
+                if stop.exists():
+                    return report("STOPPED")
+                cycle = Path(status["cycle_path"]).resolve() if status.get("cycle_path") else None
+                if cycle:
+                    if cycle.parent != (research_root / "experiments").resolve():
+                        raise RuntimeError("INTEGRITY_FAILURE:current cycle is outside the selected research root")
+                    check_scientific_hold(research_root, cycle.name)
+
+                state = status.get("status")
+                if continuous and state in {"UNKNOWN_OUTCOME", "INTEGRITY_FAILURE", "FORBIDDEN_OPERATION",
+                                           "WAIT_AUTHORITY", "PAID_GATE_BLOCKED", "ORDINARY_USAGE_DENIED"}:
+                    return report(state, reason=status.get("reason"))
+                if runtime_paths is not None and (continuous or (cycle and (cycle / SUCCESSION_FILE).is_file())):
+                    require_continuous_authority(runtime_paths)
+                    if state in {"AWAITING_AGENT_TURN", "SUCCESSOR_READY"} or (
+                        (sync_drive or sync_git) and state == "IDLE" and status.get("reason") == "CYCLE_COMPLETED"
+                    ):
+                        with adapter.host_lock(state_dir / "controller.lock"):
+                            if load_json(status_path) != status:
+                                raise RuntimeError("INTEGRITY_FAILURE:controller changed the active cycle")
+                            db_path = registry_dir / "events.sqlite"
+                            if db_path.exists():
+                                ledger = Ledger(db_path)
+                            else:
+                                ledger = Ledger.restore_from_jsonl(registry_dir / "events_snapshot.jsonl", db_path)
+                            try:
+                                ledger.verify()
+                                if cycle:
+                                    verify_successor(runtime_paths, cycle, ledger)
+                                ResearchMemoryManager(research_root).verify_lineage()
+                            finally:
+                                ledger.close()
+                            if sync_drive or sync_git:
+                                try:
+                                    backup_research_boundary(runtime_paths, status, sync_drive=sync_drive, sync_git=sync_git)
+                                except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+                                    if str(exc).startswith("INTEGRITY_FAILURE:") or not continuous:
+                                        raise
+                                    report("WAIT_BACKUP", running=True, reason=str(exc))
+                                    # Keep the cycle boundary pending and try the same backup.
+                                    state = "WAIT_BACKUP"
+                        if state == "WAIT_BACKUP":
+                            time.sleep(poll_seconds)
+                            continue
+                if max_cycles is not None and completed >= max_cycles:
+                    return report("COMPLETE")
+                if state == "AWAITING_AGENT_TURN":
+                    if max_turns is not None and turns >= max_turns:
+                        return report("TURN_LIMIT")
+                    report("ROLE_TURN", running=True, pending_slot=status["pending_slot"])
+                    try:
+                        service_slot(research_root, status, cli, supervisor_args, retry=retry,
+                                     auto_retry_quota=continuous)
+                    except CodexQuotaExhausted as exc:
+                        if not (continuous or wait_for_quota_reset):
+                            raise
+                        report("WAIT_RESET", running=True, auto_resume=exc.plan, pending_slot=status["pending_slot"])
+                        while not stop.exists():
+                            remaining = exc.plan["not_before_unix"] - time.time()
+                            if remaining <= 0:
+                                break
+                            time.sleep(min(remaining, 2.0))
+                        continue
+                    turns += 1
+                report("SUPERVISOR", running=True)
+                supervisor([*supervisor_args, "--once"])
+                daemon = load_json(state_dir / "DAEMON_STATUS.json")
+                outcome = daemon["status"]
+                if continuous and outcome in {"WAIT_RESOURCE", "ALREADY_RUNNING"}:
+                    report(outcome, running=True, reason=daemon.get("reason"))
+                    time.sleep(poll_seconds)
                     continue
-                turns += 1
-            supervisor([*supervisor_args, "--once"])
-            daemon = load_json(state_dir / "DAEMON_STATUS.json")
-            if daemon.get("status") not in {"AWAITING_AGENT_TURN", "COMPLETED_MAX_CYCLES", "STOPPED"}:
-                return daemon
-            if daemon.get("status") == "STOPPED" and not daemon.get("completed_this_run"):
-                return daemon
+                if outcome not in {"AWAITING_AGENT_TURN", "COMPLETED_MAX_CYCLES"}:
+                    return report(outcome, reason=daemon.get("reason"))
+        except (OSError, ValueError, RuntimeError) as exc:
+            report(str(exc).split(":", 1)[0], reason=str(exc))
+            raise
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--research-root", type=Path, default=default_runtime_paths().research_root)
     parser.add_argument("--baseline-root", type=Path)
-    parser.add_argument("--max-cycles", type=int, default=1)
-    parser.add_argument("--max-turns", type=int, default=8)
+    parser.add_argument("--continuous", action="store_true", help="Run under the active grant until stopped or blocked")
+    parser.add_argument("--max-cycles", type=int)
+    parser.add_argument("--max-turns", type=int)
     parser.add_argument("--retry-confirmed-failure", action="store_true")
     parser.add_argument("--wait-for-quota-reset", action="store_true")
     parser.add_argument("--no-auto-sync-drive", action="store_true")
     parser.add_argument("--no-auto-git-backup", action="store_true")
     args = parser.parse_args(argv)
-    if min(args.max_cycles, args.max_turns) <= 0:
+    if any(limit is not None and limit <= 0 for limit in (args.max_cycles, args.max_turns)):
         parser.error("limits must be positive")
+    if args.continuous and args.retry_confirmed_failure:
+        parser.error("unattended mode only retries confirmed quota rejections with a verified reset")
+    max_cycles = args.max_cycles if args.continuous or args.max_cycles is not None else 1
+    max_turns = args.max_turns if args.continuous or args.max_turns is not None else 8
     root = args.research_root.resolve()
     canonical_root = default_runtime_paths().research_root.resolve()
     if root != canonical_root:
@@ -385,19 +494,28 @@ def main(argv: list[str] | None = None) -> int:
         if not (args.no_auto_sync_drive and args.no_auto_git_backup):
             parser.error("an alternate research root requires --no-auto-sync-drive and --no-auto-git-backup")
     supervisor_args = ["--mode", "codex-slots", "--research-root", str(root)]
+    paths = default_runtime_paths()
+    paths = replace(paths, research_root=root, broker_root=root.parent / "broker",
+                    workspaces_root=root.parent / "workspaces")
     if args.baseline_root:
-        supervisor_args += ["--baseline-root", str(args.baseline_root.resolve())]
+        paths = replace(paths, baseline_root=args.baseline_root.resolve())
+        supervisor_args += ["--baseline-root", str(paths.baseline_root)]
+    if args.continuous:
+        supervisor_args.append("--continuous-codex")
     for flag in ("no-auto-sync-drive", "no-auto-git-backup"):
-        if getattr(args, flag.replace("-", "_")):
+        if args.continuous or getattr(args, flag.replace("-", "_")):
             supervisor_args.append("--" + flag)
     cli = shutil.which("codex")
     if not cli:
         print(json.dumps({"status": "ENVIRONMENT_MISMATCH", "reason": "Codex CLI is not installed"}))
         return 1
     try:
-        result = drive(root, cli, supervisor_args, max_cycles=args.max_cycles,
-                       max_turns=args.max_turns, retry=args.retry_confirmed_failure,
-                       wait_for_quota_reset=args.wait_for_quota_reset)
+        result = drive(
+            root, cli, supervisor_args, max_cycles=max_cycles, max_turns=max_turns,
+            retry=args.retry_confirmed_failure, wait_for_quota_reset=args.wait_for_quota_reset,
+            continuous=args.continuous, runtime_paths=paths,
+            sync_drive=not args.no_auto_sync_drive, sync_git=not args.no_auto_git_backup,
+        )
         print(json.dumps(result))
     except (OSError, ValueError, RuntimeError) as exc:
         print(json.dumps({"status": str(exc).split(":", 1)[0], "reason": str(exc)}))

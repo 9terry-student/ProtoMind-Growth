@@ -987,6 +987,7 @@ def sync_research_snapshot_to_repo(
     _mirror_tree(paths.research_root / "authority", "authority")
     _mirror_tree(paths.research_root / "hypotheses", "hypotheses")
     _mirror_tree(paths.research_root / "checkpoints/antigravity", "checkpoints")
+    _mirror_tree(paths.research_root / "slots", "slots")
     for rel in (
         "registry/events_snapshot.jsonl",
         "registry/events.sqlite",
@@ -1095,6 +1096,46 @@ def backup_all_external(
         "git": git_receipt,
         "pointer_path": str(pointer_path),
     }
+
+
+def backup_research_boundary(paths: RuntimePaths, status: Dict[str, Any], *, sync_drive: bool, sync_git: bool) -> None:
+    """Publish each durable cycle boundary once before another Codex turn may start."""
+    root = paths.research_root
+    if status.get("status") == "SUCCESSOR_READY":
+        cycle_id = Path(status["cycle_path"]).name
+        label = f"SUCCESSOR_{cycle_id}_READY"
+    elif status.get("status") == "IDLE" and status.get("reason") == "CYCLE_COMPLETED":
+        result = load_json(root / "state/LATEST_RESULT.json")
+        cycle_id = result["cycle_id"]
+        label = f"CYCLE_{status['completed_cycles']}_{cycle_id}_COMPLETED"
+    else:
+        return
+    receipt_path = root / "state/backup-receipts" / f"{label}.json"
+    binding = {
+        "cycle_id": cycle_id,
+        "status_sha256": sha_file(root / "state/STATUS.json"),
+        "ledger_sha256": sha_file(root / "registry/events_snapshot.jsonl"),
+        "memory_sha256": sha_file(root / "memory/LATEST.json"),
+    }
+    receipt = load_json(receipt_path) if receipt_path.exists() else {"binding": binding}
+    if receipt["binding"] != binding:
+        raise RuntimeError("INTEGRITY_FAILURE:cycle boundary changed after backup")
+    if sync_drive and not receipt.get("drive"):
+        preregistrations = sorted((root / "hypotheses/preregistrations").glob("*.json"))
+        drive = sync_antigravity_to_drive(paths, stage_label=label, extra_files=preregistrations)
+        if drive.get("all_sha256_verified") is not True:
+            raise RuntimeError("DRIVE_SYNC_FAILED:missing SHA-256 readback")
+        receipt["drive"] = {
+            "mode": drive["sync_mode"], "files": drive["total_files_checked"],
+            "receipt_sha256": sha_file(root / "state/DRIVE_SYNC_RECEIPT.json"),
+        }
+        atomic_write_json(receipt_path, receipt)
+    if sync_git and not receipt.get("git"):
+        git = sync_research_snapshot_to_repo(paths, stage_label=label, commit_and_push=True)
+        if not git.get("pushed") or git["git_head"] != git["remote_head"]:
+            raise RuntimeError("GIT_PUSH_UNKNOWN:cycle boundary lacks verified remote HEAD")
+        receipt["git"] = git
+        atomic_write_json(receipt_path, receipt)
 
 
 def main() -> int:

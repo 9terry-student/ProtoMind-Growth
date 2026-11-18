@@ -1,0 +1,153 @@
+"""Journal a scoped handoff from a held experiment to a fresh Director slot."""
+
+from pathlib import Path
+import re
+from uuid import UUID
+
+from .core import (
+    CONTINUOUS_AUTONOMOUS_AUTHORITY_ID, AuthorityGate, Ledger, RuntimePaths,
+    digest, load_json, load_scientific_hold, once_write_json, sha_bytes_lf, sha_file,
+)
+from .slots import RoleSlotLedger
+
+
+EVENT = "SCIENTIFIC_HOLD_SUCCESSION"
+FILE = "SCIENTIFIC_SUCCESSION.json"
+DEV_SCOPE = "LOCAL_CPU_DEVELOPMENT_ONLY"
+
+
+def require_continuous_authority(paths: RuntimePaths) -> None:
+    AuthorityGate(paths).verify_sources()
+    root = paths.research_root
+    registry = load_json(root / "authority/AUTHORITY_REGISTRY.json")
+    goal = load_json(root / "state/GOAL.json")
+    if (
+        goal.get("authority_id") != CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
+        or registry.get("active_authority_id") != CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
+        or not any(item.get("id") == CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
+                   and item.get("ongoing_grant") is True for item in registry["authorities"])
+    ):
+        raise RuntimeError("WAIT_AUTHORITY:active continuous grant required")
+
+
+def _held_context(paths: RuntimePaths, held_id: str) -> tuple[dict, str]:
+    root = paths.research_root
+    if not re.fullmatch(r"ag-[a-z0-9-]+", held_id):
+        raise RuntimeError("INTEGRITY_FAILURE:invalid held cycle ID")
+    held = root / "experiments" / held_id
+    hold = load_scientific_hold(root, held_id)
+    if not hold or hold.get("schema") != "pm_scientific_hold_v1":
+        raise RuntimeError("SCIENTIFIC_HOLD:verified hold required for succession")
+    slot_id = hold.get("slot_id", "")
+    if not re.fullmatch(r"[a-f0-9]{32}", slot_id):
+        raise RuntimeError("SCIENTIFIC_HOLD:held cycle lacks a pinned slot")
+    slot_ledger = RoleSlotLedger(root)
+    slot = slot_ledger.slots_dir / slot_id
+    job = slot_ledger.verify_slot_binding(slot)
+    state = slot_ledger.snapshot(slot)
+    slot_ledger.verify_intent(slot, state)
+    if (
+        job["cycle_id"] != held_id or job["role"] != "executor"
+        or state["head"]["seq"] != 1 or any((slot / name).exists() for name in (
+            "CODEX_CLI", "RESULT_CAPSULE.json", "FAILURE.json",
+        ))
+        or any(held.rglob("SUBPROCESS_INTENT.json"))
+        or (held / "EXECUTOR_RESULT.json").exists()
+    ):
+        raise RuntimeError("UNKNOWN_OUTCOME:held cycle execution cannot be excluded")
+
+    reference = (root / hold.get("successor_preregistration", "")).resolve()
+    expected = hold.get("successor_preregistration_sha256")
+    if reference.parent != (root / "hypotheses/preregistrations").resolve() or not reference.is_file():
+        raise RuntimeError("SCIENTIFIC_HOLD:missing pinned independent preregistration")
+    if expected not in (sha_file(reference), sha_bytes_lf(reference)):
+        raise RuntimeError("INTEGRITY_FAILURE:successor preregistration hash mismatch")
+    proposal = load_json(held / "PROPOSAL.json")
+    prereg = load_json(reference)
+    director_session = str(UUID(hold["independent_director_session_id"]))
+    if (
+        prereg.get("parent_cycle_id") != held_id
+        or prereg.get("parent_hypothesis_id") != proposal["hypothesis_id"]
+        or prereg.get("authority_id") != CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
+        or prereg.get("execution_authorized_by_this_record") is not False
+        or prereg.get("new_seed_values_allocated") is not False
+        or not isinstance(prereg.get("hypothesis_id"), str)
+    ):
+        raise RuntimeError("INTEGRITY_FAILURE:preregistration does not describe this held lineage")
+    context = {
+        "schema": "pm_scientific_hold_succession_v1",
+        "held_cycle_id": held_id,
+        "held_hypothesis_id": proposal["hypothesis_id"],
+        "held_proposal_sha256": hold["proposal_sha256"],
+        "hold_digest": digest(hold),
+        "held_slot_id": slot_id,
+        "held_slot_intent_sha256": sha_file(slot / "INTENT.json"),
+        "prior_independent_director_session_id": director_session,
+        "hold_reason": hold["reason"],
+        "reserved_hypothesis_id": prereg["hypothesis_id"],
+        "preregistration_sha256": expected,
+        "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
+        "execution_scope": DEV_SCOPE,
+    }
+    if prereg["hypothesis_id"] == "H-P18-C15-DIAGNOSTIC-V2":
+        evidence = paths.repo_root / "research_snapshots/antigravity/c15_v2_validation"
+        note = load_json(evidence / "FOLLOWUP_DESIGN.json")
+        lock = load_json(evidence / "LOCK.json")
+        if (
+            note.get("activation_authority") is not False
+            or note.get("source_lock_sha256") != sha_bytes_lf(evidence / "LOCK.json")
+            or note.get("source_metrics_sha256") != sha_bytes_lf(evidence / "METRICS.json")
+            or lock.get("parent_preregistration_sha256") != expected
+            or lock.get("official_run_authorized") is not False
+            or lock.get("official_seed_sets_allocated") is not False
+        ):
+            raise RuntimeError("INTEGRITY_FAILURE:Cycle 15 synthetic evidence binding")
+        context["synthetic_evidence_sha256"] = sha_bytes_lf(evidence / "FOLLOWUP_DESIGN.json")
+        context["synthetic_failure_context"] = note
+    successor_id = "ag-" + digest({"held": held_id, "hold_digest": context["hold_digest"]})[:16]
+    return {**context, "successor_cycle_id": successor_id}, successor_id
+
+
+def journal_successor(paths: RuntimePaths, held_id: str, state: dict, ledger: Ledger) -> tuple[Path, dict]:
+    """Under the controller lock, persist evidence and an idempotent transition event."""
+    require_continuous_authority(paths)
+    context, successor_id = _held_context(paths, held_id)
+    root = paths.research_root
+    held = root / "experiments" / held_id
+    successor = root / "experiments" / successor_id
+    if Path(state.get("cycle_path", "")).resolve() != held.resolve():
+        raise RuntimeError("SCIENTIFIC_HOLD:requested predecessor is not the current cycle")
+    pending = state.get("pending_slot") or {}
+    if (
+        pending.get("cycle_id") != held_id or pending.get("slot_id") != context["held_slot_id"]
+        or pending.get("role") != "executor"
+        or Path(pending.get("slot_dir", "")).resolve() != (root / "slots" / context["held_slot_id"]).resolve()
+    ):
+        raise RuntimeError("INTEGRITY_FAILURE:held slot is not the persisted pending slot")
+    ledger.verify()
+    if any(record["cycle_id"] == held_id for record in ledger.records("CYCLE_COMPLETED")):
+        raise RuntimeError("INTEGRITY_FAILURE:held cycle already completed")
+    events = [record for record in ledger.records(EVENT) if record["held_cycle_id"] == held_id]
+    if events and events != [context]:
+        raise RuntimeError("INTEGRITY_FAILURE:scientific succession event drift")
+    if not (successor / FILE).exists() and successor.exists() and any(successor.iterdir()):
+        raise RuntimeError("INTEGRITY_FAILURE:successor cycle ID already allocated")
+    once_write_json(successor / FILE, context)
+    if not events:
+        ledger.add(EVENT, context)
+    ledger.export_jsonl(root / "registry/events_snapshot.jsonl")
+    return successor, context
+
+
+def verify_successor(paths: RuntimePaths, cycle: Path, ledger: Ledger) -> dict | None:
+    path = cycle / FILE
+    events = [record for record in ledger.records(EVENT) if record["successor_cycle_id"] == cycle.name]
+    if not path.exists() and not events:
+        return None
+    if not path.is_file() or len(events) != 1 or load_json(path) != events[0]:
+        raise RuntimeError("INTEGRITY_FAILURE:scientific successor lacks the matching ledger event")
+    require_continuous_authority(paths)
+    verified, successor_id = _held_context(paths, events[0]["held_cycle_id"])
+    if cycle.name != successor_id or events[0] != verified:
+        raise RuntimeError("INTEGRITY_FAILURE:scientific succession evidence drift")
+    return verified

@@ -61,7 +61,8 @@ from .research_runner import (
     verify_research_agreement,
 )
 from .roles import AntigravityAutonomousBackend, CodexSlotBackend, RoleBackend
-from .slots import AwaitingAgentTurn
+from .slots import AwaitingAgentTurn, RoleSlotLedger
+from .succession import DEV_SCOPE, journal_successor, require_continuous_authority, verify_successor
 
 
 @dataclass(frozen=True)
@@ -357,6 +358,7 @@ class AntigravityResearchEngine:
         auto_drive_sync: bool = False,
         auto_git_backup: bool = False,
         enforce_preregistered_budget: bool = False,
+        continuous_codex: bool = False,
     ) -> None:
         self.paths = paths
         self.adapter = adapter or get_platform_adapter()
@@ -368,6 +370,7 @@ class AntigravityResearchEngine:
         self.auto_drive_sync = auto_drive_sync
         self.auto_git_backup = auto_git_backup
         self.enforce_preregistered_budget = enforce_preregistered_budget
+        self.continuous_codex = continuous_codex
 
     def _status_path(self) -> Path:
         return self.paths.research_root / "state/STATUS.json"
@@ -619,10 +622,43 @@ class AntigravityResearchEngine:
         except Exception:
             pass
 
+    def activate_scientific_successor(self, held_id: str) -> dict:
+        """Move the active pointer while leaving the predecessor and its slot immutable."""
+        root = self.paths.research_root
+        with self.adapter.host_lock(root / "state/controller.lock"):
+            if (root / "state/STOP_REQUEST.json").exists():
+                raise RuntimeError("STOPPED:stop requested before succession")
+            state = self.load_status()
+            db_path = root / "registry/events.sqlite"
+            if not db_path.is_file():
+                raise RuntimeError("INTEGRITY_FAILURE:verified live ledger required for succession")
+            ledger = Ledger(db_path)
+            try:
+                self.memory.verify_lineage()
+                successor, context = journal_successor(self.paths, held_id, state, ledger)
+                # Publish only after the immutable file, ledger event and portable ledger exist.
+                self.save_status(
+                    {
+                        "agent_id": state["agent_id"],
+                        "completed_cycles": state["completed_cycles"],
+                        "git_branch": self.paths.agent_branch,
+                        "kaggle_prefix": self.paths.kaggle_prefix,
+                    },
+                    "DIRECTOR",
+                    cycle_path=str(successor),
+                    status="SUCCESSOR_READY",
+                    reason="SCIENTIFIC_HOLD_SUCCESSION",
+                )
+                return context
+            finally:
+                ledger.close()
+
     def run_single_cycle(self) -> Dict[str, Any]:
         """Run or resume one complete scientific cycle under host lock & hash-chained ledger."""
         self.paths.ensure_dirs()
         self.authority_gate.verify_sources()
+        if self.continuous_codex:
+            require_continuous_authority(self.paths)
 
         with self.adapter.host_lock(self.paths.research_root / "state/controller.lock"):
             current = self.load_status()
@@ -643,19 +679,20 @@ class AntigravityResearchEngine:
                 broker.recover()
                 state = self.load_status()
                 state.pop("pending_slot", None)
-                self.save_status(state, "RECOVER", status="RUNNING")
 
                 if "cycle_path" not in state:
                     cycle_id = f"ag-{uuid.uuid4().hex[:16]}"
                     cycle_dir = self.paths.research_root / "experiments" / cycle_id
-                    cycle_dir.mkdir(parents=True, exist_ok=True)
                     state["cycle_path"] = str(cycle_dir)
-                    queued = self._select_next_awaiting_or_runnable(ledger)
+                    self.save_status(state, "RECOVER", status="RUNNING")
+                    cycle_dir.mkdir(parents=True, exist_ok=True)
+                    queued = None if self.continuous_codex else self._select_next_awaiting_or_runnable(ledger)
                     if queued is not None:
                         once_write_json(cycle_dir / "PROPOSAL.json", queued)
                 else:
                     cycle_dir = Path(state["cycle_path"])
                     cycle_id = cycle_dir.name
+                    self.save_status(state, "RECOVER", status="RUNNING")
 
                 return self._execute_cycle_body(state, cycle_dir, cycle_id, ledger, broker)
             except AwaitingAgentTurn as exc:
@@ -698,10 +735,12 @@ class AntigravityResearchEngine:
                     category = "TRANSIENT_FAILURE"
                 state = self.load_status()
                 cid = Path(state["cycle_path"]).name if "cycle_path" in state else "controller"
-                ledger.add(
-                    "FAILURE_REVISION",
-                    {"cycle_id": cid, "status": category, "error": msg, "time": time.time()},
-                )
+                failures = ledger.records("FAILURE_REVISION") if category == "WAIT_RESOURCE" else []
+                if not (failures and state.get("reason") == msg and failures[-1].get("cycle_id") == cid):
+                    ledger.add(
+                        "FAILURE_REVISION",
+                        {"cycle_id": cid, "status": category, "error": msg, "time": time.time()},
+                    )
                 append_error_log(
                     self.paths.research_root,
                     stage=state.get("stage", "UNKNOWN"),
@@ -754,6 +793,7 @@ class AntigravityResearchEngine:
                 purpose=f"{proposal['hypothesis_id']}:{cycle_dir.name}",
                 baseline_root=self.paths.baseline_root if min_elig > 0 else None,
                 min_eligible_plans=min_elig,
+                resume_registered_batch=True,
             )
             artifacts_dir = cycle_dir / "raw_artifacts"
             artifacts_dir.mkdir(parents=True, exist_ok=True)
@@ -790,6 +830,22 @@ class AntigravityResearchEngine:
             audit_input_payload(load_json(inp_path), proposal)
         return port, inp_path
 
+    @staticmethod
+    def _director_evidence(record: Dict[str, Any]) -> Dict[str, Any]:
+        keys = (
+            "cycle_id", "hypothesis_id", "parent_hypothesis_id", "critic_assessment",
+            "scientific_verdict", "falsification_result", "next_action",
+        )
+        metrics = {
+            key: value for key, value in (record.get("metrics") or {}).items()
+            if type(value) in (int, float, bool)
+        }
+        return {
+            **{key: str(record[key])[:1200] for key in keys if record.get(key) is not None},
+            "scalar_metrics": dict(list(metrics.items())[:20]),
+            "record_sha256": digest(record),
+        }
+
     def _execute_cycle_body(
         self,
         state: Dict[str, Any],
@@ -799,13 +855,20 @@ class AntigravityResearchEngine:
         broker: ResourceBroker,
     ) -> Dict[str, Any]:
         proposal_path = cycle_dir / "PROPOSAL.json"
+        succession = verify_successor(self.paths, cycle_dir, ledger)
+        if succession and not isinstance(self.backend, CodexSlotBackend):
+            raise RuntimeError("WAIT_AUTHORITY:scientific successor requires the independent Codex slot backend")
+        done_records = ledger.records("CYCLE_COMPLETED")
+        earlier_cycles = [record for record in done_records if record["cycle_id"] != cycle_id]
+        predecessor = earlier_cycles[-1] if self.continuous_codex and earlier_cycles else None
+        successor_parent = succession["held_hypothesis_id"] if succession else None
+        parent = successor_parent or (predecessor["hypothesis_id"] if predecessor else None)
         memory = self.memory.load()
         goal_path = self.paths.research_root / "state/GOAL.json"
         goal = load_json(goal_path) if goal_path.exists() else {}
         if not proposal_path.exists():
             self.save_status(state, "CHECK_AUTHORITY", status="RUNNING")
             once_write_json(cycle_dir / "GOAL_SNAPSHOT.json", goal)
-            done_records = ledger.records("CYCLE_COMPLETED")
             completed_ports = [r.get("port_id") for r in done_records if r.get("port_id")]
             completed_hids = [r.get("hypothesis_id") for r in done_records if r.get("hypothesis_id")]
             available_ports = [
@@ -823,19 +886,40 @@ class AntigravityResearchEngine:
                 goal=goal,
             )
 
+            director_memory = memory
+            director_records = done_records
+            prior_fingerprints = ledger.records("PROPOSAL_FINGERPRINT")
+            if self.continuous_codex or succession:
+                # Long-lived workspaces keep full evidence on disk and send a bounded role packet.
+                director_memory = {
+                    "revision": memory.get("revisions", 0),
+                    "head_digest": digest(memory),
+                    "recent_falsified": [
+                        {key: str(value)[:500] for key, value in item.items()}
+                        for item in memory.get("falsified", [])[-8:]
+                    ],
+                    "recent_next_questions": [str(q)[:700] for q in memory.get("next_questions", [])[-6:]],
+                }
+                director_records = [self._director_evidence(record) for record in earlier_cycles[-8:]]
+                completed_ports = completed_ports[-18:]
+                completed_hids = completed_hids[-18:]
+                prior_fingerprints = prior_fingerprints[-18:]
+
             self.save_status(state, "DIRECTOR")
             proposal = self.backend.director_turn(
                 cycle_dir / "roles/director",
                 {
                     "goal": goal,
-                    "memory": memory,
+                    "memory": director_memory,
                     "baseline_commit": self.paths.baseline_commit,
                     "completed_ports": completed_ports,
                     "completed_hypothesis_ids": completed_hids,
-                    "completed_cycle_records": done_records,
+                    "completed_cycle_records": director_records,
                     "available_ports": available_ports,
-                    "prior_fingerprints": ledger.records("PROPOSAL_FINGERPRINT"),
+                    "prior_fingerprints": prior_fingerprints,
                     "p18_selection_brief": selection_brief,
+                    **({"required_parent_hypothesis_id": parent} if parent else {}),
+                    **({"scientific_succession": succession} if succession else {}),
                 },
             )
             once_write_json(proposal_path, proposal)
@@ -845,6 +929,54 @@ class AntigravityResearchEngine:
 
         self.save_status(state, "VALIDATE_PROPOSAL")
         proposal_sha = self.authority_gate.validate_proposal(proposal, from_external_director=True)
+        if self.continuous_codex or succession:
+            existing = [
+                load_json(path) for path in cycle_dir.parent.glob("*/PROPOSAL.json")
+                if path != proposal_path and (
+                    (path.parent / "REGISTERED.json").is_file()
+                    or (path.parent / "SCIENTIFIC_HOLD.json").is_file()
+                    or any(r["cycle_id"] == path.parent.name for r in earlier_cycles)
+                )
+            ]
+            claims = ("question", "mechanism", "falsifier")
+            if any(
+                previous.get("hypothesis_id") == proposal["hypothesis_id"]
+                or all(" ".join(previous.get(key, "").casefold().split()) ==
+                       " ".join(proposal[key].casefold().split()) for key in claims)
+                for previous in existing
+            ):
+                raise RuntimeError("WAIT_AUTHORITY:duplicate preregistered hypothesis")
+            if parent and proposal["parent_hypothesis_id"] != parent:
+                raise RuntimeError("WAIT_AUTHORITY:Director preregistration does not bind the required predecessor")
+        if succession:
+            receipt = load_json(cycle_dir / "roles/director/director-SLOT_RECEIPT.json")
+            slot_ledger = RoleSlotLedger(self.paths.research_root)
+            slot = slot_ledger.slots_dir / receipt["slot_id"]
+            job = slot_ledger.verify_slot_binding(slot)
+            capsule = slot_ledger.load_verified_result(slot)
+            if (
+                job["cycle_id"] != cycle_id or job["role"] != "director"
+                or capsule["response"] != proposal
+                or capsule["ledger_hash"] != receipt["ledger_hash"]
+                or capsule["execution_provenance"] != CodexSlotBackend.execution_provenance
+                or not capsule.get("subagent_conversation_id")
+                or capsule["subagent_conversation_id"] == succession["prior_independent_director_session_id"]
+            ):
+                raise RuntimeError("INTEGRITY_FAILURE:successor lacks an independent Director receipt")
+            evidence = [load_json(path) for path in slot.glob("CODEX_CLI/attempt-*/COMPLETION.json")]
+            if len(evidence) != 1 or (
+                evidence[0].get("thread_id") != capsule["subagent_conversation_id"]
+                or evidence[0].get("response_sha256") != capsule["response_sha256"]
+                or evidence[0].get("intent_sha256") != capsule["intent_sha256"]
+                or evidence[0].get("request_sha256") != job["request_sha256"]
+            ):
+                raise RuntimeError("INTEGRITY_FAILURE:successor Director lacks matching Codex dispatch evidence")
+            if (
+                proposal.get("execution_scope") != DEV_SCOPE
+                or proposal.get("authority_id") != CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
+                or proposal["hypothesis_id"] == succession["reserved_hypothesis_id"]
+            ):
+                raise RuntimeError("WAIT_AUTHORITY:successor requires a distinct local CPU development preregistration")
 
         if isinstance(self.backend, CodexSlotBackend) and proposal.get("scientific_hold_reason") is not None:
             reason = proposal["scientific_hold_reason"]
@@ -1423,8 +1555,12 @@ class AntigravityResearchEngine:
         self._archive_cycle(cycle_dir, archive_dest, manifest)
 
         self.save_status(state, "UPDATE_MEMORY")
-        self.memory.verify_lineage()
-        if not any(x.get("cycle_id") == cycle_id for x in ledger.records("CYCLE_COMPLETED")):
+        completed_record = next((x for x in done_records if x["cycle_id"] == cycle_id), None)
+        memory_events = [item for item in ledger.records("MEMORY_REVISION") if item.get("cycle_id") == cycle_id]
+        if len(memory_events) > 1 or (completed_record is not None and completed_record != record):
+            raise RuntimeError("INTEGRITY_FAILURE:cycle finalization receipt drift")
+        self.memory.verify_lineage(allow_pending=completed_record is not None and not memory_events)
+        if completed_record is None:
             ledger.add("CYCLE_COMPLETED", record)
         assessment = str(interp.get("assessment") or "").upper()
         falsified_entry = (
@@ -1488,6 +1624,8 @@ class AntigravityResearchEngine:
             "posthoc_evaluation": posthoc_eval,
             "execution_provenance": self.backend.execution_provenance,
             "scope": port.title,
+            "critic_assessment": assessment,
+            "scientific_verdict": record["scientific_verdict"],
             "result_sha256": sha_file(cycle_dir / "EXECUTOR_RESULT.json"),
         }
         if structured_eval is not None:
@@ -1513,7 +1651,11 @@ class AntigravityResearchEngine:
             structured_evaluation=structured_eval,
         )
         self.memory.verify_lineage()
-        ledger.add("MEMORY_REVISION", {"revision": rev_num, "sha256": mem_sha})
+        memory_event = {"cycle_id": cycle_id, "revision": rev_num, "sha256": mem_sha}
+        if not memory_events:
+            ledger.add("MEMORY_REVISION", memory_event)
+        elif memory_events != [memory_event]:
+            raise RuntimeError("INTEGRITY_FAILURE:cycle memory receipt drift")
 
         self.save_status(state, "SYNC_COORDINATION")
         if claim_key:

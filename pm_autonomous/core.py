@@ -198,7 +198,7 @@ def load_json(path: str | Path) -> Any:
     return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
-def check_scientific_hold(research_root: Path, cycle_id: str) -> None:
+def load_scientific_hold(research_root: Path, cycle_id: str) -> Optional[Dict[str, Any]]:
     cycle = research_root / "experiments" / cycle_id
     hold_path = cycle / "SCIENTIFIC_HOLD.json"
     # A restored cycle archive can predate a later hold recorded on the research branch.
@@ -218,7 +218,13 @@ def check_scientific_hold(research_root: Path, cycle_id: str) -> None:
         or not hold.get("reason")
     ):
         raise RuntimeError("INTEGRITY_FAILURE:scientific hold binding")
-    raise RuntimeError(f"SCIENTIFIC_HOLD:{cycle_id}:{hold['reason']}")
+    return hold
+
+
+def check_scientific_hold(research_root: Path, cycle_id: str) -> None:
+    hold = load_scientific_hold(research_root, cycle_id)
+    if hold is not None:
+        raise RuntimeError(f"SCIENTIFIC_HOLD:{cycle_id}:{hold['reason']}")
 
 
 def atomic_write_json(path: str | Path, value: Any) -> None:
@@ -685,10 +691,11 @@ class ResearchMemoryManager:
         if next_question:
             if next_question not in memory.get("next_questions", []):
                 memory.setdefault("next_questions", []).append(next_question)
+                changed = True
             unconf = {"question": next_question, "parent": parent_hypothesis_id or "ROOT"}
             if unconf not in memory.get("unconfirmed", []):
                 memory.setdefault("unconfirmed", []).append(unconf)
-            changed = True
+                changed = True
 
         if not changed:
             return memory.get("revisions", 0), sha_file(self.latest_path)
@@ -699,7 +706,7 @@ class ResearchMemoryManager:
         atomic_write_json(self.latest_path, memory)
         return memory["revisions"], sha_file(self.latest_path)
 
-    def verify_lineage(self) -> int:
+    def verify_lineage(self, *, allow_pending: bool = False) -> int:
         """Enforce ContraMamba monotone prefix invariant across all ResearchMemory revisions."""
         latest = self.load()
         revs = sorted(self.memory_dir.glob("revision-*.json"))
@@ -719,7 +726,10 @@ class ResearchMemoryManager:
                 raise RuntimeError(f"MEMORY_CYCLE_EVALUATIONS_REGRESSED:{rp.name}")
             prev_confirmed = confirmed
             prev_evals = evals
-        if latest != load_json(revs[-1]):
+        published = revs[-1]
+        if allow_pending and len(revs) > 1 and latest.get("revisions") == len(revs) - 2:
+            published = revs[-2]
+        if latest != load_json(published):
             raise RuntimeError("MEMORY_LATEST_POINTER_DRIFT")
         return int(latest.get("revisions", 0))
 

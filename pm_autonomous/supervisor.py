@@ -248,6 +248,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--once", action="store_true", help="Run a single autonomous research cycle")
     parser.add_argument("--daemon", action="store_true", help="Run continuous autonomous loop until stopped/WAIT_AUTHORITY")
     parser.add_argument("--mode", choices=("deterministic", "subagent", "codex-slots"), default="deterministic")
+    parser.add_argument("--continuous-codex", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--successor-of", help="Journal a fresh Director cycle from the pinned held cycle")
     parser.add_argument("--auto-sync-drive", action="store_true", default=True, help="Sync state to Drive on stage/cycle completion (default: enabled)")
     parser.add_argument("--no-auto-sync-drive", action="store_false", dest="auto_sync_drive", help="Disable automatic Drive sync")
     parser.add_argument("--auto-git-backup", action="store_true", default=True, help="Mirror snapshots & push Git branch on stage/cycle completion (default: enabled)")
@@ -268,6 +270,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--research-root", type=Path, default=None)
     parser.add_argument("--baseline-root", type=Path, default=None)
     args = parser.parse_args(argv)
+    if (args.continuous_codex or args.successor_of) and args.mode != "codex-slots":
+        parser.error("continuous Codex and scientific succession require --mode codex-slots")
+    if args.successor_of and any((
+        args.bootstrap, args.upgrade_authority, args.readjudicate, args.backup_now, args.restore,
+        args.stop, args.clear_stop, args.once, args.daemon, args.submit_slot, args.status, args.save_pointer,
+    )):
+        parser.error("--successor-of is a separate transition and does not dispatch roles")
 
     paths = default_runtime_paths()
     alternate_root = args.research_root and args.research_root.resolve() != paths.research_root.resolve()
@@ -418,7 +427,13 @@ def main(argv: Optional[list[str]] = None) -> int:
         auto_drive_sync=args.auto_sync_drive,
         auto_git_backup=args.auto_git_backup,
         enforce_preregistered_budget=args.mode == "codex-slots",
+        continuous_codex=args.continuous_codex,
     )
+    if args.successor_of:
+        with engine.adapter.host_lock(paths.research_root / "state/codex-orchestrator.lock"):
+            transition = engine.activate_scientific_successor(args.successor_of)
+        print(json.dumps(transition))
+        return 0
     if args.once:
         res = run_continuous_loop(
             engine,
