@@ -681,7 +681,7 @@ class AntigravityResearchEngine:
                     "DIRECTOR",
                     cycle_path=str(successor),
                     status="SUCCESSOR_READY",
-                    reason=("PROTOCOL_HOLD_SUCCESSION" if context["schema"] == "pm_protocol_hold_succession_v1"
+                    reason=("PROTOCOL_HOLD_SUCCESSION" if context["schema"] in {"pm_protocol_hold_succession_v1", "pm_replay_protocol_succession_v1"}
                             else "SCIENTIFIC_HOLD_SUCCESSION"),
                 )
                 return context

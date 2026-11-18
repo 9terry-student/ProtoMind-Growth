@@ -1130,7 +1130,7 @@ def backup_research_boundary(paths: RuntimePaths, status: Dict[str, Any], *, syn
             from .succession import FILE as SUCCESSION_FILE
 
             succession = root / "experiments" / cycle_id / SUCCESSION_FILE
-            protocol_successor = succession.is_file() and load_json(succession)["schema"] == "pm_protocol_hold_succession_v1"
+            protocol_successor = succession.is_file() and load_json(succession)["schema"] in {"pm_protocol_hold_succession_v1", "pm_replay_protocol_succession_v1"}
             if not protocol_successor and not load_json(slot / "REQUEST.json").get("response_repair_of"):
                 return
             ledger.load_verified_result(slot)

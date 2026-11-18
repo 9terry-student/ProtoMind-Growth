@@ -1,10 +1,11 @@
 """Validate a prospective local CPU development batch before issuing any seeds."""
 
+from hashlib import sha256
 import math
 import re
 
 SEED_POLICY = "SUPERVISOR_FRESH_DISJOINT_DEVELOPMENT"
-DIRECTOR_FIELDS = ("dev_seed_count", "seed_issuance", "development_budget", "statistical_plan")
+DIRECTOR_FIELDS = ("dev_seed_count", "seed_issuance", "development_budget", "statistical_plan", "replay_contract")
 DIRECTOR_INSTRUCTIONS = (
     'Use dev_seed_count (integer 1–128) and seed_issuance="SUPERVISOR_FRESH_DISJOINT_DEVELOPMENT". '
     'Begin data_split with exactly "Development seeds: N." using the same integer. Do not give alternative seed counts. '
@@ -21,6 +22,12 @@ DIRECTOR_INSTRUCTIONS = (
     'and minimum power 0.8 are compatible; substantiate your own effect size and alternative. '
     'For the held predecessor, preregister a distinct, bounded follow-up question and document how the reduced workload '
     'changes the claim. Fix sample size, decision thresholds, and both cost estimates before seed issuance. '
+    'Preregister replay_contract with keys algorithm="PM_SHA256_DRAW_V1", draws (a JSON object from ASCII labels to '
+    'integer moduli 2–65536), and world_mapping (precise deterministic rules mapping all draw values to both arms and '
+    'controls). Use only these draws for all seed-varying decisions including ties. Prefer a tiny experiment with 2–3 '
+    'draws, simple integer transitions and exact binary scoring. There must be enough detail to reproduce the exact '
+    'world and observations from a seed without Executor source, numbers, or additional randomized steps. '
+    'Use JSON booleans for external_knowledge_transfer and independent_core_discovery_claim. '
     'Use no formal confirmation seeds or paid resources.'
 )
 RUNNER_INSTRUCTIONS = (
@@ -30,6 +37,11 @@ RUNNER_INSTRUCTIONS = (
     "No subprocess, multiprocessing, inspect, os, tempfile, external data, or generated code. Keep all work inside the runner. "
     "Read INPUT through sys.argv[1] and use sys.argv[3] as the artifact directory. INPUT has no artifacts_dir field. "
     "Use the Supervisor's baseline_commit value without probing the baseline filesystem or .git. "
+    "For each seed use from pm_autonomous.seed_protocol import replay_values; call replay_values(seed, draws), "
+    "with the literal draws map from replay_contract. Apply world_mapping exactly with no extra random draws. "
+    "Reviewers must generate their own code from this common preregistered mapping and may not request "
+    "Executor source or numerical outputs. Use VERIFIED_RESEARCH only if your own implementation is eligible "
+    "for the Supervisor's subsequent independent comparison. "
     "Start with a small bounded workload. Emit real semantic progress using pm_autonomous.research_runner if needed. "
     "Supply the registered ownership audit and the eight P18 information flow channels when required."
 )
@@ -54,6 +66,12 @@ def _number(raw, field: str, low: float, high: float, *, inclusive_low: bool = F
 
 def _tail(count: int, wins: int, p: float) -> float:
     return math.fsum(math.comb(count, k) * p**k * (1 - p)**(count - k) for k in range(wins, count + 1))
+
+
+def replay_values(seed: int, draws: dict[str, int]) -> dict[str, int]:
+    """Derive stable labeled draws without runtime-dependent RNG ordering."""
+    return {label: int.from_bytes(sha256(f"PM_SHA256_DRAW_V1:{seed}:{label}".encode("ascii")).digest(), "big") % modulus
+            for label, modulus in draws.items()}
 
 
 def validate_development_protocol(proposal: dict) -> dict:
@@ -97,8 +115,18 @@ def validate_development_protocol(proposal: dict) -> dict:
     size, power = _tail(count, wins, 0.5), _tail(count, wins, alternative)
     if size > alpha or power < min_power:
         _reject("sample size and wins threshold cannot meet preregistered size and power")
+    replay = proposal.get("replay_contract")
+    if not isinstance(replay, dict) or replay.get("algorithm") != "PM_SHA256_DRAW_V1":
+        _reject("missing canonical replay contract")
+    draws = replay.get("draws")
+    mapping = replay.get("world_mapping")
+    if (not isinstance(draws, dict) or not 1 <= len(draws) <= 32
+            or any(not isinstance(key, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", key)
+                   or type(modulus) is not int or not 2 <= modulus <= 65536 for key, modulus in draws.items())
+            or not isinstance(mapping, str) or not mapping.strip()):
+        _reject("invalid canonical replay draw table or world mapping")
     return {
-        "schema": "pm_development_seed_protocol_v1", "dev_seed_count": count, "seed_issuance": SEED_POLICY,
+        "schema": "pm_development_seed_protocol_v2", "replay_contract": replay, "dev_seed_count": count, "seed_issuance": SEED_POLICY,
         "development_budget": budget, "wall_seconds": wall, "projected_wall_seconds": projected,
         "statistical_plan": plan, "min_effect": effect, "exact_null_tail": size, "alternative_power": power,
     }

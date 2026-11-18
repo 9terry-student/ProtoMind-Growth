@@ -66,6 +66,8 @@ def _p18_proposal(baseline_commit: str, **overrides: Any) -> Dict[str, Any]:
         "implementation": "p18_formal_discovery_probe_v1",
         "data_split": "Development seeds: 8. Generated formal axioms vs unseen transition pairs.",
         "dev_seed_count": 8,
+        "replay_contract": {"algorithm": "PM_SHA256_DRAW_V1", "draws": {"offset": 4},
+                            "world_mapping": "Offset is the candidate tuple index in both arms."},
         "seed_issuance": "SUPERVISOR_FRESH_DISJOINT_DEVELOPMENT",
         "development_budget": {"setup_seconds": 5, "executor_seconds_per_seed": 1, "reviewer_seconds_per_seed": 1,
                                "rationale": "Bounded toy enumeration for both roles."},

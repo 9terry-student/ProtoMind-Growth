@@ -298,7 +298,7 @@ def code_prompt(
     else:
         role_header = (
             "You are independent Adversarial ProtoMind Reviewer (P6/P18). You NEVER receive Executor numerical outputs "
-            "or Director implementation hints. Audit executor_source for oracle leakage, external-theory injection into Core, "
+            "or Director implementation hints. Audit your independent replay for oracle leakage, external-theory injection into Core, "
             "seed contamination, empirical vs formal verification conflation, and gradient_ownership_contract compliance, "
             "and author an independently implemented Python/NumPy/PyTorch verification script verifying numerical metrics, "
             "parameter invariance, 8-channel information_flow_audit, empirical_vs_formal_audit, and discovery_provenance_audit."

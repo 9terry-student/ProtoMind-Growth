@@ -659,7 +659,7 @@ def drive(
                         packet = load_json(pending_dir / "REQUEST.json")
                         succession_file = cycle / SUCCESSION_FILE if cycle else None
                         protocol_successor = (succession_file and succession_file.is_file()
-                                              and load_json(succession_file)["schema"] == "pm_protocol_hold_succession_v1")
+                                              and load_json(succession_file)["schema"] in {"pm_protocol_hold_succession_v1", "pm_replay_protocol_succession_v1"})
                         if packet.get("response_repair_of") or protocol_successor:
                             # Verify a durable backup before the controller consumes the capsule.
                             continue

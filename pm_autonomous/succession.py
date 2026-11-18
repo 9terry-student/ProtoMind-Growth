@@ -183,18 +183,83 @@ def _protocol_context(paths: RuntimePaths, held_id: str, ledger: Ledger) -> tupl
     return {**context, "successor_cycle_id": successor_id}, successor_id
 
 
+def _replay_context(paths: RuntimePaths, held_id: str, ledger: Ledger) -> tuple[dict, str]:
+    """Archive a documented replay-design rejection without judging its research results."""
+    if not re.fullmatch(r"ag-[a-z0-9-]+", held_id):
+        raise RuntimeError("INTEGRITY_FAILURE:invalid replay predecessor ID")
+    root = paths.research_root
+    held = root / "experiments" / held_id
+    proposal = load_json(held / "PROPOSAL.json")
+    review = load_json(held / "REVIEW.json")
+    input_sha = sha_file(held / "INPUT.json")
+    reviewer_result = load_json(held / "REVIEWER_RESULT.json")
+    executor_result = load_json(held / "EXECUTOR_RESULT.json")
+    exec_dir = paths.workspaces_root / "cycles" / held_id
+    slots = RoleSlotLedger(root)
+    caps = {}
+    for role, doc in (("director", proposal), ("reviewer", review)):
+        record = load_json(held / "roles" / role / f"{role}-SLOT_RECEIPT.json")
+        if not re.fullmatch(r"[a-f0-9]{32}", record["slot_id"]):
+            raise RuntimeError("INTEGRITY_FAILURE:invalid replay predecessor slot ID")
+        slot = slots.slots_dir / record["slot_id"]
+        job = slots.verify_slot_binding(slot)
+        cap = slots.load_verified_result(slot)
+        if (job["role"] != role or job["cycle_id"] != held_id or cap["response"] != doc
+                or record["ledger_hash"] != cap["ledger_hash"] or cap["execution_provenance"] != "LIVE_CODEX_SLOT_AGENT"):
+            raise RuntimeError("INTEGRITY_FAILURE:replay predecessor slot evidence drift")
+        caps[role] = cap
+
+    reviewer_exec = exec_dir / "reviewer/EXECUTION.json"
+    exit_code = load_json(reviewer_exec).get("returncode")
+    if (
+        proposal.get("replay_contract") is not None or review.get("verdict") != "REJECTED"
+        or reviewer_result.get("verdict") != "REJECTED"
+        or reviewer_result.get("metrics", {}).get("completed_arms") != 0
+        or reviewer_result.get("metrics", {}).get("paired_effects") != []
+        or not any("seed-to-world mapping" in str(item).lower() for item in review.get("limitations", []))
+        or type(exit_code) is not int or exit_code != 0
+        or any(doc.get("input_sha256") != input_sha for doc in (reviewer_result, executor_result))
+        or not any(row.get("cycle_id") == held_id and row.get("error") == "INTEGRITY_FAILURE:review mismatch or rejection"
+                   for row in ledger.records("FAILURE_REVISION"))
+        or (held / "INTERPRETATION.json").exists()
+    ):
+        raise RuntimeError("INTEGRITY_FAILURE:unqualified replay protocol rejection")
+    context = {
+        "schema": "pm_replay_protocol_succession_v1", "held_cycle_id": held_id,
+        "held_hypothesis_id": proposal["hypothesis_id"], "held_proposal_sha256": sha_file(held / "PROPOSAL.json"),
+        "held_input_sha256": input_sha, "reviewer_rejection_sha256": sha_file(held / "REVIEW.json"),
+        "held_executor_result_sha256": sha_file(held / "EXECUTOR_RESULT.json"),
+        "held_reviewer_result_sha256": sha_file(held / "REVIEWER_RESULT.json"),
+        "reviewer_execution_receipt_sha256": sha_file(reviewer_exec),
+        "held_reviewer_ledger_hash": caps["reviewer"]["ledger_hash"],
+        "prior_independent_director_session_id": caps["director"]["subagent_conversation_id"],
+        "hold_reason": "Independent replay rejected because the frozen preregistration lacked a canonical seed-to-world mapping. No scientific verdict.",
+        "reserved_hypothesis_id": proposal["hypothesis_id"],
+        "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID, "execution_scope": DEV_SCOPE,
+    }
+    successor_id = "ag-" + digest({"held": held_id, "replay_rejection": context["reviewer_rejection_sha256"]})[:16]
+    return {**context, "successor_cycle_id": successor_id}, successor_id
+
+
 def journal_successor(paths: RuntimePaths, held_id: str, state: dict, ledger: Ledger) -> tuple[Path, dict]:
     """Under the controller lock, persist evidence and an idempotent transition event."""
     require_continuous_authority(paths)
     protocol = state.get("status") == "WAIT_PROTOCOL"
-    context, successor_id = _protocol_context(paths, held_id, ledger) if protocol else _held_context(paths, held_id)
+    replay_rejected = (state.get("status") == "INTEGRITY_FAILURE"
+                       and state.get("reason") == "INTEGRITY_FAILURE:review mismatch or rejection")
+    if replay_rejected:
+        context, successor_id = _replay_context(paths, held_id, ledger)
+    elif protocol:
+        context, successor_id = _protocol_context(paths, held_id, ledger)
+    else:
+        context, successor_id = _held_context(paths, held_id)
     root = paths.research_root
     held = root / "experiments" / held_id
     successor = root / "experiments" / successor_id
     if Path(state.get("cycle_path", "")).resolve() != held.resolve():
         raise RuntimeError("SCIENTIFIC_HOLD:requested predecessor is not the current cycle")
     pending = state.get("pending_slot") or {}
-    if not protocol and (
+    if not (protocol or replay_rejected) and (
         pending.get("cycle_id") != held_id or pending.get("slot_id") != context["held_slot_id"]
         or pending.get("role") != "executor"
         or Path(pending.get("slot_dir", "")).resolve() != (root / "slots" / context["held_slot_id"]).resolve()
@@ -226,6 +291,8 @@ def verify_successor(paths: RuntimePaths, cycle: Path, ledger: Ledger) -> dict |
     event = events[0]
     if event.get("schema") == "pm_protocol_hold_succession_v1":
         verified, successor_id = _protocol_context(paths, event["held_cycle_id"], ledger)
+    elif event.get("schema") == "pm_replay_protocol_succession_v1":
+        verified, successor_id = _replay_context(paths, event["held_cycle_id"], ledger)
     else:
         verified, successor_id = _held_context(paths, event["held_cycle_id"])
     if cycle.name != successor_id or events[0] != verified:

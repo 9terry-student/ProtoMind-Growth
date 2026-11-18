@@ -5,7 +5,7 @@ import pytest
 
 from pm_autonomous.core import Ledger, atomic_write_json, load_json, sha_file
 from pm_autonomous.engine import AntigravityResearchEngine, record_development_input_hold
-from pm_autonomous.seed_protocol import score_development_protocol, validate_development_protocol
+from pm_autonomous.seed_protocol import replay_values, score_development_protocol, validate_development_protocol
 from pm_autonomous.slots import RoleSlotLedger
 from pm_autonomous.succession import EVENT, journal_successor, verify_successor
 from pm_autonomous.tests.test_codex_continuous import _workspace
@@ -15,7 +15,7 @@ from pm_autonomous import codex_orchestrator as worker
 
 
 @pytest.mark.parametrize("bad", [
-    {"dev_seed_count": None}, {"dev_seed_count": 3}, {"min_eligible_plans": 2},
+    {"dev_seed_count": None}, {"dev_seed_count": 3}, {"min_eligible_plans": 2}, {"replay_contract": None},
     {"data_split": "Development seeds: 8. 24 fresh development seeds."},
     {"budget_ceiling": {"preregistered_budget_seconds": 20}},
     {"statistical_plan": {"minimum_wins": 4, "estimand": "effect", "alpha": .05,
@@ -135,3 +135,12 @@ def test_windows_atomic_status_retries_transient_sharing_violation(tmp_path, mon
     assert attempts == [target, target]
     assert load_json(target)["status"] == "WAIT_RESET"
     assert not list(tmp_path.glob("*.tmp"))
+
+
+
+def test_seed_draws_replay_without_order_or_implementation_dependencies():
+    draws = {"hidden": 3, "offset": 16}
+    first = replay_values(1000000000000, draws)
+    assert first == replay_values(1000000000000, dict(reversed(tuple(draws.items()))))
+    assert 0 <= first["hidden"] < 3 and 0 <= first["offset"] < 16
+    assert first == {"hidden": 1, "offset": 11}
