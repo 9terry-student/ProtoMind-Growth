@@ -9,7 +9,7 @@ import shutil
 import time
 from typing import Dict, Iterator, Optional
 
-from .base import CpuObservation, PlatformAdapter, ProcessInfo
+from .base import CpuObservation, PlatformAdapter, ProcessInfo, ProcessMetrics
 
 
 def _read_proc_stat_cpu() -> Optional[tuple[int, int]]:
@@ -130,6 +130,37 @@ class LinuxAdapter(PlatformAdapter):
                 policy="PM-only observational throttling",
                 reason=f"host observation unavailable: {exc}",
             )
+
+    def observe_process_metrics(self, pid: int) -> Optional[ProcessMetrics]:
+        """Read /proc/<pid>/stat CPU ticks and /proc/<pid>/status VmRSS in KiB."""
+        proc_entry = Path("/proc") / str(int(pid))
+        if not proc_entry.is_dir():
+            return None
+        cpu_s: Optional[float] = None
+        rss_kib: Optional[int] = None
+        try:
+            raw = (proc_entry / "stat").read_text(encoding="utf-8", errors="replace")
+            rparen = raw.rfind(")")
+            if rparen != -1:
+                fields = raw[rparen + 2 :].split()
+                # After ') ': utime=11, stime=12 (0-based in tail)
+                ticks = int(fields[11]) + int(fields[12])
+                hz = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
+                cpu_s = round(ticks / float(max(1, hz)), 4)
+        except (OSError, ValueError, IndexError):
+            pass
+        try:
+            for line in (proc_entry / "status").read_text(encoding="utf-8", errors="replace").splitlines():
+                if line.startswith("VmRSS:"):
+                    parts = line.split(":", 1)[1].strip().split()
+                    if parts and parts[0].isdigit():
+                        rss_kib = int(parts[0])
+                    break
+        except OSError:
+            pass
+        if cpu_s is None and rss_kib is None:
+            return None
+        return ProcessMetrics(pid=int(pid), cpu_seconds=cpu_s, rss_kib=rss_kib)
 
     def find_node_executable(self) -> Optional[str]:
         return shutil.which("node")

@@ -41,6 +41,7 @@ from .p18_contract import (
     audit_input_payload,
     build_director_selection_context,
     build_goal_payload,
+    evaluate_budget_compliance,
     is_p18_goal_active,
     validate_p18_critic_output,
 )
@@ -938,6 +939,10 @@ class AntigravityResearchEngine:
 
         def _exec_run(source_code: str, wd: Path, art_dir: Path, out_p: Path) -> Dict[str, Any]:
             if research_mode:
+                unit_t = proposal.get("unit_timeout_seconds")
+                stall_t = proposal.get("stall_timeout_seconds", 180.0)
+                spin_t = proposal.get("spin_timeout_seconds", 360.0)
+                rss_lim = proposal.get("max_rss_mib", 4096.0)
                 return run_research_source(
                     source=source_code,
                     input_path=inp_path,
@@ -947,6 +952,11 @@ class AntigravityResearchEngine:
                     repo_root=self.paths.repo_root,
                     baseline_root=self.paths.baseline_root,
                     adapter=self.adapter,
+                    timeout=None,
+                    unit_timeout=int(unit_t) if unit_t is not None else None,
+                    stall_timeout=float(stall_t) if stall_t is not None else None,
+                    spin_timeout=float(spin_t) if spin_t is not None else None,
+                    max_rss_mib=float(rss_lim) if rss_lim is not None else None,
                     heartbeat_path=self.paths.research_root / "state/HEARTBEAT.json",
                     error_log_root=self.paths.research_root,
                 )
@@ -1098,6 +1108,18 @@ class AntigravityResearchEngine:
         independent = load_json(cycle_dir / "REVIEWER_RESULT.json")
         actual = load_json(cycle_dir / "EXECUTOR_RESULT.json")
 
+        rec_audit = actual.get("execution_recovery_audit") if isinstance(actual.get("execution_recovery_audit"), dict) else None
+        raw_wall_s = (
+            rec_audit.get("combined_wall_seconds")
+            if rec_audit and rec_audit.get("combined_wall_seconds") is not None
+            else (actual.get("metrics") or {}).get("wall_seconds_total")
+        )
+        budget_audit = evaluate_budget_compliance(
+            proposal=proposal,
+            actual_wall_seconds=float(raw_wall_s) if isinstance(raw_wall_s, (int, float)) else None,
+            execution_recovery_audit=rec_audit,
+        )
+
         p18_active = is_p18_goal_active(goal)
         gradient_audit_receipt: Any = "NO_TRAINING_NO_MODEL_UPDATE"
         allowed_research_verdicts = ("VERIFIED_RESEARCH",) + NON_SUCCESS_RESEARCH_REVIEW_VERDICTS
@@ -1178,8 +1200,9 @@ class AntigravityResearchEngine:
                 proposal=proposal,
                 runtime_p18_receipt=p18_runtime_audit,
                 reviewer_verdict=rev_verdict,
+                budget_audit=budget_audit,
             )
-        elif research_mode and rev_verdict != "VERIFIED_RESEARCH":
+        elif research_mode and (rev_verdict != "VERIFIED_RESEARCH" or budget_audit["budget_exceeded"]):
             if str(interp.get("assessment") or "").strip().upper() in ("CONFIRMED", "SUPPORTED"):
                 raise RuntimeError(f"INTEGRITY_FAILURE:non_verified_review_claimed_confirmed:{rev_verdict}")
 
@@ -1194,11 +1217,12 @@ class AntigravityResearchEngine:
             ).stdout.strip()
             assessment_upper = str(interp.get("assessment") or "EVALUATED").upper()
             if research_mode:
-                sci_verdict = (
-                    f"{assessment_upper}_VERIFIED_BY_INDEPENDENT_REVIEWER"
-                    if rev_verdict == "VERIFIED_RESEARCH"
-                    else f"{assessment_upper}_REVIEW_{rev_verdict}"
-                )
+                if rev_verdict != "VERIFIED_RESEARCH":
+                    sci_verdict = f"{assessment_upper}_REVIEW_{rev_verdict}"
+                elif budget_audit["budget_exceeded"]:
+                    sci_verdict = f"{assessment_upper}_DIAGNOSTIC_BUDGET_EXCEEDED"
+                else:
+                    sci_verdict = f"{assessment_upper}_VERIFIED_BY_INDEPENDENT_REVIEWER"
             else:
                 sci_verdict = "DIAGNOSTIC_VERIFIED_WITHIN_BASELINE_SCOPE"
             record = {
@@ -1228,6 +1252,7 @@ class AntigravityResearchEngine:
                 "checkpoint_manifest": actual.get("checkpoint_manifest"),
                 "posthoc_evaluation": posthoc_eval,
                 "execution_recovery_audit": actual.get("execution_recovery_audit"),
+                "budget_audit": budget_audit,
                 "reviewer_verdict": active_rev["verdict"],
                 "critic_assessment": interp.get("assessment"),
                 "scientific_verdict": sci_verdict,

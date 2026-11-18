@@ -974,6 +974,10 @@ class AntigravitySubagentBackend(RoleBackend):
             "research_mode": is_research,
             "cpu_contract": port.contract,
             "input_schema": input_schema_summary or port.input_schema_desc,
+            "unit_checkpointing": (
+                "Resumable arm x seed checkpointing is supported via UnitCheckpointStore & report_research_progress in pm_autonomous.research_runner; "
+                "completed hash-verified units must not be re-executed, and scripts must emit real semantic step/unit progress into PROGRESS.json rather than bare heartbeats."
+            ),
         }
         prompt = code_prompt(proposal, contracts, "executor", repair_error=repair_error)
         return self._run_slot_turn(
@@ -1007,11 +1011,15 @@ class AntigravitySubagentBackend(RoleBackend):
             "research_mode": is_research,
             "cpu_contract": port.contract,
             "input_schema": input_schema_summary or port.input_schema_desc,
+            "unit_checkpointing": (
+                "Independent Reviewer shares the same progress-monitored, resumable execution runner (no fixed 300s kill on advancing work); "
+                "use UnitCheckpointStore & report_research_progress in pm_autonomous.research_runner for resumable arm x seed verification."
+            ),
         }
         base_prompt = code_prompt(proposal, contracts, "reviewer", repair_error=repair_error)
         verdict_target = (
             "VERIFIED_RESEARCH, PARTIAL_VERIFIED_BUDGET_EXCEEDED, INCOMPLETE_TIMEOUT, or REJECTED "
-            "(NEVER emit VERIFIED_RESEARCH if execution exceeded its preregistered budget, timed out, or only partial arms could be verified)"
+            "(NEVER emit VERIFIED_RESEARCH if execution exceeded its preregistered budget, was a diagnostic over-budget run, timed out, or only partial arms could be verified)"
             if is_research
             else "VERIFIED_DIAGNOSTIC or REJECTED"
         )

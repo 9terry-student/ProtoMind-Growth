@@ -16,6 +16,13 @@ class ProcessInfo:
 
 
 @dataclass(frozen=True)
+class ProcessMetrics:
+    pid: int
+    cpu_seconds: Optional[float]
+    rss_kib: Optional[int]
+
+
+@dataclass(frozen=True)
 class CpuObservation:
     available: bool
     host_cpu_percent: Optional[float]
@@ -61,6 +68,10 @@ class PlatformAdapter(ABC):
     @abstractmethod
     def isolated_subprocess_env(self, python_exe: Optional[str] = None) -> Dict[str, str]:
         """Minimal environment variables needed to run Python in isolated mode (-I -S)."""
+
+    def observe_process_metrics(self, pid: int) -> Optional[ProcessMetrics]:
+        """Observe live CPU seconds (user+kernel) and resident set size (KiB) for a running PID."""
+        return None
 
     def protect_read_only(self, path: Path) -> None:
         """Seal an immutable artifact read-only at OS permission level (best-effort)."""

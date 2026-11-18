@@ -595,12 +595,51 @@ def validate_runtime_p18_audits(
     }
 
 
+def extract_preregistered_budget_seconds(proposal: Dict[str, Any]) -> Optional[float]:
+    """Read immutable preregistered wall-clock budget from proposal without altering PROPOSAL.json."""
+    ceiling = proposal.get("budget_ceiling")
+    if isinstance(ceiling, (int, float)) and not isinstance(ceiling, bool) and ceiling > 0:
+        return float(ceiling)
+    if isinstance(ceiling, dict):
+        for k in ("preregistered_budget_seconds", "max_wall_seconds", "hard_budget_seconds", "target_wall_seconds"):
+            v = ceiling.get(k)
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+                return float(v)
+    return None
+
+
+def evaluate_budget_compliance(
+    *,
+    proposal: Dict[str, Any],
+    actual_wall_seconds: Optional[float],
+    execution_recovery_audit: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Compare actual runtime against preregistered budget; classify over-budget runs as DIAGNOSTIC_BUDGET_EXCEEDED."""
+    budget_s = extract_preregistered_budget_seconds(proposal)
+    recovery_exceeded = bool((execution_recovery_audit or {}).get("budget_exceeded", False))
+    wall_exceeded = (
+        budget_s is not None
+        and actual_wall_seconds is not None
+        and float(actual_wall_seconds) > float(budget_s)
+    )
+    budget_exceeded = bool(recovery_exceeded or wall_exceeded)
+    return {
+        "preregistered_budget_seconds": budget_s,
+        "actual_wall_seconds": round(float(actual_wall_seconds), 3) if actual_wall_seconds is not None else None,
+        "budget_exceeded": budget_exceeded,
+        "execution_classification": "DIAGNOSTIC_BUDGET_EXCEEDED" if budget_exceeded else "WITHIN_PREREGISTERED_BUDGET",
+        "retroactive_success_prohibited": budget_exceeded,
+        "preregistered_budget_immutable": True,
+    }
+
+
 def validate_p18_critic_output(
     interp: Dict[str, Any],
     *,
     proposal: Dict[str, Any],
     runtime_p18_receipt: Optional[Dict[str, Any]] = None,
     reviewer_verdict: Optional[str] = None,
+    budget_audit: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Enforce Section 8 structured report fields, Section 9 equivalence vs superiority, and outcome classification."""
     if not isinstance(interp, dict):
@@ -623,14 +662,16 @@ def validate_p18_critic_output(
     if discovery_tier not in DISCOVERY_TIERS:
         raise RuntimeError(f"INTEGRITY_FAILURE:p18_invalid_discovery_tier:{discovery_tier}")
 
-    if reviewer_verdict is not None and reviewer_verdict != "VERIFIED_RESEARCH":
+    budget_exceeded = bool((budget_audit or {}).get("budget_exceeded", False))
+    if (reviewer_verdict is not None and reviewer_verdict != "VERIFIED_RESEARCH") or budget_exceeded:
+        reason = reviewer_verdict or "DIAGNOSTIC_BUDGET_EXCEEDED"
         assessment = str(interp.get("assessment") or "").strip().upper()
         if assessment in ("CONFIRMED", "SUPPORTED"):
-            raise RuntimeError(f"INTEGRITY_FAILURE:non_verified_review_claimed_confirmed:{reviewer_verdict}:{assessment}")
+            raise RuntimeError(f"INTEGRITY_FAILURE:non_verified_review_claimed_confirmed:{reason}:{assessment}")
         if outcome_class in ("VERIFIED_SCIENTIFIC_DISCOVERY", "NEW_CORE_AUTONOMOUS_DISCOVERY_CAPABILITY"):
-            raise RuntimeError(f"INTEGRITY_FAILURE:non_verified_review_claimed_discovery:{reviewer_verdict}:{outcome_class}")
+            raise RuntimeError(f"INTEGRITY_FAILURE:non_verified_review_claimed_discovery:{reason}:{outcome_class}")
         if discovery_tier != "NONE_OR_PRECURSOR":
-            raise RuntimeError(f"INTEGRITY_FAILURE:non_verified_review_claimed_discovery_tier:{reviewer_verdict}:{discovery_tier}")
+            raise RuntimeError(f"INTEGRITY_FAILURE:non_verified_review_claimed_discovery_tier:{reason}:{discovery_tier}")
 
     causal = interp.get("causal_evidence")
     if not isinstance(causal, dict):

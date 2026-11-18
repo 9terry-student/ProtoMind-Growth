@@ -10,12 +10,15 @@ import time
 import pytest
 
 from pm_autonomous.adapters import get_platform_adapter
-from pm_autonomous.core import AuthorityGate, RuntimePaths, once_write_json, sha_file
+from pm_autonomous.core import AuthorityGate, RuntimePaths, digest, once_write_json, sha_file
 from pm_autonomous.drive_sync import sync_antigravity_to_drive
 from pm_autonomous.engine import bootstrap_workspace
+from pm_autonomous.p18_contract import evaluate_budget_compliance, validate_p18_critic_output
 from pm_autonomous.research_runner import (
+    UnitCheckpointStore,
     resolve_research_python,
     run_research_source,
+    run_sharded_research_units,
     verify_research_agreement,
 )
 from pm_autonomous.roles import AntigravitySubagentBackend
@@ -242,3 +245,247 @@ def test_verify_research_agreement_ignores_wall_clock_timing_only() -> None:
             training=True,
             new_gradient=False,
         )
+
+
+def test_progressing_run_exceeding_300s_is_not_killed(tmp_path: Path) -> None:
+    paths = _paths(tmp_path)
+    paths.ensure_dirs()
+    inp = tmp_path / "inp_long.json"
+    inp.write_text('{"x": 1}\n', encoding="utf-8")
+    out = tmp_path / "out_long.json"
+
+    # Script emits genuine semantic steps into PROGRESS.json across >350s simulated clock.
+    src = (
+        "import hashlib, json, pathlib, sys, time\n"
+        "raw = pathlib.Path(sys.argv[1]).read_bytes()\n"
+        "h = hashlib.sha256(raw).hexdigest()\n"
+        "wd = pathlib.Path.cwd()\n"
+        "for step in range(1, 13):\n"
+        "    tmp = wd / 'PROGRESS.json.tmp'\n"
+        "    tmp.write_text(json.dumps({'stage': 'TRAIN', 'arm': 'a1', 'seed': 1, 'step': step, 'updated_at': time.time()}), encoding='utf-8')\n"
+        "    tmp.replace(wd / 'PROGRESS.json')\n"
+        "    time.sleep(0.06)\n"
+        "(pathlib.Path(sys.argv[3]) / 'done.txt').write_text('ok', encoding='utf-8')\n"
+        "print(json.dumps({'input_sha256': h, 'metrics': {'ok': 1.0}}))\n"
+    )
+    t_box = [0.0]
+
+    def _advancing_clock() -> float:
+        return t_box[0]
+
+    def _fast_sleep(dt: float) -> None:
+        t_box[0] += 32.0
+        time.sleep(0.05)
+
+    res = run_research_source(
+        source=src,
+        input_path=inp,
+        output_path=out,
+        work_dir=tmp_path / "w_long",
+        artifacts_dir=tmp_path / "art_long",
+        repo_root=paths.repo_root,
+        baseline_root=paths.baseline_root,
+        adapter=get_platform_adapter(),
+        stall_timeout=240.0,
+        spin_timeout=240.0,
+        heartbeat_interval=0.1,
+        require_torch=False,
+        clock=_advancing_clock,
+        sleep_fn=_fast_sleep,
+    )
+    assert res["metrics"]["ok"] == 1.0
+    exec_doc = json.loads((tmp_path / "w_long/EXECUTION.json").read_text(encoding="utf-8"))
+    assert exec_doc["elapsed_seconds"] > 300.0
+    assert exec_doc["timed_out_reason"] is None
+    assert exec_doc["substantive_progress_count"] >= 4
+
+
+def test_timestamp_only_heartbeat_does_not_bypass_runaway_guard(tmp_path: Path) -> None:
+    paths = _paths(tmp_path)
+    paths.ensure_dirs()
+    inp = tmp_path / "inp_spin.json"
+    inp.write_text('{"x": 1}\n', encoding="utf-8")
+
+    # CPU-active loop updating ONLY timestamp in PROGRESS.json while step/unit stay frozen.
+    spin_src = (
+        "import json, pathlib, time\n"
+        "wd = pathlib.Path.cwd()\n"
+        "for i in range(500):\n"
+        "    (wd / 'PROGRESS.json').write_text(json.dumps({'stage': 'TRAIN', 'step': 1, 'updated_at': time.time() + i}), encoding='utf-8')\n"
+        "    s = sum(k * k for k in range(3000))\n"
+        "    time.sleep(0.04)\n"
+    )
+    with pytest.raises(RuntimeError, match="RESEARCH_RUNAWAY_LOOP"):
+        run_research_source(
+            source=spin_src,
+            input_path=inp,
+            output_path=tmp_path / "out_spin.json",
+            work_dir=tmp_path / "w_spin",
+            artifacts_dir=tmp_path / "art_spin",
+            repo_root=paths.repo_root,
+            baseline_root=paths.baseline_root,
+            adapter=get_platform_adapter(),
+            stall_timeout=30.0,
+            spin_timeout=1.8,
+            heartbeat_interval=0.1,
+            error_log_root=paths.research_root,
+            require_torch=False,
+        )
+    exec_doc = json.loads((tmp_path / "w_spin/EXECUTION.json").read_text(encoding="utf-8"))
+    assert "RESEARCH_RUNAWAY_LOOP" in exec_doc["timed_out_reason"]
+    assert exec_doc["heartbeat_only_updates_ignored"] >= 1
+
+
+def test_sharded_units_exceed_300s_resume_verified_and_protect_tampering(tmp_path: Path) -> None:
+    paths = _paths(tmp_path)
+    paths.ensure_dirs()
+    inp = tmp_path / "inp_shard.json"
+    inp.write_text(json.dumps({"dev_seeds": [101, 202]}), encoding="utf-8")
+
+    unit_src = (
+        "import hashlib, json, pathlib, sys, time\n"
+        "raw = pathlib.Path(sys.argv[1]).read_bytes()\n"
+        "u_inp = json.loads(raw.decode('utf-8'))\n"
+        "h = hashlib.sha256(raw).hexdigest()\n"
+        "arm = u_inp['target_arm']\n"
+        "seed = int(u_inp['target_seed'])\n"
+        "wd = pathlib.Path.cwd()\n"
+        "for step in (1, 2):\n"
+        "    (wd / 'PROGRESS.json').write_text(json.dumps({'stage': f'S{step}', 'arm': arm, 'seed': seed, 'step': step}), encoding='utf-8')\n"
+        "    time.sleep(0.05)\n"
+        "art = pathlib.Path(sys.argv[3]) / f'seed_{seed}_{arm}.json'\n"
+        "art.write_text(json.dumps({'arm': arm, 'seed': seed, 'val': seed * 0.01}), encoding='utf-8')\n"
+        "print(json.dumps({'input_sha256': h, 'metrics': {'val': seed * 0.01}, 'raw_artifacts': {art.name: str(art)}}))\n"
+    )
+    units = [
+        {"arm": "arm_a", "seed": 101, "init_signature": "cold:101"},
+        {"arm": "arm_a", "seed": 202, "init_signature": "cold:202"},
+        {"arm": "arm_b", "seed": 101, "init_signature": "cold:101"},
+        {"arm": "arm_b", "seed": 202, "init_signature": "cold:202"},
+    ]
+
+    t_box = [0.0]
+
+    def _unit_clock() -> float:
+        return t_box[0]
+
+    def _unit_sleep(dt: float) -> None:
+        t_box[0] += 35.0
+        time.sleep(0.03)
+
+    def _agg(records, meta):
+        return {
+            "metrics": {"mean_val": round(sum(r["result"]["metrics"]["val"] for r in records) / len(records), 4)},
+            "units_count": len(records),
+        }
+
+    # Run partial first 2 units, then resume remaining 2 units with cumulative wall > 300s without aborting.
+    res_part = run_sharded_research_units(
+        units=units[:2],
+        source=unit_src,
+        input_path=inp,
+        work_dir=tmp_path / "w_shard",
+        artifacts_dir=tmp_path / "art_shard",
+        repo_root=paths.repo_root,
+        baseline_root=paths.baseline_root,
+        adapter=get_platform_adapter(),
+        aggregate_fn=_agg,
+        require_torch=False,
+        clock=_unit_clock,
+        sleep_fn=_unit_sleep,
+    )
+    assert res_part["sharded_execution_summary"]["executed_units"] == 2
+    assert res_part["sharded_execution_summary"]["total_executed_wall_seconds"] > 100.0
+
+    res_full = run_sharded_research_units(
+        units=units,
+        source=unit_src,
+        input_path=inp,
+        output_path=tmp_path / "SHARDED_OUT.json",
+        work_dir=tmp_path / "w_shard",
+        artifacts_dir=tmp_path / "art_shard",
+        repo_root=paths.repo_root,
+        baseline_root=paths.baseline_root,
+        adapter=get_platform_adapter(),
+        aggregate_fn=_agg,
+        require_torch=False,
+        clock=_unit_clock,
+        sleep_fn=_unit_sleep,
+    )
+    summary = res_full["sharded_execution_summary"]
+    assert summary["total_units"] == 4
+    assert summary["reused_verified_units"] == 2
+    assert summary["executed_units"] == 2
+    assert t_box[0] > 300.0
+
+    # Tamper one completed artifact: ONLY that unit must fail hash verification and re-execute.
+    tampered_art = tmp_path / "art_shard/seed_101_arm_a.json"
+    tampered_art.write_text('{"tampered": true}', encoding="utf-8")
+    res_reverify = run_sharded_research_units(
+        units=units,
+        source=unit_src,
+        input_path=inp,
+        work_dir=tmp_path / "w_shard",
+        artifacts_dir=tmp_path / "art_shard",
+        repo_root=paths.repo_root,
+        baseline_root=paths.baseline_root,
+        adapter=get_platform_adapter(),
+        aggregate_fn=_agg,
+        require_torch=False,
+    )
+    assert res_reverify["sharded_execution_summary"]["reused_verified_units"] == 3
+    assert res_reverify["sharded_execution_summary"]["executed_units"] == 1
+
+
+def test_budget_exceeded_diagnostic_classification_and_immutable_proposal() -> None:
+    proposal = {
+        "hypothesis_id": "H-TEST-BUDGET",
+        "budget_ceiling": {"preregistered_budget_seconds": 220.0},
+        "verification_domain": "HYBRID",
+        "initialization_regime": "COLD_START",
+        "external_knowledge_transfer": False,
+        "prior_knowledge_inventory": {"k": "v"},
+        "selection_rationale": {"k": "v"},
+    }
+    snap_before = digest(proposal)
+    audit = evaluate_budget_compliance(proposal=proposal, actual_wall_seconds=340.5)
+    assert digest(proposal) == snap_before  # Preregistered proposal budget remains strictly immutable.
+    assert audit["preregistered_budget_seconds"] == 220.0
+    assert audit["budget_exceeded"] is True
+    assert audit["execution_classification"] == "DIAGNOSTIC_BUDGET_EXCEEDED"
+    assert audit["retroactive_success_prohibited"] is True
+
+    # Over-budget diagnostic run must NOT be retroactively promoted to CONFIRMED / DISCOVERY even under VERIFIED_RESEARCH.
+    base_interp = {
+        "assessment": "CONFIRMED",
+        "interpretation": "x",
+        "counterexamples": ["none"],
+        "theory_update": "u",
+        "next_experiment": "n",
+        "limitations": ["budget"],
+        "scientific_question": "q",
+        "prior_knowledge_inventory": "inv",
+        "hypothesis_origin": "EXTERNAL_RESEARCH_AGENT",
+        "core_generated_discoveries": "none",
+        "competing_explanations": "h1 vs h0",
+        "theory_comparison_basis": {"equivalent_explanatory_power": False},
+        "functional_capability_tested": "C_competing_hypothesis_discrimination",
+        "causal_evidence": {"internal_model_interventions": ["a"], "environment_interventions": ["b"]},
+        "novel_prediction_evidence": "pred",
+        "formal_verification_evidence": "formal",
+        "falsification_result": "budget exceeded",
+        "capability_progress": "diag",
+        "information_gain": "high",
+        "compute_and_interaction_cost": "340.5s",
+        "next_research_implications": "re-run within budget",
+        "cycle_outcome_classification": "VERIFIED_SCIENTIFIC_DISCOVERY",
+        "discovery_tier": "INDEPENDENT_REDISCOVERY",
+    }
+    with pytest.raises(RuntimeError, match="non_verified_review_claimed_confirmed"):
+        validate_p18_critic_output(
+            base_interp,
+            proposal=proposal,
+            reviewer_verdict="VERIFIED_RESEARCH",
+            budget_audit=audit,
+        )
+

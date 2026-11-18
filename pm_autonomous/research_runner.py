@@ -10,13 +10,14 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 from .adapters import get_platform_adapter
 from .adapters.base import PlatformAdapter
 from .core import (
     append_error_log,
     atomic_write_json,
+    digest,
     load_json,
     once_write_json,
     sha_file,
@@ -102,13 +103,6 @@ if os.environ.get("PM_REQUIRE_TORCH") == "1":
     import torch
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
-else:
-    try:
-        import torch
-        torch.set_num_threads(1)
-        torch.use_deterministic_algorithms(True)
-    except Exception:
-        pass
 
 def audit(event, args):
     if event == "open":
@@ -231,20 +225,216 @@ def resolve_research_python(
     raise RuntimeError(f"ENVIRONMENT_MISMATCH:torch_unavailable_in_executor_env:{json.dumps(probed)}")
 
 
-def _artifacts_progress(artifacts_dir: Path) -> tuple[int, float]:
+RUN_UNIT_CHECKPOINT_SCHEMA = "pm_ag_unit_checkpoint_v1"
+DEFAULT_STALL_TIMEOUT_SECONDS: float = 180.0
+DEFAULT_SPIN_WITHOUT_PROGRESS_SECONDS: float = 360.0
+DEFAULT_MAX_RSS_MIB: float = 4096.0
+_TIMESTAMP_ONLY_KEYS: frozenset[str] = frozenset(
+    {
+        "updated_at",
+        "unix_ts",
+        "timestamp",
+        "heartbeat",
+        "wall_seconds",
+        "elapsed_seconds",
+    }
+)
+
+
+def arm_seed_unit_id(arm: str, seed: int) -> str:
+    """Return canonical unit identifier for an (arm, seed) pair."""
+    safe_arm = "".join(c if (c.isalnum() or c in "-_") else "_" for c in str(arm))
+    return f"{safe_arm}__seed_{int(seed)}"
+
+
+def report_research_progress(
+    work_dir: Path,
+    *,
+    stage: str,
+    arm: Optional[str] = None,
+    seed: Optional[int] = None,
+    completed_units: int = 0,
+    total_units: Optional[int] = None,
+    step: int = 0,
+    epoch: int = 0,
+    metric_snapshot: Optional[Dict[str, Any]] = None,
+) -> Path:
+    """Atomically emit genuine semantic progress for watchdog verification inside work_dir."""
+    p = Path(work_dir) / "PROGRESS.json"
+    payload = {
+        "schema": "pm_ag_research_progress_v1",
+        "stage": str(stage),
+        "arm": arm,
+        "seed": int(seed) if seed is not None else None,
+        "completed_units": int(completed_units),
+        "total_units": int(total_units) if total_units is not None else None,
+        "step": int(step),
+        "epoch": int(epoch),
+        "metric_snapshot": metric_snapshot or {},
+        "updated_at": utc_now_iso(),
+    }
+    for attempt in range(5):
+        try:
+            atomic_write_json(p, payload)
+            return p
+        except PermissionError:
+            if attempt >= 4:
+                p.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+                return p
+            time.sleep(0.01)
+    return p
+
+
+class UnitCheckpointStore:
+    """Atomic SHA-256 verified checkpoint store at arm x seed granularity."""
+
+    def __init__(self, artifacts_dir: Path) -> None:
+        self.artifacts_dir = Path(artifacts_dir)
+        self.checkpoints_dir = self.artifacts_dir / "unit_checkpoints"
+        self.checkpoints_dir.mkdir(parents=True, exist_ok=True)
+
+    def checkpoint_path(self, arm: str, seed: int) -> Path:
+        return self.checkpoints_dir / f"{arm_seed_unit_id(arm, seed)}.json"
+
+    @staticmethod
+    def _record_digest(payload: Dict[str, Any]) -> str:
+        body = {
+            "schema": payload["schema"],
+            "unit_id": payload["unit_id"],
+            "arm": payload["arm"],
+            "seed": payload["seed"],
+            "input_sha256": payload["input_sha256"],
+            "source_sha256": payload["source_sha256"],
+            "init_signature": payload["init_signature"],
+            "status": payload["status"],
+            "artifact_files": payload["artifact_files"],
+            "result": payload["result"],
+        }
+        return digest(body)
+
+    def save_completed_unit(
+        self,
+        *,
+        arm: str,
+        seed: int,
+        input_sha256: str,
+        source_sha256: str,
+        init_signature: str,
+        result: Dict[str, Any],
+        artifact_paths: Sequence[Path],
+        elapsed_seconds: float,
+    ) -> Dict[str, Any]:
+        unit_id = arm_seed_unit_id(arm, seed)
+        art_hashes: Dict[str, str] = {}
+        art_root = self.artifacts_dir.resolve()
+        for raw_p in artifact_paths:
+            p = Path(raw_p).resolve()
+            if not p.is_file():
+                raise RuntimeError(f"INTEGRITY_FAILURE:unit_artifact_missing:{p}")
+            try:
+                rel = p.relative_to(art_root).as_posix()
+            except ValueError as exc:
+                raise RuntimeError(f"INTEGRITY_FAILURE:unit_artifact_outside_artifacts_dir:{p}") from exc
+            art_hashes[rel] = sha_file(p)
+
+        payload: Dict[str, Any] = {
+            "schema": RUN_UNIT_CHECKPOINT_SCHEMA,
+            "unit_id": unit_id,
+            "arm": str(arm),
+            "seed": int(seed),
+            "input_sha256": str(input_sha256),
+            "source_sha256": str(source_sha256),
+            "init_signature": str(init_signature),
+            "status": "COMPLETED",
+            "artifact_files": art_hashes,
+            "result": result,
+            "elapsed_seconds": round(float(elapsed_seconds), 4),
+            "saved_at": utc_now_iso(),
+        }
+        payload["record_sha256"] = self._record_digest(payload)
+        atomic_write_json(self.checkpoint_path(arm, seed), payload)
+        return payload
+
+    def load_verified_unit(
+        self,
+        *,
+        arm: str,
+        seed: int,
+        input_sha256: str,
+        source_sha256: str,
+        init_signature: str,
+    ) -> Optional[Dict[str, Any]]:
+        ckpt_p = self.checkpoint_path(arm, seed)
+        if not ckpt_p.exists():
+            return None
+        try:
+            payload = load_json(ckpt_p)
+        except Exception:
+            return None
+        if not isinstance(payload, dict) or payload.get("schema") != RUN_UNIT_CHECKPOINT_SCHEMA:
+            return None
+        if payload.get("status") != "COMPLETED":
+            return None
+        if (
+            payload.get("input_sha256") != str(input_sha256)
+            or payload.get("source_sha256") != str(source_sha256)
+            or payload.get("init_signature") != str(init_signature)
+        ):
+            return None
+        try:
+            if payload.get("record_sha256") != self._record_digest(payload):
+                return None
+        except Exception:
+            return None
+        art_files = payload.get("artifact_files")
+        if not isinstance(art_files, dict):
+            return None
+        art_root = self.artifacts_dir.resolve()
+        for rel, exp_h in art_files.items():
+            fp = (art_root / rel).resolve()
+            if art_root not in fp.parents or not fp.is_file():
+                return None
+            if sha_file(fp) != exp_h:
+                return None
+        return payload
+
+
+def _artifacts_progress(artifacts_dir: Path) -> tuple[int, int, int]:
     count = 0
-    latest_mtime = 0.0
+    total_bytes = 0
+    latest_mtime_ns = 0
     if artifacts_dir.exists():
         for p in artifacts_dir.rglob("*"):
             if p.is_file():
                 count += 1
                 try:
-                    mt = p.stat().st_mtime
-                    if mt > latest_mtime:
-                        latest_mtime = mt
+                    st = p.stat()
+                    total_bytes += int(st.st_size)
+                    mt = int(st.st_mtime_ns)
+                    if mt > latest_mtime_ns:
+                        latest_mtime_ns = mt
                 except OSError:
                     pass
-    return count, latest_mtime
+    return count, total_bytes, latest_mtime_ns
+
+
+def _semantic_progress_state(work_dir: Path) -> tuple[Optional[str], Optional[str], Optional[str]]:
+    """Return (semantic_digest_excluding_timestamps, raw_content_digest, stage_label) from PROGRESS.json."""
+    prog_path = Path(work_dir) / "PROGRESS.json"
+    if not prog_path.exists():
+        return None, None, None
+    try:
+        raw_bytes = prog_path.read_bytes()
+        if not raw_bytes:
+            return None, None, None
+        raw_digest = digest(raw_bytes.decode("utf-8", errors="replace"))
+        raw = json.loads(raw_bytes.decode("utf-8"))
+        if not isinstance(raw, dict):
+            return None, raw_digest, None
+        semantic = {k: v for k, v in raw.items() if k not in _TIMESTAMP_ONLY_KEYS}
+        return digest(semantic), raw_digest, str(raw.get("stage") or "")
+    except Exception:
+        return None, None, None
 
 
 def run_research_source(
@@ -258,14 +448,21 @@ def run_research_source(
     baseline_root: Path,
     adapter: PlatformAdapter,
     python_exe: Optional[str] = None,
-    timeout: int = 300,
-    stall_timeout: Optional[int] = None,
+    timeout: Optional[int] = None,
+    unit_timeout: Optional[int] = None,
+    stall_timeout: Optional[float] = DEFAULT_STALL_TIMEOUT_SECONDS,
+    spin_timeout: Optional[float] = DEFAULT_SPIN_WITHOUT_PROGRESS_SECONDS,
+    max_total_wall_seconds: Optional[float] = None,
+    max_rss_mib: Optional[float] = DEFAULT_MAX_RSS_MIB,
     heartbeat_interval: float = 5.0,
     heartbeat_path: Optional[Path] = None,
     error_log_root: Optional[Path] = None,
     require_torch: bool = True,
+    extra_env: Optional[Dict[str, str]] = None,
+    clock: Callable[[], float] = time.monotonic,
+    sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Dict[str, Any]:
-    """Execute authorized NumPy/PyTorch research code inside write-fenced CPU subprocess with heartbeats."""
+    """Execute authorized NumPy/PyTorch research code inside write-fenced CPU subprocess with genuine-progress monitoring."""
     inspect_research_source(source)
     work_dir = Path(work_dir)
     artifacts_dir = Path(artifacts_dir)
@@ -298,17 +495,27 @@ def run_research_source(
     env["TORCH_HOME"] = str((work_dir / "_torch_home").resolve())
     env["OMP_NUM_THREADS"] = "1"
     env["MKL_NUM_THREADS"] = "1"
+    if extra_env:
+        env.update({str(k): str(v) for k, v in extra_env.items()})
+
+    effective_unit_timeout = unit_timeout if unit_timeout is not None else timeout
 
     stdout_log = work_dir / "_stdout.log"
     stderr_log = work_dir / "_stderr.log"
     work_hb = work_dir / "HEARTBEAT.json"
 
-    start_ts = time.monotonic()
+    start_ts = clock()
     last_progress_ts = start_ts
-    last_hb_ts = 0.0
+    last_cpu_activity_ts = start_ts
+    last_hb_ts = start_ts - max(0.2, heartbeat_interval)
     prev_art_sig = _artifacts_progress(artifacts_dir)
+    prev_sem_digest, prev_prog_raw, cur_stage = _semantic_progress_state(work_dir)
     prev_out_size = 0
     prev_err_size = 0
+    prev_cpu_s: Optional[float] = None
+    last_rss_mib: Optional[float] = None
+    substantive_progress_count = 0
+    heartbeat_only_updates_ignored = 0
     timed_out_reason: Optional[str] = None
 
     with open(stdout_log, "wb") as out_fh, open(stderr_log, "wb") as err_fh:
@@ -330,22 +537,36 @@ def run_research_source(
             stderr=err_fh,
         )
 
-        def _emit_hb(status: str) -> None:
-            now_mono = time.monotonic()
-            art_cnt, art_mt = _artifacts_progress(artifacts_dir)
+        def _kill_proc() -> None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+
+        def _emit_hb(status: str, now_mono: float) -> None:
+            art_cnt, art_bytes, art_mt = _artifacts_progress(artifacts_dir)
             payload = {
-                "schema": "pm_ag_subprocess_heartbeat_v1",
+                "schema": "pm_ag_subprocess_heartbeat_v2",
                 "updated_at": utc_now_iso(),
                 "unix_ts": time.time(),
                 "status": status,
                 "pid": proc.pid,
                 "python_exe": resolved_py,
                 "elapsed_seconds": round(now_mono - start_ts, 3),
+                "cpu_seconds": prev_cpu_s,
+                "rss_mib": last_rss_mib,
                 "artifact_count": art_cnt,
-                "latest_artifact_mtime": art_mt,
+                "artifact_bytes": art_bytes,
+                "latest_artifact_mtime_ns": art_mt,
+                "progress_stage": cur_stage,
+                "substantive_progress_count": substantive_progress_count,
+                "heartbeat_only_updates_ignored": heartbeat_only_updates_ignored,
                 "stdout_bytes": stdout_log.stat().st_size if stdout_log.exists() else 0,
                 "stderr_bytes": stderr_log.stat().st_size if stderr_log.exists() else 0,
                 "seconds_since_progress": round(now_mono - last_progress_ts, 3),
+                "seconds_since_cpu_activity": round(now_mono - last_cpu_activity_ts, 3),
             }
             atomic_write_json(work_hb, payload)
             if heartbeat_path is not None:
@@ -354,59 +575,100 @@ def run_research_source(
         try:
             while True:
                 rc = proc.poll()
-                now_mono = time.monotonic()
+                now_mono = clock()
                 art_sig = _artifacts_progress(artifacts_dir)
+                sem_digest, prog_raw, prog_stage = _semantic_progress_state(work_dir)
                 out_size = stdout_log.stat().st_size if stdout_log.exists() else 0
                 err_size = stderr_log.stat().st_size if stderr_log.exists() else 0
-                if art_sig != prev_art_sig or out_size != prev_out_size or err_size != prev_err_size:
+
+                if (
+                    art_sig != prev_art_sig
+                    or (sem_digest is not None and sem_digest != prev_sem_digest)
+                    or out_size != prev_out_size
+                    or err_size != prev_err_size
+                ):
                     last_progress_ts = now_mono
+                    last_cpu_activity_ts = now_mono
+                    substantive_progress_count += 1
                     prev_art_sig = art_sig
+                    if sem_digest is not None:
+                        prev_sem_digest = sem_digest
+                    if prog_raw is not None:
+                        prev_prog_raw = prog_raw
+                    cur_stage = prog_stage or cur_stage
                     prev_out_size = out_size
                     prev_err_size = err_size
+                elif prog_raw is not None and prog_raw != prev_prog_raw:
+                    # Timestamp-only touch without semantic progress must NEVER reset progress timers.
+                    heartbeat_only_updates_ignored += 1
+                    prev_prog_raw = prog_raw
+
+                pm = adapter.observe_process_metrics(proc.pid)
+                if pm is not None:
+                    if pm.cpu_seconds is not None:
+                        if prev_cpu_s is None or pm.cpu_seconds > prev_cpu_s + 1e-6:
+                            last_cpu_activity_ts = now_mono
+                        prev_cpu_s = pm.cpu_seconds
+                    if pm.rss_kib is not None:
+                        last_rss_mib = round(pm.rss_kib / 1024.0, 2)
 
                 if now_mono - last_hb_ts >= max(0.2, heartbeat_interval):
-                    _emit_hb("RUNNING" if rc is None else "FINISHED")
+                    _emit_hb("RUNNING" if rc is None else "FINISHED", now_mono)
                     last_hb_ts = now_mono
 
                 if rc is not None:
                     break
 
-                elapsed = now_mono - start_ts
-                if stall_timeout is not None and (now_mono - last_progress_ts) > float(stall_timeout):
-                    timed_out_reason = f"RESEARCH_STALLED:no_progress_for_{round(now_mono - last_progress_ts, 1)}s"
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait(timeout=5)
+                if max_rss_mib is not None and last_rss_mib is not None and last_rss_mib > float(max_rss_mib):
+                    timed_out_reason = f"RESEARCH_RESOURCE_LIMIT:rss_{last_rss_mib}MiB_exceeded_{max_rss_mib}MiB"
+                    _kill_proc()
                     break
-                if timeout is not None and elapsed > float(timeout):
-                    timed_out_reason = f"RESEARCH_TIMEOUT:exceeded_{timeout}s"
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait(timeout=5)
+
+                since_progress = now_mono - last_progress_ts
+                since_cpu_or_progress = now_mono - max(last_progress_ts, last_cpu_activity_ts)
+
+                if stall_timeout is not None and since_cpu_or_progress > float(stall_timeout):
+                    timed_out_reason = f"RESEARCH_STALLED:no_progress_or_cpu_for_{round(since_cpu_or_progress, 1)}s"
+                    _kill_proc()
                     break
-                time.sleep(min(0.25, max(0.05, heartbeat_interval / 4.0)))
+                if spin_timeout is not None and since_progress > float(spin_timeout):
+                    timed_out_reason = f"RESEARCH_RUNAWAY_LOOP:no_substantive_progress_for_{round(since_progress, 1)}s"
+                    _kill_proc()
+                    break
+                if effective_unit_timeout is not None and (now_mono - start_ts) > float(effective_unit_timeout):
+                    timed_out_reason = f"RESEARCH_UNIT_TIMEOUT:exceeded_{effective_unit_timeout}s"
+                    _kill_proc()
+                    break
+                if max_total_wall_seconds is not None and (now_mono - start_ts) > float(max_total_wall_seconds):
+                    timed_out_reason = f"RESEARCH_TOTAL_WALL_CEILING:exceeded_{max_total_wall_seconds}s"
+                    _kill_proc()
+                    break
+                sleep_fn(min(0.25, max(0.05, heartbeat_interval / 4.0)))
         finally:
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=5)
 
-    elapsed_total = round(time.monotonic() - start_ts, 3)
+    elapsed_total = round(clock() - start_ts, 3)
     stdout_text = stdout_log.read_text(encoding="utf-8", errors="replace") if stdout_log.exists() else ""
     stderr_text = stderr_log.read_text(encoding="utf-8", errors="replace") if stderr_log.exists() else ""
-    art_cnt, _ = _artifacts_progress(artifacts_dir)
+    art_cnt, _, _ = _artifacts_progress(artifacts_dir)
     exec_doc = {
         "returncode": proc.returncode,
         "python_exe": resolved_py,
         "torch_version": py_info.get("torch_version"),
         "numpy_version": py_info.get("numpy_version"),
         "elapsed_seconds": elapsed_total,
+        "cpu_seconds": prev_cpu_s,
+        "rss_mib": last_rss_mib,
         "artifact_count": art_cnt,
+        "progress_stage": cur_stage,
+        "substantive_progress_count": substantive_progress_count,
+        "heartbeat_only_updates_ignored": heartbeat_only_updates_ignored,
+        "unit_timeout_seconds": effective_unit_timeout,
+        "stall_timeout_seconds": stall_timeout,
+        "spin_timeout_seconds": spin_timeout,
+        "max_rss_mib": max_rss_mib,
         "timed_out_reason": timed_out_reason,
         "stdout_tail": stdout_text[-4000:],
         "stderr_tail": stderr_text[-4000:],
@@ -451,6 +713,139 @@ def run_research_source(
         raise RuntimeError(msg)
     once_write_json(output_path, value)
     return value
+
+
+def run_sharded_research_units(
+    *,
+    units: Sequence[Dict[str, Any]],
+    source: str,
+    input_path: Path,
+    work_dir: Path,
+    artifacts_dir: Path,
+    repo_root: Path,
+    baseline_root: Path,
+    adapter: PlatformAdapter,
+    aggregate_fn: Callable[[List[Dict[str, Any]], Dict[str, Any]], Dict[str, Any]],
+    output_path: Optional[Path] = None,
+    unit_timeout: Optional[int] = None,
+    stall_timeout: Optional[float] = DEFAULT_STALL_TIMEOUT_SECONDS,
+    spin_timeout: Optional[float] = DEFAULT_SPIN_WITHOUT_PROGRESS_SECONDS,
+    max_rss_mib: Optional[float] = DEFAULT_MAX_RSS_MIB,
+    heartbeat_interval: float = 5.0,
+    heartbeat_path: Optional[Path] = None,
+    error_log_root: Optional[Path] = None,
+    require_torch: bool = True,
+    clock: Callable[[], float] = time.monotonic,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> Dict[str, Any]:
+    """Execute research units (arm x seed) independently with atomic SHA-256 checkpoint/resume and no 300s global cutoff."""
+    inspect_research_source(source)
+    work_dir = Path(work_dir)
+    artifacts_dir = Path(artifacts_dir)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    artifacts_dir.mkdir(parents=True, exist_ok=True)
+
+    base_input_sha = sha_file(input_path)
+    source_sha = digest(source)
+    store = UnitCheckpointStore(artifacts_dir)
+
+    base_input_obj = load_json(input_path)
+    completed_records: List[Dict[str, Any]] = []
+    reused_count = 0
+    executed_count = 0
+    total_elapsed = 0.0
+
+    for idx, unit in enumerate(units):
+        arm = str(unit["arm"])
+        seed = int(unit["seed"])
+        init_sig = str(unit.get("init_signature") or f"seed:{seed}")
+        unit_id = arm_seed_unit_id(arm, seed)
+
+        cached = store.load_verified_unit(
+            arm=arm,
+            seed=seed,
+            input_sha256=base_input_sha,
+            source_sha256=source_sha,
+            init_signature=init_sig,
+        )
+        if cached is not None:
+            completed_records.append(cached)
+            reused_count += 1
+            continue
+
+        unit_work_dir = work_dir / "units" / unit_id
+        unit_work_dir.mkdir(parents=True, exist_ok=True)
+        unit_inp_path = unit_work_dir / "UNIT_INPUT.json"
+        unit_out_path = unit_work_dir / "UNIT_RESULT.json"
+        unit_payload = dict(base_input_obj)
+        unit_payload["unit_mode"] = True
+        unit_payload["target_arm"] = arm
+        unit_payload["target_seed"] = seed
+        unit_payload["init_signature"] = init_sig
+        unit_payload["parent_input_sha256"] = base_input_sha
+        atomic_write_json(unit_inp_path, unit_payload)
+
+        t0 = clock()
+        unit_res = run_research_source(
+            source=source,
+            input_path=unit_inp_path,
+            output_path=unit_out_path,
+            work_dir=unit_work_dir,
+            artifacts_dir=artifacts_dir,
+            repo_root=repo_root,
+            baseline_root=baseline_root,
+            adapter=adapter,
+            timeout=unit_timeout,
+            unit_timeout=unit_timeout,
+            stall_timeout=stall_timeout,
+            spin_timeout=spin_timeout,
+            max_rss_mib=max_rss_mib,
+            heartbeat_interval=heartbeat_interval,
+            heartbeat_path=heartbeat_path,
+            error_log_root=error_log_root,
+            require_torch=require_torch,
+            clock=clock,
+            sleep_fn=sleep_fn,
+        )
+        unit_elapsed = max(0.0, clock() - t0)
+        total_elapsed += unit_elapsed
+
+        raw_paths = []
+        for val in (unit_res.get("raw_artifacts") or {}).values():
+            vp = Path(val)
+            if not vp.is_absolute():
+                vp = artifacts_dir / vp
+            if vp.is_file():
+                raw_paths.append(vp)
+
+        saved = store.save_completed_unit(
+            arm=arm,
+            seed=seed,
+            input_sha256=base_input_sha,
+            source_sha256=source_sha,
+            init_signature=init_sig,
+            result=unit_res,
+            artifact_paths=raw_paths,
+            elapsed_seconds=unit_elapsed,
+        )
+        completed_records.append(saved)
+        executed_count += 1
+
+    summary_meta = {
+        "schema": "pm_ag_sharded_manifest_v1",
+        "total_units": len(units),
+        "reused_verified_units": reused_count,
+        "executed_units": executed_count,
+        "total_executed_wall_seconds": round(total_elapsed, 3),
+        "base_input_sha256": base_input_sha,
+        "source_sha256": source_sha,
+    }
+    atomic_write_json(store.checkpoints_dir / "SHARDED_MANIFEST.json", summary_meta)
+    aggregated = aggregate_fn(completed_records, summary_meta)
+    aggregated["sharded_execution_summary"] = summary_meta
+    if output_path is not None:
+        atomic_write_json(Path(output_path), aggregated)
+    return aggregated
 
 
 def verify_gradient_ownership_audit(

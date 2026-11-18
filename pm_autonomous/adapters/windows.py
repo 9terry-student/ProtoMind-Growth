@@ -10,7 +10,7 @@ import shutil
 import subprocess
 from typing import Dict, Iterator, Optional
 
-from .base import CpuObservation, PlatformAdapter, ProcessInfo
+from .base import CpuObservation, PlatformAdapter, ProcessInfo, ProcessMetrics
 
 
 class WindowsAdapter(PlatformAdapter):
@@ -98,6 +98,60 @@ class WindowsAdapter(PlatformAdapter):
                 policy="PM-only observational throttling",
                 reason=f"host observation unavailable: {exc}",
             )
+
+    def observe_process_metrics(self, pid: int) -> Optional[ProcessMetrics]:
+        """Sample Win32 user+kernel CPU time and WorkingSetSize RSS in KiB without spawning a shell."""
+        import ctypes
+        from ctypes import wintypes
+
+        class _FILETIME(ctypes.Structure):
+            _fields_ = [("dwLowDateTime", wintypes.DWORD), ("dwHighDateTime", wintypes.DWORD)]
+
+        class _PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        k32.GetProcessTimes.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+        k32.GetProcessTimes.restype = wintypes.BOOL
+        psapi = ctypes.WinDLL("psapi", use_last_error=True)
+        psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PROCESS_MEMORY_COUNTERS), wintypes.DWORD]
+        psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
+
+        handle = k32.OpenProcess(0x1000 | 0x0400, False, int(pid))
+        if not handle:
+            return None
+        try:
+            c_ft, e_ft, k_ft, u_ft = _FILETIME(), _FILETIME(), _FILETIME(), _FILETIME()
+            cpu_s: Optional[float] = None
+            if k32.GetProcessTimes(handle, ctypes.byref(c_ft), ctypes.byref(e_ft), ctypes.byref(k_ft), ctypes.byref(u_ft)):
+                k_ticks = (k_ft.dwHighDateTime << 32) | k_ft.dwLowDateTime
+                u_ticks = (u_ft.dwHighDateTime << 32) | u_ft.dwLowDateTime
+                cpu_s = round((k_ticks + u_ticks) / 1e7, 4)
+
+            pmc = _PROCESS_MEMORY_COUNTERS()
+            pmc.cb = ctypes.sizeof(_PROCESS_MEMORY_COUNTERS)
+            rss_kib: Optional[int] = None
+            if psapi.GetProcessMemoryInfo(handle, ctypes.byref(pmc), pmc.cb):
+                rss_kib = int(pmc.WorkingSetSize // 1024)
+            return ProcessMetrics(pid=int(pid), cpu_seconds=cpu_s, rss_kib=rss_kib)
+        except Exception:
+            return None
+        finally:
+            k32.CloseHandle(handle)
 
     def find_node_executable(self) -> Optional[str]:
         default = Path(r"C:\Program Files\nodejs\node.exe")
