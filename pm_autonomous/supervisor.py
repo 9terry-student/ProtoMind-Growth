@@ -11,6 +11,7 @@ Supports:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import signal
@@ -262,11 +263,23 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--subagent-id", default=None, help="Subagent conversation ID recorded alongside --submit-slot")
     parser.add_argument("--save-pointer", action="store_true", help="Save recovery pointer under ~/.gemini/jetski/pm_ag_recovery/")
     parser.add_argument("--restore", action="store_true", help="Restore & verify events.sqlite + memory lineage from snapshot")
+    parser.add_argument("--snapshot-jsonl", type=Path, help="Verified JSONL input for --restore")
+    parser.add_argument("--snapshot-sha256", help="Expected SHA-256 of the JSONL input for --restore")
     parser.add_argument("--research-root", type=Path, default=None)
     parser.add_argument("--baseline-root", type=Path, default=None)
     args = parser.parse_args(argv)
 
     paths = default_runtime_paths()
+    alternate_root = args.research_root and args.research_root.resolve() != paths.research_root.resolve()
+    if alternate_root and args.research_root.resolve().parent == paths.research_root.resolve().parent:
+        parser.error("an alternate research root must have a separate parent for broker and workspaces")
+    if alternate_root and args.backup_now:
+        parser.error("--backup-now requires the configured research root")
+    if (
+        alternate_root and (args.once or args.daemon)
+        and (args.auto_sync_drive or args.auto_git_backup)
+    ):
+        parser.error("an alternate research root requires --no-auto-sync-drive and --no-auto-git-backup")
     if args.research_root or args.baseline_root:
         paths = RuntimePaths(
             research_root=args.research_root or paths.research_root,
@@ -295,6 +308,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         if args.mode == "codex-slots" and not args.subagent_id:
             parser.error("--mode codex-slots --submit-slot requires --subagent-id")
         slot_dir = Path(args.submit_slot[0]).resolve()
+        if (args.mode == "codex-slots" or args.research_root) and slot_dir.parent != (
+            paths.research_root / "slots"
+        ).resolve():
+            raise RuntimeError("INTEGRITY_FAILURE:slot is outside the selected research root")
         payload = load_json(Path(args.submit_slot[1]))
         slot_root = slot_dir.parent.parent
         provenance = AntigravitySubagentBackend.execution_provenance
@@ -309,6 +326,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                     status.get("status") != "AWAITING_AGENT_TURN"
                     or pending.get("slot_id") != slot_dir.name
                     or Path(pending.get("slot_dir", "")).resolve() != slot_dir
+                    or pending.get("cycle_id") != job["cycle_id"]
+                    or pending.get("role") != job["role"]
                 ):
                     raise RuntimeError("INTEGRITY_FAILURE:slot is no longer the current pending turn")
                 provenance = CodexSlotBackend.execution_provenance
@@ -337,23 +356,32 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     if args.backup_now:
         from .drive_sync import backup_all_external
-        import json as _json
-        res = backup_all_external(
-            paths,
-            stage_label=args.stage_label or "MANUAL_BACKUP",
-            sync_drive=args.auto_sync_drive,
-            sync_git=args.auto_git_backup,
-        )
-        print(_json.dumps(res, indent=2))
+        adapter = get_platform_adapter()
+        state_dir = paths.research_root / "state"
+        with adapter.host_lock(state_dir / "codex-orchestrator.lock"), adapter.host_lock(state_dir / "controller.lock"):
+            res = backup_all_external(
+                paths,
+                stage_label=args.stage_label or "MANUAL_BACKUP",
+                sync_drive=args.auto_sync_drive,
+                sync_git=args.auto_git_backup,
+            )
+        print(json.dumps(res, indent=2))
         return 0
 
     if args.restore:
-        res = restore_workspace_from_snapshot(paths)
+        adapter = get_platform_adapter()
+        state_dir = paths.research_root / "state"
+        with adapter.host_lock(state_dir / "codex-orchestrator.lock"), adapter.host_lock(state_dir / "controller.lock"):
+            res = restore_workspace_from_snapshot(
+                paths, snapshot_jsonl=args.snapshot_jsonl, expected_snapshot_sha256=args.snapshot_sha256,
+            )
         print(res)
         return 0
 
     if args.save_pointer:
-        p = save_recovery_pointer(paths)
+        p = save_recovery_pointer(
+            paths, pointer_path=(paths.research_root / "state/RECOVERY_POINTER.json") if alternate_root else None,
+        )
         print(f"Saved recovery pointer at {p}")
         return 0
 
@@ -367,7 +395,14 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     if args.status:
         st_file = paths.research_root / "state/STATUS.json"
-        print(st_file.read_text(encoding="utf-8") if st_file.exists() else '{"status":"UNINITIALIZED"}')
+        status = load_json(st_file) if st_file.exists() else {"status": "UNINITIALIZED"}
+        if status.get("cycle_path"):
+            try:
+                check_scientific_hold(paths.research_root, Path(status["cycle_path"]).name)
+            except RuntimeError as exc:
+                category = str(exc).split(":", 1)[0]
+                status.update(stored_status=status["status"], status=category, reason=str(exc))
+        print(json.dumps(status))
         return 0
 
     if args.mode == "codex-slots":

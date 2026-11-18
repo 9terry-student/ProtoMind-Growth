@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from functools import partial
 import hashlib
 import io
 import json
@@ -10,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sqlite3
 import subprocess
 import tarfile
 import tempfile
@@ -17,6 +19,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import uuid
 
 from .core import (
+    Ledger,
     RuntimePaths,
     atomic_write_json,
     digest,
@@ -72,10 +75,52 @@ def upsert_file_in_folder(
     *,
     folder_listing: Optional[List[Dict[str, Any]]] = None,
     verify_tar_manifest: Optional[Dict[str, Dict[str, Any]]] = None,
+    journal_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     name = remote_name or local_path.name
     items = folder_listing if folder_listing is not None else _ls_folder(folder_id)
-    existing = next((it for it in items if it.get("name") == name), None)
+    matches = [it for it in items if it.get("name") == name]
+    if len(matches) > 1:
+        raise RuntimeError(f"INTEGRITY_FAILURE:duplicate Drive name {name} in {folder_id}")
+    existing = matches[0] if matches else None
+    local_sha = sha_file(local_path)
+    journal = journal_dir / f"{digest([folder_id, name])}.json" if journal_dir is not None else None
+    prior = load_json(journal) if journal and journal.is_file() else {}
+
+    def readback(file_id: str) -> tuple[str, Optional[bool]]:
+        with tempfile.TemporaryDirectory() as verify_dir:
+            rb_path = Path(verify_dir) / name
+            _run_gdrive(["readonly", "download", file_id, "-o", str(rb_path)])
+            members_verified = None
+            if verify_tar_manifest is not None:
+                members_verified = _verify_tar_members_sha256(rb_path, verify_tar_manifest)
+            return sha_file(rb_path), members_verified
+
+    readback_sha, members_verified = None, None
+    if existing:
+        file_id = str(existing["id"])
+        readback_sha, members_verified = readback(file_id)
+    if prior.get("status") == "INTENT":
+        previous_id = prior.get("file_id")
+        if (
+            not existing or readback_sha != prior["sha256"]
+            or (previous_id is not None and previous_id != file_id)
+        ):
+            raise RuntimeError(f"UNKNOWN_OUTCOME:Drive upload requires reconciliation for {name}")
+        atomic_write_json(journal, {**prior, "status": "VERIFIED", "file_id": file_id})
+
+    if existing and readback_sha == local_sha:
+        return {
+            "file_id": file_id, "name": name, "bytes": local_path.stat().st_size,
+            "local_sha256": local_sha, "readback_sha256": readback_sha,
+            "verified": members_verified is not False,
+            **({"tar_members_verified": members_verified} if members_verified is not None else {}),
+        }
+    if journal is not None:
+        atomic_write_json(journal, {
+            "status": "INTENT", "folder_id": folder_id, "name": name, "sha256": local_sha,
+            "file_id": str(existing["id"]) if existing else None,
+        })
     with tempfile.TemporaryDirectory() as tmpdir:
         src = local_path
         if name != local_path.name:
@@ -90,21 +135,17 @@ def upsert_file_in_folder(
             if m:
                 file_id = m.group(1).strip()
             else:
-                created = next((it for it in _ls_folder(folder_id) if it.get("name") == name), None)
-                if not created:
-                    raise RuntimeError(f"Uploaded file {name} not visible in folder {folder_id}")
-                file_id = str(created["id"])
+                created = [it for it in _ls_folder(folder_id) if it.get("name") == name]
+                if len(created) != 1:
+                    raise RuntimeError(f"UNKNOWN_OUTCOME:Drive upload ID not determined for {name}")
+                file_id = str(created[0]["id"])
 
-    with tempfile.TemporaryDirectory() as verify_dir:
-        rb_path = Path(verify_dir) / name
-        _run_gdrive(["readonly", "download", file_id, "-o", str(rb_path)])
-        readback_sha = sha_file(rb_path)
-        members_verified: Optional[bool] = None
-        if verify_tar_manifest is not None:
-            members_verified = _verify_tar_members_sha256(rb_path, verify_tar_manifest)
-
-    local_sha = sha_file(local_path)
+    readback_sha, members_verified = readback(file_id)
     verified = (readback_sha == local_sha) and (members_verified is None or members_verified is True)
+    if verified and journal is not None:
+        atomic_write_json(journal, {
+            "status": "VERIFIED", "folder_id": folder_id, "name": name, "sha256": local_sha, "file_id": file_id,
+        })
     res: Dict[str, Any] = {
         "file_id": file_id,
         "name": name,
@@ -241,9 +282,11 @@ def _upsert_cached_file(
     remote_name: str,
     cache: Dict[str, Any],
     cache_key: str,
+    uploader=upsert_file_in_folder,
 ) -> Dict[str, Any]:
     local_sha = sha_file(local_path)
-    existing = next((it for it in folder_items if it.get("name") == remote_name), None)
+    matches = [it for it in folder_items if it.get("name") == remote_name]
+    existing = matches[0] if len(matches) == 1 else None
     prev = cache.get(cache_key)
     if (
         existing
@@ -253,7 +296,7 @@ def _upsert_cached_file(
         and prev.get("file_id") == str(existing["id"])
     ):
         return {**prev, "name": remote_name, "cached": True}
-    res = upsert_file_in_folder(
+    res = uploader(
         folder_id,
         local_path,
         remote_name=remote_name,
@@ -276,6 +319,36 @@ def _resolve_local_drive_research_root(explicit_root: Optional[Path] = None) -> 
     if default_win.is_dir():
         return default_win
     return None
+
+
+def _verified_sqlite_backup(research_root: Path) -> Path:
+    """Copy committed pages, including WAL, then verify against the portable snapshot."""
+    registry = research_root / "registry"
+    source = registry / "events.sqlite"
+    staging = research_root / "state/backup-staging"
+    staging.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=staging) as tmp:
+        candidate = Path(tmp) / source.name
+        live = sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)
+        snapshot = sqlite3.connect(candidate)
+        try:
+            live.backup(snapshot)
+            snapshot.execute("PRAGMA journal_mode=DELETE")
+        finally:
+            snapshot.close()
+            live.close()
+        verified = Ledger.restore_from_jsonl(registry / "events_snapshot.jsonl", candidate)
+        verified.close()
+        destination = staging / source.name
+        os.replace(candidate, destination)
+    return destination
+
+
+def _backup_source(paths: RuntimePaths, relative: str) -> Path:
+    source = paths.research_root / relative
+    if relative == "registry/events.sqlite" and source.is_file():
+        return _verified_sqlite_backup(paths.research_root)
+    return source
 
 
 def _atomic_copy_verified(
@@ -318,6 +391,9 @@ def sync_antigravity_to_local_drive(
     include_code_snapshot: bool = True,
 ) -> Dict[str, Any]:
     """Mirror Antigravity state, memory, ledger, cycles, and code to mounted Drive Desktop folder with SHA-256 readback."""
+    drive_research_root = drive_research_root.resolve()
+    if any(part.casefold().startswith("contramamba") for part in drive_research_root.parts):
+        raise RuntimeError("CONFLICT:ProtoMind backup cannot use a ContraMamba Drive namespace")
     tq_ag_dir = drive_research_root / "TaskQueue/antigravity"
     ag_root_dir = drive_research_root / "AntigravityContinuous"
     ag_await_dir = ag_root_dir / "awaiting_authority"
@@ -362,7 +438,7 @@ def sync_antigravity_to_local_drive(
         "state/HEARTBEAT.json",
         "logs/errors.jsonl",
     ):
-        lp = paths.research_root / rel
+        lp = _backup_source(paths, rel)
         if lp.exists():
             rname = "ResearchMemory_LATEST.json" if rel == "memory/LATEST.json" else lp.name
             receipts.append(_atomic_copy_verified(lp, ag_root_dir / rname))
@@ -561,7 +637,12 @@ def sync_antigravity_to_drive(
     ag_code_id = ensure_drive_folder(ag_root_id, "code_snapshot")
 
     cache_path = paths.research_root / "state/DRIVE_FILE_CACHE.json"
+    journal_dir = paths.research_root / "state/drive-upload-journal"
+    upsert = partial(upsert_file_in_folder, journal_dir=journal_dir)
+    upsert_cached = partial(_upsert_cached_file, uploader=upsert)
     cache: Dict[str, Any] = load_json(cache_path) if cache_path.exists() else {}
+    if any(load_json(intent).get("status") == "INTENT" for intent in journal_dir.glob("*.json")):
+        cache = {}
     file_cache: Dict[str, Any] = dict(cache.get("files", {}))
     cycle_cache: Dict[str, Any] = dict(cache.get("cycles", {}))
 
@@ -585,7 +666,7 @@ def sync_antigravity_to_drive(
         lp = paths.research_root / rel
         if lp.exists():
             receipts.append(
-                _upsert_cached_file(
+                upsert_cached(
                     folder_id=tq_ag_id,
                     folder_items=tq_items,
                     local_path=lp,
@@ -614,11 +695,11 @@ def sync_antigravity_to_drive(
         "authority/FORBIDDEN_OPERATIONS.json",
         "registry/claims/CLAIMS.json",
     ):
-        lp = paths.research_root / rel
+        lp = _backup_source(paths, rel)
         if lp.exists():
             rname = "ResearchMemory_LATEST.json" if rel == "memory/LATEST.json" else lp.name
             receipts.append(
-                _upsert_cached_file(
+                upsert_cached(
                     folder_id=ag_root_id,
                     folder_items=root_items,
                     local_path=lp,
@@ -630,7 +711,7 @@ def sync_antigravity_to_drive(
 
     for mp in sorted((paths.research_root / "memory").glob("*.json")):
         receipts.append(
-            _upsert_cached_file(
+            upsert_cached(
                 folder_id=ag_mem_id,
                 folder_items=mem_items,
                 local_path=mp,
@@ -642,7 +723,7 @@ def sync_antigravity_to_drive(
 
     for p in sorted((paths.research_root / "hypotheses/awaiting_authority").glob("*.json")):
         receipts.append(
-            _upsert_cached_file(
+            upsert_cached(
                 folder_id=ag_await_id,
                 folder_items=await_items,
                 local_path=p,
@@ -654,7 +735,7 @@ def sync_antigravity_to_drive(
 
     for p in sorted((paths.research_root / "hypotheses/runnable").glob("*.json")):
         receipts.append(
-            _upsert_cached_file(
+            upsert_cached(
                 folder_id=ag_runnable_id,
                 folder_items=runnable_items,
                 local_path=p,
@@ -716,14 +797,14 @@ def sync_antigravity_to_drive(
                         "files": written_manifest,
                     },
                 )
-                b_res = upsert_file_in_folder(
+                b_res = upsert(
                     ag_cycles_id,
                     tar_p,
                     remote_name=bundle_name,
                     folder_listing=cycles_items,
                     verify_tar_manifest=written_manifest,
                 )
-                m_res = upsert_file_in_folder(
+                m_res = upsert(
                     ag_cycles_id,
                     man_p,
                     remote_name=manifest_name,
@@ -780,14 +861,14 @@ def sync_antigravity_to_drive(
                         "files": written_manifest,
                     },
                 )
-                cb_res = upsert_file_in_folder(
+                cb_res = upsert(
                     ag_code_id,
                     tar_p,
                     remote_name="pm_autonomous_code.tar.gz",
                     folder_listing=code_items,
                     verify_tar_manifest=written_manifest,
                 )
-                cm_res = upsert_file_in_folder(
+                cm_res = upsert(
                     ag_code_id,
                     man_p,
                     remote_name="pm_autonomous_code_MANIFEST_SHA256.json",
@@ -804,7 +885,7 @@ def sync_antigravity_to_drive(
 
     for fp in extra_files or []:
         if Path(fp).is_file():
-            receipts.append(upsert_file_in_folder(ag_root_id, Path(fp), folder_listing=root_items))
+            receipts.append(upsert(ag_root_id, Path(fp), folder_listing=root_items))
 
     status_obj = load_json(paths.research_root / "state/STATUS.json") if (paths.research_root / "state/STATUS.json").exists() else {}
     backup_manifest = {
@@ -821,7 +902,7 @@ def sync_antigravity_to_drive(
     manifest_local = paths.research_root / "state/BACKUP_MANIFEST.json"
     atomic_write_json(manifest_local, backup_manifest)
     receipts.append(
-        upsert_file_in_folder(
+        upsert(
             ag_root_id,
             manifest_local,
             remote_name="BACKUP_MANIFEST.json",
@@ -860,7 +941,22 @@ def sync_research_snapshot_to_repo(
     commit_and_push: bool = True,
 ) -> Dict[str, Any]:
     """Mirror verified workspace research artifacts, checkpoints, memory, authority, and ledger into the repo branch and optionally commit+push."""
-    snap_root = paths.repo_root / "research_snapshots/antigravity"
+    snapshot_path = "research_snapshots/antigravity"
+    git = ["git", "-C", str(paths.repo_root)]
+    publish = commit_and_push and (paths.repo_root / ".git").exists()
+    ref = f"refs/heads/{paths.agent_branch}"
+    if publish:
+        branch = subprocess.check_output([*git, "symbolic-ref", "--short", "HEAD"], text=True).strip()
+        if branch != paths.agent_branch:
+            raise RuntimeError(f"FORBIDDEN_OPERATION:refuse_backup_on_wrong_branch:{branch}!={paths.agent_branch}")
+        if subprocess.check_output([*git, "status", "--porcelain=v1", "--untracked-files=all"], text=True).strip():
+            raise RuntimeError("CONFLICT:Git research backup requires a clean worktree and index")
+        remote_ref = subprocess.check_output([*git, "ls-remote", "origin", ref], text=True).split()
+        if remote_ref and subprocess.run(
+            [*git, "merge-base", "--is-ancestor", remote_ref[0], "HEAD"], capture_output=True,
+        ).returncode != 0:
+            raise RuntimeError("CONFLICT:remote research branch has changes outside local history")
+    snap_root = paths.repo_root / snapshot_path
     snap_root.mkdir(parents=True, exist_ok=True)
     mem_prov = build_memory_provenance(paths.research_root)
     atomic_write_json(paths.research_root / "memory/MEMORY_PROVENANCE.json", mem_prov)
@@ -904,7 +1000,7 @@ def sync_research_snapshot_to_repo(
         "state/BACKUP_MANIFEST.json",
         "logs/errors.jsonl",
     ):
-        _mirror_file(paths.research_root / rel, rel)
+        _mirror_file(_backup_source(paths, rel), rel)
 
     if (paths.research_root / "experiments").exists():
         for cdir in sorted((paths.research_root / "experiments").iterdir()):
@@ -928,34 +1024,25 @@ def sync_research_snapshot_to_repo(
         "committed": False,
         "pushed": False,
     }
-    if commit_and_push and (paths.repo_root / ".git").exists():
-        branch_proc = subprocess.run(
-            ["git", "-C", str(paths.repo_root), "rev-parse", "--abbrev-ref", "HEAD"],
-            capture_output=True,
-            text=True,
-        )
-        branch = branch_proc.stdout.strip()
-        if branch != paths.agent_branch:
-            raise RuntimeError(f"FORBIDDEN_OPERATION:refuse_backup_on_wrong_branch:{branch}!={paths.agent_branch}")
-        subprocess.run(
-            ["git", "-C", str(paths.repo_root), "add", "docs", "pm_autonomous", "research_snapshots/antigravity"],
-            check=True,
-        )
+    if publish:
+        subprocess.run([*git, "add", "--", snapshot_path], check=True)
         diff_proc = subprocess.run(
-            ["git", "-C", str(paths.repo_root), "diff", "--cached", "--quiet"],
+            [*git, "diff", "--cached", "--quiet", "--", snapshot_path],
             check=False,
         )
-        if diff_proc.returncode != 0:
+        if diff_proc.returncode > 1:
+            diff_proc.check_returncode()
+        if diff_proc.returncode == 1:
             st = load_json(paths.research_root / "state/STATUS.json") if (paths.research_root / "state/STATUS.json").exists() else {}
             msg = (
                 f"Antigravity backup: cycles={st.get('completed_cycles', 0)} "
                 f"stage={stage_label or st.get('stage', 'SYNC')} "
                 f"hypothesis={st.get('hypothesis_id', 'NONE')}"
             )
-            subprocess.run(["git", "-C", str(paths.repo_root), "commit", "-m", msg], check=True)
+            subprocess.run([*git, "commit", "--only", "-m", msg, "--", snapshot_path], check=True)
             git_result["committed"] = True
         push_proc = subprocess.run(
-            ["git", "-C", str(paths.repo_root), "push", "origin", paths.agent_branch],
+            [*git, "push", "origin", f"{ref}:{ref}"],
             capture_output=True,
             text=True,
             check=False,
@@ -975,13 +1062,9 @@ def sync_research_snapshot_to_repo(
             check=True,
         )
         remote_sha = ls_proc.stdout.strip().split()[0] if ls_proc.stdout.strip() else ""
-        subprocess.run(
-            ["git", "-C", str(paths.repo_root), "update-ref", f"refs/remotes/origin/{paths.agent_branch}", remote_sha],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        git_result["pushed"] = bool(remote_sha and head_sha == remote_sha)
+        if remote_sha != head_sha:
+            raise RuntimeError("GIT_PUSH_UNKNOWN:remote branch does not match local commit")
+        git_result["pushed"] = True
         git_result["git_head"] = head_sha
         git_result["remote_head"] = remote_sha
     return git_result
@@ -1015,6 +1098,7 @@ def backup_all_external(
 
 
 def main() -> int:
+    from .adapters import get_platform_adapter
     from .supervisor import default_runtime_paths
 
     parser = argparse.ArgumentParser(description="Sync Antigravity autonomous state to Drive and GitHub")
@@ -1024,18 +1108,23 @@ def main() -> int:
     parser.add_argument("--save-pointer", action="store_true", help="Also update recovery pointer")
     args = parser.parse_args()
     paths = default_runtime_paths()
-    if args.push_git or args.save_pointer:
-        res = backup_all_external(
-            paths,
-            stage_label=args.stage,
-            sync_drive=True,
-            sync_git=bool(args.push_git),
-            extra_files=[Path(x) for x in args.extra],
-        )
-        ok = (res["drive"] or {}).get("all_sha256_verified", True) and ((res["git"] or {}).get("pushed", True) if args.push_git else True)
-    else:
-        res = sync_antigravity_to_drive(paths, [Path(x) for x in args.extra], stage_label=args.stage)
-        ok = bool(res["all_sha256_verified"])
+    adapter = get_platform_adapter()
+    state_dir = paths.research_root / "state"
+    with adapter.host_lock(state_dir / "codex-orchestrator.lock"), adapter.host_lock(state_dir / "controller.lock"):
+        if args.push_git or args.save_pointer:
+            res = backup_all_external(
+                paths,
+                stage_label=args.stage,
+                sync_drive=True,
+                sync_git=bool(args.push_git),
+                extra_files=[Path(x) for x in args.extra],
+            )
+            ok = (res["drive"] or {}).get("all_sha256_verified", True) and (
+                (res["git"] or {}).get("pushed", True) if args.push_git else True
+            )
+        else:
+            res = sync_antigravity_to_drive(paths, [Path(x) for x in args.extra], stage_label=args.stage)
+            ok = bool(res["all_sha256_verified"])
     print(json.dumps(res, indent=2))
     return 0 if ok else 1
 

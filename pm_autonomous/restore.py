@@ -96,6 +96,12 @@ def restore_workspace_from_snapshot(
     if expected_snapshot_sha256 and actual_snap_sha != expected_snapshot_sha256:
         raise RuntimeError("INTEGRITY_FAILURE:snapshot_sha256_mismatch")
 
+    auth_reg = paths.research_root / "authority/AUTHORITY_REGISTRY.json"
+    if auth_reg.exists():
+        AuthorityGate(paths).verify_sources()
+
+    mem_mgr = ResearchMemoryManager(paths.research_root)
+    mem_rev = mem_mgr.verify_lineage() if mem_mgr.latest_path.exists() else 0
     db_path = paths.research_root / "registry/events.sqlite"
     ledger = Ledger.restore_from_jsonl(snap, db_path)
     try:
@@ -103,13 +109,6 @@ def restore_workspace_from_snapshot(
         completed = ledger.records("CYCLE_COMPLETED")
     finally:
         ledger.close()
-
-    auth_reg = paths.research_root / "authority/AUTHORITY_REGISTRY.json"
-    if auth_reg.exists():
-        AuthorityGate(paths).verify_sources()
-
-    mem_mgr = ResearchMemoryManager(paths.research_root)
-    mem_rev = mem_mgr.verify_lineage() if mem_mgr.latest_path.exists() else 0
 
     return {
         "restored": True,

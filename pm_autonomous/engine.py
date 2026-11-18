@@ -627,7 +627,10 @@ class AntigravityResearchEngine:
         with self.adapter.host_lock(self.paths.research_root / "state/controller.lock"):
             current = self.load_status()
             if current.get("cycle_path"):
-                check_scientific_hold(self.paths.research_root, Path(current["cycle_path"]).name)
+                cycle_path = Path(current["cycle_path"]).resolve()
+                if cycle_path.parent != (self.paths.research_root / "experiments").resolve():
+                    raise RuntimeError("INTEGRITY_FAILURE:current cycle is outside the selected research root")
+                check_scientific_hold(self.paths.research_root, cycle_path.name)
             ledger_db = self.paths.research_root / "registry/events.sqlite"
             jsonl_snap = self.paths.research_root / "registry/events_snapshot.jsonl"
             if not ledger_db.exists() and jsonl_snap.exists():
@@ -690,6 +693,7 @@ class AntigravityResearchEngine:
                     "INTEGRITY_FAILURE",
                     "ENVIRONMENT_MISMATCH",
                     "SUBAGENT_TIMEOUT",
+                    "SCIENTIFIC_HOLD",
                 ):
                     category = "TRANSIENT_FAILURE"
                 state = self.load_status()
@@ -841,6 +845,18 @@ class AntigravityResearchEngine:
 
         self.save_status(state, "VALIDATE_PROPOSAL")
         proposal_sha = self.authority_gate.validate_proposal(proposal, from_external_director=True)
+
+        if isinstance(self.backend, CodexSlotBackend) and proposal.get("scientific_hold_reason") is not None:
+            reason = proposal["scientific_hold_reason"]
+            if not isinstance(reason, str) or not reason.strip():
+                raise RuntimeError("INTEGRITY_FAILURE:invalid scientific hold reason")
+            once_write_json(cycle_dir / "SCIENTIFIC_HOLD.json", {
+                "schema": "pm_scientific_hold_v1",
+                "cycle_id": cycle_id,
+                "proposal_sha256": sha_file(proposal_path),
+                "reason": reason.strip(),
+            })
+            check_scientific_hold(self.paths.research_root, cycle_id)
 
         port_id = proposal.get("implementation", "v101_event_summary_v1")
         is_diagnostic_port = (

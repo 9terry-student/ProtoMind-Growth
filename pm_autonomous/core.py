@@ -447,16 +447,10 @@ class Ledger:
         """Restore and cryptographically verify an append-only ledger from exported JSONL."""
         src = Path(jsonl_path)
         target = Path(db_path)
-        if target.exists():
-            ledger = cls(target)
-            ledger.verify()
-            return ledger
-        ledger = cls(target)
         prev = "0" * 64
-        lines = [line for line in src.read_text(encoding="utf-8").splitlines() if line.strip()]
-        ledger.db.execute("BEGIN IMMEDIATE")
-        try:
-            for idx, line in enumerate(lines, start=1):
+        rows = []
+        with src.open(encoding="utf-8") as stream:
+            for idx, line in enumerate((line for line in stream if line.strip()), start=1):
                 entry = json.loads(line)
                 seq = entry["seq"]
                 kind = entry["kind"]
@@ -465,14 +459,36 @@ class Ledger:
                 row_hash = entry["hash"]
                 if seq != idx or previous != prev or digest([seq, kind, payload_raw, previous]) != row_hash:
                     raise RuntimeError("INTEGRITY_FAILURE:ledger jsonl restore")
-                ledger.db.execute(
-                    "INSERT INTO events VALUES(?,?,?,?,?)",
-                    (seq, kind, payload_raw, previous, row_hash),
-                )
+                rows.append((seq, kind, payload_raw, previous, row_hash))
                 prev = row_hash
-            ledger.db.execute("COMMIT")
+
+        if not target.exists():
+            from tempfile import TemporaryDirectory
+
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(dir=target.parent, prefix=".ledger-restore-") as temp:
+                candidate = Path(temp) / target.name
+                ledger = cls(candidate)
+                try:
+                    ledger.db.execute("BEGIN IMMEDIATE")
+                    ledger.db.executemany("INSERT INTO events VALUES(?,?,?,?,?)", rows)
+                    ledger.db.execute("COMMIT")
+                    checkpoint = ledger.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+                    if not checkpoint or checkpoint[0] != 0 or ledger.verify() != prev:
+                        raise RuntimeError("INTEGRITY_FAILURE:ledger restore staging")
+                finally:
+                    ledger.close()
+                try:
+                    # Publish complete bytes only, without replacing a concurrently created ledger.
+                    os.link(candidate, target)
+                except FileExistsError:
+                    pass
+
+        ledger = cls(target)
+        try:
+            if ledger.verify() != prev:
+                raise RuntimeError("INTEGRITY_FAILURE:existing ledger differs from restore snapshot")
         except BaseException:
-            ledger.db.execute("ROLLBACK")
             ledger.close()
             raise
         return ledger

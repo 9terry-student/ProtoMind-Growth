@@ -708,6 +708,8 @@ class AntigravitySubagentBackend(RoleBackend):
     execution_provenance = "LIVE_ANTIGRAVITY_AI_SUBAGENT"
     uses_slot_ledger = True
     expire_pending_intents = True
+    reviewer_receives_executor_source = True
+    supports_scientific_hold = False
 
     def __init__(
         self,
@@ -724,10 +726,12 @@ class AntigravitySubagentBackend(RoleBackend):
         self._clock: Callable[[], float] = clock or time.time
 
     def _resolve_slot_dir(self, binding: Dict[str, Any]) -> Path:
-        raw = Path(binding["slot_dir"])
-        if raw.exists():
-            return raw
-        return self.slots.slots_dir / str(binding["slot_id"])
+        slot_id = str(binding["slot_id"])
+        slots_root = self.slots.slots_dir.resolve()
+        slot = (slots_root / slot_id).resolve()
+        if slot.parent != slots_root or slot.name != slot_id:
+            raise RuntimeError("INTEGRITY_FAILURE:role binding is outside the selected slots directory")
+        return slot
 
     def _allocate_and_bind(
         self,
@@ -788,6 +792,9 @@ class AntigravitySubagentBackend(RoleBackend):
         if binding_path.exists():
             binding = load_json(binding_path)
             slot = self._resolve_slot_dir(binding)
+            job = self.slots.verify_slot_binding(slot)
+            if job["cycle_id"] != cycle_id or job["role"] != role:
+                raise RuntimeError("INTEGRITY_FAILURE:role binding mismatch")
             persisted = load_json(slot / "REQUEST.json")
             if persisted.get("source") != source_meta or persisted.get("output_schema") != schema:
                 raise RuntimeError("INTEGRITY_FAILURE:SLOT_REQUEST_CHANGED_ON_RESUME")
@@ -946,6 +953,12 @@ class AntigravitySubagentBackend(RoleBackend):
             "Never modify Codex/ContraMamba, never expose oracle truth or external-agent solved answers to independent Core discovery paths (`oracle_to_model: false`), never mutate frozen baseline a5c9713 or Cycles 1-10, never reuse frozen v0.10.1 confirmation seeds, and never use paid/API/quota bypass.\n"
             f"Context={canonical(enriched_context)}"
         )
+        if self.supports_scientific_hold:
+            prompt += (
+                "\nIf the proposed effect is non-identifiable or the controls cannot distinguish the claim, "
+                "include a nonempty scientific_hold_reason explaining why. "
+                "The Supervisor retains the proposal and stops before input or seed allocation."
+            )
         return self._run_slot_turn(
             job_dir=job_dir,
             cycle_id=cycle_id,
@@ -1027,12 +1040,10 @@ class AntigravitySubagentBackend(RoleBackend):
             if is_research
             else "VERIFIED_DIAGNOSTIC or REJECTED"
         )
-        prompt = (
-            base_prompt
-            + "\nExecutorSourceForStaticAuditOnly="
-            + executor_source
-            + f"\nCRITICAL: You are NEVER given Executor numerical results. Independently verify invariants (zero oracle leakage, disjoint seeds, gradient_ownership_contract) from raw input JSON and output verdict {verdict_target}."
-        )
+        prompt = base_prompt
+        if self.reviewer_receives_executor_source:
+            prompt += "\nExecutorSourceForStaticAuditOnly=" + executor_source
+        prompt += f"\nCRITICAL: You are NEVER given Executor numerical results. Independently verify invariants (zero oracle leakage, disjoint seeds, gradient_ownership_contract) from raw input JSON and output verdict {verdict_target}."
         return self._run_slot_turn(
             job_dir=job_dir,
             cycle_id=cycle_id,
@@ -1119,4 +1130,6 @@ class CodexSlotBackend(AntigravitySubagentBackend):
     execution_provenance = "LIVE_CODEX_SLOT_AGENT"
     # Dispatch duration is measured by the external runner, not by time in the pending queue.
     expire_pending_intents = False
+    reviewer_receives_executor_source = False
+    supports_scientific_hold = True
 

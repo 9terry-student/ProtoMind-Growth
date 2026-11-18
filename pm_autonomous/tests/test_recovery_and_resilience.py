@@ -51,6 +51,7 @@ def test_codex_submission_preserves_existing_intent_and_checks_pending_slot(tmp_
     args = [
         "--mode", "codex-slots", "--subagent-id", "codex-test-session",
         "--submit-slot", str(slot), str(response),
+        "--research-root", str(research_root),
     ]
 
     with pytest.raises(RuntimeError, match="no longer the current pending turn"):
@@ -59,7 +60,7 @@ def test_codex_submission_preserves_existing_intent_and_checks_pending_slot(tmp_
 
     status.write_text(json.dumps({
         "status": "AWAITING_AGENT_TURN",
-        "pending_slot": {"slot_id": slot.name, "slot_dir": str(slot)},
+        "pending_slot": {"slot_id": slot.name, "slot_dir": str(slot), "role": "executor", "cycle_id": "ag-test"},
     }), encoding="utf-8")
     assert main(args) == 0
     cap = ledger.load_verified_result(slot)
@@ -70,6 +71,130 @@ def test_codex_submission_preserves_existing_intent_and_checks_pending_slot(tmp_
     args[3] = "another-session"
     with pytest.raises(RuntimeError, match="already submitted by a different session"):
         main(args)
+
+
+def test_restore_rejects_invalid_snapshot_and_different_existing_head(tmp_path):
+    from pm_autonomous.core import Ledger
+
+    snapshot = tmp_path / "events.jsonl"
+    target = tmp_path / "restore.sqlite"
+    with pytest.raises(ValueError):
+        snapshot.write_text("{\n", encoding="utf-8")
+        Ledger.restore_from_jsonl(snapshot, target)
+    assert not target.exists()
+
+    source = Ledger(tmp_path / "source.sqlite")
+    try:
+        head = source.add("FIXTURE", {"count": 1})
+        source.export_jsonl(snapshot)
+        restored = Ledger.restore_from_jsonl(snapshot, target)
+        try:
+            assert restored.verify() == head
+        finally:
+            restored.close()
+        source.add("FIXTURE", {"count": 2})
+        source.export_jsonl(snapshot)
+        with pytest.raises(RuntimeError, match="existing ledger differs"):
+            Ledger.restore_from_jsonl(snapshot, target)
+        restored = Ledger(target)
+        try:
+            assert restored.verify() == head
+        finally:
+            restored.close()
+    finally:
+        source.close()
+
+
+def test_backup_sqlite_includes_uncheckpointed_wal(tmp_path):
+    from pm_autonomous.core import Ledger
+    from pm_autonomous.drive_sync import _verified_sqlite_backup
+
+    path = tmp_path / "registry/events.sqlite"
+    source = Ledger(path)
+    try:
+        source.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        source.db.execute("PRAGMA wal_autocheckpoint=0")
+        head = source.add("FIXTURE", {"wal": True})
+        snapshot = path.with_name("events_snapshot.jsonl")
+        source.export_jsonl(snapshot)
+        assert path.with_name("events.sqlite-wal").stat().st_size > 0
+        backup = _verified_sqlite_backup(tmp_path)
+        restored = Ledger.restore_from_jsonl(snapshot, backup)
+        try:
+            assert restored.verify() == head
+        finally:
+            restored.close()
+        source.add("FIXTURE", {"wal": "later"})
+        with pytest.raises(RuntimeError, match="existing ledger differs"):
+            _verified_sqlite_backup(tmp_path)
+    finally:
+        source.close()
+
+
+def test_drive_upload_recovers_ambiguous_response_without_resending(tmp_path, monkeypatch):
+    from pm_autonomous import drive_sync
+
+    src = tmp_path / "fixture.json"
+    src.write_bytes(b'{"fixture":true}')
+    calls = []
+
+    def transport(args):
+        calls.append(args[:2])
+        if args[:2] == ["mutate", "upload"]:
+            raise RuntimeError("Connection interrupted after dispatch")
+        if args[:2] == ["readonly", "download"]:
+            Path(args[-1]).write_bytes(src.read_bytes())
+            return ""
+        raise AssertionError(args)
+
+    monkeypatch.setattr(drive_sync, "_run_gdrive", transport)
+    kwargs = {"journal_dir": tmp_path / "journal"}
+    with pytest.raises(RuntimeError, match="Connection interrupted"):
+        drive_sync.upsert_file_in_folder("fixture-folder", src, folder_listing=[], **kwargs)
+    with pytest.raises(RuntimeError, match="UNKNOWN_OUTCOME"):
+        drive_sync.upsert_file_in_folder("fixture-folder", src, folder_listing=[], **kwargs)
+    listing = [{"id": "fixture-id", "name": src.name}]
+    result = drive_sync.upsert_file_in_folder("fixture-folder", src, folder_listing=listing, **kwargs)
+    assert result["verified"] and result["readback_sha256"] == sha_file(src)
+    assert calls == [["mutate", "upload"], ["readonly", "download"]]
+
+
+def test_git_backup_checks_worktree_and_pushes_only_snapshot(tmp_path):
+    from dataclasses import replace
+    import subprocess
+    from pm_autonomous.core import atomic_write_json
+    from pm_autonomous.drive_sync import sync_research_snapshot_to_repo, sync_antigravity_to_local_drive
+
+    paths = replace(_paths(tmp_path), repo_root=tmp_path / "repo")
+    paths.repo_root.mkdir()
+    remote = tmp_path / "remote.git"
+    git = ["git", "-C", str(paths.repo_root)]
+    subprocess.run(["git", "init", "--bare", str(remote)], check=True, capture_output=True)
+    subprocess.run([*git, "init", "-b", paths.agent_branch], check=True, capture_output=True)
+    subprocess.run([*git, "config", "user.name", "Synthetic fixture"], check=True)
+    subprocess.run([*git, "config", "user.email", "fixture@example.invalid"], check=True)
+    (paths.repo_root / "base.txt").write_text("baseline", encoding="utf-8")
+    subprocess.run([*git, "add", "base.txt"], check=True)
+    subprocess.run([*git, "commit", "-m", "Synthetic baseline"], check=True, capture_output=True)
+    subprocess.run([*git, "remote", "add", "origin", str(remote)], check=True)
+    atomic_write_json(paths.research_root / "state/STATUS.json", {"completed_cycles": 0})
+    (paths.repo_root / "base.txt").write_text("pending edit", encoding="utf-8")
+    subprocess.run([*git, "add", "base.txt"], check=True)
+    with pytest.raises(RuntimeError, match="clean worktree and index"):
+        sync_research_snapshot_to_repo(paths)
+    assert not (paths.repo_root / "research_snapshots").exists()
+    assert subprocess.check_output([*git, "show", ":base.txt"]) == b"pending edit"
+    subprocess.run([*git, "commit", "-m", "Synthetic editor commit"], check=True, capture_output=True)
+    result = sync_research_snapshot_to_repo(paths)
+    assert result["committed"] and result["pushed"]
+    assert result["git_head"] == result["remote_head"]
+    files = subprocess.check_output([*git, "show", "--format=", "--name-only", "HEAD"], text=True).splitlines()
+    assert files and all(path.startswith("research_snapshots/antigravity/") for path in files)
+
+    cm_drive = tmp_path / "ContraMamba-Research"
+    with pytest.raises(RuntimeError, match="ContraMamba Drive namespace"):
+        sync_antigravity_to_local_drive(paths, cm_drive)
+    assert not cm_drive.exists()
 
 
 def test_resolve_research_python_and_torch_mismatch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

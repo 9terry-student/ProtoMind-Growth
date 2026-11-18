@@ -152,6 +152,81 @@ def test_scientific_hold_applies_to_archive_restored_without_hold(tmp_path, monk
         check_scientific_hold(research, cycle.name)
 
 
+def test_quota_wait_is_bound_to_undispatched_attempt(tmp_path, monkeypatch):
+    _, slot, status = pending_executor(tmp_path)
+    calls = []
+    plan = {"not_before_unix": 101, "reset_at_utc": "1970-01-01T00:01:40+00:00"}
+
+    def observe(*_):
+        calls.append("observe")
+        raise worker.CodexQuotaExhausted(plan)
+
+    monkeypatch.setattr(worker.time, "time", lambda: 100)
+    monkeypatch.setattr(worker, "observe_quota", observe)
+    for _ in range(2):
+        with pytest.raises(worker.CodexQuotaExhausted):
+            worker.service_slot(tmp_path, status, "unused", [], retry=False)
+    attempt = slot / "CODEX_CLI/attempt-01"
+    assert calls == ["observe"]
+    assert load_json(attempt / "QUOTA_WAIT.json")["plan"] == plan
+    assert not (attempt / "DISPATCH.json").exists()
+
+    monkeypatch.setattr(worker.time, "time", lambda: 101)
+    with pytest.raises(worker.CodexQuotaExhausted):
+        worker.service_slot(tmp_path, status, "unused", [], retry=False)
+    assert calls == ["observe", "observe"]
+
+
+def test_codex_reviewer_packet_has_no_executor_source(tmp_path):
+    backend = CodexSlotBackend(tmp_path)
+    job_dir = tmp_path / "experiments/ag-fixture/roles/reviewer"
+    port = engine.get_diagnostic_port("v101_event_summary_v1")
+    source = "print('executor-only-result-901873')"
+    with pytest.raises(engine.AwaitingAgentTurn) as raised:
+        backend.reviewer_turn(job_dir, {"hypothesis_id": "H-FIXTURE"}, port, source)
+    request = load_json(raised.value.slot_dir / "REQUEST.json")
+    assert "executor-only-result-901873" not in request["prompt"]
+    assert request["source"]["executor_source_sha256"] == core.digest(source)
+
+
+def test_director_nonidentifiability_stops_before_input(tmp_path, monkeypatch):
+    paths = replace(default_runtime_paths(), research_root=tmp_path / "research",
+                    broker_root=tmp_path / "broker", workspaces_root=tmp_path / "workspaces")
+    engine.bootstrap_workspace(paths)
+    backend = CodexSlotBackend(paths.research_root)
+    port = engine.get_diagnostic_port("v101_event_summary_v1")
+    proposal = {
+        **dict.fromkeys(PROPOSAL_REQUIRED_TEXT_FIELDS, "synthetic"),
+        "hypothesis_id": "H-SYNTHETIC-NONIDENTIFIABILITY",
+        "authority_id": core.DIAGNOSTIC_AUTHORITY_ID,
+        "operation": port.operation, "implementation": port.port_id, "baseline_commit": paths.baseline_commit,
+        **dict.fromkeys(core.PROPOSAL_BOOLEAN_FLAGS, False),
+        "scientific_hold_reason": "Both candidate causes predict the same control outcome.",
+    }
+    monkeypatch.setattr(backend, "director_turn", lambda *_: proposal)
+    controller = engine.AntigravityResearchEngine(paths, backend=backend)
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="SCIENTIFIC_HOLD"):
+            controller.run_single_cycle()
+    status = controller.load_status()
+    cycle = Path(status["cycle_path"])
+    assert status["status"] == "SCIENTIFIC_HOLD"
+    assert load_json(cycle / "PROPOSAL.json") == proposal
+    assert load_json(cycle / "SCIENTIFIC_HOLD.json")["proposal_sha256"] == sha_file(cycle / "PROPOSAL.json")
+    assert not (cycle / "INPUT.json").exists()
+    assert not (cycle / "roles/executor").exists()
+
+
+def test_submit_rejects_another_research_root(tmp_path):
+    _, slot, _ = pending_executor(tmp_path / "first")
+    with pytest.raises(RuntimeError, match="outside the selected research root"):
+        worker.supervisor([
+            "--mode", "codex-slots", "--research-root", str(tmp_path / "second"),
+            "--submit-slot", str(slot), str(tmp_path / "missing.json"), "--subagent-id", str(uuid4()),
+        ])
+    assert not (slot / "RESULT_CAPSULE.json").exists()
+
+
 @pytest.mark.parametrize("execution_finished", [True, False])
 def test_cpu_subprocess_is_not_reexecuted_after_interruption(tmp_path, monkeypatch, execution_finished):
     paths = replace(default_runtime_paths(), research_root=tmp_path / "research",
