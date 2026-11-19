@@ -1,0 +1,1319 @@
+{
+  "precedence": [
+    "INTEGRITY_FAILURE",
+    "BUDGET_FAILURE",
+    "UNKNOWN_OUTCOME",
+    "INDETERMINATE_MEASUREMENT",
+    "INDETERMINATE_ELIGIBILITY",
+    "VALID_REJECT",
+    "VALID_PASS"
+  ],
+  "incident_rules": {
+    "oracle_leak": [
+      "INTEGRITY_FAILURE",
+      true
+    ],
+    "checkpoint_tamper": [
+      "INTEGRITY_FAILURE",
+      true
+    ],
+    "archive_after_cutoff": [
+      "INTEGRITY_FAILURE",
+      true
+    ],
+    "archive_receipt_mismatch": [
+      "INTEGRITY_FAILURE",
+      true
+    ],
+    "missing_internal": [
+      "INTEGRITY_FAILURE",
+      true
+    ],
+    "cpu_timeout": [
+      "BUDGET_FAILURE",
+      true
+    ],
+    "wall_timeout": [
+      "BUDGET_FAILURE",
+      true
+    ],
+    "unreceipted_restart": [
+      "UNKNOWN_OUTCOME",
+      true
+    ],
+    "meter_failure": [
+      "INDETERMINATE_MEASUREMENT",
+      false
+    ],
+    "missing_external": [
+      "INDETERMINATE_MEASUREMENT",
+      false
+    ],
+    "zero_sst": [
+      "INDETERMINATE_ELIGIBILITY",
+      false
+    ],
+    "true_support_collapse": [
+      "INDETERMINATE_ELIGIBILITY",
+      false
+    ],
+    "archive_shortage": [
+      "INDETERMINATE_ELIGIBILITY",
+      false
+    ],
+    "event_not_detected": [
+      "INDETERMINATE_ELIGIBILITY",
+      false
+    ],
+    "representation_collapse": [
+      "VALID_REJECT",
+      false
+    ]
+  },
+  "cases": {
+    "seven_plus_late": {
+      "bundle_status": "INTEGRITY_FAILURE",
+      "incidents": [
+        {
+          "code": "archive_shortage",
+          "world": "synthetic-00",
+          "track": "two",
+          "arms": [
+            "10",
+            "11"
+          ],
+          "inputs": []
+        },
+        {
+          "code": "archive_after_cutoff",
+          "world": "synthetic-00",
+          "track": "two",
+          "arms": [],
+          "inputs": []
+        },
+        {
+          "code": "archive_receipt_mismatch",
+          "world": "synthetic-00",
+          "track": "two",
+          "arms": [],
+          "inputs": []
+        }
+      ],
+      "estimands": {
+        "full_r4": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "ELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "VALID_PASS",
+              "raw_value": 0.75,
+              "incident_codes": []
+            }
+          },
+          "raw_mean": 0.75,
+          "admissible_mean": 0.75,
+          "threshold": 0.75,
+          "primary_gate": "MET",
+          "status": "VALID_PASS"
+        },
+        "full_post_A": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "INELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0.4,
+              "incident_codes": [
+                "archive_shortage",
+                "archive_after_cutoff",
+                "archive_receipt_mismatch"
+              ]
+            }
+          },
+          "raw_mean": 0.4,
+          "admissible_mean": null,
+          "threshold": 0.8,
+          "primary_gate": "UNASSESSED",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "S_at_M1": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "INELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0.1,
+              "incident_codes": [
+                "archive_shortage",
+                "archive_after_cutoff",
+                "archive_receipt_mismatch"
+              ]
+            }
+          },
+          "raw_mean": 0.1,
+          "admissible_mean": null,
+          "threshold": 0.1,
+          "primary_gate": "UNASSESSED",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "M_at_S1": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "INELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0.15,
+              "incident_codes": [
+                "archive_shortage",
+                "archive_after_cutoff",
+                "archive_receipt_mismatch"
+              ]
+            }
+          },
+          "raw_mean": 0.15,
+          "admissible_mean": null,
+          "threshold": 0.15,
+          "primary_gate": "UNASSESSED",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "B_revalidation:10/00": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "INELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0,
+              "incident_codes": [
+                "archive_shortage",
+                "archive_after_cutoff",
+                "archive_receipt_mismatch"
+              ]
+            }
+          },
+          "raw_mean": 0.0,
+          "admissible_mean": null,
+          "threshold": null,
+          "primary_gate": "NOT_APPLICABLE",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "B_revalidation:01/00": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "UNVERIFIED",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0,
+              "incident_codes": [
+                "archive_after_cutoff",
+                "archive_receipt_mismatch"
+              ]
+            }
+          },
+          "raw_mean": 0.0,
+          "admissible_mean": null,
+          "threshold": null,
+          "primary_gate": "NOT_APPLICABLE",
+          "status": "INTEGRITY_FAILURE"
+        }
+      }
+    },
+    "eligibility_and_oracle": {
+      "bundle_status": "INTEGRITY_FAILURE",
+      "incidents": [
+        {
+          "code": "archive_shortage",
+          "world": null,
+          "track": "two",
+          "arms": [
+            "10",
+            "11"
+          ],
+          "inputs": []
+        },
+        {
+          "code": "oracle_leak",
+          "world": null,
+          "track": null,
+          "arms": [],
+          "inputs": []
+        }
+      ],
+      "estimands": {
+        "full_r4": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "UNVERIFIED",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0.75,
+              "incident_codes": [
+                "oracle_leak"
+              ]
+            }
+          },
+          "raw_mean": 0.75,
+          "admissible_mean": null,
+          "threshold": 0.75,
+          "primary_gate": "UNASSESSED",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "full_post_A": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "INELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0.4,
+              "incident_codes": [
+                "archive_shortage",
+                "oracle_leak"
+              ]
+            }
+          },
+          "raw_mean": 0.4,
+          "admissible_mean": null,
+          "threshold": 0.8,
+          "primary_gate": "UNASSESSED",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "S_at_M1": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "INELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0.1,
+              "incident_codes": [
+                "archive_shortage",
+                "oracle_leak"
+              ]
+            }
+          },
+          "raw_mean": 0.1,
+          "admissible_mean": null,
+          "threshold": 0.1,
+          "primary_gate": "UNASSESSED",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "M_at_S1": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "INELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0.15,
+              "incident_codes": [
+                "archive_shortage",
+                "oracle_leak"
+              ]
+            }
+          },
+          "raw_mean": 0.15,
+          "admissible_mean": null,
+          "threshold": 0.15,
+          "primary_gate": "UNASSESSED",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "B_revalidation:10/00": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "INELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0,
+              "incident_codes": [
+                "archive_shortage",
+                "oracle_leak"
+              ]
+            }
+          },
+          "raw_mean": 0.0,
+          "admissible_mean": null,
+          "threshold": null,
+          "primary_gate": "NOT_APPLICABLE",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "B_revalidation:01/00": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "UNVERIFIED",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0,
+              "incident_codes": [
+                "oracle_leak"
+              ]
+            }
+          },
+          "raw_mean": 0.0,
+          "admissible_mean": null,
+          "threshold": null,
+          "primary_gate": "NOT_APPLICABLE",
+          "status": "INTEGRITY_FAILURE"
+        }
+      }
+    },
+    "zero_sst_and_checkpoint_tamper": {
+      "bundle_status": "INTEGRITY_FAILURE",
+      "incidents": [
+        {
+          "code": "zero_sst",
+          "world": null,
+          "track": "two",
+          "arms": [],
+          "inputs": [
+            "post_A"
+          ]
+        },
+        {
+          "code": "checkpoint_tamper",
+          "world": null,
+          "track": null,
+          "arms": [],
+          "inputs": []
+        }
+      ],
+      "estimands": {
+        "full_r4": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "UNVERIFIED",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0.75,
+              "incident_codes": [
+                "checkpoint_tamper"
+              ]
+            }
+          },
+          "raw_mean": 0.75,
+          "admissible_mean": null,
+          "threshold": 0.75,
+          "primary_gate": "UNASSESSED",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "full_post_A": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "INELIGIBLE",
+              "calculation": "UNCOMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": null,
+              "incident_codes": [
+                "zero_sst",
+                "checkpoint_tamper"
+              ]
+            }
+          },
+          "raw_mean": null,
+          "admissible_mean": null,
+          "threshold": 0.8,
+          "primary_gate": "UNASSESSED",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "S_at_M1": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "UNVERIFIED",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0.1,
+              "incident_codes": [
+                "checkpoint_tamper"
+              ]
+            }
+          },
+          "raw_mean": 0.1,
+          "admissible_mean": null,
+          "threshold": 0.1,
+          "primary_gate": "UNASSESSED",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "M_at_S1": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "INELIGIBLE",
+              "calculation": "UNCOMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": null,
+              "incident_codes": [
+                "zero_sst",
+                "checkpoint_tamper"
+              ]
+            }
+          },
+          "raw_mean": null,
+          "admissible_mean": null,
+          "threshold": 0.15,
+          "primary_gate": "UNASSESSED",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "B_revalidation:10/00": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "UNVERIFIED",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0,
+              "incident_codes": [
+                "checkpoint_tamper"
+              ]
+            }
+          },
+          "raw_mean": 0.0,
+          "admissible_mean": null,
+          "threshold": null,
+          "primary_gate": "NOT_APPLICABLE",
+          "status": "INTEGRITY_FAILURE"
+        },
+        "B_revalidation:01/00": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "UNVERIFIED",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "INTEGRITY_FAILURE",
+              "raw_value": 0,
+              "incident_codes": [
+                "checkpoint_tamper"
+              ]
+            }
+          },
+          "raw_mean": 0.0,
+          "admissible_mean": null,
+          "threshold": null,
+          "primary_gate": "NOT_APPLICABLE",
+          "status": "INTEGRITY_FAILURE"
+        }
+      }
+    },
+    "partial_measurement_and_missed_gate": {
+      "bundle_status": "INDETERMINATE_MEASUREMENT",
+      "incidents": [
+        {
+          "code": "missing_external",
+          "world": null,
+          "track": "two",
+          "arms": [
+            "10"
+          ],
+          "inputs": []
+        }
+      ],
+      "estimands": {
+        "full_r4": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "ELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "VALID_PASS",
+              "raw_value": 0.75,
+              "incident_codes": []
+            }
+          },
+          "raw_mean": 0.75,
+          "admissible_mean": 0.75,
+          "threshold": 0.75,
+          "primary_gate": "MET",
+          "status": "VALID_PASS"
+        },
+        "full_post_A": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "ELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "VALID_PASS",
+              "raw_value": 0.4,
+              "incident_codes": []
+            }
+          },
+          "raw_mean": 0.4,
+          "admissible_mean": 0.4,
+          "threshold": 0.8,
+          "primary_gate": "MISSED",
+          "status": "VALID_REJECT"
+        },
+        "S_at_M1": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "UNVERIFIED",
+              "calculation": "UNCOMPUTABLE",
+              "evidence_status": "INDETERMINATE_MEASUREMENT",
+              "raw_value": null,
+              "incident_codes": [
+                "missing_external"
+              ]
+            }
+          },
+          "raw_mean": null,
+          "admissible_mean": null,
+          "threshold": 0.1,
+          "primary_gate": "UNASSESSED",
+          "status": "INDETERMINATE_MEASUREMENT"
+        },
+        "M_at_S1": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "ELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "VALID_PASS",
+              "raw_value": 0.15,
+              "incident_codes": []
+            }
+          },
+          "raw_mean": 0.15,
+          "admissible_mean": 0.15,
+          "threshold": 0.15,
+          "primary_gate": "MET",
+          "status": "VALID_PASS"
+        },
+        "B_revalidation:10/00": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "UNVERIFIED",
+              "calculation": "UNCOMPUTABLE",
+              "evidence_status": "INDETERMINATE_MEASUREMENT",
+              "raw_value": null,
+              "incident_codes": [
+                "missing_external"
+              ]
+            }
+          },
+          "raw_mean": null,
+          "admissible_mean": null,
+          "threshold": null,
+          "primary_gate": "NOT_APPLICABLE",
+          "status": "INDETERMINATE_MEASUREMENT"
+        },
+        "B_revalidation:01/00": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "ELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "VALID_PASS",
+              "raw_value": 0,
+              "incident_codes": []
+            }
+          },
+          "raw_mean": 0.0,
+          "admissible_mean": 0.0,
+          "threshold": null,
+          "primary_gate": "NOT_APPLICABLE",
+          "status": "VALID_PASS"
+        }
+      }
+    },
+    "cpu_overrun_with_outputs": {
+      "bundle_status": "BUDGET_FAILURE",
+      "incidents": [
+        {
+          "code": "cpu_timeout",
+          "world": null,
+          "track": null,
+          "arms": [],
+          "inputs": []
+        }
+      ],
+      "estimands": {
+        "full_r4": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "ELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "BUDGET_FAILURE",
+              "raw_value": 0.75,
+              "incident_codes": [
+                "cpu_timeout"
+              ]
+            }
+          },
+          "raw_mean": 0.75,
+          "admissible_mean": null,
+          "threshold": 0.75,
+          "primary_gate": "UNASSESSED",
+          "status": "BUDGET_FAILURE"
+        },
+        "full_post_A": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "ELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "BUDGET_FAILURE",
+              "raw_value": 0.4,
+              "incident_codes": [
+                "cpu_timeout"
+              ]
+            }
+          },
+          "raw_mean": 0.4,
+          "admissible_mean": null,
+          "threshold": 0.8,
+          "primary_gate": "UNASSESSED",
+          "status": "BUDGET_FAILURE"
+        },
+        "S_at_M1": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "ELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "BUDGET_FAILURE",
+              "raw_value": 0.1,
+              "incident_codes": [
+                "cpu_timeout"
+              ]
+            }
+          },
+          "raw_mean": 0.1,
+          "admissible_mean": null,
+          "threshold": 0.1,
+          "primary_gate": "UNASSESSED",
+          "status": "BUDGET_FAILURE"
+        },
+        "M_at_S1": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "ELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "BUDGET_FAILURE",
+              "raw_value": 0.15,
+              "incident_codes": [
+                "cpu_timeout"
+              ]
+            }
+          },
+          "raw_mean": 0.15,
+          "admissible_mean": null,
+          "threshold": 0.15,
+          "primary_gate": "UNASSESSED",
+          "status": "BUDGET_FAILURE"
+        },
+        "B_revalidation:10/00": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "ELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "BUDGET_FAILURE",
+              "raw_value": 0,
+              "incident_codes": [
+                "cpu_timeout"
+              ]
+            }
+          },
+          "raw_mean": 0.0,
+          "admissible_mean": null,
+          "threshold": null,
+          "primary_gate": "NOT_APPLICABLE",
+          "status": "BUDGET_FAILURE"
+        },
+        "B_revalidation:01/00": {
+          "worlds": {
+            "synthetic-00": {
+              "eligibility": "ELIGIBLE",
+              "calculation": "COMPUTABLE",
+              "evidence_status": "BUDGET_FAILURE",
+              "raw_value": 0,
+              "incident_codes": [
+                "cpu_timeout"
+              ]
+            }
+          },
+          "raw_mean": 0.0,
+          "admissible_mean": null,
+          "threshold": null,
+          "primary_gate": "NOT_APPLICABLE",
+          "status": "BUDGET_FAILURE"
+        }
+      }
+    },
+    "unknown_then_trusted_receipt": {
+      "original_status": "UNKNOWN_OUTCOME",
+      "reconciled_status": "VALID_REJECT",
+      "terminal_audit_sha256": "f7158381bfaa86525b936aaa65b2a07369bf9c5bf734893a30f06d3e797e0777",
+      "relaunch_allowed": false
+    }
+  },
+  "historical_full_post_A": {
+    "worlds": {
+      "c15-v2-fixture-00": {
+        "eligibility": "ELIGIBLE",
+        "calculation": "COMPUTABLE",
+        "evidence_status": "VALID_PASS",
+        "raw_value": 0.45443828264046193,
+        "incident_codes": []
+      },
+      "c15-v2-fixture-01": {
+        "eligibility": "ELIGIBLE",
+        "calculation": "COMPUTABLE",
+        "evidence_status": "VALID_PASS",
+        "raw_value": 0.37291106988415046,
+        "incident_codes": []
+      },
+      "c15-v2-fixture-02": {
+        "eligibility": "ELIGIBLE",
+        "calculation": "COMPUTABLE",
+        "evidence_status": "VALID_PASS",
+        "raw_value": 0.5704362495151414,
+        "incident_codes": []
+      },
+      "c15-v2-fixture-03": {
+        "eligibility": "ELIGIBLE",
+        "calculation": "COMPUTABLE",
+        "evidence_status": "VALID_PASS",
+        "raw_value": 0.1436870873511391,
+        "incident_codes": []
+      },
+      "c15-v2-fixture-04": {
+        "eligibility": "ELIGIBLE",
+        "calculation": "COMPUTABLE",
+        "evidence_status": "VALID_PASS",
+        "raw_value": 0.5387053277438538,
+        "incident_codes": []
+      }
+    },
+    "raw_mean": 0.41603560342694934,
+    "admissible_mean": 0.41603560342694934,
+    "threshold": 0.8,
+    "primary_gate": "MISSED",
+    "status": "VALID_REJECT"
+  },
+  "historical_world_status_legacy": {
+    "c15-v2-fixture-00": "VALID_PASS",
+    "c15-v2-fixture-01": "VALID_PASS",
+    "c15-v2-fixture-02": "VALID_PASS",
+    "c15-v2-fixture-03": "VALID_PASS",
+    "c15-v2-fixture-04": "VALID_PASS"
+  },
+  "dependency_table": {
+    "full_r4": {
+      "track": "one",
+      "arms": [
+        "11"
+      ],
+      "inputs": [
+        "r4"
+      ],
+      "threshold": 0.75
+    },
+    "reuse_at_I1": {
+      "track": "one",
+      "arms": [
+        "01",
+        "11"
+      ],
+      "inputs": [
+        "r4"
+      ],
+      "threshold": 0.1
+    },
+    "M_at_S1": {
+      "track": "two",
+      "arms": [
+        "01",
+        "11"
+      ],
+      "inputs": [
+        "post_A",
+        "post_B"
+      ],
+      "threshold": 0.15
+    },
+    "S_at_M1": {
+      "track": "two",
+      "arms": [
+        "10",
+        "11"
+      ],
+      "inputs": [
+        "B_revalidation"
+      ],
+      "threshold": 0.1
+    },
+    "full_post_A": {
+      "track": "two",
+      "arms": [
+        "11"
+      ],
+      "inputs": [
+        "post_A"
+      ],
+      "threshold": 0.8
+    },
+    "full_post_B": {
+      "track": "two",
+      "arms": [
+        "11"
+      ],
+      "inputs": [
+        "post_B"
+      ],
+      "threshold": 0.8
+    },
+    "full_change_A": {
+      "track": "two",
+      "arms": [
+        "11"
+      ],
+      "inputs": [
+        "post_A",
+        "pre_A"
+      ],
+      "threshold": 0.05
+    },
+    "full_change_B": {
+      "track": "two",
+      "arms": [
+        "11"
+      ],
+      "inputs": [
+        "post_B",
+        "pre_B"
+      ],
+      "threshold": 0.05
+    },
+    "C_preservation": {
+      "track": "two",
+      "arms": [
+        "11"
+      ],
+      "inputs": [
+        "C_preservation"
+      ],
+      "threshold": 0.9
+    },
+    "full_post_C": {
+      "track": "two",
+      "arms": [
+        "11"
+      ],
+      "inputs": [
+        "post_C"
+      ],
+      "threshold": 0.85
+    },
+    "full_change_C": {
+      "track": "two",
+      "arms": [
+        "11"
+      ],
+      "inputs": [
+        "post_C",
+        "pre_C"
+      ],
+      "threshold": -0.02
+    },
+    "r4:10/00": {
+      "track": "one",
+      "arms": [
+        "10",
+        "00"
+      ],
+      "inputs": [
+        "r4"
+      ],
+      "threshold": null
+    },
+    "r4:11/01": {
+      "track": "one",
+      "arms": [
+        "11",
+        "01"
+      ],
+      "inputs": [
+        "r4"
+      ],
+      "threshold": null
+    },
+    "r4:01/00": {
+      "track": "one",
+      "arms": [
+        "01",
+        "00"
+      ],
+      "inputs": [
+        "r4"
+      ],
+      "threshold": null
+    },
+    "r4:11/10": {
+      "track": "one",
+      "arms": [
+        "11",
+        "10"
+      ],
+      "inputs": [
+        "r4"
+      ],
+      "threshold": null
+    },
+    "r4:00/01/10/11": {
+      "track": "one",
+      "arms": [
+        "00",
+        "01",
+        "10",
+        "11"
+      ],
+      "inputs": [
+        "r4"
+      ],
+      "threshold": null
+    },
+    "post_A:10/00": {
+      "track": "two",
+      "arms": [
+        "10",
+        "00"
+      ],
+      "inputs": [
+        "post_A"
+      ],
+      "threshold": null
+    },
+    "post_A:11/01": {
+      "track": "two",
+      "arms": [
+        "11",
+        "01"
+      ],
+      "inputs": [
+        "post_A"
+      ],
+      "threshold": null
+    },
+    "post_A:01/00": {
+      "track": "two",
+      "arms": [
+        "01",
+        "00"
+      ],
+      "inputs": [
+        "post_A"
+      ],
+      "threshold": null
+    },
+    "post_A:11/10": {
+      "track": "two",
+      "arms": [
+        "11",
+        "10"
+      ],
+      "inputs": [
+        "post_A"
+      ],
+      "threshold": null
+    },
+    "post_A:00/01/10/11": {
+      "track": "two",
+      "arms": [
+        "00",
+        "01",
+        "10",
+        "11"
+      ],
+      "inputs": [
+        "post_A"
+      ],
+      "threshold": null
+    },
+    "post_B:10/00": {
+      "track": "two",
+      "arms": [
+        "10",
+        "00"
+      ],
+      "inputs": [
+        "post_B"
+      ],
+      "threshold": null
+    },
+    "post_B:11/01": {
+      "track": "two",
+      "arms": [
+        "11",
+        "01"
+      ],
+      "inputs": [
+        "post_B"
+      ],
+      "threshold": null
+    },
+    "post_B:01/00": {
+      "track": "two",
+      "arms": [
+        "01",
+        "00"
+      ],
+      "inputs": [
+        "post_B"
+      ],
+      "threshold": null
+    },
+    "post_B:11/10": {
+      "track": "two",
+      "arms": [
+        "11",
+        "10"
+      ],
+      "inputs": [
+        "post_B"
+      ],
+      "threshold": null
+    },
+    "post_B:00/01/10/11": {
+      "track": "two",
+      "arms": [
+        "00",
+        "01",
+        "10",
+        "11"
+      ],
+      "inputs": [
+        "post_B"
+      ],
+      "threshold": null
+    },
+    "post_C:10/00": {
+      "track": "two",
+      "arms": [
+        "10",
+        "00"
+      ],
+      "inputs": [
+        "post_C"
+      ],
+      "threshold": null
+    },
+    "post_C:11/01": {
+      "track": "two",
+      "arms": [
+        "11",
+        "01"
+      ],
+      "inputs": [
+        "post_C"
+      ],
+      "threshold": null
+    },
+    "post_C:01/00": {
+      "track": "two",
+      "arms": [
+        "01",
+        "00"
+      ],
+      "inputs": [
+        "post_C"
+      ],
+      "threshold": null
+    },
+    "post_C:11/10": {
+      "track": "two",
+      "arms": [
+        "11",
+        "10"
+      ],
+      "inputs": [
+        "post_C"
+      ],
+      "threshold": null
+    },
+    "post_C:00/01/10/11": {
+      "track": "two",
+      "arms": [
+        "00",
+        "01",
+        "10",
+        "11"
+      ],
+      "inputs": [
+        "post_C"
+      ],
+      "threshold": null
+    },
+    "post_A_B_mean:10/00": {
+      "track": "two",
+      "arms": [
+        "10",
+        "00"
+      ],
+      "inputs": [
+        "post_A",
+        "post_B"
+      ],
+      "threshold": null
+    },
+    "post_A_B_mean:11/01": {
+      "track": "two",
+      "arms": [
+        "11",
+        "01"
+      ],
+      "inputs": [
+        "post_A",
+        "post_B"
+      ],
+      "threshold": null
+    },
+    "post_A_B_mean:01/00": {
+      "track": "two",
+      "arms": [
+        "01",
+        "00"
+      ],
+      "inputs": [
+        "post_A",
+        "post_B"
+      ],
+      "threshold": null
+    },
+    "post_A_B_mean:11/10": {
+      "track": "two",
+      "arms": [
+        "11",
+        "10"
+      ],
+      "inputs": [
+        "post_A",
+        "post_B"
+      ],
+      "threshold": null
+    },
+    "post_A_B_mean:00/01/10/11": {
+      "track": "two",
+      "arms": [
+        "00",
+        "01",
+        "10",
+        "11"
+      ],
+      "inputs": [
+        "post_A",
+        "post_B"
+      ],
+      "threshold": null
+    },
+    "B_revalidation:10/00": {
+      "track": "two",
+      "arms": [
+        "10",
+        "00"
+      ],
+      "inputs": [
+        "B_revalidation"
+      ],
+      "threshold": null
+    },
+    "B_revalidation:11/01": {
+      "track": "two",
+      "arms": [
+        "11",
+        "01"
+      ],
+      "inputs": [
+        "B_revalidation"
+      ],
+      "threshold": null
+    },
+    "B_revalidation:01/00": {
+      "track": "two",
+      "arms": [
+        "01",
+        "00"
+      ],
+      "inputs": [
+        "B_revalidation"
+      ],
+      "threshold": null
+    },
+    "B_revalidation:11/10": {
+      "track": "two",
+      "arms": [
+        "11",
+        "10"
+      ],
+      "inputs": [
+        "B_revalidation"
+      ],
+      "threshold": null
+    },
+    "B_revalidation:00/01/10/11": {
+      "track": "two",
+      "arms": [
+        "00",
+        "01",
+        "10",
+        "11"
+      ],
+      "inputs": [
+        "B_revalidation"
+      ],
+      "threshold": null
+    },
+    "C_preservation:10/00": {
+      "track": "two",
+      "arms": [
+        "10",
+        "00"
+      ],
+      "inputs": [
+        "C_preservation"
+      ],
+      "threshold": null
+    },
+    "C_preservation:11/01": {
+      "track": "two",
+      "arms": [
+        "11",
+        "01"
+      ],
+      "inputs": [
+        "C_preservation"
+      ],
+      "threshold": null
+    },
+    "C_preservation:01/00": {
+      "track": "two",
+      "arms": [
+        "01",
+        "00"
+      ],
+      "inputs": [
+        "C_preservation"
+      ],
+      "threshold": null
+    },
+    "C_preservation:11/10": {
+      "track": "two",
+      "arms": [
+        "11",
+        "10"
+      ],
+      "inputs": [
+        "C_preservation"
+      ],
+      "threshold": null
+    },
+    "C_preservation:00/01/10/11": {
+      "track": "two",
+      "arms": [
+        "00",
+        "01",
+        "10",
+        "11"
+      ],
+      "inputs": [
+        "C_preservation"
+      ],
+      "threshold": null
+    },
+    "full_minus_fixed:11/fixed": {
+      "track": "one",
+      "arms": [
+        "11",
+        "fixed"
+      ],
+      "inputs": [
+        "r4"
+      ],
+      "threshold": null
+    }
+  }
+}
