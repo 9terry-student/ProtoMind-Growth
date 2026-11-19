@@ -415,3 +415,40 @@ def test_empirical_succession_preserves_held_evidence_and_journals_once(evidence
         atomic_write_json(marker, {"tampered": True})
         with pytest.raises(RuntimeError, match="hold drift"):
             succession.verify_successor(evidence.paths, child, ledger)
+
+@pytest.mark.parametrize(("fault", "reason"), [
+    (None, None),
+    ("tampered_supplementary_observations", "unencoded_observations"),
+    ("tampered_supplementary_digest", "reviewer_checkpoint_sha256"),
+    ("missing_required_checkpoint", "incomplete_executor_checkpoints"),
+])
+def test_supplements_are_verified_without_replacing_required_checkpoints(evidence, fault, reason):
+    executor, reviewer = (evidence.results[role] for role in ("executor", "reviewer"))
+    for key in ("per_seed_results", "progress"):
+        executor["checkpoint_manifest"][key] = sha_file(executor["raw_artifacts"][key])
+    unencoded = evidence.artifacts["executor"] / "unencoded.json"
+    rows = load_json(executor["raw_artifacts"]["per_seed_results"])
+    optional = [
+        {"seed": row["seed"], "worlds": {
+            world: {arm: (trace["observation"] - row["draws"]["symbol_shift"]) % 3 for arm, trace in traces.items()}
+            for world, traces in row["worlds"].items()
+        }} for row in rows
+    ]
+    if fault == "tampered_supplementary_observations":
+        optional[0]["worlds"]["primary"]["minimax"] = 99
+    atomic_write_json(unencoded, optional)
+    executor["raw_artifacts"]["unencoded_observations"] = str(unencoded)
+    executor["checkpoint_manifest"]["unencoded_observations"] = sha_file(unencoded)
+    reviewer_rows = Path(reviewer["raw_artifacts"]["per_seed_results"])
+    reviewer["checkpoint_manifest"][reviewer_rows.name] = (
+        "0" * 64 if fault == "tampered_supplementary_digest" else sha_file(reviewer_rows)
+    )
+    if fault == "missing_required_checkpoint":
+        executor["checkpoint_manifest"].pop("00-primary-minimax")
+    _seal(evidence)
+    if reason:
+        with pytest.raises(RuntimeError, match=reason):
+            _verify(evidence)
+        assert not (evidence.cycle / verify.RECEIPT).exists()
+    else:
+        assert _verify(evidence)["independent_empirical_verification_confirmed"]

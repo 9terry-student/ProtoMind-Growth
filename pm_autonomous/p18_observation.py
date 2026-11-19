@@ -197,14 +197,24 @@ def _verify_observations(cycle, protocol, seeds, packet, results, evidence):
              and len(ex_rows) == len(rev_rows) == len(seeds), "incomplete_seed_rows")
     marks = ex["checkpoint_manifest"]
     unit_keys = {f"{index:02}-{world}-{arm}" for index in range(len(seeds)) for world in WORLDS for arm in ARMS}
-    _require(set(marks) == unit_keys and set(ex["raw_artifacts"]) == unit_keys | {"per_seed_results", "progress"},
+    _require(unit_keys <= marks.keys() and unit_keys | {"per_seed_results", "progress"} <= ex["raw_artifacts"].keys(),
              "incomplete_executor_checkpoints")
+    _require(marks.keys() <= ex["raw_artifacts"].keys(), "unbound_executor_checkpoints")
+    for key in ex["raw_artifacts"].keys() - unit_keys:
+        path = _artifact(ex_root, ex, key, ex_files)
+        if key in marks:
+            _require(marks[key] == sha_file(path), f"checkpoint_sha256:{key}")
+    unencoded = []
     primary = {arm: [] for arm in ARMS}
     control = {arm: [] for arm in ARMS}
     effects = []
     for index, (seed, ex_row, rev_row) in enumerate(zip(seeds, ex_rows, rev_rows, strict=True)):
         draws = replay_values(seed, protocol["replay_contract"]["draws"])
         traces = {world: _expected_traces(draws, world) for world in WORLDS}
+        unencoded.append({"seed": seed, "worlds": {
+            world: {arm: (trace["observation"] - draws["symbol_shift"]) % 3 for arm, trace in world_traces.items()}
+            for world, world_traces in traces.items()
+        }})
         for world, scores in (("primary", primary), ("control", control)):
             for arm, expected in traces[world].items():
                 key = f"{index:02}-{world}-{arm}"
@@ -227,16 +237,23 @@ def _verify_observations(cycle, protocol, seeds, packet, results, evidence):
         _same(ex_row, {"seed": seed, "draws": draws, "worlds": traces, "paired_effect": effect}, f"executor_row:{index}")
         _same({"seed": rev_row["seed"], "draws": rev_row["draws"]}, {"seed": seed, "draws": draws}, f"reviewer_seed:{index}")
     _require(all(all(scores) for scores in control.values()), "control_failure")
+    if "unencoded_observations" in ex["raw_artifacts"]:
+        path = _artifact(ex_root, ex, "unencoded_observations", ex_files)
+        _same(load_json(path), unencoded, "unencoded_observations")
 
     references = {name: {"baseline_commit": packet["baseline_commit"], "module": name}
                   for name in packet["gradient_ownership_contract"]["frozen_modules"]}
     reviewer_refs = {name: {**ref, "reference_kind": "unloaded_logical_baseline_reference"} for name, ref in references.items()}
     rev_marks = rev["checkpoint_manifest"]
-    _require(set(rev_marks) == {f"reviewer_{phase}_reference_checkpoint.json" for phase in ("pre", "post")},
+    required_references = {f"reviewer_{phase}_reference_checkpoint.json" for phase in ("pre", "post")}
+    reviewer_paths = {key: _artifact(rev_root, rev, key, rev_files) for key in rev["raw_artifacts"]}
+    named_hashes = {path.name: sha_file(path) for path in reviewer_paths.values()}
+    _require(required_references <= rev_marks.keys() and len(named_hashes) == len(reviewer_paths),
              "incomplete_reviewer_checkpoints")
+    _require(all(named_hashes.get(name) == value for name, value in rev_marks.items()), "reviewer_checkpoint_sha256")
     for phase in ("pre", "post"):
-        path = _artifact(rev_root, rev, f"{phase}_reference_checkpoint", rev_files)
-        _require(rev_marks.get(path.name) == sha_file(path), f"reviewer_reference_sha256:{phase}")
+        path = reviewer_paths[f"{phase}_reference_checkpoint"]
+        _require(path.name == f"reviewer_{phase}_reference_checkpoint.json", f"reviewer_reference_path:{phase}")
         _same(load_json(path), reviewer_refs, f"reviewer_reference:{phase}")
         for role, refs in (("executor", references), ("reviewer", reviewer_refs)):
             audit = results[role]["gradient_ownership_audit"]
@@ -266,7 +283,7 @@ def _verify_observations(cycle, protocol, seeds, packet, results, evidence):
                  and result["metrics"]["losses"] == effects.count(-1) for result in (ex, rev)), "report_counts")
     return {"registered_decision": decision, "traces_per_role": len(unit_keys),
             "primary_scores": {arm: sum(scores) for arm, scores in primary.items()},
-            "world_pairs": len(seeds), "logical_reference_checkpoints_verified": len(rev_marks)}
+            "world_pairs": len(seeds), "logical_reference_checkpoints_verified": len(required_references)}
 
 
 def _legacy_snapshot(paths, cycle, roles):
