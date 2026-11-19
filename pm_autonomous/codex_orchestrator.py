@@ -64,11 +64,14 @@ CLI_CONFIG = (
 )
 RETRYABLE = {"CODEX_QUOTA", "TRANSIENT_FAILURE", "ORDINARY_USAGE_DENIED"}
 DIRECTOR_REJECTION = "DIRECTOR_RESPONSE_REJECTED"
+EMPIRICAL_PROTOCOL_WAIT = "WAIT_PROTOCOL:p18_independent_empirical:"
+DIRECTOR_REPLAY_SHAPE_ERRORS = ("invalid_replay:", "invalid_world_mapping:")
 DIRECTOR_CORRECTABLE = (
     "WAIT_AUTHORITY:p18_", "WAIT_AUTHORITY:operation:", "WAIT_AUTHORITY:incomplete proposal",
     "WAIT_AUTHORITY:non_bool_", "WAIT_AUTHORITY:gradient_ownership_", "WAIT_PROTOCOL:seed_contract:",
     "INTEGRITY_FAILURE:director missing required fields",
     "INTEGRITY_FAILURE:director expected ", "INTEGRITY_FAILURE:director output schema ",
+    *(EMPIRICAL_PROTOCOL_WAIT + reason for reason in DIRECTOR_REPLAY_SHAPE_ERRORS),
 )
 
 
@@ -384,6 +387,17 @@ def role_dispatch_prompt(role: str, request: dict, schema: dict, transport: dict
     return prompt
 
 
+def _validate_director_development(proposal: dict) -> None:
+    try:
+        validate_development_protocol(proposal)
+    except RuntimeError as exc:
+        message = str(exc)
+        if not message.startswith(EMPIRICAL_PROTOCOL_WAIT) or message.startswith(DIRECTOR_CORRECTABLE):
+            raise
+        # A valid Director response can declare a protocol this Supervisor cannot run.
+        # Persist it through the normal slot so the engine journals WAIT_PROTOCOL before seed issuance.
+
+
 def service_slot(
     research_root: Path, status: dict, cli: str, supervisor_args: list[str], *, retry: bool,
     auto_retry_quota: bool = False,
@@ -541,7 +555,7 @@ def service_slot(
         if role == "director" and director_gate is not None:
             director_gate.validate_proposal(payload)
             if request.get("source", {}).get("require_development_protocol") and not payload.get("scientific_hold_reason"):
-                validate_development_protocol(payload)
+                _validate_director_development(payload)
     except RuntimeError as exc:
         if role != "director" or director_gate is None or not str(exc).startswith(DIRECTOR_CORRECTABLE):
             raise

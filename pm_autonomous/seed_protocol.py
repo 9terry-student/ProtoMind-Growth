@@ -120,8 +120,8 @@ def validate_development_protocol(proposal: dict, *, partition_required: bool = 
     prefix = f"Development seeds: {count}."
     if not isinstance(split, str) or not split.startswith(prefix):
         _reject("data_split must start with the declared development seed count")
-    # Detect common conflicting numerical declarations as well as the mandatory exact prefix.
-    other_counts = re.findall(r"\b(\d+)\s+(?:(?:fresh|new|independent|paired|development|dev|distinct|random)\s+)*seeds?\b",
+    # Detect conflicting numerical declarations without treating a version suffix as a seed count.
+    other_counts = re.findall(r"(?<![\w.])(\d+)\s+(?:(?:fresh|new|independent|paired|development|dev|distinct|random)\s+)*seeds?\b",
                               split[len(prefix):], flags=re.IGNORECASE)
     if any(int(value) != count for value in other_counts):
         _reject("conflicting development seed count in data_split")

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from pm_autonomous import partition_runtime as runtime
-from pm_autonomous.codex_orchestrator import _replay_protocol_now_supported
+from pm_autonomous.codex_orchestrator import _replay_protocol_now_supported, _validate_director_development
 from pm_autonomous.core import atomic_write_json, digest, load_json, sha_file
 from pm_autonomous.p18_contract import audit_input_payload
 from pm_autonomous.partition_executor import execute
@@ -301,3 +301,25 @@ def test_only_compatible_old_wait_is_resumable(execution):
     pending["replay_contract"]["world_mapping"]["schema"] = "unsupported"
     atomic_write_json(f.cycle / "PROPOSAL.json", pending)
     assert not _replay_protocol_now_supported(f.cycle, old)
+
+def test_director_response_shape_gets_correction_before_registration():
+    proposal = _native()
+    proposal["replay_contract"]["mapping_details"] = "Extraneous prose"
+    with pytest.raises(RuntimeError, match="invalid_replay:expected exactly algorithm, draws, world_mapping"):
+        _validate_director_development(proposal)
+
+
+def test_unsupported_director_protocol_can_be_archived_and_still_cannot_execute():
+    proposal = _native()
+    proposal["replay_contract"]["world_mapping"]["schema"] = "pm_partition_replay_v99"
+    _validate_director_development(proposal)
+    with pytest.raises(RuntimeError, match="WAIT_PROTOCOL:.*unsupported_replay_mapping"):
+        _protocol(proposal)
+
+def test_seed_count_validation_ignores_dotted_baseline_versions():
+    proposal = _native()
+    proposal["data_split"] = "Development seeds: 16. Exclude frozen v0.10.1 seeds."
+    assert _protocol(proposal)["dev_seed_count"] == 16
+    proposal["data_split"] += " Draw 24 fresh development seeds."
+    with pytest.raises(RuntimeError, match="conflicting development seed count"):
+        _protocol(proposal)

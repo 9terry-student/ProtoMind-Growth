@@ -83,8 +83,9 @@ def _historical_partition(replay):
 
 
 def _keys(value, names, label):
-    if type(value) is not dict or set(value) != set(names.split()):
-        unsupported(f"invalid_{label}")
+    expected = set(names.split())
+    if type(value) is not dict or set(value) != expected:
+        unsupported(f"invalid_{label}:expected exactly {', '.join(sorted(expected))}")
 
 
 def _integer(value, low, high, label):
@@ -173,7 +174,9 @@ def validate_partition_replay(replay, count, minimum_effect):
 
 
 DIRECTOR_PARTITION_INSTRUCTIONS = (
-    'For a new empirical replay, world_mapping must be a JSON object with schema="pm_partition_replay_v1", '
+    'The replay_contract object must contain exactly algorithm, draws and world_mapping. Put explanatory '
+    'notes in the existing proposal text fields. For a new empirical replay, world_mapping must be a JSON object '
+    'with exactly these fields: schema="pm_partition_replay_v1", '
     'candidates (2–256), actions (2–8), observation_modulus (2–64), reset_observation (at least the modulus), '
     'streams={truth,action_shift,symbol_shift} naming three distinct draw labels whose moduli match candidates, '
     'actions and observation_modulus, respectively. partitions={primary,control} contains one list of positive '
