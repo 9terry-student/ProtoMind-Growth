@@ -492,14 +492,21 @@ def service_slot(
             if proposal_path.is_file():
                 proposal = load_json(proposal_path)
                 if request.get("source", {}).get("review_kind") is not None:
-                    from .partition_runtime import LOCK, make_lock, review_prompt, review_source
+                    from .partition_runtime import LOCK, make_lock, verify_prereg_request
+                    from .preregistration import FACTS_FILE, partition_facts
 
+                    cycle = proposal_path.parent
                     contract = validate_development_protocol(proposal, partition_required=True)
-                    lock = load_json(proposal_path.parent / LOCK)
-                    if (lock != make_lock(proposal_path, contract)
-                            or request["source"] != review_source(proposal, lock, cycle_id)
-                            or request["prompt"] != review_prompt(proposal, lock)):
-                        raise RuntimeError("INTEGRITY_FAILURE:partition Reviewer packet differs from the isolated preregistration")
+                    lock = load_json(cycle / LOCK)
+                    if lock != make_lock(proposal_path, contract):
+                        raise RuntimeError("INTEGRITY_FAILURE:partition Reviewer lock differs from the isolated preregistration")
+                    facts_path = cycle / FACTS_FILE
+                    facts = None
+                    if facts_path.is_file():
+                        facts = partition_facts(proposal, lock, contract)
+                        if load_json(facts_path) != facts:
+                            raise RuntimeError("INTEGRITY_FAILURE:partition Reviewer facts differ from the isolated preregistration")
+                    verify_prereg_request(request, cycle, proposal, lock, facts)
                 elif proposal.get("seed_issuance") and request["prompt"] != blind_research_reviewer_prompt(proposal):
                     raise RuntimeError("INTEGRITY_FAILURE:P18 Reviewer packet differs from the isolated preregistration")
         sandbox = attempt / "sandbox"

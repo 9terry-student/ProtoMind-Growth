@@ -137,16 +137,20 @@ def validate_review_response(payload, expected_sha, *, structured=False):
     return payload
 
 
+def verify_prereg_request(request, cycle, proposal, lock, facts):
+    schema = STRUCTURED_REVIEW_SCHEMA if facts is not None else REVIEW_SCHEMA
+    _insist(request["prompt"] == review_prompt(proposal, lock, facts)
+            and request["source"] == review_source(proposal, lock, cycle.name, facts)
+            and request["output_schema"] == schema, "unblinded_preregistration_review")
+
+
 def verify_prereg_review(root, cycle, proposal, lock, review, facts):
     from .slots import RoleSlotLedger
 
     work = cycle / "roles" / REVIEW_JOB
     validate_review_response(review, digest(lock), structured=facts is not None)
     request, receipt = _verified_slot(RoleSlotLedger(root), cycle, "reviewer", work, review, proposal)
-    schema = STRUCTURED_REVIEW_SCHEMA if facts is not None else REVIEW_SCHEMA
-    _insist(request["prompt"] == review_prompt(proposal, lock, facts)
-            and request["source"] == review_source(proposal, lock, cycle.name, facts)
-            and request["output_schema"] == schema, "unblinded_preregistration_review")
+    verify_prereg_request(request, cycle, proposal, lock, facts)
     director_receipt = load_json(cycle / "roles/director/director-SLOT_RECEIPT.json")
     excluded_threads = {director_receipt["subagent_conversation_id"]}
     succession_path = cycle / "SCIENTIFIC_SUCCESSION.json"

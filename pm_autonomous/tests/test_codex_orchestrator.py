@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 import json
 from pathlib import Path
+import shutil
 from uuid import uuid4
 
 import pytest
@@ -10,7 +11,10 @@ import pytest
 from pm_autonomous import codex_orchestrator as worker
 from pm_autonomous import core, engine
 from pm_autonomous.core import PROPOSAL_REQUIRED_TEXT_FIELDS, atomic_write_json, check_scientific_hold, digest, load_json, sha_file
+from pm_autonomous.partition_runtime import LOCK, REVIEW_SCHEMA, STRUCTURED_REVIEW_SCHEMA, make_lock, review_prompt, review_source
+from pm_autonomous.preregistration import FACTS_FILE, partition_facts
 from pm_autonomous.roles import CodexSlotBackend
+from pm_autonomous.seed_protocol import validate_development_protocol
 from pm_autonomous.slots import PM_ROLE_SCHEMAS, RoleSlotLedger
 from pm_autonomous.supervisor import default_runtime_paths
 
@@ -33,6 +37,45 @@ def pending_executor(root: Path) -> tuple[RoleSlotLedger, Path, dict]:
 
 def write_events(path: Path, *events: dict) -> None:
     path.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
+
+
+@pytest.mark.parametrize("packet_kind", ["legacy", "structured", "tampered"])
+def test_partition_reviewer_dispatch_checks_frozen_facts(tmp_path, monkeypatch, packet_kind):
+    root = tmp_path / "research"
+    cycle = root / "experiments/ag-fixture"
+    cycle.mkdir(parents=True)
+    archive = Path(__file__).resolve().parents[2] / "research_snapshots/antigravity/cycles/ag-8772fb7becd67f27"
+    proposal_path = cycle / "PROPOSAL.json"
+    shutil.copyfile(archive / proposal_path.name, proposal_path)
+    proposal = load_json(proposal_path)
+    protocol = validate_development_protocol(proposal, partition_required=True)
+    lock = make_lock(proposal_path, protocol)
+    atomic_write_json(cycle / LOCK, lock)
+    facts = None if packet_kind == "legacy" else partition_facts(proposal, lock, protocol)
+    if facts is not None:
+        atomic_write_json(cycle / FACTS_FILE, {} if packet_kind == "tampered" else facts)
+    schema = REVIEW_SCHEMA if facts is None else STRUCTURED_REVIEW_SCHEMA
+    ledger = RoleSlotLedger(root)
+    slot = ledger.allocate(
+        cycle_id=cycle.name, role="reviewer", provenance={},
+        request={"prompt": review_prompt(proposal, lock, facts),
+                 "source": review_source(proposal, lock, cycle.name, facts), "output_schema": schema},
+    )
+    ledger.claim_intent(slot, execution_mode="LIVE_ANTIGRAVITY_AI_SUBAGENT")
+    atomic_write_json(slot / "OUTPUT_SCHEMA.json", schema)
+    status = {"status": "AWAITING_AGENT_TURN", "pending_slot": {
+        "slot_id": slot.name, "slot_dir": str(slot), "role": "reviewer", "cycle_id": cycle.name,
+    }}
+    atomic_write_json(root / "state/STATUS.json", status)
+
+    def reached_quota(*_args):
+        raise RuntimeError("fixture reached provider admission")
+
+    monkeypatch.setattr(worker, "observe_quota", reached_quota)
+    expected = "Reviewer facts differ" if packet_kind == "tampered" else "reached provider admission"
+    with pytest.raises(RuntimeError, match=expected):
+        worker.service_slot(root, status, __file__, [], retry=False)
+    assert not list(slot.glob("CODEX_CLI/attempt-*/DISPATCH.json"))
 
 
 def test_confirmed_quota_retry_preserves_slot_and_source(tmp_path, monkeypatch):
