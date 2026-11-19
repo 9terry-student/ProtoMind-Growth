@@ -1,0 +1,133 @@
+{
+  "schema": "pm_c22_recovery_preservation_v1",
+  "original_files_verified": 4737,
+  "frozen_git_head": "129e90e1d06b09acd6dd6276008b755be5e78970",
+  "ledger_before_sha256": "88878302088b5790b8e7215728034081029f1217f7f033d7faf6ec6b6f42808f",
+  "ledger_before_head": "69fbf1f8dc260a9dcffc2f2805076e714e91643d0ea2603edc2a83c3df516362",
+  "ledger_prefix_bytes_unchanged": 901473,
+  "append_event": {
+    "hash": "c565b364ce07e4c24be03950118aecb14940acbc3b2028f6a16a80a5cb55d424",
+    "kind": "SCIENTIFIC_HOLD_SUCCESSION",
+    "payload": {
+      "authority_id": "PM-USER-20261116-CONTINUOUS-AUTONOMOUS",
+      "authorization": "EXPLICIT_SUPERVISOR_SUCCESSION_WITH_MATCHING_HOLD_SHA256",
+      "cpu_execution": {
+        "completed_cycle_events": 0,
+        "execution_artifacts": 0,
+        "experiment_slots": 0
+      },
+      "execution_authorized": false,
+      "execution_scope": "LOCAL_CPU_DEVELOPMENT_ONLY",
+      "held_cycle_id": "ag-8772fb7becd67f27",
+      "held_hypothesis_id": "H-P18-C22-WORST-CASE-SURVIVOR-GUARANTEE-VS-REPLY-COUNT-V1",
+      "held_proposal_sha256": "dd80b9420cbbd9fda651ed8f8cac62dcfbf3190c95472fd43bdcad131aa851ed",
+      "held_reviewer_request_sha256": "aecb6f76254d9db19ffa9975fd0ac741627c3f270017a4881a90023b8df3f396",
+      "held_reviewer_response_sha256": "1c1adc8cc8ac746efe787eb4a3f09ab62fc1b4bc8b60eb00070d62dbd48b0f8e",
+      "hold_digest": "dc683ac133a26b270eceb965da9fbcb263fe99ef4bba068db6fa6d44388c90c4",
+      "predecessor_ledger_hash": "69fbf1f8dc260a9dcffc2f2805076e714e91643d0ea2603edc2a83c3df516362",
+      "prior_independent_director_session_id": "01a1f1fd-a35b-74d2-9b9a-b2f51d11b5ee",
+      "prior_independent_reviewer_session_id": "01a1f1ff-4826-7852-b332-991839fbdf1b",
+      "rejection": {
+        "categories": [
+          "OBJECTIVE_REVIEWER_MISREAD"
+        ],
+        "execution_authorized": false,
+        "fact_comparisons": [
+          {
+            "contradicted": true,
+            "evidence": "The control fixture is invalid: its second action lists only 24 groups of four, covering 96 of 120 candidates and preventing verification of the all-pass control.",
+            "fact": "control.action.1.bucket_count",
+            "kind": "FACT",
+            "observed": 24,
+            "verified": 30
+          },
+          {
+            "contradicted": true,
+            "evidence": "The control fixture is invalid: its second action lists only 24 groups of four, covering 96 of 120 candidates and preventing verification of the all-pass control.",
+            "fact": "control.action.1.candidate_total",
+            "kind": "FACT",
+            "observed": 96,
+            "verified": 120
+          }
+        ],
+        "findings": "The normalized replay matches the original, including the named truth, action-shift, and symbol-shift streams with draw domains 120, 2, and 32. In the primary fixture, minimax selects the 24 groups of five and outcome count selects the 25-group action, whose six singletons leave a strict minimax win on 114 of 120 truths under the target of five. Both rankings are strict, so the lowest-physical-ID tie rule does not affect that result. The control fixture is invalid: its second action lists only 24 groups of four, covering 96 of 120 candidates and preventing verification of the all-pass control. The nominal workload is 3,840 prediction cells and 12.8 seconds against the 30-second limit. The 7-of-8 exact sign test has size 9/256 and power 0.94275535 at a win probability of 0.95, meeting both thresholds.",
+        "objections": [
+          {
+            "evidence": "The control fixture is invalid: its second action lists only 24 groups of four, covering 96 of 120 candidates and preventing verification of the all-pass control.",
+            "fact": "control.action.1.bucket_count",
+            "kind": "FACT",
+            "observed": 24
+          },
+          {
+            "evidence": "The control fixture is invalid: its second action lists only 24 groups of four, covering 96 of 120 candidates and preventing verification of the all-pass control.",
+            "fact": "control.action.1.candidate_total",
+            "kind": "FACT",
+            "observed": 96
+          }
+        ],
+        "routes": [
+          "ONE_EXPLICIT_FRESH_CYCLE_SUCCESSION"
+        ],
+        "same_cycle_reviewer_rechecks": 0,
+        "verdict": "REJECTED"
+      },
+      "reserved_hypothesis_id": "H-P18-C22-WORST-CASE-SURVIVOR-GUARANTEE-VS-REPLY-COUNT-V1",
+      "same_cycle_reviewer_rechecks": 0,
+      "schema": "pm_objective_prereg_review_succession_v1",
+      "seed_issuance": {
+        "input_exists": false,
+        "matching_batches": 0,
+        "preregistered_seed_count": 8,
+        "purpose": "H-P18-C22-WORST-CASE-SURVIVOR-GUARANTEE-VS-REPLY-COUNT-V1:ag-8772fb7becd67f27"
+      },
+      "successor_cycle_id": "ag-588475e8cf1f7b9a"
+    },
+    "previous": "69fbf1f8dc260a9dcffc2f2805076e714e91643d0ea2603edc2a83c3df516362",
+    "seq": 144
+  },
+  "ledger_after_sha256": "4364ce972aaf5e65b193bf61eabfdff9a013850c1cc1b760f78822142816f501",
+  "official_completed_cycles": 17,
+  "research_memory_revision": 23,
+  "contramamba_files_verified": 64,
+  "core_generated": {
+    "questions": 0,
+    "hypotheses": 0,
+    "verified_knowledge": 0
+  },
+  "code_commit": "82a9772835c21064a011e8d068793c416592f0c9",
+  "held_cycle": "ag-8772fb7becd67f27",
+  "successor_cycle": "ag-588475e8cf1f7b9a",
+  "hold_file_sha256": "f73aad42a301d5c42baada3075699db01a039e5978eaf89df48b96393c3a2e5c",
+  "successor_file_sha256": "7333be64ae239d8d3741b0d490dfd65e5d0ac3bb39d369508fe2e2ee967da198",
+  "tests": {
+    "targeted": {
+      "passed": 56
+    },
+    "current_without_v05_fixtures": {
+      "skipped": 9,
+      "passed": 315,
+      "failure": 40
+    },
+    "current_fixture_rerun": {
+      "passed": 55
+    },
+    "current_final": {
+      "skipped": 9,
+      "passed": 355
+    },
+    "archived_v09_pinned_source_and_models": {
+      "passed": 20
+    },
+    "collection": {
+      "plain_pytest": "duplicate current and archive module name",
+      "importlib_mode": "legacy test helper import requires prepend mode"
+    },
+    "reports_sha256": {
+      "regression-targeted.xml": "e14fb6c6667b9ab4d6f415f189eb91bc92b226d1916c00653d70f816a49f27cf",
+      "regression-active.xml": "ccf4c2093a60992392140aa3126e5e7b85d9a4e98bc8e358ef728df1f6c89b2d",
+      "regression-frozen-fixtures.xml": "a5152429cd463ce3aea59548e689cb49e141ab7577468de5ebd3094d971dec43",
+      "regression-archive-pinned.xml": "a0509abd7f133d4a97e95d9ee2b5b34516732aebeb38d9f76f2c4811214d5acd"
+    }
+  },
+  "constitution_sync": "PASS"
+}
