@@ -21,7 +21,7 @@ import time
 from typing import Any, Dict, Optional
 
 from .adapters import get_platform_adapter
-from .core import Ledger, RuntimePaths, atomic_write_json, check_scientific_hold, load_json, utc_now_iso
+from .core import Ledger, ResearchMemoryManager, RuntimePaths, atomic_write_json, check_scientific_hold, load_json, utc_now_iso
 from .engine import AntigravityResearchEngine, bootstrap_workspace, upgrade_workspace_authority
 from .restore import restore_workspace_from_snapshot, save_recovery_pointer
 from .roles import AntigravityAutonomousBackend, AntigravitySubagentBackend, CodexSlotBackend
@@ -258,6 +258,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--stage-label", default=None, help="Optional stage label for --backup-now")
     parser.add_argument("--max-cycles", type=int, default=None, help="Maximum cycles before clean exit")
     parser.add_argument("--poll-interval", type=float, default=2.0, help="Sleep seconds between cycles")
+    parser.add_argument("--inquiry-report", action="store_true", help="Include verified inquiry metrics in --status")
     parser.add_argument("--stop", action="store_true", help="Write STOP_REQUEST.json for clean checkpoint stop")
     parser.add_argument("--clear-stop", action="store_true", help="Clear STOP_REQUEST.json before resuming")
     parser.add_argument("--status", action="store_true", help="Print current controller and ledger status")
@@ -270,6 +271,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--research-root", type=Path, default=None)
     parser.add_argument("--baseline-root", type=Path, default=None)
     args = parser.parse_args(argv)
+    if args.inquiry_report and not args.status:
+        parser.error("--inquiry-report requires --status")
     if (args.continuous_codex or args.successor_of) and args.mode != "codex-slots":
         parser.error("continuous Codex and scientific succession require --mode codex-slots")
     if args.successor_of and any((
@@ -405,12 +408,33 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.status:
         st_file = paths.research_root / "state/STATUS.json"
         status = load_json(st_file) if st_file.exists() else {"status": "UNINITIALIZED"}
+        observed_status = dict(status)
         if status.get("cycle_path"):
             try:
                 check_scientific_hold(paths.research_root, Path(status["cycle_path"]).name)
             except RuntimeError as exc:
                 category = str(exc).split(":", 1)[0]
                 status.update(stored_status=status["status"], status=category, reason=str(exc))
+        if args.inquiry_report:
+            from .inquiry import inquiry_summary
+
+            root = paths.research_root
+            with get_platform_adapter().host_lock(root / "state/controller.lock"):
+                if not st_file.is_file() or load_json(st_file) != observed_status:
+                    raise RuntimeError("STATUS_CHANGED:retry inquiry report at a checkpoint")
+                if not (root / "registry/events.sqlite").is_file():
+                    raise RuntimeError("INTEGRITY_FAILURE:inquiry report requires the live ledger")
+                report_ledger = Ledger(root / "registry/events.sqlite")
+                try:
+                    report_ledger.verify()
+                    memory = ResearchMemoryManager(root)
+                    memory.verify_lineage()
+                    status["scientific_inquiry"] = inquiry_summary(
+                        report_ledger.records("CYCLE_COMPLETED"), memory.load(),
+                        report_ledger.records("FAILURE_REVISION"),
+                    )
+                finally:
+                    report_ledger.close()
         print(json.dumps(status))
         return 0
 

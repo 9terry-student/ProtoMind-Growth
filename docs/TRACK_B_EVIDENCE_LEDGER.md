@@ -84,3 +84,18 @@ GPU ZIP SHA-256 `70e18b18e60acd763bee6c7ed9ab0f1375c10a413136857d76e10bc04a9655e
 **다음 가설** · 탐색 정책의 이동 창 진전 추정치를 고정 독립 프로브와 비교한다. 경로 지원·용량·계산을 통제한 고정 전문가와 동적 세포를 독립 환경 변화에서 비교한다.
 
 [공식 Track B 산출물](https://drive.google.com/drive/folders/1h26OEu_xXRcRhk0FsQLwY2xrhwGu8PQ6) · [검증 보고서](https://drive.google.com/file/d/1ob-qRedmB1U703NBloBmnqAUV4cFW-Dx/view?usp=drivesdk)
+
+## 공식 자율 연구 C15~C21 · 2026-11-19 증거 색인
+
+| 기록 | 보존된 결과와 적용 범위 |
+| --- | --- |
+| C15 V1 | R4 식별 불가능성과 반례 기억 효과의 인과적 혼동으로 SCIENTIFIC_HOLD. 원본 슬롯과 영수증을 유지한다. |
+| C15 V2 | 합성 진단 Track 1에서 R4 표현 재사용의 긍정적 개발 증거. Track 2에서 직접·합성 예측의 괴리, 레짐 혼합과 갱신 승인 문제를 확인했다. 자율 지식 재사용과 재구성의 선행 증거로 기록한다. |
+| C18 · ag-c475b793092854c5 | 독립 개발 검증 20승·4무·0패/24쌍. 외부 Director가 설계한 합성 세계와 탐색 정책을 검증했다. |
+| C19 · ag-f193b65195fe4639 | H-P18-C19-THRESHOLD-MASS-VS-MINIMAX-SINGLE-PROBE-V1. 개발 16시드, threshold_mass 대 minimax 13승·3무·0패. 최소 12승, 단측 정확 이항 p=0.0106353759765625. Reviewer VERIFIED_RESEARCH, 시드별 원시 결과 일치, Supervisor와 Critic 검증 완료. 역할 실행 0.00498250초와 Supervisor 검증 0.01279540초를 합한 영수증은 0.01777790초/20초다. Codex 역할 응답 시간은 별도다. |
+| C20 · ag-bc7fdd3d01eb46d8 | 개발 24쌍에서 21승. 독립 Reviewer VERIFIED_RESEARCH. 고정 fixture에서 성공 버킷의 세분화가 outcome_count 순위를 바꾸는 조건을 외부 문제에서 검증했다. |
+| C21 · ag-94d8efa143414624 | VALIDATE_PROPOSAL에서 WAIT_PROTOCOL. 사전등록은 대립 승률 0.8을 가정했다. 연속 후보 배치의 첫 선택 패스 집합 6~19, 둘째 14~19를 대조하면 두 행동 레이블 회전 모두 엄격한 승리는 ID 6~13의 8/20이다. 24쌍 중 17승 기준의 실제 fixture 검정력은 약 0.002204이다. 원래 제안과 슬롯을 남기고 신규 설계에만 새 사전등록을 적용한다. |
+
+C18~C20은 외부 지정 탐구 성과다. C15 V2는 별도의 합성 진단이다. Core의 자체 질문, 검증된 신규 원리, 사람에게 알려지지 않은 발견은 이 결과에서 승인하지 않았다. 원본 증거는 [공식 사이클 스냅샷](../research_snapshots/antigravity/cycles)과 [휴대 원장](../research_snapshots/antigravity/registry/events_snapshot.jsonl)에 연결한다.
+
+회귀에서 보존할 과거 결함에는 JSON 내부 이스케이프, 종료 이벤트 불완전 및 UNKNOWN_OUTCOME, 24개와 3개 시드의 불일치, 발급 전 검증 누락, 세계 매핑 누락, Executor 검증 전 false와 Supervisor 사후 검증의 혼동, Reviewer Contracts.port_id 구현 문장 노출, 거부 판정의 사후 승인, 고정 해시 전용 재현의 한계, 역할 종료·복구·백업의 중복 실행 위험이 포함된다. partition v1의 선언형 범위와 상태 구분은 [운영 기록](CODEX_AUTOMATION_RUNBOOK_KO.md)을 따른다.

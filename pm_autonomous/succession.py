@@ -1,5 +1,6 @@
 """Journal a scoped handoff from a held experiment to a fresh Director slot."""
 
+from fractions import Fraction
 from pathlib import Path
 import re
 from uuid import UUID
@@ -8,6 +9,8 @@ from .core import (
     CONTINUOUS_AUTONOMOUS_AUTHORITY_ID, AuthorityGate, Ledger, RuntimePaths,
     digest, load_json, load_scientific_hold, once_write_json, sha_bytes_lf, sha_file,
 )
+from .partition_contract import validate_partition_replay
+from .seed_protocol import validate_development_protocol
 from .slots import RESPONSE_INVALID, RoleSlotLedger, verify_response_repair_authorization
 
 
@@ -15,6 +18,11 @@ EVENT = "SCIENTIFIC_HOLD_SUCCESSION"
 FILE = "SCIENTIFIC_SUCCESSION.json"
 DEV_SCOPE = "LOCAL_CPU_DEVELOPMENT_ONLY"
 EMPIRICAL_SUCCESSION = "pm_empirical_integrity_succession_v1"
+PREREGISTRATION_SUCCESSION = "pm_unissued_partition_succession_v1"
+PARTITION_POWER_HOLD = "WAIT_PROTOCOL:p18_independent_empirical:alternative_exceeds_fixture_win_probability"
+PROTOCOL_SUCCESSIONS = frozenset({
+    "pm_protocol_hold_succession_v1", "pm_replay_protocol_succession_v1", PREREGISTRATION_SUCCESSION,
+})
 EMPIRICAL_PREDECESSOR_ERROR = "INTEGRITY_FAILURE:empirical_domain_missing_observation_verification:executor"
 
 
@@ -290,6 +298,94 @@ def _empirical_integrity_context(paths: RuntimePaths, held_id: str, ledger: Ledg
     }, successor_id
 
 
+def _unissued_partition_context(paths: RuntimePaths, held_id: str, ledger: Ledger) -> tuple[dict, str]:
+    """Revalidate the terminal Director receipt and the pre-issuance statistical rejection."""
+    if not re.fullmatch(r"ag-[a-z0-9-]+", held_id):
+        raise RuntimeError("INTEGRITY_FAILURE:invalid held partition cycle ID")
+    root = paths.research_root
+    held = root / "experiments" / held_id
+    proposal_path = held / "PROPOSAL.json"
+    proposal = load_json(proposal_path)
+    if not any(event.get("cycle_id") == held_id and event.get("status") == "WAIT_PROTOCOL"
+               and event.get("error") == PARTITION_POWER_HOLD for event in ledger.records("FAILURE_REVISION")):
+        raise RuntimeError("INTEGRITY_FAILURE:missing preregistration rejection in ledger")
+    try:
+        validate_development_protocol(proposal, partition_required=True)
+    except RuntimeError as exc:
+        if str(exc) != PARTITION_POWER_HOLD:
+            raise
+    else:
+        raise RuntimeError("INTEGRITY_FAILURE:original partition rejection no longer reproduces")
+
+    checkpoint = root / "checkpoints" / paths.agent_id / held_id / "VALIDATE_PROPOSAL.json"
+    stopped = load_json(checkpoint)
+    if (stopped["cycle_id"] != held_id or stopped["stage"] != "VALIDATE_PROPOSAL"
+            or stopped["state"].get("status") != "WAIT_PROTOCOL"
+            or stopped["state"].get("reason") != PARTITION_POWER_HOLD
+            or stopped["state"].get("hypothesis_id") != proposal["hypothesis_id"]):
+        raise RuntimeError("INTEGRITY_FAILURE:pre-issuance checkpoint drift")
+
+    allowed_files = {
+        "GOAL_SNAPSHOT.json", "PROPOSAL.json", "roles/director/director-SLOT_RECEIPT.json",
+        "roles/director/director-slot-attempts.json", "roles/director/director-slot-binding.json",
+    }
+    if any(p.relative_to(held).as_posix() not in allowed_files for p in held.rglob("*") if p.is_file()):
+        raise RuntimeError("UNKNOWN_OUTCOME:held partition has post-Director evidence")
+    if any(p.is_file() for p in (paths.workspaces_root / "cycles" / held_id).rglob("*")):
+        raise RuntimeError("UNKNOWN_OUTCOME:held partition has an experiment workspace")
+    batches = load_json(root / "authority/DEV_SEED_REGISTRY.json")["batches"]
+    if any(batch["purpose"].endswith(f":{held_id}") for batch in batches):
+        raise RuntimeError("INTEGRITY_FAILURE:held partition has issued development seeds")
+
+    slots = RoleSlotLedger(root)
+    pointer = load_json(held / "roles/director/director-SLOT_RECEIPT.json")
+    slot_id = pointer["slot_id"]
+    if not re.fullmatch(r"[a-f0-9]{32}", slot_id):
+        raise RuntimeError("INTEGRITY_FAILURE:invalid held partition Director slot ID")
+    slot = slots.slots_dir / slot_id
+    binding = slots.verify_slot_binding(slot)
+    capsule = slots.load_verified_result(slot)
+    for other in slots.slots_dir.glob("*/job.json"):
+        job = load_json(other)
+        if job.get("cycle_id") == held_id and other.parent != slot:
+            raise RuntimeError("UNKNOWN_OUTCOME:held partition has another role slot")
+    completions = list(slot.glob("CODEX_CLI/attempt-*/COMPLETION.json"))
+    if len(completions) != 1:
+        raise RuntimeError("INTEGRITY_FAILURE:missing unique held partition Director completion")
+    completion = load_json(completions[0])
+    if (
+        binding["cycle_id"] != held_id or binding["role"] != "director"
+        or capsule["response"] != proposal or capsule["ledger_hash"] != pointer["ledger_hash"]
+        or capsule["execution_provenance"] != "LIVE_CODEX_SLOT_AGENT"
+        or not capsule.get("subagent_conversation_id")
+        or completion["thread_id"] != capsule["subagent_conversation_id"]
+        or completion["request_sha256"] != binding["request_sha256"]
+        or completion["intent_sha256"] != capsule["intent_sha256"]
+        or completion["response_sha256"] != capsule["response_sha256"]
+        or completion["events_sha256"] != sha_file(completions[0].with_name("events.jsonl"))
+    ):
+        raise RuntimeError("INTEGRITY_FAILURE:held partition Director receipt drift")
+    plan = proposal["statistical_plan"]
+    validated = validate_partition_replay(proposal["replay_contract"], proposal["dev_seed_count"], plan["min_effect"])
+    fixture_probability = Fraction(validated["fixture_win_fraction"])
+    context = {
+        "schema": PREREGISTRATION_SUCCESSION, "held_cycle_id": held_id,
+        "held_hypothesis_id": proposal["hypothesis_id"], "held_proposal_sha256": sha_file(proposal_path),
+        "hold_digest": sha_file(checkpoint), "held_slot_id": slot_id,
+        "held_slot_intent_sha256": sha_file(slot / "INTENT.json"),
+        "held_director_completion_sha256": sha_file(completions[0]),
+        "prior_independent_director_session_id": capsule["subagent_conversation_id"],
+        "hold_reason": PARTITION_POWER_HOLD,
+        "fixture_strict_win_fraction": str(fixture_probability),
+        "preregistered_alternative": plan["alternative_win_probability"],
+        "predecessor_question": proposal["question"],
+        "reserved_hypothesis_id": proposal["hypothesis_id"],
+        "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID, "execution_scope": DEV_SCOPE,
+    }
+    successor_id = "ag-" + digest(context)[:16]
+    return {**context, "successor_cycle_id": successor_id}, successor_id
+
+
 def journal_successor(paths: RuntimePaths, held_id: str, state: dict, ledger: Ledger) -> tuple[Path, dict]:
     """Under the controller lock, persist evidence and an idempotent transition event."""
     require_continuous_authority(paths)
@@ -302,6 +398,8 @@ def journal_successor(paths: RuntimePaths, held_id: str, state: dict, ledger: Le
         context, successor_id = _empirical_integrity_context(paths, held_id, ledger)
     elif replay_rejected:
         context, successor_id = _replay_context(paths, held_id, ledger)
+    elif protocol and state.get("reason") == PARTITION_POWER_HOLD and state.get("stage") == "VALIDATE_PROPOSAL":
+        context, successor_id = _unissued_partition_context(paths, held_id, ledger)
     elif protocol:
         context, successor_id = _protocol_context(paths, held_id, ledger)
     else:
@@ -346,6 +444,8 @@ def verify_successor(paths: RuntimePaths, cycle: Path, ledger: Ledger) -> dict |
         verified, successor_id = _protocol_context(paths, event["held_cycle_id"], ledger)
     elif event.get("schema") == "pm_replay_protocol_succession_v1":
         verified, successor_id = _replay_context(paths, event["held_cycle_id"], ledger)
+    elif event.get("schema") == PREREGISTRATION_SUCCESSION:
+        verified, successor_id = _unissued_partition_context(paths, event["held_cycle_id"], ledger)
     elif event.get("schema") == EMPIRICAL_SUCCESSION:
         verified, successor_id = _empirical_integrity_context(paths, event["held_cycle_id"], ledger)
     else:

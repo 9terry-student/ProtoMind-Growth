@@ -13,6 +13,7 @@ from .core import (
 )
 from .isolation import inspect_source
 from .ports.v101_diagnostics import DiagnosticPort, get_diagnostic_port
+from .inquiry import POLICY as INQUIRY_POLICY
 from .seed_protocol import DIRECTOR_FIELDS, DIRECTOR_INSTRUCTIONS
 from .slots import (
     AwaitingAgentTurn,
@@ -976,6 +977,8 @@ class AntigravitySubagentBackend(RoleBackend):
             "Never modify Codex/ContraMamba, never expose oracle truth or external-agent solved answers to independent Core discovery paths (`oracle_to_model: false`), never mutate frozen baseline a5c9713 or Cycles 1-10, never reuse frozen v0.10.1 confirmation seeds, and never use paid/API/quota bypass.\n"
             f"Context={canonical(enriched_context)}"
         )
+        if "constitution_revision" in goal:
+            prompt += "\n" + INQUIRY_POLICY
         empirical_succession = (context.get("scientific_succession") or {}).get("schema") == "pm_empirical_integrity_succession_v1"
         if empirical_succession:
             prompt += (
@@ -1033,6 +1036,8 @@ class AntigravitySubagentBackend(RoleBackend):
                 "baseline_commit": context.get("baseline_commit"),
                 "memory_sha256": digest(context.get("memory", {})),
                 "goal_sha256": digest(goal),
+                **({"constitution_revision": goal["constitution_revision"]["revision"]}
+                   if "constitution_revision" in goal else {}),
                 "p18_required": p18_active,
                 **({"require_development_protocol": True} if context.get("require_development_protocol") else {}),
                 **({"parent_hypothesis_id": context["required_parent_hypothesis_id"]}

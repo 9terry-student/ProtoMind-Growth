@@ -31,7 +31,7 @@ from .slots import (
     blind_research_reviewer_prompt, validate_slot_response,
 )
 from .supervisor import default_runtime_paths, main as supervisor
-from .succession import FILE as SUCCESSION_FILE, require_continuous_authority, verify_successor
+from .succession import FILE as SUCCESSION_FILE, PROTOCOL_SUCCESSIONS, require_continuous_authority, verify_successor
 
 
 # The slot contracts allow role-specific nested and optional values. Transport the
@@ -708,7 +708,7 @@ def drive(
                         packet = load_json(pending_dir / "REQUEST.json")
                         succession_file = cycle / SUCCESSION_FILE if cycle else None
                         protocol_successor = (succession_file and succession_file.is_file()
-                                              and load_json(succession_file)["schema"] in {"pm_protocol_hold_succession_v1", "pm_replay_protocol_succession_v1"})
+                                              and load_json(succession_file)["schema"] in PROTOCOL_SUCCESSIONS)
                         if packet.get("response_repair_of") or protocol_successor:
                             # Verify a durable backup before the controller consumes the capsule.
                             continue

@@ -69,9 +69,12 @@ from .research_runner import (
     verify_research_agreement,
 )
 from .roles import AntigravityAutonomousBackend, CodexSlotBackend, RoleBackend
+from .inquiry import cycle_goal_snapshot, inquiry_cycle_evidence, inquiry_summary
 from .seed_protocol import SINGLE_PROBE_MAPPING, development_count, score_development_protocol, validate_development_protocol
 from .slots import DEFAULT_RESEARCH_OUTPUT_CONTRACT, AwaitingAgentTurn, RoleSlotLedger
-from .succession import DEV_SCOPE, EMPIRICAL_SUCCESSION, journal_successor, require_continuous_authority, verify_successor
+from .succession import (
+    DEV_SCOPE, EMPIRICAL_SUCCESSION, PROTOCOL_SUCCESSIONS, journal_successor, require_continuous_authority, verify_successor,
+)
 
 
 DEVELOPMENT_INPUT_HOLD = "DEVELOPMENT_INPUT_HOLD.json"
@@ -674,9 +677,7 @@ class AntigravityResearchEngine:
                     "DIRECTOR",
                     cycle_path=str(successor),
                     status="SUCCESSOR_READY",
-                    reason=("PROTOCOL_HOLD_SUCCESSION" if context["schema"] in {
-                        "pm_protocol_hold_succession_v1", "pm_replay_protocol_succession_v1", EMPIRICAL_SUCCESSION,
-                    }
+                    reason=("PROTOCOL_HOLD_SUCCESSION" if context["schema"] in PROTOCOL_SUCCESSIONS | {EMPIRICAL_SUCCESSION}
                             else "SCIENTIFIC_HOLD_SUCCESSION"),
                 )
                 return context
@@ -935,9 +936,16 @@ class AntigravityResearchEngine:
         memory = self.memory.load()
         goal_path = self.paths.research_root / "state/GOAL.json"
         goal = load_json(goal_path) if goal_path.exists() else {}
+        frozen_goal_path = cycle_dir / "GOAL_SNAPSHOT.json"
+        if frozen_goal_path.is_file():
+            goal = cycle_goal_snapshot(self.paths.repo_root, frozen_goal_path, goal)
         if not proposal_path.exists():
             self.save_status(state, "CHECK_AUTHORITY", status="RUNNING")
-            once_write_json(cycle_dir / "GOAL_SNAPSHOT.json", goal)
+            if not frozen_goal_path.is_file():
+                if self.continuous_codex and isinstance(self.backend, CodexSlotBackend):
+                    goal = cycle_goal_snapshot(self.paths.repo_root, frozen_goal_path, goal)
+                else:
+                    once_write_json(frozen_goal_path, goal)
             completed_ports = [r.get("port_id") for r in done_records if r.get("port_id")]
             completed_hids = [r.get("hypothesis_id") for r in done_records if r.get("hypothesis_id")]
             available_ports = [
@@ -987,6 +995,8 @@ class AntigravityResearchEngine:
                     "available_ports": available_ports,
                     "prior_fingerprints": prior_fingerprints,
                     "p18_selection_brief": selection_brief,
+                    **({"inquiry_summary": inquiry_summary(earlier_cycles, memory, ledger.records("FAILURE_REVISION"))}
+                       if "constitution_revision" in goal else {}),
                     **({"required_parent_hypothesis_id": parent} if parent else {}),
                     **({"require_development_protocol": True} if isinstance(self.backend, CodexSlotBackend) else {}),
                     **({"scientific_succession": succession} if succession else {}),
@@ -995,6 +1005,21 @@ class AntigravityResearchEngine:
             once_write_json(proposal_path, proposal)
 
         proposal = load_json(proposal_path)
+        director_receipt = cycle_dir / "roles/director/director-SLOT_RECEIPT.json"
+        if director_receipt.is_file() and isinstance(self.backend, CodexSlotBackend):
+            slot_id = load_json(director_receipt)["slot_id"]
+            slot_ledger = RoleSlotLedger(self.paths.research_root)
+            slot = slot_ledger.slots_dir / slot_id
+            if slot.parent != slot_ledger.slots_dir or slot.name != slot_id:
+                raise RuntimeError("INTEGRITY_FAILURE:invalid Director charter slot path")
+            job = slot_ledger.verify_slot_binding(slot)
+            meta = load_json(slot / "REQUEST.json").get("source") or {}
+            if (meta.get("constitution_revision") or goal.get("constitution_revision")) and (
+                job["cycle_id"] != cycle_id or job["role"] != "director"
+                or meta.get("goal_sha256") != digest(goal)
+                or meta.get("constitution_revision") != (goal.get("constitution_revision") or {}).get("revision")
+            ):
+                raise RuntimeError("INTEGRITY_FAILURE:Director charter differs from frozen context")
         state["hypothesis_id"] = proposal["hypothesis_id"]
 
         self.save_status(state, "VALIDATE_PROPOSAL")
@@ -1005,6 +1030,7 @@ class AntigravityResearchEngine:
                 if path != proposal_path and (
                     (path.parent / "REGISTERED.json").is_file()
                     or (path.parent / "SCIENTIFIC_HOLD.json").is_file()
+                    or (succession and path.parent.name == succession["held_cycle_id"])
                     or any(r["cycle_id"] == path.parent.name for r in earlier_cycles)
                 )
             ]
@@ -1705,6 +1731,12 @@ class AntigravityResearchEngine:
                         "next_research_implications": interp.get("next_research_implications"),
                     }
                 )
+            if "constitution_revision" in goal:
+                record["constitution_revision"] = goal["constitution_revision"]
+                record["inquiry_evidence"] = inquiry_cycle_evidence(
+                    partition_replay=bool(partition_lock),
+                    external_transfer=proposal.get("external_knowledge_transfer") is True,
+                )
             once_write_json(exp_rec_path, record)
 
         self.save_status(state, "ARCHIVE")
@@ -1781,6 +1813,9 @@ class AntigravityResearchEngine:
                 "information_gain": interp.get("information_gain"),
                 "compute_and_interaction_cost": interp.get("compute_and_interaction_cost"),
                 "next_research_implications": interp.get("next_research_implications"),
+                **({"inquiry_evidence": record["inquiry_evidence"],
+                    "constitution_revision": record["constitution_revision"]}
+                   if "inquiry_evidence" in record else {}),
             }
         confirmed_entry: Dict[str, Any] = {
             "cycle_id": cycle_id,

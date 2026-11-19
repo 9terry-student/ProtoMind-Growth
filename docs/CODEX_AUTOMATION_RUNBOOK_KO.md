@@ -82,3 +82,13 @@ python -B -m pm_autonomous.supervisor --research-root $RestoredRoot --status
 ```
 
 `--restore`는 원장과 ResearchMemory 계보를 검증한다. 이미 존재하는 SQLite 원장이 요청한 체인과 다르면 그대로 중단한다. 연구 루트를 옮긴 경우 원본을 남긴 채 복구 사본의 상태 경로를 검증된 내부 사이클·슬롯 디렉터리로 정리하고, 모든 절대 경로 및 희소 아카이브의 누락을 점검한다. 기존 V1 보류가 Git 스냅샷에서도 적용되는지 확인한다. 완료 영수증, 보존된 체크포인트와 현재 단계의 일치 여부를 검토한 뒤 실행 가능 판정을 내린다.
+
+## P18 개정 활성화 및 개발 계약의 범위
+
+정본 검사에는 `python -B tools/sync_research_constitution.py --check`를 실행한다. 승인된 신규 사이클은 해시를 점검한 P18 원문과 버전을 Director의 GOAL 스냅샷에 결합한다. 기존 GOAL 스냅샷이나 열린 역할 요청은 해당 사이클의 버전보다 우선한다. 레거시 authority/RESEARCH_CONSTITUTION.md와 기존 승인 레지스트리의 출처 해시는 역사적 증거다.
+
+partition v1은 로컬 CPU에서 후보 2~256개, 행동 2~8개, 결정론적 세계 두 개, 단일 탐침, threshold_mass/minimax/outcome_count, 재현 가능한 시드·버킷·동률과 엄격 승리 검정을 지원한다. 비균일 사전, 다단계 탐침, 미검증 매핑 및 임의 실행 코드는 WAIT_PROTOCOL에서 차단한다. 양 역할의 독립 결과, 원시 행 및 예산을 Supervisor가 대조한다. 사전등록 대안 승률은 연속 후보 ID의 승리 집합과 모든 행동 회전을 열거한 fixture 확률 이하여야 한다.
+
+요약 조회는 python -B -m pm_autonomous.supervisor --mode codex-slots --status --inquiry-report를 사용한다. pm_inquiry_summary_v1에서 공식 완료 수와 메모리 리비전은 원장·계보로 읽으며, 외부 개발 검정 성공은 명시적 외부 출처·독립 VERIFIED_RESEARCH·승리 기준·예산 통과를 모두 요구한다. 공급된 후보 비교, Core 자체 생성 질문·가설·독립 지식, 재발견·환경 규칙·인간 미지의 발견, 반례 재검증 및 후속 질문 계보를 합산하지 않는다. 0은 입증 건수이며 null은 계측되지 않은 항목이다. 실패 상태 값은 이벤트 수이므로 동일 사건의 반복 이벤트가 포함될 수 있다. 새 사이클의 ResearchMemory는 기존 P18 평가 아래에 버전이 붙은 부가 기록을 포함한다.
+
+시드 발급 전 대립 승률 검증이 C21과 같은 이유로 실패하면 --successor-of가 해당 원장 이벤트, VALIDATE_PROPOSAL 체크포인트, 거부 재현, 독립 Director 슬롯·종료 해시, 후속 역할·입력·발급·CPU 작업 부재를 검증한다. 별도 사이클에서 신규 Director가 사전등록한다. 그 응답의 영수증과 백업을 검증한 뒤 Supervisor가 후보를 처리한다. C21 원본은 보류 기록으로 유지한다.
