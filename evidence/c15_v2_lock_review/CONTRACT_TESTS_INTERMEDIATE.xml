@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="15" time="0.822" timestamp="2026-11-20T07:10:18.021215+09:00" hostname="Home"><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_true_r4_design_degeneracy_and_zero_query_variance" time="0.094" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_learned_representation_collapse_cannot_help_contrast" time="0.001" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_observed_archive_shortage_and_contract_violation" time="0.004" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_current_event_miss_preserves_other_track" time="0.005" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_missing_internal_external_and_unreceipted_restart" time="0.012"><failure message="KeyError: 'previous_meter_sha256'">tmp_path = WindowsPath('C:/Users/Home1/AppData/Local/Temp/pytest-of-Home1/pytest-910/test_missing_internal_external0')
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000019F87CDD350&gt;
+
+    def test_missing_internal_external_and_unreceipted_restart(tmp_path, monkeypatch):
+        assert c.audit_result(tmp_path)["status"] == "UNKNOWN_OUTCOME"
+        monkeypatch.setattr(c, "safe_output", lambda path: path)
+        with pytest.raises(c.ContractFailure) as error:
+            c.supervise(tmp_path, "resume")
+        assert error.value.status == "UNKNOWN_OUTCOME"
+        receipt = {"status": "SYNTHETIC_COMPLETE", "worlds": [], "files": {"INTENT.json": "x", "DECISION.json": "y"}}
+        once_write_json(tmp_path / "COMPLETE.json", receipt)
+        assert c.audit_result(tmp_path)["status"] == "INDETERMINATE_MEASUREMENT"
+        once_write_json(tmp_path / "METER-FINAL.json",
+                        {"status": "SYNTHETIC_COMPLETE", "receipt_sha256": sha_file(tmp_path / "COMPLETE.json")})
+        with pytest.raises(c.ContractFailure) as missing:
+&gt;           c.audit_result(tmp_path)
+
+pm_autonomous\tests\test_c15_lock.py:92: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = WindowsPath('C:/Users/Home1/AppData/Local/Temp/pytest-of-Home1/pytest-910/test_missing_internal_external0')
+trusted_terminal_sha256 = None
+
+    def audit_result(path, trusted_terminal_sha256=None):
+        """Resolve the runtime envelope and reconstruct the scientific verdict from world units."""
+        if not (path / "METER-FINAL.json").is_file():
+            eligibility = "missing_external" if (path / "COMPLETE.json").is_file() else "unreceipted_restart"
+            return {"status": fault(eligibility)["status"], "issue": eligibility}
+        outer = path / "METER-FINAL.json"
+        if trusted_terminal_sha256 is not None and sha_file(outer) != trusted_terminal_sha256:
+            raise ContractFailure("INTEGRITY_FAILURE", "external meter trust anchor mismatch")
+        report = load_json(outer)
+        if report["status"] != "SYNTHETIC_COMPLETE":
+            if report["receipt_sha256"] is not None:
+                observed = path / report["receipt_name"]
+                if not observed.is_file() or sha_file(observed) != report["receipt_sha256"]:
+                    raise ContractFailure("INTEGRITY_FAILURE", "failure evidence missing or changed")
+            return {"status": report["status"], "meter": report}
+        receipt_path = path / "COMPLETE.json"
+        if not receipt_path.is_file() or sha_file(receipt_path) != report["receipt_sha256"]:
+            raise ContractFailure("INTEGRITY_FAILURE", "internal terminal receipt missing or changed")
+        receipt = load_json(receipt_path)
+&gt;       pause_anchor = report["previous_meter_sha256"]
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'previous_meter_sha256'
+
+pm_autonomous\c15_lock.py:762: KeyError</failure></testcase><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_measurement_budget_and_failure_precedence" time="0.003" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_measured_worker_cpu_exceeds_synthetic_budget" time="0.131" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_duplicate_contrast_shares_measurement_failure" time="0.001" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_checkpoint_worker_rejects_incompatible_data[bytes-SHA-256 mismatch]" time="0.090" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_checkpoint_worker_rejects_incompatible_data[stage-checkpoint identity mismatch]" time="0.085" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_checkpoint_worker_rejects_incompatible_data[nonfinite-invalid Track 1 checkpoint shape]" time="0.087" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_checkpoint_worker_rejects_incompatible_data[oracle-unsupported worker packet]" time="0.087" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_reload_predictions_disagreement" time="0.001" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_balanced_ood_and_independent_normal_query" time="0.004" /><testcase classname="pm_autonomous.tests.test_c15_lock" name="test_custody_dry_run_overlap_release_and_domains" time="0.001" /></testsuite></testsuites>
