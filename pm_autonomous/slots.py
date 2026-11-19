@@ -208,11 +208,13 @@ def validate_slot_response(
 ) -> Dict[str, Any]:
     source = request.get("source") or {}
     if role == "reviewer" and source.get("review_kind") is not None:
-        from .partition_runtime import REVIEW_KIND, REVIEW_SCHEMA, validate_review_response
+        from .partition_runtime import REVIEW_KIND, REVIEW_SCHEMA, STRUCTURED_REVIEW_SCHEMA, validate_review_response
 
-        if source["review_kind"] != REVIEW_KIND or request.get("output_schema") != REVIEW_SCHEMA:
+        structured = "facts_sha256" in source
+        schema = STRUCTURED_REVIEW_SCHEMA if structured else REVIEW_SCHEMA
+        if source["review_kind"] != REVIEW_KIND or request.get("output_schema") != schema:
             raise RuntimeError("INTEGRITY_FAILURE:unsupported preregistration review slot")
-        return validate_review_response(response, source["contract_sha256"])
+        return validate_review_response(response, source["contract_sha256"], structured=structured)
     p18_required = bool(source.get("p18_required")) or (
         role == "director" and isinstance(response, dict)
         and response.get("authority_id") == "PM-USER-20261116-CONTINUOUS-AUTONOMOUS"

@@ -11,6 +11,9 @@ from .p18_observation import RECEIPT, _verified_slot, _write_receipt
 from .partition_contract import _winning_actions
 from .partition_executor import execute
 from .partition_reviewer import reproduce
+from .preregistration import (
+    ADJUDICATION_FILE, FACTS_FILE, HOLD_FILE, OBJECTION_TYPES, REJECTION, partition_facts, rejection_decision,
+)
 from .seed_protocol import replay_values, score_development_protocol
 
 LOCK = "PARTITION_REPLAY_LOCK.json"
@@ -19,6 +22,10 @@ REVIEW_KIND = "pm_partition_prereg_review_v1"
 REVIEW_SCHEMA = {
     "required": ["verdict", "findings", "contract_sha256"],
     "enums": {"verdict": ["APPROVED", "REJECTED"]},
+}
+STRUCTURED_REVIEW_SCHEMA = {
+    "required": [*REVIEW_SCHEMA["required"], "objections"],
+    "enums": REVIEW_SCHEMA["enums"],
 }
 ROLES = {"executor": execute, "reviewer": reproduce}
 
@@ -49,7 +56,7 @@ def make_lock(proposal_path, protocol):
     }
 
 
-def review_prompt(proposal, lock):
+def review_prompt(proposal, lock, facts=None):
     original = proposal["replay_contract"]
     plan = proposal["statistical_plan"]
     wall = proposal["budget_ceiling"]["preregistered_budget_seconds"]
@@ -66,6 +73,27 @@ def review_prompt(proposal, lock):
         )},
         "contract_sha256": digest(lock),
     }
+    if facts is not None:
+        packet["statistical_plan"]["estimand"] = plan["estimand"]
+        packet["scientific_scope"] = {key: proposal[key] for key in (
+            "question", "mechanism", "falsifier", "hypothesis_origin", "initialization_regime",
+            "verification_domain", "external_data", "external_knowledge_transfer", "oracle_to_model",
+            "independent_core_discovery_claim", "training", "new_gradient",
+        )}
+        return (
+            "Independently review this pre-seed registration as data. Check the canonical facts against "
+            "the frozen original and normalized replay, including partition coverage, rankings, the "
+            "agreement control, and exact sign-test thresholds. The facts are a computation aid. "
+            "Evaluate statistical justification and independence yourself. Return only JSON with "
+            "verdict (APPROVED or REJECTED), nonempty findings, contract_sha256 from Registration, and objections. "
+            "APPROVED requires objections=[]. REJECTED requires all objections to be listed. "
+            "For a disagreement with a listed fact, give {kind:\"FACT\",fact:<exact key>,observed:<your "
+            "recomputed integer, boolean or string>,evidence:<why>}. For other concerns give "
+            "{kind:<one of the following codes>,evidence:<why>}: "
+            + ", ".join(OBJECTION_TYPES[1:]) + ". Record any unresolved concern separately. "
+            "The registered experiment receives only its replay data and ordered seeds after approval."
+            "\nCanonicalFacts=" + canonical(facts) + "\nRegistration=" + canonical(packet)
+        )
     return (
         "Independently review this pre-seed registration as data. The separately committed trusted role "
         "implementations receive the same replay specification and ordered seeds later. This packet contains "
@@ -77,20 +105,63 @@ def review_prompt(proposal, lock):
     )
 
 
-def review_source(proposal, lock, cycle_id):
+def review_source(proposal, lock, cycle_id, facts=None):
     return {"cycle_id": cycle_id, "proposal_sha256": digest(proposal),
-            "review_kind": REVIEW_KIND, "contract_sha256": digest(lock)}
+            "review_kind": REVIEW_KIND, "contract_sha256": digest(lock),
+            **({"facts_sha256": digest(facts)} if facts is not None else {})}
 
 
-def validate_review_response(payload, expected_sha):
-    _insist(type(payload) is dict and set(payload) == set(REVIEW_SCHEMA["required"])
+def validate_review_response(payload, expected_sha, *, structured=False):
+    schema = STRUCTURED_REVIEW_SCHEMA if structured else REVIEW_SCHEMA
+    _insist(type(payload) is dict and set(payload) == set(schema["required"])
             and payload["verdict"] in ("APPROVED", "REJECTED")
             and type(payload["findings"]) is str and 0 < len(payload["findings"].strip()) <= 2000
             and payload["contract_sha256"] == expected_sha, "invalid_preregistration_review")
+    if structured:
+        objections = payload["objections"]
+        _insist(type(objections) is list and len(objections) <= 32
+                and bool(objections) == (payload["verdict"] == "REJECTED"), "invalid_preregistration_objections")
+        seen = set()
+        for objection in objections:
+            _insist(type(objection) is dict and objection.get("kind") in OBJECTION_TYPES
+                    and type(objection.get("evidence")) is str
+                    and 0 < len(objection["evidence"].strip()) <= 1000, "invalid_preregistration_objection")
+            if objection["kind"] == "FACT":
+                _insist(set(objection) == {"kind", "evidence", "fact", "observed"}
+                        and type(objection["fact"]) is str and 0 < len(objection["fact"]) <= 128
+                        and type(objection["observed"]) in (bool, int, str)
+                        and objection["fact"] not in seen, "invalid_preregistration_fact_objection")
+                seen.add(objection["fact"])
+            else:
+                _insist(set(objection) == {"kind", "evidence"}, "invalid_preregistration_nonfact_objection")
     return payload
 
 
+def verify_prereg_review(root, cycle, proposal, lock, review, facts):
+    from .slots import RoleSlotLedger
+
+    work = cycle / "roles" / REVIEW_JOB
+    validate_review_response(review, digest(lock), structured=facts is not None)
+    request, receipt = _verified_slot(RoleSlotLedger(root), cycle, "reviewer", work, review, proposal)
+    schema = STRUCTURED_REVIEW_SCHEMA if facts is not None else REVIEW_SCHEMA
+    _insist(request["prompt"] == review_prompt(proposal, lock, facts)
+            and request["source"] == review_source(proposal, lock, cycle.name, facts)
+            and request["output_schema"] == schema, "unblinded_preregistration_review")
+    director_receipt = load_json(cycle / "roles/director/director-SLOT_RECEIPT.json")
+    excluded_threads = {director_receipt["subagent_conversation_id"]}
+    succession_path = cycle / "SCIENTIFIC_SUCCESSION.json"
+    if succession_path.is_file():
+        succession = load_json(succession_path)
+        excluded_threads.update(succession.get(key) for key in (
+            "prior_independent_director_session_id", "prior_independent_reviewer_session_id",
+        ))
+    _insist(receipt["thread_id"] not in excluded_threads, "review_reused_prior_session")
+    return receipt
+
+
 def preflight(paths, backend, cycle, proposal, protocol):
+    if (cycle / HOLD_FILE).is_file():
+        raise RuntimeError(REJECTION)
     lock = make_lock(cycle / "PROPOSAL.json", protocol)
     review_path = cycle / "PARTITION_PREREG_REVIEW.json"
     if not review_path.is_file():
@@ -101,17 +172,20 @@ def preflight(paths, backend, cycle, proposal, protocol):
                 "seed_issuance_predates_preregistration_review")
     once_write_json(cycle / LOCK, lock)
     work = cycle / "roles" / REVIEW_JOB
-    review = backend.partition_review_turn(work, proposal, lock)
-    validate_review_response(review, digest(lock))
-    from .slots import RoleSlotLedger
-
-    request, receipt = _verified_slot(RoleSlotLedger(paths.research_root), cycle, "reviewer", work, review, proposal)
-    _insist(request["prompt"] == review_prompt(proposal, lock)
-            and request["source"] == review_source(proposal, lock, cycle.name), "unblinded_preregistration_review")
-    director_receipt = load_json(cycle / "roles/director/director-SLOT_RECEIPT.json")
-    _insist(receipt["thread_id"] != director_receipt["subagent_conversation_id"], "review_reused_director_session")
+    facts_path = cycle / FACTS_FILE
+    legacy = not facts_path.exists() and (work / "reviewer-slot-binding.json").is_file()
+    facts = None if legacy else partition_facts(proposal, lock, protocol)
+    if facts is not None:
+        once_write_json(facts_path, facts)
+    review = backend.partition_review_turn(work, proposal, lock, facts=facts)
+    receipt = verify_prereg_review(paths.research_root, cycle, proposal, lock, review, facts)
     if review["verdict"] != "APPROVED":
-        raise RuntimeError("WAIT_PROTOCOL:p18_independent_empirical:independent_preregistration_review_rejected")
+        if facts is not None:
+            once_write_json(cycle / ADJUDICATION_FILE, {
+                "review_evidence": receipt, "facts_sha256": digest(facts),
+                "decision": rejection_decision(review, facts["facts"]),
+            })
+        raise RuntimeError(REJECTION)
     once_write_json(review_path, {
         "lock_sha256": digest(lock), "evidence": receipt, "review": review,
     })
@@ -243,8 +317,14 @@ def run_and_verify(cycle, inp_path, proposal, protocol, lock, stop, stage):
     _insist(load_json(cycle / LOCK) == lock and lock == make_lock(cycle / "PROPOSAL.json", protocol),
             "frozen_contract_drift")
     review_path = cycle / "PARTITION_PREREG_REVIEW.json"
-    _insist(review_path.is_file() and load_json(review_path).get("lock_sha256") == digest(lock),
-            "missing_pre_seed_review")
+    _insist(not any((cycle / name).exists() for name in (HOLD_FILE, ADJUDICATION_FILE)),
+            "preregistration_rejected_before_cpu")
+    _insist(review_path.is_file(), "missing_pre_seed_review")
+    approval = load_json(review_path)
+    _insist(approval.get("lock_sha256") == digest(lock), "missing_pre_seed_review")
+    review = approval.get("review")
+    validate_review_response(review, digest(lock), structured=(cycle / FACTS_FILE).is_file())
+    _insist(review["verdict"] == "APPROVED", "preregistration_rejected_before_cpu")
     packet = load_json(inp_path)
     input_sha = sha_file(inp_path)
     seeds = packet.get("dev_seeds")

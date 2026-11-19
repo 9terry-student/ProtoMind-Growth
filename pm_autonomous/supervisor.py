@@ -21,11 +21,12 @@ import time
 from typing import Any, Dict, Optional
 
 from .adapters import get_platform_adapter
-from .core import Ledger, ResearchMemoryManager, RuntimePaths, atomic_write_json, check_scientific_hold, load_json, utc_now_iso
+from .core import Ledger, ResearchMemoryManager, RuntimePaths, atomic_write_json, check_scientific_hold, digest, load_json, utc_now_iso
 from .engine import AntigravityResearchEngine, bootstrap_workspace, upgrade_workspace_authority
 from .restore import restore_workspace_from_snapshot, save_recovery_pointer
 from .roles import AntigravityAutonomousBackend, AntigravitySubagentBackend, CodexSlotBackend
 from .slots import AwaitingAgentTurn, RoleSlotLedger, submit_slot_response_file
+from .succession import inspect_prereg_rejection, require_continuous_authority
 
 
 def default_runtime_paths() -> RuntimePaths:
@@ -250,6 +251,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--mode", choices=("deterministic", "subagent", "codex-slots"), default="deterministic")
     parser.add_argument("--continuous-codex", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--successor-of", help="Journal a fresh Director cycle from the pinned held cycle")
+    parser.add_argument("--inspect-prereg-rejection", metavar="CYCLE",
+                        help="Read frozen evidence and compute the objective preregistration hold digest")
+    parser.add_argument("--prereg-rejection-sha256", metavar="SHA256",
+                        help="Authorize one fresh successor from the inspected objective rejection evidence")
     parser.add_argument("--auto-sync-drive", action="store_true", default=True, help="Sync state to Drive on stage/cycle completion (default: enabled)")
     parser.add_argument("--no-auto-sync-drive", action="store_false", dest="auto_sync_drive", help="Disable automatic Drive sync")
     parser.add_argument("--auto-git-backup", action="store_true", default=True, help="Mirror snapshots & push Git branch on stage/cycle completion (default: enabled)")
@@ -271,6 +276,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--research-root", type=Path, default=None)
     parser.add_argument("--baseline-root", type=Path, default=None)
     args = parser.parse_args(argv)
+    if args.prereg_rejection_sha256 and not args.successor_of:
+        parser.error("--prereg-rejection-sha256 requires --successor-of")
+    if args.inspect_prereg_rejection and any((
+        args.successor_of, args.bootstrap, args.upgrade_authority, args.readjudicate, args.backup_now, args.restore,
+        args.stop, args.clear_stop, args.once, args.daemon, args.submit_slot, args.status, args.save_pointer,
+    )):
+        parser.error("--inspect-prereg-rejection is a separate read-only operation")
     if args.inquiry_report and not args.status:
         parser.error("--inquiry-report requires --status")
     if (args.continuous_codex or args.successor_of) and args.mode != "codex-slots":
@@ -300,6 +312,20 @@ def main(argv: Optional[list[str]] = None) -> int:
             baseline_root=args.baseline_root or paths.baseline_root,
             repo_root=paths.repo_root,
         )
+
+    if args.inspect_prereg_rejection:
+        with get_platform_adapter().host_lock(paths.research_root / "state/controller.lock"):
+            require_continuous_authority(paths)
+            ledger_path = paths.research_root / "registry/events.sqlite"
+            if not ledger_path.is_file():
+                raise RuntimeError("INTEGRITY_FAILURE:verified live ledger required for preregistration inspection")
+            ledger = Ledger(ledger_path)
+            try:
+                hold = inspect_prereg_rejection(paths, args.inspect_prereg_rejection, ledger)
+            finally:
+                ledger.close()
+        print(json.dumps({"hold_digest": digest(hold), "hold": hold}))
+        return 0
 
     if args.bootstrap:
         bootstrap_workspace(paths)
@@ -455,7 +481,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     )
     if args.successor_of:
         with engine.adapter.host_lock(paths.research_root / "state/codex-orchestrator.lock"):
-            transition = engine.activate_scientific_successor(args.successor_of)
+            transition = engine.activate_scientific_successor(
+                args.successor_of, prereg_rejection_sha256=args.prereg_rejection_sha256,
+            )
         print(json.dumps(transition))
         return 0
     if args.once:

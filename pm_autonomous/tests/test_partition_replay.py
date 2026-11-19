@@ -148,7 +148,10 @@ def execution(tmp_path):
     atomic_write_json(cycle / "DEVELOPMENT_PROTOCOL.json", protocol)
     lock = runtime.make_lock(cycle / "PROPOSAL.json", protocol)
     atomic_write_json(cycle / runtime.LOCK, lock)
-    atomic_write_json(cycle / "PARTITION_PREREG_REVIEW.json", {"lock_sha256": digest(lock)})
+    atomic_write_json(cycle / "PARTITION_PREREG_REVIEW.json", {
+        "lock_sha256": digest(lock),
+        "review": {"verdict": "APPROVED", "findings": "Synthetic approval", "contract_sha256": digest(lock)},
+    })
     inp = cycle / "INPUT.json"
     packet = runtime.input_fields(cycle.name, proposal["hypothesis_id"], sha_file(cycle / "DEVELOPMENT_PROTOCOL.json"),
                                   lock, list(range(10**12, 10**12 + 16)))

@@ -51,6 +51,7 @@ from .p18_contract import (
     validate_p18_critic_output,
 )
 from .partition_contract import unsupported
+from .preregistration import ADJUDICATION_FILE, HOLD_FILE, REJECTION
 from .partition_runtime import (
     LOCK as PARTITION_LOCK,
     input_fields as partition_input_fields,
@@ -73,7 +74,8 @@ from .inquiry import cycle_goal_snapshot, inquiry_cycle_evidence, inquiry_summar
 from .seed_protocol import SINGLE_PROBE_MAPPING, development_count, score_development_protocol, validate_development_protocol
 from .slots import DEFAULT_RESEARCH_OUTPUT_CONTRACT, AwaitingAgentTurn, RoleSlotLedger
 from .succession import (
-    DEV_SCOPE, EMPIRICAL_SUCCESSION, PROTOCOL_SUCCESSIONS, journal_successor, require_continuous_authority, verify_successor,
+    DEV_SCOPE, EMPIRICAL_SUCCESSION, OBJECTIVE_REVIEW_SUCCESSION, PROTOCOL_SUCCESSIONS,
+    journal_successor, require_continuous_authority, verify_successor,
 )
 
 
@@ -652,7 +654,7 @@ class AntigravityResearchEngine:
         except Exception:
             pass
 
-    def activate_scientific_successor(self, held_id: str) -> dict:
+    def activate_scientific_successor(self, held_id: str, *, prereg_rejection_sha256: str | None = None) -> dict:
         """Move the active pointer while leaving the predecessor and its slot immutable."""
         root = self.paths.research_root
         with self.adapter.host_lock(root / "state/controller.lock"):
@@ -665,7 +667,16 @@ class AntigravityResearchEngine:
             ledger = Ledger(db_path)
             try:
                 self.memory.verify_lineage()
-                successor, context = journal_successor(self.paths, held_id, state, ledger)
+                if prereg_rejection_sha256 and state.get("status") == "SUCCESSOR_READY":
+                    active = Path(state["cycle_path"])
+                    verified = verify_successor(self.paths, active, ledger)
+                    if (verified and verified["schema"] == OBJECTIVE_REVIEW_SUCCESSION
+                            and verified["held_cycle_id"] == held_id
+                            and verified["hold_digest"] == prereg_rejection_sha256):
+                        return verified
+                successor, context = journal_successor(
+                    self.paths, held_id, state, ledger, prereg_rejection_sha256=prereg_rejection_sha256,
+                )
                 # Publish only after the immutable file, ledger event and portable ledger exist.
                 self.save_status(
                     {
@@ -698,6 +709,11 @@ class AntigravityResearchEngine:
                 if cycle_path.parent != (self.paths.research_root / "experiments").resolve():
                     raise RuntimeError("INTEGRITY_FAILURE:current cycle is outside the selected research root")
                 check_scientific_hold(self.paths.research_root, cycle_path.name)
+                if (cycle_path / HOLD_FILE).is_file() or (
+                    current.get("status") == "WAIT_PROTOCOL" and current.get("reason") == REJECTION
+                    and (cycle_path / ADJUDICATION_FILE).is_file()
+                ):
+                    raise RuntimeError(REJECTION)
             ledger_db = self.paths.research_root / "registry/events.sqlite"
             jsonl_snap = self.paths.research_root / "registry/events_snapshot.jsonl"
             if not ledger_db.exists() and jsonl_snap.exists():
@@ -963,6 +979,13 @@ class AntigravityResearchEngine:
                 goal=goal,
             )
 
+            director_succession = succession
+            if succession and succession["schema"] == OBJECTIVE_REVIEW_SUCCESSION:
+                # Operational evidence and the previous review stay out of both new role prompts.
+                director_succession = {key: succession[key] for key in (
+                    "schema", "held_cycle_id", "held_hypothesis_id", "reserved_hypothesis_id",
+                    "authority_id", "execution_scope",
+                )}
             director_memory = memory
             director_records = done_records
             prior_fingerprints = ledger.records("PROPOSAL_FINGERPRINT")
@@ -999,7 +1022,7 @@ class AntigravityResearchEngine:
                        if "constitution_revision" in goal else {}),
                     **({"required_parent_hypothesis_id": parent} if parent else {}),
                     **({"require_development_protocol": True} if isinstance(self.backend, CodexSlotBackend) else {}),
-                    **({"scientific_succession": succession} if succession else {}),
+                    **({"scientific_succession": director_succession} if director_succession else {}),
                 },
             )
             once_write_json(proposal_path, proposal)
@@ -1056,7 +1079,10 @@ class AntigravityResearchEngine:
                 or capsule["ledger_hash"] != receipt["ledger_hash"]
                 or capsule["execution_provenance"] != CodexSlotBackend.execution_provenance
                 or not capsule.get("subagent_conversation_id")
-                or capsule["subagent_conversation_id"] == succession["prior_independent_director_session_id"]
+                or capsule["subagent_conversation_id"] in {
+                    succession["prior_independent_director_session_id"],
+                    succession.get("prior_independent_reviewer_session_id"),
+                }
             ):
                 raise RuntimeError("INTEGRITY_FAILURE:successor lacks an independent Director receipt")
             evidence = [load_json(path) for path in slot.glob("CODEX_CLI/attempt-*/COMPLETION.json")]
@@ -1073,6 +1099,30 @@ class AntigravityResearchEngine:
                 or proposal["hypothesis_id"] == succession["reserved_hypothesis_id"]
             ):
                 raise RuntimeError("WAIT_AUTHORITY:successor requires a distinct local CPU development preregistration")
+            if succession["schema"] == OBJECTIVE_REVIEW_SUCCESSION:
+                rationale = proposal.get("selection_rationale") or {}
+                e0_review = rationale.get("e0_self_question_priority")
+                if not isinstance(e0_review, str) or not e0_review.strip():
+                    raise RuntimeError("WAIT_PROTOCOL:E0 self-question precursor selection rationale required")
+                new_world = (proposal.get("replay_contract") or {}).get("world_mapping")
+                once_write_json(cycle_dir / "INQUIRY_SELECTION.json", {
+                    "schema": "pm_inquiry_selection_v1", "proposal_sha256": sha_file(proposal_path),
+                    "predecessor_cycle_id": succession["held_cycle_id"],
+                    "priority_review": e0_review,
+                    "reviewed_external_ranking_repetition": rationale["redundancy_and_non_repetition_check"],
+                    "declared_protocol": new_world.get("schema") if isinstance(new_world, dict) else None,
+                    "external_question_origin": "EXTERNAL_RESEARCH_AGENT",
+                    "core_question_trace": "NOT_IMPLEMENTED",
+                    "scientific_hold": proposal.get("scientific_hold_reason"),
+                })
+            if succession["schema"] == OBJECTIVE_REVIEW_SUCCESSION and not proposal.get("scientific_hold_reason"):
+                old = load_json(cycle_dir.parent / succession["held_cycle_id"] / "PROPOSAL.json")
+                old_world = old["replay_contract"]["world_mapping"]
+                new_world = (proposal.get("replay_contract") or {}).get("world_mapping")
+                experiment_fields = ("candidates", "actions", "partitions", "rankings", "survivor_target")
+                if (isinstance(new_world, dict) and isinstance(old_world, dict)
+                        and all(new_world.get(field) == old_world[field] for field in experiment_fields)):
+                    raise RuntimeError("WAIT_PROTOCOL:objective review successor requires a different experiment")
             if succession["schema"] == EMPIRICAL_SUCCESSION and not proposal.get("scientific_hold_reason"):
                 plan = proposal.get("statistical_plan") or {}
                 if (

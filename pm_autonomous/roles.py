@@ -999,6 +999,18 @@ class AntigravitySubagentBackend(RoleBackend):
                 "Set a new hypothesis_id, design controls and distinguish the competing mechanisms. "
                 "Do not repeat the previous experiment or change its thresholds."
             )
+        if (context.get("scientific_succession") or {}).get("schema") == "pm_objective_prereg_review_succession_v1":
+            prompt += (
+                "\nBefore proposing another externally supplied ranking comparison, prioritize a precursor "
+                "to self-generated questions in E0, a small deterministic state-transition world. "
+                "Consider a numeric representation of competing predictions from unexplained observations, "
+                "a measurable internal inquiry signal, and an intervention with matched controls. "
+                "Record the E0 option, which observable causal path it tests, and why you selected it or "
+                "deferred it in selection_rationale.e0_self_question_priority (a nonempty string). "
+                "If the only supported contract measures externally supplied rankings, justify a precise, "
+                "distinct precursor and its opportunity cost, or set scientific_hold_reason. "
+                "Track the externally chosen question separately from genuine Core-generated evidence."
+            )
         if context.get("scientific_succession") and not empirical_succession:
             prompt += (
                 "\nThe held slot is permanently excluded. The reserved preregistration and synthetic results "
@@ -1129,14 +1141,14 @@ class AntigravitySubagentBackend(RoleBackend):
             },
         )
 
-    def partition_review_turn(self, job_dir: Path, proposal: dict, lock: dict) -> dict:
-        from .partition_runtime import REVIEW_SCHEMA, review_prompt, review_source
+    def partition_review_turn(self, job_dir: Path, proposal: dict, lock: dict, *, facts=None) -> dict:
+        from .partition_runtime import REVIEW_SCHEMA, STRUCTURED_REVIEW_SCHEMA, review_prompt, review_source
 
         cycle_id = job_dir.parent.parent.name
         return self._run_slot_turn(
             job_dir=job_dir, cycle_id=cycle_id, role="reviewer",
-            prompt=review_prompt(proposal, lock), source_meta=review_source(proposal, lock, cycle_id),
-            schema_override=REVIEW_SCHEMA,
+            prompt=review_prompt(proposal, lock, facts), source_meta=review_source(proposal, lock, cycle_id, facts),
+            schema_override=STRUCTURED_REVIEW_SCHEMA if facts is not None else REVIEW_SCHEMA,
         )
 
     def critic_turn(

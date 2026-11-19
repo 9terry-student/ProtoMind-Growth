@@ -61,7 +61,7 @@ def _verified_slot(slots, cycle, role, work, payload, proposal):
     for key in ("ledger_hash", "response_sha256", "execution_provenance", "subagent_conversation_id"):
         _require(recorded[key] == cap[key], f"{role}:slot_receipt:{key}")
     request = load_json(slot / "REQUEST.json")
-    _require(request["source"]["proposal_sha256"] == digest(proposal)
+    _require((role == "director" or request["source"]["proposal_sha256"] == digest(proposal))
              and request["source"]["cycle_id"] == cycle.name
              and load_json(slot / "INTENT.json")["execution_mode"] == provenance, f"{role}:slot_intent")
     attempt_dir = slot / "CODEX_CLI"
