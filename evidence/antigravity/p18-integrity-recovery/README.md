@@ -24,3 +24,11 @@ Supervisor는 Executor의 사전 검증 상태와 Reviewer의 런타임 관측 �
 현재 패키지와 보관된 v0.9 패키지가 각각 자체 테스트 모듈을 로드하도록 분리해 실행했다. 테스트 작업트리에 복사한 다섯 체크포인트는 고정 기준선 `a5c971381e0a0c7b96fd01cae72beb06d9ac5efa`에서 가져와 `evidence/v09/models.json`의 SHA-256과 대조했다. v0.5 공식 체크포인트 경로 세 곳에는 별도 보존 목록과 해시가 같은 바이트를 배치했다. Windows에서 실행한 v0.6 회귀는 테스트 전용 경로 설정으로 같은 고정 체크포인트를 읽었다. [현재 회귀 결과](regression.xml)와 [보관 v0.9 회귀 결과](archived-v09-regression.xml)를 참조한다.
 
 전체 회귀는 306건 통과 및 환경 조건에 따른 9건 건너뜀으로 끝났다. 보관 v0.9 회귀 20건과 최종 P18 재검증 24건이 통과했다. 공식 승계 `ag-c475b793092854c5`를 원장에 기록했다. [승계 영수증](SCIENTIFIC_SUCCESSION.json)을 참조한다.
+
+## 승계 결과
+
+새 Director는 별도의 24개 개발 시드를 사용해 블라인드 독립 재현을 사전등록했다. 이전 개발 시드와 등록된 확인 시드는 겹치지 않는다. 새 Executor와 Reviewer가 각 96개 관측을 기록했다. 보충 파일을 실제 실행 기록의 해시와 대조하고 인코딩 전 관측을 검산했다. 두 프로그램의 실행 시간 합계는 7.818초이며 사전등록 상한은 30초다. 저장 증거로 `independent_empirical_verification_confirmed=true`를 확정했다. [승계 검증 영수증](INDEPENDENT_EMPIRICAL_VERIFICATION.json)을 참조한다.
+
+정확 검정은 24개 중 20승으로 사전등록 문턱 17승을 넘었다. 단측 p값은 0.000771939754486084다. Critic은 외부에서 설계된 고정 세계에 대한 개발 검정으로 해석했다. 공식 원장 완료는 15개이며 ResearchMemory는 Revision 21이다. 원래 사이클과 승계의 Executor·Reviewer 프로그램 재실행은 각각 0회다. [사전등록 판정](DEVELOPMENT_DECISION.json), [Critic 판정](INTERPRETATION.json), [공식 기록](EXPERIMENT_RECORD.json)을 참조한다.
+
+보충 파일 검증 수정 후 최종 전체 회귀는 310건 통과와 환경 조건에 따른 9건 건너뜀으로 끝났다. [최종 전체 회귀](final-regression.xml)와 [체크포인트 회귀](checkpoint-regression.xml)를 참조한다.
