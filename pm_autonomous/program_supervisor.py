@@ -14,7 +14,7 @@ from .core import (
 )
 from .p18_observation import _verified_slot
 from .slots import RoleSlotLedger
-from .preregistration import CONTRACT, HOLD_FILE, INSUFFICIENT, REJECTION, UNSUPPORTED
+from .preregistration import CONTRACT, HOLD_FILE, INDEPENDENCE, INSUFFICIENT, REJECTION, UNSUPPORTED
 from .succession import (
     DEV_SCOPE, EVENT as EXPERIMENT_SUCCESSION_EVENT, FILE, PARTITION_POWER_HOLD,
     inspect_prereg_rejection, require_continuous_authority,
@@ -26,6 +26,7 @@ DEVELOPMENT_EVENT = "PROGRAM_CONTRACT_DEVELOPMENT_QUEUED"
 UNSUPPORTED_REPLAY = "WAIT_PROTOCOL:p18_independent_empirical:unsupported_replay_mapping"
 E0_CONTRACT = "pm_e0_self_inquiry_v1"
 POST_REJECTION = "pm_program_post_prereg_rejection_succession_v1"
+SELECTION_FILE = "PROGRAM_RESEARCH_SELECTION.json"
 RESUME_APPROVAL = "pm_explicit_user_resume_approval_v1"
 RESUME_SCOPE = "CONTINUOUS_RESEARCH_ONLY"
 E0_PRECURSOR = "H-P18-POST-C22-E0-QUESTION-INTERVENTION-PREREQUISITE-V1"
@@ -122,6 +123,30 @@ def _require(condition, detail, category="INTEGRITY_FAILURE"):
         raise RuntimeError(f"{category}:program succession:{detail}")
 
 
+def selection_receipt(cycle: Path, proposal: dict, succession: dict) -> dict:
+    return {
+        "schema": "pm_program_selection_v1",
+        "predecessor_cycle_id": succession["held_cycle_id"],
+        "successor_cycle_id": cycle.name,
+        "successor_preregistration_sha256": sha_file(cycle / "PROPOSAL.json"),
+        "prior_hypothesis": succession["prior_hypothesis"],
+        "successor_hypothesis": {key: proposal[key] for key in ("question", "mechanism", "falsifier")},
+        "selection_rationale": proposal.get("selection_rationale"),
+        "question_origin": "EXTERNAL_RESEARCH_AGENT",
+    }
+
+
+def verify_program_selection(paths: RuntimePaths, cycle: Path, proposal: dict, ledger: Ledger) -> bool:
+    path = cycle / SELECTION_FILE
+    _require(not path.is_symlink(), "symbolic program selection receipt")
+    if not path.exists():
+        return False
+    succession = verify_program_successor(paths, cycle, ledger)
+    _require(succession is not None and load_json(path) == selection_receipt(cycle, proposal, succession),
+             "program selection receipt drift")
+    return True
+
+
 def _ledger_projection(root: Path, ledger: Ledger, permitted_suffix: list[tuple[str, dict]]) -> None:
     """Check the entire portable prefix before appending or recovering this transition."""
     ledger.verify()
@@ -213,6 +238,8 @@ def _context(paths: RuntimePaths, cycle_id: str, ledger: Ledger) -> tuple[dict, 
     allowed = {"GOAL_SNAPSHOT.json", "PROPOSAL.json", "SCIENTIFIC_HOLD.json", "SCIENTIFIC_SUCCESSION.json",
                "INQUIRY_SELECTION.json", "roles/director/director-SLOT_RECEIPT.json",
                "roles/director/director-slot-attempts.json", "roles/director/director-slot-binding.json"}
+    if verify_program_selection(paths, cycle, proposal, ledger):
+        allowed.add(SELECTION_FILE)
     _require(all(not p.is_symlink() and (not p.is_file() or p.relative_to(cycle).as_posix() in allowed)
                  for p in cycle.rglob("*"))
              and not any(p.is_file() or p.is_symlink()
@@ -314,8 +341,9 @@ def _context(paths: RuntimePaths, cycle_id: str, ledger: Ledger) -> tuple[dict, 
 
 def _rejection_context(paths: RuntimePaths, cycle_id: str, ledger: Ledger) -> dict:
     hold = inspect_prereg_rejection(paths, cycle_id, ledger)
-    _require(bool(hold["rejection"]["categories"])
-             and set(hold["rejection"]["categories"]) <= {CONTRACT, UNSUPPORTED, INSUFFICIENT},
+    categories = set(hold["rejection"]["categories"])
+    _require(INDEPENDENCE not in categories, "independent Reviewer requires an independence audit", "WAIT_PROTOCOL")
+    _require(bool(categories) and categories <= {CONTRACT, UNSUPPORTED, INSUFFICIENT},
              "review rejection requires the existing explicit succession or an integrity review", "WAIT_PROTOCOL")
     cycle = paths.research_root / "experiments" / cycle_id
     proposal = load_json(cycle / "PROPOSAL.json")

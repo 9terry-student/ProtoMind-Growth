@@ -401,6 +401,8 @@ def _require_prereg(condition, reason):
 
 def inspect_prereg_rejection(paths: RuntimePaths, held_id: str, ledger: Ledger) -> dict:
     """Reconstruct rejection evidence from the frozen preregistration and terminal role slots."""
+    from .program_supervisor import SELECTION_FILE, verify_program_selection
+
     _require_prereg(re.fullmatch(r"ag-[a-z0-9-]+", held_id), "invalid cycle ID")
     root = paths.research_root
     cycle = root / "experiments" / held_id
@@ -429,6 +431,8 @@ def inspect_prereg_rejection(paths: RuntimePaths, held_id: str, ledger: Ledger) 
         "GOAL_SNAPSHOT.json", "PROPOSAL.json", LOCK, FACTS_FILE, ADJUDICATION_FILE, HOLD_FILE, FILE,
         "INQUIRY_SELECTION.json",
     }
+    if verify_program_selection(paths, cycle, proposal, ledger):
+        allowed.add(SELECTION_FILE)
     for role, job in role_jobs.items():
         allowed.update(f"roles/{job}/{role}-{suffix}.json"
                        for suffix in ("SLOT_RECEIPT", "slot-attempts", "slot-binding"))

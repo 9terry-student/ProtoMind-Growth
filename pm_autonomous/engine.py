@@ -52,7 +52,7 @@ from .p18_contract import (
 )
 from .partition_contract import unsupported
 from .preregistration import ADJUDICATION_FILE, HOLD_FILE, REJECTION
-from .program_supervisor import POST_REJECTION, SCHEMA as PROGRAM_SUCCESSION
+from .program_supervisor import POST_REJECTION, SCHEMA as PROGRAM_SUCCESSION, SELECTION_FILE, selection_receipt
 from .partition_runtime import (
     LOCK as PARTITION_LOCK,
     input_fields as partition_input_fields,
@@ -1117,16 +1117,7 @@ class AntigravityResearchEngine:
                 same_falsifier = previous["falsifier"].casefold().split() == proposal["falsifier"].casefold().split()
                 if same_intervention or same_falsifier:
                     raise RuntimeError("WAIT_PROTOCOL:program successor requires a distinct intervention and falsifier")
-                once_write_json(cycle_dir / "PROGRAM_RESEARCH_SELECTION.json", {
-                    "schema": "pm_program_selection_v1",
-                    "predecessor_cycle_id": succession["held_cycle_id"],
-                    "successor_cycle_id": cycle_id,
-                    "successor_preregistration_sha256": sha_file(proposal_path),
-                    "prior_hypothesis": succession["prior_hypothesis"],
-                    "successor_hypothesis": {key: proposal[key] for key in ("question", "mechanism", "falsifier")},
-                    "selection_rationale": proposal.get("selection_rationale"),
-                    "question_origin": "EXTERNAL_RESEARCH_AGENT",
-                })
+                once_write_json(cycle_dir / SELECTION_FILE, selection_receipt(cycle_dir, proposal, succession))
             if succession["schema"] == OBJECTIVE_REVIEW_SUCCESSION:
                 rationale = proposal.get("selection_rationale") or {}
                 e0_review = rationale.get("e0_self_question_priority")

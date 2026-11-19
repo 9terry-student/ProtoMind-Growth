@@ -10,6 +10,7 @@ import pytest
 
 from pm_autonomous import partition_runtime as runtime, succession
 from pm_autonomous.core import Ledger, atomic_write_json, digest, load_json, sha_file
+from pm_autonomous.program_supervisor import SELECTION_FILE
 from pm_autonomous.preregistration import (
     ADJUDICATION_FILE, CONTRACT, FACTS_FILE, HOLD_FILE, INDEPENDENCE, INSUFFICIENT, MISREAD, REJECTION,
     partition_facts, rejection_decision,
@@ -74,6 +75,13 @@ def test_c22_independent_count_action_coverage_and_exact_test(rejected):
     proposal["replay_contract"]["world_mapping"]["partitions"]["control"][1] = [4] * 24
     with pytest.raises(RuntimeError, match="invalid_bucket_partition"):
         validate_development_protocol(proposal, partition_required=True)
+
+
+def test_preregistration_rejection_refuses_unbound_program_selection(rejected):
+    paths, cycle, _, _, _, ledger = rejected
+    atomic_write_json(cycle / SELECTION_FILE, {"schema": "pm_program_selection_v1"})
+    with pytest.raises(RuntimeError, match="program selection receipt drift"):
+        succession.inspect_prereg_rejection(paths, C22, ledger)
 
 
 def test_contrary_facts_do_not_clear_independence_or_real_contract_objections():

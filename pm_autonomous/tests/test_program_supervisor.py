@@ -6,6 +6,7 @@ import pytest
 
 from pm_autonomous import codex_orchestrator as worker, program_supervisor as program
 from pm_autonomous.core import CONTINUOUS_AUTONOMOUS_AUTHORITY_ID, Ledger, load_json, sha_file
+from pm_autonomous.preregistration import INDEPENDENCE, INSUFFICIENT
 from pm_autonomous.succession import DEV_SCOPE, verify_successor
 from pm_autonomous.tests.test_codex_continuous import _workspace
 from pm_autonomous.tests.test_codex_orchestrator import write_events
@@ -192,6 +193,14 @@ def test_stop_request_blocks_program_transition(tmp_path, monkeypatch, stop_requ
     assert load_json(root / "state/PROGRAM_STATUS.json")["status"] == expected
     assert load_json(root / "state/STATUS.json") == status and sha_file(stop) == sha
     assert len(calls) == 1
+
+
+def test_preregistration_independence_objection_still_blocks_succession(monkeypatch):
+    monkeypatch.setattr(program, "inspect_prereg_rejection", lambda *_: {
+        "rejection": {"categories": [INDEPENDENCE, INSUFFICIENT]},
+    })
+    with pytest.raises(RuntimeError, match="WAIT_PROTOCOL:.*independent Reviewer requires an independence audit"):
+        program._rejection_context(None, "ag-test", None)
 
 
 def test_unresolved_execution_prevents_program_succession(tmp_path, monkeypatch):
