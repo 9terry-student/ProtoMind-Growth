@@ -1021,6 +1021,18 @@ class AntigravitySubagentBackend(RoleBackend):
                 "inquiry in selection_rationale. A queued contract-development task grants no seed or "
                 "execution authority. Do not re-propose the held mapping under a new name."
             )
+        audited_inference = (context.get("scientific_succession") or {}).get("seed_inference_required")
+        if audited_inference:
+            prompt += (
+                "\nThe isolated seed audit supports prospective use of the existing deterministic replay with "
+                "finite-population calibration. For a runnable proposal set seed_inference to " + audited_inference +
+                ", define a strict-win fraction over the frozen eligible seed population, and use power-of-two "
+                "moduli. Describe how a matched Core-originated E0 question intervention contributes to "
+                "independently verified and reusable knowledge in selection_rationale.e0_self_question_priority. "
+                "The open E0 development task has no formal approval. If the available contract cannot identify "
+                "that effect, set scientific_hold_reason and identify the missing E0 measurement or contract. "
+                "Do not offer another external ranking comparison as a substitute."
+            )
         if context.get("scientific_succession") and not empirical_succession:
             prompt += (
                 "\nThe held slot is permanently excluded. The reserved preregistration and synthetic results "

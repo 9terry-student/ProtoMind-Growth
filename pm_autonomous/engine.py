@@ -72,6 +72,7 @@ from .research_runner import (
 )
 from .roles import AntigravityAutonomousBackend, CodexSlotBackend, RoleBackend
 from .inquiry import cycle_goal_snapshot, inquiry_cycle_evidence, inquiry_summary
+from .seed_audit import INFERENCE, freeze_population
 from .seed_protocol import SINGLE_PROBE_MAPPING, development_count, score_development_protocol, validate_development_protocol
 from .slots import DEFAULT_RESEARCH_OUTPUT_CONTRACT, AwaitingAgentTurn, RoleSlotLedger
 from .succession import (
@@ -847,6 +848,12 @@ class AntigravityResearchEngine:
             seed_registry = self.paths.research_root / "authority/SEED_REGISTRY.json"
             registered_confirmation = load_json(seed_registry)["seeds"] if seed_registry.is_file() else []
             excluded_confirmation = set(FROZEN_V101_CONFIRMATION_SEEDS) | set(registered_confirmation)
+            audited = partition_lock and partition_lock.get("seed_protocol_audit")
+            if audited and freeze_population(self.paths.research_root, f"{proposal['hypothesis_id']}:{cycle_dir.name}",
+                                             allow_issued=True) != audited["population"]:
+                raise RuntimeError("INTEGRITY_FAILURE:seed population changed after preregistration")
+            if audited and (self.paths.research_root / "state/STOP_REQUEST.json").exists():
+                raise RuntimeError("STOPPED:stop requested before audited seed issuance")
             min_elig = int(proposal.get("min_eligible_plans", 1 if proposal.get("require_eligible_plans") else 0))
             dev_seeds = generate_disjoint_dev_seeds(
                 seed_count,
@@ -911,6 +918,7 @@ class AntigravityResearchEngine:
                 if (
                     issued.get("development_protocol_sha256") != sha_file(protocol_path)
                     or len(seeds) != protocol["dev_seed_count"] or len(set(seeds)) != len(seeds)
+                    or any(type(seed) is not int or not 10**12 <= seed < 2**63 for seed in seeds)
                     or set(seeds) & (excluded | earlier)
                     or [b["seeds"] for b in prior if b["purpose"] == purpose] != [seeds]
                 ):
@@ -993,6 +1001,8 @@ class AntigravityResearchEngine:
                         "independent_review_required",
                     )})
                     director_succession["development_task_opened"] = "development_task_id" in succession
+                    if "seed_audit_task_id" in succession:
+                        director_succession["seed_inference_required"] = INFERENCE
             director_memory = memory
             director_records = done_records
             prior_fingerprints = ledger.records("PROPOSAL_FINGERPRINT")
@@ -1089,6 +1099,7 @@ class AntigravityResearchEngine:
                 or capsule["subagent_conversation_id"] in {
                     succession["prior_independent_director_session_id"],
                     succession.get("prior_independent_reviewer_session_id"),
+                    succession.get("seed_audit_reviewer_thread_id"),
                 }
             ):
                 raise RuntimeError("INTEGRITY_FAILURE:successor lacks an independent Director receipt")
@@ -1107,6 +1118,10 @@ class AntigravityResearchEngine:
             ):
                 raise RuntimeError("WAIT_AUTHORITY:successor requires a distinct local CPU development preregistration")
             if succession["schema"] in {PROGRAM_SUCCESSION, POST_REJECTION} and proposal.get("scientific_hold_reason") is None:
+                if "seed_audit_task_id" in succession:
+                    rationale = (proposal.get("selection_rationale") or {}).get("e0_self_question_priority")
+                    if (proposal.get("seed_inference") != INFERENCE or not isinstance(rationale, str) or not rationale.strip()):
+                        raise RuntimeError("WAIT_PROTOCOL:audited follow-up requires finite-population inference and an E0 rationale")
                 previous = load_json(cycle_dir.parent / succession["held_cycle_id"] / "PROPOSAL.json")
                 relevant = ("candidates", "actions", "partitions", "rankings", "survivor_target")
                 previous_world = (previous.get("replay_contract") or {}).get("world_mapping") or {}
@@ -1235,6 +1250,21 @@ class AntigravityResearchEngine:
                 partition_lock=partition_lock,
             )
             research_mode = True
+
+        if partition_lock and "seed_protocol_audit" in partition_lock:
+            # Bind issuance to the reviewed input without exposing the actual seed list in the event.
+            seed_input = load_json(inp_path)
+            issuance = {"cycle_id": cycle_id, "hypothesis_id": proposal["hypothesis_id"],
+                        "contract_sha256": digest(partition_lock), "count": len(seed_input["dev_seeds"]),
+                        "ordered_seeds_sha256": digest(seed_input["dev_seeds"]),
+                        "input_sha256": sha_file(inp_path)}
+            prior_issuance = [entry for entry in ledger.records("DEVELOPMENT_SEEDS_ISSUED")
+                              if entry["cycle_id"] == cycle_id]
+            if prior_issuance not in ([], [issuance]):
+                raise RuntimeError("INTEGRITY_FAILURE:ordered seed issuance evidence changed")
+            if not prior_issuance:
+                ledger.add("DEVELOPMENT_SEEDS_ISSUED", issuance)
+                ledger.export_jsonl(self.paths.research_root / "registry/events_snapshot.jsonl")
 
         port_identity = digest(
             {

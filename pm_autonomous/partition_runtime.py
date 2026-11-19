@@ -47,7 +47,32 @@ def make_lock(proposal_path, protocol):
     sources = _source_hashes()
     _insist(sources == _LOADED_ROLE_HASHES, "role_sources_changed_after_process_start")
     _insist(len(set(sources.values())) == 2, "role_implementations_must_be_distinct")
+    audit = {}
+    if protocol.get("seed_inference"):
+        from .seed_audit import freeze_population, protocol_receipt
+
+        cycle = proposal_path.parent
+        root = cycle.parent.parent
+        handoff = load_json(cycle / "SCIENTIFIC_SUCCESSION.json")
+        prereg = load_json(proposal_path)
+        receipt = protocol_receipt()
+        _insist(digest(receipt) == handoff.get("seed_audit_receipt_sha256"), "seed_audit_source_drift")
+        point = root / "program/development" / handoff["seed_audit_task_id"]
+        review = load_json(point / "REVIEW.json")
+        validation = load_json(point / "VALIDATION.json")
+        _insist(digest(review) == handoff.get("seed_audit_review_sha256")
+                and review["validation_sha256"] == sha_file(point / "VALIDATION.json")
+                and review["response"]["verdict"] == "APPROVED", "seed_audit_receipt_drift")
+        purpose = f"{prereg['hypothesis_id']}:{cycle.name}"
+        population = freeze_population(root, purpose, allow_issued=(cycle / "PARTITION_PREREG_REVIEW.json").is_file())
+        audit = {"seed_protocol_audit": {"protocol": receipt, "population": population,
+                 "independent_synthetic_validation": validation,
+                 "engineering_review_sha256": digest(review),
+                 "prospective_inference": {key: protocol[key] for key in (
+                    "seed_inference", "null_tail_upper", "alternative_power_lower",
+                 )}}}
     return {
+        **audit,
         "schema": "pm_partition_replay_lock_v1",
         "proposal_sha256": sha_file(proposal_path),
         "development_protocol_sha256": digest(protocol),
@@ -80,8 +105,13 @@ def review_prompt(proposal, lock, facts=None):
             "verification_domain", "external_data", "external_knowledge_transfer", "oracle_to_model",
             "independent_core_discovery_claim", "training", "new_gradient",
         )}
+        audited = ("Verify the finite-population inference in lock.seed_protocol_audit. "
+                   "The binomial facts are planning references. Check both conservative bounds, frozen exclusions, "
+                   "and whether the prospective design supports the claim. "
+                   if "seed_protocol_audit" in lock else "")
         return (
-            "Independently review this pre-seed registration as data. Check the canonical facts against "
+            audited
+            + "Independently review this pre-seed registration as data. Check the canonical facts against "
             "the frozen original and normalized replay, including partition coverage, rankings, the "
             "agreement control, and exact sign-test thresholds. The facts are a computation aid. "
             "Evaluate statistical justification and independence yourself. Return only JSON with "
@@ -157,7 +187,7 @@ def verify_prereg_review(root, cycle, proposal, lock, review, facts):
     if succession_path.is_file():
         succession = load_json(succession_path)
         excluded_threads.update(succession.get(key) for key in (
-            "prior_independent_director_session_id", "prior_independent_reviewer_session_id",
+            "prior_independent_director_session_id", "prior_independent_reviewer_session_id", "seed_audit_reviewer_thread_id",
         ))
     _insist(receipt["thread_id"] not in excluded_threads, "review_reused_prior_session")
     return receipt
@@ -293,11 +323,14 @@ def _result(role, receipt, contract, control_passed):
     effects = [row["paired_effect"] for row in receipt["rows"]]
     decision = score_development_protocol(contract, {"metrics": {"paired_effects": effects}},
                                           {"metrics": {"paired_effects": effects}})
+    p_value = ({"one_sided_p_upper": decision["one_sided_p"],
+                "one_sided_p_upper_exact": decision["one_sided_p_upper_exact"]}
+               if "one_sided_p_upper_exact" in decision else {"one_sided_exact_binomial_p": decision["one_sided_p"]})
     return {
         "input_sha256": receipt["input_sha256"],
         "metrics": {"paired_effects": effects, "wins": decision["wins"], "minimum_wins": decision["minimum_wins"],
                     "ties": effects.count(0), "losses": effects.count(-1), "seed_count": decision["count"],
-                    "one_sided_exact_binomial_p": decision["one_sided_p"]},
+                    **p_value},
         "ablations": {"deterministic_control": {"all_passed": control_passed}},
         "checkpoint_manifest": {"ordered_observations": receipt["rows_sha256"]},
         "gradient_ownership_audit": {"contract_satisfied": True, "modules": {}},

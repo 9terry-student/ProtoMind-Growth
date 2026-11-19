@@ -1134,6 +1134,14 @@ def backup_research_boundary(paths: RuntimePaths, status: Dict[str, Any], *, syn
     elif status.get("status") == "WAIT_PROTOCOL":
         cycle_id = Path(status["cycle_path"]).name
         label = f"CYCLE_{cycle_id}_WAIT_PROTOCOL"
+        from .seed_audit_job import REVIEW_EVENT, TASK_EVENT
+
+        with (root / "registry/events_snapshot.jsonl").open(encoding="utf-8") as stream:
+            for line in stream:
+                row = json.loads(line)
+                if row["kind"] in {TASK_EVENT, REVIEW_EVENT} and row["payload"]["source_cycle_id"] == cycle_id:
+                    phase = "QUEUED" if row["kind"] == TASK_EVENT else "REVIEWED"
+                    label = f"CYCLE_{cycle_id}_SEED_AUDIT_{phase}"
     elif status.get("status") == "IDLE" and status.get("reason") == "CYCLE_COMPLETED":
         result = load_json(root / "state/LATEST_RESULT.json")
         cycle_id = result["cycle_id"]
@@ -1153,6 +1161,23 @@ def backup_research_boundary(paths: RuntimePaths, status: Dict[str, Any], *, syn
     if sync_drive and not receipt.get("drive"):
         attachments = sorted((root / "hypotheses/preregistrations").glob("*.json"))
         attachments += sorted((root / "program/development").glob("dev-*.json"))
+        for task in sorted((root / "program/development").glob("dev-*/TASK.json")):
+            point = task.parent
+            entries = [(p.relative_to(point).as_posix(), p) for p in sorted(point.rglob("*")) if p.is_file()]
+            manifest = {name: {"sha256": sha_file(path), "bytes": path.stat().st_size} for name, path in entries}
+            archive = root / "state/backup-staging" / f"{point.name}-{digest(manifest)[:16]}.tar.gz"
+            if not archive.exists():
+                staged = archive.with_name(f"{archive.name}.{uuid.uuid4().hex}.tmp")
+                try:
+                    _write_deterministic_tar_gz(staged, entries)
+                    if not _verify_tar_members_sha256(staged, manifest):
+                        raise RuntimeError("INTEGRITY_FAILURE:seed audit archive member verification")
+                    os.replace(staged, archive)
+                finally:
+                    staged.unlink(missing_ok=True)
+            if not _verify_tar_members_sha256(archive, manifest):
+                raise RuntimeError("INTEGRITY_FAILURE:seed audit archive member verification")
+            attachments.append(archive)
         drive = sync_antigravity_to_drive(paths, stage_label=label, extra_files=attachments)
         if drive.get("all_sha256_verified") is not True:
             raise RuntimeError("DRIVE_SYNC_FAILED:missing SHA-256 readback")

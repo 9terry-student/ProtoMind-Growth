@@ -175,7 +175,20 @@ def validate_development_protocol(proposal: dict, *, partition_required: bool = 
         partition = validate_partition_replay(replay, count, effect)
         if Fraction(str(alternative)) > Fraction(partition["fixture_win_fraction"]):
             unsupported("alternative_exceeds_fixture_win_probability")
+    inference = proposal.get("seed_inference")
+    additional = {}
+    if "seed_inference" in proposal:
+        from .seed_audit import INFERENCE, inference_bounds
+
+        if inference != INFERENCE or partition is None or any(m & (m - 1) for m in draws.values()):
+            _reject("audited seed inference requires a partition with power-of-two moduli")
+        upper, lower = inference_bounds(count, wins, Fraction(str(plan["alternative_win_probability"])))
+        if upper > Fraction(str(plan["alpha"])) or lower < Fraction(str(plan["minimum_power"])):
+            _reject("finite-population bounds do not meet the preregistered size and power")
+        additional = {"seed_inference": INFERENCE, "null_tail_upper": str(upper),
+                      "alternative_power_lower": str(lower)}
     return {
+        **additional,
         **({"partition_plan": partition} if partition is not None else {}),
         "schema": "pm_development_seed_protocol_v2", "replay_contract": replay, "dev_seed_count": count, "seed_issuance": SEED_POLICY,
         "development_budget": budget, "wall_seconds": wall, "projected_wall_seconds": projected,
@@ -200,5 +213,11 @@ def score_development_protocol(contract: dict, actual: dict, independent: dict) 
         raise RuntimeError("INTEGRITY_FAILURE:reviewer disagrees on prespecified per-seed wins")
     wins = sum(observed)
     required = contract["statistical_plan"]["minimum_wins"]
+    if contract.get("seed_inference"):
+        from .seed_audit import inference_bounds
+
+        upper, _ = inference_bounds(count, wins, Fraction(1, 2))
+        return {"wins": wins, "minimum_wins": required, "count": count, "passes": wins >= required,
+                "one_sided_p": float(upper), "one_sided_p_upper_exact": str(upper)}
     return {"wins": wins, "minimum_wins": required, "count": count,
             "passes": wins >= required, "one_sided_p": _tail(count, wins, 0.5)}

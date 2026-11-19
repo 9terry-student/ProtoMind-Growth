@@ -69,11 +69,14 @@ def generate_disjoint_dev_seeds(
                 other_seeds = {s for batch in batches if batch.get("purpose") != purpose for s in batch["seeds"]}
                 if (
                     len(prior) != 1 or len(seeds) != count or len(set(seeds)) != count
-                    or any(type(s) is not int or s < 10**12 or s in excluded | other_seeds for s in seeds)
+                    or any(type(s) is not int or not 10**12 <= s < 2**63 or s in excluded | other_seeds
+                           for s in seeds)
                     or prior[0].get("min_eligible_plans") != min_eligible_plans
                 ):
                     raise RuntimeError("INTEGRITY_FAILURE:registered development seed batch differs")
                 return seeds
+        elif any(batch.get("purpose") == purpose for batch in reg.get("batches", [])):
+            raise RuntimeError("INTEGRITY_FAILURE:development seed purpose was already issued")
         for batch in reg.get("batches", []):
             excluded.update(int(s) for s in batch.get("seeds", []))
 

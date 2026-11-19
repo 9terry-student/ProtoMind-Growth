@@ -24,6 +24,7 @@ from .core import (
 )
 from .drive_sync import backup_research_boundary
 from .program_supervisor import ResearchProgramSupervisor, stop_state
+from .seed_audit_job import service_review
 from .quota import classify_codex_admission, classify_provider_error, extract_codex_bucket, reset_plan
 from .roles import CodexSlotBackend
 from .seed_protocol import validate_development_protocol
@@ -703,6 +704,26 @@ def drive(
                     (state == "WAIT_PROTOCOL" and not _replay_protocol_now_supported(cycle, status))
                 ):
                     action = program.advance(status, cycle)
+                    if action and action.get("seed_audit_task"):
+                        if action["queue_appended"]:
+                            # Re-enter the backup gate with the append-only development event.
+                            continue
+                        task = action["seed_audit_task"]
+                        if max_turns is not None and turns >= max_turns:
+                            return report("TURN_LIMIT")
+                        report("SEED_AUDIT_REVIEW", running=True, development_task_id=task["task_id"])
+                        try:
+                            service_review(research_root, task, action["excluded_threads"], cli)
+                        except CodexQuotaExhausted as exc:
+                            report("WAIT_RESET", running=True, auto_resume=exc.plan, development_task_id=task["task_id"])
+                            while not stop.exists() and (remaining := exc.plan["not_before_unix"] - time.time()) > 0:
+                                time.sleep(min(remaining, 2.0))
+                        else:
+                            turns += 1
+                        continue
+                    if action and action.get("seed_audit_rejected"):
+                        return report("WAIT_PROTOCOL", reason="Independent seed audit rejected the engineering contract",
+                                      development_task_id=action["task_id"])
                     if action:
                         data = report("PROGRAM_SUCCESSOR_READY", running=True, reason=action["transition_reason"])
                         task_id = action.get("development_task_id")
