@@ -1124,6 +1124,16 @@ class AntigravitySubagentBackend(RoleBackend):
             },
         )
 
+    def partition_review_turn(self, job_dir: Path, proposal: dict, lock: dict) -> dict:
+        from .partition_runtime import REVIEW_SCHEMA, review_prompt, review_source
+
+        cycle_id = job_dir.parent.parent.name
+        return self._run_slot_turn(
+            job_dir=job_dir, cycle_id=cycle_id, role="reviewer",
+            prompt=review_prompt(proposal, lock), source_meta=review_source(proposal, lock, cycle_id),
+            schema_override=REVIEW_SCHEMA,
+        )
+
     def critic_turn(
         self,
         job_dir: Path,

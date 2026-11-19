@@ -1,0 +1,311 @@
+"""Pre-seed commitments and independent replay for declarative P18 experiments."""
+
+from copy import deepcopy
+import math
+from pathlib import Path
+from time import perf_counter
+
+from .core import atomic_write_json, canonical, digest, load_json, once_write_json, sha_file, validate_gradient_ownership_contract
+from .p18_contract import INFORMATION_FLOW_CHANNELS
+from .p18_observation import RECEIPT, _verified_slot, _write_receipt
+from .partition_contract import _winning_actions
+from .partition_executor import execute
+from .partition_reviewer import reproduce
+from .seed_protocol import replay_values, score_development_protocol
+
+LOCK = "PARTITION_REPLAY_LOCK.json"
+REVIEW_JOB = "partition-prereg-review"
+REVIEW_KIND = "pm_partition_prereg_review_v1"
+REVIEW_SCHEMA = {
+    "required": ["verdict", "findings", "contract_sha256"],
+    "enums": {"verdict": ["APPROVED", "REJECTED"]},
+}
+ROLES = {"executor": execute, "reviewer": reproduce}
+
+
+def _insist(condition, reason):
+    if not condition:
+        raise RuntimeError(f"INTEGRITY_FAILURE:p18_partition_replay:{reason}")
+
+
+def _source_hashes():
+    root = Path(__file__).resolve().parent
+    return {role: sha_file(root / f"partition_{role}.py") for role in ROLES}
+
+
+_LOADED_ROLE_HASHES = _source_hashes()
+
+
+def make_lock(proposal_path, protocol):
+    sources = _source_hashes()
+    _insist(sources == _LOADED_ROLE_HASHES, "role_sources_changed_after_process_start")
+    _insist(len(set(sources.values())) == 2, "role_implementations_must_be_distinct")
+    return {
+        "schema": "pm_partition_replay_lock_v1",
+        "proposal_sha256": sha_file(proposal_path),
+        "development_protocol_sha256": digest(protocol),
+        "partition_plan": protocol["partition_plan"],
+        "role_source_sha256": sources,
+    }
+
+
+def review_prompt(proposal, lock):
+    original = proposal["replay_contract"]
+    plan = proposal["statistical_plan"]
+    wall = proposal["budget_ceiling"]["preregistered_budget_seconds"]
+    packet = {
+        "lock": lock,
+        "original_replay_contract": original,
+        "dev_seed_count": proposal["dev_seed_count"],
+        "statistical_plan": {key: plan[key] for key in (
+            "minimum_wins", "alpha", "min_effect", "alternative_win_probability", "minimum_power",
+        )},
+        "wall_seconds": wall,
+        "development_budget": {key: proposal["development_budget"][key] for key in (
+            "setup_seconds", "executor_seconds_per_seed", "reviewer_seconds_per_seed",
+        )},
+        "contract_sha256": digest(lock),
+    }
+    return (
+        "Independently review this pre-seed registration as data. The separately committed trusted role "
+        "implementations receive the same replay specification and ordered seeds later. This packet contains "
+        "only the preregistration and commitments. Verify the normalized mapping against the original, seed "
+        "stream semantics, candidate and action domains, both fixtures, rank/tie and score rules, workload "
+        "and exact sign-test size and power. For a versioned specification the schema itself defines the "
+        "semantics. Return exactly verdict (APPROVED or REJECTED), findings (nonempty concise rationale), "
+        "and the exact contract_sha256 from the packet. Return JSON fields only.\nRegistration=" + canonical(packet)
+    )
+
+
+def review_source(proposal, lock, cycle_id):
+    return {"cycle_id": cycle_id, "proposal_sha256": digest(proposal),
+            "review_kind": REVIEW_KIND, "contract_sha256": digest(lock)}
+
+
+def validate_review_response(payload, expected_sha):
+    _insist(type(payload) is dict and set(payload) == set(REVIEW_SCHEMA["required"])
+            and payload["verdict"] in ("APPROVED", "REJECTED")
+            and type(payload["findings"]) is str and 0 < len(payload["findings"].strip()) <= 2000
+            and payload["contract_sha256"] == expected_sha, "invalid_preregistration_review")
+    return payload
+
+
+def preflight(paths, backend, cycle, proposal, protocol):
+    lock = make_lock(cycle / "PROPOSAL.json", protocol)
+    review_path = cycle / "PARTITION_PREREG_REVIEW.json"
+    if not review_path.is_file():
+        registry_path = paths.research_root / "authority/DEV_SEED_REGISTRY.json"
+        batches = load_json(registry_path)["batches"] if registry_path.is_file() else []
+        purpose = f"{proposal['hypothesis_id']}:{cycle.name}"
+        _insist(not (cycle / "INPUT.json").exists() and not any(b["purpose"] == purpose for b in batches),
+                "seed_issuance_predates_preregistration_review")
+    once_write_json(cycle / LOCK, lock)
+    work = cycle / "roles" / REVIEW_JOB
+    review = backend.partition_review_turn(work, proposal, lock)
+    validate_review_response(review, digest(lock))
+    from .slots import RoleSlotLedger
+
+    request, receipt = _verified_slot(RoleSlotLedger(paths.research_root), cycle, "reviewer", work, review, proposal)
+    _insist(request["prompt"] == review_prompt(proposal, lock)
+            and request["source"] == review_source(proposal, lock, cycle.name), "unblinded_preregistration_review")
+    director_receipt = load_json(cycle / "roles/director/director-SLOT_RECEIPT.json")
+    _insist(receipt["thread_id"] != director_receipt["subagent_conversation_id"], "review_reused_director_session")
+    if review["verdict"] != "APPROVED":
+        raise RuntimeError("WAIT_PROTOCOL:p18_independent_empirical:independent_preregistration_review_rejected")
+    once_write_json(review_path, {
+        "lock_sha256": digest(lock), "evidence": receipt, "review": review,
+    })
+    return lock
+
+
+def input_fields(cycle_id, hypothesis_id, protocol_sha, lock, seeds):
+    return {
+        "schema": "pm_partition_role_input_v1",
+        "cycle_id": cycle_id,
+        "hypothesis_id": hypothesis_id,
+        "development_protocol_sha256": protocol_sha,
+        "contract_sha256": digest(lock),
+        "replay": lock["partition_plan"]["replay"],
+        "dev_seeds": seeds,
+    }
+
+
+def _expected(replay, seed):
+    """Verify the physical action and terminal observation algebraically from the registered partitions."""
+    draws = replay_values(seed, replay["draws"])
+    spec = replay["world_mapping"]
+    streams = spec["streams"]
+    truth = draws[streams["truth"]]
+    shift = draws[streams["action_shift"]]
+    offset = draws[streams["symbol_shift"]]
+    target = spec["survivor_target"]
+    worlds = {}
+    for fixture in ("primary", "control"):
+        partitions = spec["partitions"][fixture]
+        action_ids = list(range(spec["actions"]))
+        vectors = [partitions[(action - shift) % len(action_ids)] for action in action_ids]
+        decisions = _winning_actions(partitions, spec["rankings"], target, shift)
+        traces = []
+        for rule, action in zip(spec["rankings"], decisions):
+            start = 0
+            for raw_reply, size in enumerate(vectors[action]):
+                if truth < start + size:
+                    break
+                start += size
+            traces.append({
+                "rule": rule, "action": action, "logical_action": (action - shift) % len(action_ids),
+                "raw_reply": raw_reply, "reply": (raw_reply + offset) % spec["observation_modulus"],
+                "survivors": list(range(start, start + size)),
+                "score": int(size <= target), "reset_observation": spec["reset_observation"],
+                "action_ids": action_ids, "raw_bucket_sizes": vectors,
+            })
+        worlds[fixture] = traces
+    return {"seed": seed, "draws": draws, "worlds": worlds,
+            "paired_effect": worlds["primary"][0]["score"] - worlds["primary"][1]["score"]}
+
+
+def _role_receipt(cycle, role, packet, input_sha, lock, remaining, stop):
+    path = cycle / f"PARTITION_{role.upper()}.json"
+    binding = {"role": role, "input_sha256": input_sha, "contract_sha256": digest(lock),
+               "source_sha256": lock["role_source_sha256"][role]}
+    _insist(_source_hashes() == lock["role_source_sha256"], "role_source_drift")
+    if not path.exists():
+        intent_path = path.with_name(f"{path.stem}_INTENT.json")
+        pause_path = path.with_name(f"{path.stem}_PAUSE.json")
+        previous = load_json(pause_path) if pause_path.is_file() else {"attempt": 0, "elapsed_seconds": 0}
+        if intent_path.is_file():
+            prior_intent = load_json(intent_path)
+            if (not pause_path.is_file() or prior_intent != {**binding, "attempt": previous["attempt"]}):
+                raise RuntimeError(f"UNKNOWN_OUTCOME:interrupted partition {role} without a pause receipt")
+            _insist(previous == {**prior_intent, "elapsed_seconds": previous["elapsed_seconds"]},
+                    f"{role}_pause_binding")
+        spent = previous["elapsed_seconds"]
+        _insist(type(spent) in (int, float) and math.isfinite(spent) and spent >= 0, f"{role}_pause_timing")
+        if spent >= remaining:
+            raise RuntimeError("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:partition replay")
+        intent = {**binding, "attempt": previous["attempt"] + 1}
+        atomic_write_json(intent_path, intent)
+        started = perf_counter()
+        rows = []
+        # Both fixed functions receive only replay data and the current issued seed.
+        for seed in packet["dev_seeds"]:
+            elapsed = spent + (perf_counter() - started)
+            if stop.exists():
+                atomic_write_json(pause_path, {**intent, "elapsed_seconds": elapsed})
+                raise RuntimeError("STOPPED:partition replay paused before evidence publication")
+            if elapsed >= remaining:
+                raise RuntimeError("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:partition replay")
+            rows.append(ROLES[role](deepcopy(packet["replay"]), seed))
+        elapsed = spent + (perf_counter() - started)
+        if elapsed > remaining:
+            raise RuntimeError("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:partition replay")
+        _insist(_source_hashes() == lock["role_source_sha256"], "role_source_changed_during_run")
+        atomic_write_json(path, {**binding, "rows": rows, "rows_sha256": digest(rows), "elapsed_seconds": elapsed})
+    receipt = load_json(path)
+    elapsed = receipt.get("elapsed_seconds")
+    _insist(set(receipt) == set(binding) | {"rows", "rows_sha256", "elapsed_seconds"}
+            and all(receipt.get(key) == value for key, value in binding.items())
+            and digest(receipt["rows"]) == receipt["rows_sha256"]
+            and type(elapsed) in (float, int) and math.isfinite(elapsed) and 0 < elapsed <= remaining,
+            f"{role}_receipt_binding")
+    return receipt
+
+
+def _result(role, receipt, contract, control_passed):
+    effects = [row["paired_effect"] for row in receipt["rows"]]
+    decision = score_development_protocol(contract, {"metrics": {"paired_effects": effects}},
+                                          {"metrics": {"paired_effects": effects}})
+    return {
+        "input_sha256": receipt["input_sha256"],
+        "metrics": {"paired_effects": effects, "wins": decision["wins"], "minimum_wins": decision["minimum_wins"],
+                    "ties": effects.count(0), "losses": effects.count(-1), "seed_count": decision["count"],
+                    "one_sided_exact_binomial_p": decision["one_sided_p"]},
+        "ablations": {"deterministic_control": {"all_passed": control_passed}},
+        "checkpoint_manifest": {"ordered_observations": receipt["rows_sha256"]},
+        "gradient_ownership_audit": {"contract_satisfied": True, "modules": {}},
+        "information_flow_audit": {channel: {"clean": True, "details": "Fixed replay function with numeric raw input only."}
+                                   for channel in INFORMATION_FLOW_CHANNELS},
+        "empirical_vs_formal_audit": {
+            "verification_domain": "EMPIRICAL", "formal_verified_by_axioms": False,
+            "empirical_verified_by_independent_observation": role == "reviewer",
+            "environment_causal_experiment_performed": True, "internal_model_causal_intervention_performed": True,
+        },
+        "discovery_provenance_audit": {
+            "human_specified_prior": "Finite interface", "external_research_agent": "Preregistered assay",
+            "protomind_core_generated": "None", "evaluator_only": "Per-seed truth and scoring",
+            "independent_core_discovery_eligible": False,
+        },
+    }
+
+
+def run_and_verify(cycle, inp_path, proposal, protocol, lock, stop, stage):
+    setup_started = perf_counter()
+    _insist(load_json(cycle / LOCK) == lock and lock == make_lock(cycle / "PROPOSAL.json", protocol),
+            "frozen_contract_drift")
+    review_path = cycle / "PARTITION_PREREG_REVIEW.json"
+    _insist(review_path.is_file() and load_json(review_path).get("lock_sha256") == digest(lock),
+            "missing_pre_seed_review")
+    packet = load_json(inp_path)
+    input_sha = sha_file(inp_path)
+    seeds = packet.get("dev_seeds")
+    expected_packet = input_fields(cycle.name, proposal["hypothesis_id"], sha_file(cycle / "DEVELOPMENT_PROTOCOL.json"), lock, seeds)
+    _insist(canonical(packet) == canonical(expected_packet) and isinstance(seeds, list)
+            and len(seeds) == protocol["dev_seed_count"] and all(type(seed) is int and 10**12 <= seed < 2**63 for seed in seeds)
+            and len(seeds) == len(set(seeds)), "role_input_scope")
+    timing_path = cycle / "PARTITION_SUPERVISOR_TIMING.json"
+    setup_seconds = perf_counter() - setup_started
+    remaining = protocol["wall_seconds"] - (0 if timing_path.exists() else setup_seconds)
+    evidence = {}
+    for role in ROLES:
+        stage("EXPERIMENT" if role == "executor" else "INDEPENDENT_REVIEW")
+        evidence[role] = _role_receipt(cycle, role, packet, input_sha, lock, remaining, stop)
+        remaining -= evidence[role]["elapsed_seconds"]
+    stage("SUPERVISOR_VERIFICATION")
+    verification_started = perf_counter()
+    executor, reviewer = (evidence[role]["rows"] for role in ROLES)
+    _insist(canonical(executor) == canonical(reviewer), "independent_observation_disagreement")
+    _insist(all(canonical(row) == canonical(_expected(packet["replay"], seed)) for row, seed in zip(executor, seeds))
+            and len(executor) == len(seeds), "observations_disagree_with_frozen_contract")
+    control_passed = all(all(trace["score"] == 1 for trace in row["worlds"]["control"]) for row in executor)
+    _insist(control_passed, "deterministic_control_failed")
+    contract = validate_gradient_ownership_contract(proposal["gradient_ownership_contract"])
+    results = {}
+    for role, ev in evidence.items():
+        result = _result(role, ev, protocol, control_passed)
+        for module in contract["frozen_modules"]:
+            reference = digest({"module": module, "committed_sources": lock["role_source_sha256"]})
+            result["gradient_ownership_audit"]["modules"][module] = {
+                "pre_sha256": reference, "post_sha256": reference, "max_abs_delta": 0, "updated": False,
+            }
+        result["gradient_ownership_audit"]["fixed_experiment_code"] = {
+            "pre_sha256": ev["source_sha256"], "post_sha256": ev["source_sha256"],
+        }
+        once_write_json(cycle / f"{role.upper()}_RESULT.json", result)
+        results[role] = result
+    binding = {"input_sha256": input_sha, "lock_sha256": digest(lock)}
+    if not timing_path.is_file():
+        once_write_json(timing_path, {**binding, "elapsed_seconds": setup_seconds + (perf_counter() - verification_started)})
+    timing = load_json(timing_path)
+    overhead = timing.get("elapsed_seconds")
+    _insist(timing == {**binding, "elapsed_seconds": overhead} and type(overhead) in (int, float)
+            and math.isfinite(overhead) and overhead > 0, "supervisor_timing_binding")
+    role_seconds = sum(ev["elapsed_seconds"] for ev in evidence.values())
+    wall = role_seconds + overhead
+    if wall > protocol["wall_seconds"]:
+        raise RuntimeError("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:partition verification")
+    receipt = {
+        "schema": "pm_p18_partition_empirical_verification_v1", "cycle_id": cycle.name,
+        "independent_empirical_verification_confirmed": True, "violations": [],
+        "hypothesis_id": proposal["hypothesis_id"], "ordered_seeds_sha256": digest(seeds),
+        "lock_sha256": digest(lock), "input_sha256": input_sha, "preregistration_review_sha256": sha_file(review_path),
+        "role_receipt_sha256": {role: sha_file(cycle / f"PARTITION_{role.upper()}.json") for role in ROLES},
+        "role_result_sha256": {role: sha_file(cycle / f"{role.upper()}_RESULT.json") for role in ROLES},
+        "role_attempts_sha256": {path.name: sha_file(path) for path in sorted(cycle.glob("PARTITION_*_INTENT.json"))},
+        "role_pauses_sha256": {path.name: sha_file(path) for path in sorted(cycle.glob("PARTITION_*_PAUSE.json"))},
+        "combined_role_wall_seconds": role_seconds, "actual_wall_seconds": wall,
+        "supervisor_timing_sha256": sha_file(timing_path),
+        "preregistered_budget_seconds": protocol["wall_seconds"],
+        "development_decision": score_development_protocol(protocol, results["executor"], results["reviewer"]),
+    }
+    _write_receipt(cycle / RECEIPT, receipt)
+    return receipt

@@ -476,7 +476,16 @@ def service_slot(
             proposal_path = research_root / "experiments" / cycle_id / "PROPOSAL.json"
             if proposal_path.is_file():
                 proposal = load_json(proposal_path)
-                if proposal.get("seed_issuance") and request["prompt"] != blind_research_reviewer_prompt(proposal):
+                if request.get("source", {}).get("review_kind") is not None:
+                    from .partition_runtime import LOCK, make_lock, review_prompt, review_source
+
+                    contract = validate_development_protocol(proposal, partition_required=True)
+                    lock = load_json(proposal_path.parent / LOCK)
+                    if (lock != make_lock(proposal_path, contract)
+                            or request["source"] != review_source(proposal, lock, cycle_id)
+                            or request["prompt"] != review_prompt(proposal, lock)):
+                        raise RuntimeError("INTEGRITY_FAILURE:partition Reviewer packet differs from the isolated preregistration")
+                elif proposal.get("seed_issuance") and request["prompt"] != blind_research_reviewer_prompt(proposal):
                     raise RuntimeError("INTEGRITY_FAILURE:P18 Reviewer packet differs from the isolated preregistration")
         sandbox = attempt / "sandbox"
         sandbox.mkdir(parents=True, exist_ok=True)
@@ -562,6 +571,18 @@ def service_slot(
     supervisor([*supervisor_args, "--submit-slot", str(slot), str(response_path), "--subagent-id", thread_id])
 
 
+def _replay_protocol_now_supported(cycle: Path | None, status: dict) -> bool:
+    if cycle is None or status.get("reason") != "WAIT_PROTOCOL:p18_independent_empirical:unsupported_replay_mapping":
+        return False
+    try:
+        validate_development_protocol(load_json(cycle / "PROPOSAL.json"), partition_required=True)
+    except RuntimeError as exc:
+        if str(exc).startswith("WAIT_PROTOCOL:"):
+            return False
+        raise
+    return True
+
+
 def drive(
     research_root: Path, cli: str, supervisor_args: list[str], *, max_cycles: int | None,
     max_turns: int | None, retry: bool, wait_for_quota_reset: bool = False, continuous: bool = False,
@@ -639,7 +660,7 @@ def drive(
                         if state == "WAIT_BACKUP":
                             time.sleep(poll_seconds)
                             continue
-                if continuous and state == "WAIT_PROTOCOL":
+                if continuous and state == "WAIT_PROTOCOL" and not _replay_protocol_now_supported(cycle, status):
                     report("WAIT_PROTOCOL", running=True, reason=status.get("reason"))
                     while not stop.exists() and load_json(status_path) == status:
                         time.sleep(poll_seconds)

@@ -357,6 +357,10 @@ def audit_input_payload(payload: Dict[str, Any], proposal: Dict[str, Any]) -> Di
         if ext_hits:
             raise RuntimeError(f"FORBIDDEN_OPERATION:external_knowledge_leak_in_input:{ext_hits}")
 
+    if payload.get("schema") == "pm_partition_role_input_v1":
+        allowed = {"schema", "cycle_id", "hypothesis_id", "development_protocol_sha256", "contract_sha256", "replay", "dev_seeds"}
+        if set(payload) != allowed:
+            raise RuntimeError("FORBIDDEN_OPERATION:partition_input_outside_frozen_fields")
     return {"data_clean": True, "checked_keys": len(payload)}
 
 

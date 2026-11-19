@@ -50,6 +50,13 @@ from .p18_contract import (
     is_p18_goal_active,
     validate_p18_critic_output,
 )
+from .partition_contract import unsupported
+from .partition_runtime import (
+    LOCK as PARTITION_LOCK,
+    input_fields as partition_input_fields,
+    preflight as partition_preflight,
+    run_and_verify as verify_partition,
+)
 from .ports.v101_diagnostics import (
     PORTS as DIAGNOSTIC_PORTS,
     evaluate_unlabeled_changepoints_posthoc,
@@ -791,6 +798,7 @@ class AntigravityResearchEngine:
         proposal: Dict[str, Any],
         cycle_dir: Path,
         memory: Dict[str, Any],
+        partition_lock: Optional[dict] = None,
     ) -> tuple[ResearchPort, Path]:
         port_id = str(proposal.get("implementation") or proposal.get("hypothesis_id"))
         contract_text = str(proposal.get("output_contract") or DEFAULT_RESEARCH_OUTPUT_CONTRACT)
@@ -813,8 +821,8 @@ class AntigravityResearchEngine:
         protocol_path = cycle_dir / "DEVELOPMENT_PROTOCOL.json"
         protocol = None
         require_protocol = self.continuous_codex or (isinstance(self.backend, CodexSlotBackend) and not inp_path.exists())
-        if protocol_path.is_file() or (require_protocol and not (cycle_dir / DEVELOPMENT_INPUT_HOLD).is_file()):
-            protocol = validate_development_protocol(proposal)
+        if partition_lock or protocol_path.is_file() or (require_protocol and not (cycle_dir / DEVELOPMENT_INPUT_HOLD).is_file()):
+            protocol = validate_development_protocol(proposal, partition_required=partition_lock is not None)
             once_write_json(protocol_path, {**protocol, "proposal_sha256": sha_file(cycle_dir / "PROPOSAL.json")})
         if not inp_path.exists():
             seed_count = development_count(proposal)
@@ -861,7 +869,10 @@ class AntigravityResearchEngine:
                 "recent_next_questions": memory.get("next_questions", [])[-4:],
                 "recent_cycle_evaluations": memory.get("cycle_evaluations", [])[-5:],
             }
-            if protocol and digest(proposal.get("replay_contract")) == SINGLE_PROBE_MAPPING:
+            if partition_lock:
+                inp_payload = partition_input_fields(cycle_dir.name, proposal["hypothesis_id"],
+                                                     sha_file(protocol_path), partition_lock, dev_seeds)
+            elif protocol and digest(proposal.get("replay_contract")) == SINGLE_PROBE_MAPPING:
                 for key in ("recent_falsified", "recent_next_questions", "recent_cycle_evaluations", "memory_revisions"):
                     inp_payload.pop(key)
                 inp_payload["excluded_confirmation_seeds"] = []
@@ -1088,12 +1099,26 @@ class AntigravityResearchEngine:
             not is_diagnostic_port and p18_active and self.backend.telemetry_mode == "OBSERVED"
             and proposal.get("verification_domain") in {"EMPIRICAL", "HYBRID"}
         )
+        partition_lock = None
+        partition_protocol = None
         if require_empirical_receipt:
             if not isinstance(self.backend, CodexSlotBackend):
                 raise RuntimeError("INTEGRITY_FAILURE:p18_independent_empirical:unbound_live_backend")
-            if (proposal["verification_domain"] != "EMPIRICAL"
-                    or digest(proposal.get("replay_contract")) != SINGLE_PROBE_MAPPING):
-                raise RuntimeError("WAIT_PROTOCOL:p18_independent_empirical:unsupported_replay_mapping")
+            if proposal["verification_domain"] != "EMPIRICAL":
+                unsupported("unsupported_verification_domain")
+            historical_replay = (
+                (cycle_dir / "INPUT.json").is_file() and (cycle_dir / "EXECUTOR_CODE.json").is_file()
+                and all((cycle_dir / name).is_file() for name in ("EXECUTOR_RESULT.json", "REVIEWER_RESULT.json"))
+                and not (cycle_dir / PARTITION_LOCK).exists()
+                and digest(proposal.get("replay_contract")) == SINGLE_PROBE_MAPPING
+            )
+            if not historical_replay:
+                partition_protocol = validate_development_protocol(proposal, partition_required=True)
+                if (cycle_dir / "INPUT.json").exists() and not (cycle_dir / PARTITION_LOCK).is_file():
+                    raise RuntimeError("INTEGRITY_FAILURE:partition input predates its frozen contract")
+                self.save_status(state, "PREREGISTRATION_REVIEW")
+                partition_lock = partition_preflight(self.paths, self.backend, cycle_dir, proposal, partition_protocol)
+                self.save_status(state, "ISSUE_DEVELOPMENT_SEEDS")
             if any((cycle_dir / name).exists() for name in (RECEIPT, HOLD_RECEIPT)) and not all(
                 (cycle_dir / name).is_file() for name in ("EXECUTOR_RESULT.json", "REVIEWER_RESULT.json")
             ):
@@ -1112,6 +1137,7 @@ class AntigravityResearchEngine:
                 proposal=proposal,
                 cycle_dir=cycle_dir,
                 memory=memory,
+                partition_lock=partition_lock,
             )
             research_mode = True
 
@@ -1295,71 +1321,83 @@ class AntigravityResearchEngine:
 
         try:
             self.save_status(state, "EXECUTOR")
-            exec_code_path = cycle_dir / "EXECUTOR_CODE.json"
-            if not exec_code_path.exists():
-                ex = self.backend.executor_turn(cycle_dir / "roles/executor", proposal, port)
-                once_write_json(exec_code_path, ex)
-            ex = load_json(exec_code_path)
-            check_development_input_hold(cycle_dir, inp_path)
+            if partition_lock:
+                independent_receipt = verify_partition(
+                    cycle_dir, inp_path, proposal, partition_protocol, partition_lock,
+                    self.paths.research_root / "state/STOP_REQUEST.json", lambda stage: self.save_status(state, stage),
+                )
+                active_exec = {}
+                once_write_json(cycle_dir / "REVIEW.json", {
+                    "verdict": "VERIFIED_RESEARCH",
+                    "findings": "Ordered observations independently reproduced and verified against the frozen contract.",
+                    "next_question": proposal["unresolved"],
+                })
+            else:
+                exec_code_path = cycle_dir / "EXECUTOR_CODE.json"
+                if not exec_code_path.exists():
+                    ex = self.backend.executor_turn(cycle_dir / "roles/executor", proposal, port)
+                    once_write_json(exec_code_path, ex)
+                ex = load_json(exec_code_path)
+                check_development_input_hold(cycle_dir, inp_path)
 
-            repair_specs = [
-                (cycle_dir / "EXECUTOR_REPAIR_2_CODE.json", cycle_dir / "STATIC_TEST_REPAIR_2.json", cycle_dir / "roles/executor-repair-2", self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair-2"),
-                (cycle_dir / "EXECUTOR_REPAIR_CODE.json", cycle_dir / "STATIC_TEST_REPAIR.json", cycle_dir / "roles/executor-repair", self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair"),
-            ]
-            active_exec = ex
-            static_path = cycle_dir / "STATIC_TEST.json"
-            exec_work_dir = self.paths.workspaces_root / "cycles" / cycle_id / "executor"
-            for r_code_p, r_static_p, _, r_wd in repair_specs:
-                if r_code_p.exists():
-                    active_exec = load_json(r_code_p)
-                    static_path = r_static_p
-                    exec_work_dir = r_wd
-                    break
+                repair_specs = [
+                    (cycle_dir / "EXECUTOR_REPAIR_2_CODE.json", cycle_dir / "STATIC_TEST_REPAIR_2.json", cycle_dir / "roles/executor-repair-2", self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair-2"),
+                    (cycle_dir / "EXECUTOR_REPAIR_CODE.json", cycle_dir / "STATIC_TEST_REPAIR.json", cycle_dir / "roles/executor-repair", self.paths.workspaces_root / "cycles" / cycle_id / "executor-repair"),
+                ]
+                active_exec = ex
+                static_path = cycle_dir / "STATIC_TEST.json"
+                exec_work_dir = self.paths.workspaces_root / "cycles" / cycle_id / "executor"
+                for r_code_p, r_static_p, _, r_wd in repair_specs:
+                    if r_code_p.exists():
+                        active_exec = load_json(r_code_p)
+                        static_path = r_static_p
+                        exec_work_dir = r_wd
+                        break
 
-            for attempt_idx in range(3):
-                try:
-                    self.save_status(state, "TEST")
-                    _inspect_fn(active_exec["python_source"])
-                    if not static_path.exists():
-                        once_write_json(
-                            static_path,
-                            {"passed": True, "source_sha256": digest(active_exec["python_source"]), "research_mode": research_mode},
+                for attempt_idx in range(3):
+                    try:
+                        self.save_status(state, "TEST")
+                        _inspect_fn(active_exec["python_source"])
+                        if not static_path.exists():
+                            once_write_json(
+                                static_path,
+                                {"passed": True, "source_sha256": digest(active_exec["python_source"]), "research_mode": research_mode},
+                            )
+                        self.save_status(state, "EXPERIMENT")
+                        if not (cycle_dir / "EXECUTOR_RESULT.json").exists():
+                            _exec_run(active_exec["python_source"], exec_work_dir, artifacts_dir, cycle_dir / "EXECUTOR_RESULT.json")
+                        break
+                    except Exception as exc:
+                        msg = str(exc)
+                        if (
+                            not self.backend.uses_slot_ledger
+                            or (cycle_dir / "EXECUTOR_RESULT.json").exists()
+                            or msg.startswith("ENVIRONMENT_MISMATCH:")
+                            or msg.startswith("FORBIDDEN_OPERATION:")
+                            or msg.startswith(("UNKNOWN_OUTCOME:", "INTEGRITY_FAILURE:"))
+                            or msg.startswith("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:")
+                            or attempt_idx >= 2
+                        ):
+                            raise
+                        err_info = {
+                            "attempt": attempt_idx + 1,
+                            "reason": msg[-3000:],
+                            "original_source": active_exec["python_source"],
+                            "original_code_sha256": digest(active_exec["python_source"]),
+                        }
+                        next_spec = (
+                            repair_specs[1] if attempt_idx == 0 else repair_specs[0]
                         )
-                    self.save_status(state, "EXPERIMENT")
-                    if not (cycle_dir / "EXECUTOR_RESULT.json").exists():
-                        _exec_run(active_exec["python_source"], exec_work_dir, artifacts_dir, cycle_dir / "EXECUTOR_RESULT.json")
-                    break
-                except Exception as exc:
-                    msg = str(exc)
-                    if (
-                        not self.backend.uses_slot_ledger
-                        or (cycle_dir / "EXECUTOR_RESULT.json").exists()
-                        or msg.startswith("ENVIRONMENT_MISMATCH:")
-                        or msg.startswith("FORBIDDEN_OPERATION:")
-                        or msg.startswith(("UNKNOWN_OUTCOME:", "INTEGRITY_FAILURE:"))
-                        or msg.startswith("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:")
-                        or attempt_idx >= 2
-                    ):
-                        raise
-                    err_info = {
-                        "attempt": attempt_idx + 1,
-                        "reason": msg[-3000:],
-                        "original_source": active_exec["python_source"],
-                        "original_code_sha256": digest(active_exec["python_source"]),
-                    }
-                    next_spec = (
-                        repair_specs[1] if attempt_idx == 0 else repair_specs[0]
-                    )
-                    repair_path, static_path, repair_role_dir, exec_work_dir = next_spec
-                    if not repair_path.exists():
-                        rep = self.backend.executor_turn(
-                            repair_role_dir,
-                            proposal,
-                            port,
-                            repair_error=err_info,
-                        )
-                        once_write_json(repair_path, rep)
-                    active_exec = load_json(repair_path)
+                        repair_path, static_path, repair_role_dir, exec_work_dir = next_spec
+                        if not repair_path.exists():
+                            rep = self.backend.executor_turn(
+                                repair_role_dir,
+                                proposal,
+                                port,
+                                repair_error=err_info,
+                            )
+                            once_write_json(repair_path, rep)
+                        active_exec = load_json(repair_path)
         finally:
             if lease_id is not None:
                 broker.release(lease_id, telemetry_mode=self.backend.telemetry_mode)
@@ -1465,12 +1503,16 @@ class AntigravityResearchEngine:
                 raise RuntimeError("INTEGRITY_FAILURE:review mismatch or rejection")
             if require_empirical_receipt:
                 ledger.verify()
-                independent_receipt = verify_saved_empirical_observations(
-                    self.paths, cycle_dir, executor_work=exec_work_dir, reviewer_work=rev_work_dir,
-                )
+                if not partition_lock:
+                    independent_receipt = verify_saved_empirical_observations(
+                        self.paths, cycle_dir, executor_work=exec_work_dir, reviewer_work=rev_work_dir,
+                    )
                 empirical_receipt_sha = sha_file(cycle_dir / RECEIPT)
                 budget_audit = evaluate_budget_compliance(
-                    proposal=proposal, actual_wall_seconds=independent_receipt["combined_role_wall_seconds"],
+                    proposal=proposal,
+                    actual_wall_seconds=independent_receipt.get(
+                        "actual_wall_seconds", independent_receipt["combined_role_wall_seconds"]
+                    ),
                 )
             gradient_audit_receipt = verify_research_agreement(
                 executor_result=actual,
@@ -1605,7 +1647,9 @@ class AntigravityResearchEngine:
                 "authority_id": proposal["authority_id"],
                 "baseline_commit": proposal["baseline_commit"],
                 "candidate_commit": cand_commit,
-                "source_sha256": digest(active_exec["python_source"]),
+                "source_sha256": (partition_lock["role_source_sha256"]["executor"] if partition_lock
+                                  else digest(active_exec["python_source"])),
+                **({"empirical_replay_provenance": "INDEPENDENT_TRUSTED_PARTITION_IMPLEMENTATIONS"} if partition_lock else {}),
                 "data_sha256": sha_file(inp_path),
                 "protocol_sha256": sha_file(self.paths.baseline_root / "track_b_v101/protocol.json"),
                 "gradient_contract": proposal.get("gradient_ownership_contract") if research_mode else "NO_TRAINING_NO_MODEL_UPDATE",

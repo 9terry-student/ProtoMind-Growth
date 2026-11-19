@@ -1,11 +1,16 @@
 """Validate a prospective local CPU development batch before issuing any seeds."""
 
+from fractions import Fraction
 from hashlib import sha256
 import math
 import re
 
+from .partition_contract import (
+    C18_REPLAY_SHA256, DIRECTOR_PARTITION_INSTRUCTIONS, unsupported, validate_partition_replay,
+)
+
 # SHA-256 of the complete frozen one-probe replay contract.
-SINGLE_PROBE_MAPPING = "bdea6f7337b851524667966720ca1b7f58c15bfff0099bc80aaa961e49c2a2cf"
+SINGLE_PROBE_MAPPING = C18_REPLAY_SHA256
 SINGLE_PROBE_OUTPUT = (
     "For the registered single-probe development contract use these evidence formats. Emit the raw observation "
     "rows as a JSON list in INPUT.dev_seeds order, advertised in raw_artifacts.per_seed_results. "
@@ -58,12 +63,10 @@ DIRECTOR_INSTRUCTIONS = (
     'For the held predecessor, preregister a distinct, bounded follow-up question and document how the reduced workload '
     'changes the claim. Fix sample size, decision thresholds, and both cost estimates before seed issuance. '
     'Preregister replay_contract with keys algorithm="PM_SHA256_DRAW_V1", draws (a JSON object from ASCII labels to '
-    'integer moduli 2–65536), and world_mapping (precise deterministic rules mapping all draw values to both arms and '
-    'controls). Use only these draws for all seed-varying decisions including ties. Prefer a tiny experiment with 2–3 '
-    'draws, simple integer transitions and exact binary scoring. There must be enough detail to reproduce the exact '
-    'world and observations from a seed without Executor source, numbers, or additional randomized steps. '
+    'integer moduli 2–65536), and a versioned world_mapping object. '
     'Use JSON booleans for external_knowledge_transfer and independent_core_discovery_claim. '
-    'Use no formal confirmation seeds or paid resources.'
+    'Use no formal confirmation seeds or paid resources. '
+    + DIRECTOR_PARTITION_INSTRUCTIONS
 )
 RUNNER_INSTRUCTIONS = (
     "Run exactly INPUT.dev_seeds in order. Independently return every signed primary contrast in "
@@ -109,7 +112,7 @@ def replay_values(seed: int, draws: dict[str, int]) -> dict[str, int]:
             for label, modulus in draws.items()}
 
 
-def validate_development_protocol(proposal: dict) -> dict:
+def validate_development_protocol(proposal: dict, *, partition_required: bool = False) -> dict:
     count = development_count(proposal)
     if proposal.get("seed_issuance") != SEED_POLICY or proposal.get("min_eligible_plans", 0) != 0 or proposal.get("require_eligible_plans"):
         _reject("require fresh, unfiltered Supervisor-issued development seeds")
@@ -158,9 +161,22 @@ def validate_development_protocol(proposal: dict) -> dict:
     if (not isinstance(draws, dict) or not 1 <= len(draws) <= 32
             or any(not isinstance(key, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", key)
                    or type(modulus) is not int or not 2 <= modulus <= 65536 for key, modulus in draws.items())
-            or not isinstance(mapping, str) or not mapping.strip()):
+            or not (isinstance(mapping, dict) or (isinstance(mapping, str) and mapping.strip()))):
         _reject("invalid canonical replay draw table or world mapping")
+    partition = None
+    if partition_required or isinstance(mapping, dict):
+        if any(proposal.get(key) is not False for key in (
+            "training", "new_gradient", "oracle_to_model", "external_knowledge_transfer", "independent_core_discovery_claim",
+        )) or any(proposal.get(key) != value for key, value in {
+            "verification_domain": "EMPIRICAL", "initialization_regime": "EXTERNALLY_INITIALIZED",
+            "hypothesis_origin": "EXTERNAL_RESEARCH_AGENT",
+        }.items()) or not isinstance(proposal.get("gradient_ownership_contract"), dict) or proposal["gradient_ownership_contract"].get("trainable_modules") != []:
+            unsupported("unsupported_partition_execution_scope")
+        partition = validate_partition_replay(replay, count, effect)
+        if Fraction(str(alternative)) > Fraction(partition["fixture_win_fraction"]):
+            unsupported("alternative_exceeds_fixture_win_probability")
     return {
+        **({"partition_plan": partition} if partition is not None else {}),
         "schema": "pm_development_seed_protocol_v2", "replay_contract": replay, "dev_seed_count": count, "seed_issuance": SEED_POLICY,
         "development_budget": budget, "wall_seconds": wall, "projected_wall_seconds": projected,
         "statistical_plan": plan, "min_effect": effect, "exact_null_tail": size, "alternative_power": power,
