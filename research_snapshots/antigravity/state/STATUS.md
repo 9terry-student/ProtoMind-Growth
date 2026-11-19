@@ -2,10 +2,11 @@
 
 - **agent_id**: `antigravity`
 - **completed_cycles**: `15`
+- **cycle_path**: `C:\pm-ag-workspace\research\experiments\ag-f193b65195fe4639`
 - **git_branch**: `research/antigravity-autonomous`
-- **hypothesis_id**: `H-P18-C18-BLINDED-INDEPENDENT-SINGLE-PROBE-REPLAY-V1`
+- **hypothesis_id**: `H-P18-C19-THRESHOLD-MASS-VS-MINIMAX-SINGLE-PROBE-V1`
 - **kaggle_prefix**: `pm-ag-`
-- **reason**: `CYCLE_COMPLETED`
-- **stage**: `DIRECTOR`
-- **status**: `IDLE`
-- **updated_at**: `2026-11-19T00:46:49.935714+00:00`
+- **reason**: `WAIT_PROTOCOL:p18_independent_empirical:unsupported_replay_mapping`
+- **stage**: `VALIDATE_PROPOSAL`
+- **status**: `WAIT_PROTOCOL`
+- **updated_at**: `2026-11-19T00:58:23.780613+00:00`
