@@ -1111,8 +1111,11 @@ class AntigravityResearchEngine:
                 relevant = ("candidates", "actions", "partitions", "rankings", "survivor_target")
                 previous_world = (previous.get("replay_contract") or {}).get("world_mapping") or {}
                 proposed_world = (proposal.get("replay_contract") or {}).get("world_mapping") or {}
-                if (all(previous_world.get(key) == proposed_world.get(key) for key in relevant) or
-                        previous["falsifier"].casefold().split() == proposal["falsifier"].casefold().split()):
+                same_intervention = previous_world == proposed_world
+                if isinstance(previous_world, dict) and isinstance(proposed_world, dict):
+                    same_intervention = all(previous_world.get(key) == proposed_world.get(key) for key in relevant)
+                same_falsifier = previous["falsifier"].casefold().split() == proposal["falsifier"].casefold().split()
+                if same_intervention or same_falsifier:
                     raise RuntimeError("WAIT_PROTOCOL:program successor requires a distinct intervention and falsifier")
                 once_write_json(cycle_dir / "PROGRAM_RESEARCH_SELECTION.json", {
                     "schema": "pm_program_selection_v1",

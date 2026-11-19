@@ -9,10 +9,12 @@ from pm_autonomous.core import Ledger, load_json, sha_file
 from pm_autonomous.succession import DEV_SCOPE, verify_successor
 from pm_autonomous.tests.test_codex_continuous import _workspace
 from pm_autonomous.tests.test_codex_orchestrator import write_events
-from pm_autonomous.tests.test_p18_theory_creation import _p18_proposal
+from pm_autonomous.tests.test_p18_theory_creation import (
+    _FormalAndHybridMockBackend, _full_critic_payload, _p18_proposal,
+)
 
 
-def _held_director(paths, args, monkeypatch):
+def _held_director(paths, args, monkeypatch, *, unsupported=False):
     root = paths.research_root
     calls = []
 
@@ -22,7 +24,14 @@ def _held_director(paths, args, monkeypatch):
         assert job["role"] == "director"
         calls.append(job["cycle_id"])
         proposal = _p18_proposal(paths.baseline_commit, hypothesis_id="H-PROGRAM-HELD", execution_scope=DEV_SCOPE)
-        proposal["scientific_hold_reason"] = "The current assay cannot identify the proposed cause."
+        if unsupported:
+            proposal["replay_contract"]["world_mapping"] = {"schema": program.E0_CONTRACT}
+            proposal.update(verification_domain="EMPIRICAL", initialization_regime="EXTERNALLY_INITIALIZED",
+                            independent_core_discovery_claim=False, training=False,
+                            budget_ceiling={"preregistered_budget_seconds": 150})
+            proposal["gradient_ownership_contract"]["trainable_modules"] = []
+        else:
+            proposal["scientific_hold_reason"] = "The current assay cannot identify the proposed cause."
         write_events(
             attempt / "events.jsonl", {"type": "thread.started", "thread_id": str(uuid4())},
             {"type": "turn.started"},
@@ -40,7 +49,7 @@ def _held_director(paths, args, monkeypatch):
     worker.service_slot(root, waiting, __file__, args, retry=False)
     worker.supervisor([*args, "--once"])
     status = load_json(root / "state/STATUS.json")
-    assert status["status"] == "SCIENTIFIC_HOLD"
+    assert status["status"] == ("WAIT_PROTOCOL" if unsupported else "SCIENTIFIC_HOLD")
     assert len(calls) == 1
     return status, Path(status["cycle_path"]), calls
 
@@ -156,3 +165,97 @@ def test_unresolved_execution_prevents_program_succession(tmp_path, monkeypatch)
     with pytest.raises(RuntimeError, match="UNKNOWN_OUTCOME:.*post-Director"):
         program.ResearchProgramSupervisor(paths).advance(status, held)
     assert (root / "registry/events_snapshot.jsonl").read_bytes() == prefix
+
+
+def test_hold_to_completed_successor_with_local_cpu(tmp_path, monkeypatch):
+    paths, args = _workspace(tmp_path, monkeypatch)
+    root = paths.research_root
+    _, held, _ = _held_director(paths, args, monkeypatch)
+    held_sha = sha_file(held / "SCIENTIFIC_HOLD.json")
+    proposal = _p18_proposal(
+        paths.baseline_commit, hypothesis_id="H-PROGRAM-COUNTEREXAMPLE",
+        parent_hypothesis_id="H-PROGRAM-HELD", execution_scope=DEV_SCOPE,
+        question="Can a different finite counterexample filter improve rule selection?",
+        falsifier="Seven independent paired strict wins are required after the verification gate.",
+        implementation="synthetic_program_counterexample_control",
+        budget_ceiling={"preregistered_budget_seconds": 150},
+    )
+    proposal["replay_contract"]["world_mapping"] = "Offset indexes the counterexample filter in both arms."
+    fake = _FormalAndHybridMockBackend(proposal)
+    invoked = []
+
+    def launch(_cli, attempt, _timeout, _stop):
+        job = load_json(attempt.parent.parent / "job.json")
+        role, cycle_id = job["role"], job["cycle_id"]
+        assert cycle_id != held.name
+        session = str(uuid4())
+        invoked.append((cycle_id, role, session))
+        if role == "director":
+            response = proposal
+        elif role == "executor":
+            response = fake.executor_turn(None, proposal, None)
+        elif role == "reviewer":
+            response = fake.reviewer_turn(None, proposal, None, None)
+        else:
+            response = _full_critic_payload(proposal)
+        if role in {"executor", "reviewer"}:
+            response["python_source"] = response["python_source"].replace(
+                "print(json.dumps(out))",
+                "out['metrics']['paired_effects'] = [1.0] * 8\nprint(json.dumps(out))",
+            )
+        write_events(
+            attempt / "events.jsonl", {"type": "thread.started", "thread_id": session},
+            {"type": "turn.started"},
+            {"type": "item.completed", "item": {"type": "agent_message", "text": json.dumps(
+                response if role == "executor" else {"response_json": json.dumps(response)},
+            )}},
+            {"type": "turn.completed", "usage": {"output_tokens": 1}},
+        )
+        worker.atomic_write_json(attempt / "PROCESS_EXIT.json", {"returncode": 0})
+
+    monkeypatch.setattr(worker, "launch_turn", launch)
+    report = worker.drive(root, __file__, args, max_cycles=1, max_turns=None, retry=False,
+                          continuous=True, runtime_paths=paths)
+    assert report["status"] == "COMPLETE"
+    assert [role for _, role, _ in invoked] == ["director", "executor", "reviewer", "critic"]
+    assert len({session for _, _, session in invoked}) == 4
+    assert sha_file(held / "SCIENTIFIC_HOLD.json") == held_sha
+    cycle = root / "experiments" / invoked[0][0]
+    selection = load_json(cycle / "PROGRAM_RESEARCH_SELECTION.json")
+    assert selection["question_origin"] == "EXTERNAL_RESEARCH_AGENT"
+    assert selection["successor_preregistration_sha256"] == sha_file(cycle / "PROPOSAL.json")
+    assert sorted(p.parent.name for p in (paths.workspaces_root / "cycles" / cycle.name).glob(
+        "*/EXECUTION.json",
+    )) == ["executor", "reviewer"]
+    ledger = Ledger(root / "registry/events.sqlite")
+    try:
+        assert [record["cycle_id"] for record in ledger.records("CYCLE_COMPLETED")] == [cycle.name]
+    finally:
+        ledger.close()
+
+
+def test_unsupported_contract_opens_development_without_seeds(tmp_path, monkeypatch):
+    paths, args = _workspace(tmp_path, monkeypatch)
+    root = paths.research_root
+    status, held, calls = _held_director(paths, args, monkeypatch, unsupported=True)
+    assert status["reason"] == program.UNSUPPORTED_REPLAY
+    event = program.ResearchProgramSupervisor(paths).advance(status, held)
+    task = load_json(root / "program/development" / f"{event['development_task_id']}.json")
+    assert task["contract"] == program.E0_CONTRACT
+    assert task["stage"] == "AWAITING_INDEPENDENT_CONTRACT_VALIDATION"
+    assert not (held / "INPUT.json").exists()
+    assert not (root / "authority/DEV_SEED_REGISTRY.json").exists()
+    assert len(calls) == 1
+
+
+def test_program_refuses_portable_ledger_drift(tmp_path, monkeypatch):
+    paths, args = _workspace(tmp_path, monkeypatch)
+    root = paths.research_root
+    status, held, _ = _held_director(paths, args, monkeypatch)
+    portable = root / "registry/events_snapshot.jsonl"
+    line = json.loads(portable.read_bytes())
+    line["hash"] = "0" * 64
+    portable.write_text(json.dumps(line) + "\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="INTEGRITY_FAILURE:.*portable ledger prefix"):
+        program.ResearchProgramSupervisor(paths).advance(status, held)
+    assert load_json(root / "state/STATUS.json") == status
