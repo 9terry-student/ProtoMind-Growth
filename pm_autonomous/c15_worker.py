@@ -1,9 +1,9 @@
 """Trusted numeric subprocess. Inputs are scoped JSON, with no evaluator import."""
 
+import hashlib
 import json
 import math
 import sys
-import time
 import tracemalloc
 
 
@@ -11,15 +11,20 @@ T1_ARMS = ("00", "01", "10", "11", "fixed")
 T2_ARMS = (*T1_ARMS[:4], "retirement", "purge")
 
 
+def require_keys(obj, keys):
+    if not isinstance(obj, dict) or set(obj) != set(keys):
+        raise ValueError("unsupported worker packet or checkpoint fields")
+
+
 def dot(a, b):
     return math.fsum(x * y for x, y in zip(a, b, strict=True))
 
 
-def ridge(features, targets):
+def ridge(features, targets, penalty):
     columns = list(zip(*features))
     n = len(columns)
     matrix = [
-        [dot(a, b) + (1e-8 if i == j else 0) for j, b in enumerate(columns)]
+        [dot(a, b) + (penalty if i == j else 0) for j, b in enumerate(columns)]
         + [dot(a, targets)]
         for i, a in enumerate(columns)
     ]
@@ -27,6 +32,8 @@ def ridge(features, targets):
         pivot = max(range(i, n), key=lambda row: abs(matrix[row][i]))
         matrix[i], matrix[pivot] = matrix[pivot], matrix[i]
         scale = matrix[i][i]
+        if not math.isfinite(scale) or scale == 0:
+            raise ValueError("invalid regularized ridge pivot")
         matrix[i] = [value / scale for value in matrix[i]]
         for row in range(n):
             if row != i:
@@ -38,18 +45,19 @@ def ridge(features, targets):
     return [row[-1] for row in matrix]
 
 
-def learn_one(public, arm):
+def learn_one(public, arm, cfg):
+    require_keys(public, ("phase1", "phase2"))
+    require_keys(cfg, ("penalty", "steps", "step_size", "head_initial"))
     phase1 = public["phase1"]
     tasks = public["phase2"]
     width = len(phase1[0][0])
-    learned = ridge([[1, *x] for x, _ in phase1], [y for _, y in phase1])[1:]
-    if arm == "fixed":
-        w = [1, *([0] * (width - 1))]
-        heads = [ridge([[1, dot(x, w)] for x, _ in task], [y for _, y in task]) for task in tasks]
-        return {"w": [w] * 3, "heads": heads}
+    learned = ridge([[1, *x] for x, _ in phase1], [y for _, y in phase1], cfg["penalty"])[1:]
+    fixed = [1, *([0] * (width - 1))]
+    fixed_heads = [ridge([[1, dot(x, fixed)] for x, _ in task], [y for _, y in task], cfg["penalty"])
+                   for task in tasks]
     weights = [list(learned) if arm[0] == "1" else [0] * width for _ in tasks]
-    heads = [[0, 0.5] for _ in tasks]
-    for _ in range(32):
+    heads = [list(cfg["head_initial"]) for _ in tasks]
+    for _ in range(cfg["steps"]):
         gradient_w, gradient_heads = [], []
         for rows, w, head in zip(tasks, weights, heads, strict=True):
             hidden = [dot(x, w) for x, _ in rows]
@@ -59,22 +67,26 @@ def learn_one(public, arm):
             gradient_w.append([
                 head[1] * dot(error, column) / n for column in zip(*(x for x, _ in rows))
             ])
+        # Materialize both gradients in every factorial arm. Only routing differs.
+        shared = [math.fsum(d) / len(tasks) for d in zip(*gradient_w, strict=True)]
         if arm[1] == "1":
-            gradient_w = [[math.fsum(d) / 3 for d in zip(*gradient_w)]] * 3
+            gradient_w = [shared] * len(tasks)
         weights = [
-            [value - 0.04 * d for value, d in zip(w, gradient, strict=True)]
+            [value - cfg["step_size"] * d for value, d in zip(w, gradient, strict=True)]
             for w, gradient in zip(weights, gradient_w, strict=True)
         ]
         heads = [
-            [value - 0.04 * d for value, d in zip(head, gradient, strict=True)]
+            [value - cfg["step_size"] * d for value, d in zip(head, gradient, strict=True)]
             for head, gradient in zip(heads, gradient_heads, strict=True)
         ]
-    return {"w": weights, "heads": heads}
+    # The baseline's unused learned branch balances arithmetic only.
+    return {"w": [fixed] * len(tasks), "heads": fixed_heads} if arm == "fixed" else {"w": weights, "heads": heads}
 
 
-def adapt_one(state, support):
+def adapt_one(state, support, penalty):
+    require_keys(state, ("w", "heads"))
     hidden = [dot(x, state["w"][0]) for x, _ in support]
-    return {**state, "r4": ridge([[1, h, h * h] for h in hidden], [y for _, y in support])}
+    return {**state, "r4": ridge([[1, h, h * h] for h in hidden], [y for _, y in support], penalty)}
 
 
 def predict_one(state, query, validation, shuffle):
@@ -93,14 +105,15 @@ def predict_one(state, query, validation, shuffle):
 
 def node_features(node, x, observations, parent):
     if node == 1:
-        return [1, x[1]] if parent == -1 else [1, x[1], observations[parent]]
+        return [1, x[1], 0 if parent == -1 else observations[parent]]
     return [1, x[node], x[3]]
 
 
-def fit_node(node, rows, parent):
+def fit_node(node, rows, parent, penalty):
     return ridge(
         [node_features(node, x, y, parent) for _, x, y in rows],
         [y[node] for _, _, y in rows],
+        penalty,
     )
 
 
@@ -111,35 +124,40 @@ def node_mse(node, weights, rows, parent):
     ) / len(rows)
 
 
-def common_two(public):
+def common_two(public, cfg):
+    require_keys(public, ("pre", "graph_validation"))
+    require_keys(cfg, ("penalty", "edge_penalty"))
     pre = public["pre"]
-    candidates = [(parent, fit_node(1, pre, parent)) for parent in (-1, 0, 2)]
+    penalty = cfg["penalty"]
+    candidates = [(parent, fit_node(1, pre, parent, penalty)) for parent in (-1, 0, 2)]
     parent, b = min(candidates, key=lambda pair: (
-        node_mse(1, pair[1], public["graph_validation"], pair[0]) + 0.0001 * (pair[0] != -1)
+        node_mse(1, pair[1], public["graph_validation"], pair[0]) + cfg["edge_penalty"] * (pair[0] != -1)
     ))
-    return {"parent": parent, "weights": [fit_node(0, pre, parent), b, fit_node(2, pre, parent)]}
+    return {"parent": parent, "weights": [fit_node(0, pre, parent, penalty), b, fit_node(2, pre, parent, penalty)]}
 
 
-def targets(arm, events, priority, children):
-    if not events or arm == "retirement":
+def targets(packet):
+    require_keys(packet, ("event_detected", "ordered_candidates", "target_limit"))
+    if not packet["event_detected"]:
         return []
-    if arm == "purge":
-        return [0, 1, 2]
-    return [0, (children or priority)[0]]
+    return packet["ordered_candidates"][:packet["target_limit"]]
 
 
-def learn_two(public, pre, arm):
+def learn_two(public, pre, arm, selected, cfg):
+    needed = {"old", "current", "validation", "events"}
+    require_keys(public, needed | ({"archive"} if arm in ("10", "11") else set()))
+    require_keys(pre, ("parent", "weights"))
+    require_keys(cfg, ("penalty", "replay_rows", "recent_old_rows", "validation_margin"))
     parent = pre["parent"]
-    replay = public.get("archive", [])[-8:]
-    rows = public["old"][-(24 - len(replay)):] + replay + public["current"]
-    selected = targets(arm, public["events"], public["priority"], public.get("children", []))
+    replay = public.get("archive", [])[-cfg["replay_rows"]:]
+    rows = public["old"][-(cfg["recent_old_rows"] - len(replay)):] + replay + public["current"]
     post = list(pre["weights"])
     validated, changed, decisions = [], [], []
     for node in selected:
-        proposal = fit_node(node, rows, parent)
+        proposal = fit_node(node, rows, parent, cfg["penalty"])
         prior = node_mse(node, post[node], public["validation"], parent)
         proposed = node_mse(node, proposal, public["validation"], parent)
-        accepted = arm == "purge" or proposed + 1e-12 < prior
+        accepted = arm == "purge" or proposed + cfg["validation_margin"] < prior
         validated.append(node)
         if accepted:
             if post[node] != proposal:
@@ -153,6 +171,7 @@ def learn_two(public, pre, arm):
         "fit_ids": [row[0] for row in rows] if selected else [],
         "parent": parent, "c_retained": post[2] == pre["weights"][2],
         "events": public["events"], "decisions": decisions,
+        "fit_rows_per_target": len(rows) if selected else 0, "fit_feature_columns": 3,
     }
     return {"pre": pre, "post": {"parent": parent, "weights": post}, "trace": trace}
 
@@ -172,27 +191,86 @@ def predict_two(state, query, c_query):
     }
 
 
+def numeric_vector(values, length):
+    return (isinstance(values, list) and len(values) == length
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in values))
+
+
+def validate_one(state, width):
+    require_keys(state, ("w", "heads", "r4"))
+    if (len(state["w"]) != 3 or len(state["heads"]) != 3
+            or not all(numeric_vector(w, width) for w in state["w"])
+            or not all(numeric_vector(head, 2) for head in state["heads"])
+            or not numeric_vector(state["r4"], 3)):
+        raise ValueError("invalid Track 1 checkpoint shape")
+
+
+def validate_two(state):
+    require_keys(state, ("pre", "post"))
+    for current in state.values():
+        require_keys(current, ("parent", "weights"))
+        if (isinstance(current["parent"], bool) or current["parent"] not in (-1, 0, 2)
+                or len(current["weights"]) != 3
+                or not all(numeric_vector(w, 3) for w in current["weights"])):
+            raise ValueError("invalid Track 2 checkpoint graph or shape")
+
+
+def load_prediction_checkpoints(expected, query_width):
+    one = {arm: f"one-{arm}-adapted.json" for arm in T1_ARMS}
+    two = {arm: f"two-{arm}-inference.json" for arm in T2_ARMS}
+    require_keys(expected, [*one.values(), *two.values()])
+    states = {}
+    for name in (*one.values(), *two.values()):
+        with open(name, "rb") as stream:
+            content = stream.read()
+        if hashlib.sha256(content).hexdigest() != expected[name]:
+            raise ValueError("prediction checkpoint SHA-256 mismatch")
+        states[name] = json.loads(content)
+    for name in one.values():
+        validate_one(states[name], query_width)
+    for name in two.values():
+        validate_two(states[name])
+    return ({arm: states[name] for arm, name in one.items()},
+            {arm: states[name] for arm, name in two.items()})
+
+
 def process(mode, packet):
     if mode == "train-one":
-        return learn_one(packet["public"], packet["arm"])
+        require_keys(packet, ("public", "arm", "cfg"))
+        return learn_one(packet["public"], packet["arm"], packet["cfg"])
     if mode == "reference":
-        return common_two(packet)
+        require_keys(packet, ("public", "cfg"))
+        return common_two(packet["public"], packet["cfg"])
+    if mode == "select-two":
+        return targets(packet)
     if mode == "train-two":
-        return learn_two(packet["public"], packet["pre"], packet["arm"])
+        require_keys(packet, ("public", "pre", "arm", "selected", "cfg"))
+        return learn_two(packet["public"], packet["pre"], packet["arm"], packet["selected"], packet["cfg"])
     if mode == "adapt":
-        return {arm: adapt_one(state, packet["support"]) for arm, state in packet["one"].items()}
+        require_keys(packet, ("one", "support", "penalty"))
+        require_keys(packet["one"], T1_ARMS)
+        return {arm: adapt_one(state, packet["support"], packet["penalty"])
+                for arm, state in packet["one"].items()}
     if mode == "predict":
+        require_keys(packet, ("checkpoints", "query1", "validation1", "shuffle", "query2", "query_c", "width"))
+        if (not all(numeric_vector(x, packet["width"]) for x in packet["query1"])
+                or len(packet["validation1"]) != 3
+                or not all(numeric_vector(x, packet["width"]) for rows in packet["validation1"] for x in rows)
+                or not all(numeric_vector(x, 4) for key in ("query2", "query_c") for x in packet[key])
+                or sorted(packet["shuffle"]) != list(range(len(packet["query1"])))):
+            raise ValueError("invalid prediction input dimensions or permutation")
+        one, two = load_prediction_checkpoints(packet["checkpoints"], packet["width"])
         return {
             "one": {
                 arm: predict_one(state, packet["query1"], packet["validation1"], packet["shuffle"])
-                for arm, state in packet["one"].items()
+                for arm, state in one.items()
             },
             "two": {
                 arm: {
                     moment: predict_two(state[moment], packet["query2"], packet["query_c"])
                     for moment in ("pre", "post")
                 }
-                for arm, state in packet["two"].items()
+                for arm, state in two.items()
             },
         }
     raise ValueError("unknown worker mode")
@@ -202,5 +280,4 @@ if __name__ == "__main__":
     tracemalloc.start()
     result = process(sys.argv[1], json.load(sys.stdin))
     response = {"data": result, "peak_python_bytes": tracemalloc.get_traced_memory()[1]}
-    response["cpu"] = time.process_time()
     print(json.dumps(response, allow_nan=False))

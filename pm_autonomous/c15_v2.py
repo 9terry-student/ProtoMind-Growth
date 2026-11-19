@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,14 +16,51 @@ import tracemalloc
 
 from . import isolation
 from .c15_fixture import WORLD_IDS, make_world
+from .c15_spec import SPEC, SPEC_PATH, SPEC_SHA256, load_spec
 from .core import Ledger, atomic_write_json, canonical, digest, load_json, once_write_json, sha_file
 
-T1_ARMS = ("00", "01", "10", "11", "fixed")
-T2_ARMS = (*T1_ARMS[:4], "retirement", "purge")
+T1 = SPEC["track1"]
+T2 = SPEC["track2"]
+T1_ARMS = tuple(T1["arms"])
+T2_ARMS = tuple(T2["arms"])
+PENALTY = SPEC["ridge"]["penalty"]
 WORKER = Path(__file__).with_name("c15_worker.py")
 CONTRACT = Path(__file__).resolve().parents[1] / "docs/CYCLE15_V2_EXECUTION_KO.md"
-WALL_LIMIT = 160
-FILE_SCOPE = ("raw.json", "oracle.json", "predictions.json", "metrics.json")
+WALL_LIMIT = SPEC["cpu_seconds"]
+INPUT_FILES = ("INTENT.json", "raw.json", "oracle.json", "references.json")
+OUTPUT_FILES = ("predictions.json", "metrics.json", "resources.json")
+CHECKPOINT_NAMES = (
+    *(f"one-{arm}-{stage}" for arm in T1_ARMS for stage in ("frozen", "adapted")),
+    *(f"two-{arm}{suffix}" for arm in T2_ARMS for suffix in ("", "-inference")),
+)
+WORKER_COUNTS = {"reference": 1, "train-one": len(T1_ARMS), "select-two": len(T2_ARMS),
+                 "train-two": len(T2_ARMS), "adapt": 1, "predict": 1}
+
+
+def child_cpu_reader():
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        get_times = ctypes.WinDLL("kernel32", use_last_error=True).GetProcessTimes
+        get_times.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+        get_times.restype = wintypes.BOOL
+
+        def windows_cpu(process):
+            times = [wintypes.FILETIME() for _ in range(4)]
+            if not get_times(int(process._handle), *(ctypes.byref(value) for value in times)):
+                raise OSError(ctypes.get_last_error(), "GetProcessTimes failed")
+            return sum((part.dwHighDateTime << 32) + part.dwLowDateTime for part in times[2:]) / 1e7
+
+        return windows_cpu
+    import resource
+
+    def cpu():
+        usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+        return usage.ru_utime + usage.ru_stime
+
+    initial = cpu()
+    return lambda process: cpu() - initial
 
 
 def execute(mode, packet, sandbox, meter):
@@ -30,15 +68,22 @@ def execute(mode, packet, sandbox, meter):
     if remaining <= 0:
         raise TimeoutError("bundle exceeded the wall watchdog")
     env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
-    process = subprocess.run(
+    read_cpu = child_cpu_reader()
+    with subprocess.Popen(
         [sys.executable, "-I", "-S", "-B", str(WORKER), mode],
-        input=canonical(packet), capture_output=True, text=True, encoding="utf-8",
-        cwd=sandbox, env=env, timeout=remaining, check=False,
-    )
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, encoding="utf-8", cwd=sandbox, env=env,
+    ) as process:
+        try:
+            stdout, stderr = process.communicate(canonical(packet), timeout=remaining)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+            raise
+        meter["child_cpu"] += read_cpu(process)
     if process.returncode:
-        raise RuntimeError(f"{mode} worker exit {process.returncode}: {process.stderr[-2000:]}")
-    result = json.loads(process.stdout)
-    meter["child_cpu"] += result["cpu"]
+        raise RuntimeError(f"{mode} worker exit {process.returncode}: {stderr[-2000:]}")
+    result = json.loads(stdout)
     meter["peak_child_python_bytes"] = max(meter["peak_child_python_bytes"], result["peak_python_bytes"])
     meter["workers"][mode] = meter["workers"].get(mode, 0) + 1
     return result["data"]
@@ -47,17 +92,35 @@ def execute(mode, packet, sandbox, meter):
 def prepare_world(world, sandbox, meter):
     raw, truth = make_world(world)
     two = raw["two"]
-    pre = execute("reference", {k: two[k] for k in ("pre", "graph_validation")}, sandbox, meter)
+    pre = execute("reference", {
+        "public": {k: two[k] for k in ("pre", "graph_validation")},
+        "cfg": {"penalty": PENALTY, "edge_penalty": T2["graph_edge_penalty"]},
+    }, sandbox, meter)
 
-    def error(row):
-        _, x, y = row
+    def detected(row):
+        row_id, x, y = row
         weights = pre["weights"][0]
-        return abs(weights[0] + weights[1]*x[0] + weights[2]*x[3] - y[0])
+        prediction = weights[0] + weights[1]*x[0] + weights[2]*x[3]
+        error = abs(prediction - y[0])
+        return {"id": row_id, "observed_A": y[0], "predicted_A": prediction, "absolute_error": error}
 
-    two["archive"] = [row for row in two["archive_candidates"] if error(row) > 0.75]
-    two["events"] = [row[0] for row in two["current"][:1] if error(row) > 0.75]
-    if two["events"] and len(two["archive"]) < 8:
-        raise ValueError("common archive cannot fill preregistered replay quota")
+    two["archive"] = [row for row in two["archive_candidates"]
+                      if detected(row)["absolute_error"] > T2["event_threshold"]]
+    event_index = T2["event_row_index"]
+    two["events"] = [row[0] for row in two["current"][event_index:event_index+1]
+                     if detected(row)["absolute_error"] > T2["event_threshold"]]
+    if two["events"] and len(two["archive"]) < T2["replay_rows"]:
+        raise ValueError("common archive cannot fill synthetic replay quota")
+    groups = dict(zip(T2["log_order"], ("pre", "graph_validation", "archive_candidates", "old", "current"),
+                      strict=True))
+    if any(any(not row[0].startswith(f"{stage}/") for row in two[key]) for stage, key in groups.items()):
+        raise ValueError("detector log phase namespace mismatch")
+    sequence = {row[0]: i for i, row in enumerate(row for key in groups.values() for row in two[key])}
+    if len(sequence) != sum(len(two[key]) for key in groups.values()):
+        raise ValueError("duplicate detector log row")
+    pre = {**pre, "detector_sha256": digest(pre), "archive_cutoff": sequence[two["current"][0][0]],
+           "detector_events": [{**detected(row), "sequence": sequence[row[0]]}
+                               for row in two["current"] if row[0] in two["events"]]}
     return raw, truth, pre
 
 
@@ -78,13 +141,55 @@ def read_checkpoint(directory, name, expected):
     return load_json(path)
 
 
-def track2_packet(two, pre, arm):
-    public = {key: two[key] for key in ("old", "current", "validation", "events", "priority")}
+def selector_packet(two, arm, *, graph_child=None):
+    candidates = {
+        "retirement": [],
+        "purge": [0, 1, 2],
+    }.get(arm, [0, *two["priority"]])
+    if arm in ("01", "11") and graph_child is not None:
+        candidates = [0, graph_child]
+    return {"event_detected": bool(two["events"]), "ordered_candidates": candidates,
+            "target_limit": 3 if arm == "purge" else T2["max_targets"]}
+
+
+def track2_packet(two, pre, arm, selected):
+    public = {key: two[key] for key in ("old", "current", "validation", "events")}
     if arm in ("10", "11"):
         public["archive"] = two["archive"]
-    if arm in ("01", "11"):
-        public["children"] = [1] if pre["parent"] == 0 else []
-    return {"public": public, "pre": pre, "arm": arm}
+    cfg = {k: T2[k] for k in ("replay_rows", "recent_old_rows", "validation_margin")}
+    return {"public": public, "pre": {k: pre[k] for k in ("parent", "weights")},
+            "arm": arm, "selected": selected, "cfg": {**cfg, "penalty": PENALTY}}
+
+
+def verify_arm_budgets(two, traces):
+    rows = T2["recent_old_rows"] + T2["current_rows"]
+    for arm in T2_ARMS[:4]:
+        trace = traces[arm]
+        targets = T2["max_targets"] if two["events"] else 0
+        common = (targets, targets, rows if targets else 0, 3)
+        actual = (len(trace["selected"]), len(trace["validated"]), trace["fit_rows_per_target"],
+                  trace["fit_feature_columns"])
+        if actual != common:
+            raise ValueError(f"Track 2 matched budget violation in {arm}")
+        expected_replay = T2["replay_rows"] if targets and arm[0] == "1" else 0
+        if len(trace["replay"]) != expected_replay:
+            raise ValueError(f"Track 2 replay quota violation in {arm}")
+        replay = two["archive"][-expected_replay:] if expected_replay else []
+        n_old = T2["recent_old_rows"] - expected_replay
+        permitted = two["old"][-n_old:] + replay + two["current"] if targets else []
+        if trace["fit_ids"] != [row[0] for row in permitted]:
+            raise ValueError(f"Track 2 fit row identity violation in {arm}")
+
+
+def independent_predict(directory, sandbox, hashes, query, meter):
+    names = [f"one-{arm}-adapted" for arm in T1_ARMS] + [f"two-{arm}-inference" for arm in T2_ARMS]
+    with tempfile.TemporaryDirectory(prefix="predict-", dir=sandbox) as staged:
+        isolated = Path(staged)
+        for name in names:
+            filename = f"{name}.json"
+            shutil.copyfile(directory / filename, isolated / filename)
+        return execute("predict", {"checkpoints": {f"{n}.json": hashes[n] for n in names},
+                                   "width": T1["width"], **query}, isolated, meter)
 
 
 def run_world(raw, pre, directory, sandbox, meter):
@@ -92,29 +197,51 @@ def run_world(raw, pre, directory, sandbox, meter):
     directory.mkdir()
     hashes = {}
     public = {key: one[key] for key in ("phase1", "phase2")}
+    sizes = (len(public["phase1"]), [len(rows) for rows in public["phase2"]], len(one["support"]))
+    if sizes != (T1["phase1_rows"], [T1["phase2_rows_per_task"]] * 3, T1["support_rows"]):
+        raise ValueError("Track 1 observation budget mismatch")
+    cfg = {"penalty": PENALTY, "steps": T1["phase2_steps"], "step_size": T1["phase2_step_size"],
+           "head_initial": T1["head_initial"]}
     for arm in T1_ARMS:
-        frozen = execute("train-one", {"public": public, "arm": arm}, sandbox, meter)
+        frozen = execute("train-one", {"public": public, "arm": arm, "cfg": cfg}, sandbox, meter)
         name = f"one-{arm}-frozen"
         hashes[name] = checkpoint(directory, name, frozen)
+    traces = {}
     for arm in T2_ARMS:
-        trained = execute("train-two", track2_packet(two, pre, arm), sandbox, meter)
+        selector = (selector_packet(two, arm, graph_child=1 if pre["parent"] == 0 else None)
+                    if arm in ("01", "11") else selector_packet(two, arm))
+        selected = execute("select-two", selector, sandbox, meter)
+        trained = execute("train-two", track2_packet(two, pre, arm, selected), sandbox, meter)
+        trace = trained["trace"]
+        trace.update({"detector_events": pre["detector_events"], "selector_packet": selector,
+                      "detector_sha256": pre["detector_sha256"], "archive_cutoff": pre["archive_cutoff"],
+                      "available_archive_ids": [row[0] for row in two["archive"]] if arm in ("10", "11") else [],
+                      "learned_edges": [] if pre["parent"] == -1 else [[pre["parent"], 1]],
+                      "invalidated": [d["node"] for d in trace["decisions"] if d["invalidated"]]})
+        traces[arm] = trace
+        hashes[f"two-{arm}-inference"] = checkpoint(directory, f"two-{arm}-inference",
+                                                  {key: trained[key] for key in ("pre", "post")})
+        trace["inference_checkpoint_sha256"] = hashes[f"two-{arm}-inference"]
         hashes[f"two-{arm}"] = checkpoint(directory, f"two-{arm}", trained)
+    verify_arm_budgets(two, traces)
     frozen = {arm: read_checkpoint(directory, f"one-{arm}-frozen", hashes) for arm in T1_ARMS}
-    adapted = execute("adapt", {"one": frozen, "support": one["support"]}, sandbox, meter)
+    adapted = execute("adapt", {"one": frozen, "support": one["support"], "penalty": PENALTY}, sandbox, meter)
+    if adapted.keys() != frozen.keys():
+        raise ValueError("missing or unexpected Track 1 adapted arm")
     for arm, state in adapted.items():
         if {key: state[key] for key in ("w", "heads")} != frozen[arm]:
             raise ValueError("R4 representation or R1-R3 heads changed")
         hashes[f"one-{arm}-adapted"] = checkpoint(directory, f"one-{arm}-adapted", state)
-    saved_one = {arm: read_checkpoint(directory, f"one-{arm}-adapted", hashes) for arm in T1_ARMS}
-    full_two = {arm: read_checkpoint(directory, f"two-{arm}", hashes) for arm in T2_ARMS}
-    saved_two = {arm: {key: full_two[arm][key] for key in ("pre", "post")} for arm in T2_ARMS}
+    saved_two = {arm: read_checkpoint(directory, f"two-{arm}-inference", hashes) for arm in T2_ARMS}
     query = {
         "query1": features(one["query"]), "validation1": [features(rows) for rows in one["validation"]],
         "shuffle": one["shuffle"], "query2": features(two["query"]), "query_c": features(two["c_query"]),
     }
-    predictions = execute("predict", {"one": saved_one, "two": saved_two, **query}, sandbox, meter)
+    predictions = independent_predict(directory, sandbox, hashes, query, meter)
+    if set(predictions["one"]) != set(T1_ARMS) or set(predictions["two"]) != set(T2_ARMS):
+        raise ValueError("missing or unexpected prediction arm")
     for arm, result in predictions["two"].items():
-        trace = full_two[arm]["trace"]
+        trace = traces[arm]
         observed = two["query"]
         for moment in ("pre", "post"):
             state = saved_two[arm][moment]
@@ -141,14 +268,15 @@ def support_condition(values):
     # SVD is evaluator-only. Set BLAS threads before loading NumPy.
     import numpy as np
 
-    data = np.asarray(values)
+    data = np.asarray(values, dtype=np.float64)
     spread = float(data.std())
-    if spread <= 1e-12:
+    if spread <= T1["standard_deviation_floor"]:
         return None
     standardized = (data - data.mean()) / spread
     matrix = np.column_stack((np.ones(len(data)), standardized, standardized**2))
     singular = np.linalg.svd(matrix, compute_uv=False)
-    return float(singular[0]/singular[-1]) if np.linalg.matrix_rank(matrix) == 3 else None
+    tolerance = float(singular[0]) * max(matrix.shape) * np.finfo(matrix.dtype).eps
+    return float(singular[0]/singular[-1]) if len(singular) == 3 and singular[-1] > tolerance else None
 
 
 def losses_and_size(state, observed, predictions, n_vectors):
@@ -160,8 +288,8 @@ def losses_and_size(state, observed, predictions, n_vectors):
     # Four i64 metadata fields and three i64 task routes, even for the fixed prior.
     structure = 8 * 7
     parameters = 8 * (n_vectors * len(state["w"][0]) + sum(map(len, state["heads"])))
-    sigma = 0.25
-    residual_bits = n * math.log2(sigma * math.sqrt(2*math.pi) / (2**-16))
+    sigma = T1["compression_residual_sigma"]
+    residual_bits = n * math.log2(sigma * math.sqrt(2*math.pi) / T1["compression_quantization"])
     residual_bits += error / (2 * sigma**2 * math.log(2))
     return {"structure_bytes": structure, "parameter_bytes": parameters, "sse": error,
             "rmse": math.sqrt(error/n), "gaussian_quantized_cost_bits": 8*(structure+parameters)+residual_bits}
@@ -170,6 +298,10 @@ def losses_and_size(state, observed, predictions, n_vectors):
 def score(raw, truth, prediction, directory, hashes):
     one, two = raw["one"], raw["two"]
     query1 = [y for _, y in one["query"]]
+    if (len(query1), len(two["query"]), len(two["c_query"])) != (
+        T1["query_rows"], T2["query_rows"], T2["independent_c_rows"]
+    ):
+        raise ValueError("query observation budget mismatch")
     condition = support_condition([math.fsum(a*b for a, b in zip(x, truth["axis"])) for x, _ in one["support"]])
     track1 = {}
     for arm, output in prediction["one"].items():
@@ -178,7 +310,7 @@ def score(raw, truth, prediction, directory, hashes):
         learned_condition = support_condition(hidden)
         track1[arm] = {
             "support_condition": learned_condition,
-            "representation_failed": learned_condition is None or learned_condition > 100,
+            "representation_failed": learned_condition is None or learned_condition > T1["max_condition"],
             **{key: r2(query1, output[key]) for key in ("r4", "remove", "shuffle")},
             "validation": [r2([y for _, y in rows], pred) for rows, pred in
                            zip(one["validation"], output["validation"], strict=True)],
@@ -188,12 +320,13 @@ def score(raw, truth, prediction, directory, hashes):
     for arm in T1_ARMS:
         compression = track1[arm]["compression"]
         compression["vs_00_equal_error_within_0_02_rmse"] = (
-            abs(compression["rmse"] - track1["00"]["compression"]["rmse"]) <= 0.02
+            abs(compression["rmse"] - track1["00"]["compression"]["rmse"]) <= T1["compression_rmse_tolerance"]
         )
     q2 = {node: [y[i] for _, _, y in two["query"]] for i, node in enumerate(("A", "B"))}
     q2["B_direct"] = q2["B"]
     q2["C"] = [y[2] for _, _, y in two["c_query"]]
     track2 = {}
+    stratum_size = T2["query_rows"] // T2["query_strata"]
     for arm, output in prediction["two"].items():
         state = read_checkpoint(directory, f"two-{arm}", hashes)
         moments = {moment: {k: r2(y, output[moment][k]) for k, y in q2.items()}
@@ -201,7 +334,8 @@ def score(raw, truth, prediction, directory, hashes):
         changes = {k: moments["post"][k] - moments["pre"][k] if None not in
                    (moments["post"][k], moments["pre"][k]) else None for k in q2}
         strata = {
-            moment: {k: [r2(q2[k][i:i+30], output[moment][k][i:i+30]) for i in range(0, 120, 30)]
+            moment: {k: [r2(q2[k][i:i+stratum_size], output[moment][k][i:i+stratum_size])
+                         for i in range(0, T2["query_rows"], stratum_size)]
                      for k in ("A", "B")} for moment in ("pre", "post")
         }
         track2[arm] = {**moments, "change": changes, "strata": strata,
@@ -217,10 +351,12 @@ def score(raw, truth, prediction, directory, hashes):
 
 
 def paired(values):
-    if any(values[k] is None for k in T1_ARMS[:4]):
-        return None
     a, b, c, d = (values[k] for k in T1_ARMS[:4])
-    return [c-a, d-b, b-a, d-c, d-b-c+a]
+    difference = lambda after, before: None if None in (after, before) else after-before
+    first_at_0 = difference(c, a)
+    first_at_1 = difference(d, b)
+    return [first_at_0, first_at_1, difference(b, a), difference(d, c),
+            difference(first_at_1, first_at_0)]
 
 
 def summarize(worlds):
@@ -228,8 +364,10 @@ def summarize(worlds):
 
     def effects(data):
         rows = {world["id"]: paired(values) for world, values in zip(worlds, data, strict=True)}
-        mean = {k: math.fsum(row[i] for row in rows.values())/len(rows)
-                for i, k in enumerate(keys)} if None not in rows.values() else None
+        mean = {}
+        for index, key in enumerate(keys):
+            values = [row[index] for row in rows.values()]
+            mean[key] = math.fsum(values) / len(values) if None not in values else None
         return {"worlds": rows, "mean": mean}
 
     def avg(fn):
@@ -248,20 +386,18 @@ def summarize(worlds):
         }.items()
     }
     t1 = {"full_r4": avg(lambda w: w["one"]["11"]["r4"]),
-          "reuse_at_I1": (one["mean"] or {}).get("factor1_at_1"),
+          "reuse_at_I1": one["mean"]["factor1_at_1"],
           "full_minus_fixed": avg(lambda w: w["one"]["11"]["r4"]-w["one"]["fixed"]["r4"]
                                   if None not in (w["one"]["11"]["r4"], w["one"]["fixed"]["r4"]) else None)}
     t2 = {
-        "M_at_S1": (two["post_A_B_mean"]["mean"] or {}).get("factor1_at_1"),
-        "S_at_M1": (two["B_revalidation"]["mean"] or {}).get("factor2_at_1"),
+        "M_at_S1": two["post_A_B_mean"]["mean"]["factor1_at_1"],
+        "S_at_M1": two["B_revalidation"]["mean"]["factor2_at_1"],
         **{f"full_{moment}_{node}": avg(lambda w: w["two"]["11"][moment][node])
            for node in ("A", "B", "C") for moment in ("post", "change")},
         "C_preservation": avg(lambda w: w["two"]["11"]["c_preserved"]),
     }
-    rules1 = {"full_r4": .75, "reuse_at_I1": .10}
-    rules2 = {"M_at_S1": .15, "S_at_M1": .10, "full_post_A": .80, "full_post_B": .80,
-              "full_change_A": .05, "full_change_B": .05, "C_preservation": .90,
-              "full_post_C": .85, "full_change_C": -.02}
+    rules1 = T1["thresholds"]
+    rules2 = T2["thresholds"]
 
     def verdict(data, thresholds, eligible):
         if not eligible or any(data[k] is None for k in thresholds):
@@ -269,11 +405,14 @@ def summarize(worlds):
         failures = [k for k, threshold in thresholds.items() if data[k] < threshold]
         return ("REJECTED_OPERATIONAL_THRESHOLDS" if failures else "MET_OPERATIONAL_THRESHOLDS"), failures
 
-    one_ok = all(w["truth_condition"] is not None and w["truth_condition"] <= 100 for w in worlds)
+    one_ok = all(w["truth_condition"] is not None and w["truth_condition"] <= T1["max_condition"]
+                 for w in worlds)
     one_verdict, one_failures = verdict(t1, rules1, one_ok)
-    if one_verdict != "INDETERMINATE" and any(w["one"]["11"]["representation_failed"] for w in worlds):
-        one_verdict = "REJECTED_OPERATIONAL_THRESHOLDS"
-        one_failures.append("full_representation_support_degenerate")
+    if one_verdict != "INDETERMINATE":
+        for arm in ("11", "01"):
+            if any(w["one"][arm]["representation_failed"] for w in worlds):
+                one_verdict = "REJECTED_OPERATIONAL_THRESHOLDS"
+                one_failures.append(f"required_{arm}_representation_support_degenerate")
     two_verdict, two_failures = verdict(t2, rules2, all(w["event_detected"] for w in worlds))
     return {"track1": {"metrics": t1, "thresholds": rules1, "effects": one, "verdict": one_verdict,
                        "misses": one_failures},
@@ -285,37 +424,91 @@ def static_audit():
     import ast
 
     tree = ast.parse(WORKER.read_text(encoding="utf-8"))
-    accepted = {"json", "math", "sys", "time", "tracemalloc"}
+    accepted = {"hashlib", "json", "math", "sys", "tracemalloc"}
     imports = {alias.name for node in tree.body if isinstance(node, ast.Import) for alias in node.names}
     if imports != accepted or any(isinstance(node, ast.ImportFrom) for node in ast.walk(tree)):
         raise ValueError("worker import boundary changed")
     definitions = [node for node in tree.body if isinstance(node, ast.FunctionDef)]
     isolation.inspect_source(ast.unparse(ast.Module(body=definitions, type_ignores=[])))
-    if any(isinstance(node, ast.Name) and node.id in {"open", "input", "eval", "exec"}
-           for node in ast.walk(tree)):
-        raise ValueError("worker may not open a path or execute arbitrary code")
+    opens = [node for node in ast.walk(tree) if isinstance(node, ast.Name) and node.id == "open"]
+    loader = next(node for node in definitions if node.name == "load_prediction_checkpoints")
+    if len(opens) != 1 or opens[0] not in set(ast.walk(loader)):
+        raise ValueError("worker file access must be confined to checkpoint reload")
+    if any(isinstance(node, ast.Name) and node.id in {"input", "eval", "exec"} for node in ast.walk(tree)):
+        raise ValueError("worker may not execute arbitrary code")
+
+
+def verify_files(path, files, names):
+    if set(files) != set(names):
+        raise ValueError("integrity failure: incomplete artifact manifest")
+    for name, expected in files.items():
+        item = (path / name).resolve()
+        if not item.is_relative_to(path) or not item.is_file() or sha_file(item) != expected:
+            raise ValueError(f"integrity failure in {name}")
+
+
+def world_files(world):
+    return [f"{world}/{name}.json" for name in (*CHECKPOINT_NAMES, "CHECKPOINTS", "UNIT")]
+
+
+def completed_names(worlds):
+    return [*INPUT_FILES, *(name for world in worlds for name in world_files(world))]
+
+
+def verified_export(path):
+    previous = "0" * 64
+    events = []
+    for line in (path / "events_snapshot.jsonl").read_text(encoding="utf-8").splitlines():
+        event = json.loads(line)
+        seq = len(events) + 1
+        expected = digest([seq, event["kind"], canonical(event["payload"]), previous])
+        if (event["seq"], event["previous"], event["hash"]) != (seq, previous, expected):
+            raise ValueError("integrity failure: synthetic ledger export")
+        events.append(event)
+        previous = expected
+    return events
 
 
 def receipt_for(path):
     final = path / "COMPLETE.json"
     if final.is_file():
         receipt = load_json(final)
-        for name, expected in receipt["files"].items():
-            item = (path / name).resolve()
-            if not item.is_relative_to(path) or sha_file(item) != expected:
-                raise ValueError(f"integrity failure in {name}")
+        files = receipt["files"]
+        verify_files(path, files, [*completed_names(WORLD_IDS), *OUTPUT_FILES, "events_snapshot.jsonl"])
+        events = verified_export(path)
+        terminal_files = {name: value for name, value in files.items() if name != "events_snapshot.jsonl"}
+        if (not events or events[-1]["kind"] != "SYNTHETIC_COMPLETE"
+                or events[-1]["hash"] != receipt["ledger_head"]
+                or events[-1]["payload"]["files"] != terminal_files
+                or events[0]["payload"]["sha256"] != files["INTENT.json"]
+                or receipt["status"] != "SYNTHETIC_COMPLETE"
+                or receipt["official_execution_authorized"] is not False or receipt["official_seed_runs"] != 0):
+            raise ValueError("integrity failure: unbound completion receipt")
         return receipt
     if (path / "FAILED.json").is_file():
         return load_json(path / "FAILED.json")
+    if (path / "PAUSED.json").is_file() and not (path / "RESUME.json").exists():
+        paused = load_json(path / "PAUSED.json")
+        verify_files(path, paused["files"], completed_names(WORLD_IDS[:paused["worlds_complete"]]))
+        return paused
     raise RuntimeError("UNKNOWN_OUTCOME: inspect partial evidence before any retry")
 
 
-def run_synthetic(path):
+def run_synthetic(path, *, pause_after_world=None, resume=False):
+    start_cpu = time.process_time()
+    start = time.perf_counter()
+    load_spec()
     path = Path(path).resolve()
     temp = Path(tempfile.gettempdir()).resolve()
-    if path.parent != temp or not path.name.startswith("pm-c15-v2-"):
+    official_root = Path("C:/pm-ag-workspace/research").resolve()
+    if (path.parent != temp or not path.name.startswith("pm-c15-v2-")
+            or path.is_relative_to(official_root)):
         raise ValueError("use a direct pm-c15-v2-* child of the system temporary directory")
-    if path.exists():
+    if pause_after_world is not None and (resume or not 0 < pause_after_world < len(WORLD_IDS)):
+        raise ValueError("pause requires a fresh run and a non-final world boundary")
+    if resume and not path.exists():
+        raise ValueError("resume requires an existing paused run")
+    if path.exists() and not resume:
         return receipt_for(path)
     static_audit()
     if "numpy" in sys.modules:
@@ -323,49 +516,105 @@ def run_synthetic(path):
     for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
                 "BLIS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS"):
         os.environ[key] = "1"
-    path.mkdir(exist_ok=False)
     intent = {
         "kind": "SYNTHETIC_ONLY", "worlds": WORLD_IDS, "official_seed_values_allocated": False,
         "source": {p.name: sha_file(p) for p in (Path(__file__), WORKER,
-                   Path(__file__).with_name("c15_fixture.py"), CONTRACT)},
+                   Path(__file__).with_name("c15_fixture.py"), SPEC_PATH,
+                   Path(__file__).with_name("c15_spec.py"), CONTRACT)},
+        "spec_sha256": SPEC_SHA256,
     }
-    atomic_write_json(path / "INTENT.json", intent)
-    meter = {"start": time.perf_counter(), "child_cpu": 0, "peak_child_python_bytes": 0, "workers": {}}
-    start_cpu = time.process_time()
+    paused = None
+    if resume:
+        paused = receipt_for(path)
+        if paused["status"] != "SYNTHETIC_PAUSED":
+            return paused
+        if load_json(path / "INTENT.json") != json.loads(canonical(intent)):
+            raise ValueError("integrity failure: resume specification or source changed")
+        with (path / "RESUME.json").open("x", encoding="utf-8", newline="\n") as claim:
+            claim.write(canonical({"pause_sha256": sha_file(path / "PAUSED.json")}) + "\n")
+            claim.flush()
+            os.fsync(claim.fileno())
+    else:
+        path.mkdir(exist_ok=False)
+        once_write_json(path / "INTENT.json", intent)
+
+    prior_resources = paused["resources"] if paused else {}
+    meter = {"start": start - prior_resources.get("wall_seconds", 0),
+             "child_cpu": prior_resources.get("worker_cpu_seconds", 0),
+             "peak_child_python_bytes": prior_resources.get("peak_worker_python_bytes", 0),
+             "workers": prior_resources.get("worker_invocations", {}).copy()}
     tracemalloc.start()
     with closing(Ledger(path / "registry/events.sqlite")) as ledger:
-        ledger.add("SYNTHETIC_INTENT", {"sha256": sha_file(path / "INTENT.json")})
         try:
+            if paused:
+                if (ledger.verify() != paused["ledger_head"]
+                        or ledger.records("SYNTHETIC_PAUSED") != [
+                            {k: v for k, v in paused.items() if k != "ledger_head"}
+                        ]):
+                    raise ValueError("integrity failure: pause receipt ledger binding")
+                ledger.add("SYNTHETIC_RESUME", {"sha256": sha_file(path / "RESUME.json")})
+            else:
+                ledger.add("SYNTHETIC_INTENT", {"sha256": sha_file(path / "INTENT.json")})
+
+            def measured():
+                parent_cpu = time.process_time() - start_cpu + prior_resources.get("parent_cpu_seconds", 0)
+                elapsed = time.perf_counter() - meter["start"]
+                total_cpu = parent_cpu + meter["child_cpu"]
+                if elapsed > WALL_LIMIT or total_cpu > WALL_LIMIT:
+                    raise TimeoutError("synthetic bundle exceeded its budget")
+                return {
+                    "wall_seconds": elapsed, "cpu_seconds_parent_and_workers": total_cpu,
+                    "parent_cpu_seconds": parent_cpu, "worker_cpu_seconds": meter["child_cpu"],
+                    "peak_parent_python_bytes": max(tracemalloc.get_traced_memory()[1],
+                                                    prior_resources.get("peak_parent_python_bytes", 0)),
+                    "peak_worker_python_bytes": meter["peak_child_python_bytes"],
+                    "worker_invocations": meter["workers"], "python": platform.python_version(),
+                    "platform": platform.platform(), "processor": platform.processor(),
+                    "cpu_meter": "GetProcessTimes" if os.name == "nt" else "RUSAGE_CHILDREN",
+                }
+
             with tempfile.TemporaryDirectory(prefix="pm-c15-worker-") as workspace:
                 sandbox = Path(workspace)
-                inputs = [prepare_world(world, sandbox, meter) for world in WORLD_IDS]
-                atomic_write_json(path / "raw.json", {"worlds": [raw for raw, _, _ in inputs]})
-                atomic_write_json(path / "oracle.json", {raw["id"]: truth for raw, truth, _ in inputs})
+                if paused:
+                    raws = load_json(path / "raw.json")["worlds"]
+                    truths, references = (load_json(path / name) for name in ("oracle.json", "references.json"))
+                    inputs = [(raw, truths[raw["id"]], references[raw["id"]]) for raw in raws]
+                else:
+                    inputs = [prepare_world(world, sandbox, meter) for world in WORLD_IDS]
+                    once_write_json(path / "raw.json", {"worlds": [raw for raw, _, _ in inputs]})
+                    once_write_json(path / "oracle.json", {raw["id"]: truth for raw, truth, _ in inputs})
+                    once_write_json(path / "references.json", {raw["id"]: pre for raw, _, pre in inputs})
+                if tuple(raw["id"] for raw, _, _ in inputs) != WORLD_IDS:
+                    raise ValueError("integrity failure: unexpected fixture world order")
                 predictions, scores = [], []
-                for raw, truth, pre in inputs:
+                for index, (raw, truth, pre) in enumerate(inputs):
                     world = path / raw["id"]
-                    predicted, hashes = run_world(raw, pre, world, sandbox, meter)
-                    predictions.append(predicted)
-                    scores.append(score(raw, truth, predicted, world, hashes))
-                    ledger.add("SYNTHETIC_WORLD_COMPLETE", {"id": raw["id"], "checkpoints": hashes})
+                    if paused and index < paused["worlds_complete"]:
+                        unit = load_json(world / "UNIT.json")
+                    else:
+                        predicted, hashes = run_world(raw, pre, world, sandbox, meter)
+                        unit = {"predictions": predicted, "metrics": score(raw, truth, predicted, world, hashes)}
+                        once_write_json(world / "UNIT.json", unit)
+                        ledger.add("SYNTHETIC_WORLD_COMPLETE", {
+                            "id": raw["id"], "checkpoints": hashes, "unit_sha256": sha_file(world / "UNIT.json"),
+                        })
+                    predictions.append(unit["predictions"])
+                    scores.append(unit["metrics"])
+                    if index + 1 == pause_after_world:
+                        names = completed_names(WORLD_IDS[:index + 1])
+                        pause = {"status": "SYNTHETIC_PAUSED", "worlds_complete": index + 1,
+                                 "files": {name: sha_file(path / name) for name in names},
+                                 "resources": measured()}
+                        head = ledger.add("SYNTHETIC_PAUSED", pause)
+                        once_write_json(path / "PAUSED.json", {**pause, "ledger_head": head})
+                        return {**pause, "ledger_head": head}
                 atomic_write_json(path / "predictions.json", {"worlds": predictions})
                 atomic_write_json(path / "metrics.json", {"worlds": scores, "summary": summarize(scores)})
-            names = ("INTENT.json", *FILE_SCOPE)
+            names = (*completed_names(WORLD_IDS), "predictions.json", "metrics.json")
             files = {name: sha_file(path / name) for name in names}
-            files.update({p.relative_to(path).as_posix(): sha_file(p)
-                          for w in WORLD_IDS for p in sorted((path / w).glob("*.json"))})
-            # Include generation through audited scoring and pre-receipt hashing in the CPU account.
-            parent_cpu = time.process_time() - start_cpu
-            elapsed = time.perf_counter() - meter["start"]
-            if elapsed > WALL_LIMIT or parent_cpu + meter["child_cpu"] > WALL_LIMIT:
-                raise TimeoutError("synthetic bundle exceeded its budget")
-            resources = {
-                "wall_seconds": elapsed, "cpu_seconds_parent_and_workers": parent_cpu + meter["child_cpu"],
-                "peak_parent_python_bytes": tracemalloc.get_traced_memory()[1],
-                "peak_worker_python_bytes": meter["peak_child_python_bytes"],
-                "worker_invocations": meter["workers"], "python": platform.python_version(),
-                "platform": platform.platform(), "processor": platform.processor(),
-            }
+            if meter["workers"] != {mode: count * len(WORLD_IDS) for mode, count in WORKER_COUNTS.items()}:
+                raise ValueError("integrity failure: worker invocation count")
+            resources = measured()
             atomic_write_json(path / "resources.json", resources)
             files["resources.json"] = sha_file(path / "resources.json")
             head = ledger.add("SYNTHETIC_COMPLETE", {"files": files, "intent": digest(intent)})
@@ -389,10 +638,12 @@ def run_synthetic(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--pause-after-world", type=int)
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
-    receipt = run_synthetic(args.output)
-    print(json.dumps({key: value for key, value in receipt.items() if key != "files"}, ensure_ascii=False))
-    return 0 if receipt["status"] == "SYNTHETIC_COMPLETE" else 1
+    receipt = run_synthetic(args.output, pause_after_world=args.pause_after_world, resume=args.resume)
+    print(canonical({key: value for key, value in receipt.items() if key != "files"}))
+    return 0 if receipt["status"] in {"SYNTHETIC_COMPLETE", "SYNTHETIC_PAUSED"} else 1
 
 
 if __name__ == "__main__":
