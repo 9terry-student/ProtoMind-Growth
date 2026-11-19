@@ -1,8 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $researchRoot = 'C:\pm-ag-workspace\research'
-if (Test-Path -LiteralPath "$researchRoot\state\STOP_REQUEST.json") { exit 0 }
-
 $driverPath = Join-Path $researchRoot 'state\CODEX_DRIVER_STATUS.json'
 $statusPath = Join-Path $researchRoot 'state\STATUS.json'
 if ((Test-Path -LiteralPath $driverPath) -and (Test-Path -LiteralPath $statusPath)) {

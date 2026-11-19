@@ -1,0 +1,405 @@
+"""Program-level decisions at verified experiment boundaries."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import re
+
+from .adapters import get_platform_adapter
+from .core import (
+    CONTINUOUS_AUTONOMOUS_AUTHORITY_ID, Ledger, ResearchMemoryManager, RuntimePaths, atomic_write_json,
+    digest, load_json, load_scientific_hold, once_write_json, sha_file, utc_now_iso,
+)
+from .p18_observation import _verified_slot
+from .slots import RoleSlotLedger
+from .preregistration import CONTRACT, HOLD_FILE, INSUFFICIENT, REJECTION, UNSUPPORTED
+from .succession import (
+    DEV_SCOPE, EVENT as EXPERIMENT_SUCCESSION_EVENT, FILE, PARTITION_POWER_HOLD,
+    inspect_prereg_rejection, require_continuous_authority,
+)
+
+SCHEMA = "pm_program_preexecution_succession_v1"
+EVENT = "PROGRAM_RESEARCH_SUCCESSION"
+DEVELOPMENT_EVENT = "PROGRAM_CONTRACT_DEVELOPMENT_QUEUED"
+UNSUPPORTED_REPLAY = "WAIT_PROTOCOL:p18_independent_empirical:unsupported_replay_mapping"
+E0_CONTRACT = "pm_e0_self_inquiry_v1"
+POST_REJECTION = "pm_program_post_prereg_rejection_succession_v1"
+E0_PRECURSOR = "H-P18-POST-C22-E0-QUESTION-INTERVENTION-PREREQUISITE-V1"
+# This legacy Director used prose before the program assigned typed development work.
+E0_HOLD_SHA256 = "d60021ecae361e387da9e79e5681715d5fcd292e4dd163f4766431082aa409c9"
+ALIASES = {
+    "WAIT_RESET": "PROGRAM_WAIT_RESET",
+    "WAIT_RESOURCE": "PROGRAM_WAIT_RESOURCE",
+    "WAIT_BACKUP": "PROGRAM_WAIT_MAINTENANCE",
+    "WAIT_PROTOCOL": "PROGRAM_BLOCKED_PROTOCOL",
+    "SCIENTIFIC_HOLD": "PROGRAM_BLOCKED_PROTOCOL",
+    "WAIT_AUTHORITY": "PROGRAM_BLOCKED_AUTHORITY",
+    "WAIT_AUTHORITY_IDLE": "PROGRAM_BLOCKED_AUTHORITY",
+    "FORBIDDEN_OPERATION": "PROGRAM_BLOCKED_AUTHORITY",
+    "ORDINARY_USAGE_DENIED": "PROGRAM_BLOCKED_AUTHORITY",
+    "PAID_GATE_BLOCKED": "PROGRAM_BLOCKED_BILLING",
+    "UNKNOWN_OUTCOME": "PROGRAM_BLOCKED_INTEGRITY",
+    "INTEGRITY_FAILURE": "PROGRAM_BLOCKED_INTEGRITY",
+    "CODEX_RESPONSE_INVALID": "PROGRAM_BLOCKED_INTEGRITY",
+}
+
+
+def stop_state(path: Path) -> tuple[str, dict]:
+    """Legacy or unverifiable stops remain binding, including invalid JSON."""
+    try:
+        data = load_json(path)
+    except (ValueError, OSError):
+        data = {}
+    verified_request = isinstance(data, dict) and (
+        data.get("schema") == "pm_operator_stop_v1" and data.get("reason") == "CLI_STOP"
+        and bool(data.get("operator")) and bool(data.get("requested_at"))
+    )
+    return (
+        "PROGRAM_STOPPED_BY_USER" if verified_request else "PROGRAM_BLOCKED_AUTHORITY",
+        {"stop_sha256": sha_file(path), "reason": "operator stop" if verified_request
+         else "stop request requires provenance and release authority"},
+    )
+
+
+def _require(condition, detail, category="INTEGRITY_FAILURE"):
+    if not condition:
+        raise RuntimeError(f"{category}:program succession:{detail}")
+
+
+def _ledger_projection(root: Path, ledger: Ledger, permitted_suffix: list[tuple[str, dict]]) -> None:
+    """Check the entire portable prefix before appending or recovering this transition."""
+    ledger.verify()
+    portable = root / "registry/events_snapshot.jsonl"
+    rows = list(ledger.db.execute("SELECT seq, kind, payload, previous, hash FROM events ORDER BY seq"))
+    with portable.open(encoding="utf-8") as stream:
+        seen = 0
+        for seen, line in enumerate(stream, 1):
+            _require(seen <= len(rows), "portable ledger ahead of live ledger")
+            seq, kind, payload, previous, row_hash = rows[seen - 1]
+            _require(json.loads(line) == dict(seq=seq, kind=kind, payload=json.loads(payload),
+                                             previous=previous, hash=row_hash), "portable ledger prefix changed")
+    suffix = [(row[1], json.loads(row[2])) for row in rows[seen:]]
+    _require(not suffix or any(suffix == permitted_suffix[i:] for i in range(len(permitted_suffix))),
+             "live ledger contains an unverified suffix")
+
+
+def _failure_receipt(slot: Path, failure: dict) -> dict:
+    receipt = load_json(slot / "FAILURE.json")
+    _require(receipt.get("schema") == "pm_slot_failure_v1" and receipt.get("slot_id") == slot.name
+             and isinstance(receipt.get("message"), str)
+             and {**failure, "message": receipt["message"][:500]} == failure
+             and all(receipt.get(key) == failure[key] for key in ("category", "confirmed_failure")),
+             "terminal role failure drift")
+    return receipt
+
+
+def _verify_parked_slots(paths: RuntimePaths, ledger: Ledger) -> None:
+    """A role intent outside the current transition is safe only with a pinned pre-dispatch hold."""
+    root = paths.research_root
+    slots = RoleSlotLedger(root)
+    for slot in slots.slots_dir.iterdir():
+        if not slot.is_dir():
+            continue
+        job = slots.verify_slot_binding(slot)
+        state = slots.snapshot(slot)
+        if "result" in state:
+            slots.read_result_evidence(slot)
+            continue
+        if "failure" in state:
+            failure = _failure_receipt(slot, state["failure"])
+            _require(failure.get("confirmed_failure") is True, f"unconfirmed slot {slot.name}", "UNKNOWN_OUTCOME")
+            continue
+        slots.verify_intent(slot, state)
+        cycle_id = job["cycle_id"]
+        _require(re.fullmatch(r"ag-[a-z0-9-]+", cycle_id), "invalid parked role cycle")
+        hold = load_scientific_hold(root, cycle_id)
+        _require(hold and hold.get("slot_id") == slot.name
+                 and state["head"]["seq"] == 1 and job["role"] == "executor"
+                 and not any((slot / name).exists() for name in ("CODEX_CLI", "RESULT_CAPSULE.json", "FAILURE.json"))
+                 and not (root / "experiments" / cycle_id / "EXECUTOR_RESULT.json").exists()
+                 and not any((paths.workspaces_root / "cycles" / cycle_id).rglob("SUBPROCESS_INTENT.json"))
+                 and not any((root / "experiments" / cycle_id).rglob("SUBPROCESS_INTENT.json"))
+                 and not any(e.get("cycle_id") == cycle_id for e in ledger.records("CYCLE_COMPLETED")),
+                 f"unresolved job {slot.name}", "UNKNOWN_OUTCOME")
+
+
+def _context(paths: RuntimePaths, cycle_id: str, ledger: Ledger) -> tuple[dict, dict | None]:
+    root = paths.research_root
+    _require(re.fullmatch(r"ag-[a-z0-9-]+", cycle_id), "invalid held cycle ID")
+    cycle = root / "experiments" / cycle_id
+    _require(cycle.resolve().parent == (root / "experiments").resolve(), "held cycle path")
+    checkpoint = root / "checkpoints" / paths.agent_id / cycle_id / "VALIDATE_PROPOSAL.json"
+    saved = load_json(checkpoint)
+    status = saved["state"]
+    hold_path = cycle / "SCIENTIFIC_HOLD.json"
+    proposal_path = cycle / "PROPOSAL.json"
+    proposal = load_json(proposal_path)
+    hold = load_scientific_hold(root, cycle_id)
+    category, reason = status.get("status"), status.get("reason")
+    _require(saved["cycle_id"] == cycle_id and saved["stage"] == status["stage"] == "VALIDATE_PROPOSAL"
+             and Path(status["cycle_path"]).name == cycle_id and not status.get("pending_slot")
+             and status["hypothesis_id"] == proposal["hypothesis_id"]
+             and proposal.get("authority_id") == CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
+             and proposal.get("execution_scope") == DEV_SCOPE, "checkpoint or authority drift")
+    if category == "SCIENTIFIC_HOLD":
+        _require(hold and hold_path.is_file() and hold.get("schema") == "pm_scientific_hold_v1"
+                 and not hold.get("slot_id") and proposal.get("scientific_hold_reason", "").strip() == hold["reason"]
+                 and reason == f"SCIENTIFIC_HOLD:{cycle_id}:{hold['reason']}", "scope of scientific hold")
+    else:
+        _require(category == "WAIT_PROTOCOL" and reason in {UNSUPPORTED_REPLAY, PARTITION_POWER_HOLD} and not hold,
+                 "unsupported program transition", "WAIT_PROTOCOL")
+    failures = ledger.db.execute("SELECT payload, hash FROM events WHERE kind='FAILURE_REVISION' ORDER BY seq")
+    terminal = [(event, row_hash) for raw, row_hash in failures
+                if (event := json.loads(raw)).get("cycle_id") == cycle_id]
+    _require(terminal and terminal[-1][0].get("status") == category and terminal[-1][0].get("error") == reason
+             and all(e.get("status") in {"WAIT_PROTOCOL", "SCIENTIFIC_HOLD", "WAIT_RESOURCE"} for e, _ in terminal),
+             "missing or conflicting terminal evidence")
+    allowed = {"GOAL_SNAPSHOT.json", "PROPOSAL.json", "SCIENTIFIC_HOLD.json", "SCIENTIFIC_SUCCESSION.json",
+               "INQUIRY_SELECTION.json", "roles/director/director-SLOT_RECEIPT.json",
+               "roles/director/director-slot-attempts.json", "roles/director/director-slot-binding.json"}
+    _require(all(not p.is_symlink() and (not p.is_file() or p.relative_to(cycle).as_posix() in allowed)
+                 for p in cycle.rglob("*"))
+             and not any(p.is_file() or p.is_symlink()
+                         for area in (paths.workspaces_root / "cycles" / cycle_id, root / "artifacts" / cycle_id)
+                         for p in area.rglob("*"))
+             and not any(e.get("cycle_id") == cycle_id for key in ("CYCLE_COMPLETED", "PROPOSAL_FINGERPRINT")
+                         for e in ledger.records(key)), "post-Director evidence exists", "UNKNOWN_OUTCOME")
+    seed_registry = root / "authority/DEV_SEED_REGISTRY.json"
+    if seed_registry.is_file():
+        seeds = load_json(seed_registry)["batches"]
+    else:
+        # A fresh workspace has no development registry until its first batch.
+        _require(not ledger.records("CYCLE_COMPLETED") and not ledger.records("PROPOSAL_FINGERPRINT"),
+                 "missing development seed registry")
+        seeds = []
+    _require(not any(batch["purpose"].endswith(f":{cycle_id}") for batch in seeds),
+             "held cycle has issued development seeds", "UNKNOWN_OUTCOME")
+
+    slots = RoleSlotLedger(root)
+    request, director = _verified_slot(slots, cycle, "director", Path("director"), proposal, proposal)
+    _require(request["source"].get("goal_sha256") == digest(load_json(cycle / "GOAL_SNAPSHOT.json")),
+             "Director frozen goal drift")
+    receipts = []
+    for job_path in sorted(slots.slots_dir.glob("*/job.json")):
+        if load_json(job_path).get("cycle_id") != cycle_id:
+            continue
+        slot = job_path.parent
+        job = slots.verify_slot_binding(slot)
+        state = slots.snapshot(slot)
+        slots.verify_intent(slot, state)
+        _require(job["role"] == "director", "non-Director slot", "UNKNOWN_OUTCOME")
+        if slot.name != director["slot_id"]:
+            failure = state.get("failure", {})
+            exits = sorted(slot.glob("CODEX_CLI/attempt-*/PROCESS_EXIT.json"))
+            _require(failure.get("category") == "DIRECTOR_RESPONSE_REJECTED"
+                     and failure.get("confirmed_failure") is True and len(exits) == 1,
+                     "other Director attempt has no verified terminal rejection", "UNKNOWN_OUTCOME")
+            receipt = _failure_receipt(slot, failure)
+            rejection = exits[0].with_name("REJECTED_RESPONSE.json")
+            _require(receipt.get("details") == {"rejection_sha256": sha_file(rejection)}
+                     and load_json(rejection)["events_sha256"] == sha_file(exits[0].with_name("events.jsonl")),
+                     "rejected Director response drift")
+            receipts.append({"slot_id": slot.name, "ledger_hash": state["head"]["hash"],
+                             "exit_sha256": sha_file(exits[0]), "rejection_sha256": sha_file(rejection)})
+    hold_sha = sha_file(hold_path) if hold else None
+    context = {
+        "schema": SCHEMA, "held_cycle_id": cycle_id, "held_hypothesis_id": proposal["hypothesis_id"],
+        "reserved_hypothesis_id": proposal["hypothesis_id"], "held_proposal_sha256": sha_file(proposal_path),
+        "hold_digest": hold_sha or sha_file(checkpoint), "original_hold_sha256": hold_sha,
+        "original_checkpoint_sha256": sha_file(checkpoint), "hold_reason": reason,
+        "predecessor_failure_hash": terminal[-1][1],
+        "original_director_receipt": director, "other_role_receipts": receipts,
+        "prior_independent_director_session_id": director["thread_id"],
+        "seed_issuance": False, "cpu_execution": False,
+        "prior_hypothesis": {key: proposal[key] for key in ("question", "mechanism", "falsifier")},
+        "transition_reason": "Verified pre-execution boundary permits a distinct P18 hypothesis or precursor.",
+        "research_objective": "Measure whether Core-originated inquiry contributes to independently verified knowledge.",
+        "new_preregistration_required": True, "independent_review_required": True,
+        "execution_authorized": False, "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
+        "execution_scope": DEV_SCOPE,
+    }
+    task = None
+    contract = None
+    if hold_sha == E0_HOLD_SHA256 and proposal["hypothesis_id"] == E0_PRECURSOR:
+        contract = E0_CONTRACT
+    elif reason == UNSUPPORTED_REPLAY:
+        mapping = (proposal.get("replay_contract") or {}).get("world_mapping")
+        name = mapping.get("schema") if isinstance(mapping, dict) else None
+        if isinstance(name, str) and re.fullmatch(r"pm_[a-z0-9_]{1,72}_v[1-9][0-9]*", name):
+            contract = name
+    if contract:
+        task = {
+            "schema": "pm_contract_development_task_v1", "contract": contract,
+            "objective": ("Verify a blinded E0 question intervention and downstream knowledge evaluation contract."
+                          if contract == E0_CONTRACT else "Specify and independently validate the missing execution contract."),
+            "source_cycle_id": cycle_id, "source_hold_sha256": hold_sha,
+            "source_proposal_sha256": context["held_proposal_sha256"],
+            "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID, "scope": "ISOLATED_ENGINEERING_ONLY",
+            "stage": "AWAITING_INDEPENDENT_CONTRACT_VALIDATION", "execution_authorized": False,
+        }
+        task = {**task, "task_id": "dev-" + digest(task)[:24]}
+        context["development_task_id"] = task["task_id"]
+    return {**context, "successor_cycle_id": "ag-" + digest(context)[:16]}, task
+
+
+def _rejection_context(paths: RuntimePaths, cycle_id: str, ledger: Ledger) -> dict:
+    hold = inspect_prereg_rejection(paths, cycle_id, ledger)
+    _require(bool(hold["rejection"]["categories"])
+             and set(hold["rejection"]["categories"]) <= {CONTRACT, UNSUPPORTED, INSUFFICIENT},
+             "review rejection requires the existing explicit succession or an integrity review", "WAIT_PROTOCOL")
+    cycle = paths.research_root / "experiments" / cycle_id
+    proposal = load_json(cycle / "PROPOSAL.json")
+    _require(proposal.get("authority_id") == CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
+             and proposal.get("execution_scope") == DEV_SCOPE, "preregistration authority", "WAIT_AUTHORITY")
+    stored_hold = cycle / HOLD_FILE
+    if stored_hold.is_file():
+        _require(load_json(stored_hold) == hold, "archived reviewer rejection differs from evidence")
+    context = {
+        "schema": POST_REJECTION, "held_cycle_id": cycle_id, "held_hypothesis_id": proposal["hypothesis_id"],
+        "reserved_hypothesis_id": proposal["hypothesis_id"], "held_proposal_sha256": hold["held_proposal_sha256"],
+        "hold_digest": digest(hold), "original_hold_sha256": sha_file(stored_hold) if stored_hold.is_file() else None,
+        "original_checkpoint_sha256": hold["checkpoint_sha256"], "hold_reason": REJECTION,
+        "predecessor_failure_hash": hold["predecessor_ledger_hash"],
+        "original_director_receipt": hold["director"], "original_reviewer_receipt": hold["reviewer"],
+        "prior_independent_director_session_id": hold["director"]["thread_id"],
+        "prior_independent_reviewer_session_id": hold["reviewer"]["thread_id"],
+        "original_rejection": hold["rejection"], "seed_issuance": False, "cpu_execution": False,
+        "prior_hypothesis": {key: proposal[key] for key in ("question", "mechanism", "falsifier")},
+        "transition_reason": "Verified rejection preserved. A different hypothesis requires a new preregistration.",
+        "research_objective": "Address a P18 bottleneck with a distinct supported research design.",
+        "new_preregistration_required": True, "independent_review_required": True,
+        "execution_authorized": False, "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
+        "execution_scope": DEV_SCOPE,
+    }
+    return {**context, "successor_cycle_id": "ag-" + digest(context)[:16]}
+
+
+def verify_program_successor(paths: RuntimePaths, cycle: Path, ledger: Ledger) -> dict | None:
+    path = cycle / FILE
+    events = [e for e in ledger.records(EVENT) if e["successor_cycle_id"] == cycle.name]
+    program_file = path.is_file() and load_json(path).get("schema") in {SCHEMA, POST_REJECTION}
+    if not (program_file or events):
+        return None
+    _require(program_file and len(events) == 1 and events[0] == load_json(path), "missing successor receipt")
+    event = events[0]
+    _require(event["held_cycle_id"] != cycle.name
+             and len([e for e in ledger.records(EVENT) if e["held_cycle_id"] == event["held_cycle_id"]]) == 1,
+             "duplicate or self succession")
+    if event["schema"] == POST_REJECTION:
+        verified, task = _rejection_context(paths, event["held_cycle_id"], ledger), None
+    else:
+        verified, task = _context(paths, event["held_cycle_id"], ledger)
+    _require(verified == event, "successor evidence drift")
+    if task:
+        _require([e for e in ledger.records(DEVELOPMENT_EVENT) if e["contract"] == task["contract"]] == [task]
+                 and load_json(paths.research_root / "program/development" / f"{task['task_id']}.json") == task,
+                 "development task evidence drift")
+    return event
+
+
+class ResearchProgramSupervisor:
+    """Select a safe program action while the experiment supervisor owns all execution."""
+
+    def __init__(self, paths: RuntimePaths) -> None:
+        self.paths = paths
+        self.state_dir = paths.research_root / "state"
+
+    def report(self, experiment: dict, driver: dict, *, state: str | None = None, **details) -> None:
+        label = driver["status"]
+        program_state = state or ALIASES.get(label)
+        if program_state is None:
+            program_state = ("PROGRAM_RESEARCH_ACTIVE" if driver["running"] else
+                             "PROGRAM_RUN_COMPLETE" if label in {"COMPLETE", "TURN_LIMIT"} else
+                             "PROGRAM_BLOCKED_INTEGRITY")
+        atomic_write_json(self.state_dir / "PROGRAM_STATUS.json", {
+            "schema": "pm_research_program_status_v1", "status": program_state, "driver_status": label,
+            "cycle_status": experiment.get("status"), "cycle_path": experiment.get("cycle_path"),
+            "completed_cycles": experiment.get("completed_cycles"), "running": driver["running"],
+            "reason": driver.get("reason"), "updated_at": driver["updated_at"], **details,
+        })
+
+    def maintenance(self, status: dict, *, resumed: bool = False) -> None:
+        # This is confined to the same verified backup boundary. Operator stops
+        # are checked independently at restart and before publishing any successor.
+        root = self.paths.research_root
+        binding = {
+            "schema": "pm_program_backup_maintenance_v1",
+            "status_sha256": sha_file(self.state_dir / "STATUS.json"),
+            "ledger_sha256": sha_file(root / "registry/events_snapshot.jsonl"),
+            "cycle_path": status.get("cycle_path"), "operation": "VERIFY_BACKUP_AND_RESUME",
+        }
+        point = root / "program/maintenance" / digest(binding)
+        intent = point / "INTENT.json"
+        if resumed:
+            if intent.is_file():
+                _require(load_json(intent) == binding, "maintenance intent drift")
+                once_write_json(point / "RESUMED.json", {**binding, "verified_backup": True})
+        else:
+            once_write_json(intent, binding)
+
+    def advance(self, status: dict, cycle: Path) -> dict | None:
+        """Commit a separate Director boundary with deterministic crash recovery."""
+        root = self.paths.research_root
+        reason = status.get("reason")
+        rejected = status.get("stage") == "PREREGISTRATION_REVIEW" and reason == REJECTION
+        if not rejected and (status.get("stage") != "VALIDATE_PROPOSAL" or (
+            status["status"] == "WAIT_PROTOCOL" and reason not in {UNSUPPORTED_REPLAY, PARTITION_POWER_HOLD}
+        )):
+            return None
+        stop = self.state_dir / "STOP_REQUEST.json"
+        with get_platform_adapter().host_lock(self.state_dir / "controller.lock"):
+            if stop.exists():
+                raise RuntimeError("STOPPED:stop requested before program transition")
+            _require(load_json(self.state_dir / "STATUS.json") == status, "concurrent experiment transition")
+            require_continuous_authority(self.paths)
+            ResearchMemoryManager(root).verify_lineage()
+            db = root / "registry/events.sqlite"
+            _require(db.is_file(), "live ledger is required for program succession")
+            ledger = Ledger(db)
+            try:
+                ledger.verify()
+                if any(e["held_cycle_id"] == cycle.name for e in ledger.records(EXPERIMENT_SUCCESSION_EVENT)):
+                    raise RuntimeError("WAIT_PROTOCOL:predecessor already has a recorded scientific successor")
+                if rejected:
+                    event, task = _rejection_context(self.paths, cycle.name, ledger), None
+                else:
+                    event, task = _context(self.paths, cycle.name, ledger)
+                checkpoint = root / "checkpoints" / self.paths.agent_id / cycle.name / f"{status['stage']}.json"
+                _require(load_json(checkpoint)["state"] == status
+                         and status["completed_cycles"] == len(ledger.records("CYCLE_COMPLETED")),
+                         "current checkpoint differs from held evidence")
+                _verify_parked_slots(self.paths, ledger)
+                prior = [e for e in ledger.records(EVENT) if e["held_cycle_id"] == cycle.name]
+                _require(prior in ([], [event]), "duplicate or conflicting program succession")
+                entries = []
+                task_path = None
+                if task:
+                    task_path = root / "program/development" / f"{task['task_id']}.json"
+                    tasks = [e for e in ledger.records(DEVELOPMENT_EVENT) if e["contract"] == task["contract"]]
+                    _require(tasks in ([], [task]), "contract development already allocated")
+                    entries.append((DEVELOPMENT_EVENT, task))
+                entries.append((EVENT, event))
+                _ledger_projection(root, ledger, entries)
+                if stop.exists():
+                    raise RuntimeError("STOPPED:stop requested before program commit")
+                if task_path:
+                    once_write_json(task_path, task)
+                successor = root / "experiments" / event["successor_cycle_id"]
+                _require(not successor.exists() or (successor / FILE).is_file() or not any(successor.iterdir()),
+                         "successor ID already in use")
+                once_write_json(successor / FILE, event)
+                for kind, payload in entries:
+                    if payload not in ledger.records(kind):
+                        ledger.add(kind, payload)
+                ledger.export_jsonl(root / "registry/events_snapshot.jsonl")
+                if stop.exists():
+                    raise RuntimeError("STOPPED:stop requested before publishing program successor")
+                next_status = {key: status[key] for key in ("agent_id", "completed_cycles", "git_branch", "kaggle_prefix")}
+                atomic_write_json(self.state_dir / "STATUS.json", {
+                    **next_status, "cycle_path": str(successor), "stage": "DIRECTOR", "status": "SUCCESSOR_READY",
+                    "reason": "PROGRAM_RESEARCH_SUCCESSION", "updated_at": utc_now_iso(),
+                })
+                return event
+            finally:
+                ledger.close()

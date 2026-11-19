@@ -1,0 +1,158 @@
+from pathlib import Path
+import json
+from uuid import uuid4
+
+import pytest
+
+from pm_autonomous import codex_orchestrator as worker, program_supervisor as program
+from pm_autonomous.core import Ledger, load_json, sha_file
+from pm_autonomous.succession import DEV_SCOPE, verify_successor
+from pm_autonomous.tests.test_codex_continuous import _workspace
+from pm_autonomous.tests.test_codex_orchestrator import write_events
+from pm_autonomous.tests.test_p18_theory_creation import _p18_proposal
+
+
+def _held_director(paths, args, monkeypatch):
+    root = paths.research_root
+    calls = []
+
+    def launch(_cli, attempt, _timeout, _stop):
+        slot = attempt.parent.parent
+        job = load_json(slot / "job.json")
+        assert job["role"] == "director"
+        calls.append(job["cycle_id"])
+        proposal = _p18_proposal(paths.baseline_commit, hypothesis_id="H-PROGRAM-HELD", execution_scope=DEV_SCOPE)
+        proposal["scientific_hold_reason"] = "The current assay cannot identify the proposed cause."
+        write_events(
+            attempt / "events.jsonl", {"type": "thread.started", "thread_id": str(uuid4())},
+            {"type": "turn.started"},
+            {"type": "item.completed", "item": {
+                "type": "agent_message", "text": json.dumps({"response_json": json.dumps(proposal)}),
+            }},
+            {"type": "turn.completed", "usage": {"output_tokens": 1}},
+        )
+        worker.atomic_write_json(attempt / "PROCESS_EXIT.json", {"returncode": 0})
+
+    monkeypatch.setattr(worker, "observe_quota", lambda *_: {"included_only": True})
+    monkeypatch.setattr(worker, "launch_turn", launch)
+    worker.supervisor([*args, "--once"])
+    waiting = load_json(root / "state/STATUS.json")
+    worker.service_slot(root, waiting, __file__, args, retry=False)
+    worker.supervisor([*args, "--once"])
+    status = load_json(root / "state/STATUS.json")
+    assert status["status"] == "SCIENTIFIC_HOLD"
+    assert len(calls) == 1
+    return status, Path(status["cycle_path"]), calls
+
+
+def test_program_recovers_interrupted_succession_and_opens_an_independent_director(tmp_path, monkeypatch):
+    paths, args = _workspace(tmp_path, monkeypatch)
+    root = paths.research_root
+    status, held, calls = _held_director(paths, args, monkeypatch)
+    original = {p: sha_file(p) for p in held.rglob("*") if p.is_file()}
+    portable = root / "registry/events_snapshot.jsonl"
+    prefix = portable.read_bytes()
+    real = Ledger.export_jsonl
+    monkeypatch.setattr(program, "E0_HOLD_SHA256", original[held / "SCIENTIFIC_HOLD.json"])
+    monkeypatch.setattr(program, "E0_PRECURSOR", status["hypothesis_id"])
+
+    def interrupt(self, dest):
+        raise KeyboardInterrupt("terminated after both program events")
+
+    monkeypatch.setattr(Ledger, "export_jsonl", interrupt)
+    with pytest.raises(KeyboardInterrupt, match="after both program events"):
+        program.ResearchProgramSupervisor(paths).advance(status, held)
+    assert load_json(root / "state/STATUS.json") == status
+    assert portable.read_bytes() == prefix
+    monkeypatch.setattr(Ledger, "export_jsonl", real)
+    event = program.ResearchProgramSupervisor(paths).advance(status, held)
+    successor = root / "experiments" / event["successor_cycle_id"]
+    task = load_json(root / "program/development" / f"{event['development_task_id']}.json")
+    assert task["execution_authorized"] is False
+    ledger = Ledger(root / "registry/events.sqlite")
+    try:
+        assert verify_successor(paths, successor, ledger) == event
+        assert ledger.records(program.EVENT) == [event]
+        assert ledger.records(program.DEVELOPMENT_EVENT) == [task]
+        assert ledger.records("CYCLE_COMPLETED") == []
+    finally:
+        ledger.close()
+    assert portable.read_bytes().startswith(prefix)
+    assert {p: sha_file(p) for p in original} == original
+    assert not (held / "INPUT.json").exists()
+    assert not (successor / "INPUT.json").exists()
+
+    worker.supervisor([*args, "--once"])
+    pending = load_json(root / "state/STATUS.json")["pending_slot"]
+    assert pending["role"] == "director"
+    assert pending["cycle_id"] == successor.name
+    assert pending["slot_id"] != event["original_director_receipt"]["slot_id"]
+    assert len(calls) == 1
+
+
+def test_continuous_driver_continues_after_hold_and_retries_backup(tmp_path, monkeypatch):
+    paths, args = _workspace(tmp_path, monkeypatch)
+    root = paths.research_root
+    status, held, calls = _held_director(paths, args, monkeypatch)
+    attempted = []
+    phases = []
+
+    def backup(_paths, snapshot, **_opts):
+        if snapshot["status"] == "SUCCESSOR_READY":
+            attempted.append(snapshot)
+            if len(attempted) == 1:
+                raise OSError("temporary backup outage")
+
+    def sleep(_):
+        phases.append(load_json(root / "state/PROGRAM_STATUS.json")["status"])
+
+    def inspect_new_director(_root, live, *_args, **_kwargs):
+        assert live["pending_slot"]["role"] == "director"
+        assert live["pending_slot"]["cycle_id"] != held.name
+        assert len(attempted) == 2 and attempted[0] == attempted[1]
+        raise KeyboardInterrupt("successor dispatch boundary reached")
+
+    monkeypatch.setattr(worker, "backup_research_boundary", backup)
+    monkeypatch.setattr(worker.time, "sleep", sleep)
+    monkeypatch.setattr(worker, "service_slot", inspect_new_director)
+    with pytest.raises(KeyboardInterrupt, match="successor dispatch boundary"):
+        worker.drive(root, __file__, args, max_cycles=None, max_turns=None, retry=False,
+                     continuous=True, runtime_paths=paths, sync_drive=True)
+    assert phases == ["PROGRAM_WAIT_MAINTENANCE"]
+    intents = list((root / "program/maintenance").glob("*/INTENT.json"))
+    assert len(intents) == 1
+    receipt = load_json(intents[0].with_name("RESUMED.json"))
+    assert receipt == {**load_json(intents[0]), "verified_backup": True}
+    assert len(calls) == 1
+    assert (held / "SCIENTIFIC_HOLD.json").is_file()
+
+
+@pytest.mark.parametrize(("stop_request", "expected"), [
+    ({"reason": "CLI_STOP"}, "PROGRAM_BLOCKED_AUTHORITY"),
+    ({"schema": "pm_operator_stop_v1", "reason": "CLI_STOP", "operator": "fixture", "requested_at": "2026-11-19"},
+     "PROGRAM_STOPPED_BY_USER"),
+])
+def test_stop_request_blocks_program_transition(tmp_path, monkeypatch, stop_request, expected):
+    paths, args = _workspace(tmp_path, monkeypatch)
+    root = paths.research_root
+    status, held, calls = _held_director(paths, args, monkeypatch)
+    stop = root / "state/STOP_REQUEST.json"
+    worker.atomic_write_json(stop, stop_request)
+    sha = sha_file(stop)
+    result = worker.drive(root, __file__, args, max_cycles=None, max_turns=None, retry=False,
+                          continuous=True, runtime_paths=paths)
+    assert result["status"] == "STOPPED"
+    assert load_json(root / "state/PROGRAM_STATUS.json")["status"] == expected
+    assert load_json(root / "state/STATUS.json") == status and sha_file(stop) == sha
+    assert len(calls) == 1
+
+
+def test_unresolved_execution_prevents_program_succession(tmp_path, monkeypatch):
+    paths, args = _workspace(tmp_path, monkeypatch)
+    root = paths.research_root
+    status, held, _ = _held_director(paths, args, monkeypatch)
+    worker.atomic_write_json(paths.workspaces_root / "cycles" / held.name / "SUBPROCESS_INTENT.json", {})
+    prefix = (root / "registry/events_snapshot.jsonl").read_bytes()
+    with pytest.raises(RuntimeError, match="UNKNOWN_OUTCOME:.*post-Director"):
+        program.ResearchProgramSupervisor(paths).advance(status, held)
+    assert (root / "registry/events_snapshot.jsonl").read_bytes() == prefix

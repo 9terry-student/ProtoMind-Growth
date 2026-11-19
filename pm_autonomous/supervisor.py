@@ -11,6 +11,7 @@ Supports:
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import os
 from pathlib import Path
@@ -68,10 +69,8 @@ def run_continuous_loop(
     def _on_sig(signum: int, _frame: Any) -> None:
         nonlocal stop_flag
         stop_flag = True
-        atomic_write_json(
-            paths.research_root / "state/STOP_REQUEST.json",
-            {"requested_at": utc_now_iso(), "signal": signum},
-        )
+        # A process interruption pauses the current run. The watchdog can recover
+        # the saved boundary without overwriting an independent operator request.
 
     old_term = signal.signal(signal.SIGTERM, _on_sig)
     old_int = signal.signal(signal.SIGINT, _on_sig)
@@ -425,10 +424,30 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     stop_file = paths.research_root / "state/STOP_REQUEST.json"
     if args.stop:
-        atomic_write_json(stop_file, {"requested_at": utc_now_iso(), "reason": "CLI_STOP"})
+        if not stop_file.exists():
+            from .core import once_write_json
+
+            once_write_json(stop_file, {
+                "schema": "pm_operator_stop_v1", "requested_at": utc_now_iso(),
+                "operator": getpass.getuser(), "reason": "CLI_STOP",
+            })
         print("Wrote STOP_REQUEST.json")
         return 0
     if args.clear_stop and stop_file.exists():
+        from .program_supervisor import stop_state
+
+        from .core import once_write_json, sha_file
+
+        requested = load_json(stop_file)
+        state, evidence = stop_state(stop_file)
+        if state != "PROGRAM_STOPPED_BY_USER" or requested["operator"] != getpass.getuser():
+            raise RuntimeError("WAIT_AUTHORITY:stop provenance or operator release is unverified")
+        stop_sha = evidence["stop_sha256"]
+        once_write_json(stop_file.parent / "operator-stops" / f"{stop_sha}.json", {
+            "request": requested, "request_sha256": stop_sha, "release_operator": getpass.getuser(),
+        })
+        if sha_file(stop_file) != stop_sha:
+            raise RuntimeError("INTEGRITY_FAILURE:stop request changed before release")
         stop_file.unlink()
 
     if args.status:

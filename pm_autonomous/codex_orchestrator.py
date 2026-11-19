@@ -23,6 +23,7 @@ from .core import (
     RuntimePaths, atomic_write_json, check_scientific_hold, digest, load_json, once_write_json, sha_file, utc_now_iso,
 )
 from .drive_sync import backup_research_boundary
+from .program_supervisor import ResearchProgramSupervisor, stop_state
 from .quota import classify_codex_admission, classify_provider_error, extract_codex_bucket, reset_plan
 from .roles import CodexSlotBackend
 from .seed_protocol import validate_development_protocol
@@ -618,11 +619,19 @@ def drive(
         initial_count = load_json(status_path).get("completed_cycles", 0)
         turns = 0
         completed = 0
+        status = load_json(status_path)
+        program = ResearchProgramSupervisor(runtime_paths) if continuous and runtime_paths is not None else None
 
         def report(label: str, *, running: bool = False, **details: Any) -> dict:
             data = {"status": label, "running": running, "pid": os.getpid(), "updated_at": utc_now_iso(),
                     "completed_this_run": completed, "processed_slots": turns, **details}
             atomic_write_json(state_dir / "CODEX_DRIVER_STATUS.json", data)
+            if program:
+                if label == "STOPPED" and stop.exists():
+                    program_state, stop_details = stop_state(stop)
+                    program.report(status, data, state=program_state, **stop_details)
+                else:
+                    program.report(status, data)
             return data
 
         report("STARTING", running=True)
@@ -636,7 +645,8 @@ def drive(
                 if cycle:
                     if cycle.parent != (research_root / "experiments").resolve():
                         raise RuntimeError("INTEGRITY_FAILURE:current cycle is outside the selected research root")
-                    check_scientific_hold(research_root, cycle.name)
+                    if program is None or status.get("status") != "SCIENTIFIC_HOLD":
+                        check_scientific_hold(research_root, cycle.name)
 
                 state = status.get("status")
                 if continuous and state in {"UNKNOWN_OUTCOME", "INTEGRITY_FAILURE", "FORBIDDEN_OPERATION",
@@ -668,19 +678,33 @@ def drive(
                                 except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
                                     if str(exc).startswith("INTEGRITY_FAILURE:") or not continuous:
                                         raise
+                                    if program:
+                                        program.maintenance(status)
                                     report("WAIT_BACKUP", running=True, reason=str(exc))
                                     # Keep the cycle boundary pending and try the same backup.
                                     state = "WAIT_BACKUP"
+                                else:
+                                    if program and not stop.exists():
+                                        program.maintenance(status, resumed=True)
                         if state == "WAIT_BACKUP":
                             time.sleep(poll_seconds)
                             continue
-                if continuous and state == "WAIT_PROTOCOL" and not _replay_protocol_now_supported(cycle, status):
-                    report("WAIT_PROTOCOL", running=True, reason=status.get("reason"))
-                    while not stop.exists() and load_json(status_path) == status:
-                        time.sleep(poll_seconds)
-                    continue
                 if max_cycles is not None and completed >= max_cycles:
                     return report("COMPLETE")
+                if program and cycle and (
+                    state == "SCIENTIFIC_HOLD" or
+                    (state == "WAIT_PROTOCOL" and not _replay_protocol_now_supported(cycle, status))
+                ):
+                    action = program.advance(status, cycle)
+                    if action:
+                        data = report("PROGRAM_SUCCESSOR_READY", running=True, reason=action["transition_reason"])
+                        task_id = action.get("development_task_id")
+                        if task_id:
+                            program.report(status, data, state="PROGRAM_DEVELOPMENT_QUEUED",
+                                           development_task_id=task_id, development_stage="AWAITING_INDEPENDENT_CONTRACT_VALIDATION",
+                                           successor_cycle_id=action["successor_cycle_id"])
+                        continue
+                    return report(state, reason=status.get("reason"))
                 if state == "AWAITING_AGENT_TURN":
                     if max_turns is not None and turns >= max_turns:
                         return report("TURN_LIMIT")
@@ -721,10 +745,15 @@ def drive(
                     report(outcome, running=True, reason=daemon.get("reason"))
                     time.sleep(poll_seconds)
                     continue
-                if outcome not in {"AWAITING_AGENT_TURN", "COMPLETED_MAX_CYCLES", "WAIT_PROTOCOL"}:
+                next_boundaries = {"AWAITING_AGENT_TURN", "COMPLETED_MAX_CYCLES", "WAIT_PROTOCOL"}
+                if program:
+                    next_boundaries.add("SCIENTIFIC_HOLD")
+                if outcome not in next_boundaries:
                     return report(outcome, reason=daemon.get("reason"))
         except (OSError, ValueError, RuntimeError) as exc:
             category = str(exc).split(":", 1)[0]
+            if category == "STOPPED" and program:
+                return report("STOPPED", reason=str(exc))
             extra = {"pending_slot": status.get("pending_slot")} if category in {RESPONSE_INVALID, "UNKNOWN_OUTCOME"} else {}
             report(category, reason=str(exc), **extra)
             raise

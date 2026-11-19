@@ -714,7 +714,8 @@ class RoleSlotLedger:
         self.adapter.protect_read_only(capsule_path)
         return capsule
 
-    def load_verified_result(self, slot: Path) -> Dict[str, Any]:
+    def read_result_evidence(self, slot: Path) -> Dict[str, Any]:
+        """Verify immutable receipt custody without reinterpreting a historical verdict."""
         job = self.verify_slot_binding(slot)
         state = self.snapshot(slot)
         self.verify_intent(slot, state)
@@ -735,8 +736,12 @@ class RoleSlotLedger:
         parsed = json.loads(capsule["raw_json"])
         if digest(parsed) != capsule.get("response_sha256") or parsed != capsule.get("response"):
             raise RuntimeError("INTEGRITY_FAILURE:capsule response tamper")
+        return capsule
+
+    def load_verified_result(self, slot: Path) -> Dict[str, Any]:
+        capsule = self.read_result_evidence(slot)
         validate_slot_response(
-            job["role"], load_json(slot / "REQUEST.json"), parsed,
+            capsule["role"], load_json(slot / "REQUEST.json"), capsule["response"],
             strict_schema=capsule["execution_provenance"] == "LIVE_CODEX_SLOT_AGENT",
         )
         return capsule

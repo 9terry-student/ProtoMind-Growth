@@ -52,6 +52,7 @@ from .p18_contract import (
 )
 from .partition_contract import unsupported
 from .preregistration import ADJUDICATION_FILE, HOLD_FILE, REJECTION
+from .program_supervisor import POST_REJECTION, SCHEMA as PROGRAM_SUCCESSION
 from .partition_runtime import (
     LOCK as PARTITION_LOCK,
     input_fields as partition_input_fields,
@@ -980,12 +981,18 @@ class AntigravityResearchEngine:
             )
 
             director_succession = succession
-            if succession and succession["schema"] == OBJECTIVE_REVIEW_SUCCESSION:
-                # Operational evidence and the previous review stay out of both new role prompts.
+            if succession and succession["schema"] in {OBJECTIVE_REVIEW_SUCCESSION, PROGRAM_SUCCESSION, POST_REJECTION}:
+                # Keep operational evidence and previous reviewers out of the role packet.
                 director_succession = {key: succession[key] for key in (
                     "schema", "held_cycle_id", "held_hypothesis_id", "reserved_hypothesis_id",
                     "authority_id", "execution_scope",
                 )}
+                if succession["schema"] in {PROGRAM_SUCCESSION, POST_REJECTION}:
+                    director_succession.update({key: succession[key] for key in (
+                        "prior_hypothesis", "research_objective", "new_preregistration_required",
+                        "independent_review_required",
+                    )})
+                    director_succession["development_task_opened"] = "development_task_id" in succession
             director_memory = memory
             director_records = done_records
             prior_fingerprints = ledger.records("PROPOSAL_FINGERPRINT")
@@ -1099,6 +1106,24 @@ class AntigravityResearchEngine:
                 or proposal["hypothesis_id"] == succession["reserved_hypothesis_id"]
             ):
                 raise RuntimeError("WAIT_AUTHORITY:successor requires a distinct local CPU development preregistration")
+            if succession["schema"] in {PROGRAM_SUCCESSION, POST_REJECTION} and proposal.get("scientific_hold_reason") is None:
+                previous = load_json(cycle_dir.parent / succession["held_cycle_id"] / "PROPOSAL.json")
+                relevant = ("candidates", "actions", "partitions", "rankings", "survivor_target")
+                previous_world = (previous.get("replay_contract") or {}).get("world_mapping") or {}
+                proposed_world = (proposal.get("replay_contract") or {}).get("world_mapping") or {}
+                if (all(previous_world.get(key) == proposed_world.get(key) for key in relevant) or
+                        previous["falsifier"].casefold().split() == proposal["falsifier"].casefold().split()):
+                    raise RuntimeError("WAIT_PROTOCOL:program successor requires a distinct intervention and falsifier")
+                once_write_json(cycle_dir / "PROGRAM_RESEARCH_SELECTION.json", {
+                    "schema": "pm_program_selection_v1",
+                    "predecessor_cycle_id": succession["held_cycle_id"],
+                    "successor_cycle_id": cycle_id,
+                    "successor_preregistration_sha256": sha_file(proposal_path),
+                    "prior_hypothesis": succession["prior_hypothesis"],
+                    "successor_hypothesis": {key: proposal[key] for key in ("question", "mechanism", "falsifier")},
+                    "selection_rationale": proposal.get("selection_rationale"),
+                    "question_origin": "EXTERNAL_RESEARCH_AGENT",
+                })
             if succession["schema"] == OBJECTIVE_REVIEW_SUCCESSION:
                 rationale = proposal.get("selection_rationale") or {}
                 e0_review = rationale.get("e0_self_question_priority")

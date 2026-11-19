@@ -609,6 +609,12 @@ def journal_successor(paths: RuntimePaths, held_id: str, state: dict, ledger: Le
 
 
 def verify_successor(paths: RuntimePaths, cycle: Path, ledger: Ledger) -> dict | None:
+    from .program_supervisor import verify_program_successor
+
+    program_event = verify_program_successor(paths, cycle, ledger)
+    if program_event is not None:
+        require_continuous_authority(paths)
+        return program_event
     path = cycle / FILE
     events = [record for record in ledger.records(EVENT) if record["successor_cycle_id"] == cycle.name]
     if not path.exists() and not events:

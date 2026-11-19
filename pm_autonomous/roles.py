@@ -1011,6 +1011,16 @@ class AntigravitySubagentBackend(RoleBackend):
                 "distinct precursor and its opportunity cost, or set scientific_hold_reason. "
                 "Track the externally chosen question separately from genuine Core-generated evidence."
             )
+        if (context.get("scientific_succession") or {}).get("schema") in {
+            "pm_program_preexecution_succession_v1", "pm_program_post_prereg_rejection_succession_v1",
+        }:
+            prompt += (
+                "\nProgram selection: specify the scientific bottleneck, the difference in prediction or "
+                "intervention, the simplest equal-budget control, the claim and its limits, and why the "
+                "supported protocol can answer it. Describe the expected contribution to independent Core "
+                "inquiry in selection_rationale. A queued contract-development task grants no seed or "
+                "execution authority. Do not re-propose the held mapping under a new name."
+            )
         if context.get("scientific_succession") and not empirical_succession:
             prompt += (
                 "\nThe held slot is permanently excluded. The reserved preregistration and synthetic results "

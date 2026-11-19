@@ -994,6 +994,7 @@ def sync_research_snapshot_to_repo(
     _mirror_tree(paths.research_root / "hypotheses", "hypotheses")
     _mirror_tree(paths.research_root / "checkpoints/antigravity", "checkpoints")
     _mirror_tree(paths.research_root / "slots", "slots")
+    _mirror_tree(paths.research_root / "program/development", "program/development")
     for rel in (
         "registry/events_snapshot.jsonl",
         "registry/events.sqlite",
@@ -1016,13 +1017,16 @@ def sync_research_snapshot_to_repo(
 
     snap_manifest = {
         "schema": "pm_ag_git_snapshot_manifest_v1",
-        "generated_at": utc_now_iso(),
         "stage_label": stage_label,
         "file_count": len(manifest_entries),
         "memory_provenance": mem_prov,
         "files": manifest_entries,
     }
-    atomic_write_json(snap_root / "SNAPSHOT_SHA256_MANIFEST.json", snap_manifest)
+    manifest_path = snap_root / "SNAPSHOT_SHA256_MANIFEST.json"
+    previous = load_json(manifest_path) if manifest_path.is_file() else {}
+    generated_at = previous.pop("generated_at", None)
+    if previous != snap_manifest or not isinstance(generated_at, str):
+        atomic_write_json(manifest_path, {**snap_manifest, "generated_at": utc_now_iso()})
 
     git_result: Dict[str, Any] = {
         "snapshot_dir": str(snap_root),
@@ -1048,27 +1052,17 @@ def sync_research_snapshot_to_repo(
             )
             subprocess.run([*git, "commit", "--only", "-m", msg, "--", snapshot_path], check=True)
             git_result["committed"] = True
-        push_proc = subprocess.run(
-            [*git, "push", "origin", f"{ref}:{ref}"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if push_proc.returncode != 0:
-            raise RuntimeError(f"GIT_PUSH_FAILED:{push_proc.stderr.strip() or push_proc.stdout.strip()}")
-        head_sha = subprocess.run(
-            ["git", "-C", str(paths.repo_root), "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-        ls_proc = subprocess.run(
-            ["git", "-C", str(paths.repo_root), "ls-remote", "origin", f"refs/heads/{paths.agent_branch}"],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        remote_sha = ls_proc.stdout.strip().split()[0] if ls_proc.stdout.strip() else ""
+        head_sha = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+        if remote_ref and remote_ref[0] == head_sha:
+            remote_sha = remote_ref[0]
+        else:
+            push_proc = subprocess.run(
+                [*git, "push", "origin", f"{ref}:{ref}"], capture_output=True, text=True, check=False,
+            )
+            remote = subprocess.check_output([*git, "ls-remote", "origin", ref], text=True).split()
+            remote_sha = remote[0] if remote else ""
+            if push_proc.returncode != 0 and remote_sha != head_sha:
+                raise RuntimeError(f"GIT_PUSH_FAILED:{push_proc.stderr.strip() or push_proc.stdout.strip()}")
         if remote_sha != head_sha:
             raise RuntimeError("GIT_PUSH_UNKNOWN:remote branch does not match local commit")
         git_result["pushed"] = True
@@ -1157,8 +1151,9 @@ def backup_research_boundary(paths: RuntimePaths, status: Dict[str, Any], *, syn
     if receipt["binding"] != binding:
         raise RuntimeError("INTEGRITY_FAILURE:cycle boundary changed after backup")
     if sync_drive and not receipt.get("drive"):
-        preregistrations = sorted((root / "hypotheses/preregistrations").glob("*.json"))
-        drive = sync_antigravity_to_drive(paths, stage_label=label, extra_files=preregistrations)
+        attachments = sorted((root / "hypotheses/preregistrations").glob("*.json"))
+        attachments += sorted((root / "program/development").glob("dev-*.json"))
+        drive = sync_antigravity_to_drive(paths, stage_label=label, extra_files=attachments)
         if drive.get("all_sha256_verified") is not True:
             raise RuntimeError("DRIVE_SYNC_FAILED:missing SHA-256 readback")
         receipt["drive"] = {
