@@ -1,6 +1,4 @@
 """Synthetic regression coverage for the versioned E0 pilot."""
-from pathlib import Path
-
 import pytest
 
 from pm_autonomous.e0_inquiry_audit import audit_source, read_trace, summarize
@@ -81,7 +79,7 @@ def test_duplicate_and_interrupted_roles_fail_closed(tmp_path):
     (authority / "DEV_SEED_REGISTRY.json").write_text('{"batches":[]}', encoding="utf-8")
     study = tmp_path / "study"
 
-    def fail(*_):
+    def fail(seed, worker, spec, journal, start):
         raise RuntimeError("synthetic interruption")
 
     with pytest.raises(RuntimeError, match="interruption"):

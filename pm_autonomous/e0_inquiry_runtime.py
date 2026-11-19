@@ -163,7 +163,7 @@ def run_role(root, role, research_root, run_seed):
             with (directory / f"{seed}.jsonl").open("x", encoding="utf-8", newline="\n") as stream:
                 journal = Journal(stream)
                 with seed_worker(spec) as (worker, start):
-                    summary = run_seed(seed, worker, spec, journal)
+                    summary = run_seed(seed, worker, spec, journal, start)
                     summary["cpu_seconds"] = budget(worker, start, spec)
             summaries.append({**summary, "seed": seed, "trace_head": journal.head})
         write_once(directory / "RESULT.json", summaries)
