@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -25,6 +26,8 @@ DEVELOPMENT_EVENT = "PROGRAM_CONTRACT_DEVELOPMENT_QUEUED"
 UNSUPPORTED_REPLAY = "WAIT_PROTOCOL:p18_independent_empirical:unsupported_replay_mapping"
 E0_CONTRACT = "pm_e0_self_inquiry_v1"
 POST_REJECTION = "pm_program_post_prereg_rejection_succession_v1"
+RESUME_APPROVAL = "pm_explicit_user_resume_approval_v1"
+RESUME_SCOPE = "CONTINUOUS_RESEARCH_ONLY"
 E0_PRECURSOR = "H-P18-POST-C22-E0-QUESTION-INTERVENTION-PREREQUISITE-V1"
 # This legacy Director used prose before the program assigned typed development work.
 E0_HOLD_SHA256 = "d60021ecae361e387da9e79e5681715d5fcd292e4dd163f4766431082aa409c9"
@@ -60,6 +63,58 @@ def stop_state(path: Path) -> tuple[str, dict]:
         {"stop_sha256": sha_file(path), "reason": "operator stop" if verified_request
          else "stop request requires provenance and release authority"},
     )
+
+
+def release_legacy_stop(paths: RuntimePaths, evidence_dir: Path, approval_sha256: str) -> Path:
+    """Apply an explicitly pinned operator-supplied approval to one archived legacy stop."""
+    state = paths.research_root / "state"
+    stop = state / "STOP_REQUEST.json"
+    approval_file = evidence_dir / "USER_RESUME_APPROVAL.json"
+    approval_bytes = approval_file.read_bytes()
+    if sha256(approval_bytes).hexdigest() != approval_sha256:
+        raise RuntimeError("WAIT_AUTHORITY:resume approval hash mismatch")
+    approval = json.loads(approval_bytes)
+    stop_sha256 = approval.get("stop_sha256", "")
+    if (
+        approval.get("schema") != RESUME_APPROVAL
+        or approval.get("authority_id") != CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
+        or approval.get("program") != paths.agent_branch
+        or approval.get("scope") != RESUME_SCOPE
+        or approval.get("prior_stop_origin") != "UNKNOWN"
+        or not re.fullmatch(r"[a-f0-9]{64}", stop_sha256)
+    ):
+        raise RuntimeError("WAIT_AUTHORITY:resume approval scope mismatch")
+    archived = evidence_dir / "operator-stops" / stop_sha256 / "STOP_REQUEST.json"
+    backup = load_json(evidence_dir / "STOP_DRIVE_READBACK.json")
+    if (
+        sha_file(archived) != stop_sha256
+        or sha_file(evidence_dir / "STOP_REQUEST.drive-readback.json") != stop_sha256
+        or backup.get("sha256") != stop_sha256
+        or not re.fullmatch(r"[A-Za-z0-9_-]+", backup.get("drive_file_id", ""))
+    ):
+        raise RuntimeError("INTEGRITY_FAILURE:legacy stop archive or server readback mismatch")
+    adapter = get_platform_adapter()
+    with adapter.host_lock(state / "codex-orchestrator.lock"), adapter.host_lock(state / "controller.lock"):
+        with adapter.host_lock(state / "operator-stop.lock"):
+            require_continuous_authority(paths)
+            requested = load_json(stop)
+            if (
+                not isinstance(requested, dict) or set(requested) != {"reason", "requested_at"}
+                or requested["reason"] != "CLI_STOP"
+                or requested["requested_at"] != approval.get("prior_stop_requested_at")
+                or sha_file(stop) != stop_sha256
+            ):
+                raise RuntimeError("WAIT_AUTHORITY:active stop differs from approved legacy request")
+            release = state / "operator-stops" / f"{stop_sha256}.release.json"
+            once_write_json(release, {
+                "schema": "pm_legacy_stop_release_v1",
+                "stop_sha256": stop_sha256,
+                "approval_sha256": approval_sha256,
+                "approval": approval,
+                "stop_backup": backup,
+            })
+            stop.unlink()
+            return release
 
 
 def _require(condition, detail, category="INTEGRITY_FAILURE"):
@@ -239,6 +294,20 @@ def _context(paths: RuntimePaths, cycle_id: str, ledger: Ledger) -> tuple[dict, 
             "stage": "AWAITING_INDEPENDENT_CONTRACT_VALIDATION", "execution_authorized": False,
         }
         task = {**task, "task_id": "dev-" + digest(task)[:24]}
+        prior_tasks = [entry for entry in ledger.records(DEVELOPMENT_EVENT) if entry["contract"] == contract]
+        _require(len(prior_tasks) <= 1, "duplicate contract development records")
+        if prior_tasks:
+            prior = prior_tasks[0]
+            task_id = prior.get("task_id", "")
+            _require(re.fullmatch(r"dev-[a-f0-9]{24}", task_id)
+                     and load_json(root / "program/development" / f"{task_id}.json") == prior
+                     and prior.get("schema") == task["schema"]
+                     and prior.get("authority_id") == task["authority_id"]
+                     and prior.get("scope") == task["scope"]
+                     and prior.get("execution_authorized") is False, "existing development evidence drift")
+            if prior.get("source_cycle_id") == cycle_id:
+                _require(prior == task, "original development task changed")
+            task = prior
         context["development_task_id"] = task["task_id"]
     return {**context, "successor_cycle_id": "ag-" + digest(context)[:16]}, task
 

@@ -265,6 +265,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--inquiry-report", action="store_true", help="Include verified inquiry metrics in --status")
     parser.add_argument("--stop", action="store_true", help="Write STOP_REQUEST.json for clean checkpoint stop")
     parser.add_argument("--clear-stop", action="store_true", help="Clear STOP_REQUEST.json before resuming")
+    parser.add_argument("--release-legacy-stop", nargs=2, metavar=("EVIDENCE_DIR", "APPROVAL_SHA256"),
+                        help="Apply an explicitly pinned approval and verified backup to the active legacy stop")
     parser.add_argument("--status", action="store_true", help="Print current controller and ledger status")
     parser.add_argument("--submit-slot", nargs=2, metavar=("SLOT_DIR", "RESPONSE_JSON"), help="Commit verified subagent response JSON into pending slot")
     parser.add_argument("--subagent-id", default=None, help="Subagent conversation ID recorded alongside --submit-slot")
@@ -275,6 +277,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--research-root", type=Path, default=None)
     parser.add_argument("--baseline-root", type=Path, default=None)
     args = parser.parse_args(argv)
+    if args.release_legacy_stop and any((
+        args.successor_of, args.inspect_prereg_rejection, args.bootstrap, args.upgrade_authority, args.readjudicate,
+        args.backup_now, args.restore, args.stop, args.clear_stop, args.once, args.daemon, args.submit_slot,
+        args.status, args.save_pointer,
+    )):
+        parser.error("--release-legacy-stop is a separate operation and does not dispatch roles")
     if args.prereg_rejection_sha256 and not args.successor_of:
         parser.error("--prereg-rejection-sha256 requires --successor-of")
     if args.inspect_prereg_rejection and any((
@@ -311,6 +319,13 @@ def main(argv: Optional[list[str]] = None) -> int:
             baseline_root=args.baseline_root or paths.baseline_root,
             repo_root=paths.repo_root,
         )
+
+    if args.release_legacy_stop:
+        from .program_supervisor import release_legacy_stop
+
+        directory, expected_sha256 = args.release_legacy_stop
+        print(release_legacy_stop(paths, Path(directory).resolve(), expected_sha256))
+        return 0
 
     if args.inspect_prereg_rejection:
         with get_platform_adapter().host_lock(paths.research_root / "state/controller.lock"):
@@ -424,13 +439,14 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     stop_file = paths.research_root / "state/STOP_REQUEST.json"
     if args.stop:
-        if not stop_file.exists():
-            from .core import once_write_json
+        from .core import once_write_json
 
-            once_write_json(stop_file, {
-                "schema": "pm_operator_stop_v1", "requested_at": utc_now_iso(),
-                "operator": getpass.getuser(), "reason": "CLI_STOP",
-            })
+        with get_platform_adapter().host_lock(stop_file.with_name("operator-stop.lock")):
+            if not stop_file.exists():
+                once_write_json(stop_file, {
+                    "schema": "pm_operator_stop_v1", "requested_at": utc_now_iso(),
+                    "operator": getpass.getuser(), "reason": "CLI_STOP",
+                })
         print("Wrote STOP_REQUEST.json")
         return 0
     if args.clear_stop and stop_file.exists():
@@ -438,17 +454,18 @@ def main(argv: Optional[list[str]] = None) -> int:
 
         from .core import once_write_json, sha_file
 
-        requested = load_json(stop_file)
-        state, evidence = stop_state(stop_file)
-        if state != "PROGRAM_STOPPED_BY_USER" or requested["operator"] != getpass.getuser():
-            raise RuntimeError("WAIT_AUTHORITY:stop provenance or operator release is unverified")
-        stop_sha = evidence["stop_sha256"]
-        once_write_json(stop_file.parent / "operator-stops" / f"{stop_sha}.json", {
-            "request": requested, "request_sha256": stop_sha, "release_operator": getpass.getuser(),
-        })
-        if sha_file(stop_file) != stop_sha:
-            raise RuntimeError("INTEGRITY_FAILURE:stop request changed before release")
-        stop_file.unlink()
+        with get_platform_adapter().host_lock(stop_file.with_name("operator-stop.lock")):
+            requested = load_json(stop_file)
+            state, evidence = stop_state(stop_file)
+            if state != "PROGRAM_STOPPED_BY_USER" or requested["operator"] != getpass.getuser():
+                raise RuntimeError("WAIT_AUTHORITY:stop provenance or operator release is unverified")
+            stop_sha = evidence["stop_sha256"]
+            once_write_json(stop_file.parent / "operator-stops" / f"{stop_sha}.json", {
+                "request": requested, "request_sha256": stop_sha, "release_operator": getpass.getuser(),
+            })
+            if sha_file(stop_file) != stop_sha:
+                raise RuntimeError("INTEGRITY_FAILURE:stop request changed before release")
+            stop_file.unlink()
 
     if args.status:
         st_file = paths.research_root / "state/STATUS.json"

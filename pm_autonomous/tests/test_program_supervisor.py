@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from pm_autonomous import codex_orchestrator as worker, program_supervisor as program
-from pm_autonomous.core import Ledger, load_json, sha_file
+from pm_autonomous.core import CONTINUOUS_AUTONOMOUS_AUTHORITY_ID, Ledger, load_json, sha_file
 from pm_autonomous.succession import DEV_SCOPE, verify_successor
 from pm_autonomous.tests.test_codex_continuous import _workspace
 from pm_autonomous.tests.test_codex_orchestrator import write_events
@@ -97,6 +97,44 @@ def test_program_recovers_interrupted_succession_and_opens_an_independent_direct
     assert pending["cycle_id"] == successor.name
     assert pending["slot_id"] != event["original_director_receipt"]["slot_id"]
     assert len(calls) == 1
+
+
+def test_legacy_stop_release_requires_exact_approval_and_server_readback(tmp_path, monkeypatch):
+    paths, _ = _workspace(tmp_path, monkeypatch)
+    stop = paths.research_root / "state/STOP_REQUEST.json"
+    original = {"reason": "CLI_STOP", "requested_at": "2026-11-19T05:54:05+00:00"}
+    worker.atomic_write_json(stop, original)
+    stop_sha = sha_file(stop)
+    evidence = tmp_path / "evidence"
+    archive = evidence / "operator-stops" / stop_sha / stop.name
+    archive.parent.mkdir(parents=True)
+    archive.write_bytes(stop.read_bytes())
+    server = evidence / "STOP_REQUEST.drive-readback.json"
+    server.write_bytes(b"unexpected bytes")
+    worker.atomic_write_json(evidence / "STOP_DRIVE_READBACK.json", {
+        "drive_file_id": "fixture-readback", "sha256": stop_sha,
+    })
+    receipt = evidence / "USER_RESUME_APPROVAL.json"
+    worker.atomic_write_json(receipt, {
+        "schema": program.RESUME_APPROVAL, "scope": program.RESUME_SCOPE,
+        "program": paths.agent_branch, "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
+        "prior_stop_origin": "UNKNOWN", "prior_stop_requested_at": original["requested_at"],
+        "stop_sha256": stop_sha,
+    })
+    approval_sha = sha_file(receipt)
+    with pytest.raises(RuntimeError, match="resume approval hash mismatch"):
+        program.release_legacy_stop(paths, evidence, "0" * 64)
+    with pytest.raises(RuntimeError, match="server readback mismatch"):
+        program.release_legacy_stop(paths, evidence, approval_sha)
+    assert sha_file(stop) == stop_sha
+    server.write_bytes(archive.read_bytes())
+    release = program.release_legacy_stop(paths, evidence, approval_sha)
+    assert not stop.exists()
+    assert sha_file(archive) == stop_sha
+    assert load_json(release)["approval_sha256"] == approval_sha
+    worker.atomic_write_json(stop, {**original, "requested_at": "2026-11-20T00:00:00+00:00"})
+    with pytest.raises(RuntimeError, match="active stop differs"):
+        program.release_legacy_stop(paths, evidence, approval_sha)
 
 
 def test_continuous_driver_continues_after_hold_and_retries_backup(tmp_path, monkeypatch):

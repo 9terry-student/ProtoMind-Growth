@@ -676,7 +676,7 @@ def drive(
                                 try:
                                     backup_research_boundary(runtime_paths, status, sync_drive=sync_drive, sync_git=sync_git)
                                 except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
-                                    if str(exc).startswith("INTEGRITY_FAILURE:") or not continuous:
+                                    if str(exc).startswith(("INTEGRITY_FAILURE:", "UNKNOWN_OUTCOME:")) or not continuous:
                                         raise
                                     if program:
                                         program.maintenance(status)
