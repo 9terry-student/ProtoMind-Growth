@@ -22,6 +22,8 @@ from .slots import (
     classify_slot_failure_v2,
     verify_response_repair_authorization,
     code_prompt,
+    blind_research_reviewer_prompt,
+    blind_reviewer_port_id,
     validate_role_response,
 )
 
@@ -974,14 +976,27 @@ class AntigravitySubagentBackend(RoleBackend):
             "Never modify Codex/ContraMamba, never expose oracle truth or external-agent solved answers to independent Core discovery paths (`oracle_to_model: false`), never mutate frozen baseline a5c9713 or Cycles 1-10, never reuse frozen v0.10.1 confirmation seeds, and never use paid/API/quota bypass.\n"
             f"Context={canonical(enriched_context)}"
         )
-        if context.get("required_parent_hypothesis_id"):
+        empirical_succession = (context.get("scientific_succession") or {}).get("schema") == "pm_empirical_integrity_succession_v1"
+        if empirical_succession:
+            prompt += (
+                "\nPreregister a fresh blinded development validation following the held cycle. Preserve the "
+                "supported_replay_contract verbatim so the Supervisor can verify raw observations. Use a new hypothesis_id "
+                "and required_parent_hypothesis_id as parent_hypothesis_id. State a new preregistered claim about independent "
+                "reproducibility under corrected reviewer isolation. Any disclosed seeds or results from the held run "
+                "are ineligible. Use EMPIRICAL, EXTERNALLY_INITIALIZED, EXTERNAL_RESEARCH_AGENT, "
+                "independent_core_discovery_claim=false, LOCAL_CPU_DEVELOPMENT_ONLY, no training and no tensor updates. "
+                "Use 24 fresh development seeds and the prespecified sign test, minimum_wins=17, min_effect=0, "
+                "alpha=0.05, alternative_win_probability=0.8, and minimum_power=0.8. "
+                "Do not allocate seeds or request confirmation."
+            )
+        elif context.get("required_parent_hypothesis_id"):
             prompt += (
                 "\nPreregister a new, distinct falsifiable hypothesis in response to the predecessor's evidence. "
                 "Use required_parent_hypothesis_id exactly as parent_hypothesis_id. "
                 "Set a new hypothesis_id, design controls and distinguish the competing mechanisms. "
                 "Do not repeat the previous experiment or change its thresholds."
             )
-        if context.get("scientific_succession"):
+        if context.get("scientific_succession") and not empirical_succession:
             prompt += (
                 "\nThe held slot is permanently excluded. The reserved preregistration and synthetic results "
                 "are background only. Preregister a different local CPU development hypothesis, "
@@ -1087,17 +1102,14 @@ class AntigravitySubagentBackend(RoleBackend):
                 "use UnitCheckpointStore & report_research_progress in pm_autonomous.research_runner for resumable arm x seed verification."
             ),
         }
-        base_prompt = code_prompt(proposal, contracts, "reviewer", repair_error=repair_error)
-        verdict_target = (
-            "VERIFIED_RESEARCH, PARTIAL_VERIFIED_BUDGET_EXCEEDED, INCOMPLETE_TIMEOUT, or REJECTED "
-            "(NEVER emit VERIFIED_RESEARCH if execution exceeded its preregistered budget, was a diagnostic over-budget run, timed out, or only partial arms could be verified)"
-            if is_research
-            else "VERIFIED_DIAGNOSTIC or REJECTED"
-        )
-        prompt = base_prompt
-        if self.reviewer_receives_executor_source:
-            prompt += "\nExecutorSourceForStaticAuditOnly=" + executor_source
-        prompt += f"\nCRITICAL: You are NEVER given Executor numerical results. Independently verify invariants (zero oracle leakage, disjoint seeds, gradient_ownership_contract) from raw input JSON and output verdict {verdict_target}."
+        if is_research:
+            contracts["port_id"] = blind_reviewer_port_id(proposal)
+            prompt = blind_research_reviewer_prompt(proposal)
+        else:
+            prompt = code_prompt(proposal, contracts, "reviewer", repair_error=repair_error)
+            if self.reviewer_receives_executor_source:
+                prompt += "\nExecutorSourceForStaticAuditOnly=" + executor_source
+            prompt += "\nIndependently verify invariants from raw input JSON and return VERIFIED_DIAGNOSTIC or REJECTED."
         return self._run_slot_turn(
             job_dir=job_dir,
             cycle_id=cycle_id,
@@ -1105,7 +1117,7 @@ class AntigravitySubagentBackend(RoleBackend):
             prompt=prompt,
             source_meta={
                 "cycle_id": cycle_id,
-                "port_id": port.port_id,
+                "port_id": contracts["port_id"],
                 "proposal_sha256": digest(proposal),
                 "executor_source_sha256": digest(executor_source),
                 "repair_of": (repair_error or {}).get("original_code_sha256"),

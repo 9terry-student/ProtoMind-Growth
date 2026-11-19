@@ -26,7 +26,10 @@ from .drive_sync import backup_research_boundary
 from .quota import classify_codex_admission, classify_provider_error, extract_codex_bucket, reset_plan
 from .roles import CodexSlotBackend
 from .seed_protocol import validate_development_protocol
-from .slots import REPAIR_AUTHORIZATION, RESPONSE_INVALID, RESPONSE_REJECTION, RoleSlotLedger, validate_slot_response
+from .slots import (
+    REPAIR_AUTHORIZATION, RESPONSE_INVALID, RESPONSE_REJECTION, RoleSlotLedger,
+    blind_research_reviewer_prompt, validate_slot_response,
+)
 from .supervisor import default_runtime_paths, main as supervisor
 from .succession import FILE as SUCCESSION_FILE, require_continuous_authority, verify_successor
 
@@ -362,6 +365,25 @@ def _record_response_rejection(
     )
 
 
+def role_dispatch_prompt(role: str, request: dict, schema: dict, transport: dict) -> str:
+    prompt = (
+        "Work only from the role packet below. Do not use tools, inspect files, run programs, or submit a slot. "
+        + ("Supply summary and python_source directly as JSON string fields. " if transport == EXECUTOR_SCHEMA
+           else "Supply the full role response object as JSON text in the response_json field. ")
+        + "Follow this slot contract: " + json.dumps(schema)
+    )
+    if role == "director":
+        prompt += (
+            "\nThese fields must be nonempty plain JSON strings: " + ", ".join(PROPOSAL_REQUIRED_TEXT_FIELDS)
+            + ". These flags must be JSON booleans: " + ", ".join(sorted(PROPOSAL_BOOLEAN_FLAGS)) + "."
+            + " For research, set a finite numeric budget_ceiling.preregistered_budget_seconds and use only local CPU data."
+        )
+    if role == "critic":
+        prompt += "\nReturn assessment as a concise verdict string. Use the Supervisor verification receipt for paired execution evidence."
+    prompt += "\n\n" + request["prompt"]
+    return prompt
+
+
 def service_slot(
     research_root: Path, status: dict, cli: str, supervisor_args: list[str], *, retry: bool,
     auto_retry_quota: bool = False,
@@ -416,21 +438,7 @@ def service_slot(
             raise RuntimeError("INTEGRITY_FAILURE:unrecognized recorded Codex transport")
     if authorize_response_repair and not (attempt / "DISPATCH.json").is_file():
         raise RuntimeError("UNKNOWN_OUTCOME:response repair requires original dispatch evidence")
-    prompt = (
-        "Work only from the role packet below. Do not use tools, inspect files, run programs, or submit a slot. "
-        + ("Supply summary and python_source directly as JSON string fields. " if transport == EXECUTOR_SCHEMA
-           else "Supply the full role response object as JSON text in the response_json field. ")
-        + "Follow this slot contract: " + json.dumps(schema)
-    )
-    if role == "director":
-        prompt += (
-            "\nThese fields must be nonempty plain JSON strings: " + ", ".join(PROPOSAL_REQUIRED_TEXT_FIELDS)
-            + ". These flags must be JSON booleans: " + ", ".join(sorted(PROPOSAL_BOOLEAN_FLAGS)) + "."
-            + " For research, set a finite numeric budget_ceiling.preregistered_budget_seconds and use only local CPU data."
-        )
-    if role == "critic":
-        prompt += "\nReturn assessment as a concise verdict string. Use the Supervisor verification receipt for paired execution evidence."
-    prompt += "\n\n" + request["prompt"]
+    prompt = role_dispatch_prompt(role, request, schema, transport)
     run_dir.mkdir(exist_ok=True)
     binding = {"slot_id": slot.name, "request_sha256": job["request_sha256"],
                "intent_sha256": sha_file(slot / "INTENT.json"), "prompt_digest": digest(prompt)}
@@ -462,8 +470,14 @@ def service_slot(
             raise RuntimeError("INTEGRITY_FAILURE:terminal ledger event without the original Codex evidence")
         if stop.exists():
             raise RuntimeError("STOPPED:stop requested before dispatch")
-        if role == "reviewer" and "\nExecutorSourceForStaticAuditOnly=" in request["prompt"]:
-            raise RuntimeError("INTEGRITY_FAILURE:legacy reviewer packet exposes Executor source")
+        if role == "reviewer":
+            if "\nExecutorSourceForStaticAuditOnly=" in request["prompt"]:
+                raise RuntimeError("INTEGRITY_FAILURE:legacy reviewer packet exposes Executor source")
+            proposal_path = research_root / "experiments" / cycle_id / "PROPOSAL.json"
+            if proposal_path.is_file():
+                proposal = load_json(proposal_path)
+                if proposal.get("seed_issuance") and request["prompt"] != blind_research_reviewer_prompt(proposal):
+                    raise RuntimeError("INTEGRITY_FAILURE:P18 Reviewer packet differs from the isolated preregistration")
         sandbox = attempt / "sandbox"
         sandbox.mkdir(parents=True, exist_ok=True)
         if any(sandbox.iterdir()):

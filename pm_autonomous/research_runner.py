@@ -100,6 +100,9 @@ artifacts_dir = pathlib.Path(sys.argv[5]).resolve()
 artifacts_dir.mkdir(parents=True, exist_ok=True)
 read_roots = tuple(pathlib.Path(p) for p in json.loads(os.environ.get("PM_RESEARCH_READ_ROOTS", "[]")))
 read_files = {pathlib.Path(p) for p in json.loads(os.environ.get("PM_RESEARCH_READ_FILES", "[]"))}
+input_observation = work_dir / "_input_observation.json"
+observe_role = bool(read_roots)
+input_opens = 0
 
 def inside(path, roots):
     return any(path == root or root in path.parents for root in roots)
@@ -110,6 +113,7 @@ if os.environ.get("PM_REQUIRE_TORCH") == "1":
     torch.use_deterministic_algorithms(True)
 
 def audit(event, args):
+    global input_opens
     if event == "open":
         path, mode, flags = args
         is_write = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (
@@ -119,6 +123,11 @@ def audit(event, args):
             if not isinstance(path, (str, bytes, os.PathLike)):
                 raise PermissionError("RESEARCH_OPEN_PATH_DENIED")
             resolved = pathlib.Path(os.fsdecode(path)).resolve()
+            if observe_role:
+                if resolved == input_observation:
+                    raise PermissionError("RESEARCH_OBSERVATION_RECEIPT_RESERVED")
+                if not is_write and resolved == input_path:
+                    input_opens += 1
             if is_write and not inside(resolved, (work_dir, artifacts_dir)):
                 raise PermissionError(f"RESEARCH_WRITE_OUTSIDE_SANDBOX:{resolved}")
             if not is_write and resolved not in read_files and not inside(resolved, read_roots):
@@ -136,6 +145,7 @@ def audit(event, args):
         if event in {"os.link", "os.symlink"} or any(
             not isinstance(p, (str, bytes, os.PathLike))
             or not inside(pathlib.Path(os.fsdecode(p)).resolve(), (work_dir, artifacts_dir))
+            or (observe_role and pathlib.Path(os.fsdecode(p)).resolve() == input_observation)
             for p in paths
         ):
             raise PermissionError("RESEARCH_PATH_MUTATION_OUTSIDE_SANDBOX")
@@ -149,6 +159,10 @@ sys.addaudithook(audit)
 sys.argv = [str(code_path), str(input_path), expected, str(artifacts_dir)]
 code = compile(code_path.read_bytes(), str(code_path), "exec")
 exec(code, {"__name__": "__main__", "__file__": str(code_path)})
+if observe_role:
+    observe_role = False
+    with input_observation.open("x", encoding="utf-8") as receipt:
+        json.dump({"input_sha256": expected, "input_open_count": input_opens}, receipt)
 """
 
 
@@ -705,7 +719,16 @@ def run_research_source(
         "stderr_tail": stderr_text[-4000:],
         "source_sha256": sha_file(code_path),
         "input_sha256": input_sha,
+        "harness_sha256": sha_file(harness_path),
+        "role_reads_restricted": restrict_role_reads,
     }
+    if restrict_role_reads and timed_out_reason is None and proc.returncode == 0:
+        observation = work_dir / "_input_observation.json"
+        exec_doc["input_observation_sha256"] = sha_file(observation) if observation.is_file() else None
+        exec_doc["artifact_sha256"] = {
+            p.relative_to(artifacts_dir).as_posix(): sha_file(p)
+            for p in sorted(artifacts_dir.rglob("*")) if p.is_file()
+        }
     atomic_write_json(work_dir / "EXECUTION.json", exec_doc)
 
     def _log_err(cat: str, msg: str) -> None:
@@ -948,7 +971,7 @@ def verify_research_agreement(
     proposal: Optional[Dict[str, Any]] = None,
     require_p18_audits: bool = False,
 ) -> Dict[str, Any]:
-    """Verify both Executor & Independent Reviewer pass gradient-ownership, P18 isolation, and numeric equivalence."""
+    """Compare role reports and metrics before the Supervisor verifies raw evidence."""
     from .p18_contract import validate_runtime_p18_audits
 
     ex_audit = verify_gradient_ownership_audit(

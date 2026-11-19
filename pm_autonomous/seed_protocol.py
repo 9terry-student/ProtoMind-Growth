@@ -4,6 +4,41 @@ from hashlib import sha256
 import math
 import re
 
+# SHA-256 of the complete frozen one-probe replay contract.
+SINGLE_PROBE_MAPPING = "bdea6f7337b851524667966720ca1b7f58c15bfff0099bc80aaa961e49c2a2cf"
+SINGLE_PROBE_OUTPUT = (
+    "For the registered single-probe development contract use these evidence formats. Emit the raw observation "
+    "rows as a JSON list in INPUT.dev_seeds order, advertised in raw_artifacts.per_seed_results. "
+    "Use two worlds primary/control and two rule labels minimax/outcome_count. Return SHA-256 of raw file bytes "
+    "in checkpoint_manifest. Return common metrics paired_effects, wins, ties, losses, minimum_wins. "
+    "For both roles, gradient_ownership_audit.modules must bind each frozen module's pre/post hashes to "
+    "the canonical JSON reference {module, baseline_commit}. Reviewer references additionally have "
+    "reference_kind=unloaded_logical_baseline_reference. This test uses no tensor weights. "
+)
+SINGLE_PROBE_EXECUTOR_OUTPUT = (
+    "Executor JSON rows have {seed, draws, worlds:{primary:{minimax:trace,outcome_count:trace},control:same}, "
+    "paired_effect}. A trace uses {physical_action, abstract_action:0 for balanced/1 for diverse, bucket_counts, "
+    "ranking_statistics:[[largest_bucket,nonempty_count] per physical action],reset_observation,observation,survivors,score}. "
+    "For each ordered row additionally write a raw unit named NN-world-arm.json with JSON "
+    "{payload:{binding:{arm,code_sha256,draws,input_sha256,position,seed,world},trace},payload_sha256}; "
+    "payload_sha256 is SHA-256 of compact sorted UTF-8 JSON. Register all unit IDs NN-world-arm in "
+    "raw_artifacts and checkpoint_manifest, and register progress in raw_artifacts. "
+    "Return metrics.primary_scores keyed by arm, seed_count, run_valid, and one_sided_exact_binomial_p. "
+    "Return ablations.deterministic_control with scores keyed by arm and all_passed. "
+    "Use gradient_ownership_audit.fixed_experiment_code={pre_sha256,post_sha256} measured from this script. "
+)
+SINGLE_PROBE_REVIEWER_OUTPUT = (
+    "Reviewer JSON rows have {seed,draws,primary:{minimax:trace,outcome_count:trace},control:same}. "
+    "A trace uses {action,abstract_action:'balanced'/'diverse',counts,largest_bucket,nonempty_count,rule,"
+    "reset_observation,observation,survivors,score}. The counts and both ranking vectors are in physical action order. "
+    "Write reviewer_pre_reference_checkpoint.json and reviewer_post_reference_checkpoint.json as objects "
+    "keyed by frozen module name with the canonical logical references. Register the actual file paths as "
+    "raw_artifacts.pre_reference_checkpoint and post_reference_checkpoint and their SHA-256 keyed by filename. "
+    "Return metrics.arm_scores keyed by arm, n, seed_order, one_sided_exact_p and "
+    "control_contributes_statistical_observations=false. Return ablations.deterministic_control with arm_scores and passed. "
+    "Use gradient_ownership_audit.experiment_code_pre_sha256 and experiment_code_post_sha256 measured from this script. "
+)
+
 SEED_POLICY = "SUPERVISOR_FRESH_DISJOINT_DEVELOPMENT"
 DIRECTOR_FIELDS = ("dev_seed_count", "seed_issuance", "development_budget", "statistical_plan", "replay_contract")
 DIRECTOR_INSTRUCTIONS = (

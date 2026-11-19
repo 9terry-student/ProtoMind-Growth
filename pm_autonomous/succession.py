@@ -14,6 +14,8 @@ from .slots import RESPONSE_INVALID, RoleSlotLedger, verify_response_repair_auth
 EVENT = "SCIENTIFIC_HOLD_SUCCESSION"
 FILE = "SCIENTIFIC_SUCCESSION.json"
 DEV_SCOPE = "LOCAL_CPU_DEVELOPMENT_ONLY"
+EMPIRICAL_SUCCESSION = "pm_empirical_integrity_succession_v1"
+EMPIRICAL_PREDECESSOR_ERROR = "INTEGRITY_FAILURE:empirical_domain_missing_observation_verification:executor"
 
 
 def require_continuous_authority(paths: RuntimePaths) -> None:
@@ -241,13 +243,64 @@ def _replay_context(paths: RuntimePaths, held_id: str, ledger: Ledger) -> tuple[
     return {**context, "successor_cycle_id": successor_id}, successor_id
 
 
+def _empirical_integrity_context(paths: RuntimePaths, held_id: str, ledger: Ledger) -> tuple[dict, str]:
+    from .p18_observation import HOLD_RECEIPT, EmpiricalVerificationHold, verify_saved_empirical_observations
+
+    if not re.fullmatch(r"ag-[a-z0-9-]+", held_id):
+        raise RuntimeError("INTEGRITY_FAILURE:invalid empirical predecessor ID")
+    held = paths.research_root / "experiments" / held_id
+    marker = held / HOLD_RECEIPT
+    if not marker.is_file() or (held / "INTERPRETATION.json").exists() or not any(
+        row.get("cycle_id") == held_id and row.get("error") == EMPIRICAL_PREDECESSOR_ERROR
+        for row in ledger.records("FAILURE_REVISION")
+    ):
+        raise RuntimeError("INTEGRITY_FAILURE:empirical predecessor lacks a pinned integrity hold")
+    work = paths.workspaces_root / "cycles" / held_id
+    try:
+        verify_saved_empirical_observations(paths, held, executor_work=work / "executor", reviewer_work=work / "reviewer")
+    except EmpiricalVerificationHold as exc:
+        receipt = exc.receipt
+    else:
+        raise RuntimeError("INTEGRITY_FAILURE:empirical predecessor is eligible for its own completion")
+    if (receipt["reviewer_slot_verdict"] != "REJECTED" or receipt["independent_empirical_verification_confirmed"]
+            or set(receipt["violations"]) != {"reviewer_slot_verdict_not_verified_research",
+                                             "reviewer_received_director_implementation_in_contracts_port_id"}):
+        raise RuntimeError("INTEGRITY_FAILURE:empirical succession does not match this verified hold")
+    proposal = load_json(held / "PROPOSAL.json")
+    director = load_json(held / "roles/director/director-SLOT_RECEIPT.json")
+    slots = RoleSlotLedger(paths.research_root)
+    if not re.fullmatch(r"[a-f0-9]{32}", director["slot_id"]):
+        raise RuntimeError("INTEGRITY_FAILURE:invalid predecessor Director slot")
+    cap = slots.load_verified_result(slots.slots_dir / director["slot_id"])
+    if (cap["role"] != "director" or cap["cycle_id"] != held_id or cap["response"] != proposal
+            or cap["ledger_hash"] != director["ledger_hash"] or cap["execution_provenance"] != "LIVE_CODEX_SLOT_AGENT"):
+        raise RuntimeError("INTEGRITY_FAILURE:empirical predecessor Director evidence drift")
+    hold_sha = sha_file(marker)
+    successor_id = "ag-" + digest({"held": held_id, "empirical_hold": hold_sha})[:16]
+    return {
+        "schema": EMPIRICAL_SUCCESSION, "held_cycle_id": held_id, "successor_cycle_id": successor_id,
+        "held_hypothesis_id": proposal["hypothesis_id"], "reserved_hypothesis_id": proposal["hypothesis_id"],
+        "held_reviewer_ledger_hash": receipt["role_evidence"]["reviewer"]["ledger_hash"],
+        "held_verification_receipt_sha256": hold_sha, "held_input_sha256": receipt["bindings_sha256"]["input"],
+        "held_proposal_sha256": receipt["bindings_sha256"]["proposal"],
+        "prior_independent_director_session_id": cap["subagent_conversation_id"],
+        "hold_reason": "Reviewer slot rejected and received Director implementation guidance. No scientific verdict.",
+        "supported_replay_contract": proposal["replay_contract"],
+        "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID, "execution_scope": DEV_SCOPE,
+    }, successor_id
+
+
 def journal_successor(paths: RuntimePaths, held_id: str, state: dict, ledger: Ledger) -> tuple[Path, dict]:
     """Under the controller lock, persist evidence and an idempotent transition event."""
     require_continuous_authority(paths)
     protocol = state.get("status") == "WAIT_PROTOCOL"
     replay_rejected = (state.get("status") == "INTEGRITY_FAILURE"
                        and state.get("reason") == "INTEGRITY_FAILURE:review mismatch or rejection")
-    if replay_rejected:
+    empirical_hold = (state.get("status") == "INTEGRITY_FAILURE"
+                      and state.get("reason") == EMPIRICAL_PREDECESSOR_ERROR)
+    if empirical_hold:
+        context, successor_id = _empirical_integrity_context(paths, held_id, ledger)
+    elif replay_rejected:
         context, successor_id = _replay_context(paths, held_id, ledger)
     elif protocol:
         context, successor_id = _protocol_context(paths, held_id, ledger)
@@ -259,7 +312,7 @@ def journal_successor(paths: RuntimePaths, held_id: str, state: dict, ledger: Le
     if Path(state.get("cycle_path", "")).resolve() != held.resolve():
         raise RuntimeError("SCIENTIFIC_HOLD:requested predecessor is not the current cycle")
     pending = state.get("pending_slot") or {}
-    if not (protocol or replay_rejected) and (
+    if not (protocol or replay_rejected or empirical_hold) and (
         pending.get("cycle_id") != held_id or pending.get("slot_id") != context["held_slot_id"]
         or pending.get("role") != "executor"
         or Path(pending.get("slot_dir", "")).resolve() != (root / "slots" / context["held_slot_id"]).resolve()
@@ -293,6 +346,8 @@ def verify_successor(paths: RuntimePaths, cycle: Path, ledger: Ledger) -> dict |
         verified, successor_id = _protocol_context(paths, event["held_cycle_id"], ledger)
     elif event.get("schema") == "pm_replay_protocol_succession_v1":
         verified, successor_id = _replay_context(paths, event["held_cycle_id"], ledger)
+    elif event.get("schema") == EMPIRICAL_SUCCESSION:
+        verified, successor_id = _empirical_integrity_context(paths, event["held_cycle_id"], ledger)
     else:
         verified, successor_id = _held_context(paths, event["held_cycle_id"])
     if cycle.name != successor_id or events[0] != verified:

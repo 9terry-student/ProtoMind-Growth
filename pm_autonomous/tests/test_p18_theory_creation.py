@@ -170,6 +170,9 @@ def _full_critic_payload(proposal: Dict[str, Any], **overrides: Any) -> Dict[str
 
 
 class _FormalAndHybridMockBackend(RoleBackend):
+    telemetry_mode = "SIMULATED"
+    execution_provenance = "SIMULATED_TEST_ONLY"
+
     def __init__(self, proposal: Dict[str, Any], *, verification_domain: str = "FORMAL") -> None:
         self.proposal = proposal
         self.verification_domain = verification_domain

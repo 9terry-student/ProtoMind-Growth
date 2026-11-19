@@ -38,6 +38,7 @@ from .core import (
     write_heartbeat,
 )
 from .isolation import equivalent, inspect_source, run_isolated_source
+from .p18_observation import HOLD_RECEIPT, RECEIPT, verify_saved_empirical_observations
 from .p18_contract import (
     NON_SUCCESS_RESEARCH_REVIEW_VERDICTS,
     P18_CHARTER_VERSION,
@@ -61,9 +62,9 @@ from .research_runner import (
     verify_research_agreement,
 )
 from .roles import AntigravityAutonomousBackend, CodexSlotBackend, RoleBackend
-from .seed_protocol import development_count, score_development_protocol, validate_development_protocol
-from .slots import AwaitingAgentTurn, RoleSlotLedger
-from .succession import DEV_SCOPE, journal_successor, require_continuous_authority, verify_successor
+from .seed_protocol import SINGLE_PROBE_MAPPING, development_count, score_development_protocol, validate_development_protocol
+from .slots import DEFAULT_RESEARCH_OUTPUT_CONTRACT, AwaitingAgentTurn, RoleSlotLedger
+from .succession import DEV_SCOPE, EMPIRICAL_SUCCESSION, journal_successor, require_continuous_authority, verify_successor
 
 
 DEVELOPMENT_INPUT_HOLD = "DEVELOPMENT_INPUT_HOLD.json"
@@ -110,22 +111,7 @@ class ResearchPort:
     research_mode: bool = True
 
 
-DEFAULT_RESEARCH_OUTPUT_CONTRACT = (
-    "Write a standalone reproducible Python script (NumPy/PyTorch allowed, zero oracle leakage to learner/detector/planner, "
-    "and zero external-agent theory injection into independent Core discovery). "
-    "sys.argv[1]=INPUT.json, sys.argv[2]=expected_input_sha256, sys.argv[3]=artifacts_dir. "
-    "Read raw bytes of sys.argv[1], verify sha256 == sys.argv[2]. Use ONLY dev_seeds from INPUT.json (never frozen confirmation seeds). "
-    "Save raw per-seed/per-ablation results and model checkpoints inside artifacts_dir. "
-    "Verify every frozen_modules and trainable_modules entry from proposal['gradient_ownership_contract'] by recording pre_sha256, post_sha256, max_abs_delta, and updated bool. "
-    "Audit all 8 information-flow channels (data, prompts, teacher_signals, rewards, model_initialization, memory, training_loss, evaluation_path), "
-    "empirical vs formal separation (empirical_vs_formal_audit), and provenance separation (discovery_provenance_audit). "
-    "Print final single-line JSON to stdout: "
-    "{input_sha256:<actual>, metrics:{...}, ablations:{...}, gradient_ownership_audit:{contract_satisfied:bool, modules:{name:{role,pre_sha256,post_sha256,max_abs_delta,updated}}}, "
-    "information_flow_audit:{data:{clean:bool,details:str}, prompts:..., teacher_signals:..., rewards:..., model_initialization:..., memory:..., training_loss:..., evaluation_path:...}, "
-    "empirical_vs_formal_audit:{verification_domain:str, formal_verified_by_axioms:bool, empirical_verified_by_independent_observation:bool, environment_causal_experiment_performed:bool, internal_model_causal_intervention_performed:bool}, "
-    "discovery_provenance_audit:{human_specified_prior:..., external_research_agent:..., protomind_core_generated:..., evaluator_only:..., independent_core_discovery_eligible:bool}, "
-    "checkpoint_manifest:{name:sha256}, raw_artifacts:{name:path}}."
-)
+
 
 
 def _baseline_auth_docs(paths: RuntimePaths) -> List[Path]:
@@ -681,7 +667,9 @@ class AntigravityResearchEngine:
                     "DIRECTOR",
                     cycle_path=str(successor),
                     status="SUCCESSOR_READY",
-                    reason=("PROTOCOL_HOLD_SUCCESSION" if context["schema"] in {"pm_protocol_hold_succession_v1", "pm_replay_protocol_succession_v1"}
+                    reason=("PROTOCOL_HOLD_SUCCESSION" if context["schema"] in {
+                        "pm_protocol_hold_succession_v1", "pm_replay_protocol_succession_v1", EMPIRICAL_SUCCESSION,
+                    }
                             else "SCIENTIFIC_HOLD_SUCCESSION"),
                 )
                 return context
@@ -873,6 +861,11 @@ class AntigravityResearchEngine:
                 "recent_next_questions": memory.get("next_questions", [])[-4:],
                 "recent_cycle_evaluations": memory.get("cycle_evaluations", [])[-5:],
             }
+            if protocol and digest(proposal.get("replay_contract")) == SINGLE_PROBE_MAPPING:
+                for key in ("recent_falsified", "recent_next_questions", "recent_cycle_evaluations", "memory_revisions"):
+                    inp_payload.pop(key)
+                inp_payload["excluded_confirmation_seeds"] = []
+                inp_payload["confirmation_exclusion_sha256"] = digest(sorted(excluded_confirmation))
             audit_input_payload(inp_payload, proposal)
             once_write_json(inp_path, inp_payload)
         else:
@@ -1043,6 +1036,22 @@ class AntigravityResearchEngine:
                 or proposal["hypothesis_id"] == succession["reserved_hypothesis_id"]
             ):
                 raise RuntimeError("WAIT_AUTHORITY:successor requires a distinct local CPU development preregistration")
+            if succession["schema"] == EMPIRICAL_SUCCESSION and not proposal.get("scientific_hold_reason"):
+                plan = proposal.get("statistical_plan") or {}
+                if (
+                    proposal.get("replay_contract") != succession["supported_replay_contract"]
+                    or proposal.get("dev_seed_count") != 24
+                    or any(plan.get(key) != value for key, value in {
+                        "minimum_wins": 17, "alpha": 0.05, "min_effect": 0,
+                        "minimum_power": 0.8, "alternative_win_probability": 0.8,
+                    }.items())
+                    or proposal.get("verification_domain") != "EMPIRICAL"
+                    or proposal.get("initialization_regime") != "EXTERNALLY_INITIALIZED"
+                    or proposal.get("hypothesis_origin") != "EXTERNAL_RESEARCH_AGENT"
+                    or proposal.get("independent_core_discovery_claim") is not False
+                    or proposal.get("training") is not False or proposal.get("new_gradient") is not False
+                ):
+                    raise RuntimeError("WAIT_PROTOCOL:empirical successor differs from supported blinded replication")
 
         if isinstance(self.backend, CodexSlotBackend) and proposal.get("scientific_hold_reason") is not None:
             reason = proposal["scientific_hold_reason"]
@@ -1073,6 +1082,22 @@ class AntigravityResearchEngine:
             research_budget = extract_preregistered_budget_seconds(proposal)
             if research_budget is None or not math.isfinite(research_budget):
                 raise RuntimeError("WAIT_AUTHORITY:finite preregistered wall-clock budget required")
+
+        p18_active = is_p18_goal_active(goal)
+        require_empirical_receipt = (
+            not is_diagnostic_port and p18_active and self.backend.telemetry_mode == "OBSERVED"
+            and proposal.get("verification_domain") in {"EMPIRICAL", "HYBRID"}
+        )
+        if require_empirical_receipt:
+            if not isinstance(self.backend, CodexSlotBackend):
+                raise RuntimeError("INTEGRITY_FAILURE:p18_independent_empirical:unbound_live_backend")
+            if (proposal["verification_domain"] != "EMPIRICAL"
+                    or digest(proposal.get("replay_contract")) != SINGLE_PROBE_MAPPING):
+                raise RuntimeError("WAIT_PROTOCOL:p18_independent_empirical:unsupported_replay_mapping")
+            if any((cycle_dir / name).exists() for name in (RECEIPT, HOLD_RECEIPT)) and not all(
+                (cycle_dir / name).is_file() for name in ("EXECUTOR_RESULT.json", "REVIEWER_RESULT.json")
+            ):
+                raise RuntimeError("INTEGRITY_FAILURE:p18_independent_empirical:receipt_inputs_missing")
 
         if is_diagnostic_port:
             port: Any = get_diagnostic_port(port_id)
@@ -1154,14 +1179,15 @@ class AntigravityResearchEngine:
             once_write_json(cycle_dir / "REGISTERED.json", {"proposal_sha256": proposal_sha, "identity": identity})
 
         self.save_status(state, "ACQUIRE_RESOURCES")
-        obs = self.adapter.observe_cpu().to_dict()
-        lease_id = broker.acquire(
-            resource="cpu",
-            observation=obs,
-            estimate=30.0 if research_mode else 20.0,
-            agent_id=self.paths.agent_id,
-            telemetry_mode=self.backend.telemetry_mode,
-        )
+        lease_id = None
+        if not (cycle_dir / "EXECUTOR_RESULT.json").exists():
+            lease_id = broker.acquire(
+                resource="cpu",
+                observation=self.adapter.observe_cpu().to_dict(),
+                estimate=30.0 if research_mode else 20.0,
+                agent_id=self.paths.agent_id,
+                telemetry_mode=self.backend.telemetry_mode,
+            )
         artifacts_dir = cycle_dir / "raw_artifacts"
         artifacts_dir.mkdir(parents=True, exist_ok=True)
         rev_artifacts_dir = cycle_dir / "reviewer_raw_artifacts"
@@ -1212,7 +1238,8 @@ class AntigravityResearchEngine:
                     once_write_json(out_p, result)
                     return result
                 if budget_left is not None:
-                    for marker in sorted(wd.parent.glob(f"{role_prefix}*/SUBPROCESS_INTENT.json")):
+                    marker_pattern = "*/SUBPROCESS_INTENT.json" if require_empirical_receipt else f"{role_prefix}*/SUBPROCESS_INTENT.json"
+                    for marker in sorted(wd.parent.glob(marker_pattern)):
                         execution = marker.parent / "EXECUTION.json"
                         if not execution.is_file():
                             raise RuntimeError(f"UNKNOWN_OUTCOME:previous experiment attempt {marker.parent.name}")
@@ -1334,13 +1361,14 @@ class AntigravityResearchEngine:
                         once_write_json(repair_path, rep)
                     active_exec = load_json(repair_path)
         finally:
-            broker.release(lease_id, telemetry_mode=self.backend.telemetry_mode)
+            if lease_id is not None:
+                broker.release(lease_id, telemetry_mode=self.backend.telemetry_mode)
 
         self.save_status(state, "INDEPENDENT_REVIEW")
         review_path = cycle_dir / "REVIEW.json"
         if not review_path.exists():
-            # Independent Reviewer receives ONLY proposal, port contract, and executor_source.
-            # Executor counts/results are NEVER supplied.
+            # Codex Reviewer receives a preregistered packet with a neutral port identifier.
+            # The backend binds the Executor source digest outside that packet.
             rev = self.backend.reviewer_turn(
                 cycle_dir / "roles/reviewer",
                 proposal,
@@ -1355,7 +1383,12 @@ class AntigravityResearchEngine:
             if (cycle_dir / "REVIEW_REPAIR.json").exists()
             else rev
         )
+        rev_work_dir = self.paths.workspaces_root / "cycles" / cycle_id / (
+            "reviewer-repair" if (cycle_dir / "REVIEW_REPAIR.json").exists() else "reviewer"
+        )
         if not (cycle_dir / "REVIEWER_RESULT.json").exists():
+            if require_empirical_receipt and active_rev.get("verdict") != "VERIFIED_RESEARCH":
+                raise RuntimeError("INTEGRITY_FAILURE:p18_independent_empirical:reviewer_slot_verdict_not_verified_research")
             obs_rev = self.adapter.observe_cpu().to_dict()
             rev_lease = broker.acquire(
                 resource="cpu",
@@ -1396,9 +1429,10 @@ class AntigravityResearchEngine:
                         )
                         once_write_json(rep_rev_path, rep_rev)
                     active_rev = load_json(rep_rev_path)
+                    rev_work_dir = self.paths.workspaces_root / "cycles" / cycle_id / "reviewer-repair"
                     _exec_run(
                         active_rev["python_source"],
-                        self.paths.workspaces_root / "cycles" / cycle_id / "reviewer-repair",
+                        rev_work_dir,
                         rev_artifacts_dir,
                         cycle_dir / "REVIEWER_RESULT.json",
                     )
@@ -1420,15 +1454,24 @@ class AntigravityResearchEngine:
             execution_recovery_audit=rec_audit,
         )
 
-        p18_active = is_p18_goal_active(goal)
         gradient_audit_receipt: Any = "NO_TRAINING_NO_MODEL_UPDATE"
+        empirical_receipt_sha: Optional[str] = None
         allowed_research_verdicts = ("VERIFIED_RESEARCH",) + NON_SUCCESS_RESEARCH_REVIEW_VERDICTS
         rev_verdict = str(active_rev.get("verdict") or "")
         if research_mode:
-            if rev_verdict not in allowed_research_verdicts:
+            if not require_empirical_receipt and rev_verdict not in allowed_research_verdicts:
                 if claim_key:
                     self.coordinator.release_claim(claim_key, reason="REVIEW_REJECTION_RESEARCH")
                 raise RuntimeError("INTEGRITY_FAILURE:review mismatch or rejection")
+            if require_empirical_receipt:
+                ledger.verify()
+                independent_receipt = verify_saved_empirical_observations(
+                    self.paths, cycle_dir, executor_work=exec_work_dir, reviewer_work=rev_work_dir,
+                )
+                empirical_receipt_sha = sha_file(cycle_dir / RECEIPT)
+                budget_audit = evaluate_budget_compliance(
+                    proposal=proposal, actual_wall_seconds=independent_receipt["combined_role_wall_seconds"],
+                )
             gradient_audit_receipt = verify_research_agreement(
                 executor_result=actual,
                 reviewer_result=independent,
@@ -1438,6 +1481,8 @@ class AntigravityResearchEngine:
                 proposal=proposal,
                 require_p18_audits=p18_active,
             )
+            if empirical_receipt_sha:
+                gradient_audit_receipt["independent_empirical_verification_receipt_sha256"] = empirical_receipt_sha
             grad_reg_path = self.paths.research_root / "authority/GRADIENT_OWNERSHIP_REGISTRY.json"
             grad_reg = load_json(grad_reg_path) if grad_reg_path.exists() else {}
             registered = list(grad_reg.get("registered_contracts", []))
@@ -1502,6 +1547,10 @@ class AntigravityResearchEngine:
                         "reviewer_result_sha256": sha_file(cycle_dir / "REVIEWER_RESULT.json"),
                         "budget_audit": budget_audit,
                         "development_decision": protocol_decision,
+                        **({
+                            "independent_empirical_verification_confirmed": True,
+                            "independent_empirical_verification_receipt_sha256": empirical_receipt_sha,
+                        } if empirical_receipt_sha else {}),
                     },
                 },
                 posthoc_evaluation=posthoc_eval or actual.get("ablations"),

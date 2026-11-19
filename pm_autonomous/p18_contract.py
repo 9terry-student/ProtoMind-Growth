@@ -496,11 +496,11 @@ def _validate_single_empirical_formal_audit(audit: Any, *, proposal: Dict[str, A
         raise RuntimeError(f"INTEGRITY_FAILURE:formal_proof_claimed_as_empirical_law:{role}")
     if domain == "FORMAL" and not formal_ok:
         raise RuntimeError(f"INTEGRITY_FAILURE:formal_domain_missing_axiom_verification:{role}")
-    if domain == "EMPIRICAL" and not emp_ok:
+    if domain == "EMPIRICAL" and role == "reviewer" and not emp_ok:
         raise RuntimeError(f"INTEGRITY_FAILURE:empirical_domain_missing_observation_verification:{role}")
     if domain == "EMPIRICAL" and formal_ok:
         raise RuntimeError(f"INTEGRITY_FAILURE:empirical_domain_cannot_claim_formal_proof:{role}")
-    if domain == "HYBRID" and not (formal_ok and emp_ok):
+    if domain == "HYBRID" and (not formal_ok or (role == "reviewer" and not emp_ok)):
         raise RuntimeError(f"INTEGRITY_FAILURE:hybrid_domain_requires_separate_formal_and_empirical:{role}")
 
     return {
@@ -551,7 +551,7 @@ def validate_runtime_p18_audits(
     executor_result: Dict[str, Any],
     reviewer_result: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """Verify both Executor and Independent Reviewer pass 8-channel isolation, provenance, and empirical/formal audits."""
+    """Validate role reports. Supervisor evidence verification is a separate step."""
     ex_flow = _validate_single_info_flow_audit(
         executor_result.get("information_flow_audit"), proposal=proposal, role="executor"
     )
@@ -567,7 +567,9 @@ def validate_runtime_p18_audits(
     rev_ef = _validate_single_empirical_formal_audit(
         reviewer_result.get("empirical_vs_formal_audit"), proposal=proposal, role="reviewer"
     )
-    if ex_ef != rev_ef:
+    observation_key = "empirical_verified_by_independent_observation"
+    compared_fields = ex_ef.keys() - ({observation_key} if ex_ef["verification_domain"] in {"EMPIRICAL", "HYBRID"} else set())
+    if any(ex_ef[key] != rev_ef[key] for key in compared_fields):
         raise RuntimeError("INTEGRITY_FAILURE:p18_empirical_vs_formal_audit_mismatch")
 
     ex_prov = _validate_single_provenance_audit(
@@ -589,6 +591,8 @@ def validate_runtime_p18_audits(
         "all_channels_clean": all(ex_flow.values()),
         "channels": ex_flow,
         "empirical_vs_formal": ex_ef,
+        "executor_empirical_observation_reported": ex_ef[observation_key],
+        "reviewer_independent_empirical_observation_claimed": rev_ef[observation_key],
         "independent_core_discovery_eligible": ex_prov["independent_core_discovery_eligible"],
         "executor_provenance": ex_prov,
         "reviewer_provenance": rev_prov,

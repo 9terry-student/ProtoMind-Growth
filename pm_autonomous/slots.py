@@ -313,8 +313,19 @@ def code_prompt(
         "Contracts=" + canonical(contracts),
     ]
     if is_research and proposal.get("seed_issuance"):
-        from .seed_protocol import RUNNER_INSTRUCTIONS
+        from .seed_protocol import (
+            RUNNER_INSTRUCTIONS, SINGLE_PROBE_EXECUTOR_OUTPUT, SINGLE_PROBE_MAPPING, SINGLE_PROBE_OUTPUT,
+        )
         parts.append(RUNNER_INSTRUCTIONS)
+        if role == "executor" and digest(proposal.get("replay_contract")) == SINGLE_PROBE_MAPPING:
+            parts.append(SINGLE_PROBE_OUTPUT + SINGLE_PROBE_EXECUTOR_OUTPUT)
+        if proposal.get("verification_domain") in {"EMPIRICAL", "HYBRID"}:
+            parts.append(
+                "Executor must report empirical_verified_by_independent_observation=false. "
+                "Reviewer may report it true in runtime output only after completing the independent raw-input replay. "
+                "The Reviewer slot verdict VERIFIED_RESEARCH denotes eligibility of the submitted implementation "
+                "for that run. The Supervisor decides confirmation after checking both saved executions."
+            )
     if not is_research:
         parts.append(
             "Use only the diagnostic harness imports json, math, collections, decimal, hashlib, and sys. "
@@ -324,6 +335,63 @@ def code_prompt(
     if repair_error:
         parts.append("RepairTarget=" + canonical(repair_error))
     return "\n".join(parts)
+
+
+DEFAULT_RESEARCH_OUTPUT_CONTRACT = (
+    "Write a standalone reproducible Python script (NumPy/PyTorch allowed, zero oracle leakage to learner/detector/planner, "
+    "and zero external-agent theory injection into independent Core discovery). "
+    "sys.argv[1]=INPUT.json, sys.argv[2]=expected_input_sha256, sys.argv[3]=artifacts_dir. "
+    "Read raw bytes of sys.argv[1], verify sha256 == sys.argv[2]. Use ONLY dev_seeds from INPUT.json (never frozen confirmation seeds). "
+    "Save raw per-seed/per-ablation results and model checkpoints inside artifacts_dir. "
+    "Verify every frozen_modules and trainable_modules entry from proposal['gradient_ownership_contract'] by recording pre_sha256, post_sha256, max_abs_delta, and updated bool. "
+    "Audit all 8 information-flow channels (data, prompts, teacher_signals, rewards, model_initialization, memory, training_loss, evaluation_path), "
+    "empirical vs formal separation (empirical_vs_formal_audit), and provenance separation (discovery_provenance_audit). "
+    "Print final single-line JSON to stdout: "
+    "{input_sha256:<actual>, metrics:{...}, ablations:{...}, gradient_ownership_audit:{contract_satisfied:bool, modules:{name:{role,pre_sha256,post_sha256,max_abs_delta,updated}}}, "
+    "information_flow_audit:{data:{clean:bool,details:str}, prompts:..., teacher_signals:..., rewards:..., model_initialization:..., memory:..., training_loss:..., evaluation_path:...}, "
+    "empirical_vs_formal_audit:{verification_domain:str, formal_verified_by_axioms:bool, empirical_verified_by_independent_observation:bool, environment_causal_experiment_performed:bool, internal_model_causal_intervention_performed:bool}, "
+    "discovery_provenance_audit:{human_specified_prior:..., external_research_agent:..., protomind_core_generated:..., evaluator_only:..., independent_core_discovery_eligible:bool}, "
+    "checkpoint_manifest:{name:sha256}, raw_artifacts:{name:path}}."
+)
+
+
+def blind_reviewer_port_id(proposal: Dict[str, Any]) -> str:
+    return "port-" + digest([proposal["hypothesis_id"], proposal["operation"]])[:24]
+
+
+def blind_research_reviewer_prompt(proposal: Dict[str, Any]) -> str:
+    """Build the Reviewer packet from a fixed subset of the frozen design."""
+    from .seed_protocol import (
+        DIRECTOR_FIELDS, RUNNER_INSTRUCTIONS, SINGLE_PROBE_MAPPING, SINGLE_PROBE_OUTPUT, SINGLE_PROBE_REVIEWER_OUTPUT,
+    )
+
+    evidence_format = (SINGLE_PROBE_OUTPUT + SINGLE_PROBE_REVIEWER_OUTPUT
+                       if digest(proposal.get("replay_contract")) == SINGLE_PROBE_MAPPING else "")
+    fields = (
+        "hypothesis_id", "authority_id", "operation", "question", "competing_hypotheses", "falsifier",
+        "data_split", "controls", "ablations", "budget_ceiling", "training", "new_gradient",
+        "gradient_ownership_contract", "research_domain", "functional_capability_tested",
+        "verification_domain", "initialization_regime", "hypothesis_origin", "external_knowledge_transfer",
+        "independent_core_discovery_claim", *DIRECTOR_FIELDS,
+    )
+    plan = {field: proposal.get(field) for field in fields}
+    if isinstance(plan["development_budget"], dict):
+        plan["development_budget"] = {key: plan["development_budget"][key]
+                                      for key in ("setup_seconds", "executor_seconds_per_seed", "reviewer_seconds_per_seed")}
+    return (
+        "You are the independent P6/P18 Research Reviewer. Author your own executable replay from the "
+        "locked scientific design. The Supervisor runs it later with only the allowed raw input and an isolated "
+        "workspace. VERIFIED_RESEARCH is eligibility of your submitted implementation for that run. Use REJECTED "
+        "if the design cannot be independently implemented or the input contract is insufficient. Do not claim to "
+        "have already executed the experiment in your slot response.\n"
+        "Proposal=" + canonical(plan) + "\nContracts=" + canonical({
+            "port_id": blind_reviewer_port_id(proposal), "research_mode": True,
+            "input_schema": "Read the Supervisor input JSON from sys.argv[1], its expected SHA-256 from "
+                            "sys.argv[2], and write artifacts only to sys.argv[3].",
+        }) + "\n" + DEFAULT_RESEARCH_OUTPUT_CONTRACT + "\n" + RUNNER_INSTRUCTIONS +
+        "\nInclude P18 runtime audits and only assert empirical_verified_by_independent_observation=true "
+        "in the subprocess output after the complete independent replay.\n" + evidence_format
+    )
 
 
 class RoleSlotLedger:
