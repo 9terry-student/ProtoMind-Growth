@@ -501,3 +501,13 @@ def test_program_refuses_portable_ledger_drift(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="INTEGRITY_FAILURE:.*portable ledger prefix"):
         program.ResearchProgramSupervisor(paths).advance(status, held)
     assert load_json(root / "state/STATUS.json") == status
+
+
+def test_e0_contract_hash_rejects_drift_before_development(tmp_path, monkeypatch):
+    assert program.verify_e0_contract_document() == program.E0_CONTRACT_SHA256
+    changed = tmp_path / "contract.md"
+    original = program.E0_CONTRACT_DOCUMENT.read_text(encoding="utf-8")
+    changed.write_text(original.replace("생성 포기", "계측 자료", 1), encoding="utf-8")
+    monkeypatch.setattr(program, "E0_CONTRACT_DOCUMENT", changed)
+    with pytest.raises(RuntimeError, match="E0 contract digest drift"):
+        program.verify_e0_contract_document()

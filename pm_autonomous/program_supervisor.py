@@ -28,6 +28,8 @@ EVENT = "PROGRAM_RESEARCH_SUCCESSION"
 DEVELOPMENT_EVENT = "PROGRAM_CONTRACT_DEVELOPMENT_QUEUED"
 UNSUPPORTED_REPLAY = "WAIT_PROTOCOL:p18_independent_empirical:unsupported_replay_mapping"
 E0_CONTRACT = "pm_e0_self_inquiry_v1"
+E0_CONTRACT_DOCUMENT = Path(__file__).with_name("docs") / "E0_CONTRACT_DRAFT_KO.md"
+E0_CONTRACT_SHA256 = "645a3b346bc96cc2438f8f5f037a168ad41bb73bf4cbb4b390f34cc506dc368a"
 E0_HOLD_MAPPING = "pm_e0_scientific_hold_v1"
 DEVELOPMENT_WAIT = "PROGRAM_DEVELOPMENT_WAIT"
 POST_REJECTION = "pm_program_post_prereg_rejection_succession_v1"
@@ -41,6 +43,8 @@ HISTORICAL_SEED_AUDIT_SOURCE = "8277d8ce8accedc7e8b5069cc2d23a8809e250d2"
 ALIASES = {
     "WAIT_RESET": "PROGRAM_WAIT_RESET",
     "SEED_AUDIT_REVIEW": "PROGRAM_DEVELOPMENT_REVIEW",
+    "DEVELOPMENT_WORKER_SELECTED": "PROGRAM_DEVELOPMENT_SELECTED",
+    "DEVELOPMENT_RUNNING": "PROGRAM_DEVELOPMENT_RUNNING",
     "WAIT_RESOURCE": "PROGRAM_WAIT_RESOURCE",
     "WAIT_BACKUP": "PROGRAM_WAIT_MAINTENANCE",
     "WAIT_PROTOCOL": "PROGRAM_BLOCKED_PROTOCOL",
@@ -128,6 +132,15 @@ def release_legacy_stop(paths: RuntimePaths, evidence_dir: Path, approval_sha256
 def _require(condition, detail, category="INTEGRITY_FAILURE"):
     if not condition:
         raise RuntimeError(f"{category}:program succession:{detail}")
+
+
+def verify_e0_contract_document() -> str:
+    # Hash the frozen contract independently of the deployment instructions appended below it.
+    text = E0_CONTRACT_DOCUMENT.read_text(encoding="utf-8")
+    frozen, _, _ = text.partition("\n## 격리 개발 작업자\n")
+    contract_hash = sha256((frozen.rstrip("\n") + "\n").encode("utf-8")).hexdigest()
+    _require(contract_hash == E0_CONTRACT_SHA256, "E0 contract digest drift")
+    return contract_hash
 
 
 def selection_receipt(cycle: Path, proposal: dict, succession: dict) -> dict:
@@ -525,7 +538,7 @@ class ResearchProgramSupervisor:
             "completed_cycles": experiment.get("completed_cycles"), "running": driver["running"],
             "reason": driver.get("reason"), "updated_at": driver["updated_at"],
             **{key: driver[key] for key in (
-                "development_task_id", "development_stage", "development_task_sha256",
+                "development_task_id", "development_stage", "development_task_sha256", "development_contract_sha256",
                 "development_source_cycle_id", "development_contract", "execution_authorized",
                 "protocol_wait_reason", "held_checkpoint_sha256", "held_failure_hash", "isolated_development",
             ) if key in driver},
@@ -602,6 +615,7 @@ class ResearchProgramSupervisor:
                     action = self._held_successor_wait(cycle, incoming, ledger)
                     if require_existing_development:
                         _require(action.get("development_task_id"), "no verified development task", "WAIT_PROTOCOL")
+                        action["development_contract_sha256"] = verify_e0_contract_document()
                     if stop.exists():
                         raise RuntimeError("STOPPED:stop requested before reporting protocol wait")
                     return {**action, "held_checkpoint_sha256": sha_file(checkpoint),
