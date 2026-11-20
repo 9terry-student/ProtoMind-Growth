@@ -521,7 +521,7 @@ class ResearchProgramSupervisor:
             **{key: driver[key] for key in (
                 "development_task_id", "development_stage", "development_task_sha256",
                 "development_source_cycle_id", "development_contract", "execution_authorized",
-                "protocol_wait_reason", "held_checkpoint_sha256", "held_failure_hash",
+                "protocol_wait_reason", "held_checkpoint_sha256", "held_failure_hash", "isolated_development",
             ) if key in driver},
             **details,
         })

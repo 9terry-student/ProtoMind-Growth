@@ -610,7 +610,7 @@ def drive(
     research_root: Path, cli: str, supervisor_args: list[str], *, max_cycles: int | None,
     max_turns: int | None, retry: bool, wait_for_quota_reset: bool = False, continuous: bool = False,
     runtime_paths: RuntimePaths | None = None, sync_drive: bool = False, sync_git: bool = False,
-    poll_seconds: float = 30.0,
+    poll_seconds: float = 30.0, isolated_e0_development: bool = False,
 ) -> dict:
     state_dir = research_root / "state"
     status_path = state_dir / "STATUS.json"
@@ -623,6 +623,9 @@ def drive(
         raise ValueError("continuous mode requires runtime paths")
     adapter = get_platform_adapter()
     stop = state_dir / "STOP_REQUEST.json"
+    if isolated_e0_development and (not continuous or sync_drive or sync_git
+                                    or research_root.resolve() == default_runtime_paths().research_root.resolve()):
+        raise ValueError("isolated E0 fixture requires a copied runtime and no automatic sync")
     with adapter.host_lock(state_dir / "codex-orchestrator.lock"):
         initial_count = load_json(status_path).get("completed_cycles", 0)
         turns = 0
@@ -657,6 +660,8 @@ def drive(
                         check_scientific_hold(research_root, cycle.name)
 
                 state = status.get("status")
+                if isolated_e0_development and state != "SCIENTIFIC_HOLD":
+                    raise RuntimeError("WAIT_PROTOCOL:isolated E0 fixture requires the held experiment")
                 if continuous and state in {"UNKNOWN_OUTCOME", "INTEGRITY_FAILURE", "FORBIDDEN_OPERATION",
                                            "WAIT_AUTHORITY", "PAID_GATE_BLOCKED", "ORDINARY_USAGE_DENIED"}:
                     return report(state, reason=status.get("reason"))
@@ -725,6 +730,16 @@ def drive(
                         return report("WAIT_PROTOCOL", reason="Independent seed audit rejected the engineering contract",
                                       development_task_id=action["task_id"])
                     if action and action.get("protocol_wait_reason"):
+                        if stop.exists():
+                            return report("STOPPED")
+                        if isolated_e0_development and action.get("development_task_id"):
+                            from .e0_development_fixture import run_development
+
+                            development = run_development(runtime_paths, action, stop, lambda phase: report(
+                                phase["status"], running=True, development_task_id=phase["task_id"],
+                                execution_authorized=False,
+                            ))
+                            action = {**action, "isolated_development": development}
                         if stop.exists():
                             return report("STOPPED")
                         return report(state, reason=status.get("reason"), verified_protocol_wait=True, **action)
@@ -806,6 +821,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--wait-for-quota-reset", action="store_true")
     parser.add_argument("--no-auto-sync-drive", action="store_true")
     parser.add_argument("--no-auto-git-backup", action="store_true")
+    parser.add_argument("--isolated-e0-development", action="store_true",
+                        help="Run the fixed synthetic E0 fixture in a disposable copied research root")
     args = parser.parse_args(argv)
     if any(limit is not None and limit <= 0 for limit in (args.max_cycles, args.max_turns)):
         parser.error("limits must be positive")
@@ -824,6 +841,10 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("an alternate research root must have a separate parent for broker and workspaces")
         if not (args.no_auto_sync_drive and args.no_auto_git_backup):
             parser.error("an alternate research root requires --no-auto-sync-drive and --no-auto-git-backup")
+    if args.isolated_e0_development and (root == canonical_root or not args.continuous
+                                        or args.authorize_response_repair
+                                        or not args.no_auto_sync_drive or not args.no_auto_git_backup):
+        parser.error("--isolated-e0-development requires --continuous on an alternate root with no auto-sync")
     supervisor_args = ["--mode", "codex-slots", "--research-root", str(root)]
     paths = default_runtime_paths()
     paths = replace(paths, research_root=root, broker_root=root.parent / "broker",
@@ -861,6 +882,7 @@ def main(argv: list[str] | None = None) -> int:
             retry=args.retry_confirmed_failure, wait_for_quota_reset=args.wait_for_quota_reset,
             continuous=args.continuous, runtime_paths=paths,
             sync_drive=not args.no_auto_sync_drive, sync_git=not args.no_auto_git_backup,
+            isolated_e0_development=args.isolated_e0_development,
         )
         print(json.dumps(result))
     except (OSError, ValueError, RuntimeError) as exc:
