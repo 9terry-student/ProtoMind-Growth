@@ -440,10 +440,13 @@ def _historical_seed_audit_task(task: dict, saved: dict) -> dict:
     for name, current_hash in expected.items():
         if current_hash == archived[name]:
             continue
-        result = subprocess.run(
-            ["git", "-C", str(repo), "cat-file", "blob", f"{HISTORICAL_SEED_AUDIT_SOURCE}:{name}"],
-            capture_output=True, check=False, timeout=10,
-        )
+        try:
+            result = subprocess.run(
+                ["git", "-C", str(repo), "cat-file", "blob", f"{HISTORICAL_SEED_AUDIT_SOURCE}:{name}"],
+                capture_output=True, check=False, timeout=10,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise RuntimeError(f"INTEGRITY_FAILURE:program succession:historical source unavailable: {name}") from exc
         source = result.stdout if name in RAW_SOURCES else result.stdout.replace(b"\r\n", b"\n")
         _require(result.returncode == 0 and sha256(source).hexdigest() == archived[name],
                  f"historical seed audit source mismatch: {name}")
@@ -599,7 +602,8 @@ class ResearchProgramSupervisor:
                     task_path = root / "program/development" / f"{task['task_id']}.json"
                     tasks = [e for e in ledger.records(DEVELOPMENT_EVENT) if e["contract"] == task["contract"]]
                     _require(tasks in ([], [task]), "contract development already allocated")
-                    entries.append((DEVELOPMENT_EVENT, task))
+                    if task["source_cycle_id"] == cycle.name:
+                        entries.append((DEVELOPMENT_EVENT, task))
                 entries.append((EVENT, event))
                 persisted = _transition_prefix(ledger, event["predecessor_failure_hash"], entries)
                 _ledger_projection(root, ledger, persisted)

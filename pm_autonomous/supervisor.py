@@ -11,6 +11,7 @@ Supports:
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 import getpass
 import json
 import os
@@ -441,7 +442,18 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.stop:
         from .core import once_write_json
 
-        with get_platform_adapter().host_lock(stop_file.with_name("operator-stop.lock")):
+        lock = stop_file.with_name("operator-stop.lock")
+        adapter = get_platform_adapter()
+        deadline = time.monotonic() + 5.0
+        with ExitStack() as acquired:
+            while True:
+                try:
+                    acquired.enter_context(adapter.host_lock(lock))
+                    break
+                except RuntimeError as exc:
+                    if str(exc) != "ALREADY_RUNNING" or time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.05)
             if not stop_file.exists():
                 once_write_json(stop_file, {
                     "schema": "pm_operator_stop_v1", "requested_at": utc_now_iso(),

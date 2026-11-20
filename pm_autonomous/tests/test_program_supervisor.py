@@ -1,5 +1,8 @@
 from pathlib import Path
 import json
+import subprocess
+import sys
+import time
 from uuid import uuid4
 
 import pytest
@@ -192,6 +195,39 @@ def test_stop_wins_after_recovering_partial_program_commit(tmp_path, monkeypatch
         ledger.close()
     assert portable.read_bytes() == committed
     assert len(calls) == 1
+
+
+def test_cli_stop_survives_successor_publication_lock(tmp_path, monkeypatch):
+    paths, _ = _workspace(tmp_path, monkeypatch)
+    root = paths.research_root
+    stop = root / "state/STOP_REQUEST.json"
+    retry_marker = tmp_path / "retry"
+    # Use separate processes so the test exercises the production OS lock.
+    command = """
+from pathlib import Path
+import sys
+from pm_autonomous import supervisor
+sleep = supervisor.time.sleep
+def record_retry(seconds):
+    Path(sys.argv[2]).touch()
+    sleep(seconds)
+supervisor.time.sleep = record_retry
+raise SystemExit(supervisor.main(["--research-root", sys.argv[1], "--stop"]))
+"""
+    with program.get_platform_adapter().host_lock(stop.with_name("operator-stop.lock")):
+        child = subprocess.Popen([sys.executable, "-B", "-c", command, str(root), str(retry_marker)])
+        deadline = time.monotonic() + 4
+        while not retry_marker.exists() and child.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        observed_contention = retry_marker.is_file() and not stop.exists()
+    try:
+        assert child.wait(timeout=10) == 0
+        assert observed_contention
+        assert program.stop_state(stop)[0] == "PROGRAM_STOPPED_BY_USER"
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=5)
 
 
 @pytest.mark.parametrize(("record", "error"), [
@@ -420,6 +456,38 @@ def test_unsupported_contract_opens_development_without_seeds(tmp_path, monkeypa
     assert not (held / "INPUT.json").exists()
     assert not (root / "authority/DEV_SEED_REGISTRY.json").exists()
     assert len(calls) == 1
+
+
+def test_unsupported_contract_reuses_existing_development_event(tmp_path, monkeypatch):
+    paths, args = _workspace(tmp_path, monkeypatch)
+    root = paths.research_root
+    task = {
+        "schema": "pm_contract_development_task_v1",
+        "contract": program.E0_CONTRACT,
+        "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
+        "source_cycle_id": "ag-earlier-development",
+        "scope": "ISOLATED_ENGINEERING_ONLY",
+        "execution_authorized": False,
+        "stage": "AWAITING_INDEPENDENT_CONTRACT_VALIDATION",
+        "task_id": "dev-" + "a" * 24,
+    }
+    worker.atomic_write_json(root / "program/development" / f"{task['task_id']}.json", task)
+    ledger = Ledger(root / "registry/events.sqlite")
+    try:
+        ledger.add(program.DEVELOPMENT_EVENT, task)
+        ledger.export_jsonl(root / "registry/events_snapshot.jsonl")
+    finally:
+        ledger.close()
+
+    status, held, _ = _held_director(paths, args, monkeypatch, unsupported=True)
+    event = program.ResearchProgramSupervisor(paths).advance(status, held)
+    ledger = Ledger(root / "registry/events.sqlite")
+    try:
+        assert event["development_task_id"] == task["task_id"]
+        assert ledger.records(program.DEVELOPMENT_EVENT) == [task]
+        assert verify_successor(paths, root / "experiments" / event["successor_cycle_id"], ledger) == event
+    finally:
+        ledger.close()
 
 
 def test_program_refuses_portable_ledger_drift(tmp_path, monkeypatch):
