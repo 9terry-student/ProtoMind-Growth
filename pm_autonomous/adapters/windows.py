@@ -31,7 +31,7 @@ class WindowsAdapter(PlatformAdapter):
         acquired = False
         try:
             fh.seek(0)
-            if not fh.read(1):
+            if os.fstat(fh.fileno()).st_size == 0:
                 fh.write(b"0")
                 fh.flush()
             fh.seek(0)
