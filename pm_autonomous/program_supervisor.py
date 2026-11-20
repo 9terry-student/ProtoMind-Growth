@@ -508,7 +508,13 @@ class ResearchProgramSupervisor:
         label = driver["status"]
         program_state = state or ALIASES.get(label)
         if driver.get("verified_protocol_wait") and driver.get("development_task_id"):
-            program_state = DEVELOPMENT_WAIT
+            phase = (driver.get("isolated_development") or {}).get("status")
+            program_state = {
+                "DEVELOPMENT_WAIT_RESOURCE": "PROGRAM_WAIT_RESOURCE",
+                "INDEPENDENT_REVIEW_PENDING": "PROGRAM_DEVELOPMENT_REVIEW",
+                "INDEPENDENT_REVIEW_WAIT_RESET": "PROGRAM_WAIT_RESET",
+                "INDEPENDENT_REVIEW_RECORDED": "PROGRAM_DEVELOPMENT_REVIEWED",
+            }.get(phase, DEVELOPMENT_WAIT)
         if program_state is None:
             program_state = ("PROGRAM_RESEARCH_ACTIVE" if driver["running"] else
                              "PROGRAM_RUN_COMPLETE" if label in {"COMPLETE", "TURN_LIMIT"} else

@@ -611,6 +611,7 @@ def drive(
     max_turns: int | None, retry: bool, wait_for_quota_reset: bool = False, continuous: bool = False,
     runtime_paths: RuntimePaths | None = None, sync_drive: bool = False, sync_git: bool = False,
     poll_seconds: float = 30.0, isolated_e0_development: bool = False,
+    e0_development_root: Path | None = None, e0_review: bool = False,
 ) -> dict:
     state_dir = research_root / "state"
     status_path = state_dir / "STATUS.json"
@@ -627,6 +628,11 @@ def drive(
                                     or runtime_paths.research_root.resolve() != research_root.resolve()
                                     or research_root.resolve() == default_runtime_paths().research_root.resolve()):
         raise ValueError("isolated E0 fixture requires a copied runtime and no automatic sync")
+    e0_enabled = isolated_e0_development or e0_development_root is not None
+    if e0_enabled and (not continuous or runtime_paths.research_root.resolve() != research_root.resolve()):
+        raise ValueError("E0 development requires a matching continuous runtime")
+    if e0_review and not e0_enabled:
+        raise ValueError("E0 review requires the verified development worker")
     with adapter.host_lock(state_dir / "codex-orchestrator.lock"):
         initial_count = load_json(status_path).get("completed_cycles", 0)
         turns = 0
@@ -661,7 +667,7 @@ def drive(
                         check_scientific_hold(research_root, cycle.name)
 
                 state = status.get("status")
-                if isolated_e0_development:
+                if e0_enabled:
                     from .e0_development_fixture import CYCLE_ID
 
                     if state != "SCIENTIFIC_HOLD" or cycle is None or cycle.name != CYCLE_ID:
@@ -712,7 +718,7 @@ def drive(
                     state == "SCIENTIFIC_HOLD" or
                     (state == "WAIT_PROTOCOL" and not _replay_protocol_now_supported(cycle, status))
                 ):
-                    if isolated_e0_development:
+                    if e0_enabled:
                         action = program.advance(status, cycle, require_existing_development=True)
                     else:
                         action = program.advance(status, cycle)
@@ -739,13 +745,20 @@ def drive(
                     if action and action.get("protocol_wait_reason"):
                         if stop.exists():
                             return report("STOPPED")
-                        if isolated_e0_development and action.get("development_task_id"):
+                        if e0_enabled and action.get("development_task_id"):
                             from .e0_development_fixture import run_development
 
-                            development = run_development(runtime_paths, action, stop, lambda phase: report(
-                                phase["status"], running=True, development_task_id=phase["task_id"],
-                                execution_authorized=False,
-                            ))
+                            try:
+                                development = run_development(runtime_paths, action, stop, lambda phase: report(
+                                    phase["status"], running=True, development_task_id=phase["task_id"],
+                                    execution_authorized=False,
+                                ), development_root=e0_development_root, reviewer_cli=cli if e0_review else None)
+                            except CodexQuotaExhausted as exc:
+                                development = {"status": "INDEPENDENT_REVIEW_WAIT_RESET", "auto_resume": exc.plan}
+                            except RuntimeError as exc:
+                                if not str(exc).startswith("WAIT_RESOURCE:"):
+                                    raise
+                                development = {"status": "DEVELOPMENT_WAIT_RESOURCE", "reason": str(exc)}
                             action = {**action, "isolated_development": development}
                         if stop.exists():
                             return report("STOPPED")
@@ -830,6 +843,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-auto-git-backup", action="store_true")
     parser.add_argument("--isolated-e0-development", action="store_true",
                         help="Run the fixed synthetic E0 fixture in a disposable copied research root")
+    parser.add_argument("--e0-development-root", type=Path,
+                        help="Enable the E0 worker with a separate persistent development root")
+    parser.add_argument("--e0-review", action="store_true",
+                        help="Request a separate Codex Reviewer turn for sealed synthetic E0 evidence")
     args = parser.parse_args(argv)
     if any(limit is not None and limit <= 0 for limit in (args.max_cycles, args.max_turns)):
         parser.error("limits must be positive")
@@ -852,6 +869,10 @@ def main(argv: list[str] | None = None) -> int:
                                         or args.authorize_response_repair
                                         or not args.no_auto_sync_drive or not args.no_auto_git_backup):
         parser.error("--isolated-e0-development requires --continuous on an alternate root with no auto-sync")
+    if args.e0_development_root and (not args.continuous or args.authorize_response_repair):
+        parser.error("--e0-development-root requires --continuous")
+    if args.e0_review and not (args.isolated_e0_development or args.e0_development_root):
+        parser.error("--e0-review requires an E0 development root")
     supervisor_args = ["--mode", "codex-slots", "--research-root", str(root)]
     paths = default_runtime_paths()
     paths = replace(paths, research_root=root, broker_root=root.parent / "broker",
@@ -890,6 +911,7 @@ def main(argv: list[str] | None = None) -> int:
             continuous=args.continuous, runtime_paths=paths,
             sync_drive=not args.no_auto_sync_drive, sync_git=not args.no_auto_git_backup,
             isolated_e0_development=args.isolated_e0_development,
+            e0_development_root=args.e0_development_root, e0_review=args.e0_review,
         )
         print(json.dumps(result))
     except (OSError, ValueError, RuntimeError) as exc:

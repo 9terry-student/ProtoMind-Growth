@@ -1,3 +1,5 @@
+param([string]$E0DevelopmentRoot)
+
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $researchRoot = 'C:\pm-ag-workspace\research'
@@ -37,6 +39,13 @@ Set-Location -LiteralPath $repo
 
 # Call the worker synchronously so Task Scheduler tracks its lifetime and exit code.
 # cmd.exe redirects native bytes without PowerShell converting stderr into exceptions.
-$command = '""{0}" -B -u -m pm_autonomous.codex_orchestrator --continuous >> "{1}" 2>&1"' -f $python, $log
+$devArgs = ''
+if ($E0DevelopmentRoot) {
+    if ($E0DevelopmentRoot -notmatch '^[A-Za-z]:\\[a-zA-Z0-9_\\-]+$') {
+        throw 'Invalid E0 development directory'
+    }
+    $devArgs = ' --e0-development-root "' + $E0DevelopmentRoot + '"'
+}
+$command = '""{0}" -B -u -m pm_autonomous.codex_orchestrator --continuous{2} >> "{1}" 2>&1"' -f $python, $log, $devArgs
 & $env:ComSpec /d /s /c $command
 exit $LASTEXITCODE
