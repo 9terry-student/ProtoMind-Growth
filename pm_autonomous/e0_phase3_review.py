@@ -1,6 +1,7 @@
 """Submit Phase 3 synthetic evidence through the existing read-only Reviewer transport."""
 from datetime import datetime
 from pathlib import Path
+import re
 import time
 
 from .adapters import get_platform_adapter
@@ -20,6 +21,9 @@ def native_start(attempt):
     keys = {"status", "start", "attempt", "dispatch_sha256", "prompt_sha256"}
     if body["status"] == "NATIVE_CREATION_FAILED":
         keys.add("error_type")
+        error = body.get("error_type")
+        require(isinstance(error, str) and re.fullmatch("[A-Za-z]+Error", error),
+                "invalid native Reviewer creation error")
     require(body.keys() == keys and body["attempt"] == attempt.name
             and body["dispatch_sha256"] == sha_file(attempt / "DISPATCH.json")
             and body["prompt_sha256"] == sha_file(attempt / "prompt.txt")
@@ -114,7 +118,9 @@ def review_phase3(point: Path, job: dict, stop: Path, cli: str | None):
     dispatch = attempt / "DISPATCH.json"
     fresh = not dispatch.is_file()
     if fresh:
-        require(not receipt.is_file() and not (attempt / "events.jsonl").exists(), "unbound Phase 3 review")
+        launch_proof = ("events.jsonl", "stderr.log", "SPAWN_INTENT.json", "PROCESS_EXIT.json")
+        require(not receipt.exists() and not any((attempt / name).exists() for name in launch_proof),
+                "unbound Phase 3 review")
         if cli is None:
             return None
         sandbox = attempt / "sandbox"

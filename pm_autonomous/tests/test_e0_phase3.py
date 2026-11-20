@@ -263,3 +263,20 @@ def test_unstarted_reviewer_dispatch_resumes_and_obeys_stop(tmp_path, monkeypatc
     result = reviewer.review_phase3(tmp_path, job, stop, cli)
     assert result["thread_id"] == "separate" and launches[0] == launches[1]
     assert reviewer.review_phase3(tmp_path, job, stop, cli) == result and len(launches) == 2
+
+
+@pytest.mark.parametrize("status", [None, "NATIVE_CREATION_FAILED"])
+def test_bad_native_reviewer_marker_never_reaches_provider(tmp_path, monkeypatch, status):
+    from pm_autonomous import codex_orchestrator as driver
+
+    atomic_write_json(tmp_path / "MEASUREMENT.json", {"summary": {"status": "NO_NEW_EVIDENCE"}, "stage_receipts": {}})
+    attempt = tmp_path / "reviewer/attempt-01"
+    marker = None if status is None else {"status": status, "error_type": None}
+    atomic_write_json(attempt / "SPAWN_INTENT.json", marker)
+    monkeypatch.setattr(driver, "observe_quota", lambda *_: pytest.fail("malformed marker reached provider"))
+    if status is not None:
+        with pytest.raises(RuntimeError, match="invalid native Reviewer creation error"):
+            reviewer.native_start(attempt)
+    with pytest.raises(RuntimeError, match="unbound Phase 3 review"):
+        reviewer.review_phase3(tmp_path, {"task_id": "dev-test"}, tmp_path / "STOP", "fake-codex")
+    assert not (attempt / "DISPATCH.json").exists()
