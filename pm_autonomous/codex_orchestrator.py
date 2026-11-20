@@ -632,7 +632,7 @@ def drive(
     runtime_paths: RuntimePaths | None = None, sync_drive: bool = False, sync_git: bool = False,
     poll_seconds: float = 30.0, isolated_e0_development: bool = False,
     e0_development_root: Path | None = None, e0_review: bool = False, e0_phase3: bool = False,
-    e0_publication: bool = False,
+    e0_publication: bool = False, hypothesis_selection: bool = False,
 ) -> dict:
     state_dir = research_root / "state"
     status_path = state_dir / "STATUS.json"
@@ -657,6 +657,12 @@ def drive(
     isolated_e0_runtime = research_root.resolve() != default_runtime_paths().research_root.resolve()
     if e0_publication and (not e0_phase3 or not e0_review or isolated_e0_runtime or not (sync_git and sync_drive)):
         raise ValueError("E0 publication requires Phase 3 review and both external destinations on the canonical runtime")
+    if hypothesis_selection:
+        from .hypothesis_selection import verify_trial_paths
+
+        if not e0_phase3 or not e0_development_root or sync_drive or sync_git or e0_publication:
+            raise ValueError("hypothesis selection requires copied Phase 3 custody with external sync disabled")
+        verify_trial_paths(runtime_paths, e0_development_root)
     with adapter.host_lock(state_dir / "codex-orchestrator.lock"):
         initial_count = load_json(status_path).get("completed_cycles", 0)
         turns = 0
@@ -673,7 +679,8 @@ def drive(
                     program_state, stop_details = stop_state(stop)
                     program.report(status, data, state=program_state, **stop_details)
                 else:
-                    program.report(status, data)
+                    selection_details = {k: data[k] for k in ("hypothesis_selection",) if k in data}
+                    program.report(status, data, **selection_details)
             return data
 
         report("STARTING", running=True)
@@ -769,6 +776,32 @@ def drive(
                     if action and action.get("protocol_wait_reason"):
                         if stop.exists():
                             return report("STOPPED")
+                        if hypothesis_selection and action.get("development_task_id"):
+                            from .hypothesis_selection import advance_selection, prior_phase3
+
+                            development = prior_phase3(runtime_paths, action, e0_development_root)
+                            details = {**action, "isolated_development": development, "verified_protocol_wait": True}
+
+                            def selection_progress(stage, session):
+                                report(state, running=True, reason=status.get("reason"), **details,
+                                       hypothesis_selection={"status": stage, "session": session,
+                                                             "execution_authorized": False})
+
+                            try:
+                                research = advance_selection(runtime_paths, e0_development_root, action, stop, cli,
+                                                             selection_progress, development=development)
+                            except CodexQuotaExhausted as exc:
+                                research = {"status": "WAIT_RESOURCE", "reason": "CODEX_QUOTA", "auto_resume": exc.plan}
+                            except RuntimeError as exc:
+                                category = str(exc).split(":", 1)[0]
+                                if category not in {"WAIT_RESOURCE", "UNKNOWN_OUTCOME", "WAIT_PROTOCOL",
+                                                    "ORDINARY_USAGE_DENIED", "PAID_GATE_BLOCKED"}:
+                                    raise
+                                research = {"status": category, "reason": str(exc)}
+                            if stop.exists():
+                                return report("STOPPED")
+                            return report(state, reason=status.get("reason"), **details,
+                                          hypothesis_selection={**research, "execution_authorized": False})
                         if e0_enabled and action.get("development_task_id"):
                             def progress(phase):
                                 return report(phase["status"], running=True, development_task_id=phase["task_id"],
@@ -885,6 +918,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Request a separate Codex Reviewer turn for sealed synthetic E0 evidence")
     parser.add_argument("--e0-publication", action="store_true",
                         help="Publish sealed Phase 3 evidence to the existing GitHub and Drive destinations")
+    parser.add_argument("--hypothesis-selection", action="store_true",
+                        help="Evaluate hypotheses on a copied held runtime using verified development evidence")
     args = parser.parse_args(argv)
     if any(limit is not None and limit <= 0 for limit in (args.max_cycles, args.max_turns)):
         parser.error("limits must be positive")
@@ -914,6 +949,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.e0_publication and (root != canonical_root or not args.e0_phase3 or not args.e0_review
                                 or args.no_auto_sync_drive or args.no_auto_git_backup):
         parser.error("--e0-publication requires canonical Phase 3 review with both backups enabled")
+    if args.hypothesis_selection and (root == canonical_root or not args.e0_phase3 or not args.e0_development_root):
+        parser.error("--hypothesis-selection requires a copied Phase 3 runtime and separate development evidence")
     supervisor_args = ["--mode", "codex-slots", "--research-root", str(root)]
     paths = default_runtime_paths()
     paths = replace(paths, research_root=root, broker_root=root.parent / "broker",
@@ -954,6 +991,7 @@ def main(argv: list[str] | None = None) -> int:
             isolated_e0_development=args.isolated_e0_development,
             e0_development_root=args.e0_development_root, e0_review=args.e0_review, e0_phase3=args.e0_phase3,
             e0_publication=args.e0_publication,
+            hypothesis_selection=args.hypothesis_selection,
         )
         print(json.dumps(result))
     except (OSError, ValueError, RuntimeError) as exc:
