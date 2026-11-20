@@ -545,7 +545,7 @@ class ResearchProgramSupervisor:
         else:
             once_write_json(intent, binding)
 
-    def advance(self, status: dict, cycle: Path) -> dict | None:
+    def advance(self, status: dict, cycle: Path, *, require_existing_development: bool = False) -> dict | None:
         """Commit a separate Director boundary with deterministic crash recovery."""
         root = self.paths.research_root
         reason = status.get("reason")
@@ -567,6 +567,9 @@ class ResearchProgramSupervisor:
             try:
                 ledger.verify()
                 incoming = verify_program_successor(self.paths, cycle, ledger, held_boundary=True)
+                if require_existing_development:
+                    _require(incoming and not rejected and status["status"] == "SCIENTIFIC_HOLD",
+                             "isolated development requires an existing held successor", "WAIT_PROTOCOL")
                 if any(e["held_cycle_id"] == cycle.name for e in ledger.records(EXPERIMENT_SUCCESSION_EVENT)):
                     raise RuntimeError("WAIT_PROTOCOL:predecessor already has a recorded scientific successor")
                 if rejected:
@@ -591,6 +594,8 @@ class ResearchProgramSupervisor:
                     _transition_prefix(ledger, current_failure, [])
                     _ledger_projection(root, ledger, [])
                     action = self._held_successor_wait(cycle, incoming, ledger)
+                    if require_existing_development:
+                        _require(action.get("development_task_id"), "no verified development task", "WAIT_PROTOCOL")
                     if stop.exists():
                         raise RuntimeError("STOPPED:stop requested before reporting protocol wait")
                     return {**action, "held_checkpoint_sha256": sha_file(checkpoint),

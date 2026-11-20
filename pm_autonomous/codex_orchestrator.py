@@ -624,6 +624,7 @@ def drive(
     adapter = get_platform_adapter()
     stop = state_dir / "STOP_REQUEST.json"
     if isolated_e0_development and (not continuous or sync_drive or sync_git
+                                    or runtime_paths.research_root.resolve() != research_root.resolve()
                                     or research_root.resolve() == default_runtime_paths().research_root.resolve()):
         raise ValueError("isolated E0 fixture requires a copied runtime and no automatic sync")
     with adapter.host_lock(state_dir / "codex-orchestrator.lock"):
@@ -708,7 +709,12 @@ def drive(
                     state == "SCIENTIFIC_HOLD" or
                     (state == "WAIT_PROTOCOL" and not _replay_protocol_now_supported(cycle, status))
                 ):
-                    action = program.advance(status, cycle)
+                    if isolated_e0_development:
+                        from .e0_development_fixture import CYCLE_ID
+
+                        if cycle.name != CYCLE_ID:
+                            raise RuntimeError("WAIT_PROTOCOL:copied E0 task has a different held cycle")
+                    action = program.advance(status, cycle, require_existing_development=isolated_e0_development)
                     if action and action.get("seed_audit_task"):
                         if action["queue_appended"]:
                             # Re-enter the backup gate with the append-only development event.

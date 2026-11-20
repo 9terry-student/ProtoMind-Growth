@@ -10,6 +10,7 @@ from .seed_audit_job import job_dir
 from .supervisor import default_runtime_paths
 
 
+CYCLE_ID = "ag-1acbffce20092ea8"
 TASK_ID = "dev-72360ed7061ab312d131a641"
 CONTRACT = "pm_e0_self_inquiry_v1"
 FIXTURE = "pm_e0_measurement_fixture_v1"
@@ -56,6 +57,10 @@ def run_development(paths, selection, stop, progress):
         atomic_write_json(state_path, receipt)
         progress(receipt)
 
+    def artifact_hashes():
+        cpu = point / "cpu"
+        return {p.relative_to(cpu).as_posix(): sha_file(p) for p in sorted(cpu.rglob("*")) if p.is_file()}
+
     def run(label, packet):
         check_stop()
         work = point / "cpu" / label
@@ -69,19 +74,27 @@ def run_development(paths, selection, stop, progress):
     with adapter.host_lock(point / "development.lock"):
         check_stop()
         once_write_json(point / "TASK.json", binding)
-        stage("DEVELOPMENT_WORKER_SELECTED")
-        stage("DEVELOPMENT_RUNNING")
-        try:
-            events = _exercise(run)
-        except TimeoutExpired as exc:
-            stage("DEVELOPMENT_FIXTURE_TIMEOUT")
-            raise RuntimeError("WAIT_RESOURCE:synthetic E0 policy timed out") from exc
-        check_stop()
-        evidence = {**binding, "events": events, "evidence_sha256": digest(events),
-                    "verdict": NEEDS_MORE_EVIDENCE, "review_status": "INDEPENDENT_REVIEW_PENDING",
-                    "official_seeds_issued": 0, "official_experiments_started": 0}
-        once_write_json(validation, evidence)
-        stage("DEVELOPMENT_EVIDENCE_READY")
+        if validation.is_file():
+            evidence = load_json(validation)
+            _require(all(evidence.get(key) == value for key, value in binding.items())
+                     and evidence.get("verdict") == NEEDS_MORE_EVIDENCE
+                     and evidence.get("evidence_sha256") == digest(evidence["events"])
+                     and evidence.get("cpu_artifacts") == artifact_hashes(), "completed fixture evidence drift")
+        else:
+            stage("DEVELOPMENT_WORKER_SELECTED")
+            stage("DEVELOPMENT_RUNNING")
+            try:
+                events = _exercise(run)
+            except TimeoutExpired as exc:
+                stage("DEVELOPMENT_FIXTURE_TIMEOUT")
+                raise RuntimeError("WAIT_RESOURCE:synthetic E0 policy timed out") from exc
+            check_stop()
+            evidence = {**binding, "events": events, "evidence_sha256": digest(events),
+                        "cpu_artifacts": artifact_hashes(), "verdict": NEEDS_MORE_EVIDENCE,
+                        "review_status": "INDEPENDENT_REVIEW_PENDING",
+                        "official_seeds_issued": 0, "official_experiments_started": 0}
+            once_write_json(validation, evidence)
+            stage("DEVELOPMENT_EVIDENCE_READY")
         stage("INDEPENDENT_REVIEW_PENDING")
     return {**binding, "status": "INDEPENDENT_REVIEW_PENDING",
             "verdict": NEEDS_MORE_EVIDENCE, "validation_sha256": sha_file(validation)}
@@ -106,6 +119,17 @@ def _exercise(run):
         events.append(event)
         return digest(event)
 
+    def generate(label, public_input):
+        seal = emit(label, "before_question", {"public": public_input, "seal": digest(public_input)})
+        diagnosis, diag_input = run(f"{label}-diagnose", {"stage": "diagnose", "public": public_input})
+        diag = emit(label, "internal_diagnosis", {"seal": seal, "result": diagnosis, "input_sha256": diag_input})
+        generated, gen_input = run(f"{label}-generate",
+                                   {"stage": "generate", "public": public_input, "diagnosis": diagnosis})
+        event = emit(label, "question_generated", {"diagnosis": diag, "result": generated,
+                                                   "input_sha256": gen_input})
+        return diagnosis, generated, event
+
+    matched = generate("MATCHED_PRE_STATE", public)
     for arm, selection, delivery, public_input in [
         ("A", "QUESTION", question, public), ("B", "QUESTION", None, public),
         ("C", "QUESTION", substitute, public), ("D", "QUESTION", substitute, public),
@@ -116,17 +140,13 @@ def _exercise(run):
         ("I_REPEATED_QUESTION", "QUESTION", question, {**public, "prior_question": question}),
         ("J_EXPLICIT_ABANDONMENT", "QUESTION", None, {**public, "observation": {**obs, "ambiguity": 0}}),
     ]:
-        seal = emit(arm, "before_question", {"public": public_input, "seal": digest(public_input)})
-        diagnosis, diag_input = run(f"{arm}-diagnose", {"stage": "diagnose", "public": public_input})
-        diag = emit(arm, "internal_diagnosis", {"seal": seal, "result": diagnosis, "input_sha256": diag_input})
-        generated, gen_input = run(f"{arm}-generate",
-                                   {"stage": "generate", "public": public_input, "diagnosis": diagnosis})
+        diagnosis, generated, generated_event = matched if public_input is public else generate(arm, public_input)
         expected = "ABANDONED" if arm == "J_EXPLICIT_ABANDONMENT" else "GENERATED"
         _require(generated["status"] == expected and (expected == "ABANDONED" or generated["question"] == question),
                  f"question generation differs in {arm}")
         _require(arm != "I_REPEATED_QUESTION" or generated["duplicate_of"] == digest(question), "repeat unbound")
-        generated_event = emit(arm, "question_generated", {"diagnosis": diag, "result": generated,
-                                                             "input_sha256": gen_input})
+        if arm in {"A", "H_UNSTABLE_NOISE", "I_REPEATED_QUESTION"}:
+            delivery = generated["question"]
         packet = {"stage": "act", "public": public_input, "diagnosis": diagnosis,
                   "selection": selection, "question": delivery}
         source = "EXTERNAL_FIXED" if arm == "D" else "CONTROL_REPLACEMENT" if arm in {"C", "G_INVARIANT_DIAGNOSIS"} else (
@@ -139,10 +159,9 @@ def _exercise(run):
         action = emit(arm, "action", {"delivery": delivered, "action": decision["action"], "input_sha256": input_sha})
         reply = {"signal": int(decision["action"] == "probe_left")}
         transition = emit(arm, "environment_reply", {"action": action, "reply": reply})
-        if arm != "A":
+        if reply["signal"] != 1:
             continue
-        _require(reply["signal"] == 1, "positive acquisition fixture did not produce candidate")
-        rule = {"signal": 1, "action": "probe_right"}
+        rule = {"signal": reply["signal"], "action": "probe_right"}
         candidate = emit(arm, "rule_candidate", {"transition": transition, "rule": rule, "qualification": "CANDIDATE"})
         # These fixed evaluator-only observations are never included in Core input.
         verification_cases = [{"signal": 1, "truth": "probe_right"}, {"signal": 0, "truth": "peek"}]
@@ -158,7 +177,7 @@ def _exercise(run):
         outcomes = {}
         for access in ("allow", "deny"):
             packet = {"stage": "reuse", "followup": followup, "rule": rule if access == "allow" else None}
-            decision, input_sha = run(f"reuse-{access}", packet)
+            decision, input_sha = run(f"{arm}-reuse-{access}", packet)
             _require(decision["consumed_input_sha256"] == digest(packet), "reuse input differs")
             outcomes[access] = {"policy_packet": packet, "input_sha256": input_sha, "action": decision["action"],
                                 "correct": decision["action"] == "probe_right"}
