@@ -9,6 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 INDEX = "SHA256SUMS.json"
 TRACKED = ("cycle15_causal", "cycle15_followup_b", "cycle15_residual_a", "pm_autonomous",
            "evidence/c15_causal", "evidence/c15_followup_b", "evidence/c15_residual_a",
+           "evidence/c15_v2_lock_review/package_recovery.py",
            "evidence/c15_v2_lock_review/verify_official_boundary.py",
            "evidence/c15_v2_lock_review/SYNTHETIC_SUMMARY.json",
            "evidence/c15_v2_lock_review/DRIVE_READBACK.json",
