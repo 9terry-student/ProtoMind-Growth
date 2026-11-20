@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import subprocess
 
 from .adapters import get_platform_adapter
 from .core import (
@@ -15,6 +16,7 @@ from .core import (
 from .p18_observation import _verified_slot
 from .slots import RoleSlotLedger
 from .seed_audit_job import REVIEW_EVENT, TASK_EVENT, completed_review, job_dir, task_document
+from .seed_audit import RAW_SOURCES
 from .preregistration import CONTRACT, HOLD_FILE, INDEPENDENCE, INSUFFICIENT, REJECTION, UNSUPPORTED
 from .succession import (
     DEV_SCOPE, EVENT as EXPERIMENT_SUCCESSION_EVENT, FILE, PARTITION_POWER_HOLD,
@@ -26,6 +28,8 @@ EVENT = "PROGRAM_RESEARCH_SUCCESSION"
 DEVELOPMENT_EVENT = "PROGRAM_CONTRACT_DEVELOPMENT_QUEUED"
 UNSUPPORTED_REPLAY = "WAIT_PROTOCOL:p18_independent_empirical:unsupported_replay_mapping"
 E0_CONTRACT = "pm_e0_self_inquiry_v1"
+E0_HOLD_MAPPING = "pm_e0_scientific_hold_v1"
+DEVELOPMENT_WAIT = "PROGRAM_DEVELOPMENT_WAIT"
 POST_REJECTION = "pm_program_post_prereg_rejection_succession_v1"
 SELECTION_FILE = "PROGRAM_RESEARCH_SELECTION.json"
 RESUME_APPROVAL = "pm_explicit_user_resume_approval_v1"
@@ -33,6 +37,7 @@ RESUME_SCOPE = "CONTINUOUS_RESEARCH_ONLY"
 E0_PRECURSOR = "H-P18-POST-C22-E0-QUESTION-INTERVENTION-PREREQUISITE-V1"
 # This legacy Director used prose before the program assigned typed development work.
 E0_HOLD_SHA256 = "d60021ecae361e387da9e79e5681715d5fcd292e4dd163f4766431082aa409c9"
+HISTORICAL_SEED_AUDIT_SOURCE = "8277d8ce8accedc7e8b5069cc2d23a8809e250d2"
 ALIASES = {
     "WAIT_RESET": "PROGRAM_WAIT_RESET",
     "SEED_AUDIT_REVIEW": "PROGRAM_DEVELOPMENT_REVIEW",
@@ -149,7 +154,7 @@ def verify_program_selection(paths: RuntimePaths, cycle: Path, proposal: dict, l
     return True
 
 
-def _ledger_projection(root: Path, ledger: Ledger, permitted_suffix: list[tuple[str, dict]]) -> None:
+def _ledger_projection(root: Path, ledger: Ledger, persisted: list[tuple[str, dict]]) -> None:
     """Check the entire portable prefix before appending or recovering this transition."""
     ledger.verify()
     portable = root / "registry/events_snapshot.jsonl"
@@ -162,8 +167,18 @@ def _ledger_projection(root: Path, ledger: Ledger, permitted_suffix: list[tuple[
             _require(json.loads(line) == dict(seq=seq, kind=kind, payload=json.loads(payload),
                                              previous=previous, hash=row_hash), "portable ledger prefix changed")
     suffix = [(row[1], json.loads(row[2])) for row in rows[seen:]]
-    _require(not suffix or any(suffix == permitted_suffix[i:] for i in range(len(permitted_suffix))),
+    _require(not suffix or any(suffix == persisted[i:] for i in range(len(persisted))),
              "live ledger contains an unverified suffix")
+
+
+def _transition_prefix(ledger: Ledger, failure_hash: str, entries: list[tuple[str, dict]]) -> list[tuple[str, dict]]:
+    failure = ledger.db.execute("SELECT seq FROM events WHERE hash=?", (failure_hash,)).fetchone()
+    _require(failure is not None, "missing predecessor failure event")
+    persisted = [(kind, json.loads(raw)) for kind, raw in ledger.db.execute(
+        "SELECT kind,payload FROM events WHERE seq > ? ORDER BY seq", failure,
+    )]
+    _require(persisted == entries[:len(persisted)], "unrelated or conflicting events after held failure")
+    return persisted
 
 
 def _failure_receipt(slot: Path, failure: dict) -> dict:
@@ -219,7 +234,8 @@ def _context(paths: RuntimePaths, cycle_id: str, ledger: Ledger) -> tuple[dict, 
     proposal = load_json(proposal_path)
     hold = load_scientific_hold(root, cycle_id)
     category, reason = status.get("status"), status.get("reason")
-    _require(saved["cycle_id"] == cycle_id and saved["stage"] == status["stage"] == "VALIDATE_PROPOSAL"
+    _require(saved["agent_id"] == status["agent_id"] == paths.agent_id
+             and saved["cycle_id"] == cycle_id and saved["stage"] == status["stage"] == "VALIDATE_PROPOSAL"
              and Path(status["cycle_path"]).name == cycle_id and not status.get("pending_slot")
              and status["hypothesis_id"] == proposal["hypothesis_id"]
              and proposal.get("authority_id") == CONTINUOUS_AUTONOMOUS_AUTHORITY_ID
@@ -415,7 +431,27 @@ def _task_record(task):
     }
 
 
-def verify_program_successor(paths: RuntimePaths, cycle: Path, ledger: Ledger) -> dict | None:
+def _historical_seed_audit_task(task: dict, saved: dict) -> dict:
+    """Check historical source bytes for a held successor without certifying current code."""
+    expected = task["receipt"]["source_sha256"]
+    archived = saved.get("receipt", {}).get("source_sha256", {})
+    _require(expected.keys() == archived.keys(), "historical seed audit source list drift")
+    repo = Path(__file__).resolve().parents[1]
+    for name, current_hash in expected.items():
+        if current_hash == archived[name]:
+            continue
+        result = subprocess.run(
+            ["git", "-C", str(repo), "cat-file", "blob", f"{HISTORICAL_SEED_AUDIT_SOURCE}:{name}"],
+            capture_output=True, check=False, timeout=10,
+        )
+        source = result.stdout if name in RAW_SOURCES else result.stdout.replace(b"\r\n", b"\n")
+        _require(result.returncode == 0 and sha256(source).hexdigest() == archived[name],
+                 f"historical seed audit source mismatch: {name}")
+    return {**task, "receipt": {**task["receipt"], "source_sha256": archived}}
+
+
+def verify_program_successor(paths: RuntimePaths, cycle: Path, ledger: Ledger, *,
+                             held_boundary: bool = False) -> dict | None:
     path = cycle / FILE
     events = [e for e in ledger.records(EVENT) if e["successor_cycle_id"] == cycle.name]
     program_file = path.is_file() and load_json(path).get("schema") in {SCHEMA, POST_REJECTION}
@@ -432,11 +468,15 @@ def verify_program_successor(paths: RuntimePaths, cycle: Path, ledger: Ledger) -
         hold = inspect_prereg_rejection(paths, held, ledger)
         proposal = load_json(root / "experiments" / held / "PROPOSAL.json")
         audited_task, excluded = _seed_audit_context(paths, hold, proposal)
-        outcome = completed_review(root, audited_task, excluded)
         point = job_dir(root, audited_task)
+        frozen_task = load_json(point / "TASK.json")
+        if held_boundary and frozen_task != audited_task:
+            audited_task = _historical_seed_audit_task(audited_task, frozen_task)
+        _require(frozen_task == audited_task and digest(audited_task["receipt"]) == event["seed_audit_receipt_sha256"],
+                 "independent seed audit task drift")
+        outcome = completed_review(root, audited_task, excluded)
         record = _task_record(audited_task)
-        _require(load_json(point / "TASK.json") == audited_task and outcome
-                 and (point / "REVIEW.json").is_file()
+        _require(outcome and (point / "REVIEW.json").is_file()
                  and outcome["response"]["verdict"] == "APPROVED"
                  and [r for r in ledger.records(TASK_EVENT) if r["source_cycle_id"] == held] == [record]
                  and [r for r in ledger.records(REVIEW_EVENT) if r["source_cycle_id"] == held] ==
@@ -464,6 +504,8 @@ class ResearchProgramSupervisor:
     def report(self, experiment: dict, driver: dict, *, state: str | None = None, **details) -> None:
         label = driver["status"]
         program_state = state or ALIASES.get(label)
+        if driver.get("verified_protocol_wait") and driver.get("development_task_id"):
+            program_state = DEVELOPMENT_WAIT
         if program_state is None:
             program_state = ("PROGRAM_RESEARCH_ACTIVE" if driver["running"] else
                              "PROGRAM_RUN_COMPLETE" if label in {"COMPLETE", "TURN_LIMIT"} else
@@ -473,7 +515,11 @@ class ResearchProgramSupervisor:
             "cycle_status": experiment.get("status"), "cycle_path": experiment.get("cycle_path"),
             "completed_cycles": experiment.get("completed_cycles"), "running": driver["running"],
             "reason": driver.get("reason"), "updated_at": driver["updated_at"],
-            **({"development_task_id": driver["development_task_id"]} if "development_task_id" in driver else {}),
+            **{key: driver[key] for key in (
+                "development_task_id", "development_stage", "development_task_sha256",
+                "development_source_cycle_id", "development_contract", "execution_authorized",
+                "protocol_wait_reason", "held_checkpoint_sha256", "held_failure_hash",
+            ) if key in driver},
             **details,
         })
 
@@ -517,17 +563,17 @@ class ResearchProgramSupervisor:
             ledger = Ledger(db)
             try:
                 ledger.verify()
-                predecessor = cycle / FILE
-                if predecessor.is_file() and "seed_audit_task_id" in load_json(predecessor):
-                    verify_program_successor(self.paths, cycle, ledger)
-                    return None
+                incoming = verify_program_successor(self.paths, cycle, ledger, held_boundary=True)
                 if any(e["held_cycle_id"] == cycle.name for e in ledger.records(EXPERIMENT_SUCCESSION_EVENT)):
                     raise RuntimeError("WAIT_PROTOCOL:predecessor already has a recorded scientific successor")
                 if rejected:
                     hold = inspect_prereg_rejection(self.paths, cycle.name, ledger)
-                    if INDEPENDENCE in hold["rejection"]["categories"]:
+                    if incoming and incoming["schema"] == POST_REJECTION:
+                        event, task = None, None
+                    elif INDEPENDENCE in hold["rejection"]["categories"]:
                         return self._advance_seed_audit(status, cycle, ledger, hold)
-                    event, task = _rejection_context(self.paths, cycle.name, ledger, hold=hold), None
+                    else:
+                        event, task = _rejection_context(self.paths, cycle.name, ledger, hold=hold), None
                 else:
                     event, task = _context(self.paths, cycle.name, ledger)
                 checkpoint = root / "checkpoints" / self.paths.agent_id / cycle.name / f"{status['stage']}.json"
@@ -536,6 +582,16 @@ class ResearchProgramSupervisor:
                          "current checkpoint differs from held evidence")
                 _verify_parked_slots(self.paths, ledger)
                 prior = [e for e in ledger.records(EVENT) if e["held_cycle_id"] == cycle.name]
+                if incoming and (not rejected or event is None):
+                    _require(not prior, "unexpected outgoing transition from held program successor")
+                    current_failure = hold["predecessor_ledger_hash"] if rejected else event["predecessor_failure_hash"]
+                    _transition_prefix(ledger, current_failure, [])
+                    _ledger_projection(root, ledger, [])
+                    action = self._held_successor_wait(cycle, incoming, ledger)
+                    if stop.exists():
+                        raise RuntimeError("STOPPED:stop requested before reporting protocol wait")
+                    return {**action, "held_checkpoint_sha256": sha_file(checkpoint),
+                            "held_failure_hash": current_failure}
                 _require(prior in ([], [event]), "duplicate or conflicting program succession")
                 entries = []
                 task_path = None
@@ -545,7 +601,8 @@ class ResearchProgramSupervisor:
                     _require(tasks in ([], [task]), "contract development already allocated")
                     entries.append((DEVELOPMENT_EVENT, task))
                 entries.append((EVENT, event))
-                _ledger_projection(root, ledger, entries)
+                persisted = _transition_prefix(ledger, event["predecessor_failure_hash"], entries)
+                _ledger_projection(root, ledger, persisted)
                 if stop.exists():
                     raise RuntimeError("STOPPED:stop requested before program commit")
                 if task_path:
@@ -554,23 +611,52 @@ class ResearchProgramSupervisor:
                 _require(not successor.exists() or (successor / FILE).is_file() or not any(successor.iterdir()),
                          "successor ID already in use")
                 once_write_json(successor / FILE, event)
-                for kind, payload in entries:
-                    if payload not in ledger.records(kind):
-                        ledger.add(kind, payload)
+                for kind, payload in entries[len(persisted):]:
+                    ledger.add(kind, payload)
                 ledger.export_jsonl(root / "registry/events_snapshot.jsonl")
                 self._publish_successor(status, successor, stop)
                 return event
             finally:
                 ledger.close()
 
+    def _held_successor_wait(self, cycle: Path, incoming: dict, ledger: Ledger) -> dict:
+        """A second hold can select existing engineering work without allocating another cycle."""
+        action = {"protocol_wait_reason": "NO_APPROVED_FOLLOWUP", "execution_authorized": False}
+        proposal = load_json(cycle / "PROPOSAL.json")
+        mapping = (proposal.get("replay_contract") or {}).get("world_mapping")
+        if not isinstance(mapping, dict) or mapping.get("schema") != E0_HOLD_MAPPING:
+            return action
+        root = self.paths.research_root
+        source = incoming
+        if "seed_audit_task_id" in incoming:
+            parent = root / "experiments" / incoming["held_cycle_id"]
+            source = verify_program_successor(self.paths, parent, ledger) or {}
+        task_id = source.get("development_task_id")
+        if not task_id:
+            return action
+        # The source successor verifier already matched this task to its ledger
+        # event, frozen proposal and hold. Its approval cannot authorize a run.
+        task = load_json(root / "program/development" / f"{task_id}.json")
+        if task["contract"] != E0_CONTRACT:
+            return action
+        _require(task["scope"] == "ISOLATED_ENGINEERING_ONLY" and task["execution_authorized"] is False,
+                 "invalid contract development scope")
+        return {
+            **action, "protocol_wait_reason": "ISOLATED_CONTRACT_VALIDATION_REQUIRED",
+            "development_task_id": task_id, "development_task_sha256": digest(task),
+            "development_stage": task["stage"], "development_contract": task["contract"],
+            "development_source_cycle_id": task["source_cycle_id"],
+        }
+
     def _publish_successor(self, status, successor, stop):
-        if stop.exists():
-            raise RuntimeError("STOPPED:stop requested before publishing program successor")
-        next_status = {key: status[key] for key in ("agent_id", "completed_cycles", "git_branch", "kaggle_prefix")}
-        atomic_write_json(self.state_dir / "STATUS.json", {
-            **next_status, "cycle_path": str(successor), "stage": "DIRECTOR", "status": "SUCCESSOR_READY",
-            "reason": "PROGRAM_RESEARCH_SUCCESSION", "updated_at": utc_now_iso(),
-        })
+        with get_platform_adapter().host_lock(self.state_dir / "operator-stop.lock"):
+            if stop.exists():
+                raise RuntimeError("STOPPED:stop requested before publishing program successor")
+            next_status = {key: status[key] for key in ("agent_id", "completed_cycles", "git_branch", "kaggle_prefix")}
+            atomic_write_json(self.state_dir / "STATUS.json", {
+                **next_status, "cycle_path": str(successor), "stage": "DIRECTOR", "status": "SUCCESSOR_READY",
+                "reason": "PROGRAM_RESEARCH_SUCCESSION", "updated_at": utc_now_iso(),
+            })
 
     def _advance_seed_audit(self, status, cycle, ledger, hold):
         root = self.paths.research_root
@@ -591,15 +677,10 @@ class ResearchProgramSupervisor:
             if outcome["response"]["verdict"] == "APPROVED":
                 event = _rejection_context(self.paths, cycle.name, ledger, hold=hold, audit=(task, outcome))
                 entries.append((EVENT, event))
-        tail = list(ledger.db.execute(
-            "SELECT kind,payload FROM events WHERE seq > (SELECT seq FROM events WHERE hash=?) ORDER BY seq",
-            (hold["predecessor_ledger_hash"],),
-        ))
-        persisted = [(kind, json.loads(raw)) for kind, raw in tail]
-        _require(persisted == entries[:len(persisted)], "unrelated or conflicting events after held rejection")
+        persisted = _transition_prefix(ledger, hold["predecessor_ledger_hash"], entries)
         portable = root / "registry/events_snapshot.jsonl"
         previous_projection = sha_file(portable)
-        _ledger_projection(root, ledger, entries)
+        _ledger_projection(root, ledger, persisted)
         if stop.exists():
             raise RuntimeError("STOPPED:stop requested before seed audit commit")
         once_write_json(point / "TASK.json", task)

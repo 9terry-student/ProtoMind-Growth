@@ -15,7 +15,8 @@ from pm_autonomous.tests.test_p18_theory_creation import (
 )
 
 
-def _held_director(paths, args, monkeypatch, *, unsupported=False):
+def _held_director(paths, args, monkeypatch, *, unsupported=False, hypothesis_id="H-PROGRAM-HELD",
+                   e0_hold=False, parent_hypothesis_id=None):
     root = paths.research_root
     calls = []
 
@@ -24,7 +25,9 @@ def _held_director(paths, args, monkeypatch, *, unsupported=False):
         job = load_json(slot / "job.json")
         assert job["role"] == "director"
         calls.append(job["cycle_id"])
-        proposal = _p18_proposal(paths.baseline_commit, hypothesis_id="H-PROGRAM-HELD", execution_scope=DEV_SCOPE)
+        proposal = _p18_proposal(paths.baseline_commit, hypothesis_id=hypothesis_id, execution_scope=DEV_SCOPE)
+        if parent_hypothesis_id:
+            proposal["parent_hypothesis_id"] = parent_hypothesis_id
         if unsupported:
             proposal["replay_contract"]["world_mapping"] = {"schema": program.E0_CONTRACT}
             proposal.update(verification_domain="EMPIRICAL", initialization_regime="EXTERNALLY_INITIALIZED",
@@ -33,6 +36,13 @@ def _held_director(paths, args, monkeypatch, *, unsupported=False):
             proposal["gradient_ownership_contract"]["trainable_modules"] = []
         else:
             proposal["scientific_hold_reason"] = "The current assay cannot identify the proposed cause."
+            if e0_hold:
+                proposal["replay_contract"]["world_mapping"] = {"schema": "pm_e0_scientific_hold_v1"}
+                proposal.update(
+                    question="Does delivering an internally constructed question change rule reuse?",
+                    mechanism="Route the Core question through a controlled delivery boundary.",
+                    falsifier="A matched delivery intervention with unchanged rule reuse refutes the prediction.",
+                )
         write_events(
             attempt / "events.jsonl", {"type": "thread.started", "thread_id": str(uuid4())},
             {"type": "turn.started"},
@@ -53,6 +63,42 @@ def _held_director(paths, args, monkeypatch, *, unsupported=False):
     assert status["status"] == ("WAIT_PROTOCOL" if unsupported else "SCIENTIFIC_HOLD")
     assert len(calls) == 1
     return status, Path(status["cycle_path"]), calls
+
+
+@pytest.mark.parametrize("has_task", [False, True])
+def test_program_hold_after_successor_selects_only_verified_development(tmp_path, monkeypatch, has_task):
+    paths, args = _workspace(tmp_path, monkeypatch)
+    root = paths.research_root
+    status, held, _ = _held_director(paths, args, monkeypatch)
+    if has_task:
+        monkeypatch.setattr(program, "E0_HOLD_SHA256", sha_file(held / "SCIENTIFIC_HOLD.json"))
+        monkeypatch.setattr(program, "E0_PRECURSOR", status["hypothesis_id"])
+    first = program.ResearchProgramSupervisor(paths).advance(status, held)
+    status, reheld, _ = _held_director(paths, args, monkeypatch, hypothesis_id="H-E0-REHELD", e0_hold=True,
+                                     parent_hypothesis_id=status["hypothesis_id"])
+    assert reheld.name == first["successor_cycle_id"]
+    portable = root / "registry/events_snapshot.jsonl"
+    baseline = portable.read_bytes()
+    slots = set((root / "slots").iterdir())
+    cycles = set((root / "experiments").iterdir())
+    monkeypatch.setattr(worker, "service_slot", lambda *a, **k: pytest.fail("unexpected role dispatch"))
+
+    for _ in range(2):
+        result = worker.drive(root, __file__, args, max_cycles=None, max_turns=None, retry=False,
+                              continuous=True, runtime_paths=paths)
+        assert result["status"] == "SCIENTIFIC_HOLD"
+        assert result["verified_protocol_wait"] is True
+        assert result["completed_this_run"] == result["processed_slots"] == 0
+        report = load_json(root / "state/PROGRAM_STATUS.json")
+        assert report["status"] == ("PROGRAM_DEVELOPMENT_WAIT" if has_task else "PROGRAM_BLOCKED_PROTOCOL")
+        assert report.get("development_task_id") == first.get("development_task_id")
+        assert report["reason"] == status["reason"]
+        assert report["execution_authorized"] is False
+    assert portable.read_bytes() == baseline
+    assert load_json(root / "state/STATUS.json") == status
+    assert set((root / "slots").iterdir()) == slots
+    assert set((root / "experiments").iterdir()) == cycles
+    assert not (root / "authority/DEV_SEED_REGISTRY.json").is_file()
 
 
 def test_program_recovers_interrupted_succession_and_opens_an_independent_director(tmp_path, monkeypatch):
@@ -98,6 +144,87 @@ def test_program_recovers_interrupted_succession_and_opens_an_independent_direct
     assert pending["cycle_id"] == successor.name
     assert pending["slot_id"] != event["original_director_receipt"]["slot_id"]
     assert len(calls) == 1
+
+
+def test_stop_wins_after_recovering_partial_program_commit(tmp_path, monkeypatch):
+    paths, args = _workspace(tmp_path, monkeypatch)
+    root = paths.research_root
+    status, held, calls = _held_director(paths, args, monkeypatch)
+    monkeypatch.setattr(program, "E0_HOLD_SHA256", sha_file(held / "SCIENTIFIC_HOLD.json"))
+    monkeypatch.setattr(program, "E0_PRECURSOR", status["hypothesis_id"])
+    supervisor = program.ResearchProgramSupervisor(paths)
+    stop = root / "state/STOP_REQUEST.json"
+    real_add, real_export = Ledger.add, Ledger.export_jsonl
+    portable = root / "registry/events_snapshot.jsonl"
+    baseline = portable.read_bytes()
+
+    def interrupt_before_succession(self, kind, payload):
+        if kind == program.EVENT:
+            raise KeyboardInterrupt("between appends")
+        return real_add(self, kind, payload)
+
+    monkeypatch.setattr(Ledger, "add", interrupt_before_succession)
+    with pytest.raises(KeyboardInterrupt, match="between appends"):
+        supervisor.advance(status, held)
+    assert portable.read_bytes() == baseline
+    assert load_json(root / "state/STATUS.json") == status
+    monkeypatch.setattr(Ledger, "add", real_add)
+
+    def export_then_stop(self, destination):
+        result = real_export(self, destination)
+        worker.atomic_write_json(stop, {"reason": "CLI_STOP"})
+        return result
+
+    monkeypatch.setattr(Ledger, "export_jsonl", export_then_stop)
+    with pytest.raises(RuntimeError, match="STOPPED:stop requested before publishing"):
+        supervisor.advance(status, held)
+    committed = portable.read_bytes()
+    assert load_json(root / "state/STATUS.json") == status
+    stop.unlink()  # Synthetic operator release.
+    monkeypatch.setattr(Ledger, "export_jsonl", real_export)
+    event = supervisor.advance(status, held)
+    ledger = Ledger(root / "registry/events.sqlite")
+    try:
+        assert ledger.records(program.EVENT) == [event]
+        assert len(ledger.records(program.DEVELOPMENT_EVENT)) == 1
+        assert ledger.records("CYCLE_COMPLETED") == []
+    finally:
+        ledger.close()
+    assert portable.read_bytes() == committed
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(("record", "error"), [
+    ("checkpoint", "checkpoint differs"),
+    ("succession", "missing successor receipt"),
+    ("development", "development evidence drift"),
+])
+def test_reheld_successor_rejects_evidence_drift(tmp_path, monkeypatch, record, error):
+    paths, args = _workspace(tmp_path, monkeypatch)
+    root = paths.research_root
+    status, held, _ = _held_director(paths, args, monkeypatch)
+    monkeypatch.setattr(program, "E0_HOLD_SHA256", sha_file(held / "SCIENTIFIC_HOLD.json"))
+    monkeypatch.setattr(program, "E0_PRECURSOR", status["hypothesis_id"])
+    supervisor = program.ResearchProgramSupervisor(paths)
+    first = supervisor.advance(status, held)
+    status, reheld, _ = _held_director(paths, args, monkeypatch, hypothesis_id="H-E0-REHELD", e0_hold=True,
+                                     parent_hypothesis_id=status["hypothesis_id"])
+    if record == "checkpoint":
+        path = root / "checkpoints" / paths.agent_id / reheld.name / "VALIDATE_PROPOSAL.json"
+        payload = load_json(path)
+        payload["state"]["updated_at"] = "changed"
+    elif record == "succession":
+        path = reheld / program.FILE
+        payload = {**load_json(path), "execution_authorized": True}
+    else:
+        path = root / "program/development" / f"{first['development_task_id']}.json"
+        payload = {**load_json(path), "execution_authorized": True}
+    worker.atomic_write_json(path, payload)
+    prefix = (root / "registry/events_snapshot.jsonl").read_bytes()
+    with pytest.raises(RuntimeError, match=f"INTEGRITY_FAILURE:.*{error}"):
+        supervisor.advance(status, reheld)
+    assert (root / "registry/events_snapshot.jsonl").read_bytes() == prefix
+    assert load_json(root / "state/STATUS.json") == status
 
 
 def test_legacy_stop_release_requires_exact_approval_and_server_readback(tmp_path, monkeypatch):

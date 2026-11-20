@@ -724,6 +724,10 @@ def drive(
                     if action and action.get("seed_audit_rejected"):
                         return report("WAIT_PROTOCOL", reason="Independent seed audit rejected the engineering contract",
                                       development_task_id=action["task_id"])
+                    if action and action.get("protocol_wait_reason"):
+                        if stop.exists():
+                            return report("STOPPED")
+                        return report(state, reason=status.get("reason"), verified_protocol_wait=True, **action)
                     if action:
                         data = report("PROGRAM_SUCCESSOR_READY", running=True, reason=action["transition_reason"])
                         task_id = action.get("development_task_id")
@@ -863,7 +867,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"status": str(exc).split(":", 1)[0], "reason": str(exc)}))
         return 0 if args.continuous and str(exc).split(":", 1)[0] in {RESPONSE_INVALID, "UNKNOWN_OUTCOME"} else 1
     return 0 if result["status"] in {"COMPLETE", "TURN_LIMIT", "STOPPED"} or (
-        args.continuous and result["status"] in {RESPONSE_INVALID, "UNKNOWN_OUTCOME"}
+        args.continuous and (
+            result["status"] in {RESPONSE_INVALID, "UNKNOWN_OUTCOME"}
+            or (result["status"] in {"SCIENTIFIC_HOLD", "WAIT_PROTOCOL"}
+                and result.get("verified_protocol_wait") is True)
+        )
     ) else 1
 
 
