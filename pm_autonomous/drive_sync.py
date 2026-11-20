@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 from functools import partial
 import hashlib
 import io
@@ -15,6 +16,7 @@ import sqlite3
 import subprocess
 import tarfile
 import tempfile
+import time
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 import uuid
 
@@ -42,15 +44,57 @@ HISTORICAL_CYCLE_IDS = frozenset(
 )
 
 
-def _run_gdrive(args: List[str]) -> str:
-    proc = subprocess.run(["gdrive", *args], capture_output=True, text=True, check=False)
+def _run_bounded_command(args, *, start_guard=None, check_cancelled=None, timeout, mutation=False, env=None):
+    # Regular files prevent inherited descendant pipes from delaying cleanup.
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        with start_guard() if start_guard else nullcontext():
+            if check_cancelled:
+                check_cancelled()
+            proc = subprocess.Popen(args, stdout=out, stderr=err, env=env, stdin=subprocess.DEVNULL)
+        deadline = time.monotonic() + timeout
+        try:
+            while True:
+                if check_cancelled:
+                    check_cancelled()
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    category = "UNKNOWN_OUTCOME" if mutation else "WAIT_BACKUP"
+                    raise RuntimeError(f"{category}:backup command exceeded its time limit")
+                try:
+                    status = proc.wait(timeout=min(.25, remaining))
+                    if check_cancelled:
+                        check_cancelled()
+                    if time.monotonic() < deadline:
+                        break
+                except subprocess.TimeoutExpired:
+                    continue
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                try:
+                    proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    pass
+        out.seek(0)
+        err.seek(0)
+        return subprocess.CompletedProcess(args, status, out.read(), err.read())
+
+
+def _run_gdrive(args: List[str], *, start_guard=None, check_cancelled=None, timeout=None, mutation=False) -> str:
+    if timeout is None:
+        proc = subprocess.run(["gdrive", *args], capture_output=True, text=True, check=False)
+        stdout, stderr = proc.stdout, proc.stderr
+    else:
+        proc = _run_bounded_command(["gdrive", *args], start_guard=start_guard, check_cancelled=check_cancelled,
+                                    timeout=timeout, mutation=mutation)
+        stdout, stderr = proc.stdout.decode(errors="replace"), proc.stderr.decode(errors="replace")
     if proc.returncode != 0:
-        raise RuntimeError(f"gdrive {' '.join(args)} failed: {proc.stderr.strip() or proc.stdout.strip()}")
-    return proc.stdout
+        raise RuntimeError(f"gdrive {' '.join(args)} failed: {stderr.strip() or stdout.strip()}")
+    return stdout
 
 
-def _ls_folder(folder_id: str) -> List[Dict[str, Any]]:
-    raw = _run_gdrive(["--json", "readonly", "ls", folder_id, "--max", "0"])
+def _ls_folder(folder_id: str, *, read_runner=None) -> List[Dict[str, Any]]:
+    raw = (read_runner or _run_gdrive)(["--json", "readonly", "ls", folder_id, "--max", "0"])
     data = json.loads(raw) if raw.strip() else []
     if isinstance(data, dict) and "files" in data:
         return list(data["files"])
@@ -76,9 +120,20 @@ def upsert_file_in_folder(
     folder_listing: Optional[List[Dict[str, Any]]] = None,
     verify_tar_manifest: Optional[Dict[str, Dict[str, Any]]] = None,
     journal_dir: Optional[Path] = None,
+    mutation_guard=None,
+    read_runner=None,
+    mutation_cancelled=None,
 ) -> Dict[str, Any]:
+    def mutate(args):
+        if mutation_guard is None:
+            return _run_gdrive(args)
+        return _run_gdrive(args, start_guard=mutation_guard, check_cancelled=mutation_cancelled, timeout=90, mutation=True)
+
+    def list_folder():
+        return _ls_folder(folder_id, read_runner=read_runner) if read_runner else _ls_folder(folder_id)
+
     name = remote_name or local_path.name
-    items = folder_listing if folder_listing is not None else _ls_folder(folder_id)
+    items = folder_listing if folder_listing is not None else list_folder()
     matches = [it for it in items if it.get("name") == name]
     if len(matches) > 1:
         raise RuntimeError(f"INTEGRITY_FAILURE:duplicate Drive name {name} in {folder_id}")
@@ -90,7 +145,7 @@ def upsert_file_in_folder(
     def readback(file_id: str) -> tuple[str, Optional[bool]]:
         with tempfile.TemporaryDirectory() as verify_dir:
             rb_path = Path(verify_dir) / name
-            _run_gdrive(["readonly", "download", file_id, "-o", str(rb_path)])
+            (read_runner or _run_gdrive)(["readonly", "download", file_id, "-o", str(rb_path)])
             members_verified = None
             if verify_tar_manifest is not None:
                 members_verified = _verify_tar_members_sha256(rb_path, verify_tar_manifest)
@@ -127,15 +182,15 @@ def upsert_file_in_folder(
             src = Path(tmpdir) / name
             shutil.copyfile(local_path, src)
         if existing:
-            _run_gdrive(["mutate", "update", str(existing["id"]), str(src)])
+            mutate(["mutate", "update", str(existing["id"]), str(src)])
             file_id = str(existing["id"])
         else:
-            out = _run_gdrive(["mutate", "upload", str(src), "--parent", folder_id])
+            out = mutate(["mutate", "upload", str(src), "--parent", folder_id])
             m = re.search(r"\(ID:\s*([^)]+)\)", out)
             if m:
                 file_id = m.group(1).strip()
             else:
-                created = [it for it in _ls_folder(folder_id) if it.get("name") == name]
+                created = [it for it in list_folder() if it.get("name") == name]
                 if len(created) != 1:
                     raise RuntimeError(f"UNKNOWN_OUTCOME:Drive upload ID not determined for {name}")
                 file_id = str(created[0]["id"])

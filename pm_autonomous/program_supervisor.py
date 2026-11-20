@@ -527,6 +527,11 @@ class ResearchProgramSupervisor:
                 "INDEPENDENT_REVIEW_PENDING": "PROGRAM_DEVELOPMENT_REVIEW",
                 "INDEPENDENT_REVIEW_WAIT_RESET": "PROGRAM_WAIT_RESET",
                 "INDEPENDENT_REVIEW_RECORDED": "PROGRAM_DEVELOPMENT_REVIEWED",
+                "PHASE3_REVIEW_PENDING": "PROGRAM_DEVELOPMENT_REVIEW",
+                "PHASE3_BACKUP_PENDING": "PROGRAM_WAIT_BACKUP",
+                "PHASE3_RETRYABLE_FAILURE": "PROGRAM_DEVELOPMENT_RETRY",
+                "NO_ELIGIBLE_DEVELOPMENT": "PROGRAM_WAIT_PROTOCOL",
+                "NO_NEW_EVIDENCE": "PROGRAM_WAIT_PROTOCOL",
             }.get(phase, DEVELOPMENT_WAIT)
         if program_state is None:
             program_state = ("PROGRAM_RESEARCH_ACTIVE" if driver["running"] else

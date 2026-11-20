@@ -132,7 +132,7 @@ def _attempts(point: Path) -> list[Path]:
     return paths
 
 
-def _dispatch_evidence(attempt, binding, prompt):
+def _dispatch_evidence(attempt, binding, prompt, *, require_exit=True):
     from .codex_orchestrator import ENVELOPE, _read_attempt
     dispatch = load_json(attempt / "DISPATCH.json")
     quota = dispatch["quota"]
@@ -144,6 +144,8 @@ def _dispatch_evidence(attempt, binding, prompt):
             or credits.get("unlimited") is not False or str(credits.get("balance")) not in {"0", "0.0", "0.00"}):
         raise RuntimeError("INTEGRITY_FAILURE:seed audit dispatch or spending gate drift")
     if not (attempt / "PROCESS_EXIT.json").is_file():
+        if not require_exit:
+            return None
         raise RuntimeError("UNKNOWN_OUTCOME:seed audit dispatch has no recorded process exit")
     return _read_attempt(attempt)
 

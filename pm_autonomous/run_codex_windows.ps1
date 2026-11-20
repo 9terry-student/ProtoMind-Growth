@@ -1,4 +1,4 @@
-param([string]$E0DevelopmentRoot)
+param([string]$E0DevelopmentRoot, [switch]$E0Phase3, [switch]$E0Review, [switch]$E0Preserve)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -45,6 +45,15 @@ if ($E0DevelopmentRoot) {
         throw 'Invalid E0 development directory'
     }
     $devArgs = ' --e0-development-root "' + $E0DevelopmentRoot + '"'
+}
+if ($E0Phase3) {
+    $devArgs += ' --e0-phase3'
+}
+if ($E0Review) {
+    $devArgs += ' --e0-review'
+}
+if ($E0Preserve) {
+    $devArgs += ' --e0-publication'
 }
 $command = '""{0}" -B -u -m pm_autonomous.codex_orchestrator --continuous{2} >> "{1}" 2>&1"' -f $python, $log, $devArgs
 & $env:ComSpec /d /s /c $command

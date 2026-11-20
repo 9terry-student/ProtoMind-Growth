@@ -250,16 +250,33 @@ def read_turn(events_path: Path) -> tuple[str, str, dict | None, str]:
     return thread_id, answer, usage, category
 
 
-def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path) -> None:
+def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path, *, start_guard=None) -> None:
     deadline = time.monotonic() + timeout
-    with (attempt / "prompt.txt").open("rb") as stdin, (attempt / "events.jsonl").open("xb") as events, (
-        attempt / "stderr.log"
-    ).open("xb") as stderr:
-        proc = subprocess.Popen(
-            [cli, "exec", "--ignore-user-config", "--ephemeral", *CLI_CONFIG, "--sandbox", "read-only",
-             "--skip-git-repo-check", "--json", "--output-schema", str(attempt / "transport_schema.json"), "-"],
-            cwd=attempt / "sandbox", env=cli_environment(), stdin=stdin, stdout=events, stderr=stderr,
-        )
+    from contextlib import ExitStack, nullcontext
+
+    with ExitStack() as stack:
+        with start_guard() if start_guard else nullcontext():
+            stdin = stack.enter_context((attempt / "prompt.txt").open("rb"))
+            events = stack.enter_context((attempt / "events.jsonl").open("xb"))
+            stderr = stack.enter_context((attempt / "stderr.log").open("xb"))
+            start = attempt / "SPAWN_INTENT.json"
+            if start_guard:
+                spawn = {"start": utc_now_iso(), "status": "STARTING", "attempt": attempt.name,
+                         "dispatch_sha256": sha_file(attempt / "DISPATCH.json"),
+                         "prompt_sha256": sha_file(attempt / "prompt.txt")}
+                once_write_json(start, spawn)
+            try:
+                proc = subprocess.Popen(
+                    [cli, "exec", "--ignore-user-config", "--ephemeral", *CLI_CONFIG, "--sandbox", "read-only",
+                     "--skip-git-repo-check", "--json", "--output-schema", str(attempt / "transport_schema.json"), "-"],
+                    cwd=attempt / "sandbox", env=cli_environment(), stdin=stdin, stdout=events, stderr=stderr,
+                )
+            except OSError as exc:
+                if start_guard:
+                    atomic_write_json(start, {**spawn, "status": "NATIVE_CREATION_FAILED",
+                                              "error_type": type(exc).__name__})
+                    raise RuntimeError("WAIT_RESOURCE:Reviewer process could not be created") from exc
+                raise
         try:
             while proc.poll() is None:
                 if stop.exists():
@@ -273,7 +290,10 @@ def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path) -> None:
                 proc.wait()
             events.flush()
             os.fsync(events.fileno())
-    atomic_write_json(attempt / "PROCESS_EXIT.json", {"returncode": proc.returncode, "at": utc_now_iso()})
+    exit_record = {"returncode": proc.returncode, "at": utc_now_iso()}
+    if start_guard:
+        exit_record["spawn_sha256"] = sha_file(start)
+    atomic_write_json(attempt / "PROCESS_EXIT.json", exit_record)
 
 
 def _save_quota_wait(path: Path, binding: dict, exc: CodexQuotaExhausted) -> None:
@@ -611,7 +631,8 @@ def drive(
     max_turns: int | None, retry: bool, wait_for_quota_reset: bool = False, continuous: bool = False,
     runtime_paths: RuntimePaths | None = None, sync_drive: bool = False, sync_git: bool = False,
     poll_seconds: float = 30.0, isolated_e0_development: bool = False,
-    e0_development_root: Path | None = None, e0_review: bool = False,
+    e0_development_root: Path | None = None, e0_review: bool = False, e0_phase3: bool = False,
+    e0_publication: bool = False,
 ) -> dict:
     state_dir = research_root / "state"
     status_path = state_dir / "STATUS.json"
@@ -631,8 +652,11 @@ def drive(
     e0_enabled = isolated_e0_development or e0_development_root is not None
     if e0_enabled and (not continuous or runtime_paths.research_root.resolve() != research_root.resolve()):
         raise ValueError("E0 development requires a matching continuous runtime")
-    if e0_review and not e0_enabled:
-        raise ValueError("E0 review requires the verified development worker")
+    if (e0_review or e0_phase3) and not e0_enabled:
+        raise ValueError("E0 review and Phase 3 require the verified development worker")
+    isolated_e0_runtime = research_root.resolve() != default_runtime_paths().research_root.resolve()
+    if e0_publication and (not e0_phase3 or not e0_review or isolated_e0_runtime or not (sync_git and sync_drive)):
+        raise ValueError("E0 publication requires Phase 3 review and both external destinations on the canonical runtime")
     with adapter.host_lock(state_dir / "codex-orchestrator.lock"):
         initial_count = load_json(status_path).get("completed_cycles", 0)
         turns = 0
@@ -746,13 +770,23 @@ def drive(
                         if stop.exists():
                             return report("STOPPED")
                         if e0_enabled and action.get("development_task_id"):
-                            from .e0_development_fixture import run_development
+                            def progress(phase):
+                                return report(phase["status"], running=True, development_task_id=phase["task_id"],
+                                              execution_authorized=False)
 
                             try:
-                                development = run_development(runtime_paths, action, stop, lambda phase: report(
-                                    phase["status"], running=True, development_task_id=phase["task_id"],
-                                    execution_authorized=False,
-                                ), development_root=e0_development_root, reviewer_cli=cli if e0_review else None)
+                                options = {"development_root": e0_development_root,
+                                           "reviewer_cli": cli if e0_review else None}
+                                if e0_phase3:
+                                    from .e0_phase3_development import run_phase3
+
+                                    development = run_phase3(runtime_paths, action, stop, progress,
+                                                             isolated_validation=isolated_e0_runtime,
+                                                             sync_git=e0_publication, sync_drive=e0_publication, **options)
+                                else:
+                                    from .e0_development_fixture import run_development
+
+                                    development = run_development(runtime_paths, action, stop, progress, **options)
                             except CodexQuotaExhausted as exc:
                                 development = {"status": "INDEPENDENT_REVIEW_WAIT_RESET", "auto_resume": exc.plan}
                             except RuntimeError as exc:
@@ -845,8 +879,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="Run the fixed synthetic E0 fixture in a disposable copied research root")
     parser.add_argument("--e0-development-root", type=Path,
                         help="Enable the E0 worker with a separate persistent development root")
+    parser.add_argument("--e0-phase3", action="store_true",
+                        help="Continue the frozen production E0 development task with the Phase 3 contract")
     parser.add_argument("--e0-review", action="store_true",
                         help="Request a separate Codex Reviewer turn for sealed synthetic E0 evidence")
+    parser.add_argument("--e0-publication", action="store_true",
+                        help="Publish sealed Phase 3 evidence to the existing GitHub and Drive destinations")
     args = parser.parse_args(argv)
     if any(limit is not None and limit <= 0 for limit in (args.max_cycles, args.max_turns)):
         parser.error("limits must be positive")
@@ -871,8 +909,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--isolated-e0-development requires --continuous on an alternate root with no auto-sync")
     if args.e0_development_root and (not args.continuous or args.authorize_response_repair):
         parser.error("--e0-development-root requires --continuous")
-    if args.e0_review and not (args.isolated_e0_development or args.e0_development_root):
-        parser.error("--e0-review requires an E0 development root")
+    if (args.e0_review or args.e0_phase3) and not (args.isolated_e0_development or args.e0_development_root):
+        parser.error("--e0-review and --e0-phase3 require an E0 development root")
+    if args.e0_publication and (root != canonical_root or not args.e0_phase3 or not args.e0_review
+                                or args.no_auto_sync_drive or args.no_auto_git_backup):
+        parser.error("--e0-publication requires canonical Phase 3 review with both backups enabled")
     supervisor_args = ["--mode", "codex-slots", "--research-root", str(root)]
     paths = default_runtime_paths()
     paths = replace(paths, research_root=root, broker_root=root.parent / "broker",
@@ -911,7 +952,8 @@ def main(argv: list[str] | None = None) -> int:
             continuous=args.continuous, runtime_paths=paths,
             sync_drive=not args.no_auto_sync_drive, sync_git=not args.no_auto_git_backup,
             isolated_e0_development=args.isolated_e0_development,
-            e0_development_root=args.e0_development_root, e0_review=args.e0_review,
+            e0_development_root=args.e0_development_root, e0_review=args.e0_review, e0_phase3=args.e0_phase3,
+            e0_publication=args.e0_publication,
         )
         print(json.dumps(result))
     except (OSError, ValueError, RuntimeError) as exc:
