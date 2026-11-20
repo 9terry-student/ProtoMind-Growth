@@ -661,8 +661,11 @@ def drive(
                         check_scientific_hold(research_root, cycle.name)
 
                 state = status.get("status")
-                if isolated_e0_development and state != "SCIENTIFIC_HOLD":
-                    raise RuntimeError("WAIT_PROTOCOL:isolated E0 fixture requires the held experiment")
+                if isolated_e0_development:
+                    from .e0_development_fixture import CYCLE_ID
+
+                    if state != "SCIENTIFIC_HOLD" or cycle is None or cycle.name != CYCLE_ID:
+                        raise RuntimeError("WAIT_PROTOCOL:isolated E0 fixture requires the exact held experiment")
                 if continuous and state in {"UNKNOWN_OUTCOME", "INTEGRITY_FAILURE", "FORBIDDEN_OPERATION",
                                            "WAIT_AUTHORITY", "PAID_GATE_BLOCKED", "ORDINARY_USAGE_DENIED"}:
                     return report(state, reason=status.get("reason"))
@@ -710,11 +713,9 @@ def drive(
                     (state == "WAIT_PROTOCOL" and not _replay_protocol_now_supported(cycle, status))
                 ):
                     if isolated_e0_development:
-                        from .e0_development_fixture import CYCLE_ID
-
-                        if cycle.name != CYCLE_ID:
-                            raise RuntimeError("WAIT_PROTOCOL:copied E0 task has a different held cycle")
-                    action = program.advance(status, cycle, require_existing_development=isolated_e0_development)
+                        action = program.advance(status, cycle, require_existing_development=True)
+                    else:
+                        action = program.advance(status, cycle)
                     if action and action.get("seed_audit_task"):
                         if action["queue_appended"]:
                             # Re-enter the backup gate with the append-only development event.
