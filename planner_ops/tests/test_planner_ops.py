@@ -891,6 +891,169 @@ class PlannerOpsAuditTests(unittest.TestCase):
         # Verify NO orphaned run_dir was left behind!
         self.assertFalse((self.layout.records_dir / req_out["task"]["id"]).exists())
 
+    def test_20_verify_runtime_dependencies_exact_pins_and_fail_closed(self) -> None:
+        from planner_ops.admin_setup.verify_runtime_dependencies import verify_all_runtime_dependencies
+
+        # Current host pins (non-machine-wide) must match 100%
+        res_host = verify_all_runtime_dependencies(require_machine_wide_paths=False)
+        self.assertEqual(res_host["verdict"], "PASS", res_host)
+        self.assertEqual(res_host["wsl_environment"]["status"], "PASS")
+        self.assertTrue(all(v["match"] for v in res_host["wsl_environment"]["binaries"].values()))
+        self.assertTrue(all(v["match"] for v in res_host["wsl_environment"]["packages"].values()))
+
+        # Machine-wide check must fail closed while admin install has not run (no pin bypass)
+        res_mw = verify_all_runtime_dependencies(require_machine_wide_paths=True)
+        self.assertEqual(res_mw["verdict"], "FAIL")
+
+        # Tampered binary must return PIN_MISMATCH (never bypassed)
+        fake_codex = self.tmp_root / "tampered_codex.exe"
+        fake_codex.write_bytes(b"tampered-bytes")
+        res_bad = verify_all_runtime_dependencies(codex_path=fake_codex, require_machine_wide_paths=False)
+        self.assertEqual(res_bad["verdict"], "FAIL")
+        self.assertEqual(res_bad["windows_binaries"]["codex"]["status"], "PIN_MISMATCH")
+
+    def test_21_evidence_hidden_vbs_checkpoint_writer_and_reconcile_only_cycle(self) -> None:
+        if os.name != "nt":
+            self.skipTest("Windows VBS launcher test")
+        ev_vbs = PACKAGE_ROOT / "launcher" / "run_evidence_checkpoint_hidden.vbs"
+        ev_logs = self.tmp_root / "evidence_logs"
+
+        # 1. Genesis checkpoint written by Evidence launcher
+        p1 = subprocess.run(
+            [
+                "wscript.exe", "//B", "//Nologo", str(ev_vbs),
+                "-PlannerRoot", str(self.ops_root),
+                "-CheckpointPath", str(self.ext_cp),
+                "-EvidenceLogDir", str(ev_logs),
+                "-Action", "write-checkpoint",
+            ],
+            capture_output=True, timeout=30, check=False,
+        )
+        self.assertEqual(p1.returncode, 0, p1.stderr)
+        self.assertTrue(self.ext_cp.is_file())
+        cp_genesis = json.loads(self.ext_cp.read_bytes())
+        self.assertEqual(cp_genesis["history_events"], 0)
+
+        # 2. Planner wake in reconcile-only mode reads genesis checkpoint and NEVER writes it
+        director_ans = {
+            "candidates": [_candidate("Evidence cycle A?"), _candidate("Evidence cycle B?", priority=2)],
+            "no_new_information": None,
+        }
+        exec_fn, _ = _make_stub_executor([director_ans])
+        cp_bytes_before = self.ext_cp.read_bytes()
+        w1 = run_wake(
+            self.layout,
+            usage_limits=UsageLimits(max_calls_per_wake=1),
+            checkpoint_mode="reconcile-only",
+            role_executor=exec_fn,
+        )
+        self.assertEqual(w1["history_events"], 2)
+        self.assertEqual(self.ext_cp.read_bytes(), cp_bytes_before)
+
+        # 3. Evidence launcher advances checkpoint monotonically after wake
+        p2 = subprocess.run(
+            [
+                "wscript.exe", "//B", "//Nologo", str(ev_vbs),
+                "-PlannerRoot", str(self.ops_root),
+                "-CheckpointPath", str(self.ext_cp),
+                "-EvidenceLogDir", str(ev_logs),
+                "-Action", "write-checkpoint",
+            ],
+            capture_output=True, timeout=30, check=False,
+        )
+        self.assertEqual(p2.returncode, 0, p2.stderr)
+        cp_after = json.loads(self.ext_cp.read_bytes())
+        self.assertEqual(cp_after["history_events"], 2)
+        self.assertGreater(cp_after["audit_events"], cp_genesis["audit_events"])
+
+    def test_22_powershell_admin_scripts_parse_and_security_invariants(self) -> None:
+        from xml.etree import ElementTree
+
+        ps_files = sorted(
+            list((PACKAGE_ROOT / "admin_setup").glob("*.ps1"))
+            + list((PACKAGE_ROOT / "launcher").glob("*.ps1"))
+        )
+        self.assertGreaterEqual(len(ps_files), 7)
+
+        if os.name == "nt":
+            ps_list = json.dumps([str(p) for p in ps_files])
+            check_cmd = (
+                f"$files = '{ps_list}' | ConvertFrom-Json; "
+                "$errs = @(); "
+                "foreach ($f in $files) { "
+                "  $tok = $null; $perr = $null; "
+                "  [void][System.Management.Automation.Language.Parser]::ParseFile($f, [ref]$tok, [ref]$perr); "
+                "  if ($perr.Count -gt 0) { $errs += \"$f`: $($perr[0].Message)\" } "
+                "} "
+                "if ($errs.Count -gt 0) { $errs -join \"`n\"; exit 1 } else { 'PARSE_OK' }"
+            )
+            proc = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", check_cmd],
+                capture_output=True, text=True, timeout=20, check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("PARSE_OK", proc.stdout)
+
+        # Mutating admin scripts MUST require Administrator and support -WhatIf
+        for name in ("backup_before_install.ps1", "install_planner_account_and_acls.ps1", "rollback_planner_install.ps1"):
+            text = (PACKAGE_ROOT / "admin_setup" / name).read_text(encoding="utf-8")
+            self.assertIn("#Requires -RunAsAdministrator", text, name)
+            self.assertIn("SupportsShouldProcess", text, name)
+
+        # Installer MUST NOT generate random plaintext passwords or echo passwords
+        installer = (PACKAGE_ROOT / "admin_setup" / "install_planner_account_and_acls.ps1").read_text(encoding="utf-8")
+        self.assertNotIn("RandomNumberGenerator", installer)
+        self.assertNotIn("AsPlainText", installer)
+        self.assertIn("-AsSecureString", installer)
+        self.assertIn("Disable-ScheduledTask", installer)
+        self.assertNotIn("Unregister-ScheduledTask -TaskName \"ProtoMind Codex", installer)
+
+        # Both Task XML templates must parse cleanly and default to Enabled=false
+        ns = {"t": "http://schemas.microsoft.com/windows/2004/02/mit/task"}
+        p_xml = ElementTree.fromstring((PACKAGE_ROOT / "admin_setup" / "ProtoMind_Planner_Task.xml").read_text(encoding="utf-8"))
+        e_xml = ElementTree.fromstring((PACKAGE_ROOT / "admin_setup" / "ProtoMind_Evidence_Task.xml").read_text(encoding="utf-8"))
+        self.assertEqual(p_xml.findtext(".//t:Settings/t:Enabled", namespaces=ns), "false")
+        self.assertEqual(e_xml.findtext(".//t:Settings/t:Enabled", namespaces=ns), "false")
+        self.assertEqual(p_xml.findtext(".//t:Principals/t:Principal/t:UserId", namespaces=ns), "ProtoMindPlanner")
+        self.assertEqual(e_xml.findtext(".//t:Principals/t:Principal/t:UserId", namespaces=ns), "ProtoMindEvidence")
+        self.assertIn("-CheckpointMode reconcile-only", p_xml.findtext(".//t:Actions/t:Exec/t:Arguments", namespaces=ns))
+        self.assertIn("-Action write-checkpoint", e_xml.findtext(".//t:Actions/t:Exec/t:Arguments", namespaces=ns))
+        # Staggered start boundaries (00:00 vs 00:10)
+        self.assertIn("T00:00:00", p_xml.findtext(".//t:Triggers/t:TimeTrigger/t:StartBoundary", namespaces=ns))
+        self.assertIn("T00:10:00", e_xml.findtext(".//t:Triggers/t:TimeTrigger/t:StartBoundary", namespaces=ns))
+
+    def test_23_install_boundary_ace_parser_hardening_and_stage_flags(self) -> None:
+        from planner_ops.admin_setup.verify_install_boundary import _has_principal_ace
+
+        sample = [
+            r"C:\ProgramData\ProtoMindPlanner\inbox BUILTIN\Administrators:(OI)(CI)(F)",
+            r"                                        HOME\ProtoMindPlanner:(OI)(CI)(R)",
+            r"                                        HOME\Home1:(OI)(CI)(M)",
+        ]
+        self.assertTrue(_has_principal_ace(sample, "ProtoMindPlanner", "(r)"))
+        self.assertFalse(_has_principal_ace(sample, "ProtoMindPlanner", "(m)"))
+        self.assertFalse(_has_principal_ace(sample, "ProtoMindPlanner", "(w)"))
+        self.assertFalse(_has_principal_ace(sample, "ProtoMindPlanner", "(f)"))
+        # Ensure prefix collision ("Planner" must not match "ProtoMindPlanner")
+        self.assertFalse(_has_principal_ace(sample, "Planner", "(r)"))
+
+        boundary = verify_install_boundary()
+        self.assertEqual(boundary["lifecycle_stage"], "READY_FOR_ADMIN_APPROVAL")
+        self.assertTrue(boundary["stage_flags"]["READY_FOR_ADMIN_APPROVAL"])
+        self.assertFalse(boundary["stage_flags"]["INSTALLATION_VERIFIED"])
+        self.assertFalse(boundary["stage_flags"]["PRODUCTION_ACTIVE"])
+
+    def test_24_post_install_acceptance_honestly_holds_before_admin_install(self) -> None:
+        from planner_ops.admin_setup.post_install_acceptance import evaluate_post_install
+
+        res = evaluate_post_install()
+        self.assertEqual(res["verdict"], "HOLD")
+        self.assertFalse(res["authorize_task_activation"])
+        self.assertTrue(res["stage_flags"]["READY_FOR_ADMIN_APPROVAL"])
+        self.assertFalse(res["stage_flags"]["INSTALLATION_VERIFIED"])
+        self.assertFalse(res["stage_flags"]["PRODUCTION_ACTIVE"])
+        self.assertEqual(res["gates"]["7_official_immutability"]["status"], "PASS")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

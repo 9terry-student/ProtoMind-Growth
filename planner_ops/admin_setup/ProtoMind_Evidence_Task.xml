@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <URI>\ProtoMind Evidence Checkpoint</URI>
+    <Description>Separate least-privilege ProtoMindEvidence checkpoint recorder. Reads Planner state/audit/role-records read-only, verifies hash chains, and advances C:\ProgramData\ProtoMindEvidence\checkpoints\planner_checkpoint.json monotonically. Offset +10 minutes from Planner wakes; disabled by default until post-install audit PASS.</Description>
+  </RegistrationInfo>
+  <Principals>
+    <Principal id="EvidencePrincipal">
+      <UserId>ProtoMindEvidence</UserId>
+      <LogonType>Password</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT5M</ExecutionTimeLimit>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <Enabled>false</Enabled>
+    <Hidden>true</Hidden>
+    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>
+  </Settings>
+  <Triggers>
+    <TimeTrigger>
+      <StartBoundary>2026-11-22T00:10:00+09:00</StartBoundary>
+      <Enabled>false</Enabled>
+      <Repetition>
+        <Interval>PT30M</Interval>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
+    </TimeTrigger>
+  </Triggers>
+  <Actions Context="EvidencePrincipal">
+    <Exec>
+      <Command>C:\WINDOWS\System32\wscript.exe</Command>
+      <Arguments>"C:\ProgramData\ProtoMindPlanner\runtime\planner_ops\launcher\run_evidence_checkpoint_hidden.vbs" -PlannerRoot "C:\ProgramData\ProtoMindPlanner" -CheckpointPath "C:\ProgramData\ProtoMindEvidence\checkpoints\planner_checkpoint.json" -EvidenceLogDir "C:\ProgramData\ProtoMindEvidence\logs" -Action write-checkpoint</Arguments>
+      <WorkingDirectory>C:\ProgramData\ProtoMindEvidence</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
