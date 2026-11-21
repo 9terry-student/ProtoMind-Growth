@@ -121,17 +121,24 @@ class UsageLedger:
         day = day_utc or self._today_utc()
         today_entries = [e["body"] for e in self.entries if e["body"].get("day_utc") == day]
         all_bodies = [e["body"] for e in self.entries]
+        # Track provider cooldown rejections separately so scheduled cooldown wakes
+        # do not permanently exhaust productive call budgets while still remaining audited.
+        productive_today = [b for b in today_entries if b.get("status") != "PROVIDER_QUOTA_WAIT"]
+        productive_all = [b for b in all_bodies if b.get("status") != "PROVIDER_QUOTA_WAIT"]
+        quota_today = [b for b in today_entries if b.get("status") == "PROVIDER_QUOTA_WAIT"]
         return {
             "day_utc": day,
-            "calls_today": len(today_entries),
-            "total_calls": len(all_bodies),
-            "input_tokens_today": sum(int(b.get("input_tokens", 0)) for b in today_entries),
-            "output_tokens_today": sum(int(b.get("output_tokens", 0)) for b in today_entries),
+            "calls_today": len(productive_today),
+            "total_calls": len(productive_all),
+            "provider_quota_waits_today": len(quota_today),
+            "provider_quota_waits_total": len(all_bodies) - len(productive_all),
+            "input_tokens_today": sum(int(b.get("input_tokens", 0)) for b in productive_today),
+            "output_tokens_today": sum(int(b.get("output_tokens", 0)) for b in productive_today),
             "total_tokens_today": sum(
-                int(b.get("input_tokens", 0)) + int(b.get("output_tokens", 0)) for b in today_entries
+                int(b.get("input_tokens", 0)) + int(b.get("output_tokens", 0)) for b in productive_today
             ),
-            "cumulative_input_tokens": sum(int(b.get("input_tokens", 0)) for b in all_bodies),
-            "cumulative_output_tokens": sum(int(b.get("output_tokens", 0)) for b in all_bodies),
+            "cumulative_input_tokens": sum(int(b.get("input_tokens", 0)) for b in productive_all),
+            "cumulative_output_tokens": sum(int(b.get("output_tokens", 0)) for b in productive_all),
             "ledger_entries": len(self.entries),
             "ledger_head": self.head,
         }

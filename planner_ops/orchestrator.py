@@ -3,10 +3,14 @@
 Strictly isolated from the official experiment executor and official research root.
 Connects:
 - Read-only verified ResearchMemory Rev.23 snapshot exporter (optional per wake)
+- Separate read-only inbox/ (Exporter-written basis.json) vs Planner-writable staging-inbox/
+  (staged verified basis.json + answer.json for verbatim Path-A run.sh)
 - Verbatim Path-A isolated WSL bwrap+seccomp+prlimit Planner runtime
 - Narrow Windows Job-bounded Codex role courier
 - Hash-chained local usage/call observation gate
 - Tamper-evident operational audit chain + external custody checkpoint reconciliation
+  (supports `reconcile-only` mode for least-privilege ProtoMindPlanner accounts where
+  only ProtoMindEvidence may write external checkpoints)
 """
 
 from __future__ import annotations
@@ -19,7 +23,6 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import sys
 from typing import Callable
 
 from .codex_courier import CourierConfig, MAX_STREAM_BYTES, execute_codex_role
@@ -36,6 +39,7 @@ from .runtime_pins import (
     assert_disjoint_from_official,
     assert_mutually_disjoint,
     assert_no_reparse_ancestors,
+    assert_regular_single_link,
     atomic_write_bytes,
     atomic_write_json,
     canonical_json,
@@ -50,6 +54,7 @@ from .windows_job import JobLimits
 class PlannerOpsLayout:
     root_dir: Path
     inbox_dir: Path
+    staging_inbox_dir: Path
     state_dir: Path
     audit_dir: Path
     records_dir: Path
@@ -70,6 +75,7 @@ class PlannerOpsLayout:
         return cls(
             root_dir=root,
             inbox_dir=root / "inbox",
+            staging_inbox_dir=root / "staging-inbox",
             state_dir=root / "state",
             audit_dir=root / "audit",
             records_dir=root / "role-records",
@@ -95,19 +101,53 @@ class PlannerOpsLayout:
         return self.audit_dir / "usage_ledger.json"
 
     def validate_boundaries(self) -> None:
-        for d in (self.root_dir, self.inbox_dir, self.state_dir, self.audit_dir, self.records_dir):
+        for d in (
+            self.root_dir,
+            self.inbox_dir,
+            self.staging_inbox_dir,
+            self.state_dir,
+            self.audit_dir,
+            self.records_dir,
+        ):
             assert_disjoint_from_official(d)
         if self.external_checkpoint_path is not None:
             assert_disjoint_from_official(self.external_checkpoint_path.parent)
         assert_mutually_disjoint(
-            self.inbox_dir, self.state_dir, self.audit_dir, self.records_dir, self.runtime_dir,
+            self.inbox_dir,
+            self.staging_inbox_dir,
+            self.state_dir,
+            self.audit_dir,
+            self.records_dir,
+            self.runtime_dir,
         )
 
-    def ensure_dirs(self) -> None:
+    def ensure_dirs(self, *, create_inbox: bool = False) -> None:
         self.validate_boundaries()
-        for d in (self.root_dir, self.inbox_dir, self.state_dir, self.audit_dir, self.records_dir):
+        writable_dirs = [
+            self.staging_inbox_dir,
+            self.state_dir,
+            self.audit_dir,
+            self.records_dir,
+        ]
+        if create_inbox:
+            writable_dirs.insert(0, self.inbox_dir)
+        if not self.root_dir.exists():
+            self.root_dir.mkdir(parents=True, exist_ok=True)
+        assert_no_reparse_ancestors(self.root_dir)
+        for d in writable_dirs:
             d.mkdir(parents=True, exist_ok=True)
             assert_no_reparse_ancestors(d)
+        if self.inbox_dir.exists():
+            assert_no_reparse_ancestors(self.inbox_dir)
+
+
+def _stage_verified_basis(layout: PlannerOpsLayout) -> None:
+    """Copy Exporter-written inbox/basis.json (read-only) into Planner-writable staging-inbox/."""
+    src = layout.inbox_dir / "basis.json"
+    raw = assert_regular_single_link(src, max_bytes=96_000)
+    dst = layout.staging_inbox_dir / "basis.json"
+    if not dst.is_file() or dst.read_bytes() != raw:
+        atomic_write_bytes(dst, raw)
 
 
 @contextmanager
@@ -160,12 +200,14 @@ def invoke_isolated_planner(layout: PlannerOpsLayout, action: str, *, timeout: f
     """Invoke the verbatim Path-A isolated WSL Planner runtime (bwrap + seccomp + prlimit)."""
     if action not in {"tick", "request", "submit", "status", "stop"}:
         raise ValueError(f"unsupported Planner action: {action}")
+    if action != "stop":
+        _stage_verified_basis(layout)
     if os.name == "nt":
         cmd = [
             "wsl.exe", "-d", layout.wsl_distro, "--cd", "/tmp", "--exec",
             "/bin/sh",
             windows_to_wsl_path(layout.runtime_dir / "run.sh"),
-            windows_to_wsl_path(layout.inbox_dir),
+            windows_to_wsl_path(layout.staging_inbox_dir),
             windows_to_wsl_path(layout.state_dir),
             action,
         ]
@@ -174,7 +216,7 @@ def invoke_isolated_planner(layout: PlannerOpsLayout, action: str, *, timeout: f
         cmd = [
             "/bin/sh",
             str(layout.runtime_dir / "run.sh"),
-            str(layout.inbox_dir),
+            str(layout.staging_inbox_dir),
             str(layout.state_dir),
             action,
         ]
@@ -192,30 +234,59 @@ def invoke_isolated_planner(layout: PlannerOpsLayout, action: str, *, timeout: f
 
 
 def request_stop(layout: PlannerOpsLayout) -> dict:
-    """Cooperatively stop both the isolated Planner (via locked stop) and operational courier."""
+    """Cooperatively stop both active Windows Jobs (immediate) and isolated Planner (locked).
+
+    Writes audit/STOP FIRST so any running Windows Job Object terminates within 5ms,
+    then calls locked WSL planner.py stop, then logs STOP_REQUESTED under audit_chain.lock.
+    Never writes external_checkpoint_path concurrently with an active wake.
+    """
     layout.ensure_dirs()
     pins = verify_planner_runtime_pins(layout.runtime_dir)
-    planner_out = invoke_isolated_planner(layout, "stop")
+
+    # 1. Immediate operational STOP marker -> 5ms Windows Job cancellation
     op_stop = layout.audit_dir / "STOP"
     if not (op_stop.exists() or op_stop.is_symlink()):
         atomic_write_bytes(op_stop, f"STOPPED_AT={datetime.now(timezone.utc).isoformat()}\n".encode("utf-8"))
+
+    # 2. Locked isolated Planner STOP marker
+    planner_out = invoke_isolated_planner(layout, "stop")
+
+    # 3. Serialized append to audit_chain.jsonl (locked reload-before-append)
     audit_chain = AuditChain(layout.audit_chain_path)
-    usage_ledger = UsageLedger(layout.usage_ledger_path)
     audit_chain.append("STOP_REQUESTED", {"planner": planner_out, "runtime_pins": pins})
-    if layout.external_checkpoint_path is not None:
-        write_external_checkpoint(
-            state_dir=layout.state_dir,
-            audit_chain=audit_chain,
-            usage_ledger=usage_ledger,
-            external_checkpoint_path=layout.external_checkpoint_path,
-            runtime_pins=pins,
-        )
+
     return {
         "artifact_type": "RESEARCH_DESIGN_PROPOSAL",
         "execution_authorized": False,
         "status": "STOPPED",
         "planner": planner_out,
     }
+
+
+def _has_zero_call_replay(records_dir: Path, task_id: str) -> bool:
+    """True if task_id already has a sealed answer OR a completed unsealed job.json (0 new calls)."""
+    run_dir = records_dir / task_id
+    if not run_dir.is_dir() or run_dir.is_symlink():
+        return False
+    answer_path = run_dir / "answer.json"
+    obs_path = run_dir / "observation.json"
+    if (answer_path.exists() and not answer_path.is_symlink()) and (
+        obs_path.exists() and not obs_path.is_symlink()
+    ):
+        return True
+    job_path = run_dir / "job.json"
+    if job_path.is_file() and not job_path.is_symlink():
+        try:
+            job = json.loads(job_path.read_bytes())
+            if (
+                job.get("returncode") == 0
+                and job.get("active_processes") == 0
+                and job.get("reason") in {"COMPLETED", "DESCENDANTS_AFTER_PARENT_EXIT"}
+            ):
+                return True
+        except (OSError, ValueError):
+            pass
+    return False
 
 
 def run_wake(
@@ -225,11 +296,19 @@ def run_wake(
     courier_config: CourierConfig | None = None,
     refresh_basis: bool = False,
     include_archive_summary: bool = False,
+    checkpoint_mode: str = "read-write",
     role_executor: Callable | None = None,
     day_utc: str | None = None,
 ) -> dict:
-    """Execute one bounded operational wake of the isolated Planner."""
-    layout.ensure_dirs()
+    """Execute one bounded operational wake of the isolated Planner.
+
+    checkpoint_mode:
+      - "reconcile-only": read & verify external checkpoint only (production ProtoMindPlanner ACLs)
+      - "read-write": reconcile before wake AND write updated checkpoint after wake (staging/dev)
+    """
+    if checkpoint_mode not in {"reconcile-only", "read-write"}:
+        raise ValueError(f"unsupported checkpoint_mode: {checkpoint_mode}")
+    layout.ensure_dirs(create_inbox=refresh_basis)
 
     with acquire_wake_lock(layout.lock_path) as got_lock:
         if not got_lock:
@@ -244,25 +323,40 @@ def run_wake(
         provider_limits = inspect_provider_limits()
         audit_chain = AuditChain(layout.audit_chain_path)
         usage_ledger = UsageLedger(layout.usage_ledger_path)
+        history_before = load_verified_planner_history(layout.state_dir)
 
-        # Always verify role records + external checkpoint lineage BEFORE any action!
-        record_check = verify_role_records(layout.records_dir)
+        # Always verify role records (cross-checked against audit_chain & history)
+        # AND reconcile external checkpoint lineage BEFORE any action!
+        record_check = verify_role_records(
+            layout.records_dir, audit_chain=audit_chain, history_events=history_before,
+        )
         custody_before = reconcile_external_checkpoint(
             state_dir=layout.state_dir,
             audit_chain=audit_chain,
             usage_ledger=usage_ledger,
             external_checkpoint_path=layout.external_checkpoint_path,
+            runtime_pins=pins,
         )
 
         # Fast-fail on STOP before exporting or ticking.
         if any(p.exists() or p.is_symlink() for p in layout.stop_paths):
             audit_chain.append("WAKE_STOPPED", {"reason": "stop_marker_present"})
+            cp_stopped = None
+            if layout.external_checkpoint_path is not None and checkpoint_mode == "read-write":
+                cp_stopped = write_external_checkpoint(
+                    state_dir=layout.state_dir,
+                    audit_chain=audit_chain,
+                    usage_ledger=usage_ledger,
+                    external_checkpoint_path=layout.external_checkpoint_path,
+                    runtime_pins=pins,
+                )
             return {
                 "artifact_type": "RESEARCH_DESIGN_PROPOSAL",
                 "execution_authorized": False,
                 "status": "STOPPED",
                 "runtime_pins": pins,
                 "custody": custody_before,
+                "external_checkpoint": cp_stopped,
                 "usage": usage_ledger.summary(day_utc=day_utc),
                 "provider_limits": provider_limits,
             }
@@ -301,23 +395,21 @@ def run_wake(
             active_task = pre_status.get("active")
             is_cached_replay = False
             if active_task is not None and active_task.get("basis") == pre_status.get("basis"):
-                cached_answer = layout.records_dir / active_task["id"] / "answer.json"
-                is_cached_replay = cached_answer.exists() and not cached_answer.is_symlink()
+                is_cached_replay = _has_zero_call_replay(layout.records_dir, active_task["id"])
 
             # Check whether this wake already completed work and hit per-wake call cap.
-            if not is_cached_replay and calls_dispatched >= usage_limits.max_calls_per_wake:
+            if not is_cached_replay and calls_dispatched >= usage_limits.max_calls_per_wake and calls_dispatched > 0:
                 if pre_status.get("remaining", 0) > 0 or active_task is not None:
                     wait_reason = f"per_wake_call_limit_reached ({calls_dispatched}/{usage_limits.max_calls_per_wake})"
                 break
 
-            # Enforce daily/total/token observation gate BEFORE issuing a new DISPATCH
+            # Enforce per-wake(including 0)/daily/total/token observation gate BEFORE issuing a new DISPATCH
             # so USAGE_LIMIT_WAIT never mutates history.json unnecessarily.
             if not is_cached_replay:
                 allowed, reason, _stats = usage_ledger.check_dispatch_allowed(
                     usage_limits, calls_this_wake=calls_dispatched, day_utc=day_utc,
                 )
                 if not allowed:
-                    # Still allow zero-mutation NO_NEW_INFORMATION detection when nothing is pending.
                     events_now = load_verified_planner_history(layout.state_dir)
                     basis_now = pre_status.get("basis")
                     basis_generated = any(
@@ -354,7 +446,6 @@ def run_wake(
                 raise RuntimeError(f"UNEXPECTED_TICK_STATUS: {tick_out}")
 
             task = tick_out["task"]
-
             req_out = invoke_isolated_planner(layout, "request")
             try:
                 response, observation, invoked_new = executor(
@@ -364,7 +455,7 @@ def run_wake(
                     usage_limits=usage_limits,
                     day_utc=day_utc,
                 )
-            except RuntimeError as exc:
+            except (RuntimeError, ValueError, KeyError) as exc:
                 msg = str(exc)
                 if msg.startswith("STOPPED:"):
                     final_status = "STOPPED"
@@ -379,12 +470,20 @@ def run_wake(
                     audit_chain.append("PROVIDER_QUOTA_WAIT", {"task_id": task["id"], "reason": msg})
                     break
                 audit_chain.append("ROLE_ERROR", {"task_id": task["id"], "error": msg})
+                if layout.external_checkpoint_path is not None and checkpoint_mode == "read-write":
+                    write_external_checkpoint(
+                        state_dir=layout.state_dir,
+                        audit_chain=audit_chain,
+                        usage_ledger=usage_ledger,
+                        external_checkpoint_path=layout.external_checkpoint_path,
+                        runtime_pins=pins,
+                    )
                 raise
 
             if invoked_new:
                 calls_dispatched += 1
 
-            # Re-check STOP right before writing inbox/answer.json and calling Planner submit.
+            # Re-check STOP right before writing staging-inbox/answer.json and calling Planner submit.
             if any(p.exists() or p.is_symlink() for p in layout.stop_paths):
                 final_status = "STOPPED"
                 wait_reason = "stop_marker_before_submit"
@@ -392,7 +491,7 @@ def run_wake(
                 audit_chain.append("STOPPED_BEFORE_SUBMIT", {"task_id": task["id"]})
                 break
 
-            atomic_write_json(layout.inbox_dir / "answer.json", response, indent=2)
+            atomic_write_json(layout.staging_inbox_dir / "answer.json", response, indent=2)
             submit_out = invoke_isolated_planner(layout, "submit")
             final_status = submit_out["status"]
             step_record = {
@@ -417,6 +516,7 @@ def run_wake(
                     "history_head": submit_out.get("head"),
                     "invoked_new_call": invoked_new,
                     "events_sha256": observation.get("events_sha256"),
+                    "answer_sha256": observation.get("answer_sha256"),
                 },
             )
 
@@ -435,6 +535,7 @@ def run_wake(
             "export": export_info,
             "runtime_pins": pins,
             "record_verification": record_check,
+            "checkpoint_mode": checkpoint_mode,
             "usage": usage_ledger.summary(day_utc=day_utc),
             "usage_limits": usage_ledger.limits_dict(usage_limits),
             "provider_limits": provider_limits,
@@ -450,7 +551,7 @@ def run_wake(
             },
         )
         checkpoint = None
-        if layout.external_checkpoint_path is not None:
+        if layout.external_checkpoint_path is not None and checkpoint_mode == "read-write":
             checkpoint = write_external_checkpoint(
                 state_dir=layout.state_dir,
                 audit_chain=audit_chain,
@@ -467,6 +568,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ProtoMind Planner-only autonomous research wake orchestrator")
     parser.add_argument("--root", required=True, type=Path, help="Isolated Planner operational root directory")
     parser.add_argument("--external-checkpoint", type=Path, default=None, help="External custody checkpoint JSON path")
+    parser.add_argument(
+        "--checkpoint-mode",
+        choices=("reconcile-only", "read-write"),
+        default="reconcile-only",
+        help="reconcile-only (production ProtoMindPlanner ACL) or read-write (dev/staging)",
+    )
     parser.add_argument("--action", choices=("wake", "status", "stop", "export"), default="wake")
     parser.add_argument("--refresh-basis", action="store_true", help="Refresh basis.json from official Rev.23 read-only")
     parser.add_argument("--include-archive-summary", action="store_true", help="Include audited E0 Phase 4 aggregate")
@@ -488,7 +595,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "stop":
             out = request_stop(layout)
         elif args.action == "export":
-            layout.ensure_dirs()
+            layout.ensure_dirs(create_inbox=True)
             out = {
                 "artifact_type": "RESEARCH_DESIGN_PROPOSAL",
                 "execution_authorized": False,
@@ -502,12 +609,14 @@ def main(argv: list[str] | None = None) -> int:
             pins = verify_planner_runtime_pins(layout.runtime_dir)
             audit_chain = AuditChain(layout.audit_chain_path)
             usage_ledger = UsageLedger(layout.usage_ledger_path)
-            rec = verify_role_records(layout.records_dir)
+            events = load_verified_planner_history(layout.state_dir)
+            rec = verify_role_records(layout.records_dir, audit_chain=audit_chain, history_events=events)
             cust = reconcile_external_checkpoint(
                 state_dir=layout.state_dir,
                 audit_chain=audit_chain,
                 usage_ledger=usage_ledger,
                 external_checkpoint_path=layout.external_checkpoint_path,
+                runtime_pins=pins,
             )
             p_status = invoke_isolated_planner(layout, "status")
             out = {
@@ -545,6 +654,7 @@ def main(argv: list[str] | None = None) -> int:
                 courier_config=courier_cfg,
                 refresh_basis=args.refresh_basis,
                 include_archive_summary=args.include_archive_summary,
+                checkpoint_mode=args.checkpoint_mode,
             )
         print(canonical_json(out), flush=True)
         return 0

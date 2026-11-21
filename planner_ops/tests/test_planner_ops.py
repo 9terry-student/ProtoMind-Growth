@@ -188,7 +188,7 @@ class PlannerOpsAuditTests(unittest.TestCase):
         self.ops_root = self.tmp_root / "planner_root"
         self.ext_cp = self.tmp_root / "external_custody" / "planner_checkpoint.json"
         self.layout = PlannerOpsLayout.from_root(self.ops_root, external_checkpoint_path=self.ext_cp)
-        self.layout.ensure_dirs()
+        self.layout.ensure_dirs(create_inbox=True)
         atomic_write_json(self.layout.inbox_dir / "basis.json", _sample_basis())
 
     def test_01_zero_pm_autonomous_or_b107d3f_imports(self) -> None:
@@ -246,6 +246,7 @@ class PlannerOpsAuditTests(unittest.TestCase):
         overlap = PlannerOpsLayout(
             root_dir=self.ops_root,
             inbox_dir=self.ops_root / "same",
+            staging_inbox_dir=self.ops_root / "staging2",
             state_dir=self.ops_root / "same",
             audit_dir=self.ops_root / "audit2",
             records_dir=self.ops_root / "rec2",
@@ -401,7 +402,7 @@ class PlannerOpsAuditTests(unittest.TestCase):
 
         # 6c. Cooperative request_stop creates both markers cleanly
         layout2 = PlannerOpsLayout.from_root(self.tmp_root / "stop_coop")
-        layout2.ensure_dirs()
+        layout2.ensure_dirs(create_inbox=True)
         atomic_write_json(layout2.inbox_dir / "basis.json", _sample_basis())
         s_out = request_stop(layout2)
         self.assertEqual(s_out["status"], "STOPPED")
@@ -501,8 +502,17 @@ class PlannerOpsAuditTests(unittest.TestCase):
         self.assertEqual(w3["steps"][1]["submit"]["status"], "WAIT_EXECUTION_AUTHORITY")
 
     def test_09_incomplete_crashed_attempt_never_blindly_retried(self) -> None:
+        from planner_ops.custody import write_external_checkpoint
+
         tick_out = invoke_isolated_planner(self.layout, "tick")
         task_id = tick_out["task"]["id"]
+        write_external_checkpoint(
+            state_dir=self.layout.state_dir,
+            audit_chain=AuditChain(self.layout.audit_chain_path),
+            usage_ledger=UsageLedger(self.layout.usage_ledger_path),
+            external_checkpoint_path=self.ext_cp,
+            runtime_pins=verify_planner_runtime_pins(),
+        )
         # Create an incomplete attempt dir (crashed mid-flight, no job.json / answer.json)
         (self.layout.records_dir / task_id).mkdir(parents=True)
         exec_fn, counter = _make_stub_executor([])
@@ -542,7 +552,7 @@ class PlannerOpsAuditTests(unittest.TestCase):
 
         # Token observation gate test: single-call output limit exceeded -> rejected
         layout_tok = PlannerOpsLayout.from_root(self.tmp_root / "tok_limit")
-        layout_tok.ensure_dirs()
+        layout_tok.ensure_dirs(create_inbox=True)
         atomic_write_json(layout_tok.inbox_dir / "basis.json", _sample_basis())
         big_exec, _ = _make_stub_executor([director_ans], tokens=(5000, 12000))
         with self.assertRaisesRegex(RuntimeError, "OBSERVED_TOKEN_BUDGET_EXCEEDED"):
@@ -659,6 +669,9 @@ class PlannerOpsAuditTests(unittest.TestCase):
         archived = list((self.layout.records_dir / "_provider_quota_attempts").glob("quota-task-1-*"))
         self.assertEqual(len(archived), 1)
         self.assertEqual(q_ledger.entries[-1]["body"]["status"], "PROVIDER_QUOTA_WAIT")
+        # Provider quota wait must NOT burn productive calls_today
+        self.assertEqual(q_ledger.summary()["calls_today"], 0)
+        self.assertEqual(q_ledger.summary()["provider_quota_waits_today"], 1)
 
     def test_14_hidden_vbs_launcher_and_install_boundary_verifier(self) -> None:
         if os.name == "nt":
@@ -685,6 +698,198 @@ class PlannerOpsAuditTests(unittest.TestCase):
         self.assertIn(boundary["verdict"], {"PASS", "NEEDS_ADMIN_INSTALL"})
         self.assertEqual(boundary["checks"]["official_scheduler_non_collision"]["status"], "PASS")
         self.assertFalse(boundary["checks"]["provider_usage_limit_transparency"]["provider_limits"]["local_gate_guarantees_provider_spend_cap"])
+
+    def test_15_readonly_inbox_and_reconcile_only_checkpoint_mode(self) -> None:
+        from planner_ops.custody import main as custody_main
+
+        director_ans = {
+            "candidates": [_candidate("ACL split A?"), _candidate("ACL split B?", priority=2)],
+            "no_new_information": None,
+        }
+        exec_fn, _ = _make_stub_executor([director_ans])
+        # Run wake in reconcile-only mode (simulating ProtoMindPlanner read-only checkpoint + read-only inbox)
+        inbox_before = sorted(p.name for p in self.layout.inbox_dir.iterdir())
+        res = run_wake(
+            self.layout,
+            usage_limits=UsageLimits(max_calls_per_wake=1),
+            checkpoint_mode="reconcile-only",
+            role_executor=exec_fn,
+        )
+        self.assertEqual(res["checkpoint_mode"], "reconcile-only")
+        self.assertIsNone(res["external_checkpoint"])
+        self.assertFalse(self.ext_cp.exists())
+        # inbox_dir MUST remain untouched (answer.json written only into staging-inbox/)
+        self.assertEqual(sorted(p.name for p in self.layout.inbox_dir.iterdir()), inbox_before)
+        self.assertTrue((self.layout.staging_inbox_dir / "answer.json").is_file())
+
+        # Separate ProtoMindEvidence CLI writes the external checkpoint cleanly
+        rc = custody_main(["--planner-root", str(self.ops_root), "--checkpoint", str(self.ext_cp), "--action", "write-checkpoint"])
+        self.assertEqual(rc, 0)
+        self.assertTrue(self.ext_cp.is_file())
+        rc2 = custody_main(["--planner-root", str(self.ops_root), "--checkpoint", str(self.ext_cp), "--action", "verify"])
+        self.assertEqual(rc2, 0)
+
+    def test_16_concurrent_request_stop_preserves_audit_chain_no_clobber(self) -> None:
+        director_ans = {
+            "candidates": [_candidate("Race A?"), _candidate("Race B?", priority=2)],
+            "no_new_information": None,
+        }
+        base_exec, _ = _make_stub_executor([director_ans])
+
+        def _exec_with_concurrent_stop(request, *, config, usage_ledger, usage_limits, day_utc=None):
+            # Simulate operator calling request_stop() while run_wake() is mid-flight!
+            request_stop(self.layout)
+            return base_exec(
+                request, config=config, usage_ledger=usage_ledger, usage_limits=usage_limits, day_utc=day_utc,
+            )
+
+        res = run_wake(
+            self.layout,
+            usage_limits=UsageLimits(max_calls_per_wake=1),
+            role_executor=_exec_with_concurrent_stop,
+        )
+        self.assertEqual(res["status"], "STOPPED")
+        chain = AuditChain(self.layout.audit_chain_path)
+        etypes = [e["body"]["event_type"] for e in chain.entries]
+        # BOTH STOP_REQUESTED (from request_stop) and ROLE_STOPPED + WAKE_COMPLETED (from run_wake) must survive!
+        self.assertIn("STOP_REQUESTED", etypes)
+        self.assertIn("ROLE_STOPPED", etypes)
+        self.assertIn("WAKE_COMPLETED", etypes)
+
+    def test_17_custody_blocks_deleted_observation_rewritten_events_and_deleted_checkpoint(self) -> None:
+        director_ans = {
+            "candidates": [_candidate("Custody A?"), _candidate("Custody B?", priority=2)],
+            "no_new_information": None,
+        }
+        exec_fn, _ = _make_stub_executor([director_ans])
+        w1 = run_wake(self.layout, usage_limits=UsageLimits(max_calls_per_wake=1), role_executor=exec_fn)
+        task_id = w1["steps"][0]["tick"]["task"]["id"]
+        task_dir = self.layout.records_dir / task_id
+        obs_path = task_dir / "observation.json"
+        events_path = task_dir / "events.jsonl"
+        orig_obs = obs_path.read_bytes()
+        orig_events = events_path.read_bytes()
+
+        # 17a. Deleting observation.json on a submitted task MUST fail closed!
+        obs_path.unlink()
+        with self.assertRaisesRegex(RuntimeError, "TAMPER_DETECTED"):
+            run_wake(self.layout, usage_limits=UsageLimits(max_calls_per_wake=1), role_executor=exec_fn)
+        obs_path.write_bytes(orig_obs)
+
+        # 17b. Rewriting events.jsonl AND recomputing observation.json MUST fail closed against audit_chain!
+        events_path.write_bytes(orig_events + b"\n")
+        forged_obs = json.loads(orig_obs)
+        forged_obs["events_sha256"] = sha256_bytes(events_path.read_bytes())
+        atomic_write_json(obs_path, forged_obs)
+        with self.assertRaisesRegex(RuntimeError, "TAMPER_DETECTED"):
+            run_wake(self.layout, usage_limits=UsageLimits(max_calls_per_wake=1), role_executor=exec_fn)
+        events_path.write_bytes(orig_events)
+        obs_path.write_bytes(orig_obs)
+
+        # 17c. Deleting external checkpoint while local state is non-empty MUST fail closed!
+        orig_cp = self.ext_cp.read_bytes()
+        self.ext_cp.unlink()
+        with self.assertRaisesRegex(RuntimeError, "CUSTODY_MISMATCH"):
+            run_wake(self.layout, usage_limits=UsageLimits(max_calls_per_wake=1), role_executor=exec_fn)
+        self.ext_cp.write_bytes(orig_cp)
+
+    def test_18_rc0_quota_archive_torn_seal_malformed_json_and_zero_wake_cap(self) -> None:
+        from planner_ops.codex_courier import CourierConfig, _accept_and_seal_record, execute_codex_role
+
+        # 18a. max_calls_per_wake=0 -> USAGE_LIMIT_WAIT + audit event
+        w0 = run_wake(self.layout, usage_limits=UsageLimits(max_calls_per_wake=0))
+        self.assertEqual(w0["status"], "USAGE_LIMIT_WAIT")
+        chain0 = AuditChain(self.layout.audit_chain_path)
+        self.assertIn("USAGE_LIMIT_WAIT", [e["body"]["event_type"] for e in chain0.entries])
+
+        # 18b. rc==0 PROVIDER_QUOTA_WAIT archives run_dir so future wakes never wedge
+        q_run = self.layout.records_dir / "rc0-quota-task"
+        q_run.mkdir(parents=True)
+        (q_run / "prompt.json").write_text("{}", encoding="utf-8")
+        (q_run / "stderr.log").write_text("", encoding="utf-8")
+        (q_run / "events.jsonl").write_text(
+            json.dumps({"type": "thread.started", "thread_id": "t0"}) + "\n"
+            + json.dumps({"type": "turn.failed", "error": {"message": "You've hit your usage limit"}}) + "\n",
+            encoding="utf-8",
+        )
+        q_job = {"reason": "COMPLETED", "returncode": 0, "active_processes": 0, "wall_seconds": 0.5, "cpu_seconds": 0.1, "peak_committed_bytes": 1024}
+        atomic_write_json(q_run / "job.json", q_job)
+        ledger = UsageLedger(self.layout.usage_ledger_path)
+        with self.assertRaisesRegex(RuntimeError, "PROVIDER_QUOTA_WAIT"):
+            _accept_and_seal_record(
+                run_dir=q_run,
+                task={"id": "rc0-quota-task", "role": "director", "request_sha256": "1" * 64},
+                job_receipt=q_job,
+                stop_paths=self.layout.stop_paths,
+                usage_limits=UsageLimits(),
+                usage_ledger=ledger,
+                record_usage=True,
+            )
+        self.assertFalse(q_run.exists())
+
+        # 18c. Malformed JSON in events.jsonl still records the executed call in usage_ledger!
+        bad_run = self.layout.records_dir / "malformed-task"
+        bad_run.mkdir(parents=True)
+        (bad_run / "prompt.json").write_text("{}", encoding="utf-8")
+        (bad_run / "stderr.log").write_text("", encoding="utf-8")
+        (bad_run / "events.jsonl").write_text("{not-valid-json\n", encoding="utf-8")
+        atomic_write_json(bad_run / "job.json", q_job)
+        before_entries = len(ledger.entries)
+        with self.assertRaisesRegex(RuntimeError, "MALFORMED_CODEX_EVENTS"):
+            _accept_and_seal_record(
+                run_dir=bad_run,
+                task={"id": "malformed-task", "role": "director", "request_sha256": "2" * 64},
+                job_receipt=q_job,
+                stop_paths=self.layout.stop_paths,
+                usage_limits=UsageLimits(),
+                usage_ledger=ledger,
+                record_usage=True,
+            )
+        self.assertEqual(len(ledger.entries), before_entries + 1)
+        self.assertTrue(ledger.entries[-1]["body"]["status"].startswith("ERROR:MALFORMED_CODEX_EVENTS"))
+
+        # 18d. Torn-seal recovery (answer.json present, observation.json missing, job.json+events.jsonl intact)
+        # succeeds with 0 new calls even when daily call limit is full!
+        layout_torn = PlannerOpsLayout.from_root(self.tmp_root / "torn_seal")
+        layout_torn.ensure_dirs(create_inbox=True)
+        atomic_write_json(layout_torn.inbox_dir / "basis.json", _sample_basis())
+        tick_out = invoke_isolated_planner(layout_torn, "tick")
+        req_out = invoke_isolated_planner(layout_torn, "request")
+        t_dir = layout_torn.records_dir / req_out["task"]["id"]
+        t_dir.mkdir(parents=True)
+        (t_dir / "prompt.json").write_bytes(req_out["prompt"].encode("utf-8"))
+        (t_dir / "stderr.log").write_bytes(b"")
+        ans_obj = {"candidates": [_candidate("Torn A?"), _candidate("Torn B?", priority=2)], "no_new_information": None}
+        (t_dir / "events.jsonl").write_text(
+            json.dumps({"type": "thread.started", "thread_id": "t-torn"}) + "\n"
+            + json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": json.dumps(ans_obj)}}) + "\n"
+            + json.dumps({"type": "turn.completed", "usage": {"input_tokens": 500, "output_tokens": 100}}) + "\n",
+            encoding="utf-8",
+        )
+        atomic_write_json(t_dir / "job.json", q_job)
+        # Write answer.json WITHOUT observation.json to simulate crash mid-seal!
+        atomic_write_json(t_dir / "answer.json", {"task_id": req_out["task"]["id"], "request_sha256": req_out["task"]["request_sha256"], "answer": ans_obj})
+        # Run wake with max_calls_per_day=0 (daily budget exhausted) -> MUST still seal & submit with 0 new calls!
+        res_torn = run_wake(
+            layout_torn,
+            usage_limits=UsageLimits(max_calls_per_wake=1, max_calls_per_day=0),
+            role_executor=execute_codex_role,
+        )
+        self.assertEqual(res_torn["calls_dispatched_this_wake"], 0)
+        self.assertEqual(res_torn["steps"][0]["submit"]["status"], "NEW_HYPOTHESIS")
+        self.assertTrue((t_dir / "observation.json").is_file())
+
+    def test_19_prelaunch_stop_cleans_unused_run_dir(self) -> None:
+        from planner_ops.codex_courier import CourierConfig, execute_codex_role
+
+        tick_out = invoke_isolated_planner(self.layout, "tick")
+        req_out = invoke_isolated_planner(self.layout, "request")
+        (self.layout.audit_dir / "STOP").write_text("STOP\n", encoding="utf-8")
+        cfg = CourierConfig(records_dir=self.layout.records_dir, stop_paths=self.layout.stop_paths)
+        with self.assertRaisesRegex(RuntimeError, "STOPPED:"):
+            execute_codex_role(req_out, config=cfg, usage_ledger=UsageLedger(self.layout.usage_ledger_path), usage_limits=UsageLimits())
+        # Verify NO orphaned run_dir was left behind!
+        self.assertFalse((self.layout.records_dir / req_out["task"]["id"]).exists())
 
 
 if __name__ == "__main__":

@@ -275,6 +275,24 @@ def _run_owned_job(
     resume_thread = _bind(kernel, "ResumeThread", dword, hdl)
     get_affinity = _bind(kernel, "GetProcessAffinityMask", boolean, hdl, ptr, ptr)
     get_current = _bind(kernel, "GetCurrentProcess", hdl)
+    create_file = _bind(kernel, "CreateFileW", hdl, wt.LPCWSTR, dword, dword, ptr, dword, dword, hdl)
+    get_file_size_ex = _bind(kernel, "GetFileSizeEx", boolean, hdl, ptr)
+
+    def _live_file_size(p: Path) -> int:
+        # Query actual live byte length via GetFileSizeEx (FILE_SHARE_READ|WRITE|DELETE)
+        # so un-flushed NTFS writes cannot lag behind directory metadata.
+        fh = create_file(str(p), 0x00000080, 0x7, None, 3, 0x80, None)
+        if fh not in (0, None, ct.c_void_p(-1).value):
+            try:
+                sz = ct.c_int64()
+                if get_file_size_ex(fh, ct.byref(sz)):
+                    return int(sz.value)
+            finally:
+                close(fh)
+        try:
+            return p.stat().st_size
+        except FileNotFoundError:
+            return 0
 
     avail_mask, sys_mask = ct.c_size_t(), ct.c_size_t()
     _check(get_affinity(get_current(), ct.byref(avail_mask), ct.byref(sys_mask)))
@@ -338,11 +356,8 @@ def _run_owned_job(
                 return "WALL_LIMIT"
             if limits.max_stream_bytes is not None:
                 for sp in stream_paths:
-                    try:
-                        if sp.stat().st_size > limits.max_stream_bytes:
-                            return "STREAM_LIMIT"
-                    except FileNotFoundError:
-                        pass
+                    if _live_file_size(sp) > limits.max_stream_bytes:
+                        return "STREAM_LIMIT"
             return None
 
         reason = check_cancel()
