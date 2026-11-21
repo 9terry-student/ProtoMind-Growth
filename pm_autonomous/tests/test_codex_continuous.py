@@ -129,7 +129,8 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
             raise KeyboardInterrupt("terminated during reset wait")
         clock += seconds
 
-    def observe(_cli, sandbox):
+    def observe(_cli, sandbox, stop):
+        assert stop == root / 'state/STOP_REQUEST.json'
         probes.append((sandbox, clock))
         if len(probes) == 2:
             raise _exhaustion(clock)
@@ -145,6 +146,7 @@ def test_continuous_three_cycles_succession_quota_and_crash_recovery(tmp_path, m
         if len(calls) == 1:
             write_events(attempt / "events.jsonl", *common,
                          {"type": "turn.failed", "error": {"message": "usage limit reached"}})
+            atomic_write_json(attempt / "PROCESS_EXIT.json", {"returncode": 1, "job_exit": {"active_processes": 0}})
             return
         if role == "director":
             index = len(proposals) + 1

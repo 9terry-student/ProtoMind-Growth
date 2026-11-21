@@ -109,7 +109,7 @@ def review_phase3(point: Path, job: dict, stop: Path, cli: str | None):
     receipt = point / "INDEPENDENT_REVIEW.json"
     for index, attempt in enumerate(attempts, 1):
         if index > 1:
-            _wait_from_disk(attempt / "QUOTA_WAIT.json", binding, require_receipt=True)
+            _wait_from_disk(attempt / "QUOTA_WAIT.json", binding, require_receipt=True, require_rejection=True)
         if index < len(attempts):
             verify_native_exit(attempt)
             require(_dispatch_evidence(attempt, binding, prompt)[3] == "CODEX_QUOTA",
@@ -132,7 +132,7 @@ def review_phase3(point: Path, job: dict, stop: Path, cli: str | None):
             if time.time() < pending.plan["not_before_unix"]:
                 raise pending
         try:
-            quota = observe_quota(cli, sandbox)
+            quota = observe_quota(cli, sandbox, stop)
         except CodexQuotaExhausted as exc:
             _save_quota_wait(wait, binding, exc)
             raise
@@ -156,7 +156,7 @@ def review_phase3(point: Path, job: dict, stop: Path, cli: str | None):
             return None
         require(load_json(dispatch)["cli_sha256"] == sha_file(cli), "reviewer executable changed before launch")
         if not fresh:
-            observe_quota(cli, attempt / "sandbox")
+            observe_quota(cli, attempt / "sandbox", stop)
         with stop_boundary(adapter, stop):
             # Streams are opened before the spawn marker. Empty preparations can be recreated safely.
             # A confirmed Popen failure is also known to have created no child.
@@ -171,7 +171,7 @@ def review_phase3(point: Path, job: dict, stop: Path, cli: str | None):
     if category == "CODEX_QUOTA" and not receipt.exists() and cli is not None:
         if len(attempts) >= 3:
             raise RuntimeError("WAIT_PROTOCOL:Phase 3 Reviewer exhausted its confirmed retry bound")
-        _wait_after_rejected_turn(cli, attempt, binding)
+        _wait_after_rejected_turn(cli, attempt, binding, stop=stop)
     if category != "COMPLETED":
         raise RuntimeError(f"{category}:Phase 3 Reviewer dispatch has no completed answer")
     response = _decode_response(answer, ENVELOPE)

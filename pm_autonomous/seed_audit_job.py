@@ -170,7 +170,7 @@ def completed_review(root: Path, task: dict, excluded_threads: set) -> dict | No
     if len(attempts) > 1:
         # Every attempt after a dispatch is authorized only by a provider-bound reset.
         for attempt in attempts[1:]:
-            _wait_from_disk(attempt / "QUOTA_WAIT.json", binding, require_receipt=True)
+            _wait_from_disk(attempt / "QUOTA_WAIT.json", binding, require_receipt=True, require_rejection=True)
     if not attempts or not (attempts[-1] / "DISPATCH.json").is_file():
         if review_path.exists():
             raise RuntimeError("INTEGRITY_FAILURE:seed audit review has no dispatch")
@@ -222,7 +222,7 @@ def service_review(root: Path, task: dict, excluded_threads: set, cli: str) -> N
         attempt = attempts[-1] if attempts else point / "attempt-01"
         if (attempt / "DISPATCH.json").is_file():
             # completed_review already required a verified terminal quota rejection.
-            _wait_after_rejected_turn(cli, attempt, binding)
+            _wait_after_rejected_turn(cli, attempt, binding, stop=stop)
         sandbox = attempt / "sandbox"
         sandbox.mkdir(parents=True, exist_ok=True)
         if any(sandbox.iterdir()):
@@ -233,7 +233,7 @@ def service_review(root: Path, task: dict, excluded_threads: set, cli: str) -> N
             if time.time() < pending.plan["not_before_unix"]:
                 raise pending
         try:
-            quota = observe_quota(cli, sandbox)
+            quota = observe_quota(cli, sandbox, stop)
         except CodexQuotaExhausted as exc:
             _save_quota_wait(wait, binding, exc)
             raise
@@ -247,5 +247,5 @@ def service_review(root: Path, task: dict, excluded_threads: set, cli: str) -> N
         launch_turn(cli, attempt, 600, stop)
         outcome = completed_review(root, task, excluded_threads)
         if outcome is None:
-            _wait_after_rejected_turn(cli, attempt, binding)
+            _wait_after_rejected_turn(cli, attempt, binding, stop=stop)
     once_write_json(point / "REVIEW.json", outcome)

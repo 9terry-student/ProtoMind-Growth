@@ -307,7 +307,7 @@ def turn(cli, point, role, request, schema, stop, custody, *, verify_only=False)
         if len(attempts) > 1 and not any(attempts[-1].iterdir()):
             attempts.pop()
         for previous in attempts[1:]:
-            _wait_from_disk(previous / "QUOTA_WAIT.json", binding, require_receipt=True)
+            _wait_from_disk(previous / "QUOTA_WAIT.json", binding, require_receipt=True, require_rejection=True)
         attempt = attempts[-1] if attempts else point / "attempt-01"
         dispatch = attempt / "DISPATCH.json"
         exit_file = attempt / "PROCESS_EXIT.json"
@@ -1020,6 +1020,11 @@ def verify_finished(paths, work, point, ledger, stop, custody):
     return head, intent, evaluation, outcome
 
 
+def completed_directors(sessions):
+    return [item["row"]["session"] for item in sessions if item["intent"]["produce_director"]
+            and item["row"]["outcome"]["status"] != "INTERRUPTED"]
+
+
 def history(paths, memory_dir, work, stop, custody):
     previous = []
     for path in sorted(memory_dir.glob("*.json")):
@@ -1045,9 +1050,7 @@ def history(paths, memory_dir, work, stop, custody):
         next_row = successors[0]
         intent = next_row["intent"]
         outcomes = [item["row"]["outcome"] for item in ordered]
-        require(set(intent["prior_directors"]) == {item["row"]["session"] for item in ordered
-                                                    if item["intent"]["produce_director"]
-                                                    and item["row"]["outcome"]["status"] != "INTERRUPTED"}
+        require(set(intent["prior_directors"]) == set(completed_directors(ordered))
                 and set(intent["excluded"]) == {row["candidate_id"] for row in outcomes if row["candidate_id"]}
                 and set(intent["completed_measurements"]) == {row["measurement_id"] for row in outcomes
                                                                if row["measurement_id"]},
@@ -1116,7 +1119,7 @@ def next_intent(packet, previous, input_hash, ledger_head, grant):
             "completed_measurements": measured, "prior_designs": prior_designs,
             "grant_sha256": grant, "fallback": fallback,
             "produce_director": not last or bool(failure) or not unreviewed,
-            "prior_directors": [item["row"]["session"] for item in previous if item["intent"]["produce_director"]],
+            "prior_directors": completed_directors(previous),
             "failure_context": failure, "previous_outcome": previous[-1]["row"]["outcome_sha256"] if previous else None}, None
 
 

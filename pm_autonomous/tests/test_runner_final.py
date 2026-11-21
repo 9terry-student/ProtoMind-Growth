@@ -21,9 +21,9 @@ from pm_autonomous.tests.test_hypothesis_selection import candidate, scripted_ro
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows Job Objects and file handles")
 
 
-def quota_rejection(attempt):
+def quota_rejection(attempt, binding=None):
     (attempt / "sandbox").mkdir(parents=True)
-    atomic_write_json(attempt / "DISPATCH.json", {"fixture": True})
+    atomic_write_json(attempt / "DISPATCH.json", {"binding": binding, "cli_sha256": sha_file(sys.executable)})
     atomic_write_json(attempt / "PROCESS_EXIT.json", {"returncode": 1})
     events = [
         {"type": "thread.started", "thread_id": str(uuid4())}, {"type": "turn.started"},
@@ -34,14 +34,14 @@ def quota_rejection(attempt):
 
 def test_quota_already_recovered_has_bounded_retry(tmp_path, monkeypatch):
     prior = tmp_path / "attempt-01"
-    quota_rejection(prior)
     binding = {"proposal": "fixture"}
+    quota_rejection(prior, binding)
     receipt = {"source": "codex_app_server:account/rateLimits/read", "observed_at": "2026-11-21T02:00:00+00:00",
                "primary": {"usedPercent": 10}, "secondary": {"usedPercent": 20},
                "credits": {"hasCredits": False, "unlimited": False, "balance": "0"}, "spend_control_reached": False}
     monkeypatch.setattr(cli, "observe_quota", lambda *_: receipt)
     with pytest.raises(cli.CodexQuotaExhausted):
-        cli._wait_after_rejected_turn("fixture.exe", prior, binding)
+        cli._wait_after_rejected_turn(sys.executable, prior, binding)
     path = tmp_path / "attempt-02/QUOTA_WAIT.json"
     wait = cli._wait_from_disk(path, binding, require_receipt=True)
     assert wait.plan["reason"] == "CAPACITY_VERIFIED"
@@ -87,6 +87,7 @@ def test_pending_authority_change_does_not_repeat_roles_or_drop_alternatives(sel
     assert len(calls) == 1
     assert selection.run()["status"] == "HYPOTHESIS_EVALUATION"
     assert selection.run()["question"].startswith("alternative")
+    assert selection.run()["status"] == "HYPOTHESIS_EVALUATION"
 
 
 def test_rejected_recount_design_has_no_completed_measurement(selection, monkeypatch):
@@ -354,3 +355,69 @@ def test_broker_rollback_after_crash_during_lease_release(selection, record_prop
     assert settled == ("RELEASED", .25) and release_count == 1
     record_property("native_rollback", json.dumps({"exit": child.returncode, "restored": initial,
                                                    "settled": settled, "release_events": release_count}))
+
+
+@pytest.mark.parametrize("damage", ["exit", "reset_binding"])
+def test_automatic_quota_retry_requires_a_complete_rejection(tmp_path, monkeypatch, damage):
+    prior = tmp_path / "attempt-01"
+    binding = {"proposal": "fixture"}
+    quota_rejection(prior, binding)
+    if damage == "exit":
+        (prior / "PROCESS_EXIT.json").unlink()
+        monkeypatch.setattr(cli, "observe_quota", lambda *_: pytest.fail("quota call without confirmed exit"))
+        with pytest.raises(RuntimeError, match="confirmed .*exit"):
+            cli._wait_after_rejected_turn(sys.executable, prior, binding)
+        return
+
+    receipt = {"source": "codex_app_server:account/rateLimits/read", "observed_at": "2026-11-21T02:00:00+00:00",
+               "limits": {"rateLimits": {"limitId": "codex", "primary": {"usedPercent": 100, "resetsAt": 1795230000},
+                                         "secondary": {"usedPercent": 20}, "spendControlReached": False}}}
+    plan = cli.reset_plan(receipt, now=1795226400)
+    assert plan
+    wait_file = tmp_path / "attempt-02/QUOTA_WAIT.json"
+    stop = tmp_path / "STOP_REQUEST.json"
+
+    def observe(_cli, _sandbox, marker):
+        assert marker == stop
+        raise cli.CodexQuotaExhausted(plan, receipt)
+
+    monkeypatch.setattr(cli, "observe_quota", observe)
+    stop.touch()
+    with pytest.raises(RuntimeError, match="STOPPED"):
+        cli._wait_after_rejected_turn(sys.executable, prior, binding, stop=stop)
+    stop.unlink()
+    with pytest.raises(cli.CodexQuotaExhausted):
+        cli._wait_after_rejected_turn(sys.executable, prior, binding, stop=stop)
+    assert cli._wait_from_disk(wait_file, binding, require_receipt=True, require_rejection=True).plan == plan
+    body = load_json(wait_file)
+    del body["rejected"]
+    atomic_write_json(wait_file, body)
+    with pytest.raises(RuntimeError, match="process exit binding"):
+        cli._wait_from_disk(wait_file, binding, require_receipt=True, require_rejection=True)
+
+
+def test_raw_marker_after_last_native_check_still_terminates_job(tmp_path, monkeypatch, record_property):
+    from contextlib import nullcontext
+    import _winapi
+    from pm_autonomous import bounded_windows_worker as native
+
+    marker = tmp_path / "STOP_REQUEST.json"
+    get_api = native._api
+
+    def api(kernel, name, result, *arguments):
+        operation = get_api(kernel, name, result, *arguments)
+        if name != "ResumeThread":
+            return operation
+
+        def inject(thread):
+            marker.touch()
+            return operation(thread)
+
+        return inject
+
+    monkeypatch.setattr(native, "_api", api)
+    receipt = native._run_owned_job([sys.executable, "-c", "import time; time.sleep(30)"],
+                                   tmp_path, native.Limits(.5, 2, 64 * 1024**2), (marker,), nullcontext,
+                                   _winapi.GetCurrentProcess(), (), time.monotonic() + 2)
+    assert receipt["reason"] == "STOPPED" and receipt["active_processes"] == 0
+    record_property("native_resume_race", json.dumps(receipt))

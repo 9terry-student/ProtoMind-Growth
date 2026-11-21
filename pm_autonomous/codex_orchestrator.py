@@ -218,8 +218,10 @@ def quota_process(cli, cwd, stop, start_guard):
                 stdout.close()
 
 
-def observe_quota(cli: str, cwd: Path, *, stop=None, start_guard=None) -> dict[str, Any]:
+def observe_quota(cli: str, cwd: Path, stop=None, *, start_guard=None) -> dict[str, Any]:
     """Check ChatGPT account and included capacity before each new dispatch."""
+    if stop is not None and stop.exists():
+        raise RuntimeError("STOPPED:stop requested before quota observation")
     with quota_process(cli, cwd, stop, start_guard) as (stdin, stdout):
         def send(message: dict) -> None:
             stdin.write(json.dumps(message) + "\n")
@@ -391,9 +393,19 @@ def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path, *, start_gu
         raise RuntimeError(interrupted)
 
 
-def _rejection_binding(attempt):
-    return {name: sha_file(attempt / name) for name in ("DISPATCH.json", "events.jsonl", "PROCESS_EXIT.json")
-            if (attempt / name).is_file()}
+def _rejection_binding(attempt, binding):
+    names = ("DISPATCH.json", "events.jsonl", "PROCESS_EXIT.json")
+    if not all((attempt / name).is_file() for name in names):
+        raise RuntimeError("UNKNOWN_OUTCOME:quota rejection lacks confirmed process exit")
+    dispatch = load_json(attempt / "DISPATCH.json")
+    exit_record = load_json(attempt / "PROCESS_EXIT.json")
+    job_exit = exit_record.get("job_exit")
+    if (dispatch.get("binding") != binding or exit_record.get("interrupted")
+            or type(exit_record.get("returncode")) is not int
+            or (job_exit is not None and job_exit.get("active_processes") != 0)
+            or read_turn(attempt / "events.jsonl")[3] != "CODEX_QUOTA"):
+        raise RuntimeError("INTEGRITY_FAILURE:original rejection is not a confirmed zero-answer quota turn")
+    return {name: sha_file(attempt / name) for name in names}
 
 
 def _save_quota_wait(path: Path, binding: dict, exc: CodexQuotaExhausted, *, rejected=None) -> None:
@@ -418,16 +430,23 @@ def _admitted_retry(receipt):
     return {"not_before_unix": math.ceil(observed), "reason": "CAPACITY_VERIFIED", "blocked_windows": []}
 
 
-def _wait_from_disk(path: Path, binding: dict, *, require_receipt: bool) -> CodexQuotaExhausted:
+def _wait_from_disk(path: Path, binding: dict, *, require_receipt: bool,
+                    require_rejection=False) -> CodexQuotaExhausted:
     stored = load_json(path)
     plan, receipt = stored["plan"], stored.get("receipt")
     if stored.get("binding") != binding or type(plan.get("not_before_unix")) is not int:
         raise RuntimeError("INTEGRITY_FAILURE:quota wait binding mismatch")
     rejected = stored.get("rejected")
+    if require_rejection and rejected is None:
+        raise RuntimeError("INTEGRITY_FAILURE:quota retry lacks its process exit binding")
     if rejected is not None:
         parent_attempt = path.parent
         prior = parent_attempt.with_name(f"attempt-{int(parent_attempt.name[8:]) - 1:02d}")
-        if rejected != _rejection_binding(prior) or read_turn(prior / "events.jsonl")[3] != "CODEX_QUOTA":
+        try:
+            confirmed = _rejection_binding(prior, binding)
+        except RuntimeError as exc:
+            raise RuntimeError("INTEGRITY_FAILURE:cannot verify the original rejection") from exc
+        if rejected != confirmed:
             raise RuntimeError("INTEGRITY_FAILURE:quota retry differs from the original rejection")
     if receipt is not None:
         if plan.get("reason") == "CAPACITY_VERIFIED":
@@ -446,21 +465,41 @@ def _wait_after_rejected_turn(cli: str, attempt: Path, binding: dict, *, stop=No
                               pin_directory=None) -> None:
     if int(attempt.name[8:]) >= 3:
         raise RuntimeError("WAIT_PROTOCOL:Codex quota retry bound reached")
-    try:
-        if start_guard is None and stop is None:
-            receipt = observe_quota(cli, attempt / "sandbox")
-        else:
-            receipt = observe_quota(cli, attempt / "sandbox", stop=stop, start_guard=start_guard)
-    except CodexQuotaExhausted as rejected:
-        wait = rejected
-    else:
-        wait = CodexQuotaExhausted(_admitted_retry(receipt), receipt)
+    if stop is not None and stop.exists():
+        raise RuntimeError("STOPPED:stop requested before quota retry")
+    executable = Path(shutil.which(cli) or cli).absolute()
+    with ExitStack() as pins:
+        if os.name == "nt":
+            from .hypothesis_custody import pin_path
 
-    next_attempt = attempt.with_name(f"attempt-{int(attempt.name[8:]) + 1:02d}")
-    with start_guard() if start_guard else nullcontext():
-        if pin_directory:
-            pin_directory(next_attempt, create=True)
-        _save_quota_wait(next_attempt / "QUOTA_WAIT.json", binding, wait, rejected=_rejection_binding(attempt))
+            for name in ("DISPATCH.json", "events.jsonl", "PROCESS_EXIT.json"):
+                try:
+                    pins.enter_context(pin_path(attempt / name))
+                except FileNotFoundError as exc:
+                    raise RuntimeError("UNKNOWN_OUTCOME:quota rejection lacks confirmed native exit") from exc
+            pins.enter_context(pin_path(executable))
+        rejected = _rejection_binding(attempt, binding)
+        if load_json(attempt / "DISPATCH.json").get("cli_sha256") != sha_file(executable):
+            raise RuntimeError("INTEGRITY_FAILURE:quota retry executable changed after rejection")
+        try:
+            if start_guard is None and stop is None:
+                receipt = observe_quota(str(executable), attempt / "sandbox")
+            elif start_guard is None:
+                receipt = observe_quota(str(executable), attempt / "sandbox", stop)
+            else:
+                receipt = observe_quota(str(executable), attempt / "sandbox", stop, start_guard=start_guard)
+        except CodexQuotaExhausted as exhausted:
+            wait = exhausted
+        else:
+            wait = CodexQuotaExhausted(_admitted_retry(receipt), receipt)
+
+        next_attempt = attempt.with_name(f"attempt-{int(attempt.name[8:]) + 1:02d}")
+        with start_guard() if start_guard else nullcontext():
+            if stop is not None and stop.exists():
+                raise RuntimeError("STOPPED:stop requested before recording quota retry")
+            if pin_directory:
+                pin_directory(next_attempt, create=True)
+            _save_quota_wait(next_attempt / "QUOTA_WAIT.json", binding, wait, rejected=rejected)
     raise wait
 
 
@@ -622,10 +661,7 @@ def service_slot(
     if len(previous) > 1 and not (attempt / "DISPATCH.json").exists() and not retry:
         allowed_retry = auto_retry_quota and (attempt / "QUOTA_WAIT.json").is_file()
         if allowed_retry:
-            prior = previous[-2]
-            prior_dispatch = load_json(prior / "DISPATCH.json")
-            _, _, _, prior_category = read_turn(prior / "events.jsonl")
-            allowed_retry = prior_dispatch.get("binding") == binding and prior_category == "CODEX_QUOTA"
+            _wait_from_disk(attempt / "QUOTA_WAIT.json", binding, require_receipt=True, require_rejection=True)
         if not allowed_retry:
             raise RuntimeError("CODEX_RETRY_REQUIRES_OPT_IN:pending retry lacks an explicit quota rejection")
     if (attempt / "DISPATCH.json").is_file():
@@ -639,7 +675,7 @@ def service_slot(
                 attempt = run_dir / f"attempt-{len(previous) + 1:02d}"
                 turn = None
             elif category == "CODEX_QUOTA" and auto_retry_quota and "result" not in state:
-                _wait_after_rejected_turn(cli, attempt, binding)
+                _wait_after_rejected_turn(cli, attempt, binding, stop=stop)
     if not (attempt / "DISPATCH.json").is_file():
         if "result" in state or recovering_rejection or recovering_response_repair:
             raise RuntimeError("INTEGRITY_FAILURE:terminal ledger event without the original Codex evidence")
@@ -675,11 +711,12 @@ def service_slot(
             raise RuntimeError("INTEGRITY_FAILURE:Codex sandbox must be empty")
         wait_path = attempt / "QUOTA_WAIT.json"
         if wait_path.is_file():
-            wait = _wait_from_disk(wait_path, binding, require_receipt=auto_retry_quota and len(previous) > 1)
+            strict_retry = auto_retry_quota and len(previous) > 1
+            wait = _wait_from_disk(wait_path, binding, require_receipt=strict_retry, require_rejection=strict_retry)
             if time.time() < wait.plan["not_before_unix"]:
                 raise wait
         try:
-            quota = observe_quota(cli, sandbox)
+            quota = observe_quota(cli, sandbox, stop)
         except CodexQuotaExhausted as exc:
             _save_quota_wait(wait_path, binding, exc)
             raise
@@ -703,7 +740,7 @@ def service_slot(
                 "category": category, "thread_id": thread_id or None, "observed_at": utc_now_iso(),
             })
         if category == "CODEX_QUOTA" and auto_retry_quota:
-            _wait_after_rejected_turn(cli, attempt, binding)
+            _wait_after_rejected_turn(cli, attempt, binding, stop=stop)
         if authorize_response_repair:
             raise RuntimeError("UNKNOWN_OUTCOME:response repair requires the original completed turn")
         raise RuntimeError(f"{category}:slot {slot.name}, attempt evidence kept at {attempt}")
