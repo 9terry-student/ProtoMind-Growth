@@ -442,6 +442,9 @@ def _director_prompt(
         "Do NOT use tools, inspect files, or ask for user approval. "
         "Design ONE concrete, genuinely novel, falsifiable synthetic CPU experiment that runs cleanly in Python/NumPy/PyTorch-CPU "
         "within 10-45 seconds across 6-10 independent dev seeds, comparing a clear treatment_arm against a matched control_arm.\n"
+        "IMPORTANT SEED RULE: Do NOT hardcode literal seed integers (such as 481701..481708) in your hypothesis, mechanism, or falsifier. "
+        "The Supervisor automatically issues fresh cryptographically disjoint 64-bit development seeds in INPUT.json['dev_seeds'] "
+        "(length = dev_seed_count); your falsifier and validity checks must evaluate directly on whatever dev_seeds are issued in INPUT.json.\n"
     )
     if latest is not None:
         instruction += (
@@ -488,7 +491,7 @@ def _executor_prompt(
         "\"comparison\": {\"primary_metric\": str, \"treatment_mean\": float, \"control_mean\": float, \"delta\": float, \"wins\": int, \"ties\": int, \"losses\": int}, "
         "\"per_seed\": [{\"seed\": int, \"treatment\": float, \"control\": float, \"delta\": float}, ...], "
         "\"falsifier_triggered\": bool, \"falsifier_detail\": str, \"controls_passed\": bool}.\n"
-        "   Note: wins + ties + losses MUST equal len(dev_seeds). Finish well within budget_seconds!\n"
+        "   Note: wins + ties + losses MUST equal len(dev_seeds). Keep treatment_metrics/control_metrics compact (summary scalars only, no large per-world arrays). Finish well within budget_seconds!\n"
     )
     if repair_error:
         instruction += (
@@ -789,6 +792,7 @@ def run_continuous_cpu_research(
             broker.recover()
             memory = _init_continuous_memory(paths)
             state["memory_revision"] = memory["revision"]
+            state["consecutive_technical_failures"] = 0
 
             while True:
                 if stop.exists():
@@ -973,6 +977,7 @@ def run_continuous_cpu_research(
 
                             try:
                                 inspect_research_source(source_code)
+                                needs_torch = "import torch" in source_code or "from torch" in source_code
                                 # Acquire real ResourceBroker CPU lease for sandboxed execution + replay
                                 lease_id = broker.acquire(
                                     resource="cpu",
@@ -993,7 +998,7 @@ def run_continuous_cpu_research(
                                         repo_root=paths.repo_root,
                                         baseline_root=paths.baseline_root,
                                         adapter=adapter,
-                                        require_torch=False,
+                                        require_torch=needs_torch,
                                         max_total_wall_seconds=float(proposal["budget_seconds"]),
                                         stall_timeout=60.0,
                                         spin_timeout=120.0,
@@ -1017,7 +1022,7 @@ def run_continuous_cpu_research(
                                         repo_root=paths.repo_root,
                                         baseline_root=paths.baseline_root,
                                         adapter=adapter,
-                                        require_torch=False,
+                                        require_torch=needs_torch,
                                         max_total_wall_seconds=float(proposal["budget_seconds"]),
                                         stall_timeout=60.0,
                                         spin_timeout=120.0,

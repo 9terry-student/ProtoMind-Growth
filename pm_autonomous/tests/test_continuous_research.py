@@ -521,3 +521,66 @@ def test_codex_orchestrator_drive_continuous_cpu_integration(tmp_path: Path, mon
     driver = load_json(paths.research_root / "state" / "CODEX_DRIVER_STATUS.json")
     assert driver["lane"] == "continuous_cpu"
     assert driver["completed_cycles"] == 1
+
+
+def test_numpy_import_allowed_in_sandbox_without_torch(tmp_path: Path) -> None:
+    """Verify authorized NumPy works inside research_runner sandbox on Windows when require_torch=False."""
+    paths = _make_held_e0_runtime(tmp_path)
+    numpy_script = """
+import hashlib, json, sys
+from pathlib import Path
+import numpy as np
+
+raw = Path(sys.argv[1]).read_bytes()
+expected_sha = sys.argv[2]
+assert hashlib.sha256(raw).hexdigest() == expected_sha
+data = json.loads(raw.decode("utf-8"))
+seeds = data["dev_seeds"]
+per_seed, t_vals, c_vals = [], [], []
+for s in seeds:
+    rng = np.random.default_rng(s)
+    w = rng.normal(0.0, 1.0, size=16)
+    c = float(np.mean(w ** 2))
+    t = c * 0.7
+    t_vals.append(t)
+    c_vals.append(c)
+    per_seed.append({"seed": int(s), "treatment": round(t, 6), "control": round(c, 6), "delta": round(t - c, 6)})
+t_mean, c_mean = float(np.mean(t_vals)), float(np.mean(c_vals))
+print(json.dumps({
+    "input_sha256": expected_sha,
+    "treatment_metrics": {"mse": round(t_mean, 6)},
+    "control_metrics": {"mse": round(c_mean, 6)},
+    "comparison": {
+        "primary_metric": "mse",
+        "treatment_mean": round(t_mean, 6),
+        "control_mean": round(c_mean, 6),
+        "delta": round(t_mean - c_mean, 6),
+        "wins": len(seeds), "ties": 0, "losses": 0,
+    },
+    "per_seed": per_seed,
+    "falsifier_triggered": False,
+    "falsifier_detail": "numpy sandbox run passed",
+    "controls_passed": True,
+}))
+""".strip()
+
+    def runner(*, role_dir: Path, role: str, prompt: str, transport: Dict[str, Any]) -> Dict[str, Any]:
+        if role == "director":
+            return _proposal_template(1, "BASE-MEM-REV23")
+        if role == "executor":
+            return {"summary": "numpy sandbox check", "python_source": numpy_script}
+        return {
+            "assessment": "SUPPORTED",
+            "summary": "NumPy ran deterministically on attempt 1.",
+            "control_analysis": "Matched control passed.",
+            "falsification_result": "Not triggered.",
+            "theory_update": "Confirmed.",
+            "limitations": "Synthetic CPU.",
+            "next_experiment": "Proceed.",
+        }
+
+    out = run_continuous_cpu_research(paths, max_cycles=1, mirror_drive=False, role_runner=runner)
+    assert out["status"] == "COMPLETE"
+    cdir = next((paths.research_root / "continuous_cpu" / "cycles").glob("cc-*"))
+    assert load_json(cdir / "VERIFICATION_RECEIPT.json")["attempt"] == 1
+

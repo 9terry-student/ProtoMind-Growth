@@ -107,6 +107,11 @@ input_opens = 0
 def inside(path, roots):
     return any(path == root or root in path.parents for root in roots)
 
+try:
+    import numpy  # Pre-load authorized NumPy native extensions before audit hook locks down ctypes.
+except ImportError:
+    pass
+
 if os.environ.get("PM_REQUIRE_TORCH") == "1":
     import torch
     torch.set_num_threads(1)
