@@ -1,0 +1,216 @@
+{
+  "version": "v0.10.6-contextual-gate",
+  "title": "ProtoMind Track B v0.10.6 — Blind Contextual Relation Gating & Continual Causal Knowledge",
+  "base_branch": "research/ag-blind-compositional-v105",
+  "base_commit": "9a764901488df92e8c5436828829befadacf6730",
+  "branch": "research/ag-blind-compositional-v106",
+  "worktree": "C:/pm-ag-blind-v106",
+  "implementation_commit": "c019b3a",
+  "freeze_commit": "0be41b5",
+  "seeds_commit": "e68071c",
+  "frozen_code_sha256": "05d39e738420535c194904e5f3a35c7a8decaf1295d9a47a12b79a429a5a6abf",
+  "freeze_sha256": "6804072e0faa19b6be4489461f9f4290c3573fc51f9c8c82579f6c60bab4415e",
+  "seed_disjointness": {
+    "excluded_prior_seeds": 135,
+    "breakdown": "93 (v0.10.1..v0.10.5 dev/conf/followup) + 32 (v0.10.5 conf) + 10 (v0.10.6 dev)",
+    "fresh_confirmation_seeds_drawn": 48,
+    "study_a_ctrl_slice": 36,
+    "study_b_onpolicy_slice": 18,
+    "study_d2_slice": 48
+  },
+  "unit_tests": {
+    "track_b_v101_suite": "48 passed (42 existing + 6 new v0.10.6 safety/contract tests)",
+    "safety_checks_verified": [
+      "blind_import_boundary",
+      "zero_relations_compatible",
+      "weights_and_specs_preserved_when_gate_off",
+      "reactivation_on_regime_return",
+      "numerical_stability_zero_residual",
+      "small_sample_min_energy_and_hysteresis_deadzone",
+      "planning_scope_bounded",
+      "fit_hold_strictly_disjoint",
+      "checkpoint_roundtrip_bit_identical",
+      "context_probe_explorer_zero_self_transitions"
+    ]
+  },
+  "development_studies": {
+    "status": "COMPLETED_SEPARATED_FROM_CONFIRMATION",
+    "dev_seeds": 10,
+    "artifact": "results/v106_development/dev_studies_complete.json",
+    "highlights": {
+      "A1_recent4_fast_vs_A0_old144": "0.00004 vs 0.00408 (log10R=-1.70, 10/10 wins, Cohen d=-3.13)",
+      "A1_recent4_fast_vs_pilot_v105": "FA_old 0.382 vs 0.482; FD_ABC 0.154 vs 0.218; Lag 68.8 vs 96.0 trans",
+      "study_c_dev_naive_planning_gate": "ZS ABC collapsed 0.500 -> 0.000; Post ABC collapsed 0.643 -> 0.214",
+      "partial_overlap_stress_4_seeds": "AB 0.00133->0.00011; BC 0.00804->0.00489; old 0.00277->0.00122",
+      "study_d1_blind_cond_self_pilot": "R@112 0.829 vs 0.786 (+4.3%p), R@128 0.871 vs 0.857 (+1.4%p), Prec 0.983, SelfTrans 36.0/2160 (1.67%) — dev-only finding, not confirmed"
+    }
+  },
+  "confirmation_studies": {
+    "study_a_ctrl": {
+      "directory": "results/v106_confirmation_study_a",
+      "n_envs": 36,
+      "runs": 144,
+      "checkpoints": 720,
+      "replayed_abc_plans": 8424,
+      "replayed_old_plans": 1440,
+      "verified": true,
+      "identical_streams_verified": true,
+      "gate_fit_hold_disjoint": true,
+      "abc_eligible_envs": 22,
+      "abc_eligible_tasks": 36,
+      "old_eligible_envs": 32,
+      "expansion_triggered": false,
+      "key_metrics": {
+        "A0_always_on": {
+          "r112": 0.8730,
+          "r128": 0.9008,
+          "prec112": 0.9877,
+          "fslot144": 0.0100,
+          "ret_128_144": 1.0,
+          "ret_128_176": 1.0,
+          "old_mse_144_mean": 0.005804,
+          "old_mse_144_median": 0.002547,
+          "old_mse_176_mean": 0.005804,
+          "abc_mse_128": 0.000157,
+          "abc_mse_160": 0.000157,
+          "zs_env": 0.8636,
+          "post_env": 0.8636,
+          "old128_zero_learn": 0.9688,
+          "old144_env": 0.9688,
+          "fa_old": 1.0,
+          "fd_abc": 0.0,
+          "flips_per_slot": 0.0,
+          "gate_cpu_sec": 0.0017,
+          "total_cpu_sec": 21.644
+        },
+        "A1_blind_recent_fit": {
+          "r112": 0.8730,
+          "r128": 0.9008,
+          "prec112": 0.9877,
+          "fslot144": 0.0100,
+          "ret_128_144": 1.0,
+          "ret_128_176": 1.0,
+          "old_mse_144_mean": 0.000518,
+          "old_mse_144_median": 0.000051,
+          "old_mse_176_mean": 0.000373,
+          "abc_mse_128": 0.000935,
+          "abc_mse_160": 0.000476,
+          "zs_env": 0.8636,
+          "post_env": 0.8636,
+          "old128_zero_learn": 0.9688,
+          "old144_env": 0.9688,
+          "fa_old": 0.3834,
+          "fd_abc": 0.2397,
+          "flips_per_slot": 1.373,
+          "lag_old_trans": 67.88,
+          "lag_abc_trans": 108.69,
+          "gate_cpu_sec": 0.1029,
+          "total_cpu_sec": 25.204
+        },
+        "A2a_stale_random_fit": {
+          "old_mse_144_mean": 0.001227,
+          "old_mse_176_mean": 0.001353,
+          "abc_mse_128": 0.003576,
+          "abc_mse_160": 0.003197,
+          "fa_old": 0.3328,
+          "fd_abc": 0.5494,
+          "flips_per_slot": 15.212
+        },
+        "A2b_all_off_nonplan": {
+          "old_mse_144_mean": 0.001438,
+          "abc_mse_128": 0.007847,
+          "fa_old": 0.0,
+          "fd_abc": 1.0
+        }
+      },
+      "study_c_planning": {
+        "zs_112": {"always_on": 0.8636, "apply_nonplan_gate": 0.0, "reachability_fallback": 0.8182},
+        "post_128": {"always_on": 0.8636, "apply_nonplan_gate": 0.4545, "reachability_fallback": 0.8636},
+        "abc_160": {"always_on": 0.8864, "apply_nonplan_gate": 0.5455, "reachability_fallback": 0.8864},
+        "old_zero_learn_128": {"always_on": 0.9688, "apply_nonplan_gate": 0.9688, "reachability_fallback": 0.9688},
+        "old_144": {"always_on": 0.9688, "apply_nonplan_gate": 1.0, "reachability_fallback": 1.0},
+        "old_176": {"always_on": 0.9688, "apply_nonplan_gate": 1.0, "reachability_fallback": 1.0}
+      },
+      "causal_controls": {
+        "A0_and_A1_abc_remove_112": 0.0,
+        "A0_and_A1_abc_shuffle_112": 0.0,
+        "A0_and_A1_abc_remove_128": 0.0,
+        "A0_and_A1_abc_shuffle_128": 0.0,
+        "A0_and_A1_old_remove_old_144": 0.0,
+        "unreachable_false_success": 0.0
+      }
+    },
+    "study_b_onpolicy": {
+      "directory": "results/v106_confirmation_study_b_onpolicy",
+      "n_envs": 18,
+      "runs": 54,
+      "checkpoints": 162,
+      "replayed_abc_plans": 1458,
+      "replayed_old_plans": 432,
+      "verified": true,
+      "zero_self_transitions_verified": true,
+      "key_metrics": {
+        "B_onpol_always_on": {
+          "r112": 0.8413, "r128": 0.8730, "r176": 0.8810, "ret_128_176": 1.0,
+          "old_mse_144": 0.008111, "abc_mse_128": 0.000260, "abc_mse_160": 0.000054, "old_mse_176": 0.008478,
+          "zs_env": 0.7778, "old144_env": 1.0, "old176_env": 1.0, "fa_old": 1.0, "fd_abc": 0.0, "total_cpu_sec": 21.730
+        },
+        "B_onpol_gated": {
+          "r112": 0.8413, "r128": 0.8730, "r176": 0.8810, "ret_128_176": 1.0,
+          "old_mse_144": 0.001458, "abc_mse_128": 0.000474, "abc_mse_160": 0.000158, "old_mse_176": 0.001014,
+          "zs_env": 0.7778, "old144_env": 1.0, "old176_env": 1.0, "fa_old": 0.4620, "fd_abc": 0.1586, "total_cpu_sec": 21.751
+        },
+        "B_onpol_gated_probe": {
+          "r112": 0.8571, "r128": 0.8968, "r176": 0.8968, "ret_128_176": 1.0,
+          "old_mse_144": 0.000075, "abc_mse_128": 0.001330, "abc_mse_160": 0.000520, "old_mse_176": 0.000138,
+          "zs_env": 0.9444, "old144_env": 1.0, "old176_env": 1.0, "fa_old": 0.2487, "fd_abc": 0.1119, "probe_episodes": 92.72, "total_cpu_sec": 22.956
+        }
+      }
+    },
+    "study_d2": {
+      "directory": "results/v106_confirmation_study_d2",
+      "n_envs": 48,
+      "runs": 96,
+      "checkpoints": 288,
+      "replayed_abc_plans": 1728,
+      "verified": true,
+      "key_metrics": {
+        "mscep_nsp_no_chain_75pct": {"r_zs": 0.8185, "r_post": 0.8482, "prec_zs": 0.9736, "zs_env": 0.7031, "post_env": 0.7031, "total_cpu_sec": 10.994},
+        "balanced_pair_explore_100pct": {"r_zs": 0.7857, "r_post": 0.8423, "prec_zs": 0.9931, "zs_env": 0.6250, "post_env": 0.7188, "total_cpu_sec": 15.864},
+        "paired_r_zs_ni": {"mean_diff": 0.0327, "ci95": [0.0, 0.0655], "margin": -0.05, "ni_perm_p": 0.00002, "ni_supported": true},
+        "paired_r_post_ni": {"mean_diff": 0.0060, "ci95": [-0.0268, 0.0357], "margin": -0.05, "ni_perm_p": 0.00042, "ni_supported": true},
+        "paired_total_cpu": {"mean_diff": -4.869, "wins_losses": "48/48 lower CPU", "perm_p": 0.00002}
+      }
+    }
+  },
+  "pre_registered_verdicts": {
+    "H1_old_regime_mse_reduction": {
+      "verdict": "PARTIAL (SUPPORTED vs A0; BORDERLINE/INCONCLUSIVE vs A2a on old144 alone)",
+      "detail": "vs A0: old144 0.005804->0.000518 (11.2x mean, 50.1x median, log10R=-1.336, d=-1.49, 34/36 wins, 0 losses, p_holm=0.00004). vs A2a on old144 alone: log10R=-0.294 (p_holm=0.0633, borderline > 0.05 because A2a randomly disables slots 55% of the time), though A1 decisively beats A2a on ABC128 (0.000935 vs 0.003576, p=0.022, Wilcoxon p=0.00002, 30/36 wins) and oscillation (1.37 vs 15.21 flips/slot)."
+    },
+    "H2_new_knowledge_preservation": {
+      "verdict": "PARTIAL (Discovery & Retention SUPPORTED; ABC@128 upper NI FALSIFIED/NOT MET due to False Deactivation outlier)",
+      "detail": "R@112 NI (diff=0.0, ni_p=0.00002), R@128 NI (diff=0.0, ni_p=0.00002), Retention=100% all SUPPORTED. ABC@128 vs A2a/A2b superiority SUPPORTED (p=0.022 / p=0.00002). However, A1 vs A0 ABC@128 upper NI failed (diff=+0.000777, 95% CI [+0.000035, +0.002212], upper_margin=+0.0010, ni_p=0.497) driven by 1 extreme starvation outlier (s=4188064515569939731: slot_A=22 stayed OFF during ABC, +0.02480)."
+    },
+    "H3_goal_solving_and_revisit_reuse": {
+      "verdict": "SUPPORTED",
+      "detail": "ZS ABC 86.4%, Post ABC 86.4%, ABC@160 88.6%, OLD 0-learning revisit@128 96.9% (first-action 96.9%), OLD@144 & @176 96.9%. Causal controls: ABC remove/shuffle = 0.0%, OLD remove_old_slot = 0.0%, unreachable = 0.0%."
+    },
+    "H4_multi_switch_and_on_policy": {
+      "verdict": "PARTIAL (Controlled & On-Policy multi-switch old176 reduction SUPPORTED; Probe-over-Gated paired raw diff INCONCLUSIVE at N=18)",
+      "detail": "Controlled old176: 0.005804->0.000373 (15.6x, p=0.00002, Ret=100%). On-policy gated old176: 0.008478->0.001014 (8.4x, p=0.00010). On-policy gated_probe old144: 107.8x cut (0.000075, p=0.00006), old176: 61.5x cut (0.000138, 18/18 wins, p=0.00002), FA_old halved (0.462->0.249), FD_ABC cut (0.159->0.112). However, direct probe vs gated raw old176 diff (-0.00088, p=0.140) and abc160 diff (+0.00036, p=0.388) were not significant at N=18."
+    },
+    "H5_planning_stage_gate_diagnostic": {
+      "verdict": "SUPPORTED",
+      "detail": "Naive apply_nonplan_gate collapsed ZS ABC (86.4% -> 0.0%) and Post ABC (86.4% -> 45.5%), confirming non-planning gates must not be blindly applied to planning. Conversely, 1/32 OLD phantom-relation planning contamination case (s=1830031288165575976: err 0.5584 -> 0.0000) was fixed by reachability_fallback (OLD@144 96.9%->100%, Post 86.4%, ABC@160 88.6%), with 1/22 ZS regression (s=8728456440250400733)."
+    },
+    "H6_d2_same_seed_sample_efficiency": {
+      "verdict": "SUPPORTED",
+      "detail": "On N=48 fresh seeds, mscep_nsp_no_chain@75% (81.8% R_zs, 10.99s CPU) met pre-registered NI vs balanced_pair_explore@100% (78.6% R_zs, 15.86s CPU): diff=+3.27%p, 95% CI [0.00%p, +6.55%p], ni_p=0.00002, 25% fewer transitions, -30.7% CPU (48/48 wins). Resolves v0.10.5 inconclusive B1."
+    }
+  },
+  "standalone_resource_note": {
+    "frozen_peak_mem_kb_field_bug": "Recorded 0.0 in frozen JSONs because ctypes.windll.kernel32.GetCurrentProcess lacked restype=c_void_p on 64-bit Windows (frozen code intentionally left untouched).",
+    "standalone_64bit_rss_measurement": "Start 261.6 MB -> End 281.2 MB, Peak 289.2 MB (+19.6 MB delta RSS across 176 episodes)."
+  }
+}
