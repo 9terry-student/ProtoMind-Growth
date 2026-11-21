@@ -176,15 +176,16 @@ def verify_all_runtime_dependencies(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Verify pinned Python, Codex CLI, and WSL Ubuntu hashes")
-    parser.add_argument("--runtime-dir", type=Path, default=RUNTIME_DIR)
+    parser.add_argument("--runtime-dir", type=Path, default=None)
     parser.add_argument("--python-path", type=Path, default=None)
     parser.add_argument("--codex-path", type=Path, default=None)
     parser.add_argument("--wsl-distro", default="Ubuntu")
-    parser.add_argument("--machine-wide", action="store_true", help="Verify C:\\Program Files\\Python313 and C:\\ProgramData\\ProtoMindPlanner\\bin\\codex.exe")
+    parser.add_argument("--machine-wide", action="store_true", help="Verify C:\\Program Files\\Python313, C:\\ProgramData\\ProtoMindPlanner\\bin\\codex.exe, and installed runtime")
     args = parser.parse_args(argv)
 
+    default_rt = Path(r"C:\ProgramData\ProtoMindPlanner\runtime\planner_ops\runtime") if args.machine_wide else RUNTIME_DIR
     result = verify_all_runtime_dependencies(
-        runtime_dir=args.runtime_dir,
+        runtime_dir=args.runtime_dir or default_rt,
         python_path=args.python_path,
         codex_path=args.codex_path,
         wsl_distro=args.wsl_distro,

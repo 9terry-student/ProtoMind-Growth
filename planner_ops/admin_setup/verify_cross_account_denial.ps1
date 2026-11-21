@@ -27,6 +27,9 @@ if (-not $PlannerCredential) {
 }
 
 $probeOut = Join-Path $InstallRoot "logs\cross-account-probe-raw.json"
+if (Test-Path -LiteralPath $probeOut) {
+    Remove-Item -LiteralPath $probeOut -Force
+}
 $probeScript = @"
 `$ErrorActionPreference = 'Stop'
 `$res = [ordered]@{
@@ -113,11 +116,11 @@ if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $probeOut)) {
 $raw = Get-Content -LiteralPath $probeOut -Raw | ConvertFrom-Json
 $allOfficialDenied = $true
 foreach ($prop in $raw.official_read_probes.PSObject.Properties) {
-    if (-not ($prop.Value -like 'DENIED:*')) { $allOfficialDenied = $false }
+    if ($prop.Value -ne 'DENIED:UnauthorizedAccessException') { $allOfficialDenied = $false }
 }
 $allProtectedDenied = $true
 foreach ($prop in $raw.protected_write_probes.PSObject.Properties) {
-    if (-not ($prop.Value -like 'DENIED:*')) { $allProtectedDenied = $false }
+    if ($prop.Value -ne 'DENIED:UnauthorizedAccessException') { $allProtectedDenied = $false }
 }
 $stagingOk = ($raw.allowed_probes.'staging-inbox_write' -eq 'ALLOWED')
 

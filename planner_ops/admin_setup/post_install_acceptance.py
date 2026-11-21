@@ -96,47 +96,73 @@ def evaluate_post_install(
         gates["3_cross_account_denial"] = {"status": "FAIL", "reason": f"missing {denial_receipt_path}"}
 
     # Gate 4: External checkpoint reconciliation + role-record cross-check
-    try:
-        pins = verify_planner_runtime_pins(installed_runtime if installed_runtime.is_dir() else None)
-        state_dir = install_root / "state"
-        audit_dir = install_root / "audit"
-        records_dir = install_root / "role-records"
-        chain = AuditChain(audit_dir / "audit_chain.jsonl")
-        ledger = UsageLedger(audit_dir / "usage_ledger.json")
-        events = load_verified_planner_history(state_dir)
-        rec = verify_role_records(records_dir, audit_chain=chain, history_events=events)
-        cust = reconcile_external_checkpoint(
-            state_dir=state_dir,
-            audit_chain=chain,
-            usage_ledger=ledger,
-            external_checkpoint_path=checkpoint_path,
-            runtime_pins=pins,
-        )
-        has_live_progress = len(events) >= 4 and rec["audit_cross_checked"] >= 2 and cust["checkpoint_present"]
+    if not installed_runtime.is_dir():
         gates["4_live_codex_and_external_checkpoint"] = {
-            "status": "PASS" if has_live_progress else "PENDING_LIVE_WAKE",
-            "history_events": len(events),
-            "records_cross_checked": rec["audit_cross_checked"],
-            "checkpoint_present": cust["checkpoint_present"],
+            "status": "FAIL",
+            "reason": f"installed runtime directory missing: {installed_runtime}",
         }
-    except Exception as exc:
-        gates["4_live_codex_and_external_checkpoint"] = {"status": "FAIL", "error": str(exc)}
+    else:
+        try:
+            pins = verify_planner_runtime_pins(installed_runtime)
+            state_dir = install_root / "state"
+            audit_dir = install_root / "audit"
+            records_dir = install_root / "role-records"
+            chain = AuditChain(audit_dir / "audit_chain.jsonl")
+            ledger = UsageLedger(audit_dir / "usage_ledger.json")
+            events = load_verified_planner_history(state_dir)
+            rec = verify_role_records(records_dir, audit_chain=chain, history_events=events)
+            cust = reconcile_external_checkpoint(
+                state_dir=state_dir,
+                audit_chain=chain,
+                usage_ledger=ledger,
+                external_checkpoint_path=checkpoint_path,
+                runtime_pins=pins,
+            )
+            has_live_progress = len(events) >= 4 and rec["audit_cross_checked"] >= 2 and cust["checkpoint_present"]
+            gates["4_live_codex_and_external_checkpoint"] = {
+                "status": "PASS" if has_live_progress else "PENDING_LIVE_WAKE",
+                "history_events": len(events),
+                "records_cross_checked": rec["audit_cross_checked"],
+                "checkpoint_present": cust["checkpoint_present"],
+            }
+        except Exception as exc:
+            gates["4_live_codex_and_external_checkpoint"] = {"status": "FAIL", "error": str(exc)}
 
-    # Gate 5: STOP cancellation receipt
+    # Gate 5: Post-install STOP cancellation receipt (must use installed bin\codex.exe, never Home1 staging)
+    expected_installed_codex = str((install_root / "bin" / "codex.exe").resolve()).lower()
     if stop_receipt_path and stop_receipt_path.is_file():
         sr = json.loads(stop_receipt_path.read_bytes())
-        ok_stop = sr.get("receipt", {}).get("reason") == "STOPPED" and sr.get("receipt", {}).get("active_processes") == 0
-        gates["5_stop_cancellation"] = {"status": "PASS" if ok_stop else "FAIL", "receipt": sr.get("receipt")}
+        codex_used = str(sr.get("codex_pin", {}).get("codex_path", "")).lower()
+        ok_stop = (
+            sr.get("receipt", {}).get("reason") == "STOPPED"
+            and sr.get("receipt", {}).get("active_processes") == 0
+            and codex_used == expected_installed_codex
+        )
+        gates["5_stop_cancellation"] = {
+            "status": "PASS" if ok_stop else "FAIL",
+            "codex_path_matches_installed": codex_used == expected_installed_codex,
+            "receipt": sr.get("receipt"),
+        }
     else:
-        gates["5_stop_cancellation"] = {"status": "PENDING_EVIDENCE", "reason": "supply --stop-receipt after install test"}
+        gates["5_stop_cancellation"] = {"status": "PENDING_EVIDENCE", "reason": "supply --stop-receipt from installed ProtoMindPlanner"}
 
-    # Gate 6: Constrained usage wait receipt
+    # Gate 6: Post-install constrained usage wait receipt (must use installed runtime, never Home1 staging)
+    expected_installed_rt = str(installed_runtime.resolve()).lower()
     if usage_wait_receipt_path and usage_wait_receipt_path.is_file():
         uw = json.loads(usage_wait_receipt_path.read_bytes())
-        ok_uw = uw.get("status") == "USAGE_LIMIT_WAIT" and uw.get("calls_dispatched_this_wake") == 0
-        gates["6_usage_limit_wait"] = {"status": "PASS" if ok_uw else "FAIL", "wait_reason": uw.get("wait_reason")}
+        rt_used = str(uw.get("runtime_pins", {}).get("runtime_dir", "")).lower()
+        ok_uw = (
+            uw.get("status") == "USAGE_LIMIT_WAIT"
+            and uw.get("calls_dispatched_this_wake") == 0
+            and rt_used == expected_installed_rt
+        )
+        gates["6_usage_limit_wait"] = {
+            "status": "PASS" if ok_uw else "FAIL",
+            "runtime_dir_matches_installed": rt_used == expected_installed_rt,
+            "wait_reason": uw.get("wait_reason"),
+        }
     else:
-        gates["6_usage_limit_wait"] = {"status": "PENDING_EVIDENCE", "reason": "supply --usage-wait-receipt after install test"}
+        gates["6_usage_limit_wait"] = {"status": "PENDING_EVIDENCE", "reason": "supply --usage-wait-receipt from installed ProtoMindPlanner"}
 
     # Gate 7: Official 1,340-file immutability & official scheduled task preservation
     if official_before_path.is_file():

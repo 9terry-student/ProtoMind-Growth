@@ -112,7 +112,21 @@ function Grant-BatchLogonRight([string[]]$UserNames) {
             }
         }
         if (-not $found) {
-            $updated.Add("SeBatchLogonRight = $($sids -join ',')")
+            # Insert directly inside [Privilege Rights], never at EOF under [Version]
+            $inserted = $false
+            $rebuilt = New-Object System.Collections.Generic.List[string]
+            foreach ($line in $updated) {
+                $rebuilt.Add($line)
+                if (-not $inserted -and $line.Trim() -eq '[Privilege Rights]') {
+                    $rebuilt.Add("SeBatchLogonRight = $($sids -join ',')")
+                    $inserted = $true
+                }
+            }
+            if (-not $inserted) {
+                $rebuilt.Add("[Privilege Rights]")
+                $rebuilt.Add("SeBatchLogonRight = $($sids -join ',')")
+            }
+            $updated = $rebuilt
         }
         $updated | Out-File -LiteralPath $cfgOut -Encoding Unicode
         & secedit.exe /configure /db $sdbPath /cfg $cfgOut /areas USER_RIGHTS /quiet | Out-Null

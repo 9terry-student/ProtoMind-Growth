@@ -1046,12 +1046,30 @@ class PlannerOpsAuditTests(unittest.TestCase):
     def test_24_post_install_acceptance_honestly_holds_before_admin_install(self) -> None:
         from planner_ops.admin_setup.post_install_acceptance import evaluate_post_install
 
-        res = evaluate_post_install()
+        # Must cleanly fail Gate 4 without TypeError AND reject pre-install Home1 receipts on Gates 5 & 6
+        fake_stop = self.tmp_root / "home1_stop.json"
+        fake_usage = self.tmp_root / "home1_usage.json"
+        atomic_write_json(fake_stop, {
+            "codex_pin": {"codex_path": r"C:\Program Files\WindowsApps\OpenAI.Codex\codex.exe"},
+            "receipt": {"reason": "STOPPED", "active_processes": 0},
+        })
+        atomic_write_json(fake_usage, {
+            "status": "USAGE_LIMIT_WAIT",
+            "calls_dispatched_this_wake": 0,
+            "runtime_pins": {"runtime_dir": r"C:\pm-planner-ops-repo\planner_ops\runtime"},
+        })
+        res = evaluate_post_install(stop_receipt_path=fake_stop, usage_wait_receipt_path=fake_usage)
         self.assertEqual(res["verdict"], "HOLD")
         self.assertFalse(res["authorize_task_activation"])
         self.assertTrue(res["stage_flags"]["READY_FOR_ADMIN_APPROVAL"])
         self.assertFalse(res["stage_flags"]["INSTALLATION_VERIFIED"])
         self.assertFalse(res["stage_flags"]["PRODUCTION_ACTIVE"])
+        self.assertEqual(res["gates"]["4_live_codex_and_external_checkpoint"]["status"], "FAIL")
+        self.assertNotIn("error", res["gates"]["4_live_codex_and_external_checkpoint"])
+        self.assertEqual(res["gates"]["5_stop_cancellation"]["status"], "FAIL")
+        self.assertFalse(res["gates"]["5_stop_cancellation"]["codex_path_matches_installed"])
+        self.assertEqual(res["gates"]["6_usage_limit_wait"]["status"], "FAIL")
+        self.assertFalse(res["gates"]["6_usage_limit_wait"]["runtime_dir_matches_installed"])
         self.assertEqual(res["gates"]["7_official_immutability"]["status"], "PASS")
 
 

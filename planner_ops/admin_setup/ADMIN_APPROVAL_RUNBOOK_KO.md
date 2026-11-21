@@ -75,40 +75,44 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\pm-planner-ops-repo\
 3. `"C:\ProgramData\ProtoMindPlanner\bin\codex.exe" login` 완료 및 `codex.exe login status` 확인
 
 ### 단계 3-5. 승인된 `basis.json` 내보내기 (`Home1`) 및 제네시스 체크포인트 생성 (`ProtoMindEvidence`)
+*(Windows 작업 스케줄러는 `Disabled` 작업에 대한 `Start-ScheduledTask`를 `0x80070422`로 거부하므로, 활성화 전 사전 검증은 예약 작업을 `Disabled`로 유지한 채 전용 계정으로 설치된 동일 숨김 VBS 런처를 실행하는 `invoke_preactivation_check.ps1`을 사용한다.)*
 ```powershell
 # 1) Home1 계정으로 Rev.23 검증 요약 내보내기
 $env:PYTHONPATH = "C:\ProgramData\ProtoMindPlanner\runtime"
 & "C:\Program Files\Python313\python.exe" -B -m planner_ops.orchestrator --root "C:\ProgramData\ProtoMindPlanner" --action export
 
-# 2) 비활성 상태의 ProtoMind Evidence Checkpoint 작업 수동 1회 실행 -> 제네시스 체크포인트 생성
-Start-ScheduledTask -TaskName "ProtoMind Evidence Checkpoint"
+# 2) ProtoMindEvidence 계정으로 제네시스 체크포인트 생성 (예약 작업은 계속 Disabled 유지)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\pm-planner-ops-repo\planner_ops\admin_setup\invoke_preactivation_check.ps1" -Mode evidence-checkpoint
 ```
 
 ---
 
 ## 4. 설치 후 사후 검증 및 독립 감사 (`INSTALLATION_VERIFIED` 게이트)
 
-예약 작업이 **비활성(`Disabled`)** 인 상태에서 다음 6개 검증을 모두 수행하고 독립 감사를 통과해야 한다:
+예약 작업이 **비활성(`Disabled`)** 인 상태에서 다음 검증을 모두 수행하고 독립 감사를 통과해야 한다:
 ```powershell
-# 1) 실제 ProtoMindPlanner 계정으로 공식 루트 5곳 + 보호 쓰기 접근 거부 시험
+# 1) 실제 ProtoMindPlanner 계정으로 공식 루트 5곳 + 보호 쓰기 접근 거부 시험 (UnauthorizedAccessException 엄격 확인)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\pm-planner-ops-repo\planner_ops\admin_setup\verify_cross_account_denial.ps1"
 
-# 2) OS 설치 경계 및 고정 바이너리/WSL 핀 검증
+# 2) OS 설치 경계 및 고정 바이너리/WSL 핀 검증 (설치된 C:\ProgramData\ProtoMindPlanner\runtime & bin 대상)
 & "C:\Program Files\Python313\python.exe" "C:\pm-planner-ops-repo\planner_ops\admin_setup\verify_install_boundary.py"
 & "C:\Program Files\Python313\python.exe" "C:\pm-planner-ops-repo\planner_ops\admin_setup\verify_runtime_dependencies.py" --machine-wide
 
-# 3) 비활성 상태의 Planner 예약 작업 수동 기동(Start-ScheduledTask) 2회 + Evidence 체크포인트 1회 실행
-Start-ScheduledTask -TaskName "ProtoMind Autonomous Planner"
-# (완료 후)
-Start-ScheduledTask -TaskName "ProtoMind Evidence Checkpoint"
-# (재기동 후속 가설 선택 확인)
-Start-ScheduledTask -TaskName "ProtoMind Autonomous Planner"
-Start-ScheduledTask -TaskName "ProtoMind Evidence Checkpoint"
+# 3) 설치된 숨김 VBS 런처로 ProtoMindPlanner 2회 기동 + 사용량 대기 검증 + ProtoMindEvidence 체크포인트 갱신
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\pm-planner-ops-repo\planner_ops\admin_setup\invoke_preactivation_check.ps1" -Mode planner-wake
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\pm-planner-ops-repo\planner_ops\admin_setup\invoke_preactivation_check.ps1" -Mode evidence-checkpoint
+# 제한 사용량 정상 대기 영수증 생성 (MaxCallsPerWake=0 -> USAGE_LIMIT_WAIT, 0호출, history 불변)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\pm-planner-ops-repo\planner_ops\admin_setup\invoke_preactivation_check.ps1" -Mode planner-usage-wait
+Copy-Item "C:\ProgramData\ProtoMindPlanner\audit\LATEST_WAKE.json" "C:\pm-planner-ops-evidence\post-install-usage-wait.json" -Force
+# 재기동 후속 가설 선택 및 체크포인트 갱신
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\pm-planner-ops-repo\planner_ops\admin_setup\invoke_preactivation_check.ps1" -Mode planner-wake
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\pm-planner-ops-repo\planner_ops\admin_setup\invoke_preactivation_check.ps1" -Mode evidence-checkpoint
 
-# 4) 사후 수용 게이트 종합 판정 (STOP, 사용량 대기, 공식 1,340파일 불변 포함)
+# 4) 설치된 bin\codex.exe 대상 사후 STOP 트리 종료 영수증 생성(ProtoMindPlanner 세션에서 실행) 후 종합 게이트 판정
+#    (Home1 사전 스테이징 영수증 재사용은 post_install_acceptance.py가 거부함)
 & "C:\Program Files\Python313\python.exe" "C:\pm-planner-ops-repo\planner_ops\admin_setup\post_install_acceptance.py" `
-    --stop-receipt "C:\pm-planner-ops-evidence\native-codex-stop\result.json" `
-    --usage-wait-receipt "C:\pm-planner-ops-evidence\live-wakes\wake-5.json"
+    --stop-receipt "C:\pm-planner-ops-evidence\post-install-stop-receipt.json" `
+    --usage-wait-receipt "C:\pm-planner-ops-evidence\post-install-usage-wait.json"
 ```
 
 ---
