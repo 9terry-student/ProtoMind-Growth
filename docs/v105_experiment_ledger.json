@@ -1,0 +1,151 @@
+{
+  "version": "v0.10.5-minimal-ce",
+  "researcher": "Antigravity (independent parallel CPU research)",
+  "base_branch": "research/ag-blind-compositional-v104",
+  "base_commit": "1b3187642232c6d1ce8b5aac2256071b31eeebec",
+  "branch": "research/ag-blind-compositional-v105",
+  "phase1_2_commit": "ac7ec58",
+  "frozen_commit": "d56ac8e13d466d285805ce0f23d8056c94f7ca36",
+  "seed_commit": "d1e30d4",
+  "frozen_code_sha256": "a9c0b067923e539fbcdff503104cce5ed67373368a535d2a5ab6276d1c19de1e",
+  "freeze_sha256": "7cbdbef51a12a88ca005a65350ee63a42cbeecc974cb6a52aa018c79b4733ffa",
+  "isolation_guarantee": {
+    "worktree": "C:/pm-ag-blind-v105",
+    "untouched_paths": [
+      "C:/pm-ag-workspace/ProtoMind-Growth-worktree",
+      "C:/pm-ag-blind-research",
+      "C:/pm-ag-blind-v104"
+    ],
+    "cpu_limit": "OMP_NUM_THREADS=1, MKL_NUM_THREADS=1, max_workers<=2 (<=12.5% of 16 logical cores)",
+    "frozen_learner_and_explorer": "Zero changes to track_b_v101/{learner,fitting,planner,worlds,experiment,explorer}.py relative to frozen v0.10.4"
+  },
+  "studies": [
+    {
+      "id": "V105-AUDIT-01",
+      "stage": "phase1_pre_audit_and_correction",
+      "summary": "Corrected v0.10.4 H3 joint verdict from 'falsified' to 'inconclusive (neither pre-registered support nor falsification met)' because falsification required BOTH no_chain and no_surprise to beat/match mscep_no_self_pump, whereas no_surprise fell sharply behind. Documented Holm-Bonferroni FWER and exact verification scope of verified:true.",
+      "artifact": "docs/v105_v104_audit_correction_ko.md"
+    },
+    {
+      "id": "V105-DEV-CD-01",
+      "stage": "phase2_development_diagnostics",
+      "seeds_count": 8,
+      "seeds": [
+        2026112205000107, 2026112205000211, 2026112205000313, 2026112205000419,
+        2026112205000523, 2026112205000631, 2026112205000733, 2026112205000857
+      ],
+      "study_c_p1_p5_no_chain": {
+        "missed_of_56": 10,
+        "P1_physically_unreachable": 3,
+        "P2_reachable_but_exploration_failed": 4,
+        "P3_samples_present_but_fit_failed": 1,
+        "P4_fit_matched_but_gate_rejected": 0,
+        "P5_approved_then_lost_or_mismatch": 2,
+        "note": "Both ultra-low-gamma (gk=0.13) misses were P1 (0/24 oracle fit eps). One P2 miss (s=0211 B) was physically reachable only with self-transitions (epA_any=2, epA_ns=0)."
+      },
+      "study_d_d1_d5_no_chain": {
+        "D3_eval_dist_identical": true,
+        "old_mse_ep16": 0.00110,
+        "old_mse_ep144_full": 0.01702,
+        "old_mse_ep144_old_slot_only": 0.00005,
+        "D2_spurious_non_old_slots": 0.01697,
+        "D2_share_of_increase_pct": 106.6,
+        "D1_node_baseline_drift": -0.00105,
+        "D5_old_slot_drift": 0.0,
+        "old_goal_planning_ep144": "100% (7/7), without_old_slot=0% (0/7)"
+      },
+      "artifact": "results/v105_development/study_cd_diagnostics.json"
+    },
+    {
+      "id": "V105-CONF-A-01",
+      "stage": "frozen_independent_confirmation_study_a",
+      "budget": "100pct_2304",
+      "environment_units": 32,
+      "runs": 160,
+      "checkpoints": 480,
+      "replayed_plans": 5184,
+      "verified": true,
+      "eligibility": {"eligible_envs": 24, "total_envs": 32, "eligible_tasks": 39, "total_tasks": 256, "per_env_rate": 0.1523},
+      "pre_registered_verdicts": {
+        "P1_non_inferiority_vs_no_self_pump": {
+          "status": "SUPPORTED",
+          "R112": {"diff": -0.0134, "ci95": [-0.0357, 0.0089], "ni_margin": -0.05, "ni_p_one_sided": 0.00174, "W_T_L": "2/25/5"},
+          "R128": {"diff": -0.0045, "ci95": [-0.0357, 0.0268], "ni_margin": -0.05, "ni_p_one_sided": 0.00472, "W_T_L": "5/22/5"}
+        },
+        "P2_compute_reduction_vs_no_self_pump": {
+          "status": "PARTIAL_NOT_FULLY_MET",
+          "explore_cpu_seconds": {"diff": -0.2812, "ci95": [-0.3330, -0.2285], "perm_p": 0.00002, "pass": true},
+          "total_cpu_seconds": {"diff": -0.1885, "ci95": [-0.4600, 0.0918], "perm_p": 0.19686, "pass": false},
+          "note": "Matched causal-control execution removed v0.10.4's -3.99s measurement confound: true explorer CPU drops -8.8% (p=0.00002), while total CPU drops -0.19s (p=0.197, not individually significant)."
+        },
+        "P3_superiority_vs_baselines_holm": {
+          "status": "SUPPORTED",
+          "vs_passive_random": {"R112_diff": 0.0893, "ci95": [0.0402, 0.1384], "raw_p": 0.00174, "holm_p": 0.00348, "W_T_L": "16/13/3"},
+          "vs_balanced_pair_explore": {"R112_diff": 0.0580, "ci95": [0.0179, 0.1027], "raw_p": 0.02232, "holm_p": 0.02232, "W_T_L": "11/18/3"}
+        },
+        "S1_safety_and_causal_gate": {
+          "status": "SUPPORTED",
+          "precision_112": 0.9799,
+          "false_slot_112": 0.0084,
+          "wrong_approval_112": 0.0291,
+          "retention_128_144": 1.0,
+          "dropped_relations": 0,
+          "remove_shuffle_controls": 0.0,
+          "unreachable_false_success": 0.0,
+          "old_mse_slot_only_144": 0.00005,
+          "old_mse_d2_spurious_144": 0.00694
+        }
+      },
+      "artifacts": {
+        "freeze": "docs/v105_confirmation_freeze.json",
+        "seeds": "docs/v105_confirmation_seeds.json",
+        "analysis": "results/v105_confirmation_study_a/analysis.json",
+        "integrity": "results/v105_confirmation_study_a/integrity.json"
+      }
+    },
+    {
+      "id": "V105-CONF-B-01",
+      "stage": "frozen_independent_confirmation_study_b_same_seed",
+      "matched_seeds_slice": "seeds[:16] (exact same 16 confirmation environments across 50%, 75%, 100%)",
+      "runs_50_75": 160,
+      "checkpoints_50_75": 480,
+      "replayed_plans_50_75": 2880,
+      "verified_75": true,
+      "verified_50": true,
+      "pre_registered_verdicts": {
+        "B1_no_chain_75_vs_balanced_100": {
+          "status": "INCONCLUSIVE_ON_R_ZS_SUPPORTED_ON_R_POST",
+          "R_zs": {"diff": 0.0089, "ci95": [-0.0714, 0.0893], "ni_pass_ci95": false, "ni_p": 0.10103, "W_T_L": "4/7/5"},
+          "R_post": {"diff": 0.0357, "ci95": [-0.0179, 0.0893], "ni_pass_ci95": true, "ni_p": 0.00230},
+          "total_cpu": {"diff": -4.712, "p": 0.00009},
+          "extra_vs_passive_100_R_zs": {"diff": 0.0714, "ci95": [-0.0089, 0.1607], "ni_pass_ci95": true, "ni_p": 0.00562}
+        },
+        "B2_no_chain_vs_passive_at_50_and_75_holm": {
+          "status": "SUPPORTED",
+          "50pct_1152": {"diff": 0.2589, "ci95": [0.1964, 0.3214], "W_T_L": "15/1/0", "raw_p": 0.00006, "holm_p": 0.00012},
+          "75pct_1728": {"diff": 0.1607, "ci95": [0.0446, 0.2768], "W_T_L": "9/4/3", "raw_p": 0.03271, "holm_p": 0.03271}
+        }
+      },
+      "artifacts": {
+        "cross_analysis": "results/v105_confirmation_study_b_cross_analysis.json",
+        "analysis_75": "results/v105_confirmation_study_b_75/analysis.json",
+        "integrity_75": "results/v105_confirmation_study_b_75/integrity.json",
+        "analysis_50": "results/v105_confirmation_study_b_50/analysis.json",
+        "integrity_50": "results/v105_confirmation_study_b_50/integrity.json"
+      }
+    },
+    {
+      "id": "V105-DEV-D-GATE-01",
+      "stage": "separated_development_preservation_experiment",
+      "seeds_count": 8,
+      "policy_tested": "blind_recent_fit_gate (fit-only online regime gating for non-planning prediction, zero checkpoint restoration, zero weight erasure)",
+      "results": {
+        "always_on_frozen_v102": {"R112": 0.821, "R128": 0.857, "Ret": 1.0, "old_mse_16": 0.00110, "old_mse_144": 0.01702, "ABC_mse_128": 0.00005, "ZS": 0.861, "Post": 1.0, "OldGoal": 1.0},
+        "blind_recent_fit_gate": {"R112": 0.821, "R128": 0.857, "Ret": 1.0, "old_mse_16": 0.00110, "old_mse_144": 0.00005, "ABC_mse_128": 0.00013, "ZS": 0.861, "Post": 1.0, "OldGoal": 1.0}
+      },
+      "key_finding": "Reduced ep144 old MSE by 99.7% (0.01702 -> 0.00005, 340x improvement) with zero checkpoint restoration, 100% relation retention, and unchanged ZS/Post/OldGoal planning. Prime pre-registered candidate for v0.10.6 confirmation.",
+      "artifact": "results/v105_development/study_d_gating_experiment.json"
+    }
+  ],
+  "v0106_proposal": "Pre-register blind_recent_fit_gate (online regime-aware slot_gate for non-planning prediction) on top of mscep_nsp_no_chain for independent confirmation across fresh environments, and evaluate whether P2 exploration failures (40% of misses) can be reduced via initial-reset-energy prioritization without raising false-slot approval."
+}
