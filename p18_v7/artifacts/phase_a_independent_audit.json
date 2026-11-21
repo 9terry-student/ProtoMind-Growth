@@ -1,0 +1,615 @@
+{
+  "created_utc": "2026-11-21T16:37:09.167181+00:00",
+  "gate0_theoretical_audit": {
+    "adversarial_null_stress_test_v6_3": {
+      "ADV_AUTOCORRELATED": {
+        "fp_worlds": 0,
+        "mean_questions": 24.7,
+        "mean_tests_allocated": 0.65,
+        "n_worlds": 20,
+        "sample_fp_claims": [],
+        "total_fp_rules": 0,
+        "world_fpr": 0.0
+      },
+      "ADV_CONFOUNDED_LIN": {
+        "fp_worlds": 0,
+        "mean_questions": 27.25,
+        "mean_tests_allocated": 1.15,
+        "n_worlds": 20,
+        "sample_fp_claims": [],
+        "total_fp_rules": 0,
+        "world_fpr": 0.0
+      },
+      "ADV_HEAVY_TAIL": {
+        "fp_worlds": 0,
+        "mean_questions": 9.75,
+        "mean_tests_allocated": 0.95,
+        "n_worlds": 20,
+        "sample_fp_claims": [],
+        "total_fp_rules": 0,
+        "world_fpr": 0.0
+      },
+      "ADV_HETEROSCEDASTIC": {
+        "fp_worlds": 1,
+        "mean_questions": 28.95,
+        "mean_tests_allocated": 4.25,
+        "n_worlds": 20,
+        "sample_fp_claims": [
+          "seed=911084:['1:4']"
+        ],
+        "total_fp_rules": 1,
+        "world_fpr": 0.05
+      },
+      "ADV_NONSTATIONARY": {
+        "fp_worlds": 0,
+        "mean_questions": 24.9,
+        "mean_tests_allocated": 0.15,
+        "n_worlds": 20,
+        "sample_fp_claims": [],
+        "total_fp_rules": 0,
+        "world_fpr": 0.0
+      },
+      "ADV_SELECTION_BIAS": {
+        "fp_worlds": 0,
+        "mean_questions": 45.65,
+        "mean_tests_allocated": 1.65,
+        "n_worlds": 20,
+        "sample_fp_claims": [],
+        "total_fp_rules": 0,
+        "world_fpr": 0.0
+      }
+    },
+    "exploratory_bias_monte_carlo": {
+      "exploratory_n7_fixed_bias_0.30_imbalanced_90_10": {
+        "n_trials": 1000,
+        "nominal_alpha": 0.01,
+        "paired_w_fpr": 0.0,
+        "signed_z_fpr": 0.199
+      },
+      "exploratory_n7_intercept_bias_balanced": {
+        "n_trials": 1000,
+        "nominal_alpha": 0.01,
+        "paired_w_fpr": 0.002,
+        "signed_z_fpr": 0.004
+      },
+      "exploratory_n7_intercept_bias_imbalanced_85_15": {
+        "n_trials": 1000,
+        "nominal_alpha": 0.01,
+        "paired_w_fpr": 0.001,
+        "signed_z_fpr": 0.03
+      },
+      "ideal_zero_bias_balanced": {
+        "n_trials": 1000,
+        "nominal_alpha": 0.01,
+        "paired_w_fpr": 0.002,
+        "signed_z_fpr": 0.004
+      }
+    },
+    "identified_violations": [
+      "V1_EXPLORATORY_BIAS_IN_SIGNED_Z: future_signed_z = sign_i * (y_t - (slope_hat*x_t + ic_hat + mid_d)) retains nonzero exploratory intercept/slope error under H0; when side sampling is imbalanced, E[z_i] != 0 and FPR inflates far above alpha.",
+      "V2_MAXIMAL_INVARIANT_FILTRATION: Perez-Ortiz et al. (2024) right-Haar t-eprocess requires maximal-invariant filtration G_n and i.i.d. N(0, sigma^2); Core observes raw unnormalized residuals and steers adaptively.",
+      "V3_DISTRIBUTIONAL_ROBUSTNESS: Gaussian t-eprocess lacks theoretical guarantee under heavy tails (Student-t2), AR(1) autocorrelation, non-stationary drift, and linear slope confounding.",
+      "V4_PHASE2_NOT_COVERED: K_max=10 union bound covers Phase 1 DISCOVERY_EPROCESS (including relocks), but Phase 2 REV:* revisions use heuristic prospective accuracy rather than the e-process."
+    ],
+    "v6_0_of_300_classification": "EMPIRICAL_RESULT_ON_IID_GAUSSIAN_NULL_GENERATOR_ONLY",
+    "verdict": "THEOREM_PRECONDITIONS_NOT_UNIVERSALLY_MET"
+  },
+  "h_i_baseline_fairness_audit": {
+    "A": {
+      "mean_law1_action_samples": 27.25,
+      "mean_law2_action_samples": 22.5,
+      "mean_max_single_action_share": 0.2529,
+      "mean_min_action_samples": 11.25,
+      "mean_starved_actions_lt7": 0.08
+    },
+    "B": {
+      "mean_law1_action_samples": 19.08,
+      "mean_law2_action_samples": 19.08,
+      "mean_max_single_action_share": 0.1739,
+      "mean_min_action_samples": 19,
+      "mean_starved_actions_lt7": 0
+    },
+    "H": {
+      "mean_law1_action_samples": 12.08,
+      "mean_law2_action_samples": 13.92,
+      "mean_max_single_action_share": 0.3094,
+      "mean_min_action_samples": 8.17,
+      "mean_starved_actions_lt7": 0.25
+    },
+    "I": {
+      "mean_law1_action_samples": 9.92,
+      "mean_law2_action_samples": 13.5,
+      "mean_max_single_action_share": 0.3471,
+      "mean_min_action_samples": 7.67,
+      "mean_starved_actions_lt7": 0.42
+    }
+  },
+  "schema": "pm_p18_v7_phase_a_independent_audit_v1",
+  "shift_cutoff_failure_taxonomy_v6_3": {
+    "details": [
+      {
+        "action_lo_hi_band": [
+          3,
+          10,
+          3
+        ],
+        "became_contested": true,
+        "bucket": "F4_REVISED_OR_RETRACTED_BUT_INACCURATE_CUT",
+        "ce_count": 6,
+        "final_sensor_cut_status": [
+          0,
+          -0.674,
+          "ACTIVE"
+        ],
+        "known_p1": true,
+        "new_cut": -0.517,
+        "old_cut": 0.033,
+        "post_mse": 0.244004,
+        "retractions": 0,
+        "revisions_seen": [
+          "STRUCTURAL_CUTOFF"
+        ],
+        "seed": 913001,
+        "shifted_law": "law2",
+        "states_lo_hi_band": [
+          7,
+          53,
+          15
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          6,
+          2,
+          4
+        ],
+        "became_contested": true,
+        "bucket": "F4_REVISED_OR_RETRACTED_BUT_INACCURATE_CUT",
+        "ce_count": 19,
+        "final_sensor_cut_status": [
+          3,
+          0.302,
+          "ACTIVE"
+        ],
+        "known_p1": true,
+        "new_cut": 0.418,
+        "old_cut": -0.132,
+        "post_mse": 0.096602,
+        "retractions": 0,
+        "revisions_seen": [
+          "STRUCTURAL_CUTOFF"
+        ],
+        "seed": 913012,
+        "shifted_law": "law2",
+        "states_lo_hi_band": [
+          50,
+          10,
+          25
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          18,
+          2,
+          5
+        ],
+        "became_contested": true,
+        "bucket": "F4_REVISED_OR_RETRACTED_BUT_INACCURATE_CUT",
+        "ce_count": 7,
+        "final_sensor_cut_status": [
+          1,
+          0.46,
+          "ACTIVE"
+        ],
+        "known_p1": true,
+        "new_cut": 0.354,
+        "old_cut": -0.196,
+        "post_mse": 0.109536,
+        "retractions": 0,
+        "revisions_seen": [
+          "STRUCTURAL_CUTOFF"
+        ],
+        "seed": 913056,
+        "shifted_law": "law1",
+        "states_lo_hi_band": [
+          53,
+          7,
+          16
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          7,
+          6,
+          1
+        ],
+        "became_contested": false,
+        "bucket": "F2_REACHED_BUT_TARGET_ACTION_NOT_CHOSEN_ENOUGH",
+        "ce_count": 2,
+        "final_sensor_cut_status": [
+          0,
+          0.018,
+          "ACTIVE"
+        ],
+        "known_p1": true,
+        "new_cut": -0.449,
+        "old_cut": 0.101,
+        "post_mse": 0.241256,
+        "retractions": 0,
+        "revisions_seen": [],
+        "seed": 913067,
+        "shifted_law": "law2",
+        "states_lo_hi_band": [
+          29,
+          31,
+          12
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          3,
+          15,
+          6
+        ],
+        "became_contested": false,
+        "bucket": "F0_NOT_KNOWN_IN_P1",
+        "ce_count": 0,
+        "final_sensor_cut_status": null,
+        "known_p1": false,
+        "new_cut": -0.49,
+        "old_cut": 0.06,
+        "post_mse": 0.304802,
+        "retractions": 0,
+        "revisions_seen": [],
+        "seed": 913089,
+        "shifted_law": "law2",
+        "states_lo_hi_band": [
+          5,
+          55,
+          25
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          23,
+          1,
+          11
+        ],
+        "became_contested": false,
+        "bucket": "F0_NOT_KNOWN_IN_P1",
+        "ce_count": 0,
+        "final_sensor_cut_status": null,
+        "known_p1": false,
+        "new_cut": 0.39,
+        "old_cut": -0.16,
+        "post_mse": 0.178902,
+        "retractions": 0,
+        "revisions_seen": [],
+        "seed": 913100,
+        "shifted_law": "law2",
+        "states_lo_hi_band": [
+          55,
+          5,
+          37
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          6,
+          11,
+          6
+        ],
+        "became_contested": true,
+        "bucket": "RECOVERED",
+        "ce_count": 4,
+        "final_sensor_cut_status": [
+          4,
+          -0.393,
+          "ACTIVE"
+        ],
+        "known_p1": true,
+        "new_cut": -0.426,
+        "old_cut": 0.124,
+        "post_mse": 0.031567,
+        "retractions": 0,
+        "revisions_seen": [
+          "STRUCTURAL_CUTOFF"
+        ],
+        "seed": 913111,
+        "shifted_law": "law2",
+        "states_lo_hi_band": [
+          17,
+          43,
+          24
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          15,
+          0,
+          1
+        ],
+        "became_contested": false,
+        "bucket": "F0_NOT_KNOWN_IN_P1",
+        "ce_count": 0,
+        "final_sensor_cut_status": null,
+        "known_p1": false,
+        "new_cut": 0.517,
+        "old_cut": -0.033,
+        "post_mse": 0.208263,
+        "retractions": 0,
+        "revisions_seen": [],
+        "seed": 913122,
+        "shifted_law": "law2",
+        "states_lo_hi_band": [
+          60,
+          0,
+          4
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          12,
+          7,
+          9
+        ],
+        "became_contested": true,
+        "bucket": "RECOVERED",
+        "ce_count": 7,
+        "final_sensor_cut_status": [
+          2,
+          0.574,
+          "ACTIVE"
+        ],
+        "known_p1": true,
+        "new_cut": 0.543,
+        "old_cut": -0.007,
+        "post_mse": 0.037116,
+        "retractions": 0,
+        "revisions_seen": [
+          "STRUCTURAL_CUTOFF"
+        ],
+        "seed": 913155,
+        "shifted_law": "law1",
+        "states_lo_hi_band": [
+          45,
+          15,
+          33
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          0,
+          15,
+          0
+        ],
+        "became_contested": false,
+        "bucket": "F0_NOT_KNOWN_IN_P1",
+        "ce_count": 0,
+        "final_sensor_cut_status": null,
+        "known_p1": false,
+        "new_cut": -0.475,
+        "old_cut": 0.075,
+        "post_mse": 0.431924,
+        "retractions": 0,
+        "revisions_seen": [],
+        "seed": 913188,
+        "shifted_law": "law2",
+        "states_lo_hi_band": [
+          0,
+          60,
+          0
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          13,
+          0,
+          4
+        ],
+        "became_contested": false,
+        "bucket": "F0_NOT_KNOWN_IN_P1",
+        "ce_count": 5,
+        "final_sensor_cut_status": null,
+        "known_p1": false,
+        "new_cut": 0.465,
+        "old_cut": -0.085,
+        "post_mse": 0.221913,
+        "retractions": 0,
+        "revisions_seen": [],
+        "seed": 913199,
+        "shifted_law": "law2",
+        "states_lo_hi_band": [
+          58,
+          2,
+          12
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          8,
+          17,
+          8
+        ],
+        "became_contested": true,
+        "bucket": "RECOVERED",
+        "ce_count": 12,
+        "final_sensor_cut_status": [
+          1,
+          -0.475,
+          "ACTIVE"
+        ],
+        "known_p1": true,
+        "new_cut": -0.477,
+        "old_cut": 0.073,
+        "post_mse": 0.010733,
+        "retractions": 0,
+        "revisions_seen": [
+          "STRUCTURAL_CUTOFF"
+        ],
+        "seed": 913221,
+        "shifted_law": "law2",
+        "states_lo_hi_band": [
+          24,
+          36,
+          23
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          0,
+          0,
+          0
+        ],
+        "became_contested": false,
+        "bucket": "F0_NOT_KNOWN_IN_P1",
+        "ce_count": 0,
+        "final_sensor_cut_status": null,
+        "known_p1": false,
+        "new_cut": 0.439,
+        "old_cut": -0.111,
+        "post_mse": 0.831446,
+        "retractions": 0,
+        "revisions_seen": [],
+        "seed": 913232,
+        "shifted_law": "law1",
+        "states_lo_hi_band": [
+          37,
+          23,
+          19
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          11,
+          11,
+          8
+        ],
+        "became_contested": true,
+        "bucket": "F3_DISCRIMINATING_OBS_OBTAINED_BUT_VERIFICATION_FAILED",
+        "ce_count": 9,
+        "final_sensor_cut_status": [
+          4,
+          -0.184,
+          "CONTESTED"
+        ],
+        "known_p1": true,
+        "new_cut": 0.413,
+        "old_cut": -0.137,
+        "post_mse": 0.138117,
+        "retractions": 0,
+        "revisions_seen": [],
+        "seed": 913254,
+        "shifted_law": "law2",
+        "states_lo_hi_band": [
+          43,
+          17,
+          31
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          1,
+          15,
+          4
+        ],
+        "became_contested": true,
+        "bucket": "F2_REACHED_BUT_TARGET_ACTION_NOT_CHOSEN_ENOUGH",
+        "ce_count": 4,
+        "final_sensor_cut_status": [
+          1,
+          0.119,
+          "CONTESTED"
+        ],
+        "known_p1": true,
+        "new_cut": -0.548,
+        "old_cut": 0.002,
+        "post_mse": 0.170269,
+        "retractions": 0,
+        "revisions_seen": [],
+        "seed": 913265,
+        "shifted_law": "law1",
+        "states_lo_hi_band": [
+          3,
+          57,
+          22
+        ]
+      },
+      {
+        "action_lo_hi_band": [
+          14,
+          3,
+          14
+        ],
+        "became_contested": false,
+        "bucket": "F0_NOT_KNOWN_IN_P1",
+        "ce_count": 0,
+        "final_sensor_cut_status": null,
+        "known_p1": false,
+        "new_cut": 0.486,
+        "old_cut": -0.064,
+        "post_mse": 0.484859,
+        "retractions": 0,
+        "revisions_seen": [],
+        "seed": 913276,
+        "shifted_law": "law1",
+        "states_lo_hi_band": [
+          56,
+          4,
+          46
+        ]
+      }
+    ],
+    "n_cutoff_worlds": 16,
+    "taxonomy_counts": {
+      "F0_NOT_KNOWN_IN_P1": 7,
+      "F2_REACHED_BUT_TARGET_ACTION_NOT_CHOSEN_ENOUGH": 2,
+      "F3_DISCRIMINATING_OBS_OBTAINED_BUT_VERIFICATION_FAILED": 1,
+      "F4_REVISED_OR_RETRACTED_BUT_INACCURATE_CUT": 3,
+      "RECOVERED": 3
+    }
+  },
+  "v5_vs_v6_3_same_worlds_safe_yield": {
+    "seeds": [
+      912001,
+      912018,
+      912035,
+      912052,
+      912069,
+      912086,
+      912103,
+      912120,
+      912137,
+      912154,
+      912171,
+      912188,
+      912205,
+      912222,
+      912239,
+      912256
+    ],
+    "summary": {
+      "v5": {
+        "both_rate": 0.6875,
+        "law1_rate": 0.8125,
+        "law2_rate": 0.75,
+        "laws_mean_mse": 0.08918,
+        "mean_fp": 0,
+        "n_worlds": 16,
+        "safe_yield_both_laws_zero_fp": 0.6875,
+        "safe_yield_ge1_law_zero_fp": 0.875
+      },
+      "v6_3": {
+        "both_rate": 0.3125,
+        "law1_rate": 0.5625,
+        "law2_rate": 0.375,
+        "laws_mean_mse": 0.19326,
+        "mean_fp": 0,
+        "n_worlds": 16,
+        "safe_yield_both_laws_zero_fp": 0.3125,
+        "safe_yield_ge1_law_zero_fp": 0.625
+      }
+    }
+  },
+  "wall_seconds": 281.167
+}
