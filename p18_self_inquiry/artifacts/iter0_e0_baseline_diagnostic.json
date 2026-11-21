@@ -1,0 +1,37 @@
+{
+  "action_differences_from_A": {
+    "A_CONTENT": 0,
+    "A_FORM": 0,
+    "B": 9,
+    "C": 12,
+    "D": 12,
+    "E": 9,
+    "F": 10
+  },
+  "baseline_core_module": "pm_autonomous.e0_inquiry_core.InquiryCore",
+  "diagnosed_root_causes": [
+    "CONTENT_BLIND_ACT: act() ignores effective['predictions'], rule, and evidence; blindly reads effective['interventions'][0] -> A_CONTENT diff == 0.",
+    "MYOPIC_ERROR_EQUIVALENCE: score ~ |conditional - pooled| mirrors recent prediction-error variance -> A vs F overlap.",
+    "NO_EPISTEMIC_VS_ALEATORIC_GATE: in-sample split gap accepts pure zero-mean Gaussian noise -> noise chasing & false rule promotion.",
+    "FROZEN_KNOWLEDGE_NO_REFUTATION: if old is not None: continue permanently blocks revision after counterexamples -> 0% recovery.",
+    "ZERO_ACTIVE_STEERING_REUSE: Core never simulates actions with self.knowledge to steer into untested/disagreement regions."
+  ],
+  "noise_trap_test": {
+    "action4_pure_noise_picks": 50,
+    "false_positive_rules_promoted_on_noise": [],
+    "post_warmup_steps": 80,
+    "questions_generated_on_pure_noise": 80
+  },
+  "paired_probes": 12,
+  "refutation_test": {
+    "known_rules_revised_after_40_counterexamples": 0,
+    "mean_squared_error_on_inverted_rules": 0.4074012197799986,
+    "revision_after_shift": 2,
+    "revision_before_shift": 2,
+    "rules_before_shift": 2
+  },
+  "repeated_already_tested_side_probes": 7,
+  "schema": "pm_p18_iter0_e0_baseline_diagnostic_v1",
+  "warmup_rules_learned": 4,
+  "warmup_samples": 120
+}
