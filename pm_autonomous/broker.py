@@ -71,17 +71,19 @@ class BrokerDecision:
 class ResourceBroker:
     """SQLite-backed mutual-exclusion lease & weighted accounting broker."""
 
-    def __init__(self, db_path: str | Path, adapter: PlatformAdapter) -> None:
+    def __init__(self, db_path: str | Path, adapter: PlatformAdapter, *, custody=False) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.adapter = adapter
-        self.db = sqlite3.connect(self.db_path, timeout=30, isolation_level=None)
-        self._init_schema()
+        self.db = sqlite3.connect(self.db_path, timeout=0.25 if custody else 30, isolation_level=None)
+        if custody and self.db.execute("PRAGMA journal_mode=PERSIST").fetchone() != ("persist",):
+            self.db.close()
+            raise RuntimeError("INTEGRITY_FAILURE: protected broker journal mode")
+        self._init_schema(custody=custody)
 
-    def _init_schema(self) -> None:
+    def _init_schema(self, *, custody=False) -> None:
         self.db.executescript(
-            """
-            PRAGMA journal_mode=WAL;
+            ("" if custody else "PRAGMA journal_mode=WAL;") + """
             PRAGMA synchronous=FULL;
             CREATE TABLE IF NOT EXISTS leases(
                 id TEXT PRIMARY KEY,
@@ -122,6 +124,12 @@ class ResourceBroker:
             );
             """
         )
+
+    @classmethod
+    def readonly(cls, path: Path):
+        broker = cls.__new__(cls)
+        broker.db = sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True, isolation_level=None)
+        return broker
 
     def close(self) -> None:
         self.db.close()
@@ -284,14 +292,16 @@ class ResourceBroker:
             self.db.execute("ROLLBACK")
             raise
 
-    def recover(self, snapshot: Optional[Dict[int, ProcessInfo]] = None) -> List[str]:
+    def recover(self, snapshot: Optional[Dict[int, ProcessInfo]] = None, *,
+                lease_id: str | None = None, charge_estimate: bool = False) -> List[str]:
         """Recover leases ONLY if owner process AND all of its descendant processes are gone."""
         import json
 
         proc_map = self.adapter.process_snapshot() if snapshot is None else snapshot
         recovered: List[str] = []
         rows = self.db.execute(
-            "SELECT id, owner_meta, telemetry_mode FROM leases WHERE state='ACTIVE'"
+            "SELECT id, owner_meta, telemetry_mode FROM leases WHERE state='ACTIVE' AND (? IS NULL OR id=?)",
+            (lease_id, lease_id),
         ).fetchall()
         for lid, meta_raw, mode in rows:
             owner = json.loads(meta_raw)
@@ -314,8 +324,9 @@ class ResourceBroker:
             self.db.execute("BEGIN IMMEDIATE")
             try:
                 self.db.execute(
-                    "UPDATE leases SET state='RECOVERED_RELEASED' WHERE id=? AND state='ACTIVE'",
-                    (lid,),
+                    "UPDATE leases SET state='RECOVERED_RELEASED', actual=CASE WHEN ? THEN estimate ELSE actual END "
+                    "WHERE id=? AND state='ACTIVE'",
+                    (charge_estimate, lid),
                 )
                 self.db.execute(
                     "INSERT INTO lease_events(ts, event, telemetry_mode, payload) VALUES(?,?,?,?)",

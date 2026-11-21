@@ -377,12 +377,18 @@ class RuntimePaths:
 class Ledger:
     """Append-only SHA-256 hash-chained SQLite event ledger with portable JSONL export."""
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, *, custody=False, frozen=False) -> None:
         self.path = Path(path)
+        if frozen:
+            self.db = sqlite3.connect(self.path.as_uri() + "?mode=ro&immutable=1", uri=True, isolation_level=None)
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.path, timeout=30, isolation_level=None)
+        self.db = sqlite3.connect(self.path, timeout=0.25 if custody else 30, isolation_level=None)
+        if custody and self.db.execute("PRAGMA journal_mode=PERSIST").fetchone() != ("persist",):
+            self.db.close()
+            raise RuntimeError("INTEGRITY_FAILURE: protected ledger journal mode")
         self.db.executescript(
-            "PRAGMA journal_mode=WAL;"
+            ("" if custody else "PRAGMA journal_mode=WAL;") +
             "PRAGMA synchronous=FULL;"
             "CREATE TABLE IF NOT EXISTS events("
             "seq INTEGER PRIMARY KEY, kind TEXT, payload TEXT, previous TEXT, hash TEXT UNIQUE);"

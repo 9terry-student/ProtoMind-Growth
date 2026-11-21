@@ -1,173 +1,432 @@
-"""Regressions for the read-only research path at a held experimental boundary."""
+"""Fault injection for the existing Director continuation on Windows."""
 
-from contextlib import closing
+from contextlib import ExitStack, closing
 from dataclasses import replace
+import os
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import time
 from types import SimpleNamespace
 
 import pytest
 
-from pm_autonomous import hypothesis_selection as hypotheses
+from pm_autonomous import hypothesis_selection as h
+from pm_autonomous.bounded_windows_worker import Limits, run_job
 from pm_autonomous.broker import ResourceBroker
 from pm_autonomous.core import Ledger, atomic_write_json, load_json
+from pm_autonomous.hypothesis_custody import CombinedStop, Custody
 from pm_autonomous.supervisor import default_runtime_paths
 
+pytestmark = pytest.mark.skipif(os.name != "nt", reason="production Windows custody and Job Objects")
 
-def candidate(label, op=hypotheses.ANALYSIS, *, priority=3, refs=None):
+
+def candidate(label, op=h.ANALYSIS, *, priority=3, refs=None, challenge=0, contrast=0):
     return {
-        "mechanism": label, "novelty_basis": "Discriminate a different prediction from the historical interpretation.",
+        "mechanism": label, "novelty_basis": "Test a different falsifier.",
+        "scientific_design": {key: values[challenge if key == "challenge" else contrast if key == "contrast" else 0]
+                              for key, values in h.SCIENCE.items()},
         "plan": {
-            **{key: f"{label}: {key}" for key in hypotheses.PLAN - {
-                "lineage", "resource_ceiling", "requested_permission",
-            }},
+            **{key: f"{label}: {key}" for key in h.PLAN - {"lineage", "resource_ceiling", "requested_permission"}},
             "lineage": refs or ["memory:fixture"], "requested_permission": op,
-            "resource_ceiling": {"cpu_seconds": 1 if op in {hypotheses.REUSE, hypotheses.FORECAST} else 0, "paid": False},
+            "resource_ceiling": {"cpu_seconds": int(op in {h.REUSE, h.FORECAST}), "paid": False},
         },
-        "design": {key: f"Predesign {key}" for key in hypotheses.DESIGN},
+        "design": {key: f"Design {key}" for key in h.DESIGN},
         "scores": {"information_gain": priority, "verification": 3, "novelty": 2, "cost": 0},
-        "formal_protocol": {key: f"Draft {key}" for key in hypotheses.FORMAL} if op == hypotheses.CONFIRMATORY else None,
+        "formal_protocol": {key: f"Draft {key}" for key in h.FORMAL} if op == h.CONFIRMATORY else None,
     }
 
 
 @pytest.fixture
 def selection(tmp_path, monkeypatch):
-    root = tmp_path / "research"
-    paths = replace(default_runtime_paths(), research_root=root, broker_root=tmp_path / "broker")
-    stop = root / "state/STOP_REQUEST.json"
-    work = tmp_path / "development"
+    base = tmp_path / "isolated"
+    root, broker, work = (base / sub for sub in ("research", "broker", "development"))
+    official_stop = tmp_path / "official/state/STOP_REQUEST.json"
+    copied_stop = root / "state/STOP_REQUEST.json"
+    for stop in (official_stop, copied_stop):
+        stop.parent.mkdir(parents=True)
+        stop.with_name("operator-stop.lock").write_bytes(b"0")
+    for path in (broker, work):
+        path.mkdir()
+    monkeypatch.setattr(h, "operator_stop", lambda: official_stop)
+    paths = replace(default_runtime_paths(), research_root=root, broker_root=broker)
     frontier = {"held_failure_hash": "b" * 64, "held_checkpoint_sha256": "c" * 64}
-    atomic_write_json(root / "state/STATUS.json", {"status": "SCIENTIFIC_HOLD", "cycle_path": "ag-test"})
-    audit = {"git_head": hypotheses.PHASE4, "code_audit_verdict": "REJECT", "sources": {}}
-    audit_response = {"binding": {"sources": {}}}
-    monkeypatch.setattr(hypotheses, "pinned_json", lambda _, checksum: {
-        hypotheses.AUDIT_SHA: audit_response,
-        hypotheses.AUDIT_BINDING_SHA: audit,
-        hypotheses.ANALYSIS_SHA: {"formal_independent_pairs": 0, "mechanism_action_differences": {"FORECAST": 0}},
-    }[checksum])
-    monkeypatch.setattr(hypotheses, "memory_packet", lambda *_: {
-        "entries": {"memory:fixture": "stored evidence"}, "revision": 23,
-    })
-    stages = []
+    monkeypatch.setattr(h, "checked_json", _mock_archive(h.checked_json))
+    monkeypatch.setattr(h, "memory_packet", lambda *_: {"entries": {"memory:fixture": "stored evidence"}, "revision": 23})
 
     def run():
-        return hypotheses.advance_selection(paths, work, frontier, stop, "codex", lambda name, _: stages.append(name),
-                                            development={"status": "NO_ELIGIBLE_DEVELOPMENT"})
+        with h.trial_runtime(paths, work, root) as (custody, stop):
+            return h.advance_selection(paths, work, frontier, stop, "codex", lambda *_: None,
+                                       development={"status": "NO_ELIGIBLE_DEVELOPMENT"}, custody=custody)
 
-    return SimpleNamespace(run=run, paths=paths, stop=stop, work=work, stages=stages)
+    return SimpleNamespace(run=run, paths=paths, copy_stop=copied_stop, official_stop=official_stop, work=work,
+                           phases=work / "program/hypothesis-selection", memory=root / "memory/continuous-hypotheses")
 
 
-def test_followup_uses_independent_rejection_and_does_not_redispatch(selection, monkeypatch):
+def _mock_archive(read):
+    fixed = {
+        h.AUDIT_SHA: {"binding": {"sources": {}}},
+        h.AUDIT_BINDING_SHA: {"git_head": h.PHASE4, "code_audit_verdict": "REJECT", "sources": {}},
+        h.ANALYSIS_SHA: {"formal_independent_pairs": 0, "mechanism_action_differences": {"FORECAST": 0}},
+    }
+    return lambda custody, path, checksum=None: fixed[checksum] if checksum in fixed else read(custody, path, checksum)
+
+
+def scripted_roles(monkeypatch, director_batches, reviewer_decisions):
     calls, cache = [], {}
+    directors, reviewers = iter(director_batches), iter(reviewer_decisions)
 
-    def turn(_cli, point, role, prompt, _schema, _stop):
+    def turn(_cli, point, role, prompt, _schema, stop, _custody, *, verify_only=False):
+        if verify_only:
+            saved = cache[point]
+            assert saved[0] == prompt
+            return saved[1]
         if point in cache:
-            return cache[point]
+            return cache[point][1]
+        stop.check()
         calls.append((role, prompt))
         if role == "research director":
-            if sum(r == role for r, _ in calls) == 1:
-                batch = [candidate("first", priority=4), candidate("alternative")]
-            else:
-                assert "baseline is sampled after the outcome" in prompt
-                batch = [candidate("revised", priority=4, refs=["previous-review"]), candidate("revised alternative")]
-            cache[point] = {"thread_id": f"director-{len(calls)}", "answer": {"candidates": batch, "no_new_information": None}}
-            return cache[point]
-        rejected = sum(r == role for r, _ in calls) == 1
-        return {
-            "thread_id": f"reviewer-{len(calls)}",
-            "answer": {
-                "decision": "REJECT" if rejected else "PASS",
-                "failure_codes": ["INVALID_DESIGN"] if rejected else [],
-                "findings": "The baseline is sampled after the outcome." if rejected else "The baseline is fixed.",
-                "next_question": "Can a pre-outcome baseline distinguish the mechanisms?",
-                "counts": None,
-            },
-        }
+            batch = next(directors)
+            answer = {"candidates": batch, "no_new_information": None if batch else "All supported contrasts assessed."}
+        else:
+            decision = next(reviewers)
+            answer = {"decision": decision, "failure_codes": ["INVALID_DESIGN"] if decision == "REJECT" else [],
+                      "findings": "The comparator was sampled after its outcome." if decision == "REJECT"
+                                  else "The existing results leave the planned endpoint unresolved.",
+                      "next_question": "Can a pre-outcome comparator discriminate this?", "counts": None}
+        receipt = {"thread_id": f"thread-{len(calls)}", "answer": answer}
+        cache[point] = (prompt, receipt)
+        return receipt
 
-    monkeypatch.setattr(hypotheses, "turn", turn)
+    monkeypatch.setattr(h, "turn", turn)
+    return calls
+
+
+def test_failure_feedback_keeps_original_alternatives_and_reuses_receipts(selection, monkeypatch):
+    calls = scripted_roles(monkeypatch, [
+        [candidate("original", priority=4), candidate("alternative", challenge=1)],
+        [candidate("new falsifier", priority=4, challenge=2), candidate("paraphrased original")],
+        [],
+    ], ["REJECT", "PASS", "PASS"])
     assert selection.run()["status"] == "HYPOTHESIS_EVALUATION"
-    assert len(calls) == 1
-    rejected = selection.run()
-    assert rejected["verdict"] == "REJECT" and rejected["execution_authorized"] is False
+    original = selection.run()
+    assert original["verdict"] == "REJECT"
+    assert selection.run()["status"] == "HYPOTHESIS_EVALUATION"
     revised = selection.run()
-    assert revised["status"] == "HYPOTHESIS_EVALUATION" and revised["session"] != rejected["session"]
-    accepted = selection.run()
-    assert accepted["followed_review_failure"] and accepted["verdict"] == "PASS"
+    assert revised["followed_review_failure"]
+    assert "sampled after its outcome" in [prompt for role, prompt in calls if role == "research director"][1]
     assert selection.run()["status"] == "HYPOTHESIS_EVALUATION"
-    assert selection.run()["verdict"] == "PASS"
-    assert selection.run()["reused"] is True
-    assert [role for role, _ in calls] == ["research director", "research reviewer", "research director",
-                                           "research reviewer", "research reviewer"]
-
-
-def test_confirmatory_draft_cannot_dispatch_experiment(selection, monkeypatch):
-    def turn(_cli, _point, role, _prompt, _schema, _stop):
-        if role == "research director":
-            return {"thread_id": "director", "answer": {"no_new_information": None, "candidates": [
-                candidate("new confirmatory design", hypotheses.CONFIRMATORY, priority=4),
-                candidate("known archived result", hypotheses.FORECAST),
-            ]}}
-        return {"thread_id": "reviewer", "answer": {"decision": "PASS", "failure_codes": [],
-                "findings": "The draft is internally consistent.", "next_question": "Which unissued seeds qualify?",
-                "counts": None}}
-
-    # A completed role is normally read back from its original transcript.
-    monkeypatch.setattr(hypotheses, "turn", turn)
-    work = selection.work / "program/hypothesis-selection"
-    first = selection.run()
-    assert first["eligibility"] == "REVIEW_DRAFT_ONLY"
-    out = selection.run()
-    assert out["status"] == "NO_ELIGIBLE_EXECUTION" and out["execution_authorized"] is False
-    assert not (work / out["session"] / "PROBE.json").exists()
+    assert selection.run()["question"].startswith("alternative")
     assert selection.run()["status"] == "NO_NEW_INFORMATION"
-    assert not (selection.paths.research_root / "registry").exists()
-    assert not (selection.paths.research_root / "slots").exists()
-    memory = selection.paths.research_root / f"memory/continuous-hypotheses/{out['session']}.json"
-    assert load_json(memory)["outcome"]["formal_independent_pairs"] == 0
-    outcome = work / out["session"] / "OUTCOME.json"
-    atomic_write_json(outcome, {**load_json(outcome), "formal_independent_pairs": 1})
-    with pytest.raises(RuntimeError, match="development custody"):
-        selection.run()
+    assert selection.run()["reused"] is True
+    assert [role for role, _ in calls].count("research director") == 3
 
 
-def test_stop_prevents_source_only_dispatch(selection, monkeypatch):
-    monkeypatch.setattr(hypotheses, "turn", lambda *_: pytest.fail("STOP must prevent role dispatch"))
-    atomic_write_json(selection.stop, {"reason": "test operator stop"})
+def test_authority_checks_roles_and_supported_operations(selection, monkeypatch):
+    refs = ["phase4-audit:3"]
+    ordinary = candidate("published evidence", h.EXISTING_RESULTS, challenge=4)
+    archived = candidate("new archive plan", h.REUSE, priority=4, refs=refs, challenge=1)
+    forecast = candidate("forecast", h.FORECAST, priority=4, refs=refs, challenge=2)
+    official = candidate("official", h.FORMAL_EXECUTION, priority=4, challenge=3)
+    rows, selected = h.choose([archived, forecast, official, ordinary], set(), set())
+    assert [row["eligibility"] for row in rows] == [
+        "ARCHIVE_EXECUTION_AUTHORITY_REQUIRED", "UNSUPPORTED_OPERATION", "UNSUPPORTED_OPERATION", "ANALYSIS_ONLY",
+    ]
+    assert selected["requested_operation"] == h.EXISTING_RESULTS
+    monkeypatch.setattr(h, "archive_rows", lambda *_: pytest.fail("unauthorized archive read"))
+    monkeypatch.setattr(h, "trial_broker", lambda *_: pytest.fail("unauthorized acquisition"))
+    archived["plan"]["lineage"] = ["memory:fixture"]
+    scripted_roles(monkeypatch, [[archived, ordinary]], ["PASS"])
+    assert selection.run()["eligibility"] == "ANALYSIS_ONLY"
+    assert selection.run()["measured_operation"] is None
+
+
+def test_semantic_and_measurement_identities_are_independent():
+    first = candidate("baseline question", h.REUSE, refs=["phase4-audit:3"])
+    paraphrase = candidate("different prose and score", h.REUSE, refs=["phase4-audit:3"])
+    followup = candidate("new falsifier", h.REUSE, refs=["phase4-audit:3"], challenge=2)
+    unrelated = candidate("independent question", contrast=2)
+    assert h.scientific_identities(first) == h.scientific_identities(paraphrase)
+    assert h.scientific_identities(first)[0] == h.scientific_identities(followup)[0]
+    assert h.candidate_identity(first) != h.candidate_identity(followup)
+    assert h.scientific_identities(first)[0] != h.scientific_identities(unrelated)[0]
+    rows, _ = h.choose([paraphrase, followup], {h.candidate_identity(first)}, {h.measurement_identity(h.REUSE)})
+    assert [row["eligibility"] for row in rows] == ["DUPLICATE", "ANALYSIS_OF_EXISTING_MEASUREMENT"]
+
+
+@pytest.mark.parametrize("source", ["copy_stop", "official_stop"])
+def test_stop_after_selection_blocks_review(selection, monkeypatch, source):
+    calls = scripted_roles(monkeypatch, [[candidate("first"), candidate("second", challenge=1)]], [])
+    assert selection.run()["status"] == "HYPOTHESIS_EVALUATION"
+    atomic_write_json(getattr(selection, source), {"reason": "injected after selection"})
     with pytest.raises(RuntimeError, match="STOPPED"):
         selection.run()
+    assert len(calls) == 1 and not selection.memory.exists()
 
 
-def test_resource_broker_and_unsettled_probe_never_rerun(tmp_path, monkeypatch):
-    paths = replace(default_runtime_paths(), broker_root=tmp_path / "broker")
-    point, stop = tmp_path / "point", tmp_path / "state/STOP_REQUEST.json"
-    adapter = hypotheses.get_platform_adapter()
-    monkeypatch.setattr(hypotheses, "get_platform_adapter", lambda: adapter)
+def test_stop_immediately_before_result_and_resume_checks_every_stage(selection, monkeypatch):
+    scripted_roles(monkeypatch, [[candidate("first"), candidate("second", challenge=1)]], ["PASS"])
+    first = selection.run()
+    original = h.frozen_write
+
+    def injection(custody, path, body):
+        if path.name == "OUTCOME.json":
+            original(custody, path, body)
+            atomic_write_json(selection.official_stop, {"reason": "after outcome before memory"})
+        else:
+            original(custody, path, body)
+
+    monkeypatch.setattr(h, "frozen_write", injection)
+    with pytest.raises(RuntimeError, match="STOPPED"):
+        selection.run()
+    assert not selection.memory.exists()
+    selection.official_stop.unlink()
+    ev = selection.phases / first["session"] / "REVIEWER.json"
+    atomic_write_json(ev, {**load_json(ev), "verdict": "REJECT"})
+    with pytest.raises(RuntimeError, match="stage receipt drift"):
+        selection.run()
+
+
+def test_stop_lock_serializes_both_cooperative_sources(selection):
+    root = selection.paths.research_root
+    with h.trial_runtime(selection.paths, selection.work, root) as (_, stop):
+        for path in (selection.copy_stop, selection.official_stop):
+            attempted, written = threading.Event(), threading.Event()
+
+            def request():
+                attempted.set()
+                lock = path.with_name("operator-stop.lock")
+                while True:
+                    try:
+                        with h.get_platform_adapter().host_lock(lock):
+                            atomic_write_json(path, {"test": True})
+                            written.set()
+                            return
+                    except RuntimeError as exc:
+                        assert str(exc) == "ALREADY_RUNNING"
+                        time.sleep(.01)
+
+            with stop.boundary():
+                writer = threading.Thread(target=request)
+                writer.start()
+                assert attempted.wait(.5)
+                assert not written.wait(.06)
+            assert written.wait(1)
+            writer.join()
+            with pytest.raises(RuntimeError, match="STOPPED"):
+                with stop.boundary():
+                    pytest.fail("STOP overtaken")
+            path.unlink()
+
+
+@pytest.mark.parametrize("leaf", ["events.sqlite", "events.sqlite-wal", "events.sqlite-shm",
+                                  "events.sqlite-journal", "selection.lock", "INTENT.json"])
+def test_file_aliases_are_rejected_on_open(tmp_path, leaf):
+    outside = tmp_path / "official"
+    outside.write_bytes(b"protected")
+    point = tmp_path / "copy"
+    point.mkdir()
+    alias = point / leaf
+    os.link(outside, alias)
+    with ExitStack() as stack:
+        custody = Custody(stack)
+        with pytest.raises(RuntimeError, match="unsafe custody"):
+            if "sqlite" in leaf:
+                with custody.database(point / "events.sqlite"):
+                    pytest.fail("broker or development database alias opened")
+            else:
+                with custody.file(alias):
+                    pytest.fail("aliased receipt or lock opened")
+    assert outside.read_bytes() == b"protected"
+
+
+def test_junction_and_path_replacement(tmp_path):
+    protected = tmp_path / "protected"
+    protected.mkdir()
+    junction = tmp_path / "junction"
+    subprocess.run(["cmd.exe", "/c", "mklink", "/J", str(junction), str(protected)], check=True, capture_output=True,
+                   creationflags=subprocess.CREATE_NO_WINDOW)
+    with ExitStack() as stack:
+        custody = Custody(stack)
+        with pytest.raises(RuntimeError, match="unsafe custody"):
+            custody.directory(junction)
+        custody.directory(protected)
+        with pytest.raises(PermissionError):
+            protected.rename(tmp_path / "moved")
+        target = protected / "receipt.json"
+        target.write_bytes(b"original")
+        replacement = tmp_path / "replacement"
+        replacement.write_bytes(b"tampered")
+        with custody.file(target):
+            with pytest.raises(PermissionError):
+                os.replace(replacement, target)
+            assert target.read_bytes() == b"original"
+
+
+def test_driver_cannot_open_unbound_research_root(selection):
+    with pytest.raises(ValueError, match="same disjoint"):
+        h.drive_held_selection(selection.official_stop.parent.parent, selection.paths, selection.work, "codex")
+
+
+@pytest.mark.parametrize(("expected", "script"), [
+    ("CPU_LIMIT", "while True: pass"),
+    ("WALL_LIMIT", "import time; time.sleep(30)"),
+    ("WALL_LIMIT", "import socket; s=socket.socket(); s.bind(('127.0.0.1',0)); s.listen(); s.accept()"),
+    ("MEMORY_LIMIT", "import time; data=bytearray(140_000_000); time.sleep(30)"),
+])
+def test_job_limits_terminate_running_process_tree(selection, expected, script):
+    with h.trial_runtime(selection.paths, selection.work, selection.paths.research_root) as (_, stop):
+        limits = Limits(.4, 1.5, 64 * 1024 * 1024)
+        result = run_job([sys.executable, "-c", script], selection.work, limits, stop, stop.boundary)
+    assert result["reason"] == expected and result["returncode"] != 0
+    assert result["wall_seconds"] <= limits.wall_seconds + .3
+    assert result["cpu_seconds"] <= limits.cpu_seconds
+
+
+def test_child_cpu_counts_and_stop_kills_blocked_io(selection):
+    with h.trial_runtime(selection.paths, selection.work, selection.paths.research_root) as (_, stop):
+        script = "import subprocess,sys; subprocess.run([sys.executable,'-c','while True: pass'])"
+        result = run_job([sys.executable, "-c", script], selection.work, Limits(.5, 2, 64 * 1024 * 1024),
+                         stop, stop.boundary)
+        assert result["reason"] == "CPU_LIMIT" and result["processes"] > 2 and .2 < result["cpu_seconds"] <= .5
+        start_marker = selection.work / "blocked"
+        script = ("from pathlib import Path; import socket; s=socket.socket(); "
+                  f"s.bind(('127.0.0.1',0)); s.listen(); Path({str(start_marker)!r}).touch(); s.accept()")
+
+        def trigger():
+            deadline = time.monotonic() + 2
+            while not start_marker.exists() and time.monotonic() < deadline:
+                time.sleep(.01)
+            atomic_write_json(selection.official_stop, {"reason": "I/O STOP"})
+
+        writer = threading.Thread(target=trigger)
+        writer.start()
+        result = run_job([sys.executable, "-c", script], selection.work, Limits(.5, 3, 64 * 1024 * 1024),
+                         stop, stop.boundary)
+        writer.join()
+        assert start_marker.exists() and result["reason"] == "STOPPED" and result["wall_seconds"] < 2
+
+
+def test_crash_before_result_charges_reservation_and_remains_unknown_on_stop(selection, monkeypatch):
+    with h.trial_runtime(selection.paths, selection.work, selection.paths.research_root) as (custody, stop):
+        point = selection.work / "point"
+        db = point / "events.sqlite"
+        with custody.database(db), closing(Ledger(db, custody=True)) as ledger, h.trial_broker(
+            custody, selection.paths
+        ) as broker:
+            agent = "synthetic-lease-owner"
+            fake_pid = 2147483647
+            owner = SimpleNamespace(pid=fake_pid, ppid=0, born="fixture-dead")
+            lease = broker.acquire(resource="cpu", observation={"available": True}, estimate=h.CPU_LIMIT,
+                                   agent_id=agent, pid=fake_pid, snapshot={fake_pid: owner})
+            broker.adapter.process_snapshot = lambda: {}
+            atomic_write_json(selection.official_stop, {"reason": "dead owner restart with STOP"})
+            for _ in range(2):
+                with pytest.raises(RuntimeError, match="UNKNOWN_OUTCOME"):
+                    h.reconcile_probe(custody, broker, point, ledger, {"label": agent},
+                                      h.lease_rows(broker, agent), stop=stop)
+            assert h.lease_rows(broker, agent) == [(lease, "RECOVERED_RELEASED", h.CPU_LIMIT, h.CPU_LIMIT, "OBSERVED")]
+            assert len(ledger.records("PROBE_INTERRUPTED")) == 1
+            assert not ledger.records("MEASUREMENT")
+
+
+def _synthetic_probe(selection, monkeypatch):
+    monkeypatch.setattr(h, "operator_grant", lambda *_: "test-only-grant")
+    plan = h.choose([candidate("fixture", h.REUSE, refs=["phase4-audit:3"])], set(), set(), grant=True)[1]
+    adapter = h.get_platform_adapter()
+    monkeypatch.setattr(h, "get_platform_adapter", lambda: adapter)
     monkeypatch.setattr(adapter, "observe_cpu", lambda: SimpleNamespace(to_dict=lambda: {"available": True}))
-    rows = [[1, 3, "natural", 1, 1, True], [1, 4, "natural", 2, 1, True],
-            [1, 3, "blocked", 1, 1, False]]
-    reads = []
-    monkeypatch.setattr(hypotheses, "archive_rows", lambda: reads.append(True) or rows)
-    proposal = candidate("Archived use", hypotheses.REUSE, refs=["phase4-audit:3"])
-    plan = hypotheses.choose([proposal], set(), set())[1]
-    with closing(Ledger(point / "events.sqlite")) as ledger:
-        out = hypotheses.probe(paths, point, ledger, plan, "design-sha", stop)
-        assert out["counts"]["natural.used.unchanged.rows"] == 1
-        assert out["counts"]["natural.used.changed.seeds"] == 1
-        assert hypotheses.probe(paths, point, ledger, plan, "design-sha", stop) == out
-        with closing(ResourceBroker(paths.broker_root / "ledger/leases.sqlite", adapter)) as broker:
-            assert broker.db.execute("select state, actual from leases").fetchall() == [("RELEASED", out["cpu_seconds"])]
-        # A committed measurement may be resumed, but a lost receipt cannot silently cause replay.
-        (point / "PROBE_PENDING.json").unlink()
-        with pytest.raises(FileNotFoundError):
-            hypotheses.probe(paths, point, ledger, plan, "design-sha", stop)
-    assert len(reads) == 1
+    owner = SimpleNamespace(pid=os.getpid(), ppid=os.getppid(), born="fixture-owner")
+    monkeypatch.setattr(adapter, "process_snapshot", lambda: {owner.pid: owner})
+    return plan, adapter
 
-def test_minimum_plan_requires_falsifier_and_strict_permissions():
-    primary, alternative = candidate("primary"), candidate("alternative")
-    answer = {"candidates": [primary, alternative], "no_new_information": None}
-    hypotheses.validate_candidates(answer, {"memory:fixture": ""})
-    primary["plan"]["falsification"] = ""
-    with pytest.raises(RuntimeError, match="falsifier"):
-        hypotheses.validate_candidates(answer, {"memory:fixture": ""})
-    primary["plan"]["falsification"] = "Reject after observing a matched rank reversal."
-    primary["plan"]["requested_permission"] = "RUN_OFFICIAL"
-    with pytest.raises(RuntimeError, match="permission"):
-        hypotheses.validate_candidates(answer, {"memory:fixture": ""})
+
+def test_stop_immediately_before_lease_no_lease_or_worker(selection, monkeypatch):
+    plan, adapter = _synthetic_probe(selection, monkeypatch)
+
+    def inject_stop():
+        atomic_write_json(selection.official_stop, {"reason": "STOP just before lease acquisition"})
+        return {}
+
+    monkeypatch.setattr(adapter, "process_snapshot", inject_stop)
+    monkeypatch.setattr(h, "run_job", lambda *_: pytest.fail("worker after STOP"))
+    with h.trial_runtime(selection.paths, selection.work, selection.paths.research_root) as (custody, stop):
+        point = selection.work / "point"
+        db = point / "events.sqlite"
+        with custody.database(db), closing(Ledger(db, custody=True)) as ledger:
+            with pytest.raises(RuntimeError, match="STOPPED"):
+                h.probe(selection.paths, selection.work, point, ledger, plan, "review-binding", stop, custody)
+            assert not ledger.records("WORKER_EXIT")
+        with h.trial_broker(custody, selection.paths) as broker:
+            assert broker.db.execute("SELECT COUNT(*) FROM leases").fetchone() == (0,)
+
+
+def test_stop_between_native_creation_and_initial_thread_resume(selection):
+    destination = selection.work / "forbidden"
+    with h.trial_runtime(selection.paths, selection.work, selection.paths.research_root) as (_, stop):
+        count = 0
+
+        def inject():
+            nonlocal count
+            count += 1
+            if count == 2:
+                atomic_write_json(selection.copy_stop, {"reason": "STOP at suspended native launch"})
+            stop.check()
+
+        shim = SimpleNamespace(check=inject, exists=stop.exists)
+        with pytest.raises(RuntimeError, match="STOPPED"):
+            run_job([sys.executable, "-c", f"from pathlib import Path; Path({str(destination)!r}).touch()"],
+                    selection.work, Limits(.4, 2, 64 * 1024 * 1024), shim, stop.boundary)
+    assert not destination.exists()
+
+
+def test_forced_worker_exit_releases_real_broker_lease_and_never_reexecutes(selection, monkeypatch):
+    plan, _ = _synthetic_probe(selection, monkeypatch)
+    launches = []
+
+    def force(_args, point, _limits, stop, boundary):
+        launches.append(True)
+        return run_job([sys.executable, "-c", "while True: pass"], point, Limits(.4, 2, 64 * 1024 * 1024), stop, boundary)
+
+    monkeypatch.setattr(h, "run_job", force)
+    point = selection.work / "point"
+    db = point / "events.sqlite"
+    for _ in range(2):
+        with h.trial_runtime(selection.paths, selection.work, selection.paths.research_root) as (custody, stop):
+            with custody.database(db), closing(Ledger(db, custody=True)) as ledger:
+                with pytest.raises(RuntimeError, match="CPU_LIMIT"):
+                    h.probe(selection.paths, selection.work, point, ledger, plan, "review-binding", stop, custody)
+                assert not ledger.records("MEASUREMENT")
+            with h.trial_broker(custody, selection.paths) as broker:
+                state, actual = broker.db.execute("SELECT state, actual FROM leases").fetchone()
+                assert state == "RELEASED" and .20 < actual <= .4
+    assert launches == [True]
+
+
+def test_stop_before_outcome_leaves_no_outcome_or_memory(selection, monkeypatch):
+    scripted_roles(monkeypatch, [[candidate("first"), candidate("second", challenge=1)]], ["PASS"])
+    first = selection.run()
+    original = h.file_receipt
+
+    def injection(point, ledger, kind, *args, **kwargs):
+        if kind == "OUTCOME":
+            atomic_write_json(selection.copy_stop, {"reason": "STOP before committing outcome"})
+        return original(point, ledger, kind, *args, **kwargs)
+
+    monkeypatch.setattr(h, "file_receipt", injection)
+    with pytest.raises(RuntimeError, match="STOPPED"):
+        selection.run()
+    assert not (selection.phases / first["session"] / "OUTCOME.json").exists()
+    assert not selection.memory.exists()
+
+
+def test_separate_reviewed_analysis_is_selected_when_all_first_jobs_are_blocked(selection, monkeypatch):
+    scripted_roles(monkeypatch, [
+        [candidate("forecast", h.FORECAST), candidate("formal", h.FORMAL_EXECUTION, challenge=1)],
+        [candidate("published result", h.EXISTING_RESULTS, challenge=2),
+         candidate("other investigation", h.DEVELOPMENT, challenge=3)],
+    ], ["PASS"])
+    assert selection.run()["status"] == "NO_ELIGIBLE_EXECUTION"
+    assert selection.run()["eligibility"] == "ANALYSIS_ONLY"
+    assert selection.run()["requested_operation"] == h.EXISTING_RESULTS

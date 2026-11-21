@@ -1,20 +1,24 @@
 """Source-only Director and Reviewer work at the existing program wait boundary."""
 
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager, nullcontext
 from hashlib import sha256
 import json
+import os
+import sys
+import uuid
 import re
 import time
 from pathlib import Path
-from types import SimpleNamespace
 
 from .adapters import get_platform_adapter
 from .broker import ResourceBroker
 from .core import Ledger, ResearchMemoryManager, atomic_write_json, canonical, digest, load_json, sha_file, utc_now_iso
-from .e0_development_fixture import check_stop, require
-from .e0_phase3_development import check_paths, predecessor, stop_boundary
+from .e0_development_fixture import require
+from .e0_phase3_development import predecessor
 from .e0_phase3_review import native_start, verify_native_exit
 from .seed_audit_job import _attempts, _dispatch_evidence
+from .bounded_windows_worker import Limits, run_job
+from .hypothesis_custody import CombinedStop, Custody, OPERATOR_GRANTS, pin_path
 
 ARCHIVE = Path("C:/pm-e0-phase4-validation")
 PHASE4 = "00c527654a3fc668e97852d24ee698b1d740f617"
@@ -30,7 +34,24 @@ ANALYSIS = "PLAN_ONLY"
 REUSE = "ARCHIVED_REUSE_ACTION_RECOUNT"
 FORECAST = "ARCHIVED_FORECAST_ACTION_RECOUNT"
 CONFIRMATORY = "CONFIRMATORY_DRAFT"
-OPERATIONS = {ANALYSIS, REUSE, FORECAST, CONFIRMATORY}
+EXISTING_RESULTS = "EXISTING_RESULT_ANALYSIS"
+DEVELOPMENT = "CODE_DEVELOPMENT"
+FORMAL_EXECUTION = "FORMAL_CONFIRMATORY_EXPERIMENT"
+OPERATIONS = {ANALYSIS, EXISTING_RESULTS, REUSE, FORECAST, CONFIRMATORY, DEVELOPMENT, FORMAL_EXECUTION}
+ARCHIVE_OPERATIONS = {REUSE}
+DESIGN_OPERATIONS = {ANALYSIS, EXISTING_RESULTS, CONFIRMATORY}
+RECOUNT_LIMITS = Limits(CPU_LIMIT, WALL_LIMIT, 64 * 1024 * 1024)
+SCIENCE = {
+    "mechanism": ("question-content", "rule-formation", "rule-transfer", "rule-access", "forecast-calibration",
+                  "baseline-validity", "sampling-independence", "evidence-lineage"),
+    "contrast": ("content-vs-form", "reuse-vs-baseline", "forced-vs-natural", "blocked-vs-natural", "F-vs-A",
+                 "A-vs-control", "held-out-vs-seen", "verified-vs-unverified"),
+    "endpoint": ("action-change", "prediction-error", "rule-eligibility", "independent-pairs", "leakage"),
+    "unit": ("formation-world", "reuse-seed", "world-seed-pair", "episode", "evidence-record"),
+    "relation": ("increase", "decrease", "difference", "equivalence"),
+    "challenge": ("matched-pairs", "negative-control", "pre-outcome-control", "disjoint-seeds", "stratification",
+                  "alternative-endpoint", "provenance-check"),
+}
 PLAN = {
     "question", "expected_effect", "falsification", "controls", "independent_variable", "outcome_metrics",
     "lineage", "resource_ceiling", "requested_permission",
@@ -41,26 +62,25 @@ FORMAL = {
     "estimand", "sampling_frame", "seed_issuance", "sample_size_and_power", "effect_threshold",
     "test_and_multiplicity", "exclusion_rule", "independent_replay", "execution_authority_required",
 }
-CANDIDATE = {"mechanism", "plan", "design", "scores", "novelty_basis", "formal_protocol"}
+CANDIDATE = {"mechanism", "plan", "design", "scores", "novelty_basis", "formal_protocol", "scientific_design"}
 FAILURES = {"DUPLICATE", "INVALID_DESIGN", "WRONG_INFERENCE", "INDEPENDENT_RECOUNT_MISMATCH"}
-STATE_SCHEMA = "pm_continuous_hypotheses_v2"
+STATE_SCHEMA = "pm_continuous_hypotheses_v3"
 CODEX_SHA = "180cc98d8be7b3edc1d881875692444d8462cdc00a8209c6093bc499f0918d30"
 
 
-def verify_trial_paths(paths, work):
+def verify_trial_paths(paths, work, research_root):
     from .supervisor import default_runtime_paths
 
     runtime = default_runtime_paths()
-    root, work, broker = paths.research_root, work.absolute(), paths.broker_root
+    root, broker = paths.research_root, paths.broker_root
     base = root.parent
-    protected = (runtime.research_root.parent.resolve(), Path("C:/pm-e0-development"), ARCHIVE.resolve(),
+    protected = (runtime.research_root.parent, Path("C:/pm-e0-development"), ARCHIVE,
                  Path(__file__).resolve().parents[1])
-    if (base.resolve() != base or root != base / "research" or work != base / "development" or broker != base / "broker"
+    if (research_root != root or base.resolve() != base or root != base / "research"
+            or work != base / "development" or broker != base / "broker"
             or any(base.is_relative_to(path) or path.is_relative_to(base) for path in protected)
             or any(path.resolve() != path for path in (root, work, broker))):
-        raise ValueError("hypothesis selection requires disjoint research, broker, and development copies")
-    for path in (root / "state", root / "registry", root / "memory", broker, work / "program/hypothesis-selection"):
-        check_paths(path)
+        raise ValueError("hypothesis selection requires the same disjoint research, broker, and development copies")
 
 
 def operator_stop():
@@ -69,18 +89,98 @@ def operator_stop():
     return default_runtime_paths().research_root / "state/STOP_REQUEST.json"
 
 
-def check_trial_stop(stop):
-    check_stop(stop)
-    check_stop(operator_stop())
-
-
 @contextmanager
-def trial_boundary(adapter, stop):
-    check_trial_stop(stop)
-    with stop_boundary(adapter, stop):
-        check_stop(operator_stop())
-        yield
+def trial_runtime(paths, work, research_root):
+    verify_trial_paths(paths, work, research_root)
+    with ExitStack() as stack:
+        custody = Custody(stack)
+        for root in (research_root, paths.broker_root, work, operator_stop().parent):
+            custody.directory(root)
+        stop = research_root / "state/STOP_REQUEST.json"
+        custody.directory(stop.parent)
+        with custody.file(stop.with_name("operator-stop.lock"), writable=True):
+            yield custody, CombinedStop(get_platform_adapter(), custody, stop, operator_stop())
 
+
+def checked_json(custody, path, checksum=None):
+    with custody.file(path):
+        if checksum is not None:
+            return pinned_json(path, checksum)
+        return load_json(path)
+
+
+def drive_held_selection(root, paths, work, cli):
+    from .codex_orchestrator import CodexQuotaExhausted
+    from .program_supervisor import ResearchProgramSupervisor
+    from .e0_development_fixture import CYCLE_ID
+
+    adapter = get_platform_adapter()
+    with trial_runtime(paths, work, root) as (custody, stop):
+        development = None
+        try:
+            stop.check()
+            for name in ("STATUS.json", "GOAL.json"):
+                custody.freeze(root / "state" / name)
+            state = load_json(root / "state/STATUS.json")
+            cycle = root / "experiments" / CYCLE_ID
+            require(state["status"] == "SCIENTIFIC_HOLD" and Path(state["cycle_path"]) == cycle,
+                    "unexpected copied research boundary")
+            registry = root / "registry"
+            for suffix in ("-wal", "-shm", "-journal"):
+                sidecar = registry / ("events.sqlite" + suffix)
+                custody.directory(sidecar.parent)
+                try:
+                    custody.freeze(sidecar)
+                except FileNotFoundError:
+                    continue
+                require(not sidecar.stat().st_size, "copied research ledger is not a frozen snapshot")
+            for directory in ("authority", "experiments", "registry", "checkpoints", "program"):
+                custody.freeze_tree(root / directory, check=stop.check)
+            custody.freeze_tree(root / "memory", skip=(root / "memory/continuous-hypotheses",), check=stop.check)
+            custody.freeze_tree(root / "hypotheses", check=stop.check)
+            previous = work / "program/development"
+            locks = tuple(previous.rglob("development.lock"))
+            custody.freeze_tree(previous, skip=locks, check=stop.check)
+            for lock in locks:
+                custody.stack.enter_context(custody.file(lock, writable=True))
+            from .core import AuthorityGate
+
+            authority = AuthorityGate(paths)
+            authority_registry = load_json(root / "authority/AUTHORITY_REGISTRY.json")
+            for source in authority_registry["sources"]:
+                custody.freeze(authority._resolve_source_path(str(source["path"])))
+            controller_lock = root / "state/controller.lock"
+            custody.stack.enter_context(custody.file(controller_lock, writable=True))
+            driver_lock = root / "state/codex-orchestrator.lock"
+            custody.stack.enter_context(custody.file(driver_lock, writable=True))
+            with stop.boundary():
+                custody.stack.enter_context(adapter.host_lock(driver_lock))
+            stop.check()
+            action = ResearchProgramSupervisor(paths).advance(
+                state, cycle, require_existing_development=True, frozen_ledger=True,
+            )
+            require(action and action.get("protocol_wait_reason") and action.get("development_task_id"),
+                    "no existing verified development wait")
+            development = prior_phase3(paths, action, work, stop)
+            result = advance_selection(paths, work, action, stop, cli, lambda *_: None,
+                                       development=development, custody=custody)
+            stop.check()
+        except CodexQuotaExhausted as exc:
+            result = {"status": "WAIT_RESOURCE", "reason": "CODEX_QUOTA", "auto_resume": exc.plan}
+        except RuntimeError as exc:
+            category = str(exc).split(":", 1)[0]
+            if stop.exists() or category == "STOPPED":
+                recover_stopped_probes(paths, work, stop, custody)
+                return {"status": "STOPPED", "execution_authorized": False}
+            if category not in {"WAIT_RESOURCE", "UNKNOWN_OUTCOME", "WAIT_PROTOCOL",
+                                "ORDINARY_USAGE_DENIED", "PAID_GATE_BLOCKED"}:
+                raise
+            result = {"status": category, "reason": str(exc)}
+        if stop.exists():
+            recover_stopped_probes(paths, work, stop, custody)
+            return {"status": "STOPPED", "execution_authorized": False}
+        return {"status": "SCIENTIFIC_HOLD", "isolated_development": development,
+                "verified_protocol_wait": True, "execution_authorized": False, "hypothesis_selection": result}
 
 
 def pinned_json(path, checksum):
@@ -91,9 +191,9 @@ def pinned_json(path, checksum):
     return json.loads(raw)
 
 
-def prior_phase3(paths, selection, work):
+def prior_phase3(paths, selection, work, stop):
     """Verify the frozen disposition with its original source binding after a code upgrade."""
-    check_trial_stop(paths.research_root / "state/STOP_REQUEST.json")
+    stop.check()
     parent = predecessor(paths, selection, work)
     point = work / "program/development" / PHASE3_TASK
     require(point.resolve() == point, "redirected Phase 3 evidence")
@@ -150,96 +250,132 @@ def memory_packet(root, audit):
             "phase4_commit": PHASE4, "phase4_audit_sha256": AUDIT_SHA, "entries": entries}
 
 
-def turn(cli, point, role, request, schema, stop):
-    """Reuse the subscription gate, source-only Codex transport and durable role receipts."""
+def role_spec(role, request, schema):
+    from .codex_orchestrator import ENVELOPE, role_dispatch_prompt
+
+    prompt = role_dispatch_prompt(role, {"prompt": request}, schema, ENVELOPE)
+    return prompt, {"role": role, "prompt_sha256": digest(prompt)}
+
+
+def sealed_role(attempt, binding, prompt):
+    from .codex_orchestrator import ENVELOPE, _decode_response
+
+    verify_native_exit(attempt)
+    dispatch, exit_file = attempt / "DISPATCH.json", attempt / "PROCESS_EXIT.json"
+    require(load_json(dispatch)["cli_sha256"] == CODEX_SHA, "unexpected Codex tool in role evidence")
+    thread, answer, usage, category = _dispatch_evidence(attempt, binding, prompt)
+    if load_json(exit_file).get("interrupted"):
+        raise RuntimeError("UNKNOWN_OUTCOME:interrupted hypothesis role cannot be repeated")
+    if category != "COMPLETED":
+        return category, None
+    require(thread and usage, "hypothesis role missing independent thread or usage")
+    return category, {"thread_id": thread, "usage": usage, "answer": _decode_response(answer, ENVELOPE),
+                      "dispatch_sha256": sha_file(dispatch), "events_sha256": sha_file(attempt / "events.jsonl"),
+                      "exit_sha256": sha_file(exit_file), "spawn_sha256": sha_file(attempt / "SPAWN_INTENT.json"),
+                      "stderr_sha256": sha_file(attempt / "stderr.log")}
+
+
+def turn(cli, point, role, request, schema, stop, custody, *, verify_only=False):
+    """Use the existing quota gate and Codex read-only transport."""
     from .codex_orchestrator import (
-        ENVELOPE, CodexQuotaExhausted, _decode_response, _save_quota_wait, _wait_after_rejected_turn,
-        _wait_from_disk, launch_turn, observe_quota, role_dispatch_prompt,
+        ENVELOPE, CodexQuotaExhausted, _save_quota_wait, _wait_after_rejected_turn,
+        _wait_from_disk, launch_turn, observe_quota,
     )
 
-    adapter = get_platform_adapter()
-    require(sha_file(cli) == CODEX_SHA, "Codex CLI version differs from the verified Windows Store package")
-    stop_monitor = SimpleNamespace(exists=lambda: stop.exists() or operator_stop().exists())
-    prompt = role_dispatch_prompt(role, {"prompt": request}, schema, ENVELOPE)
-    binding = {"role": role, "prompt_sha256": digest(prompt)}
-    check_paths(point)
-    attempts = _attempts(point)
-    for prior in attempts[:-1]:
-        verify_native_exit(prior)
-        require(_dispatch_evidence(prior, binding, prompt)[3] == "CODEX_QUOTA",
-                "no verified quota rejection for role retry")
-    for attempt in attempts[1:]:
-        _wait_from_disk(attempt / "QUOTA_WAIT.json", binding, require_receipt=True)
-    attempt = attempts[-1] if attempts else point / "attempt-01"
-    dispatch = attempt / "DISPATCH.json"
-    exit_file = attempt / "PROCESS_EXIT.json"
-    sandbox = attempt / "sandbox"
-    check_trial_stop(stop)
-    wait = attempt / "QUOTA_WAIT.json"
-    if not exit_file.is_file() and wait.is_file():
-        pending = _wait_from_disk(wait, binding, require_receipt=True)
-        if time.time() < pending.plan["not_before_unix"]:
-            raise pending
-    fresh = not dispatch.is_file()
-    if fresh:
-        require(not any((attempt / name).exists() for name in ("SPAWN_INTENT.json", "PROCESS_EXIT.json", "events.jsonl")),
-                "unbound hypothesis role launch")
-        with trial_boundary(adapter, stop):
-            sandbox.mkdir(parents=True, exist_ok=True)
-        require(not any(sandbox.iterdir()), "hypothesis role sandbox must be empty")
-        try:
-            quota = observe_quota(cli, sandbox)
-        except CodexQuotaExhausted as exc:
-            with trial_boundary(adapter, stop):
-                _save_quota_wait(wait, binding, exc)
-            raise
-        with trial_boundary(adapter, stop):
-            atomic_write_json(attempt / "transport_schema.json", ENVELOPE)
-            (attempt / "prompt.txt").write_bytes(prompt.encode("utf-8"))
-            atomic_write_json(dispatch, {"binding": binding, "quota": quota, "cli_sha256": sha_file(cli),
-                                        "prompt_sha256": sha_file(attempt / "prompt.txt"), "created_at": utc_now_iso()})
-    elif not exit_file.is_file() and native_start(attempt):
-        raise RuntimeError("UNKNOWN_OUTCOME:hypothesis role start without confirmed process exit")
-    if not exit_file.is_file():
-        _dispatch_evidence(attempt, binding, prompt, require_exit=False)
-        require(load_json(dispatch)["cli_sha256"] == sha_file(cli) and not any(sandbox.iterdir()),
-                "role executable or sandbox drift")
-        # A durable dispatch may have been prepared at a prior scheduled wake.
-        if not fresh:
+    prompt, binding = role_spec(role, request, schema)
+    with ExitStack() as pins:
+        attempts = _attempts(point)
+        require(len(attempts) <= 3, "hypothesis role retry bound")
+        for prior in attempts:
+            custody.directory(prior)
+            for name in ("DISPATCH.json", "PROCESS_EXIT.json", "SPAWN_INTENT.json", "prompt.txt",
+                         "transport_schema.json", "QUOTA_WAIT.json", "events.jsonl", "stderr.log"):
+                try:
+                    pins.enter_context(custody.file(prior / name))
+                except FileNotFoundError:
+                    continue
+        for prior in attempts[:-1]:
+            require(sealed_role(prior, binding, prompt)[0] == "CODEX_QUOTA",
+                    "no verified quota rejection for role retry")
+        for previous in attempts[1:]:
+            _wait_from_disk(previous / "QUOTA_WAIT.json", binding, require_receipt=True)
+        attempt = attempts[-1] if attempts else point / "attempt-01"
+        dispatch = attempt / "DISPATCH.json"
+        exit_file = attempt / "PROCESS_EXIT.json"
+        sandbox = attempt / "sandbox"
+        if exit_file.is_file():
+            category, receipt = sealed_role(attempt, binding, prompt)
+            if category == "CODEX_QUOTA" and not verify_only:
+                if len(attempts) == 3:
+                    raise RuntimeError("WAIT_PROTOCOL:hypothesis role quota retry bound reached")
+                stop.check()
+                # The quota observer uses the sealed attempt's empty sandbox.
+                custody.directory(sandbox)
+                with stop.boundary():
+                    custody.directory(attempt.with_name(f"attempt-{len(attempts)+1:02d}"), create=True)
+                _wait_after_rejected_turn(cli, attempt, binding, stop=stop, start_guard=stop.boundary)
+            require(category == "COMPLETED", f"hypothesis role did not complete ({category})")
+            return receipt
+        require(not verify_only, "committed role lacks its native exit")
+        stop.check()
+        # The Store package directory is ACL-protected and cannot be traversed
+        # by this account through directory handles. Pin the signed binary itself.
+        with pin_path(Path(cli)):
+            require(sha_file(cli) == CODEX_SHA, "Codex CLI version differs from the verified Windows Store package")
+            wait = attempt / "QUOTA_WAIT.json"
+            if wait.is_file():
+                pending = _wait_from_disk(wait, binding, require_receipt=True)
+                if time.time() < pending.plan["not_before_unix"]:
+                    raise pending
+            if native_start(attempt):
+                raise RuntimeError("UNKNOWN_OUTCOME:hypothesis role start without confirmed exit")
+            require(not (attempt / "events.jsonl").exists() and not (attempt / "stderr.log").exists(),
+                    "hypothesis role streams without confirmed exit")
+            with stop.boundary():
+                custody.directory(sandbox, create=True)
+            require(not any(sandbox.iterdir()), "hypothesis role sandbox must be empty")
             try:
-                observe_quota(cli, sandbox)
+                quota = observe_quota(cli, sandbox, stop=stop, start_guard=stop.boundary)
             except CodexQuotaExhausted as exc:
-                with trial_boundary(adapter, stop):
-                    _save_quota_wait(attempt / "QUOTA_WAIT.json", binding, exc)
+                with stop.boundary():
+                    # An existing wait receipt is a bound retry trigger. No dispatch
+                    # exists yet and atomic replacement never opens the target for write.
+                    pins.close()
+                    _save_quota_wait(wait, binding, exc)
                 raise
-        with trial_boundary(adapter, stop):
-            for name in ("events.jsonl", "stderr.log"):
-                stream = attempt / name
-                require(not stream.exists() or stream.stat().st_size == 0, "role stream without native start")
-                stream.unlink(missing_ok=True)
-        launch_turn(cli, attempt, 195, stop_monitor, start_guard=lambda: trial_boundary(adapter, stop))
-    verify_native_exit(attempt)
-    thread, answer, usage, category = _dispatch_evidence(attempt, binding, prompt)
-    if category == "CODEX_QUOTA":
-        if len(attempts) >= 3:
-            raise RuntimeError("WAIT_PROTOCOL:hypothesis role quota retry bound reached")
-        _wait_after_rejected_turn(cli, attempt, binding)
-    if category != "COMPLETED":
-        raise RuntimeError(f"{category}:hypothesis role did not complete")
-    require(thread and usage, "hypothesis role missing independent thread or usage")
-    return {"thread_id": thread, "usage": usage, "answer": _decode_response(answer, ENVELOPE),
-            "dispatch_sha256": sha_file(dispatch), "events_sha256": sha_file(attempt / "events.jsonl"),
-            "exit_sha256": sha_file(exit_file)}
+            if not dispatch.is_file():
+                with stop.boundary():
+                    frozen_write(custody, attempt / "transport_schema.json", ENVELOPE)
+                    write_bytes(custody, attempt / "prompt.txt", prompt.encode("utf-8"))
+                    frozen_write(custody, dispatch, {"binding": binding, "quota": quota, "cli_sha256": CODEX_SHA,
+                                                     "prompt_sha256": sha_file(attempt / "prompt.txt"),
+                                                     "created_at": utc_now_iso()})
+            for name in ("DISPATCH.json", "prompt.txt", "transport_schema.json"):
+                pins.enter_context(custody.file(attempt / name))
+            _dispatch_evidence(attempt, binding, prompt, require_exit=False)
+            launch_turn(cli, attempt, 195, stop, start_guard=stop.boundary, termination_receipt=True)
+    return turn(cli, point, role, request, schema, stop, custody, verify_only=False)
 
 
 def plain(value, limit=900):
     return isinstance(value, str) and 0 < len(value.strip()) <= limit and len(value) <= limit
 
 
+def scientific_identities(candidate):
+    design = candidate["scientific_design"]
+    question = digest([design[key] for key in ("mechanism", "contrast", "endpoint", "unit")])
+    falsifier = digest([question, design["relation"], design["challenge"]])
+    return question, falsifier
+
+
 def candidate_identity(candidate):
-    plan = candidate["plan"]
-    values = (candidate["mechanism"], plan["question"], plan["independent_variable"], plan["outcome_metrics"])
-    return digest([" ".join(re.findall(r"\w+", value.casefold())) for value in values])
+    return scientific_identities(candidate)[1]
+
+
+def measurement_identity(operation):
+    if operation in ARCHIVE_OPERATIONS:
+        return digest([operation, EVENTS_SHA, "phase4-use-by-mode-v1"])
+    return None
 
 
 def validate_candidates(answer, entries):
@@ -255,6 +391,10 @@ def validate_candidates(answer, entries):
         require(isinstance(candidate, dict) and candidate.keys() == CANDIDATE and plain(candidate["mechanism"], 420)
                 and plain(candidate["novelty_basis"]), "invalid research candidate")
         plan, design, scores, formal = (candidate[key] for key in ("plan", "design", "scores", "formal_protocol"))
+        scientific = candidate["scientific_design"]
+        require(isinstance(scientific, dict) and scientific.keys() == SCIENCE.keys()
+                and all(scientific[key] in values for key, values in SCIENCE.items()), "unknown scientific identity")
+
         require(isinstance(plan, dict) and plan.keys() == PLAN and isinstance(design, dict) and design.keys() == DESIGN
                 and all(plain(design[key]) for key in DESIGN)
                 and all(plain(plan[key]) for key in PLAN - {"lineage", "resource_ceiling", "requested_permission"}),
@@ -264,7 +404,7 @@ def validate_candidates(answer, entries):
                 and len(set(refs)) == len(refs)
                 and isinstance(operation, str) and operation in OPERATIONS,
                 "unbound research lineage or unknown permission")
-        require(plan["resource_ceiling"] == {"cpu_seconds": CPU_LIMIT if operation in {REUSE, FORECAST} else 0,
+        require(plan["resource_ceiling"] == {"cpu_seconds": CPU_LIMIT if operation in ARCHIVE_OPERATIONS | {FORECAST} else 0,
                                             "paid": False}, "research resource ceiling exceeds approved scope")
         require(isinstance(scores, dict) and scores.keys() == set(SCORES)
                 and all(type(value) is int and 0 <= value <= 4 for value in scores.values()), "invalid research ranking")
@@ -273,12 +413,11 @@ def validate_candidates(answer, entries):
                     and all(plain(value) for value in formal.values()), "incomplete confirmatory draft")
         else:
             require(formal is None, "unexpected confirmatory protocol")
-    require(len({candidate_identity(c) for c in candidates}) == len(candidates), "duplicate Director candidate")
     return candidates
 
 
-def archive_rows():
-    events = pinned_json(ARCHIVE / "sealed-recheck/EVENTS.json", EVENTS_SHA)["events"]
+def archive_rows(custody):
+    events = checked_json(custody, ARCHIVE / "sealed-recheck/EVENTS.json", EVENTS_SHA)["events"]
     require(isinstance(events, list) and len(events) == 769, "invalid bound Phase 4 event population")
     rows = []
     units = set()
@@ -315,11 +454,53 @@ def recount(rows):
     return counts
 
 
-def frozen_write(path, body):
-    if path.exists():
-        require(load_json(path) == body, f"immutable research evidence drift: {path.name}")
-    else:
-        atomic_write_json(path, body)
+def write_bytes(custody, path, data):
+    custody.directory(path.parent, create=True)
+    try:
+        with custody.file(path):
+            require(path.read_bytes() == data, f"immutable research evidence drift: {path.name}")
+        return
+    except FileNotFoundError:
+        pass
+    staging = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    with staging.open("xb") as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+    try:
+        # On Windows rename fails if the target exists. Never follow or replace
+        # an existing receipt. Parent directory handles remain held.
+        staging.rename(path)
+    finally:
+        staging.unlink(missing_ok=True)
+
+
+def frozen_write(custody, path, body):
+    write_bytes(custody, path, (canonical(body) + "\n").encode("utf-8"))
+
+
+def grant_scope(paths, work, custody):
+    event_path = ARCHIVE / "sealed-recheck/EVENTS.json"
+    return {"operation": REUSE, "archive_path": str(event_path), "archive_sha256": EVENTS_SHA,
+            "limits": vars(RECOUNT_LIMITS), "paid": False, "environment": "WindowsJob",
+            "code_sha256": sha_file(Path(__file__)),
+            "worker_sha256": sha_file(Path(__file__).with_name("bounded_windows_worker.py")),
+            "research_root": str(paths.research_root), "development_root": str(work),
+            "broker_root": str(paths.broker_root),
+            "root_ids": {str(path): list(custody.directories[path]) for path in
+                         (paths.research_root, work, paths.broker_root)}}
+
+
+def operator_grant(paths, work, custody):
+    """Only an externally supplied, independently pinned receipt can authorize this archive."""
+    trusted = OPERATOR_GRANTS.get(str(paths.research_root))
+    if trusted is None:
+        return None
+    receipt_path, expected_sha = trusted
+    receipt = checked_json(custody, receipt_path, expected_sha)
+    require(receipt["scope"] == grant_scope(paths, work, custody), "operator archive grant scope mismatch")
+    require(receipt.get("decision") == "APPROVED" and receipt.get("authority_id"), "invalid archive grant")
+    return expected_sha
 
 
 def lease_rows(broker, agent):
@@ -329,89 +510,224 @@ def lease_rows(broker, agent):
     ).fetchall()
 
 
-def probe(paths, point, ledger, plan, review_sha, stop):
-    """Count fixed archived rows within a session-owned lease, without a worker process."""
-    adapter = get_platform_adapter()
-    agent = paths.agent_id + "-hypothesis-" + point.name
-    intent = {"operation": REUSE, "input_sha256": EVENTS_SHA, "candidate_id": plan["candidate_id"],
-              "prereview_sha256": review_sha, "source_sha256": sha_file(Path(__file__)),
-              "execution_authorized": False}
-    require(plan["eligibility"] == "ISOLATED_ARCHIVE_RECOUNT"
-            and plan["candidate"]["plan"]["requested_permission"] == REUSE
+def probe_binding(paths, point, plan, review_sha, grant):
+    return {"operation": REUSE, "measurement_id": measurement_identity(REUSE), "input_sha256": EVENTS_SHA,
+            "candidate_id": plan["candidate_id"], "label": paths.agent_id + "-hypothesis-" + point.name,
+            "prereview_sha256": review_sha, "grant_sha256": grant, "limits": vars(RECOUNT_LIMITS),
+            "source_sha256": sha_file(Path(__file__)), "execution_authorized": False}
+
+
+@contextmanager
+def trial_broker(custody, paths):
+    db_path = paths.broker_root / "ledger/leases.sqlite"
+    with custody.database(db_path), closing(ResourceBroker(db_path, get_platform_adapter(), custody=True)) as broker:
+        yield broker
+
+
+def reconcile_probe(custody, broker, point, ledger, intent, owned, *, stop, verify_only=False):
+    if not owned:
+        require(not ledger.records("WORKER_EXIT") and not (point / "WORKER_EXIT.json").exists()
+                and not (point / "worker-result.json").exists(), "worker custody without a lease")
+        return None
+    require(len(owned) == 1, "ambiguous archive lease history")
+    lease, state, actual, estimate, mode = owned[0]
+    require(estimate == RECOUNT_LIMITS.cpu_seconds and mode == "OBSERVED", "archive lease scope drift")
+    raw = receipt_value(custody, point, ledger, "WORKER_EXIT", "WORKER_EXIT.json")
+    if state == "ACTIVE":
+        require(not verify_only, "completed measurement has an active lease")
+        # Job handles are noninheritable. A dead owner loses the Job and its
+        # descendants. Broker recovery also checks the process tree before release.
+        require(lease in broker.recover(lease_id=lease, charge_estimate=True), "archive lease owner or worker still alive")
+        actual = estimate
+        state = "RECOVERED_RELEASED"
+    if raw is None:
+        require(not verify_only, "completed measurement lacks a termination receipt")
+        interrupted = receipt_value(custody, point, ledger, "PROBE_INTERRUPTED", "PROBE_INTERRUPTED.json")
+        if interrupted:
+            require(interrupted["binding"] == digest(intent) and interrupted["lease_id"] == lease,
+                    "interrupted probe lineage drift")
+        if not ledger.records("PROBE_INTERRUPTED"):
+            file_receipt(point, ledger, "PROBE_INTERRUPTED", "PROBE_INTERRUPTED.json", {
+                "binding": digest(intent), "lease_id": lease, "status": "UNKNOWN_OUTCOME",
+                "cpu_seconds": actual if actual is not None else estimate,
+                "accounting": "RESERVATION_CHARGED" if actual is None or actual == estimate else "MEASURED",
+            }, stop, custody, cleanup=True)
+        raise RuntimeError("UNKNOWN_OUTCOME:archive lease has no durable termination evidence")
+    require(raw["binding"] == digest(intent) and raw["lease_id"] == lease, "worker exit lineage drift")
+    require(state in {"RELEASED", "RECOVERED_RELEASED"}, "archive lease not settled")
+    require((state == "RELEASED" and actual == raw["cpu_seconds"])
+            or (state == "RECOVERED_RELEASED" and actual in {None, estimate}),
+            "archive lease settlement differs from worker exit")
+    if stop.exists():
+        raise RuntimeError("STOPPED:archive lease settled during stop")
+    if raw["reason"] != "COMPLETED":
+        raise RuntimeError(f"UNKNOWN_OUTCOME:archive worker terminated ({raw['reason']})")
+    return verified_measurement(custody, point, intent, raw)
+
+
+def verified_measurement(custody, point, intent, termination):
+    import math
+
+    limits = intent["limits"]
+    require(all(type(termination[key]) in (float, int) and math.isfinite(termination[key])
+                and 0 <= termination[key] <= limits[key] for key in ("cpu_seconds", "wall_seconds"))
+            and 0 <= termination["peak_committed_bytes"] <= limits["memory_bytes"]
+            and termination["returncode"] == 0, "worker limits or successful exit unverified")
+    result = checked_json(custody, point / "worker-result.json", termination["result_sha256"])
+    require(result["rows_sha256"] == digest(result["rows"]) and result["formal_independent_pairs"] == 0,
+            "worker result drift")
+    return {**result, "binding": digest(intent), "lease_id": termination["lease_id"],
+            "cpu_seconds": termination["cpu_seconds"], "wall_seconds": termination["wall_seconds"]}
+
+
+def recover_stopped_probes(paths, work, stop, custody):
+    """Settle durable copied leases under STOP without resuming a role or publishing results."""
+    phases = work / "program/hypothesis-selection"
+    lock = phases / "selection.lock"
+    broker_path = paths.broker_root / "ledger/leases.sqlite"
+    if not lock.exists() or not broker_path.exists():
+        return
+    with custody.file(lock, writable=True), get_platform_adapter().host_lock(lock):
+        for point in phases.iterdir():
+            if not re.fullmatch(r"[a-f0-9]{64}", point.name) or not (point / "PROBE_INTENT.json").exists():
+                continue
+            database = point / "events.sqlite"
+            with custody.existing_database(database), closing(Ledger(database, frozen=True)) as ledger:
+                ledger.verify()
+                probe_intent = receipt_value(custody, point, ledger, "PROBE_INTENT", "PROBE_INTENT.json")
+                if not probe_intent or ledger.records("OUTCOME"):
+                    continue
+                intent = receipt_value(custody, point, ledger, "INTENT", "INTENT.json")
+                evaluation = receipt_value(custody, point, ledger, "EVALUATION", "EVALUATION.json")
+                review = receipt_value(custody, point, ledger, "DESIGN_REVIEW", "DESIGN_REVIEW.json")
+                with custody.file(point / "DESIGN_REVIEW.json"):
+                    review_sha = sha_file(point / "DESIGN_REVIEW.json")
+                require(intent and digest(intent) == point.name and evaluation and review and review["verdict"] == "PASS"
+                        and intent.get("grant_sha256")
+                        and probe_intent == probe_binding(paths, point, evaluation["selected"], review_sha,
+                                                          intent["grant_sha256"]),
+                        "stopped archive lease lacks complete acquisition binding")
+            with custody.database(database), closing(Ledger(database, custody=True)) as ledger, trial_broker(
+                custody, paths
+            ) as broker:
+                owned = lease_rows(broker, probe_intent["label"])
+                try:
+                    reconcile_probe(custody, broker, point, ledger, probe_intent, owned, stop=stop)
+                except RuntimeError as exc:
+                    if str(exc).split(":", 1)[0] not in {"STOPPED", "UNKNOWN_OUTCOME"}:
+                        raise
+
+
+
+def probe(paths, work, point, ledger, plan, review_sha, stop, custody):
+    grant = operator_grant(paths, work, custody)
+    require(grant and plan["eligibility"] == "ISOLATED_ARCHIVE_RECOUNT"
+            and plan["requested_operation"] in ARCHIVE_OPERATIONS
             and "phase4-audit:3" in plan["candidate"]["plan"]["lineage"],
-            "archive action recount is outside its verified research scope")
-    check_trial_stop(stop)
-    file_receipt(point, ledger, "PROBE_INTENT", "PROBE_INTENT.json", intent, stop)
-    result_file = point / "PROBE_PENDING.json"
-    with closing(ResourceBroker(paths.broker_root / "ledger/leases.sqlite", adapter)) as broker:
-        owned = lease_rows(broker, agent)
-        staged = ledger.records("PROBE_STAGED")
-        if staged:
-            check_trial_stop(stop)
-            result = load_json(result_file)
-            require(staged == [{"file": result_file.name, "sha256": sha_file(result_file)}]
-                    and result["binding"] == digest(intent) and result["formal_independent_pairs"] == 0
-                    and 0 <= result["cpu_seconds"] <= CPU_LIMIT and 0 <= result["wall_seconds"] <= WALL_LIMIT
-                    and len(owned) == 1, "staged archive recount drift")
-            lease, state, actual, estimate, mode = owned[0]
-            require(lease == result["lease_id"] and estimate == CPU_LIMIT and mode == "OBSERVED",
-                    "staged recount lease identity drift")
-            if state == "ACTIVE":
-                # The session host lock excludes another owner. This operation has no child.
-                broker.release(lease, actual=result["cpu_seconds"])
-            else:
-                require(state == "RELEASED" and actual == result["cpu_seconds"], "settled recount lease drift")
-            return result
+            "archive execution has no verified external authority")
+    intent = probe_binding(paths, point, plan, review_sha, grant)
+    adapter = get_platform_adapter()
+    db_path = paths.broker_root / "ledger/leases.sqlite"
+    if ledger.records("PROBE_INTENT"):
+        require(db_path.is_file(), "archive broker disappeared after intent")
+    with ExitStack() as broker_stack:
+        with stop.boundary():
+            broker = broker_stack.enter_context(trial_broker(custody, paths))
+        file_receipt(point, ledger, "PROBE_INTENT", "PROBE_INTENT.json", intent, stop, custody)
+        owned = lease_rows(broker, intent["label"])
         if owned:
-            check_trial_stop(stop)
-            broker.recover()
-            raise RuntimeError("UNKNOWN_OUTCOME:recount lease exists without a sealed measurement")
-        require(not result_file.exists(), "unbound staged archive result")
+            return reconcile_probe(custody, broker, point, ledger, intent, owned, stop=stop)
+        require(not (point / "worker-result.json").exists() and not (point / "WORKER_EXIT.json").exists(),
+                "unbound archive worker output")
         observation = adapter.observe_cpu().to_dict()
-        check_trial_stop(stop)
-        with trial_boundary(adapter, stop):
-            broker.recover()
-            lease = broker.acquire(resource="cpu", estimate=CPU_LIMIT, observation=observation, agent_id=agent, ttl=30)
-        start_cpu, start_wall = time.process_time(), time.monotonic()
-        cpu = None
+        snapshot = adapter.process_snapshot()
+        with stop.boundary():
+            lease = broker.acquire(resource="cpu", estimate=RECOUNT_LIMITS.cpu_seconds, observation=observation,
+                                   agent_id=intent["label"], ttl=30, snapshot=snapshot)
+        termination = None
+        recorded = False
         try:
-            rows = archive_rows()
-            counts = recount(rows)
-            cpu, wall = time.process_time() - start_cpu, time.monotonic() - start_wall
-            if cpu > CPU_LIMIT or wall > WALL_LIMIT:
-                raise RuntimeError("WAIT_RESOURCE:archived recount exceeded its metered ceiling")
-            result = {"binding": digest(intent), "lease_id": lease, "rows": rows, "rows_sha256": digest(rows),
-                      "counts": counts, "cpu_seconds": cpu, "wall_seconds": wall, "formal_independent_pairs": 0}
-            file_receipt(point, ledger, "PROBE_STAGED", result_file.name, result, stop)
+            executable = Path(sys.executable)
+            code_root = Path(__file__).parent.parent
+            result_path = point / "worker-result.json"
+            with ExitStack() as worker_sources:
+                worker_sources.enter_context(custody.file(executable))
+                for name in ("__init__.py", Path(__file__).name, "bounded_windows_worker.py", "hypothesis_custody.py"):
+                    worker_sources.enter_context(custody.file(Path(__file__).with_name(name)))
+                run = run_job([str(executable), "-I", "-B", "-c",
+                               "import sys; sys.path.insert(0, sys.argv[1]); "
+                               "from pm_autonomous.hypothesis_selection import recount_worker; "
+                               "recount_worker(sys.argv[2], sys.argv[3:])", str(code_root), str(result_path),
+                               *(str(path) for path in stop.paths)],
+                              point, RECOUNT_LIMITS, stop, stop.boundary)
+            termination = {**run, "lease_id": lease, "binding": digest(intent), "result_sha256": None}
+            if run["reason"] == "COMPLETED" and not stop.exists():
+                with custody.file(result_path):
+                    termination["result_sha256"] = sha_file(result_path)
+            elif stop.exists():
+                termination["reason"] = "STOPPED"
+            file_receipt(point, ledger, "WORKER_EXIT", "WORKER_EXIT.json", termination, stop, custody, cleanup=True)
+            recorded = True
         finally:
-            broker.release(lease, actual=time.process_time() - start_cpu if cpu is None else cpu)
-        return result
+            charged = termination["cpu_seconds"] if recorded else RECOUNT_LIMITS.cpu_seconds
+            broker.release(lease, actual=charged)
+            if not recorded and stop.exists() and not ledger.records("WORKER_EXIT"):
+                file_receipt(point, ledger, "PROBE_INTERRUPTED", "PROBE_INTERRUPTED.json", {
+                    "binding": digest(intent), "lease_id": lease, "status": "STOPPED",
+                    "cpu_seconds": charged, "accounting": "RESERVATION_CHARGED",
+                }, stop, custody, cleanup=True)
+        stop.check()
+        if termination["reason"] != "COMPLETED":
+            raise RuntimeError(f"UNKNOWN_OUTCOME:archive worker terminated ({termination['reason']})")
+        return verified_measurement(custody, point, intent, termination)
 
 
-def choose(candidates, excluded, completed_operations):
-    rows = []
+def recount_worker(result_path, stop_paths):
+    with ExitStack() as stack:
+        custody = Custody(stack)
+        stop = CombinedStop(get_platform_adapter(), custody, *(Path(path) for path in stop_paths))
+        stop.check()
+        rows = archive_rows(custody)
+        stop.check()
+        result = {"rows": rows, "rows_sha256": digest(rows), "counts": recount(rows), "formal_independent_pairs": 0}
+        stop.check()
+        frozen_write(custody, Path(result_path), result)
+
+
+def choose(candidates, excluded, completed_measurements, *, grant=None):
+    rows, seen = [], set()
     for candidate in candidates:
-        identity = candidate_identity(candidate)
+        question, identity = scientific_identities(candidate)
         operation = candidate["plan"]["requested_permission"]
+        measurement = measurement_identity(operation)
         score = candidate["scores"]
-        if identity in excluded or operation in completed_operations:
+        if identity in excluded or identity in seen:
             disposition = "DUPLICATE"
-        elif operation == REUSE and "phase4-audit:3" not in candidate["plan"]["lineage"]:
+        elif operation not in ARCHIVE_OPERATIONS | DESIGN_OPERATIONS:
+            disposition = "UNSUPPORTED_OPERATION"
+        elif operation in ARCHIVE_OPERATIONS and "phase4-audit:3" not in candidate["plan"]["lineage"]:
             disposition = "INELIGIBLE_ARCHIVE_LINEAGE"
+        elif measurement and measurement in completed_measurements:
+            disposition = "ANALYSIS_OF_EXISTING_MEASUREMENT"
+        elif operation in ARCHIVE_OPERATIONS:
+            disposition = "ISOLATED_ARCHIVE_RECOUNT" if grant else "ARCHIVE_EXECUTION_AUTHORITY_REQUIRED"
         elif operation == CONFIRMATORY:
             disposition = "REVIEW_DRAFT_ONLY"
-        elif operation == ANALYSIS:
-            disposition = "ANALYSIS_ONLY"
         else:
-            disposition = "ISOLATED_ARCHIVE_RECOUNT"
-        rows.append({"candidate_id": identity, "origin": "DIRECTOR_PROPOSED", "candidate": candidate,
+            disposition = "ANALYSIS_ONLY"
+        if disposition in ELIGIBLE:
+            seen.add(identity)
+        rows.append({"candidate_id": identity, "question_id": question, "measurement_id": measurement,
+                     "requested_operation": operation, "origin": "DIRECTOR_PROPOSED", "candidate": candidate,
                      "eligibility": disposition, "official_execution_authorized": False,
                      "priority": [score["information_gain"], score["verification"], score["novelty"], -score["cost"]]})
-    eligible = [row for row in rows if row["eligibility"] in {
-        "ANALYSIS_ONLY", "REVIEW_DRAFT_ONLY", "ISOLATED_ARCHIVE_RECOUNT",
-    }]
+    eligible = [row for row in rows if row["eligibility"] in ELIGIBLE]
     selected = max(eligible, key=lambda row: (row["priority"], row["candidate_id"]), default=None)
     return rows, selected
+
+
+ELIGIBLE = {"ANALYSIS_ONLY", "ANALYSIS_OF_EXISTING_MEASUREMENT", "REVIEW_DRAFT_ONLY", "ISOLATED_ARCHIVE_RECOUNT"}
+
 
 
 def director_prompt(packet, prior):
@@ -426,20 +742,25 @@ def director_prompt(packet, prior):
         "mode, comparing reported action against that row's baseline action, with counts for both axes. "
         "ARCHIVED_FORECAST_ACTION_RECOUNT compares recorded actions against A on the same archived worlds. "
         "The forecast comparison was already recounted in the historic Phase 4 analysis; omit exact replications. "
-        "Both use a fixed public development archive and contribute zero confirmatory independent pairs. "
+        "The forecast recount, code-development execution and formal confirmatory experiments are unsupported here. "
+        "An archive proposal has no execution authority by default. Prefer new analysis of reviewed summaries or "
+        "a pre-execution falsification design when the necessary grant is absent. "
         "Use an archive permission only if those exact measurements can test part of the question. "
-        "PLAN_ONLY produces a bounded analysis/design for independent review without a worker. "
+        "PLAN_ONLY is a pre-execution design. EXISTING_RESULT_ANALYSIS is a new inference or design implication "
+        "from already-published summaries, with no raw event recount. Discuss actual evidence and unknowns. "
         "CONFIRMATORY_DRAFT is a proposed preregistration for independent review only, without seed allocation. "
-        "For each candidate provide mechanism and novelty_basis strings, plan and design objects, scores and formal_protocol. "
+        "For each candidate provide mechanism and novelty_basis strings, plan and design objects, scores, "
+        "formal_protocol, and scientific_design. An exact paraphrase must retain its scientific identifiers. "
+        f"Choose the best matching value for each scientific_design key from this vocabulary: {canonical(SCIENCE)}. "
         f"Exact plan keys: {sorted(PLAN)}. Exact design keys: {sorted(DESIGN)}. "
         "Except lineage, resource_ceiling and requested_permission, all plan/design fields are concise nonempty strings. "
-        "lineage lists actual evidence IDs below (up to 5). requested_permission must be one of the four listed permissions. "
+        f"lineage lists actual evidence IDs below (up to 5). requested_permission is one of {sorted(OPERATIONS)}. "
         "resource_ceiling is {cpu_seconds: 1, paid: false} for either archive recount, {cpu_seconds: 0, paid: false} otherwise. "
         "Score information_gain, novelty, verification and cost as integers 0–4; higher cost is more expensive. "
         f"formal_protocol is null, or for CONFIRMATORY_DRAFT a nonempty string for each of {sorted(FORMAL)}. "
         "Return candidates and no_new_information; set the latter to null for a nonempty batch. "
         "If no eligible new analysis remains, return an empty array with an explicit scientific reason. "
-        f"Exclude already evaluated mechanisms/operations when supported by the historical record: {canonical(prior)}\n"
+        f"Use the structured history to avoid already assessed falsifiers and repeated measurements: {canonical(prior)}\n"
         f"Verified inputs: {canonical(packet)}"
     )
 
@@ -471,7 +792,7 @@ def reviewer_prompt(packet, selected, result, *, design_only=False):
 def validate_review(answer, expected_counts):
     require(isinstance(answer, dict) and answer.keys() == {"decision", "failure_codes", "findings", "next_question", "counts"}
             and isinstance(answer["decision"], str) and answer["decision"] in {"PASS", "REJECT"}
-            and plain(answer["findings"], 2000) and plain(answer["next_question"], 1300)
+            and plain(answer["findings"], 12000) and plain(answer["next_question"], 3000)
             and isinstance(answer["failure_codes"], list)
             and all(isinstance(code, str) and code in FAILURES - {"INDEPENDENT_RECOUNT_MISMATCH"}
                     for code in answer["failure_codes"])
@@ -485,211 +806,331 @@ def validate_review(answer, expected_counts):
     return answer["decision"], sorted(set(answer["failure_codes"]))
 
 
-def file_receipt(point, ledger, kind, filename, value, stop):
-    target = point / filename
+def receipt_value(custody, point, ledger, kind, name, *, allow_uncommitted=False):
     prior = ledger.records(kind)
-    with trial_boundary(get_platform_adapter(), stop):
+    path = point / name
+    if not prior and not allow_uncommitted:
+        return None
+    with custody.file(path):
+        value = load_json(path)
         if prior:
-            require(target.is_file(), f"missing committed hypothesis evidence: {filename}")
-        frozen_write(target, value)
-        event = {"file": filename, "sha256": sha_file(target)}
-        require(prior in ([], [event]), f"hypothesis ledger receipt drift: {filename}")
-        if not prior:
+            require(prior == [{"file": name, "sha256": sha_file(path)}], f"stage receipt drift: {name}")
+    return value
+
+
+def file_receipt(point, ledger, kind, filename, value, stop, custody, *, cleanup=False):
+    target = point / filename
+    existing = receipt_value(custody, point, ledger, kind, filename)
+    if existing is not None:
+        require(existing == value, f"stage receipt differs from independent evidence: {filename}")
+        with custody.file(target):
+            return sha_file(target)
+    with nullcontext() if cleanup else stop.boundary():
+        frozen_write(custody, target, value)
+        with custody.file(target):
+            event = {"file": filename, "sha256": sha_file(target)}
             ledger.add(kind, event)
     return event["sha256"]
 
 
-def history(memory_dir, work, stop):
+def role_request(kind, intent, selected=None, measurement=None):
+    packet = intent["packet"]
+    if kind == "DIRECTOR":
+        return ("research director", director_prompt(packet, intent["prior_plans"]),
+                {"required": ["candidates", "no_new_information"]})
+    return ("research reviewer", reviewer_prompt(packet, selected, measurement, design_only=kind == "DESIGN_REVIEW"),
+            {"required": ["decision", "failure_codes", "findings", "next_question", "counts"]})
+
+
+def rank_intent(intent, director):
+    candidates = intent["backlog"]
+    if director is not None:
+        candidates = [*candidates, *validate_candidates(director["answer"], intent["packet"]["entries"])]
+    rows, selected = choose(candidates, set(intent["excluded"]), set(intent["completed_measurements"]),
+                            grant=intent["grant_sha256"])
+    return {"ranked": rows, "selected": selected, "execution_authorized": False}
+
+
+def outcome_body(intent, evaluation, director, reviewer, measurement, completed_at):
+    selected = evaluation["selected"]
+    status = "NO_ELIGIBLE_EXECUTION"
+    if selected is None and director and director["answer"]["no_new_information"]:
+        status = "NO_NEW_INFORMATION"
+    elif reviewer and reviewer["verdict"] == "REJECT":
+        status = "INDEPENDENT_REVIEW"
+    return {"status": status, "input_sha256": intent["input_sha256"], "completed_at": completed_at,
+            "followed_review_failure": intent["failure_context"], "previous_outcome": intent["previous_outcome"],
+            "execution_authorized": False, "official_status": "SCIENTIFIC_HOLD", "formal_independent_pairs": 0,
+            "candidate_id": selected["candidate_id"] if selected else None,
+            "question_id": selected["question_id"] if selected else None,
+            "question": selected["candidate"]["plan"]["question"] if selected else None,
+            "requested_operation": selected["requested_operation"] if selected else None,
+            "measured_operation": REUSE if measurement else None,
+            "measurement_id": selected["measurement_id"] if measurement else None,
+            "measurement_counts": measurement["counts"] if measurement else None,
+            "eligibility": selected["eligibility"] if selected else None,
+            "verdict": reviewer["verdict"] if reviewer else None,
+            "review_feedback": ({"failure_codes": reviewer["failure_codes"], "findings": reviewer["answer"]["findings"],
+                                 "next_question": reviewer["answer"]["next_question"]} if reviewer else None),
+            "reason": (director["answer"]["no_new_information"] or "No supported proposal was available.")
+            if not selected and director else None}
+
+
+def role_threads(intents, custody, work, current_director):
+    threads = set()
+    if current_director:
+        threads.add(current_director["thread_id"])
+    for session in intents["prior_directors"]:
+        require(re.fullmatch(r"[a-f0-9]{64}", session), "invalid prior Director session")
+        receipt = checked_json(custody, work / session / "DIRECTOR.json")
+        threads.add(receipt["thread_id"])
+    return threads
+
+
+def reviewer_receipt(raw, candidate, excluded_threads, measurement):
+    require(raw["thread_id"] not in excluded_threads, "review used a prior role thread")
+    decision, codes = validate_review(raw["answer"], measurement["counts"] if measurement else None)
+    return {**raw, "verdict": decision, "failure_codes": codes, "candidate_id": candidate["candidate_id"]}
+
+
+def verify_finished(paths, work, point, ledger, stop, custody):
+    """Check every stage and native transcript before treating a result as complete."""
+    stop.check()
+    head = ledger.verify()
+    base = [
+        ("INTENT", "INTENT.json"), ("DIRECTOR", "DIRECTOR.json"), ("EVALUATION", "EVALUATION.json"),
+        ("DESIGN_REVIEW", "DESIGN_REVIEW.json"), ("PROBE_INTENT", "PROBE_INTENT.json"),
+        ("WORKER_EXIT", "WORKER_EXIT.json"), ("MEASUREMENT", "PROBE.json"),
+        ("REVIEWER", "REVIEWER.json"), ("OUTCOME", "OUTCOME.json"),
+    ]
+    recorded = {kind: receipt_value(custody, point, ledger, kind, file) for kind, file in base}
+    intent, director, evaluation, outcome = (recorded[key] for key in ("INTENT", "DIRECTOR", "EVALUATION", "OUTCOME"))
+    require(intent and evaluation and outcome and digest(intent) == point.name
+            and intent["schema"] == STATE_SCHEMA, "invalid completed session intent")
+    require(bool(director) == intent["produce_director"], "missing or unexpected Director stage")
+    if director:
+        expected = turn(None, point / "director", *role_request("DIRECTOR", intent), stop, custody, verify_only=True)
+        require(director == expected, "Director response is not bound to a completed role")
+    require(evaluation == rank_intent(intent, director), "evaluation is not bound to this Director and queue")
+    expected_kinds = ["INTENT"] + (["DIRECTOR"] if director else []) + ["EVALUATION"]
+    selected = evaluation["selected"]
+    design_review = measurement = reviewer = None
+    if selected:
+        excluded_threads = role_threads(intent, custody, work, director)
+        if selected["eligibility"] == "ISOLATED_ARCHIVE_RECOUNT":
+            raw = turn(None, point / "reviewer", *role_request("DESIGN_REVIEW", intent, selected),
+                       stop, custody, verify_only=True)
+            design_review = reviewer_receipt(raw, selected, excluded_threads, None)
+            require(design_review == recorded["DESIGN_REVIEW"], "archive design review lineage drift")
+            expected_kinds.append("DESIGN_REVIEW")
+            if design_review["verdict"] == "PASS":
+                probe_intent = recorded["PROBE_INTENT"]
+                with custody.file(point / "DESIGN_REVIEW.json"):
+                    design_sha = sha_file(point / "DESIGN_REVIEW.json")
+                require(probe_intent == probe_binding(paths, point, selected, design_sha, intent["grant_sha256"]),
+                        "archive intent lineage drift")
+                require(recorded["WORKER_EXIT"] and recorded["MEASUREMENT"],
+                        "missing worker exit or measurement")
+                with custody.existing_database(paths.broker_root / "ledger/leases.sqlite"), closing(
+                    ResourceBroker.readonly(paths.broker_root / "ledger/leases.sqlite")
+                ) as broker:
+                    measurement = reconcile_probe(custody, broker, point, ledger, probe_intent,
+                                                  lease_rows(broker, probe_intent["label"]), stop=stop, verify_only=True)
+                require(measurement == recorded["MEASUREMENT"], "archive measurement lineage drift")
+                expected_kinds.extend(("PROBE_INTENT", "WORKER_EXIT", "MEASUREMENT"))
+                excluded_threads.add(design_review["thread_id"])
+        if design_review and not measurement:
+            reviewer = design_review
+        else:
+            raw = turn(None, point / ("recount-reviewer" if measurement else "reviewer"),
+                       *role_request("REVIEWER", intent, selected, measurement), stop, custody, verify_only=True)
+            reviewer = reviewer_receipt(raw, selected, excluded_threads, measurement)
+        require(reviewer == recorded["REVIEWER"], "independent review lineage drift")
+        expected_kinds.append("REVIEWER")
+    require([kind for kind, in ledger.db.execute("SELECT kind FROM events ORDER BY seq")]
+            == [*expected_kinds, "OUTCOME"], "invalid completed research stage sequence")
+    require(outcome == outcome_body(intent, evaluation, director, reviewer, measurement, outcome["completed_at"]),
+            "outcome is inconsistent with the verified stage results")
+    return head, intent, evaluation, outcome
+
+
+def history(paths, memory_dir, work, stop, custody):
     previous = []
     for path in sorted(memory_dir.glob("*.json")):
-        check_trial_stop(stop)
-        row = load_json(path)
+        stop.check()
+        row = checked_json(custody, path)
         session = row["session"]
-        require(re.fullmatch(r"[a-f0-9]{64}", session) and path.stem == session
-                and row["execution_authorized"] is False, "invalid exploratory ResearchMemory record")
+        require(re.fullmatch(r"[a-f0-9]{64}", session) and path.stem == session and row["schema"] == STATE_SCHEMA,
+                "older or redirected exploratory history requires custody reconciliation")
         point = work / session
-        outcome = point / "OUTCOME.json"
-        ledger_path = point / "events.sqlite"
-        require(point.resolve() == point and outcome.is_file() and ledger_path.is_file()
-                and sha_file(outcome) == row["outcome_sha256"], "missing exploratory development custody")
-        with closing(Ledger(ledger_path)) as ledger:
-            require(ledger.verify() == row["development_ledger_head"] and ledger.records("OUTCOME") ==
-                    [{"file": "OUTCOME.json", "sha256": row["outcome_sha256"]}]
-                    and load_json(outcome) == row["outcome"], "exploratory memory and ledger drift")
-            receipts = {"INTENT": "INTENT.json", "DIRECTOR": "DIRECTOR.json", "EVALUATION": "EVALUATION.json",
-                        "DESIGN_REVIEW": "DESIGN_REVIEW.json", "PROBE_INTENT": "PROBE_INTENT.json",
-                        "PROBE_STAGED": "PROBE_PENDING.json", "MEASUREMENT": "PROBE.json", "REVIEWER": "REVIEWER.json"}
-            for kind, filename in receipts.items():
-                recorded = ledger.records(kind)
-                target = point / filename
-                require(not recorded or (target.is_file() and not target.is_symlink()
-                        and recorded == [{"file": filename, "sha256": sha_file(target)}]),
-                        "earlier exploratory receipt drift")
-            require(all(ledger.records(kind) for kind in ("INTENT", "DIRECTOR", "EVALUATION"))
-                    and bool(ledger.records("REVIEWER")) == bool(row["outcome"]["candidate_id"])
-                    and bool(ledger.records("MEASUREMENT")) == bool(row["outcome"]["measured_operation"]),
-                    "incomplete exploratory publication")
-        previous.append(row)
-    return sorted(previous, key=lambda row: (row["outcome"]["completed_at"], row["session"]))
+        database = point / "events.sqlite"
+        with custody.existing_database(database), closing(Ledger(database, frozen=True)) as ledger:
+            head, intent, evaluation, outcome = verify_finished(paths, work, point, ledger, stop, custody)
+            with custody.file(point / "OUTCOME.json"):
+                require(row == memory_record(intent, session, outcome, sha_file(point / "OUTCOME.json"), head),
+                        "exploratory memory and ledger differ")
+        previous.append({"row": row, "intent": intent, "evaluation": evaluation})
+    ordered = []
+    expected = None
+    while previous:
+        successors = [item for item in previous if item["row"]["outcome"]["previous_outcome"] == expected]
+        require(len(successors) == 1, "exploratory history has a gap or forks")
+        next_row = successors[0]
+        previous.remove(next_row)
+        ordered.append(next_row)
+        expected = next_row["row"]["outcome_sha256"]
+    return ordered
 
 
-def advance_selection(paths, work, selection, stop, cli, progress, *, development):
-    """Run one scheduled Director boundary against pinned evidence and resume any verified work."""
-    check_trial_stop(stop)
-    verify_trial_paths(paths, work)
+def memory_record(intent, session, outcome, outcome_sha, head):
+    return {"schema": STATE_SCHEMA, "session": session, "outcome": outcome, "outcome_sha256": outcome_sha,
+            "development_ledger_head": head, "official_ledger_head": intent["ledger_head"],
+            "execution_authorized": False}
+
+
+def next_intent(packet, previous, input_hash, ledger_head, grant):
+    outcomes = [entry["row"]["outcome"] for entry in previous]
+    prior_plans = [{key: out[key] for key in ("candidate_id", "question_id", "question", "requested_operation",
+                                            "measured_operation", "measurement_id", "verdict")}
+                   for out in outcomes if out["candidate_id"]]
+    excluded = sorted({row["candidate_id"] for row in prior_plans})
+    measured = sorted({row["measurement_id"] for row in prior_plans if row["measurement_id"]})
+    same_input = [item for item in previous if item["intent"]["input_sha256"] == input_hash]
+    last = same_input[-1] if same_input else None
+    for entry in previous:
+        outcome = entry["row"]["outcome"]
+        if outcome["review_feedback"]:
+            packet["entries"]["review:" + entry["row"]["session"]] = outcome["review_feedback"]
+        if outcome["measurement_counts"]:
+            packet["entries"]["measurement:" + outcome["measurement_id"]] = outcome["measurement_counts"]
+    failures_already_used = {out["followed_review_failure"] for out in outcomes}
+    failure = next((entry["row"]["outcome_sha256"] for entry in reversed(same_input)
+                    if entry["row"]["outcome"]["verdict"] == "REJECT"
+                    and entry["row"]["outcome_sha256"] not in failures_already_used), None)
+    if failure:
+        packet["latest_rejection"] = next("review:" + entry["row"]["session"]
+                                          for entry in same_input if entry["row"]["outcome_sha256"] == failure)
+    backlog = []
+    if last:
+        for row in last["evaluation"]["ranked"]:
+            if row["candidate_id"] not in excluded and row["eligibility"] != "DUPLICATE":
+                backlog.append(row["candidate"])
+    _, unreviewed = choose(backlog, set(excluded), set(measured), grant=grant)
+    fallback = bool(last and not unreviewed and not last["row"]["outcome"]["candidate_id"]
+                    and last["row"]["outcome"]["status"] != "NO_NEW_INFORMATION" and not last["intent"]["fallback"])
+    if last and not failure and not unreviewed and not last["row"]["outcome"]["candidate_id"] and not fallback:
+        outcome = last["row"]["outcome"]
+        return None, {**outcome, "session": last["row"]["session"], "reused": True}
+    packet["selection_instruction"] = ("Find a new supported analysis of published results or a falsification design. "
+                                       "If all scientifically distinct analyses are exhausted, explain why."
+                                       if fallback or not unreviewed else "Consider the verified alternatives and reviewer feedback.")
+    return {"schema": STATE_SCHEMA, "input_sha256": input_hash, "ledger_head": ledger_head,
+            "prior_plans": prior_plans, "packet": packet, "backlog": backlog, "excluded": excluded,
+            "completed_measurements": measured, "grant_sha256": grant, "fallback": fallback,
+            "produce_director": not last or bool(failure) or not unreviewed,
+            "prior_directors": [item["row"]["session"] for item in same_input if item["intent"]["produce_director"]],
+            "failure_context": failure, "previous_outcome": previous[-1]["row"]["outcome_sha256"] if previous else None}, None
+
+
+def advance_selection(paths, work, selection, stop, cli, progress, *, development, custody):
+    """Advance the held Supervisor boundary by a single durable research step."""
+    stop.check()
     root = paths.research_root
-    work = work.resolve() / "program/hypothesis-selection"
-    require(work.resolve() == work and not work.is_relative_to(root.resolve())
-            and not work.is_relative_to(Path(__file__).resolve().parents[1]), "hypothesis work overlaps protected custody")
+    development_root = work
+    work = work / "program/hypothesis-selection"
     memory_dir = root / "memory/continuous-hypotheses"
-    require(memory_dir.resolve() == memory_dir, "redirected exploratory ResearchMemory")
     adapter = get_platform_adapter()
-    with adapter.host_lock(work / "selection.lock"):
-        check_trial_stop(stop)
-        audit = pinned_json(ARCHIVE / "code-audit-recheck-role/REVIEW.json", AUDIT_SHA)
-        audit_context = pinned_json(ARCHIVE / "AUDIT_BINDING.json", AUDIT_BINDING_SHA)
+    with ExitStack() as session_lock:
+        with stop.boundary():
+            custody.directory(work, create=True)
+            lock = work / "selection.lock"
+            session_lock.enter_context(custody.file(lock, create=True, writable=True))
+            session_lock.enter_context(adapter.host_lock(lock))
+        audit = checked_json(custody, ARCHIVE / "code-audit-recheck-role/REVIEW.json", AUDIT_SHA)
+        audit_context = checked_json(custody, ARCHIVE / "AUDIT_BINDING.json", AUDIT_BINDING_SHA)
         require(audit_context["git_head"] == PHASE4 and audit_context["code_audit_verdict"] == "REJECT"
                 and audit["binding"]["sources"] == audit_context["sources"], "archived Phase 4 audit binding")
-        prior = history(memory_dir, work, stop)
+        previous = history(paths, memory_dir, work, stop, custody)
         packet = memory_packet(root, audit)
-        root_binding = {"schema": STATE_SCHEMA, "input_sha256": digest(packet), "ledger_head": selection["held_failure_hash"],
-                        "held_checkpoint_sha256": selection["held_checkpoint_sha256"],
-                        "archive_events_sha256": EVENTS_SHA, "archive_analysis_sha256": ANALYSIS_SHA,
-                        "phase3_disposition_sha256": PHASE3_DISPOSITION, "prior_development": digest(development),
-                        "held_task_id": selection.get("development_task_id"),
-                        "held_cycle_id": Path(load_json(root / "state/STATUS.json")["cycle_path"]).name,
-                        "execution_authorized": False}
-        same_input = [row for row in prior if row["outcome"]["input_sha256"] == digest(root_binding)]
-        prior_plans = [{"candidate_id": row["outcome"]["candidate_id"], "operation": row["outcome"]["measured_operation"],
-                        "question": row["outcome"]["question"], "verdict": row["outcome"]["verdict"]}
-                       for row in prior]
-        excluded = {row["candidate_id"] for row in prior_plans}
-        analysis = pinned_json(ARCHIVE / "ANALYSIS_RECHECK.json", ANALYSIS_SHA)
+        analysis = checked_json(custody, ARCHIVE / "ANALYSIS_RECHECK.json", ANALYSIS_SHA)
         require(analysis["formal_independent_pairs"] == 0 and analysis["mechanism_action_differences"],
                 "missing Phase 4 archived diagnostic")
-        done = {FORECAST, *(row["operation"] for row in prior_plans if row["operation"])}
-        failed = next((row for row in same_input if row["outcome"]["verdict"] == "REJECT"), None)
-        followed_up = any(row["outcome"].get("followed_review_failure") for row in same_input)
-        failure = failed if not followed_up else None
-        context = {**root_binding, "prior_review_failure": failure["outcome_sha256"] if failure else None}
-        earlier_batch = None
-        if failure:
-            packet["entries"]["previous-review"] = failure["outcome"]["review_feedback"]
-        elif same_input:
-            last = same_input[-1]
-            source = work / last["session"] / "DIRECTOR.json"
-            saved = load_json(source)
-            # A saved Director batch is the same set of reviewed proposals. Check
-            # its durable receipt and reapply current eligibility before selecting.
-            earlier_batch = {
-                "session": last["session"], "receipt": saved,
-                "candidates": validate_candidates(saved["answer"], packet["entries"] | {
-                    "previous-review": None,
-                }),
-            }
-            if choose(earlier_batch["candidates"], excluded, done)[1] is None:
-                return {"status": "NO_NEW_INFORMATION", "session": last["session"], "reused": True,
-                        "last_outcome": last["outcome"]["status"], "execution_authorized": False}
-            context["previous_outcome"] = last["outcome_sha256"]
-            previous_review = load_json(work / last["session"] / "INTENT.json")["packet"]["entries"].get("previous-review")
-            if previous_review:
-                packet["entries"]["previous-review"] = previous_review
-        session = digest(context)
+        packet["entries"]["phase4-published-summary"] = {
+            key: analysis[key] for key in ("formal_independent_pairs", "mechanism_action_differences")
+        }
+        grant = operator_grant(paths, development_root, custody)
+        input_hash = digest([packet, selection, development, grant, STATE_SCHEMA])
+        intent, wait = next_intent(packet, previous, input_hash, selection["held_failure_hash"], grant)
+        started = {item["row"]["session"] for item in previous}
+        pending = [child for child in work.iterdir() if re.fullmatch(r"[a-f0-9]{64}", child.name)
+                   and child.name not in started]
+        require(not pending or intent and pending == [work / digest(intent)],
+                "unfinished hypothesis session needs custody reconciliation")
+        if wait:
+            return wait
+        session = digest(intent)
         point = work / session
-        check_paths(point)
-        require(point.resolve() == point, "redirected development session")
-        known = {row["session"] for row in prior}
-        for other in work.iterdir():
-            if other == point or other.name in known or not other.is_dir():
-                continue
-            require(other.name == session, "older unfinished hypothesis session needs custody reconciliation")
-        with closing(Ledger(point / "events.sqlite")) as ledger:
+        database = point / "events.sqlite"
+        with ExitStack() as database_stack:
+            with stop.boundary():
+                database_stack.enter_context(custody.database(database))
+                ledger = database_stack.enter_context(closing(Ledger(database, custody=True)))
             ledger.verify()
-            file_receipt(point, ledger, "INTENT", "INTENT.json", {**context, "packet": packet,
-                                                                "prior_plans": prior_plans}, stop)
-            if earlier_batch:
-                director = earlier_batch["receipt"]
-                candidates = earlier_batch["candidates"]
+            file_receipt(point, ledger, "INTENT", "INTENT.json", intent, stop, custody)
+            if ledger.records("OUTCOME"):
+                run = verify_finished(paths, work, point, ledger, stop, custody)
             else:
-                progress("HYPOTHESIS_GENERATION", session)
-                director = turn(cli, point / "director", "research director", director_prompt(packet, prior_plans),
-                                {"required": ["candidates", "no_new_information"]}, stop)
-                candidates = validate_candidates(director["answer"], packet["entries"])
-            director_sha = file_receipt(point, ledger, "DIRECTOR", "DIRECTOR.json", director, stop)
-            fresh_evaluation = not ledger.records("EVALUATION")
-            progress("HYPOTHESIS_EVALUATION", session)
-            ranked, selected = choose(candidates, excluded, done)
-            evaluation = {"director_sha256": director_sha, "ranked": ranked, "selected": selected,
-                          "execution_authorized": False}
-            if earlier_batch:
-                evaluation["director_source_session"] = earlier_batch["session"]
-            file_receipt(point, ledger, "EVALUATION", "EVALUATION.json", evaluation, stop)
-            if fresh_evaluation and selected:
-                return {"status": "HYPOTHESIS_EVALUATION", "session": session, "candidate_id": selected["candidate_id"],
-                        "eligibility": selected["eligibility"], "execution_authorized": False}
-            outcomes = ledger.records("OUTCOME")
-            if outcomes:
-                out = load_json(point / "OUTCOME.json")
-                require(outcomes == [{"file": "OUTCOME.json", "sha256": sha_file(point / "OUTCOME.json")}]
-                        and out["input_sha256"] == digest(root_binding), "unpublished exploratory outcome drift")
-            else:
-                out = {"status": "NO_NEW_INFORMATION", "verdict": None, "candidate_id": None, "question": None,
-                       "measured_operation": None, "review_feedback": None}
-                if selected:
-                    operation = selected["candidate"]["plan"]["requested_permission"]
-                    result = None
-                    progress("INDEPENDENT_REVIEW", session)
-                    fields = {"required": ["decision", "failure_codes", "findings", "next_question", "counts"]}
-                    reviewer = turn(cli, point / "reviewer", "research reviewer",
-                                    reviewer_prompt(packet, selected, None, design_only=operation == REUSE), fields, stop)
-                    require(reviewer["thread_id"] != director["thread_id"], "Director and Reviewer reused one thread")
-                    decision, failure_codes = validate_review(reviewer["answer"], None)
-                    if operation == REUSE and decision == "PASS":
-                        fresh_review = not ledger.records("DESIGN_REVIEW")
-                        review_sha = file_receipt(point, ledger, "DESIGN_REVIEW", "DESIGN_REVIEW.json", {
-                            **reviewer, "verdict": decision, "candidate_id": selected["candidate_id"],
-                        }, stop)
-                        if fresh_review:
-                            return {"status": "INDEPENDENT_REVIEW", "session": session,
-                                    "eligibility": selected["eligibility"], "execution_authorized": False}
-                        progress("EXPLORATORY_DEVELOPMENT", session)
-                        result = probe(paths, point, ledger, selected, review_sha, stop)
-                        file_receipt(point, ledger, "MEASUREMENT", "PROBE.json", result, stop)
-                        out["measured_operation"] = operation
-                        design_thread = reviewer["thread_id"]
-                        progress("INDEPENDENT_REVIEW", session)
-                        reviewer = turn(cli, point / "recount-reviewer", "research reviewer",
-                                        reviewer_prompt(packet, selected, result), fields, stop)
-                        require(reviewer["thread_id"] not in {director["thread_id"], design_thread},
-                                "Independent recount reused a Director or design Reviewer thread")
-                        decision, failure_codes = validate_review(reviewer["answer"], result["counts"])
-                    file_receipt(point, ledger, "REVIEWER", "REVIEWER.json", {
-                        **reviewer, "verdict": decision, "failure_codes": failure_codes,
-                        "candidate_id": selected["candidate_id"],
-                    }, stop)
-                    out.update(status="INDEPENDENT_REVIEW" if decision == "REJECT" else "NO_ELIGIBLE_EXECUTION",
-                               verdict=decision, candidate_id=selected["candidate_id"],
-                               question=selected["candidate"]["plan"]["question"],
-                               review_feedback={"failure_codes": failure_codes, "findings": reviewer["answer"]["findings"],
-                                                "next_question": reviewer["answer"]["next_question"],
-                                                "independent_counts": reviewer["answer"]["counts"]},
-                               measurement_counts=result["counts"] if result else None,
-                               eligibility=selected["eligibility"], source=selected["origin"])
-                check_trial_stop(stop)
-                pending_outcome = point / "OUTCOME.json"
-                completed_at = load_json(pending_outcome)["completed_at"] if pending_outcome.is_file() else utc_now_iso()
-                out.update(input_sha256=digest(root_binding), completed_at=completed_at, execution_authorized=False,
-                           official_status="SCIENTIFIC_HOLD", formal_independent_pairs=0)
-                if failure:
-                    out["followed_review_failure"] = failure["outcome_sha256"]
-                if not selected:
-                    out["reason"] = director["answer"]["no_new_information"] or "No unevaluated candidate fits this bounded trial."
-                file_receipt(point, ledger, "OUTCOME", "OUTCOME.json", out, stop)
-            with trial_boundary(adapter, stop):
-                frozen_write(memory_dir / f"{session}.json", {
-                    "schema": STATE_SCHEMA, "session": session, "outcome": out,
-                    "outcome_sha256": sha_file(point / "OUTCOME.json"), "development_ledger_head": ledger.verify(),
-                    "official_ledger_head": selection["held_failure_hash"], "execution_authorized": False,
-                })
+                run = continue_session(paths, development_root, work, point, ledger, intent, stop, custody, cli, progress)
+                if isinstance(run, dict):
+                    return run
+            head, verified_intent, evaluation, out = run
+            with stop.boundary(), custody.file(point / "OUTCOME.json"):
+                frozen_write(custody, memory_dir / f"{session}.json",
+                             memory_record(verified_intent, session, out, sha_file(point / "OUTCOME.json"), head))
             return {**out, "session": session, "reused": False}
+
+
+def continue_session(paths, development_root, work, point, ledger, intent, stop, custody, cli, progress):
+    def obtain(kind, location, selected=None, measurement=None):
+        stop.check()
+        return turn(cli, point / location, *role_request(kind, intent, selected, measurement), stop, custody,
+                    verify_only=bool(ledger.records(kind)))
+
+    director = None
+    if intent["produce_director"]:
+        progress("HYPOTHESIS_GENERATION", point.name)
+        director = obtain("DIRECTOR", "director")
+        file_receipt(point, ledger, "DIRECTOR", "DIRECTOR.json", director, stop, custody)
+    evaluation = rank_intent(intent, director)
+    fresh = not ledger.records("EVALUATION")
+    file_receipt(point, ledger, "EVALUATION", "EVALUATION.json", evaluation, stop, custody)
+    selected = evaluation["selected"]
+    if fresh and selected:
+        return {"status": "HYPOTHESIS_EVALUATION", "session": point.name, "candidate_id": selected["candidate_id"],
+                "eligibility": selected["eligibility"], "execution_authorized": False}
+    reviewer = measurement = None
+    if selected:
+        excluded_threads = role_threads(intent, custody, work, director)
+        if selected["eligibility"] == "ISOLATED_ARCHIVE_RECOUNT":
+            fresh_design = not ledger.records("DESIGN_REVIEW")
+            raw = obtain("DESIGN_REVIEW", "reviewer", selected)
+            reviewer = reviewer_receipt(raw, selected, excluded_threads, None)
+            review_sha = file_receipt(point, ledger, "DESIGN_REVIEW", "DESIGN_REVIEW.json", reviewer, stop, custody)
+            if reviewer["verdict"] == "PASS":
+                if fresh_design:
+                    return {"status": "INDEPENDENT_REVIEW", "session": point.name, "execution_authorized": False}
+                measurement = probe(paths, development_root, point, ledger, selected, review_sha, stop, custody)
+                file_receipt(point, ledger, "MEASUREMENT", "PROBE.json", measurement, stop, custody)
+                excluded_threads.add(reviewer["thread_id"])
+                reviewer = None
+        if reviewer is None:
+            raw = obtain("REVIEWER", "recount-reviewer" if measurement else "reviewer", selected, measurement)
+            reviewer = reviewer_receipt(raw, selected, excluded_threads, measurement)
+        file_receipt(point, ledger, "REVIEWER", "REVIEWER.json", reviewer, stop, custody)
+    stamp = utc_now_iso()
+    if (point / "OUTCOME.json").is_file():
+        stamp = checked_json(custody, point / "OUTCOME.json")["completed_at"]
+    out = outcome_body(intent, evaluation, director, reviewer, measurement, stamp)
+    file_receipt(point, ledger, "OUTCOME", "OUTCOME.json", out, stop, custody)
+    return verify_finished(paths, work, point, ledger, stop, custody)
 

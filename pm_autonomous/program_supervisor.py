@@ -569,7 +569,8 @@ class ResearchProgramSupervisor:
         else:
             once_write_json(intent, binding)
 
-    def advance(self, status: dict, cycle: Path, *, require_existing_development: bool = False) -> dict | None:
+    def advance(self, status: dict, cycle: Path, *, require_existing_development: bool = False,
+                frozen_ledger: bool = False) -> dict | None:
         """Commit a separate Director boundary with deterministic crash recovery."""
         root = self.paths.research_root
         reason = status.get("reason")
@@ -579,6 +580,7 @@ class ResearchProgramSupervisor:
         )):
             return None
         stop = self.state_dir / "STOP_REQUEST.json"
+        _require(not frozen_ledger or require_existing_development, "frozen program requires existing development")
         with get_platform_adapter().host_lock(self.state_dir / "controller.lock"):
             if stop.exists():
                 raise RuntimeError("STOPPED:stop requested before program transition")
@@ -587,7 +589,7 @@ class ResearchProgramSupervisor:
             ResearchMemoryManager(root).verify_lineage()
             db = root / "registry/events.sqlite"
             _require(db.is_file(), "live ledger is required for program succession")
-            ledger = Ledger(db)
+            ledger = Ledger(db, frozen=True) if frozen_ledger else Ledger(db)
             try:
                 ledger.verify()
                 incoming = verify_program_successor(self.paths, cycle, ledger, held_boundary=True)
@@ -625,6 +627,7 @@ class ResearchProgramSupervisor:
                         raise RuntimeError("STOPPED:stop requested before reporting protocol wait")
                     return {**action, "held_checkpoint_sha256": sha_file(checkpoint),
                             "held_failure_hash": current_failure}
+                _require(not frozen_ledger, "frozen hold cannot advance formal research", "WAIT_PROTOCOL")
                 _require(prior in ([], [event]), "duplicate or conflicting program succession")
                 entries = []
                 task_path = None

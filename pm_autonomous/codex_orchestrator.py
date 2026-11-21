@@ -12,7 +12,6 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-from threading import Timer
 import time
 from typing import Any
 from uuid import UUID
@@ -146,15 +145,27 @@ def cli_environment() -> dict[str, str]:
     return {key: value for key, value in os.environ.items() if key.upper() in names}
 
 
-def observe_quota(cli: str, cwd: Path) -> dict[str, Any]:
+def observe_quota(cli: str, cwd: Path, *, stop=None, start_guard=None) -> dict[str, Any]:
     """Check ChatGPT account and included capacity before each new dispatch."""
-    proc = subprocess.Popen(
-        [cli, "app-server", *CLI_CONFIG], cwd=cwd, env=cli_environment(),
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        text=True, encoding="utf-8",
-    )
-    timer = Timer(20, proc.kill)
-    timer.start()
+    from contextlib import nullcontext
+    from threading import Event, Thread
+
+    cancellation = Event()
+    with start_guard() if start_guard else nullcontext():
+        proc = subprocess.Popen(
+            [cli, "app-server", *CLI_CONFIG], cwd=cwd, env=cli_environment(),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, encoding="utf-8",
+        )
+    def cancel():
+        deadline = time.monotonic() + 20
+        while not cancellation.wait(.025):
+            if (stop is not None and stop.exists()) or time.monotonic() >= deadline:
+                proc.kill()
+                return
+
+    watchdog = Thread(target=cancel, daemon=True)
+    watchdog.start()
     try:
         assert proc.stdin is not None and proc.stdout is not None
 
@@ -170,6 +181,8 @@ def observe_quota(cli: str, cwd: Path) -> dict[str, Any]:
                     if not isinstance(reply.get("result"), dict):
                         break
                     return reply["result"]
+            if stop is not None and stop.exists():
+                raise RuntimeError("STOPPED:stop requested during quota observation")
             raise RuntimeError(f"UNKNOWN_OUTCOME:Codex quota observer could not complete {method}")
 
         rpc(1, "initialize", clientInfo={"name": "pm_codex_slots", "version": "1"})
@@ -179,9 +192,12 @@ def observe_quota(cli: str, cwd: Path) -> dict[str, Any]:
             raise RuntimeError("ORDINARY_USAGE_DENIED:ChatGPT authentication required")
         limits = rpc(3, "account/rateLimits/read")
     finally:
-        timer.cancel()
+        cancellation.set()
+        watchdog.join()
         proc.kill()
         proc.communicate()
+    if stop is not None and stop.exists():
+        raise RuntimeError("STOPPED:stop requested during quota observation")
 
     receipt = {"source": "codex_app_server:account/rateLimits/read",
                "observed_at": utc_now_iso(), "limits": limits}
@@ -250,7 +266,8 @@ def read_turn(events_path: Path) -> tuple[str, str, dict | None, str]:
     return thread_id, answer, usage, category
 
 
-def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path, *, start_guard=None) -> None:
+def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path, *, start_guard=None,
+                termination_receipt=False) -> None:
     deadline = time.monotonic() + timeout
     from contextlib import ExitStack, nullcontext
 
@@ -277,12 +294,15 @@ def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path, *, start_gu
                                               "error_type": type(exc).__name__})
                     raise RuntimeError("WAIT_RESOURCE:Reviewer process could not be created") from exc
                 raise
+        interrupted = None
         try:
             while proc.poll() is None:
                 if stop.exists():
-                    raise RuntimeError("STOPPED:stop requested during role turn")
+                    interrupted = "STOPPED:stop requested during role turn"
+                    break
                 if time.monotonic() >= deadline:
-                    raise RuntimeError("UNKNOWN_OUTCOME:Codex dispatch timed out")
+                    interrupted = "UNKNOWN_OUTCOME:Codex dispatch timed out"
+                    break
                 time.sleep(0.25)
         finally:
             if proc.poll() is None:
@@ -293,7 +313,14 @@ def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path, *, start_gu
     exit_record = {"returncode": proc.returncode, "at": utc_now_iso()}
     if start_guard:
         exit_record["spawn_sha256"] = sha_file(start)
-    atomic_write_json(attempt / "PROCESS_EXIT.json", exit_record)
+    if termination_receipt:
+        if interrupted:
+            exit_record["interrupted"] = interrupted.split(":", 1)[0]
+        once_write_json(attempt / "PROCESS_EXIT.json", exit_record)
+    elif not interrupted:
+        atomic_write_json(attempt / "PROCESS_EXIT.json", exit_record)
+    if interrupted:
+        raise RuntimeError(interrupted)
 
 
 def _save_quota_wait(path: Path, binding: dict, exc: CodexQuotaExhausted) -> None:
@@ -314,13 +341,19 @@ def _wait_from_disk(path: Path, binding: dict, *, require_receipt: bool) -> Code
     return CodexQuotaExhausted(plan, receipt)
 
 
-def _wait_after_rejected_turn(cli: str, attempt: Path, binding: dict) -> None:
+def _wait_after_rejected_turn(cli: str, attempt: Path, binding: dict, *, stop=None, start_guard=None) -> None:
     # Only an explicit terminal quota rejection with zero answer reaches here.
     try:
-        observe_quota(cli, attempt / "sandbox")
+        if start_guard is None:
+            observe_quota(cli, attempt / "sandbox")
+        else:
+            observe_quota(cli, attempt / "sandbox", stop=stop, start_guard=start_guard)
     except CodexQuotaExhausted as exc:
+        from contextlib import nullcontext
+
         next_attempt = attempt.with_name(f"attempt-{int(attempt.name[8:]) + 1:02d}")
-        _save_quota_wait(next_attempt / "QUOTA_WAIT.json", binding, exc)
+        with start_guard() if start_guard else nullcontext():
+            _save_quota_wait(next_attempt / "QUOTA_WAIT.json", binding, exc)
         raise
     raise RuntimeError("CODEX_QUOTA_NO_RESET_PLAN:confirmed rejection lacks an observed reset")
 
@@ -634,6 +667,13 @@ def drive(
     e0_development_root: Path | None = None, e0_review: bool = False, e0_phase3: bool = False,
     e0_publication: bool = False, hypothesis_selection: bool = False,
 ) -> dict:
+    if hypothesis_selection:
+        from .hypothesis_selection import drive_held_selection
+
+        if (not continuous or not e0_phase3 or not e0_development_root or runtime_paths is None
+                or isolated_e0_development or sync_drive or sync_git or e0_publication):
+            raise ValueError("hypothesis selection requires copied Phase 3 custody with external sync disabled")
+        return drive_held_selection(research_root, runtime_paths, e0_development_root, cli)
     state_dir = research_root / "state"
     status_path = state_dir / "STATUS.json"
     registry_dir = research_root / "registry"
@@ -657,12 +697,6 @@ def drive(
     isolated_e0_runtime = research_root.resolve() != default_runtime_paths().research_root.resolve()
     if e0_publication and (not e0_phase3 or not e0_review or isolated_e0_runtime or not (sync_git and sync_drive)):
         raise ValueError("E0 publication requires Phase 3 review and both external destinations on the canonical runtime")
-    if hypothesis_selection:
-        from .hypothesis_selection import verify_trial_paths
-
-        if not e0_phase3 or not e0_development_root or sync_drive or sync_git or e0_publication:
-            raise ValueError("hypothesis selection requires copied Phase 3 custody with external sync disabled")
-        verify_trial_paths(runtime_paths, e0_development_root)
     with adapter.host_lock(state_dir / "codex-orchestrator.lock"):
         initial_count = load_json(status_path).get("completed_cycles", 0)
         turns = 0
@@ -776,32 +810,6 @@ def drive(
                     if action and action.get("protocol_wait_reason"):
                         if stop.exists():
                             return report("STOPPED")
-                        if hypothesis_selection and action.get("development_task_id"):
-                            from .hypothesis_selection import advance_selection, prior_phase3
-
-                            development = prior_phase3(runtime_paths, action, e0_development_root)
-                            details = {**action, "isolated_development": development, "verified_protocol_wait": True}
-
-                            def selection_progress(stage, session):
-                                report(state, running=True, reason=status.get("reason"), **details,
-                                       hypothesis_selection={"status": stage, "session": session,
-                                                             "execution_authorized": False})
-
-                            try:
-                                research = advance_selection(runtime_paths, e0_development_root, action, stop, cli,
-                                                             selection_progress, development=development)
-                            except CodexQuotaExhausted as exc:
-                                research = {"status": "WAIT_RESOURCE", "reason": "CODEX_QUOTA", "auto_resume": exc.plan}
-                            except RuntimeError as exc:
-                                category = str(exc).split(":", 1)[0]
-                                if category not in {"WAIT_RESOURCE", "UNKNOWN_OUTCOME", "WAIT_PROTOCOL",
-                                                    "ORDINARY_USAGE_DENIED", "PAID_GATE_BLOCKED"}:
-                                    raise
-                                research = {"status": category, "reason": str(exc)}
-                            if stop.exists():
-                                return report("STOPPED")
-                            return report(state, reason=status.get("reason"), **details,
-                                          hypothesis_selection={**research, "execution_authorized": False})
                         if e0_enabled and action.get("development_task_id"):
                             def progress(phase):
                                 return report(phase["status"], running=True, development_task_id=phase["task_id"],
@@ -931,6 +939,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("unattended mode only retries confirmed quota rejections with a verified reset")
     max_cycles = args.max_cycles if args.continuous or args.max_cycles is not None else 1
     max_turns = args.max_turns if args.continuous or args.max_turns is not None else 8
+    if args.hypothesis_selection and args.research_root.absolute() != args.research_root.resolve():
+        parser.error("--hypothesis-selection rejects redirected research roots")
     root = args.research_root.resolve()
     canonical_root = default_runtime_paths().research_root.resolve()
     if root != canonical_root:
