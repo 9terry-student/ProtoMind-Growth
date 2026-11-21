@@ -34,6 +34,9 @@ POLICIES = (
     'mscep_no_chain',
     'mscep_no_surprise',
     'mscep_full',
+    'mscep_nsp_no_chain',
+    'mscep_nsp_no_surprise',
+    'mscep_nsp_one_sided',
 )
 
 
@@ -183,7 +186,10 @@ class CausalExcitationExplorer:
         recent_fit = fit_list[-self.window_fit:]
         discovered = getattr(learner, 'discovered', {})
         specs = getattr(learner, 'discovered_specs', {})
-        use_surprise = self.policy in ('mscep_full', 'mscep_no_chain', 'mscep_no_self_pump')
+        use_surprise = self.policy in (
+            'mscep_full', 'mscep_no_chain', 'mscep_no_self_pump',
+            'mscep_nsp_no_chain', 'mscep_nsp_one_sided',
+        )
         unexplained = _compute_unexplained_peaks(learner, recent_fit[-9:]) if use_surprise else np.zeros(30, dtype=np.float32)
 
         slot_priority = np.zeros(30, dtype=np.float32)
@@ -232,6 +238,8 @@ class CausalExcitationExplorer:
 
         self.pos_def = (slot_priority[:, None, None] * _BAND_WEIGHTS[None, None, :] * pos_rem).astype(np.float32)
         self.neg_def = (slot_priority[:, None, None] * _BAND_WEIGHTS[None, None, :] * neg_rem).astype(np.float32)
+        if self.policy == 'mscep_nsp_one_sided':
+            self.neg_def[:] = 0.0
         self.vis_def = (slot_priority * 0.60 * np.maximum(0.0, (5.0 - vis_count) / 5.0)).astype(np.float32)
 
         use_node = bool(getattr(learner, 'use_outcome_node', False))
@@ -245,7 +253,10 @@ class CausalExcitationExplorer:
         else:
             self.const_axes = np.zeros(6, dtype=bool)
 
-        if self.policy in ('mscep_full', 'mscep_no_self_pump', 'mscep_no_surprise') and use_node:
+        if self.policy in (
+            'mscep_full', 'mscep_no_self_pump', 'mscep_no_surprise',
+            'mscep_nsp_no_surprise', 'mscep_nsp_one_sided',
+        ) and use_node:
             self.live_relations = _extract_live_relations(learner, recent_fit_n=6)
         else:
             self.live_relations = {}
@@ -355,8 +366,10 @@ class CausalExcitationExplorer:
             sc = pk + bs + self.rng.uniform(0.0, 1e-4, size=len(cands)).astype(np.float32)
             return int(cands[int(np.argmax(sc))])
 
-        # Multi-step rollout policies: mscep_full, mscep_no_chain, mscep_no_self_pump, mscep_no_surprise
-        no_self = (self.policy == 'mscep_no_self_pump')
+        # Multi-step rollout policies: mscep_full, mscep_no_chain, mscep_no_self_pump, mscep_no_surprise, and nsp ablations
+        no_self = self.policy in (
+            'mscep_no_self_pump', 'mscep_nsp_no_chain', 'mscep_nsp_no_surprise', 'mscep_nsp_one_sided',
+        )
         horizon = min(3, remaining)
         if horizon == 1:
             seqs = _NON_SELF_NEXT[int(prev_action)][:, None] if (no_self and prev_action >= 0) else _SEQS_1
