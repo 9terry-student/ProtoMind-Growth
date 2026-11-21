@@ -1,0 +1,137 @@
+{
+  "version": "v0.10.3-mscep",
+  "researcher": "Antigravity (independent parallel CPU research)",
+  "base_branch": "research/ag-blind-compositional-v102",
+  "base_commit": "71331bd9005358ae6c407dace683b20ff8b42f52",
+  "branch": "research/ag-blind-compositional-v103",
+  "frozen_commit": "edc0f2c8f1f6aae3cbd143da844ef04e7e2c9581",
+  "frozen_code_sha256": "4882c6665b723e03d0981f91661275e273b5f4590b75e30d9fad3c6facb56733",
+  "freeze_sha256": "76184b8f430ad39c6eb85dfd26b80c9302705e8e85071f2420fff701524cd76f",
+  "seed_commit": "c711416",
+  "isolation_guarantee": {
+    "worktree": "C:/pm-ag-blind-research",
+    "codex_worktree_untouched": "C:/pm-ag-workspace/ProtoMind-Growth-worktree",
+    "cpu_limit": "OMP_NUM_THREADS=1, MKL_NUM_THREADS=1, max_workers<=2 (<=12.5% of 16 logical cores)",
+    "prior_confirmation_seeds_excluded": true
+  },
+  "experiments": [
+    {
+      "id": "V103-DIAG-01",
+      "stage": "development_diagnosis",
+      "script": "tools/v103_diagnose_missed.py",
+      "seeds": [
+        2026112103000107, 2026112103000211, 2026112103000313, 2026112103000419,
+        2026112103000523, 2026112103000631, 2026112103000733, 2026112103000839
+      ],
+      "hypothesis": "Remaining ~17-25% missed relations of frozen v0.10.2 decompose into M1 (driver tail starvation), M2 (intermediate unexcited), and M3 (fit/gate reject).",
+      "results": {
+        "passive_random": {"recall_112": 0.6786, "matched_112": "38/56", "missed": 18, "breakdown": {"M1": 1, "M2": 9, "M3": 8}},
+        "balanced_pair_explore": {"recall_112": 0.7500, "matched_112": "42/56", "missed": 14, "breakdown": {"M1": 1, "M2": 6, "M3": 7}}
+      },
+      "key_finding": "5 of 7 M3 rejections had th in [-0.47, -0.26] with ni=0 (all observations above threshold -> lacked opposite-tail inactive evidence). 12/14 balanced misses lay within the 3-step physical excitation ceiling; only 2/56 were physically unexcitable in single-relation phases.",
+      "artifact": "results/v103_dev_missed_diagnosis.json"
+    },
+    {
+      "id": "V103-DEV-01",
+      "stage": "development",
+      "variant": "MSCEP v1 (additive sum horizon, 1/(1+1.5*count) deficit, no surprise priority)",
+      "seeds": "8 fresh V103_DEV_SEEDS (56 relations)",
+      "results": {
+        "passive_random": {"R112": 0.6786, "R128": 0.7679, "Prec112": 0.912, "FSlot112": 0.0, "ZS": 0.333, "wall_s": 12.73},
+        "balanced_pair_explore": {"R112": 0.7500, "R128": 0.8036, "Prec112": 1.000, "FSlot112": 0.0, "ZS": 0.333, "wall_s": 15.47},
+        "mscep_t1_only": {"R112": 0.7500, "R128": 0.7679, "Prec112": 1.000, "FSlot112": 0.0, "ZS": 0.333, "wall_s": 14.26},
+        "mscep_no_chain": {"R112": 0.8036, "R128": 0.8036, "Prec112": 1.000, "FSlot112": 0.0, "ZS": 0.333, "wall_s": 15.25},
+        "mscep_no_self_pump": {"R112": 0.8214, "R128": 0.8214, "Prec112": 0.982, "FSlot112": 0.0, "ZS": 0.333, "wall_s": 15.71},
+        "mscep_full": {"R112": 0.8214, "R128": 0.8571, "Prec112": 1.000, "FSlot112": 0.0, "ZS": 0.333, "wall_s": 15.85}
+      },
+      "diagnosis": "Additive sum over 4 steps penalized pumping steps (r=0) relative to 4 mediocre non-self visits, and easy axes (y_aux) retained residual weight.",
+      "artifact": "results/v103_dev_bench_v1.json"
+    },
+    {
+      "id": "V103-DEV-02",
+      "stage": "development_selected",
+      "variant": "MSCEP v2 (MAX-dominated H=3+1 horizon, quota-capped Q=4 two-sided tail deficits, window_fit=12, decay=0.92, blind unexplained-residual surprise priority)",
+      "seeds": "8 fresh V103_DEV_SEEDS (56 relations)",
+      "results": {
+        "passive_random": {"R112": 0.6786, "M112": "38/56", "R128": 0.7679, "Prec112": 0.912, "FSlot112": 0.0, "ZS": 0.333, "Post": 0.333, "wall_s": 12.95},
+        "balanced_pair_explore": {"R112": 0.7500, "M112": "42/56", "R128": 0.8036, "Prec112": 1.000, "FSlot112": 0.0, "ZS": 0.333, "Post": 0.333, "wall_s": 15.90},
+        "mscep_t1_only": {"R112": 0.7500, "M112": "42/56", "R128": 0.8214, "Prec112": 1.000, "FSlot112": 0.0, "ZS": 0.333, "Post": 0.333, "wall_s": 14.28},
+        "mscep_no_surprise": {"R112": 0.8214, "M112": "46/56", "R128": 0.8393, "Prec112": 1.000, "FSlot112": 0.0, "ZS": 0.333, "Post": 0.333, "wall_s": 15.69},
+        "mscep_no_chain": {"R112": 0.8571, "M112": "48/56", "R128": 0.8750, "Prec112": 1.000, "FSlot112": 0.0, "ZS": 0.500, "Post": 0.500, "wall_s": 15.45},
+        "mscep_no_self_pump": {"R112": 0.8571, "M112": "48/56", "R128": 0.9107, "Prec112": 1.000, "FSlot112": 0.0, "ZS": 0.333, "Post": 0.833, "wall_s": 15.80},
+        "mscep_full": {"R112": 0.8929, "M112": "50/56", "R128": 0.8929, "Prec112": 1.000, "FSlot112": 0.0, "ZS": 0.500, "Post": 0.500, "Ret": 1.000, "wall_s": 15.64}
+      },
+      "decision": "ACCEPTED as frozen v0.10.3 candidate.",
+      "artifact": "results/v103_dev_bench_v2.json"
+    },
+    {
+      "id": "V103-DEV-03",
+      "stage": "development_falsified",
+      "variant": "MSCEP v2.1 (window_fit=9, decay=0.88, dormant liveness probe=0.40, live_min_rows=1)",
+      "seeds": "8 fresh V103_DEV_SEEDS (56 relations)",
+      "results": {
+        "mscep_no_self_pump": {"R112": 0.8036, "M112": "45/56", "R128": 0.8571, "Prec112": 1.000, "FSlot112": 0.0},
+        "mscep_no_chain": {"R112": 0.8036, "M112": "45/56", "R128": 0.8571, "Prec112": 0.969, "FSlot112": 0.0082},
+        "mscep_no_surprise": {"R112": 0.7857, "M112": "44/56", "R128": 0.8036, "Prec112": 1.000, "FSlot112": 0.0},
+        "mscep_full": {"R112": 0.8036, "M112": "45/56", "R128": 0.8929, "Prec112": 0.972, "FSlot112": 0.0082}
+      },
+      "decision": "FALSIFIED & REJECTED. Shorter window/decay reduced max decayed sum to 5.69, causing easy axes to re-open deficits below Q=4 and introducing false-slot approval (0.82%).",
+      "artifact": "results/v103_dev_bench_v3.json"
+    },
+    {
+      "id": "V103-DEV-04",
+      "stage": "development_falsified",
+      "variant": "MSCEP v2.2 (window_fit=12, decay=0.92 + dormant liveness probe=0.25, live_min_rows=1)",
+      "seeds": "8 fresh V103_DEV_SEEDS (56 relations)",
+      "results": {
+        "mscep_full": {"R112": 0.8393, "M112": "47/56", "R128": 0.8750, "Prec112": 1.000, "FSlot112": 0.0, "ZS": 0.333, "Post": 0.500}
+      },
+      "decision": "FALSIFIED & REJECTED. Probing dormant discovered relations diverted excitation budget during phases B/C and single-row liveness checks increased mis-classification.",
+      "artifact": "results/v103_dev_bench_v2_2.json"
+    },
+    {
+      "id": "V103-CONF-01",
+      "stage": "frozen_independent_confirmation",
+      "frozen_commit": "edc0f2c8f1f6aae3cbd143da844ef04e7e2c9581",
+      "code_sha256": "4882c6665b723e03d0981f91661275e273b5f4590b75e30d9fad3c6facb56733",
+      "seeds": [
+        8695308577346906140, 4124347973875929112, 8744873799602177199, 5305436974736346975,
+        7007528138091347085, 4153321392882676038, 5595855111216051029, 6199262175500312448,
+        915786395083215150, 1219414188175549596
+      ],
+      "runs": 100,
+      "checkpoints": 300,
+      "replayed_plans": 1980,
+      "verified": true,
+      "eligibility": {
+        "eligible_envs": 4,
+        "total_envs": 10,
+        "eligible_tasks": 6,
+        "total_tasks": 80,
+        "per_env_mean_rate": 0.075
+      },
+      "pre_registered_criteria_evaluation": {
+        "mscep_full_beats_passive_random_recall": {"pass": true, "R112": "0.8429 vs 0.8143 (+2.86%p)", "R128": "0.8857 vs 0.8714 (+1.43%p)"},
+        "mscep_full_beats_balanced_pair_recall": {"pass": true, "R112": "0.8429 vs 0.7857 (+5.71%p)", "R128": "0.8857 vs 0.8571 (+2.86%p)"},
+        "mscep_full_beats_balanced_2x_grow_cpu_recall": {"pass": true, "R112": "0.8429 vs 0.8286 (+1.43%p)", "R128": "0.8857 vs 0.8571 (+2.86%p)", "wall_s": "17.11s vs 27.25s"},
+        "false_slot_approval_rate_le_0.02": {"pass": true, "value": 0.0},
+        "retention_128_144_ge_0.95": {"pass": true, "value": 1.0},
+        "causal_negative_controls_zero_success": {"pass": true, "remove": 0.0, "shuffle": 0.0}
+      },
+      "sub_hypothesis_falsification": {
+        "H4_self_transition_pumping_helps": "FALSIFIED out-of-sample. mscep_no_self_pump outperformed mscep_full on R@112 (0.8714 vs 0.8429, 61/70 vs 59/70), R@128 (0.9286 vs 0.8857, 65/70 vs 62/70), Precision@112 (1.000 vs 0.969), and Wall CPU (15.74s vs 17.11s), with ZERO seed-level losses (W/T/L=3/7/0 vs passive_random, 5/5/0 vs balanced_pair_explore, 3/7/0 vs balanced_pair_2x_grow_cpu).",
+        "H3_chaining_and_surprise_for_post_abc": "CONFIRMED for Phase ABC (ep 112->128): only policies combining live causal chaining + residual surprise (mscep_full and mscep_no_self_pump) achieved 100.0% Post-ABC compositional success (6/6), vs 50.0% without chaining or surprise."
+      },
+      "artifacts": {
+        "analysis": "results/v103_confirmation/analysis.json",
+        "integrity": "results/v103_confirmation/integrity.json",
+        "freeze": "docs/v103_confirmation_freeze.json",
+        "seeds": "docs/v103_confirmation_seeds.json"
+      }
+    }
+  ],
+  "next_research_directions": [
+    "Pre-register mscep_no_self_pump (non-self multi-step causal excitation planning preserving 15/15 directed-pair throughput per episode) as the primary candidate for v0.10.4.",
+    "Investigate whether combining non-self multi-step pumping with adaptive active-tail weighting in fitting.py recovers the remaining 5/70 ultra-low-gamma (gk <= 0.20) high-threshold relations without raising false-slot approval above 0%."
+  ]
+}
