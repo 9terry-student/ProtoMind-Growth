@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import replace
 from datetime import datetime
 from hashlib import sha256
@@ -133,7 +134,10 @@ def _decode_response(answer: str, transport: dict) -> dict:
 
 class CodexQuotaExhausted(RuntimeError):
     def __init__(self, plan: dict[str, Any], receipt: dict[str, Any] | None = None) -> None:
-        super().__init__(f"CODEX_QUOTA:EXHAUSTED until {plan['reset_at_utc']}")
+        if plan.get("reason") == "CAPACITY_VERIFIED":
+            super().__init__("CODEX_QUOTA:CAPACITY_VERIFIED; retry scheduled")
+        else:
+            super().__init__(f"CODEX_QUOTA:EXHAUSTED until {plan['reset_at_utc']}")
         self.plan = plan
         self.receipt = receipt
 
@@ -145,37 +149,85 @@ def cli_environment() -> dict[str, str]:
     return {key: value for key, value in os.environ.items() if key.upper() in names}
 
 
-def observe_quota(cli: str, cwd: Path, *, stop=None, start_guard=None) -> dict[str, Any]:
-    """Check ChatGPT account and included capacity before each new dispatch."""
-    from contextlib import nullcontext
+@contextmanager
+def quota_process(cli, cwd, stop, start_guard):
+    """Run app-server with bounded cleanup even when descendants inherit a pipe."""
+    command = [str(Path(shutil.which(cli) or cli).absolute()), "app-server", *CLI_CONFIG]
     from threading import Event, Thread
 
-    cancellation = Event()
-    with start_guard() if start_guard else nullcontext():
-        proc = subprocess.Popen(
-            [cli, "app-server", *CLI_CONFIG], cwd=cwd, env=cli_environment(),
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            text=True, encoding="utf-8",
-        )
-    def cancel():
-        deadline = time.monotonic() + 20
-        while not cancellation.wait(.025):
-            if (stop is not None and stop.exists()) or time.monotonic() >= deadline:
-                proc.kill()
-                return
+    done = Event()
+    deadline = time.monotonic() + 20
+    with ExitStack() as stack:
+        if os.name == "nt":
+            from .bounded_windows_worker import Limits, finish_job, start_job
+            from .hypothesis_custody import pin_path
 
-    watchdog = Thread(target=cancel, daemon=True)
-    watchdog.start()
-    try:
-        assert proc.stdin is not None and proc.stdout is not None
+            def pipe():
+                read, write = os.pipe()
+                return (stack.enter_context(os.fdopen(read, "r", encoding="utf-8")),
+                        stack.enter_context(os.fdopen(write, "w", encoding="utf-8")))
 
+            job_input, stdin = pipe()
+            stdout, job_output = pipe()
+            null = stack.enter_context(open(os.devnull, "wb"))
+            stack.enter_context(pin_path(Path(command[0])))
+            proc = start_job(command, cwd, Limits(None, 20, 768 * 1024**2), stop, start_guard,
+                             env=cli_environment(), streams=(job_input, job_output, null))
+            job_input.close()
+            job_output.close()
+        else:
+            with start_guard() if start_guard else nullcontext():
+                proc = subprocess.Popen(command, cwd=cwd, env=cli_environment(), stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                        text=True, encoding="utf-8")
+            stdin, stdout = proc.stdin, proc.stdout
+
+        def hard_timeout():
+            while not done.wait(.025):
+                if os.name == "nt":
+                    # Allow the Job owner to terminate and record the tree first.
+                    expired = time.monotonic() >= deadline + 3
+                else:
+                    expired = time.monotonic() >= deadline or (stop is not None and stop.exists())
+                if expired:
+                    if proc.poll() is None:
+                        proc.kill()
+                    return
+
+        watchdog = Thread(target=hard_timeout, daemon=True)
+        watchdog.start()
+        try:
+            yield stdin, stdout
+        finally:
+            done.set()
+            watchdog.join(timeout=1)
+            try:
+                stdin.close()
+                if os.name == "nt":
+                    receipt = finish_job(proc, max(1, deadline + 3 - time.monotonic()))
+                    if stop is not None and stop.exists():
+                        raise RuntimeError("STOPPED:stop requested during quota observation")
+                    if receipt["reason"] != "COMPLETED":
+                        raise RuntimeError(f"UNKNOWN_OUTCOME:quota process tree {receipt['reason']}")
+                elif proc.poll() is None:
+                    proc.kill()
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                proc.wait(timeout=2)
+                stdout.close()
+
+
+def observe_quota(cli: str, cwd: Path, *, stop=None, start_guard=None) -> dict[str, Any]:
+    """Check ChatGPT account and included capacity before each new dispatch."""
+    with quota_process(cli, cwd, stop, start_guard) as (stdin, stdout):
         def send(message: dict) -> None:
-            proc.stdin.write(json.dumps(message) + "\n")
-            proc.stdin.flush()
+            stdin.write(json.dumps(message) + "\n")
+            stdin.flush()
 
         def rpc(number: int, method: str, **params: Any) -> dict:
             send({"id": number, "method": method, **({"params": params} if params else {})})
-            for line in proc.stdout:
+            for line in stdout:
                 reply = json.loads(line)
                 if reply.get("id") == number:
                     if not isinstance(reply.get("result"), dict):
@@ -191,11 +243,6 @@ def observe_quota(cli: str, cwd: Path, *, stop=None, start_guard=None) -> dict[s
         if (account.get("account") or {}).get("type") != "chatgpt":
             raise RuntimeError("ORDINARY_USAGE_DENIED:ChatGPT authentication required")
         limits = rpc(3, "account/rateLimits/read")
-    finally:
-        cancellation.set()
-        watchdog.join()
-        proc.kill()
-        proc.communicate()
     if stop is not None and stop.exists():
         raise RuntimeError("STOPPED:stop requested during quota observation")
 
@@ -269,8 +316,11 @@ def read_turn(events_path: Path) -> tuple[str, str, dict | None, str]:
 def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path, *, start_guard=None,
                 termination_receipt=False) -> None:
     deadline = time.monotonic() + timeout
-    from contextlib import ExitStack, nullcontext
-
+    job_exit = None
+    interrupted = None
+    command = [str(Path(shutil.which(cli) or cli).absolute()), "exec", "--ignore-user-config",
+               "--ephemeral", *CLI_CONFIG, "--sandbox", "read-only", "--skip-git-repo-check",
+               "--json", "--output-schema", str(attempt / "transport_schema.json"), "-"]
     with ExitStack() as stack:
         with start_guard() if start_guard else nullcontext():
             stdin = stack.enter_context((attempt / "prompt.txt").open("rb"))
@@ -282,35 +332,53 @@ def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path, *, start_gu
                          "dispatch_sha256": sha_file(attempt / "DISPATCH.json"),
                          "prompt_sha256": sha_file(attempt / "prompt.txt")}
                 once_write_json(start, spawn)
-            try:
-                proc = subprocess.Popen(
-                    [cli, "exec", "--ignore-user-config", "--ephemeral", *CLI_CONFIG, "--sandbox", "read-only",
-                     "--skip-git-repo-check", "--json", "--output-schema", str(attempt / "transport_schema.json"), "-"],
-                    cwd=attempt / "sandbox", env=cli_environment(), stdin=stdin, stdout=events, stderr=stderr,
-                )
-            except OSError as exc:
-                if start_guard:
-                    atomic_write_json(start, {**spawn, "status": "NATIVE_CREATION_FAILED",
-                                              "error_type": type(exc).__name__})
-                    raise RuntimeError("WAIT_RESOURCE:Reviewer process could not be created") from exc
-                raise
-        interrupted = None
         try:
-            while proc.poll() is None:
-                if stop.exists():
+            if os.name == "nt":
+                from .bounded_windows_worker import Limits, run_job
+                from .hypothesis_custody import pin_path
+
+                with pin_path(Path(command[0])):
+                    if load_json(attempt / "DISPATCH.json")["cli_sha256"] != sha_file(command[0]):
+                        raise RuntimeError("INTEGRITY_FAILURE:role executable changed after dispatch")
+                    job_exit = run_job(command, attempt / "sandbox", Limits(None, timeout, 1024**3),
+                                       stop, start_guard, env=cli_environment(), streams=(stdin, events, stderr))
+                returncode = job_exit["returncode"]
+                if stop.exists() or job_exit["reason"] == "STOPPED":
                     interrupted = "STOPPED:stop requested during role turn"
-                    break
-                if time.monotonic() >= deadline:
-                    interrupted = "UNKNOWN_OUTCOME:Codex dispatch timed out"
-                    break
-                time.sleep(0.25)
+                elif job_exit["reason"] not in {"COMPLETED", "WORKER_FAILED"}:
+                    interrupted = f"UNKNOWN_OUTCOME:Codex job {job_exit['reason']}"
+            else:
+                with start_guard() if start_guard else nullcontext():
+                    proc = subprocess.Popen(command, cwd=attempt / "sandbox", env=cli_environment(),
+                                            stdin=stdin, stdout=events, stderr=stderr)
+                try:
+                    while proc.poll() is None:
+                        if stop.exists():
+                            interrupted = "STOPPED:stop requested during role turn"
+                            break
+                        if time.monotonic() >= deadline:
+                            interrupted = "UNKNOWN_OUTCOME:Codex dispatch timed out"
+                            break
+                        time.sleep(.25)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait(timeout=2)
+                returncode = proc.returncode
+        except OSError as exc:
+            if start_guard:
+                atomic_write_json(start, {**spawn, "status": "NATIVE_CREATION_FAILED",
+                                          "error_type": type(exc).__name__})
+                raise RuntimeError("WAIT_RESOURCE:Reviewer process could not be created") from exc
+            raise
         finally:
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait()
             events.flush()
             os.fsync(events.fileno())
-    exit_record = {"returncode": proc.returncode, "at": utc_now_iso()}
+            stderr.flush()
+            os.fsync(stderr.fileno())
+    exit_record = {"returncode": returncode, "at": utc_now_iso()}
+    if job_exit is not None:
+        exit_record["job_exit"] = job_exit
     if start_guard:
         exit_record["spawn_sha256"] = sha_file(start)
     if termination_receipt:
@@ -323,8 +391,31 @@ def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path, *, start_gu
         raise RuntimeError(interrupted)
 
 
-def _save_quota_wait(path: Path, binding: dict, exc: CodexQuotaExhausted) -> None:
-    atomic_write_json(path, {"binding": binding, "plan": exc.plan, "receipt": exc.receipt})
+def _rejection_binding(attempt):
+    return {name: sha_file(attempt / name) for name in ("DISPATCH.json", "events.jsonl", "PROCESS_EXIT.json")
+            if (attempt / name).is_file()}
+
+
+def _save_quota_wait(path: Path, binding: dict, exc: CodexQuotaExhausted, *, rejected=None) -> None:
+    if rejected is None and path.is_file():
+        rejected = load_json(path).get("rejected")
+    body = {"binding": binding, "plan": exc.plan, "receipt": exc.receipt}
+    if rejected is not None:
+        body["rejected"] = rejected
+    atomic_write_json(path, body)
+
+
+def _admitted_retry(receipt):
+    observed = datetime.fromisoformat(receipt["observed_at"]).timestamp()
+    credits = receipt["credits"]
+    if (receipt.get("source") != "codex_app_server:account/rateLimits/read"
+            or receipt.get("spend_control_reached") is not False
+            or credits.get("hasCredits") is not False or credits.get("unlimited") is not False
+            or str(credits.get("balance")) not in {"0", "0.0", "0.00"}
+            or any(type(receipt[key]["usedPercent"]) not in (int, float)
+                   or not 0 <= receipt[key]["usedPercent"] < 100 for key in ("primary", "secondary"))):
+        raise RuntimeError("INTEGRITY_FAILURE:quota retry admission is invalid")
+    return {"not_before_unix": math.ceil(observed), "reason": "CAPACITY_VERIFIED", "blocked_windows": []}
 
 
 def _wait_from_disk(path: Path, binding: dict, *, require_receipt: bool) -> CodexQuotaExhausted:
@@ -332,30 +423,45 @@ def _wait_from_disk(path: Path, binding: dict, *, require_receipt: bool) -> Code
     plan, receipt = stored["plan"], stored.get("receipt")
     if stored.get("binding") != binding or type(plan.get("not_before_unix")) is not int:
         raise RuntimeError("INTEGRITY_FAILURE:quota wait binding mismatch")
+    rejected = stored.get("rejected")
+    if rejected is not None:
+        parent_attempt = path.parent
+        prior = parent_attempt.with_name(f"attempt-{int(parent_attempt.name[8:]) - 1:02d}")
+        if rejected != _rejection_binding(prior) or read_turn(prior / "events.jsonl")[3] != "CODEX_QUOTA":
+            raise RuntimeError("INTEGRITY_FAILURE:quota retry differs from the original rejection")
     if receipt is not None:
-        seen = datetime.fromisoformat(receipt["observed_at"]).timestamp()
-        if reset_plan(receipt, now=seen) != plan:
-            raise RuntimeError("INTEGRITY_FAILURE:quota reset differs from provider receipt")
+        if plan.get("reason") == "CAPACITY_VERIFIED":
+            if not rejected or _admitted_retry(receipt) != plan:
+                raise RuntimeError("INTEGRITY_FAILURE:quota retry lacks a bound fresh admission")
+        else:
+            seen = datetime.fromisoformat(receipt["observed_at"]).timestamp()
+            if reset_plan(receipt, now=seen) != plan:
+                raise RuntimeError("INTEGRITY_FAILURE:quota reset differs from provider receipt")
     elif require_receipt:
         raise RuntimeError("CODEX_QUOTA_NO_RESET_PLAN:previous reset lacks the provider receipt")
     return CodexQuotaExhausted(plan, receipt)
 
 
-def _wait_after_rejected_turn(cli: str, attempt: Path, binding: dict, *, stop=None, start_guard=None) -> None:
-    # Only an explicit terminal quota rejection with zero answer reaches here.
+def _wait_after_rejected_turn(cli: str, attempt: Path, binding: dict, *, stop=None, start_guard=None,
+                              pin_directory=None) -> None:
+    if int(attempt.name[8:]) >= 3:
+        raise RuntimeError("WAIT_PROTOCOL:Codex quota retry bound reached")
     try:
-        if start_guard is None:
-            observe_quota(cli, attempt / "sandbox")
+        if start_guard is None and stop is None:
+            receipt = observe_quota(cli, attempt / "sandbox")
         else:
-            observe_quota(cli, attempt / "sandbox", stop=stop, start_guard=start_guard)
-    except CodexQuotaExhausted as exc:
-        from contextlib import nullcontext
+            receipt = observe_quota(cli, attempt / "sandbox", stop=stop, start_guard=start_guard)
+    except CodexQuotaExhausted as rejected:
+        wait = rejected
+    else:
+        wait = CodexQuotaExhausted(_admitted_retry(receipt), receipt)
 
-        next_attempt = attempt.with_name(f"attempt-{int(attempt.name[8:]) + 1:02d}")
-        with start_guard() if start_guard else nullcontext():
-            _save_quota_wait(next_attempt / "QUOTA_WAIT.json", binding, exc)
-        raise
-    raise RuntimeError("CODEX_QUOTA_NO_RESET_PLAN:confirmed rejection lacks an observed reset")
+    next_attempt = attempt.with_name(f"attempt-{int(attempt.name[8:]) + 1:02d}")
+    with start_guard() if start_guard else nullcontext():
+        if pin_directory:
+            pin_directory(next_attempt, create=True)
+        _save_quota_wait(next_attempt / "QUOTA_WAIT.json", binding, wait, rejected=_rejection_binding(attempt))
+    raise wait
 
 
 def _record_unknown_stream(attempt: Path) -> None:

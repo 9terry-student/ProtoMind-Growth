@@ -1,14 +1,17 @@
 """Run a bounded Windows process tree, with no uncontained launch window."""
 
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 import ctypes as ct
 from ctypes import wintypes as wt
 from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
 import subprocess
 import sys
 import time
 
-from .hypothesis_custody import native_library
+from .hypothesis_custody import native_library, pin_path
 
 
 class BasicLimit(ct.Structure):
@@ -45,7 +48,7 @@ class ProcessInfo(ct.Structure):
 
 @dataclass(frozen=True)
 class Limits:
-    cpu_seconds: float
+    cpu_seconds: float | None
     wall_seconds: float
     memory_bytes: int
 
@@ -63,58 +66,101 @@ def _checked(result):
     return result
 
 
-# The deadline process owns a Job handle and an actual controller process
-# handle. It can terminate the job while the controller is suspended or dead.
-_WALL_ENFORCER = """
-import ctypes
-import math
-import sys
-import time
-from ctypes import wintypes
-
-job, controller = map(int, sys.argv[1:3])
-deadline = float(sys.argv[3])
-kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-wait = kernel.WaitForSingleObject
-wait.argtypes = (wintypes.HANDLE, wintypes.DWORD)
-wait.restype = wintypes.DWORD
-terminate = kernel.TerminateJobObject
-terminate.argtypes = (wintypes.HANDLE, wintypes.UINT)
-terminate.restype = wintypes.BOOL
-milliseconds = max(0, math.ceil((deadline - time.monotonic()) * 1000))
-status = wait(controller, milliseconds)
-if not terminate(job, 124 if status == 258 else 126):
-    raise ctypes.WinError(ctypes.get_last_error())
-"""
-
-
-def _start_wall_enforcer(job, deadline):
+def start_job(command, cwd, limits, stop, start_guard=None, *, env=None, streams=()):
+    """Start a supervisor which is the only process that ever opens the Job."""
     import _winapi
+    import msvcrt
 
-    controller = _winapi.GetCurrentProcess()
-    inherited = []
-    try:
-        for handle in (job, controller):
-            inherited.append(_winapi.DuplicateHandle(controller, handle, controller, 0, True, 2))
+    current = _winapi.GetCurrentProcess()
+    with ExitStack() as stack:
+        inherited = []
+        # The supervisor only needs to wait on the controller process.
+        controller = _winapi.DuplicateHandle(current, current, current, 0x100000, True, 0)
+        inherited.append(controller)
+        stack.callback(_winapi.CloseHandle, controller)
+        for stream in streams:
+            handle = _winapi.DuplicateHandle(current, msvcrt.get_osfhandle(stream.fileno()), current, 0, True, 2)
+            inherited.append(handle)
+            stack.callback(_winapi.CloseHandle, handle)
+        paths = getattr(stop, "paths", None)
+        if not paths and isinstance(stop, Path) and stop.with_name("operator-stop.lock").is_file():
+            paths = (stop,)
+        settings = json.dumps({
+            "command": list(map(str, command)), "cwd": str(cwd), "limits": vars(limits),
+            "paths": list(map(str, paths or ((stop,) if isinstance(stop, Path) else ()))),
+            "cooperative": bool(paths), "controller": controller, "streams": inherited[1:],
+            "deadline": time.monotonic() + limits.wall_seconds,
+        })
         startup = subprocess.STARTUPINFO(lpAttributeList={"handle_list": inherited})
-        return subprocess.Popen([sys.executable, "-I", "-S", "-B", "-c", _WALL_ENFORCER,
-                                 *(str(handle) for handle in inherited), str(deadline)],
-                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                startupinfo=startup, creationflags=subprocess.CREATE_NO_WINDOW, close_fds=True)
+        bootstrap = ("import sys; from pathlib import Path; "
+                     "sys.path.insert(0, str(Path(sys.argv.pop(1)))); "
+                     "from pm_autonomous.bounded_windows_worker import supervise; supervise()")
+        with start_guard() if start_guard else nullcontext():
+            if hasattr(stop, "check"):
+                stop.check()
+            elif stop is not None and stop.exists():
+                raise RuntimeError("STOPPED:operator stop requested")
+            return subprocess.Popen(
+                [sys.executable, "-I", "-S", "-B", "-c", bootstrap,
+                 str(Path(__file__).resolve().parent.parent), settings],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                startupinfo=startup, creationflags=subprocess.CREATE_NO_WINDOW, close_fds=True, env=env,
+            )
+
+
+def finish_job(supervisor, timeout):
+    try:
+        stdout, stderr = supervisor.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        supervisor.kill()
+        supervisor.communicate(timeout=2)
+        raise RuntimeError("UNKNOWN_OUTCOME:supervisor deadline without tree exit receipt") from exc
+    if supervisor.returncode:
+        detail = stderr.decode("utf-8", errors="replace")[-1500:]
+        raise RuntimeError(f"UNKNOWN_OUTCOME:supervisor exit {supervisor.returncode}: {detail}")
+    receipt = json.loads(stdout)
+    if type(receipt.get("active_processes")) is not int or receipt["active_processes"] != 0:
+        raise RuntimeError("UNKNOWN_OUTCOME:worker descendants have not exited")
+    return receipt
+
+
+def run_job(command, cwd, limits, stop, start_guard, *, env=None, streams=()):
+    if hasattr(stop, "check"):
+        stop.check()
+    supervisor = start_job(command, cwd, limits, stop, start_guard, env=env, streams=streams)
+    try:
+        return finish_job(supervisor, limits.wall_seconds + 4)
     finally:
-        for handle in inherited:
-            _winapi.CloseHandle(handle)
+        if supervisor.poll() is None:
+            supervisor.kill()
+            supervisor.wait(timeout=2)
 
 
-def _close_enforcer(enforcer):
-    if enforcer.poll() is None:
-        enforcer.kill()
-    enforcer.wait(timeout=2)
+def supervise():
+    """Helper entry point. No Job handle is inherited or duplicated."""
+    from .adapters import get_platform_adapter
+    from .hypothesis_custody import CombinedStop, Custody
+
+    settings = json.loads(sys.argv[1])
+    paths = tuple(map(Path, settings["paths"]))
+    with ExitStack() as stack:
+        stop = (CombinedStop(get_platform_adapter(), Custody(stack), paths[0], paths[-1])
+                if settings["cooperative"] else None)
+        # Keep the image pinned in the supervisor as well. A controller exit
+        # can close its handles while CreateProcess is in progress here.
+        stack.enter_context(pin_path(Path(settings["command"][0])))
+        result = _run_owned_job(
+            settings["command"], settings["cwd"], Limits(**settings["limits"]), paths,
+            stop.boundary if stop else nullcontext, settings["controller"], settings["streams"],
+            settings["deadline"],
+        )
+    print(json.dumps(result), flush=True)
 
 
-def run_job(command, cwd, limits, stop, start_guard):
-    """Measure aggregate user+kernel CPU, including already exited descendants."""
-    if not (0 < limits.cpu_seconds <= limits.wall_seconds and limits.memory_bytes > 0):
+def _run_owned_job(command, cwd, limits, paths, start_guard, controller, streams, deadline):
+    """Measure user and kernel CPU, including already exited descendants."""
+    if (limits.wall_seconds <= 0 or limits.memory_bytes <= 0 or
+            (limits.cpu_seconds is not None and not 0 < limits.cpu_seconds <= limits.wall_seconds)):
         raise ValueError("invalid worker resource ceilings")
     kernel = native_library()
     pointer, handle, dword, boolean = ct.c_void_p, wt.HANDLE, wt.DWORD, wt.BOOL
@@ -138,9 +184,9 @@ def run_job(command, cwd, limits, stop, start_guard):
     current = _api(kernel, "GetCurrentProcess", handle)()
     available, system = ct.c_size_t(), ct.c_size_t()
     _checked(affinity(current, ct.byref(available), ct.byref(system)))
-    # One logical CPU bounds accumulated scheduler-tick overshoot for the entire tree.
-    enforced_cpu = limits.cpu_seconds - .035
-    if enforced_cpu <= 0:
+    # Sampled aggregate CPU can overshoot. The native timer covers user mode only.
+    enforced_cpu = None if limits.cpu_seconds is None else limits.cpu_seconds - .035
+    if enforced_cpu is not None and enforced_cpu <= 0:
         raise ValueError("CPU ceiling below Windows telemetry resolution")
     with ExitStack() as stack:
         job = _checked(create_job(None, None))
@@ -152,17 +198,20 @@ def run_job(command, cwd, limits, stop, start_guard):
         policy = ExtendedLimit()
         # The kernel enforces job user time and aggregate committed memory.
         # The watchdog additionally includes kernel CPU time and handles allocation failures.
-        policy.basic.flags = 0x4 | 0x8 | 0x10 | 0x100 | 0x200 | 0x400 | 0x2000
-        policy.basic.active_limit = 8
-        policy.basic.job_time = int(enforced_cpu * 10_000_000)
-        policy.basic.affinity = available.value & -available.value
+        policy.basic.flags = 0x8 | 0x100 | 0x200 | 0x400 | 0x2000
+        policy.basic.active_limit = 16
+        if enforced_cpu is not None:
+            policy.basic.flags |= 0x4 | 0x10
+            policy.basic.job_time = int(enforced_cpu * 10_000_000)
+            policy.basic.affinity = available.value & -available.value
         policy.job_memory = policy.process_memory = limits.memory_bytes
         _checked(set_info(job, 9, ct.byref(policy), ct.sizeof(policy)))
 
         size = ct.c_size_t()
-        initialize(None, 1, 0, ct.byref(size))
+        attribute_count = 2 if streams else 1
+        initialize(None, attribute_count, 0, ct.byref(size))
         attributes = ct.create_string_buffer(size.value)
-        _checked(initialize(attributes, 1, 0, ct.byref(size)))
+        _checked(initialize(attributes, attribute_count, 0, ct.byref(size)))
         stack.callback(delete, attributes)
         jobs = (handle * 1)(job)
         # PROC_THREAD_ATTRIBUTE_JOB_LIST binds the process before its first instruction.
@@ -170,29 +219,38 @@ def run_job(command, cwd, limits, stop, start_guard):
         startup = StartupInfo()
         startup.size = ct.sizeof(startup)
         startup.attributes = ct.addressof(attributes)
+        if streams:
+            inherited = (handle * len(streams))(*streams)
+            _checked(update(attributes, 0, 0x20002, inherited, ct.sizeof(inherited), None, None))
+            startup.coordinates[7] = 0x100  # STARTF_USESTDHANDLES
+            startup.stdin, startup.stdout, startup.stderr = streams
         process = ProcessInfo()
         args = ct.create_unicode_buffer(subprocess.list2cmdline(command))
-        start = time.monotonic()
+        start = deadline - limits.wall_seconds
+
+        def cancellation():
+            if wait(controller, 0) != 258:
+                return "CONTROLLER_EXIT"
+            if any(path.exists() or path.is_symlink() for path in paths):
+                return "STOPPED"
+            if time.monotonic() >= deadline:
+                return "WALL_LIMIT"
+            return None
+
         with start_guard():
-            stop.check()
-            enforcer = _start_wall_enforcer(job, start + limits.wall_seconds)
-            stack.callback(_close_enforcer, enforcer)
+            if reason := cancellation():
+                return {"reason": reason, "returncode": None, "active_processes": 0,
+                        "supervisor_pid": os.getpid()}
             # EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_SUSPENDED
-            _checked(create_process(command[0], args, None, None, False, 0x08080004, None,
+            _checked(create_process(command[0], args, None, None, bool(streams), 0x08080004, None,
                                     str(cwd), ct.byref(startup), ct.byref(process)))
+            for inherited_handle in streams:
+                close(inherited_handle)
             stack.callback(close, process.process)
             stack.callback(close, process.thread)
-            try:
-                stop.check()
-                if time.monotonic() >= start + limits.wall_seconds or enforcer.poll() is not None:
-                    raise RuntimeError("WAIT_RESOURCE:worker deadline elapsed before resume")
-                if resume(process.thread) == 0xFFFFFFFF:
-                    raise ct.WinError(ct.get_last_error())
-            except BaseException:
-                _checked(terminate(job, 125))
-                if wait(process.process, 2000) != 0:
-                    raise RuntimeError("UNKNOWN_OUTCOME: suspended worker exit unconfirmed")
-                raise
+            reason = cancellation()
+            if reason is None and resume(process.thread) == 0xFFFFFFFF:
+                raise ct.WinError(ct.get_last_error())
 
         account = Accounting()
 
@@ -200,17 +258,13 @@ def run_job(command, cwd, limits, stop, start_guard):
             _checked(query(job, 1, ct.byref(account), ct.sizeof(account), None))
             return (account.user + account.kernel) / 10_000_000
 
-        reason = None
         while True:
             cpu = sample()
-            if stop.exists():
-                reason = "STOPPED"
-            elif cpu >= enforced_cpu:
+            reason = reason or cancellation()
+            if reason is None and account.active and wait(process.process, 0) == 0:
+                reason = "DESCENDANTS_AFTER_PARENT_EXIT"
+            if reason is None and enforced_cpu is not None and cpu >= enforced_cpu:
                 reason = "CPU_LIMIT"
-            elif time.monotonic() >= start + limits.wall_seconds:
-                reason = "WALL_LIMIT"
-            elif enforcer.poll() is not None and account.active:
-                reason = "WALL_ENFORCER_EXIT"
             message, key, value = dword(), ct.c_size_t(), pointer()
             while notification(port, ct.byref(message), ct.byref(key), ct.byref(value), 0):
                 if message.value in (9, 10):
@@ -237,9 +291,9 @@ def run_job(command, cwd, limits, stop, start_guard):
         rc = dword()
         _checked(exit_code(process.process, ct.byref(rc)))
         _checked(query(job, 9, ct.byref(policy), ct.sizeof(policy), None))
-        if rc.value == 124 and reason in (None, "WALL_ENFORCER_EXIT"):
-            reason = "WALL_LIMIT"
         return {"reason": reason or ("COMPLETED" if rc.value == 0 else "WORKER_FAILED"),
-                "pid": process.pid, "returncode": rc.value, "processes": account.processes,
+                "pid": process.pid, "supervisor_pid": os.getpid(), "returncode": rc.value,
+                "processes": account.processes, "active_processes": account.active,
+                "cpu_user_100ns": account.user, "cpu_kernel_100ns": account.kernel,
                 "cpu_seconds": cpu, "wall_seconds": time.monotonic() - start,
                 "peak_committed_bytes": policy.peak_job}

@@ -277,8 +277,11 @@ class ResourceBroker:
     def release(self, lease_id: str, *, actual: Optional[float] = None, telemetry_mode: Optional[str] = None) -> None:
         self.db.execute("BEGIN IMMEDIATE")
         try:
-            row = self.db.execute("SELECT telemetry_mode FROM leases WHERE id=?", (lease_id,)).fetchone()
-            mode = row[0] if row else (telemetry_mode or "OBSERVED")
+            row = self.db.execute("SELECT state, telemetry_mode FROM leases WHERE id=?", (lease_id,)).fetchone()
+            if row is None or row[0] != "ACTIVE":
+                self.db.execute("COMMIT")
+                return
+            mode = telemetry_mode or row[1]
             self.db.execute(
                 "UPDATE leases SET state='RELEASED', actual=? WHERE id=? AND state='ACTIVE'",
                 (actual, lease_id),
@@ -323,11 +326,14 @@ class ResourceBroker:
             now = time.time()
             self.db.execute("BEGIN IMMEDIATE")
             try:
-                self.db.execute(
+                updated = self.db.execute(
                     "UPDATE leases SET state='RECOVERED_RELEASED', actual=CASE WHEN ? THEN estimate ELSE actual END "
                     "WHERE id=? AND state='ACTIVE'",
                     (charge_estimate, lid),
                 )
+                if not updated.rowcount:
+                    self.db.execute("COMMIT")
+                    continue
                 self.db.execute(
                     "INSERT INTO lease_events(ts, event, telemetry_mode, payload) VALUES(?,?,?,?)",
                     (

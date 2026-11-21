@@ -7,6 +7,7 @@ import os
 import sys
 import uuid
 import re
+import sqlite3
 import time
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from .e0_phase3_development import predecessor
 from .e0_phase3_review import native_start, verify_native_exit
 from .seed_audit_job import _attempts, _dispatch_evidence
 from .bounded_windows_worker import Limits, run_job
-from .hypothesis_custody import CombinedStop, Custody, OPERATOR_GRANTS, pin_path
+from .hypothesis_custody import CombinedStop, Custody, pin_path
 
 ARCHIVE = Path("C:/pm-e0-phase4-validation")
 PHASE4 = "00c527654a3fc668e97852d24ee698b1d740f617"
@@ -103,10 +104,11 @@ def trial_runtime(paths, work, research_root):
 
 
 def checked_json(custody, path, checksum=None):
-    with custody.file(path):
-        if checksum is not None:
-            return pinned_json(path, checksum)
-        return load_json(path)
+    with custody.file(path, stream=True) as opened:
+        raw = opened.read()
+    if checksum is not None:
+        require(sha256(raw).hexdigest() == checksum, "research evidence SHA-256 drift")
+    return json.loads(raw)
 
 
 def drive_held_selection(root, paths, work, cli):
@@ -280,7 +282,12 @@ def turn(cli, point, role, request, schema, stop, custody, *, verify_only=False)
     )
 
     prompt, binding = role_spec(role, request, schema)
-    with ExitStack() as pins:
+    with ExitStack() as pins, ExitStack() as quota_pins:
+        if not point.exists() and not verify_only:
+            with stop.boundary():
+                custody.directory(point, create=True)
+        else:
+            custody.directory(point)
         attempts = _attempts(point)
         require(len(attempts) <= 3, "hypothesis role retry bound")
         for prior in attempts:
@@ -288,7 +295,8 @@ def turn(cli, point, role, request, schema, stop, custody, *, verify_only=False)
             for name in ("DISPATCH.json", "PROCESS_EXIT.json", "SPAWN_INTENT.json", "prompt.txt",
                          "transport_schema.json", "QUOTA_WAIT.json", "events.jsonl", "stderr.log"):
                 try:
-                    pins.enter_context(custody.file(prior / name))
+                    stack = quota_pins if name == "QUOTA_WAIT.json" else pins
+                    stack.enter_context(custody.file(prior / name))
                 except FileNotFoundError:
                     continue
         for prior in attempts[:-1]:
@@ -312,7 +320,10 @@ def turn(cli, point, role, request, schema, stop, custody, *, verify_only=False)
                 stop.check()
                 # The quota observer uses the sealed attempt's empty sandbox.
                 custody.directory(sandbox)
-                _wait_after_rejected_turn(cli, attempt, binding, stop=stop, start_guard=stop.boundary)
+                with pin_path(Path(cli)):
+                    require(sha_file(cli) == CODEX_SHA, "Codex CLI version differs from the verified Windows Store package")
+                    _wait_after_rejected_turn(cli, attempt, binding, stop=stop, start_guard=stop.boundary,
+                                              pin_directory=custody.directory)
             require(category == "COMPLETED", f"hypothesis role did not complete ({category})")
             return receipt
         require(not verify_only, "committed role lacks its native exit")
@@ -339,7 +350,7 @@ def turn(cli, point, role, request, schema, stop, custody, *, verify_only=False)
                 with stop.boundary():
                     # An existing wait receipt is a bound retry trigger. No dispatch
                     # exists yet and atomic replacement never opens the target for write.
-                    pins.close()
+                    quota_pins.close()
                     _save_quota_wait(wait, binding, exc)
                 raise
             if not dispatch.is_file():
@@ -369,6 +380,11 @@ def scientific_identities(candidate):
 
 def candidate_identity(candidate):
     return scientific_identities(candidate)[1]
+
+
+def design_text_identity(candidate):
+    plan = candidate["plan"]
+    return digest([" ".join(re.findall(r"\w+", plan[key].casefold())) for key in ("question", "falsification")])
 
 
 def measurement_identity(operation):
@@ -458,7 +474,7 @@ def write_bytes(custody, path, data):
     try:
         with custody.file(path):
             require(path.read_bytes() == data, f"immutable research evidence drift: {path.name}")
-        return
+        return False
     except FileNotFoundError:
         pass
     staging = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
@@ -472,34 +488,16 @@ def write_bytes(custody, path, data):
         staging.rename(path)
     finally:
         staging.unlink(missing_ok=True)
+    return True
 
 
 def frozen_write(custody, path, body):
-    write_bytes(custody, path, (canonical(body) + "\n").encode("utf-8"))
-
-
-def grant_scope(paths, work, custody):
-    event_path = ARCHIVE / "sealed-recheck/EVENTS.json"
-    return {"operation": REUSE, "archive_path": str(event_path), "archive_sha256": EVENTS_SHA,
-            "limits": vars(RECOUNT_LIMITS), "paid": False, "environment": "WindowsJob",
-            "code_sha256": sha_file(Path(__file__)),
-            "worker_sha256": sha_file(Path(__file__).with_name("bounded_windows_worker.py")),
-            "research_root": str(paths.research_root), "development_root": str(work),
-            "broker_root": str(paths.broker_root),
-            "root_ids": {str(path): list(custody.directories[path]) for path in
-                         (paths.research_root, work, paths.broker_root)}}
+    return write_bytes(custody, path, (canonical(body) + "\n").encode("utf-8"))
 
 
 def operator_grant(paths, work, custody):
-    """Only an externally supplied, independently pinned receipt can authorize this archive."""
-    trusted = OPERATOR_GRANTS.get(str(paths.research_root))
-    if trusted is None:
-        return None
-    receipt_path, expected_sha = trusted
-    receipt = checked_json(custody, receipt_path, expected_sha)
-    require(receipt["scope"] == grant_scope(paths, work, custody), "operator archive grant scope mismatch")
-    require(receipt.get("decision") == "APPROVED" and receipt.get("authority_id"), "invalid archive grant")
-    return expected_sha
+    """Archive recount remains unavailable pending independently authenticated runtime and limits."""
+    return None
 
 
 def lease_rows(broker, agent):
@@ -523,6 +521,31 @@ def trial_broker(custody, paths):
         yield broker
 
 
+def recover_broker_journal(paths, stop, custody):
+    """Let SQLite roll back a copied broker's PERSIST journal before history reads."""
+    path = paths.broker_root / "ledger/leases.sqlite"
+    journal = path.with_name(path.name + "-journal")
+    if not journal.is_file():
+        return
+    with custody.file(journal, stream=True) as opened:
+        needs_recovery = any(opened.read(28))
+    if needs_recovery:
+        with stop.boundary(), custody.database(path), closing(
+            sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=.25, isolation_level=None)
+        ) as db:
+            require(db.execute("PRAGMA journal_mode=PERSIST").fetchone() == ("persist",)
+                    and db.execute("PRAGMA quick_check").fetchone() == ("ok",), "copied broker recovery failed")
+            # An interrupted transaction can leave an unsynchronized header
+            # that SQLite does not replay. Commit the same user_version to
+            # retire that journal through SQLite's own PERSIST transaction.
+            version, = db.execute("PRAGMA user_version").fetchone()
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(f"PRAGMA user_version={version}")
+            db.execute("COMMIT")
+        with custody.existing_database(path):
+            pass
+
+
 def reconcile_probe(custody, broker, point, ledger, intent, owned, *, stop, verify_only=False):
     if not owned:
         require(not ledger.records("WORKER_EXIT") and not (point / "WORKER_EXIT.json").exists()
@@ -532,27 +555,35 @@ def reconcile_probe(custody, broker, point, ledger, intent, owned, *, stop, veri
     lease, state, actual, estimate, mode = owned[0]
     require(estimate == RECOUNT_LIMITS.cpu_seconds and mode == "OBSERVED", "archive lease scope drift")
     raw = receipt_value(custody, point, ledger, "WORKER_EXIT", "WORKER_EXIT.json")
-    if state == "ACTIVE":
-        require(not verify_only, "completed measurement has an active lease")
-        # Job handles are noninheritable. A dead owner loses the Job and its
-        # descendants. Broker recovery also checks the process tree before release.
-        require(lease in broker.recover(lease_id=lease, charge_estimate=True), "archive lease owner or worker still alive")
-        actual = estimate
-        state = "RECOVERED_RELEASED"
-    if raw is None:
-        require(not verify_only, "completed measurement lacks a termination receipt")
+    orphan = point / "WORKER_EXIT.json"
+    if raw is None or raw.get("active_processes") != 0:
+        require(not verify_only, "completed measurement lacks a confirmed Job exit")
         interrupted = receipt_value(custody, point, ledger, "PROBE_INTERRUPTED", "PROBE_INTERRUPTED.json")
-        if interrupted:
-            require(interrupted["binding"] == digest(intent) and interrupted["lease_id"] == lease,
-                    "interrupted probe lineage drift")
-        if not ledger.records("PROBE_INTERRUPTED"):
+        if interrupted is None and orphan.is_file():
+            with custody.file(orphan):
+                observed = load_json(orphan)
+                require(observed["binding"] == digest(intent) and observed["lease_id"] == lease,
+                        "uncommitted worker exit lineage drift")
+                if state == "ACTIVE" and observed.get("active_processes") == 0:
+                    broker.release(lease, actual=estimate)
+                    state, actual = "RELEASED", estimate
+        if interrupted is None:
             file_receipt(point, ledger, "PROBE_INTERRUPTED", "PROBE_INTERRUPTED.json", {
                 "binding": digest(intent), "lease_id": lease, "status": "UNKNOWN_OUTCOME",
                 "cpu_seconds": actual if actual is not None else estimate,
-                "accounting": "RESERVATION_CHARGED" if actual is None or actual == estimate else "MEASURED",
+                "accounting": "RESERVATION_HELD_UNCONFIRMED" if state == "ACTIVE" else "RESERVATION_CHARGED",
             }, stop, custody, cleanup=True)
-        raise RuntimeError("UNKNOWN_OUTCOME:archive lease has no durable termination evidence")
+        else:
+            require(interrupted["binding"] == digest(intent) and interrupted["lease_id"] == lease,
+                    "interrupted probe lineage drift")
+        raise RuntimeError("UNKNOWN_OUTCOME:archive lease has no committed termination evidence")
     require(raw["binding"] == digest(intent) and raw["lease_id"] == lease, "worker exit lineage drift")
+    require(type(raw.get("cpu_seconds")) in (float, int) and 0 <= raw["cpu_seconds"] < float("inf"),
+            "invalid worker CPU accounting")
+    if state == "ACTIVE":
+        require(not verify_only, "completed measurement has an active lease")
+        broker.release(lease, actual=raw["cpu_seconds"])
+        state, actual = "RELEASED", raw["cpu_seconds"]
     require(state in {"RELEASED", "RECOVERED_RELEASED"}, "archive lease not settled")
     require((state == "RELEASED" and actual == raw["cpu_seconds"])
             or (state == "RECOVERED_RELEASED" and actual in {None, estimate}),
@@ -579,15 +610,18 @@ def verified_measurement(custody, point, intent, termination):
             "cpu_seconds": termination["cpu_seconds"], "wall_seconds": termination["wall_seconds"]}
 
 
-def recover_stopped_probes(paths, work, stop, custody):
+def recover_stopped_probes(paths, work, stop, custody, *, session=None):
     """Settle durable copied leases under STOP without resuming a role or publishing results."""
     phases = work / "program/hypothesis-selection"
     lock = phases / "selection.lock"
     broker_path = paths.broker_root / "ledger/leases.sqlite"
     if not lock.exists() or not broker_path.exists():
         return
-    with custody.file(lock, writable=True), get_platform_adapter().host_lock(lock):
-        for point in phases.iterdir():
+    with ExitStack() as guard:
+        if session is None:
+            guard.enter_context(custody.file(lock, writable=True))
+            guard.enter_context(get_platform_adapter().host_lock(lock))
+        for point in (phases.iterdir() if session is None else (session,)):
             if not re.fullmatch(r"[a-f0-9]{64}", point.name) or not (point / "PROBE_INTENT.json").exists():
                 continue
             database = point / "events.sqlite"
@@ -604,8 +638,10 @@ def recover_stopped_probes(paths, work, stop, custody):
                     review_sha = sha_file(point / "DESIGN_REVIEW.json")
                 require(intent and digest(intent) == point.name and evaluation and review and review["verdict"] == "PASS"
                         and intent.get("grant_sha256")
-                        and probe_intent == probe_binding(paths, point, evaluation["selected"], review_sha,
-                                                          intent["grant_sha256"]),
+                        and {key: value for key, value in probe_intent.items() if key != "source_sha256"}
+                        == {key: value for key, value in probe_binding(
+                            paths, point, evaluation["selected"], review_sha, intent["grant_sha256"]
+                        ).items() if key != "source_sha256"},
                         "stopped archive lease lacks complete acquisition binding")
             with custody.database(database), closing(Ledger(database, custody=True)) as ledger, trial_broker(
                 custody, paths
@@ -644,38 +680,28 @@ def probe(paths, work, point, ledger, plan, review_sha, stop, custody):
         with stop.boundary():
             lease = broker.acquire(resource="cpu", estimate=RECOUNT_LIMITS.cpu_seconds, observation=observation,
                                    agent_id=intent["label"], ttl=30, snapshot=snapshot)
-        termination = None
-        recorded = False
-        try:
-            executable = Path(sys.executable)
-            code_root = Path(__file__).parent.parent
-            result_path = point / "worker-result.json"
-            with ExitStack() as worker_sources:
-                worker_sources.enter_context(custody.file(executable))
-                for name in ("__init__.py", Path(__file__).name, "bounded_windows_worker.py", "hypothesis_custody.py"):
-                    worker_sources.enter_context(custody.file(Path(__file__).with_name(name)))
-                run = run_job([str(executable), "-I", "-B", "-c",
-                               "import sys; sys.path.insert(0, sys.argv[1]); "
-                               "from pm_autonomous.hypothesis_selection import recount_worker; "
-                               "recount_worker(sys.argv[2], sys.argv[3:])", str(code_root), str(result_path),
-                               *(str(path) for path in stop.paths)],
-                              point, RECOUNT_LIMITS, stop, stop.boundary)
-            termination = {**run, "lease_id": lease, "binding": digest(intent), "result_sha256": None}
-            if run["reason"] == "COMPLETED" and not stop.exists():
-                with custody.file(result_path):
-                    termination["result_sha256"] = sha_file(result_path)
-            elif stop.exists():
-                termination["reason"] = "STOPPED"
-            file_receipt(point, ledger, "WORKER_EXIT", "WORKER_EXIT.json", termination, stop, custody, cleanup=True)
-            recorded = True
-        finally:
-            charged = termination["cpu_seconds"] if recorded else RECOUNT_LIMITS.cpu_seconds
-            broker.release(lease, actual=charged)
-            if not recorded and stop.exists() and not ledger.records("WORKER_EXIT"):
-                file_receipt(point, ledger, "PROBE_INTERRUPTED", "PROBE_INTERRUPTED.json", {
-                    "binding": digest(intent), "lease_id": lease, "status": "STOPPED",
-                    "cpu_seconds": charged, "accounting": "RESERVATION_CHARGED",
-                }, stop, custody, cleanup=True)
+        executable = Path(sys.executable)
+        code_root = Path(__file__).parent.parent
+        result_path = point / "worker-result.json"
+        with ExitStack() as worker_sources:
+            worker_sources.enter_context(custody.file(executable))
+            for name in ("__init__.py", Path(__file__).name, "bounded_windows_worker.py", "hypothesis_custody.py"):
+                worker_sources.enter_context(custody.file(Path(__file__).with_name(name)))
+            run = run_job([str(executable), "-I", "-S", "-B", "-c",
+                           "import sys; sys.path.insert(0, sys.argv[1]); "
+                           "from pm_autonomous.hypothesis_selection import recount_worker; "
+                           "recount_worker(sys.argv[2], sys.argv[3:])", str(code_root), str(result_path),
+                           *(str(path) for path in stop.paths)],
+                          point, RECOUNT_LIMITS, stop, stop.boundary)
+        require(run["active_processes"] == 0, "worker tree exit unconfirmed")
+        termination = {**run, "lease_id": lease, "binding": digest(intent), "result_sha256": None}
+        if run["reason"] == "COMPLETED" and not stop.exists():
+            with custody.file(result_path):
+                termination["result_sha256"] = sha_file(result_path)
+        elif stop.exists():
+            termination["reason"] = "STOPPED"
+        file_receipt(point, ledger, "WORKER_EXIT", "WORKER_EXIT.json", termination, stop, custody, cleanup=True)
+        broker.release(lease, actual=termination["cpu_seconds"])
         stop.check()
         if termination["reason"] != "COMPLETED":
             raise RuntimeError(f"UNKNOWN_OUTCOME:archive worker terminated ({termination['reason']})")
@@ -694,14 +720,16 @@ def recount_worker(result_path, stop_paths):
             frozen_write(custody, Path(result_path), result)
 
 
-def choose(candidates, excluded, completed_measurements, *, grant=None):
+def choose(candidates, excluded, completed_measurements, *, grant=None, prior_designs=None):
     rows, seen = [], set()
+    seen_designs = set(prior_designs or ())
     for candidate in candidates:
         question, identity = scientific_identities(candidate)
         operation = candidate["plan"]["requested_permission"]
         measurement = measurement_identity(operation)
         score = candidate["scores"]
-        if identity in excluded or identity in seen:
+        wording = design_text_identity(candidate) if prior_designs is not None else None
+        if identity in excluded or identity in seen or wording in seen_designs:
             disposition = "DUPLICATE"
         elif operation not in ARCHIVE_OPERATIONS | DESIGN_OPERATIONS:
             disposition = "UNSUPPORTED_OPERATION"
@@ -717,6 +745,8 @@ def choose(candidates, excluded, completed_measurements, *, grant=None):
             disposition = "ANALYSIS_ONLY"
         if disposition in ELIGIBLE:
             seen.add(identity)
+            if wording is not None:
+                seen_designs.add(wording)
         rows.append({"candidate_id": identity, "question_id": question, "measurement_id": measurement,
                      "requested_operation": operation, "origin": "DIRECTOR_PROPOSED", "candidate": candidate,
                      "eligibility": disposition, "official_execution_authorized": False,
@@ -849,7 +879,7 @@ def rank_intent(intent, director):
     if director is not None:
         candidates = [*candidates, *validate_candidates(director["answer"], intent["packet"]["entries"])]
     rows, selected = choose(candidates, set(intent["excluded"]), set(intent["completed_measurements"]),
-                            grant=intent["grant_sha256"])
+                            grant=intent["grant_sha256"], prior_designs=intent.get("prior_designs"))
     return {"ranked": rows, "selected": selected, "execution_authorized": False}
 
 
@@ -895,10 +925,44 @@ def reviewer_receipt(raw, candidate, excluded_threads, measurement):
     return {**raw, "verdict": decision, "failure_codes": codes, "candidate_id": candidate["candidate_id"]}
 
 
+def interrupted_session(point, ledger, intent, stop, custody, reason=None):
+    interrupt = receipt_value(custody, point, ledger, "INTERRUPTION", "INTERRUPTION.json")
+    if interrupt is None:
+        saved = point / "INTERRUPTION.json"
+        interrupt = (checked_json(custody, saved) if saved.is_file() else
+                     {"intent": digest(intent), "reason": reason, "at": utc_now_iso()})
+        file_receipt(point, ledger, "INTERRUPTION", saved.name, interrupt, stop, custody)
+    require(interrupt["intent"] == digest(intent) == point.name
+            and interrupt["reason"] in {"AUTHORITY_CHANGED", "AMBIGUOUS_WORK"},
+            "invalid hypothesis interruption binding")
+    director = receipt_value(custody, point, ledger, "DIRECTOR", "DIRECTOR.json")
+    evaluation = receipt_value(custody, point, ledger, "EVALUATION", "EVALUATION.json")
+    if evaluation is None:
+        evaluation = rank_intent(intent, None)
+        evaluation["selected"] = None
+    else:
+        require(evaluation == rank_intent(intent, director), "interrupted evaluation changed")
+    outcome = outcome_body(intent, evaluation, director, None, None, interrupt["at"])
+    outcome.update(status="INTERRUPTED", reason=interrupt["reason"])
+    existing = receipt_value(custody, point, ledger, "INTERRUPTED_OUTCOME", "INTERRUPTED_OUTCOME.json")
+    if existing is None and reason is not None:
+        file_receipt(point, ledger, "INTERRUPTED_OUTCOME", "INTERRUPTED_OUTCOME.json", outcome, stop, custody)
+        existing = outcome
+    require(existing == outcome and not ledger.records("OUTCOME"), "invalid terminal interruption")
+    return ledger.verify(), intent, evaluation, outcome
+
+
+def outcome_path(point, outcome):
+    return point / ("INTERRUPTED_OUTCOME.json" if outcome["status"] == "INTERRUPTED" else "OUTCOME.json")
+
+
 def verify_finished(paths, work, point, ledger, stop, custody):
     """Check every stage and native transcript before treating a result as complete."""
     stop.check()
     head = ledger.verify()
+    if ledger.records("INTERRUPTED_OUTCOME"):
+        intent = receipt_value(custody, point, ledger, "INTENT", "INTENT.json")
+        return interrupted_session(point, ledger, intent, stop, custody)
     base = [
         ("INTENT", "INTENT.json"), ("DIRECTOR", "DIRECTOR.json"), ("EVALUATION", "EVALUATION.json"),
         ("DESIGN_REVIEW", "DESIGN_REVIEW.json"), ("PROBE_INTENT", "PROBE_INTENT.json"),
@@ -968,8 +1032,9 @@ def history(paths, memory_dir, work, stop, custody):
         database = point / "events.sqlite"
         with custody.existing_database(database), closing(Ledger(database, frozen=True)) as ledger:
             head, intent, evaluation, outcome = verify_finished(paths, work, point, ledger, stop, custody)
-            with custody.file(point / "OUTCOME.json"):
-                require(row == memory_record(intent, session, outcome, sha_file(point / "OUTCOME.json"), head),
+            publication = outcome_path(point, outcome)
+            with custody.file(publication):
+                require(row == memory_record(intent, session, outcome, sha_file(publication), head),
                         "exploratory memory and ledger differ")
         previous.append({"row": row, "intent": intent, "evaluation": evaluation})
     ordered = []
@@ -981,11 +1046,17 @@ def history(paths, memory_dir, work, stop, custody):
         intent = next_row["intent"]
         outcomes = [item["row"]["outcome"] for item in ordered]
         require(set(intent["prior_directors"]) == {item["row"]["session"] for item in ordered
-                                                    if item["intent"]["produce_director"]}
+                                                    if item["intent"]["produce_director"]
+                                                    and item["row"]["outcome"]["status"] != "INTERRUPTED"}
                 and set(intent["excluded"]) == {row["candidate_id"] for row in outcomes if row["candidate_id"]}
                 and set(intent["completed_measurements"]) == {row["measurement_id"] for row in outcomes
                                                                if row["measurement_id"]},
                 "intent history excludes or invents verified earlier work")
+        if "prior_designs" in intent:
+            require(set(intent["prior_designs"]) == {
+                design_text_identity(item["evaluation"]["selected"]["candidate"])
+                for item in ordered if item["evaluation"]["selected"]
+            }, "intent design history differs from verified earlier work")
         previous.remove(next_row)
         ordered.append(next_row)
         expected = next_row["row"]["outcome_sha256"]
@@ -1005,6 +1076,8 @@ def next_intent(packet, previous, input_hash, ledger_head, grant):
                    for out in outcomes if out["candidate_id"]]
     excluded = sorted({row["candidate_id"] for row in prior_plans})
     measured = sorted({row["measurement_id"] for row in prior_plans if row["measurement_id"]})
+    prior_designs = sorted({design_text_identity(item["evaluation"]["selected"]["candidate"])
+                            for item in previous if item["evaluation"]["selected"]})
     same_input = [item for item in previous if item["intent"]["input_sha256"] == input_hash]
     last = same_input[-1] if same_input else None
     previous_evaluation = previous[-1] if previous else None
@@ -1028,9 +1101,10 @@ def next_intent(packet, previous, input_hash, ledger_head, grant):
                 backlog.append(row["candidate"])
                 for reference in row["candidate"]["plan"]["lineage"]:
                     packet["entries"].setdefault(reference, previous_evaluation["intent"]["packet"]["entries"][reference])
-    _, unreviewed = choose(backlog, set(excluded), set(measured), grant=grant)
+    _, unreviewed = choose(backlog, set(excluded), set(measured), grant=grant, prior_designs=prior_designs)
     fallback = bool(last and not unreviewed and not last["row"]["outcome"]["candidate_id"]
-                    and last["row"]["outcome"]["status"] != "NO_NEW_INFORMATION" and not last["intent"]["fallback"])
+                    and last["row"]["outcome"]["status"] not in {"NO_NEW_INFORMATION", "INTERRUPTED"}
+                    and not last["intent"]["fallback"])
     if last and not failure and not unreviewed and not last["row"]["outcome"]["candidate_id"] and not fallback:
         outcome = last["row"]["outcome"]
         return None, {**outcome, "session": last["row"]["session"], "reused": True}
@@ -1039,7 +1113,8 @@ def next_intent(packet, previous, input_hash, ledger_head, grant):
                                        if fallback or not unreviewed else "Consider the verified alternatives and reviewer feedback.")
     return {"schema": STATE_SCHEMA, "input_sha256": input_hash, "ledger_head": ledger_head,
             "prior_plans": prior_plans, "packet": packet, "backlog": backlog, "excluded": excluded,
-            "completed_measurements": measured, "grant_sha256": grant, "fallback": fallback,
+            "completed_measurements": measured, "prior_designs": prior_designs,
+            "grant_sha256": grant, "fallback": fallback,
             "produce_director": not last or bool(failure) or not unreviewed,
             "prior_directors": [item["row"]["session"] for item in previous if item["intent"]["produce_director"]],
             "failure_context": failure, "previous_outcome": previous[-1]["row"]["outcome_sha256"] if previous else None}, None
@@ -1063,6 +1138,7 @@ def advance_selection(paths, work, selection, stop, cli, progress, *, developmen
         audit_context = checked_json(custody, ARCHIVE / "AUDIT_BINDING.json", AUDIT_BINDING_SHA)
         require(audit_context["git_head"] == PHASE4 and audit_context["code_audit_verdict"] == "REJECT"
                 and audit["binding"]["sources"] == audit_context["sources"], "archived Phase 4 audit binding")
+        recover_broker_journal(paths, stop, custody)
         previous = history(paths, memory_dir, work, stop, custody)
         packet = memory_packet(root, audit)
         analysis = checked_json(custody, ARCHIVE / "ANALYSIS_RECHECK.json", ANALYSIS_SHA)
@@ -1075,16 +1151,32 @@ def advance_selection(paths, work, selection, stop, cli, progress, *, developmen
         input_hash = digest([packet, selection, development, grant, STATE_SCHEMA])
         intent, wait = next_intent(packet, previous, input_hash, selection["held_failure_hash"], grant)
         started = {item["row"]["session"] for item in previous}
-        pending = [child for child in work.iterdir() if re.fullmatch(r"[a-f0-9]{64}", child.name)
-                   and child.name not in started]
+        pending = []
+        for child in work.iterdir():
+            if not re.fullmatch(r"[a-f0-9]{64}", child.name) or child.name in started:
+                continue
+            custody.directory(child)
+            saved_intent = child / "INTENT.json"
+            if not saved_intent.is_file():
+                # Legacy reservations could create the empty ledger before INTENT.
+                require({entry.name for entry in child.iterdir()} <= {
+                    "events.sqlite", "events.sqlite-wal", "events.sqlite-shm", "events.sqlite-journal",
+                }, "session activity without an intent")
+                database = child / "events.sqlite"
+                if database.is_file():
+                    with custody.database(database), closing(Ledger(database, custody=True)) as empty:
+                        require(empty.verify() == "0" * 64, "session ledger exists without an intent")
+                continue
+            pending.append(child)
         require(len(pending) <= 1, "unfinished hypothesis sessions forked")
+        stale_authority = False
         if pending and (not intent or pending[0].name != digest(intent)):
             point = pending[0]
             started_intent = checked_json(custody, point / "INTENT.json")
             require(digest(started_intent) == point.name and started_intent["schema"] == STATE_SCHEMA
-                    and started_intent["grant_sha256"] == grant
                     and started_intent["previous_outcome"] == (previous[-1]["row"]["outcome_sha256"] if previous else None),
-                    "pending hypothesis intent no longer matches its authority or history")
+                    "pending hypothesis intent no longer matches its history")
+            stale_authority = started_intent["grant_sha256"] != grant
             intent, wait = started_intent, None
         if wait:
             return wait
@@ -1093,20 +1185,37 @@ def advance_selection(paths, work, selection, stop, cli, progress, *, developmen
         database = point / "events.sqlite"
         with ExitStack() as database_stack:
             with stop.boundary():
+                frozen_write(custody, point / "INTENT.json", intent)
+                stop.check()
                 database_stack.enter_context(custody.database(database))
                 ledger = database_stack.enter_context(closing(Ledger(database, custody=True)))
             ledger.verify()
             file_receipt(point, ledger, "INTENT", "INTENT.json", intent, stop, custody)
-            if ledger.records("OUTCOME"):
+            if ledger.records("OUTCOME") or ledger.records("INTERRUPTED_OUTCOME"):
                 run = verify_finished(paths, work, point, ledger, stop, custody)
+            elif stale_authority or (point / "INTERRUPTION.json").exists():
+                recover_stopped_probes(paths, development_root, stop, custody, session=point)
+                run = interrupted_session(point, ledger, intent, stop, custody, "AUTHORITY_CHANGED")
             else:
-                run = continue_session(paths, development_root, work, point, ledger, intent, stop, custody, cli, progress)
+                try:
+                    run = continue_session(paths, development_root, work, point, ledger, intent, stop, custody, cli, progress)
+                except RuntimeError as exc:
+                    if (not str(exc).startswith("UNKNOWN_OUTCOME:") or stop.exists()
+                            or not (ledger.records("PROBE_INTENT") or any(point.rglob("SPAWN_INTENT.json")))):
+                        raise
+                    recover_stopped_probes(paths, development_root, stop, custody, session=point)
+                    run = interrupted_session(point, ledger, intent, stop, custody, "AMBIGUOUS_WORK")
                 if isinstance(run, dict):
                     return run
             head, verified_intent, evaluation, out = run
-            with stop.boundary(), custody.file(point / "OUTCOME.json"):
-                frozen_write(custody, memory_dir / f"{session}.json",
-                             memory_record(verified_intent, session, out, sha_file(point / "OUTCOME.json"), head))
+            publication = outcome_path(point, out)
+            with stop.boundary(), custody.file(publication):
+                memory_path = memory_dir / f"{session}.json"
+                data = memory_record(verified_intent, session, out, sha_file(publication), head)
+                created = frozen_write(custody, memory_path, data)
+                if created and stop.exists():
+                    memory_path.unlink()
+                    stop.check()
             return {**out, "session": session, "reused": False}
 
 

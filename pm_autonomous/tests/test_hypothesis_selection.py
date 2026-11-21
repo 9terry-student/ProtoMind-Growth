@@ -308,7 +308,7 @@ def test_child_cpu_counts_and_stop_kills_blocked_io(selection):
         assert start_marker.exists() and result["reason"] == "STOPPED" and result["wall_seconds"] < 2
 
 
-def test_crash_before_result_charges_reservation_and_remains_unknown_on_stop(selection, monkeypatch):
+def test_crash_without_tree_exit_keeps_reservation_and_remains_unknown_on_stop(selection, monkeypatch):
     with h.trial_runtime(selection.paths, selection.work, selection.paths.research_root) as (custody, stop):
         point = selection.work / "point"
         db = point / "events.sqlite"
@@ -326,7 +326,8 @@ def test_crash_before_result_charges_reservation_and_remains_unknown_on_stop(sel
                 with pytest.raises(RuntimeError, match="UNKNOWN_OUTCOME"):
                     h.reconcile_probe(custody, broker, point, ledger, {"label": agent},
                                       h.lease_rows(broker, agent), stop=stop)
-            assert h.lease_rows(broker, agent) == [(lease, "RECOVERED_RELEASED", h.CPU_LIMIT, h.CPU_LIMIT, "OBSERVED")]
+            assert h.lease_rows(broker, agent) == [(lease, "ACTIVE", None, h.CPU_LIMIT, "OBSERVED")]
+            assert load_json(point / "PROBE_INTERRUPTED.json")["accounting"] == "RESERVATION_HELD_UNCONFIRMED"
             assert len(ledger.records("PROBE_INTERRUPTED")) == 1
             assert not ledger.records("MEASUREMENT")
 

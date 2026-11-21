@@ -8,11 +8,6 @@ from pathlib import Path
 import time
 
 
-# Independently vouched receipt digests belong to the operator's release trust
-# store. No existing approval covers this candidate's archived measurement.
-OPERATOR_GRANTS = {}
-
-
 def _error(path):
     return RuntimeError(f"INTEGRITY_FAILURE: unsafe custody path {path}")
 
@@ -34,7 +29,7 @@ def native_library():
 
 
 @contextmanager
-def pin_path(path, *, directory=False, create=False, writable=False):
+def pin_path(path, *, directory=False, create=False, writable=False, stream=False):
     """Reject reparses and aliases on the opened handle and deny rename/delete."""
     kernel = native_library()
     open_file = kernel.CreateFileW
@@ -59,7 +54,29 @@ def pin_path(path, *, directory=False, create=False, writable=False):
         if (not info_for(handle, ctypes.byref(info)) or info.attributes & 0x400
                 or bool(info.attributes & 0x10) != directory or (not directory and info.links != 1)):
             raise _error(path)
-        yield (info.volume, info.id_high, info.id_low)
+        final_name = kernel.GetFinalPathNameByHandleW
+        final_name.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
+        final_name.restype = wintypes.DWORD
+        name = ctypes.create_unicode_buffer(32768)
+        count = final_name(handle, name, len(name), 0)
+        expected = chr(92) * 2 + "?" + chr(92) + str(path)
+        if not 0 < count < len(name) or os.path.normcase(name.value) != os.path.normcase(expected):
+            raise _error(path)
+        if not stream:
+            yield (info.volume, info.id_high, info.id_low)
+        else:
+            import _winapi
+            import msvcrt
+
+            this_process = _winapi.GetCurrentProcess()
+            copy = _winapi.DuplicateHandle(this_process, handle, this_process, 0, False, 2)
+            try:
+                fd = msvcrt.open_osfhandle(copy, os.O_RDONLY | os.O_BINARY)
+            except BaseException:
+                _winapi.CloseHandle(copy)
+                raise
+            with os.fdopen(fd, "rb") as opened:
+                yield opened
     finally:
         close(handle)
 
@@ -85,11 +102,11 @@ class Custody:
             self.directories[parent] = self.stack.enter_context(pin_path(parent, directory=True))
 
     @contextmanager
-    def file(self, path, *, create=False, writable=False):
+    def file(self, path, *, create=False, writable=False, stream=False):
         self.directory(path.parent)
         if path.name.rstrip(". ") != path.name or ":" in path.name:
             raise _error(path)
-        with pin_path(path, create=create, writable=writable) as identity:
+        with pin_path(path, create=create, writable=writable, stream=stream) as identity:
             yield identity
 
     def freeze(self, path):
@@ -112,11 +129,11 @@ class Custody:
         with ExitStack() as stack:
             for suffix in ("", "-wal", "-shm", "-journal"):
                 target = path.with_name(path.name + suffix)
-                stack.enter_context(self.file(target))
-                if suffix:
-                    with target.open("rb") as stream:
-                        if any(stream.read(28)):
-                            raise _error(target)
+                opened = stack.enter_context(self.file(target, stream=bool(suffix)))
+                if suffix == "-journal" and any(opened.read(28)):
+                    raise _error(target)
+                if suffix in ("-wal", "-shm") and opened.read(1):
+                    raise _error(target)
             yield
 
     @contextmanager
