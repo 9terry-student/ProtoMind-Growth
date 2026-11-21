@@ -19,6 +19,13 @@ from pm_autonomous.slots import PM_ROLE_SCHEMAS, RoleSlotLedger
 from pm_autonomous.supervisor import default_runtime_paths
 
 
+def test_unattended_codex_cli_pins_gpt_6_2_sol_high():
+    config = worker.CLI_CONFIG
+    overrides = [config[i + 1] for i in range(len(config) - 1) if config[i] == "-c"]
+    assert 'model="gpt-6.2-sol"' in overrides
+    assert 'model_reasoning_effort="high"' in overrides
+
+
 def pending_executor(root: Path) -> tuple[RoleSlotLedger, Path, dict]:
     ledger = RoleSlotLedger(root)
     schema = PM_ROLE_SCHEMAS["executor"]
