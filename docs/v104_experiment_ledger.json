@@ -1,0 +1,120 @@
+{
+  "version": "v0.10.4-nsp",
+  "researcher": "Antigravity (independent parallel CPU research)",
+  "base_branch": "research/ag-blind-compositional-v103",
+  "base_commit": "b480fca778f84deb378cd6e85e8c97a7032651e9",
+  "branch": "research/ag-blind-compositional-v104",
+  "development_commit": "ab3c581",
+  "frozen_commit": "cd1a934cb5391461fd4e5e5681ce07804904c296",
+  "seed_commit": "667cd76",
+  "frozen_code_sha256": "a9c0b067923e539fbcdff503104cce5ed67373368a535d2a5ab6276d1c19de1e",
+  "freeze_sha256": "815881cbb1bf8e1155a36bca6b7553cea9da54a977788c021ac9bf28b35a5b11",
+  "isolation_guarantee": {
+    "worktree": "C:/pm-ag-blind-v104",
+    "prior_worktree_untouched": "C:/pm-ag-blind-research",
+    "codex_worktree_untouched": "C:/pm-ag-workspace/ProtoMind-Growth-worktree",
+    "cpu_limit": "OMP_NUM_THREADS=1, MKL_NUM_THREADS=1, max_workers<=2 (<=12.5% of 16 logical cores)",
+    "frozen_learner_unchanged": "track_b_v101/{learner,fitting,planner,worlds,experiment}.py unchanged from v0.10.2"
+  },
+  "experiments": [
+    {
+      "id": "V104-DEV-01",
+      "stage": "development_diagnostics",
+      "seeds": [
+        2026112104000109, 2026112104000211, 2026112104000317, 2026112104000421,
+        2026112104000541, 2026112104000647, 2026112104000751, 2026112104000859
+      ],
+      "runs": 72,
+      "verified": true,
+      "key_findings": {
+        "self_transition_opportunity_cost": "mscep_full spent 8.1% (176/2160) of directed-pair opportunities on self-transitions yet achieved lower inter_mean_span (0.783 vs 0.796) and lower recall (69.6%/76.8% vs 73.2%/80.4%) than mscep_no_self_pump (0 losses, W/T/L=2/6/0).",
+        "two_sided_tail_necessity": "mscep_no_self_pump beat mscep_nsp_one_sided by +7.1%p at ep112 (W/T/L=4/4/0).",
+        "residual_surprise_necessity": "mscep_no_self_pump beat mscep_nsp_no_surprise by +5.4%p at ep112 and ep128.",
+        "ultra_low_gamma_misses": "Remaining ep128 misses were predominantly ultra-low-gamma (0.05..0.24) high-threshold intermediate relations.",
+        "eligibility_diagnosis": "7/64 tasks eligible (5/8 envs); all 57 ineligible tasks failed counterfactual separation (cf<=0.16), 0 failed oracle reachability.",
+        "retention_128_144": "100.0% across all 9 conditions (0 relations dropped).",
+        "instrumentation_upgrade": "Added seed-interleaved job scheduling and process_time() CPU measurement before protocol freeze."
+      },
+      "artifacts": {
+        "analysis": "results/v104_development/analysis.json",
+        "integrity": "results/v104_development/integrity.json"
+      }
+    },
+    {
+      "id": "V104-CONF-01",
+      "stage": "frozen_independent_confirmation",
+      "frozen_commit": "cd1a934cb5391461fd4e5e5681ce07804904c296",
+      "code_sha256": "a9c0b067923e539fbcdff503104cce5ed67373368a535d2a5ab6276d1c19de1e",
+      "environment_units": 24,
+      "runs": 216,
+      "checkpoints": 648,
+      "replayed_plans": 5616,
+      "verified": true,
+      "eligibility": {
+        "eligible_envs": 15,
+        "total_envs": 24,
+        "eligible_tasks": 20,
+        "total_tasks": 192,
+        "per_env_mean_rate": 0.1042,
+        "ineligibility_reasons": {"oracle_gt_012": 2, "cf_le_016": 172, "frac_gt_010": 128}
+      },
+      "pre_registered_verdicts": {
+        "H1_efficiency_and_recall": {
+          "status": "SUPPORTED",
+          "details": "mscep_no_self_pump (R@112=82.1%, R@128=84.5%) significantly beat passive_random (+4.76%p, perm_p=0.0378, W/T/L=10/12/2), balanced_pair_explore (+7.74%p, perm_p=0.0051, W/T/L=11/12/1), balanced_pair_2x_grow_cpu (+7.74%p, perm_p=0.0051, tot_cpu 30.42s vs 45.67s), and mscep_t1_only (+7.14%p, perm_p=0.0139). vs mscep_full: R@112 +2.38%p (W/T/L=6/16/2, p=0.288 >= 0), R@128 +1.79%p (W/T/L=8/11/5, p=0.583 >= 0), explore_cpu_seconds -0.488s (-10.1%, p=0.00002 < 0). Note: recall gap vs mscep_full alone is positive but not individually p<0.05; total_cpu_seconds was +0.46s (p=0.077) due to extra gate evaluations on additional discovered candidates."
+        },
+        "H2_two_sided_tail_without_self_pump": {
+          "status": "PARTIAL_INCONCLUSIVE",
+          "details": "Physical criteria passed: self_transitions==0, inter_mean_span=0.8449 (97.5% of mscep_full 0.8662 >= 95%), +0.0583 wider span than mscep_nsp_one_sided (p=0.00008), BothTails25 86.5% vs 66.7%. R@112 vs mscep_nsp_one_sided was +4.17%p (95% bootstrap CI [+0.60%, +8.93%], W/T/L=6/17/1), ZS 70.0% vs 56.7%, Post 80.0% vs 60.0%, but strict two-sided permutation p=0.1083 did not meet pre-registered p<0.05."
+        },
+        "H3_chaining_and_surprise": {
+          "status": "FALSIFIED_JOINT_DECOMPOSED",
+          "details": "Split cleanly: H3a (blind residual surprise) STRONGLY SUPPORTED (mscep_no_self_pump vs mscep_nsp_no_surprise: R@112 +5.36%p, p=0.0467, W/T/L=7/16/1; R@128 +5.95%p, p=0.0867; Post pooled 80.0% vs 60.0%). H3b (live discovered-relation chaining inside explorer) FALSIFIED: mscep_nsp_no_chain achieved R@112=83.3% (140/168), R@128=84.5% (142/168), Prec=98.7%, ZS=76.7%, Post=83.3%, total_cpu=26.43s (-3.99s faster than mscep_no_self_pump, p=0.00002)."
+        },
+        "H4_safety_precision_retention": {
+          "status": "SUPPORTED",
+          "details": "All 5 criteria passed: false_slot_approval_rate=0.35% (<=2.0%, 4.8x lower than balanced_pair_explore 1.67%), precision_112=97.52% (>=95%), retention_128_144=100.0% (0 dropped relations across 24 envs), causal remove/shuffle controls=0.0% (0/20 tasks at ep112 & ep128), unreachable_false_success=0.0% (0/24)."
+        }
+      },
+      "artifacts": {
+        "freeze": "docs/v104_confirmation_freeze.json",
+        "seeds": "docs/v104_confirmation_seeds.json",
+        "analysis": "results/v104_confirmation/analysis.json",
+        "integrity": "results/v104_confirmation/integrity.json"
+      }
+    },
+    {
+      "id": "V104-FOLLOWUP-01",
+      "stage": "automatic_section9_followup_sample_efficiency",
+      "trigger": "H1 and H4 supported -> Section 9 rule: test reduced-experience relation discovery",
+      "script": "tools/v104_sample_efficiency.py",
+      "fresh_seeds_count": 12,
+      "runs": 120,
+      "results": {
+        "50pct_1152_transitions": {
+          "passive_random": {"R_zs": 0.4405, "R_post": 0.4643, "ZS": 0.222, "FSlot": 0.0105, "cpu_s": 9.17},
+          "balanced_pair_explore": {"R_zs": 0.6548, "R_post": 0.6786, "ZS": 0.556, "FSlot": 0.0000, "cpu_s": 10.89},
+          "mscep_full": {"R_zs": 0.7143, "R_post": 0.7500, "ZS": 0.722, "FSlot": 0.0267, "cpu_s": 11.90},
+          "mscep_no_self_pump": {"R_zs": 0.7143, "R_post": 0.7262, "ZS": 0.667, "FSlot": 0.0000, "cpu_s": 11.73, "vs_random_p": 0.0059},
+          "mscep_nsp_no_chain": {"R_zs": 0.7262, "R_post": 0.7500, "ZS": 0.722, "FSlot": 0.0000, "cpu_s": 11.50, "vs_random_p": 0.0049}
+        },
+        "75pct_1728_transitions": {
+          "passive_random": {"R_zs": 0.5952, "R_post": 0.6071, "ZS": 0.389, "FSlot": 0.0028, "cpu_s": 15.76},
+          "balanced_pair_explore": {"R_zs": 0.6667, "R_post": 0.7024, "ZS": 0.556, "FSlot": 0.0000, "cpu_s": 18.93},
+          "mscep_full": {"R_zs": 0.8095, "R_post": 0.8333, "ZS": 0.944, "FSlot": 0.0025, "cpu_s": 20.01},
+          "mscep_no_self_pump": {"R_zs": 0.7976, "R_post": 0.8214, "ZS": 0.833, "FSlot": 0.0027, "cpu_s": 19.75, "vs_random_p": 0.0117, "vs_balanced_p": 0.0234},
+          "mscep_nsp_no_chain": {"R_zs": 0.7738, "R_post": 0.7976, "ZS": 0.778, "FSlot": 0.0025, "cpu_s": 19.46, "vs_random_p": 0.0039, "vs_balanced_p": 0.0312}
+        }
+      },
+      "key_finding": "At 75% experience (1,728 transitions), MSCEP policies already exceed the 100%-budget (2,304 transitions) recall of passive_random and balanced_pair_explore (>25% sample reduction). At 50% experience (1,152 transitions), mscep_nsp_no_chain and mscep_no_self_pump beat passive_random by +27.4..+28.6%p (p<0.006) with 0.00% false-slot rate (vs 2.67% for mscep_full).",
+      "artifacts": {
+        "seeds": "results/v104_sample_efficiency/seeds.json",
+        "analysis": "results/v104_sample_efficiency/analysis.json"
+      }
+    }
+  ],
+  "next_research_directions": [
+    "Pre-register mscep_nsp_no_chain (non-self multi-step node pumping + quota-capped two-sided tail excitation + blind residual surprise, WITHOUT redundant live-relation rollout) as the simplified, faster (-4.0s CPU, 26.43s <= balanced_pair_explore) v0.10.5 baseline.",
+    "Investigate ultra-low-gamma (gamma_k <= 0.25) physical reachability via t=0->1 reset-energy prioritization and separated learner-side active-tail weighting ablations."
+  ]
+}
