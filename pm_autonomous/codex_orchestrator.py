@@ -51,6 +51,10 @@ EXECUTOR_SCHEMA = {
     "additionalProperties": False,
 }
 CLI_CONFIG = (
+    # Pin every unattended Codex CLI role to the user-requested model/effort.
+    # `--ignore-user-config` is used for exec, so config.toml defaults are NOT reliable.
+    "-c", 'model="gpt-6.2-sol"',
+    "-c", 'model_reasoning_effort="high"',
     "-c", 'forced_login_method="chatgpt"',
     "-c", 'model_provider="openai"',
     "-c", 'chatgpt_base_url="https://chatgpt.com/backend-api/"',
