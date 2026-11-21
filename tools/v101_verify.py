@@ -5,23 +5,23 @@ from pathlib import Path
 import numpy as np
 import torch
 from track_b_origin.persistence import write_json
-from track_b_v101.experiment import ROOT, code_digest, file_hash, restore, suite, make
+from track_b_v101.experiment import CONDITIONS, ROOT, code_digest, file_hash, restore, suite, make
 from track_b_v101.worlds import BlindWorld, BlindWorldSpec
 
 
-def verify(directory,confirmation=False):
+def verify(directory,confirmation=False,freeze_file='docs/v102_confirmation_freeze.json',seed_file='docs/v102_confirmation_seeds.json'):
     torch.set_num_threads(1)
     directory=directory.resolve()
     rows=[json.loads(p.read_text()) for p in sorted((directory/'runs').glob('*.json'))]
     seeds=sorted({r['lock']['seed'] for r in rows})
     if confirmation:
-        f=json.loads((ROOT/'docs/v101_confirmation_freeze.json').read_text())
-        sd=json.loads((ROOT/'docs/v101_confirmation_seeds.json').read_text())
+        f=json.loads((ROOT/freeze_file).read_text())
+        sd=json.loads((ROOT/seed_file).read_text())
         assert f['code_sha256']==code_digest()==sd['frozen_code_sha256']
-        assert sd['freeze_sha256']==file_hash(ROOT/'docs/v101_confirmation_freeze.json')
+        assert sd['freeze_sha256']==file_hash(ROOT/freeze_file)
         for name,digest in f['files'].items():
             assert file_hash(ROOT/name)==digest, name
-        assert sorted(sd['seeds'])==seeds and len(rows)==50
+        assert sorted(sd['seeds'])==seeds and len(rows)==len(seeds)*len(CONDITIONS)
     hashes={}
     checkpoints=0
     plans=0
@@ -87,5 +87,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('directory',type=Path)
     p.add_argument('--confirmation',action='store_true')
+    p.add_argument('--freeze-file',default='docs/v102_confirmation_freeze.json')
+    p.add_argument('--seed-file',default='docs/v102_confirmation_seeds.json')
     args=p.parse_args()
-    verify(args.directory,args.confirmation)
+    verify(args.directory,args.confirmation,args.freeze_file,args.seed_file)

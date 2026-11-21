@@ -204,3 +204,45 @@ def test_no_simulator_or_truth_import_or_argument_in_learner_planner():
                 assert not any(s in (node.module or '') for s in ('worlds','experiment','evaluation','environment'))
             if isinstance(node,ast.FunctionDef):
                 assert not {'kind','oracle','regime','spec','truth','world'} & {a.arg for a in node.args.args}
+
+
+def test_analytical_intercept_recovers_extreme_thresholds():
+    from track_b_v101.fitting import fit_relation_v101
+    rng=np.random.default_rng(2026)
+    # Case 1: Low threshold th=-0.44 with only 2 inactive points out of 15
+    x_low=rng.uniform(-.35,.75,(15,6))
+    x_low[0,3]=-.62
+    x_low[1,3]=-.51
+    y_low=np.zeros((15,6))
+    y_low[:,1]=-1.45*np.maximum(x_low[:,3]+.44,0.)
+    assert fit_relation_v101(x_low,y_low,np.full(6,.03)) is None
+    spec_low=fit_relation(x_low,y_low,np.full(6,.03))
+    assert is_match(spec_low,dict(k=3,d=1,s_dir=1.,th=-.44,c=-1.45))
+    # Case 2: High threshold th=+0.22 with only 3 active points out of 14
+    x_high=rng.uniform(-.6,.18,(14,6))
+    x_high[-3:,4]=np.array([.27,.30,.33])
+    y_high=np.zeros((14,6))
+    y_high[:,2]=1.60*np.maximum(x_high[:,4]-.22,0.)
+    assert not is_match(fit_relation_v101(x_high,y_high,np.full(6,.03)),dict(k=4,d=2,s_dir=1.,th=.22,c=1.60))
+    spec_high=fit_relation(x_high,y_high,np.full(6,.03))
+    assert is_match(spec_high,dict(k=4,d=2,s_dir=1.,th=.22,c=1.60))
+
+
+def test_pure_window_quality_prevents_straddling_regime_corruption():
+    seed=2026112100000203
+    sp=BlindWorldSpec(seed)
+    g=make('growth',1,seed+7)
+    v101=make('v101_growth',1,seed+7)
+    nop=make('no_preserve',1,seed+7)
+    schedule=[('old',16),('A',32),('B',16)]
+    flat=[k for k,n in schedule for _ in range(n)]
+    for n,kind in enumerate(flat):
+        ep=collect_blind(kind,seed+1000+n*53,n,sp,length=16)
+        g.observe(ep)
+        v101.observe(ep)
+        nop.observe(ep)
+    slot_a=sp.relations['A']['slot']
+    assert slot_a in g.discovered and is_match(g.discovered_specs.get(slot_a),sp.relations['A'])
+    assert slot_a not in v101.discovered
+    assert float(nop.net.blocks[str(slot_a)].detach().norm())==0.0 if str(slot_a) in nop.net.blocks else True
+

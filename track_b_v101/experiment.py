@@ -20,7 +20,7 @@ from .planner import choose
 from .worlds import BlindWorld, BlindWorldSpec, collect_blind, sequences
 
 ROOT = Path(__file__).resolve().parents[1]
-CONDITIONS = ('v10_growth','growth','neural','all_pairs','no_preserve','no_cond_fit',
+CONDITIONS = ('v10_growth','v101_growth','growth','neural','all_pairs','no_preserve','no_cond_fit',
               'no_chain_rollout','no_plan_use','no_relations','no_learned_hinge')
 SCHEDULE = (('old',16),('A',32),('B',32),('C',32),('ABC',16),('old',16))
 ZERO_SHOT, POST = 112, 128
@@ -274,6 +274,7 @@ def main():
     p.add_argument('--out',required=True)
     p.add_argument('--seeds',type=int,nargs='+')
     p.add_argument('--seed-file')
+    p.add_argument('--freeze-file',default='docs/v102_confirmation_freeze.json')
     p.add_argument('--conditions',nargs='+',default=list(CONDITIONS),choices=CONDITIONS)
     p.add_argument('--workers',type=int,default=2)
     p.add_argument('--limit',type=int)
@@ -281,9 +282,10 @@ def main():
     seeds=args.seeds
     if args.seed_file:
         seed_data=json.loads(Path(args.seed_file).read_text())
-        freeze=json.loads((ROOT/'docs/v101_confirmation_freeze.json').read_text())
+        freeze_path=ROOT/args.freeze_file
+        freeze=json.loads(freeze_path.read_text())
         assert seed_data['frozen_code_sha256']==freeze['code_sha256']==code_digest(), 'confirmation source changed'
-        assert seed_data['freeze_sha256']==file_hash(ROOT/'docs/v101_confirmation_freeze.json')
+        assert seed_data['freeze_sha256']==file_hash(freeze_path)
         seeds=seed_data['seeds']
     if not seeds:
         p.error('provide seeds or seed-file')
