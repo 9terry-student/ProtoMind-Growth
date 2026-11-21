@@ -126,15 +126,12 @@ def drive_held_selection(root, paths, work, cli):
             require(state["status"] == "SCIENTIFIC_HOLD" and Path(state["cycle_path"]) == cycle,
                     "unexpected copied research boundary")
             registry = root / "registry"
-            for suffix in ("-wal", "-shm", "-journal"):
-                sidecar = registry / ("events.sqlite" + suffix)
-                custody.directory(sidecar.parent)
-                try:
-                    custody.freeze(sidecar)
-                except FileNotFoundError:
-                    continue
-                require(not sidecar.stat().st_size, "copied research ledger is not a frozen snapshot")
-            for directory in ("authority", "experiments", "registry", "checkpoints", "program"):
+            with stop.boundary():
+                for suffix in ("-wal", "-shm", "-journal"):
+                    sidecar = registry / ("events.sqlite" + suffix)
+                    custody.stack.enter_context(custody.file(sidecar, create=True))
+                    require(not sidecar.stat().st_size, "copied research ledger is not a frozen snapshot")
+            for directory in ("authority", "experiments", "registry", "checkpoints", "program", "slots"):
                 custody.freeze_tree(root / directory, check=stop.check)
             custody.freeze_tree(root / "memory", skip=(root / "memory/continuous-hypotheses",), check=stop.check)
             custody.freeze_tree(root / "hypotheses", check=stop.check)
@@ -297,6 +294,10 @@ def turn(cli, point, role, request, schema, stop, custody, *, verify_only=False)
         for prior in attempts[:-1]:
             require(sealed_role(prior, binding, prompt)[0] == "CODEX_QUOTA",
                     "no verified quota rejection for role retry")
+        # A quota retry interrupted after directory creation and before its
+        # receipt is recoverable only if there is no dispatch or native evidence.
+        if len(attempts) > 1 and not any(attempts[-1].iterdir()):
+            attempts.pop()
         for previous in attempts[1:]:
             _wait_from_disk(previous / "QUOTA_WAIT.json", binding, require_receipt=True)
         attempt = attempts[-1] if attempts else point / "attempt-01"
@@ -311,8 +312,6 @@ def turn(cli, point, role, request, schema, stop, custody, *, verify_only=False)
                 stop.check()
                 # The quota observer uses the sealed attempt's empty sandbox.
                 custody.directory(sandbox)
-                with stop.boundary():
-                    custody.directory(attempt.with_name(f"attempt-{len(attempts)+1:02d}"), create=True)
                 _wait_after_rejected_turn(cli, attempt, binding, stop=stop, start_guard=stop.boundary)
             require(category == "COMPLETED", f"hypothesis role did not complete ({category})")
             return receipt
@@ -592,7 +591,8 @@ def recover_stopped_probes(paths, work, stop, custody):
             if not re.fullmatch(r"[a-f0-9]{64}", point.name) or not (point / "PROBE_INTENT.json").exists():
                 continue
             database = point / "events.sqlite"
-            with custody.existing_database(database), closing(Ledger(database, frozen=True)) as ledger:
+            # Allow SQLite to roll back a hot stage journal during STOP cleanup.
+            with custody.database(database), closing(Ledger(database, custody=True)) as ledger:
                 ledger.verify()
                 probe_intent = receipt_value(custody, point, ledger, "PROBE_INTENT", "PROBE_INTENT.json")
                 if not probe_intent or ledger.records("OUTCOME"):
@@ -690,8 +690,8 @@ def recount_worker(result_path, stop_paths):
         rows = archive_rows(custody)
         stop.check()
         result = {"rows": rows, "rows_sha256": digest(rows), "counts": recount(rows), "formal_independent_pairs": 0}
-        stop.check()
-        frozen_write(custody, Path(result_path), result)
+        with stop.boundary():
+            frozen_write(custody, Path(result_path), result)
 
 
 def choose(candidates, excluded, completed_measurements, *, grant=None):
@@ -829,6 +829,8 @@ def file_receipt(point, ledger, kind, filename, value, stop, custody, *, cleanup
         frozen_write(custody, target, value)
         with custody.file(target):
             event = {"file": filename, "sha256": sha_file(target)}
+            if not cleanup:
+                stop.check()
             ledger.add(kind, event)
     return event["sha256"]
 
@@ -976,6 +978,14 @@ def history(paths, memory_dir, work, stop, custody):
         successors = [item for item in previous if item["row"]["outcome"]["previous_outcome"] == expected]
         require(len(successors) == 1, "exploratory history has a gap or forks")
         next_row = successors[0]
+        intent = next_row["intent"]
+        outcomes = [item["row"]["outcome"] for item in ordered]
+        require(set(intent["prior_directors"]) == {item["row"]["session"] for item in ordered
+                                                    if item["intent"]["produce_director"]}
+                and set(intent["excluded"]) == {row["candidate_id"] for row in outcomes if row["candidate_id"]}
+                and set(intent["completed_measurements"]) == {row["measurement_id"] for row in outcomes
+                                                               if row["measurement_id"]},
+                "intent history excludes or invents verified earlier work")
         previous.remove(next_row)
         ordered.append(next_row)
         expected = next_row["row"]["outcome_sha256"]
@@ -997,6 +1007,7 @@ def next_intent(packet, previous, input_hash, ledger_head, grant):
     measured = sorted({row["measurement_id"] for row in prior_plans if row["measurement_id"]})
     same_input = [item for item in previous if item["intent"]["input_sha256"] == input_hash]
     last = same_input[-1] if same_input else None
+    previous_evaluation = previous[-1] if previous else None
     for entry in previous:
         outcome = entry["row"]["outcome"]
         if outcome["review_feedback"]:
@@ -1011,10 +1022,12 @@ def next_intent(packet, previous, input_hash, ledger_head, grant):
         packet["latest_rejection"] = next("review:" + entry["row"]["session"]
                                           for entry in same_input if entry["row"]["outcome_sha256"] == failure)
     backlog = []
-    if last:
-        for row in last["evaluation"]["ranked"]:
+    if previous_evaluation:
+        for row in previous_evaluation["evaluation"]["ranked"]:
             if row["candidate_id"] not in excluded and row["eligibility"] != "DUPLICATE":
                 backlog.append(row["candidate"])
+                for reference in row["candidate"]["plan"]["lineage"]:
+                    packet["entries"].setdefault(reference, previous_evaluation["intent"]["packet"]["entries"][reference])
     _, unreviewed = choose(backlog, set(excluded), set(measured), grant=grant)
     fallback = bool(last and not unreviewed and not last["row"]["outcome"]["candidate_id"]
                     and last["row"]["outcome"]["status"] != "NO_NEW_INFORMATION" and not last["intent"]["fallback"])
@@ -1028,7 +1041,7 @@ def next_intent(packet, previous, input_hash, ledger_head, grant):
             "prior_plans": prior_plans, "packet": packet, "backlog": backlog, "excluded": excluded,
             "completed_measurements": measured, "grant_sha256": grant, "fallback": fallback,
             "produce_director": not last or bool(failure) or not unreviewed,
-            "prior_directors": [item["row"]["session"] for item in same_input if item["intent"]["produce_director"]],
+            "prior_directors": [item["row"]["session"] for item in previous if item["intent"]["produce_director"]],
             "failure_context": failure, "previous_outcome": previous[-1]["row"]["outcome_sha256"] if previous else None}, None
 
 
@@ -1064,8 +1077,15 @@ def advance_selection(paths, work, selection, stop, cli, progress, *, developmen
         started = {item["row"]["session"] for item in previous}
         pending = [child for child in work.iterdir() if re.fullmatch(r"[a-f0-9]{64}", child.name)
                    and child.name not in started]
-        require(not pending or intent and pending == [work / digest(intent)],
-                "unfinished hypothesis session needs custody reconciliation")
+        require(len(pending) <= 1, "unfinished hypothesis sessions forked")
+        if pending and (not intent or pending[0].name != digest(intent)):
+            point = pending[0]
+            started_intent = checked_json(custody, point / "INTENT.json")
+            require(digest(started_intent) == point.name and started_intent["schema"] == STATE_SCHEMA
+                    and started_intent["grant_sha256"] == grant
+                    and started_intent["previous_outcome"] == (previous[-1]["row"]["outcome_sha256"] if previous else None),
+                    "pending hypothesis intent no longer matches its authority or history")
+            intent, wait = started_intent, None
         if wait:
             return wait
         session = digest(intent)

@@ -430,3 +430,61 @@ def test_separate_reviewed_analysis_is_selected_when_all_first_jobs_are_blocked(
     assert selection.run()["status"] == "NO_ELIGIBLE_EXECUTION"
     assert selection.run()["eligibility"] == "ANALYSIS_ONLY"
     assert selection.run()["requested_operation"] == h.EXISTING_RESULTS
+
+
+def test_pending_and_alternatives_survive_new_verified_input(selection, monkeypatch):
+    calls = scripted_roles(monkeypatch, [
+        [candidate("current", priority=4), candidate("retained alternative", challenge=1, priority=3)],
+        [candidate("new input plan", challenge=2, priority=1), candidate("another new plan", challenge=3, priority=1)],
+    ], ["PASS", "PASS"])
+    monkeypatch.setattr(h, "memory_packet", lambda *_: {"entries": {"memory:fixture": "original"}, "revision": 23})
+    initial = selection.run()
+    monkeypatch.setattr(h, "memory_packet", lambda *_: {"entries": {"memory:fixture": "new evidence"}, "revision": 24})
+    resumed = selection.run()
+    assert resumed["session"] == initial["session"] and resumed["verdict"] == "PASS"
+    new = selection.run()
+    assert initial["session"] != new["session"]
+    assert new["candidate_id"] == h.candidate_identity(candidate("retained alternative", challenge=1))
+    assert len([role for role, _ in calls if role == "research director"]) == 2
+
+
+def test_wall_job_is_terminated_while_controller_is_suspended(tmp_path):
+    import _winapi
+    import ctypes
+    from ctypes import wintypes
+
+    marker = tmp_path / "child.pid"
+    worker = f"import os,time; from pathlib import Path; Path({str(marker)!r}).write_text(str(os.getpid())); time.sleep(30)"
+    script = (
+        "from contextlib import nullcontext; from pathlib import Path; from types import SimpleNamespace; import sys; "
+        "from pm_autonomous.bounded_windows_worker import run_job, Limits; "
+        "stop=SimpleNamespace(check=lambda:None, exists=lambda:False); "
+        f"print(run_job([sys.executable,'-c',{worker!r}],Path.cwd(),Limits(.4,1.5,67108864),stop,nullcontext),flush=True)"
+    )
+    controller = subprocess.Popen([sys.executable, "-c", script], creationflags=subprocess.CREATE_NO_WINDOW,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    parent = child = None
+    try:
+        deadline = time.monotonic() + 3
+        while not marker.exists() or not marker.stat().st_size:
+            assert time.monotonic() < deadline
+            time.sleep(.01)
+        parent = _winapi.OpenProcess(0x800, False, controller.pid)
+        child = _winapi.OpenProcess(0x100000, False, int(marker.read_text()))
+        suspend = ctypes.WinDLL("ntdll").NtSuspendProcess
+        resume = ctypes.WinDLL("ntdll").NtResumeProcess
+        suspend.argtypes = resume.argtypes = [wintypes.HANDLE]
+        assert suspend(parent) == 0
+        try:
+            assert _winapi.WaitForSingleObject(child, 1900) == 0
+        finally:
+            assert resume(parent) == 0
+        stdout, stderr = controller.communicate(timeout=3)
+        assert b"WALL_LIMIT" in stdout, stderr
+    finally:
+        for handle in (child, parent):
+            if handle:
+                _winapi.CloseHandle(handle)
+        if controller.poll() is None:
+            controller.kill()
+            controller.wait(timeout=3)

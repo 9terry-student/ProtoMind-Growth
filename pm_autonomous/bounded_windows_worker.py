@@ -5,6 +5,7 @@ import ctypes as ct
 from ctypes import wintypes as wt
 from dataclasses import dataclass
 import subprocess
+import sys
 import time
 
 from .hypothesis_custody import native_library
@@ -62,6 +63,55 @@ def _checked(result):
     return result
 
 
+# The deadline process owns a Job handle and an actual controller process
+# handle. It can terminate the job while the controller is suspended or dead.
+_WALL_ENFORCER = """
+import ctypes
+import math
+import sys
+import time
+from ctypes import wintypes
+
+job, controller = map(int, sys.argv[1:3])
+deadline = float(sys.argv[3])
+kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+wait = kernel.WaitForSingleObject
+wait.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+wait.restype = wintypes.DWORD
+terminate = kernel.TerminateJobObject
+terminate.argtypes = (wintypes.HANDLE, wintypes.UINT)
+terminate.restype = wintypes.BOOL
+milliseconds = max(0, math.ceil((deadline - time.monotonic()) * 1000))
+status = wait(controller, milliseconds)
+if not terminate(job, 124 if status == 258 else 126):
+    raise ctypes.WinError(ctypes.get_last_error())
+"""
+
+
+def _start_wall_enforcer(job, deadline):
+    import _winapi
+
+    controller = _winapi.GetCurrentProcess()
+    inherited = []
+    try:
+        for handle in (job, controller):
+            inherited.append(_winapi.DuplicateHandle(controller, handle, controller, 0, True, 2))
+        startup = subprocess.STARTUPINFO(lpAttributeList={"handle_list": inherited})
+        return subprocess.Popen([sys.executable, "-I", "-S", "-B", "-c", _WALL_ENFORCER,
+                                 *(str(handle) for handle in inherited), str(deadline)],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                startupinfo=startup, creationflags=subprocess.CREATE_NO_WINDOW, close_fds=True)
+    finally:
+        for handle in inherited:
+            _winapi.CloseHandle(handle)
+
+
+def _close_enforcer(enforcer):
+    if enforcer.poll() is None:
+        enforcer.kill()
+    enforcer.wait(timeout=2)
+
+
 def run_job(command, cwd, limits, stop, start_guard):
     """Measure aggregate user+kernel CPU, including already exited descendants."""
     if not (0 < limits.cpu_seconds <= limits.wall_seconds and limits.memory_bytes > 0):
@@ -102,7 +152,8 @@ def run_job(command, cwd, limits, stop, start_guard):
         policy = ExtendedLimit()
         # The kernel enforces job user time and aggregate committed memory.
         # The watchdog additionally includes kernel CPU time and handles allocation failures.
-        policy.basic.flags = 0x4 | 0x10 | 0x100 | 0x200 | 0x400 | 0x2000
+        policy.basic.flags = 0x4 | 0x8 | 0x10 | 0x100 | 0x200 | 0x400 | 0x2000
+        policy.basic.active_limit = 8
         policy.basic.job_time = int(enforced_cpu * 10_000_000)
         policy.basic.affinity = available.value & -available.value
         policy.job_memory = policy.process_memory = limits.memory_bytes
@@ -124,6 +175,8 @@ def run_job(command, cwd, limits, stop, start_guard):
         start = time.monotonic()
         with start_guard():
             stop.check()
+            enforcer = _start_wall_enforcer(job, start + limits.wall_seconds)
+            stack.callback(_close_enforcer, enforcer)
             # EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_SUSPENDED
             _checked(create_process(command[0], args, None, None, False, 0x08080004, None,
                                     str(cwd), ct.byref(startup), ct.byref(process)))
@@ -131,6 +184,8 @@ def run_job(command, cwd, limits, stop, start_guard):
             stack.callback(close, process.thread)
             try:
                 stop.check()
+                if time.monotonic() >= start + limits.wall_seconds or enforcer.poll() is not None:
+                    raise RuntimeError("WAIT_RESOURCE:worker deadline elapsed before resume")
                 if resume(process.thread) == 0xFFFFFFFF:
                     raise ct.WinError(ct.get_last_error())
             except BaseException:
@@ -154,6 +209,8 @@ def run_job(command, cwd, limits, stop, start_guard):
                 reason = "CPU_LIMIT"
             elif time.monotonic() >= start + limits.wall_seconds:
                 reason = "WALL_LIMIT"
+            elif enforcer.poll() is not None and account.active:
+                reason = "WALL_ENFORCER_EXIT"
             message, key, value = dword(), ct.c_size_t(), pointer()
             while notification(port, ct.byref(message), ct.byref(key), ct.byref(value), 0):
                 if message.value in (9, 10):
@@ -180,6 +237,8 @@ def run_job(command, cwd, limits, stop, start_guard):
         rc = dword()
         _checked(exit_code(process.process, ct.byref(rc)))
         _checked(query(job, 9, ct.byref(policy), ct.sizeof(policy), None))
+        if rc.value == 124 and reason in (None, "WALL_ENFORCER_EXIT"):
+            reason = "WALL_LIMIT"
         return {"reason": reason or ("COMPLETED" if rc.value == 0 else "WORKER_FAILED"),
                 "pid": process.pid, "returncode": rc.value, "processes": account.processes,
                 "cpu_seconds": cpu, "wall_seconds": time.monotonic() - start,
