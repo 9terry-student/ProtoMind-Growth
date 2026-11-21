@@ -1,11 +1,11 @@
-param([string]$E0DevelopmentRoot, [switch]$E0Phase3, [switch]$E0Review, [switch]$E0Preserve)
+param([string]$E0DevelopmentRoot, [switch]$E0Phase3, [switch]$E0Review, [switch]$E0Preserve, [switch]$LegacyE0Only)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $researchRoot = 'C:\pm-ag-workspace\research'
 $driverPath = Join-Path $researchRoot 'state\CODEX_DRIVER_STATUS.json'
 $statusPath = Join-Path $researchRoot 'state\STATUS.json'
-if ((Test-Path -LiteralPath $driverPath) -and (Test-Path -LiteralPath $statusPath)) {
+if ($LegacyE0Only -and (Test-Path -LiteralPath $driverPath) -and (Test-Path -LiteralPath $statusPath)) {
     $driver = Get-Content -LiteralPath $driverPath -Raw | ConvertFrom-Json
     $status = Get-Content -LiteralPath $statusPath -Raw | ConvertFrom-Json
     $pending = $status.pending_slot
@@ -40,20 +40,26 @@ Set-Location -LiteralPath $repo
 # Call the worker synchronously so Task Scheduler tracks its lifetime and exit code.
 # cmd.exe redirects native bytes without PowerShell converting stderr into exceptions.
 $devArgs = ''
-if ($E0DevelopmentRoot) {
-    if ($E0DevelopmentRoot -notmatch '^[A-Za-z]:\\[a-zA-Z0-9_\\-]+$') {
-        throw 'Invalid E0 development directory'
+if ($LegacyE0Only) {
+    if ($E0DevelopmentRoot) {
+        if ($E0DevelopmentRoot -notmatch '^[A-Za-z]:\\[a-zA-Z0-9_\\-]+$') {
+            throw 'Invalid E0 development directory'
+        }
+        $devArgs = ' --e0-development-root "' + $E0DevelopmentRoot + '"'
     }
-    $devArgs = ' --e0-development-root "' + $E0DevelopmentRoot + '"'
-}
-if ($E0Phase3) {
-    $devArgs += ' --e0-phase3'
-}
-if ($E0Review) {
-    $devArgs += ' --e0-review'
-}
-if ($E0Preserve) {
-    $devArgs += ' --e0-publication'
+    if ($E0Phase3) {
+        $devArgs += ' --e0-phase3'
+    }
+    if ($E0Review) {
+        $devArgs += ' --e0-review'
+    }
+    if ($E0Preserve) {
+        $devArgs += ' --e0-publication'
+    }
+} else {
+    # ContraMamba-style continuous isolated-CPU autonomous research under existing grant.
+    # Official held E0 (ag-1acbffce20092ea8) and Cycle 15 remain untouched.
+    $devArgs = ' --continuous-cpu-research'
 }
 $command = '""{0}" -B -u -m pm_autonomous.codex_orchestrator --continuous{2} >> "{1}" 2>&1"' -f $python, $log, $devArgs
 & $env:ComSpec /d /s /c $command

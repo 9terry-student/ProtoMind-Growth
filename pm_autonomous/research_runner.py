@@ -561,6 +561,9 @@ def run_research_source(
     timed_out_reason: Optional[str] = None
 
     with open(stdout_log, "wb") as out_fh, open(stderr_log, "wb") as err_fh:
+        popen_kwargs: Dict[str, Any] = {}
+        if os.name == "nt":
+            popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         proc = subprocess.Popen(
             [
                 resolved_py,
@@ -577,6 +580,7 @@ def run_research_source(
             env=env,
             stdout=out_fh,
             stderr=err_fh,
+            **popen_kwargs,
         )
 
         def _kill_proc() -> None:

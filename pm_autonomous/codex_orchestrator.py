@@ -148,10 +148,13 @@ def cli_environment() -> dict[str, str]:
 
 def observe_quota(cli: str, cwd: Path) -> dict[str, Any]:
     """Check ChatGPT account and included capacity before each new dispatch."""
+    popen_kwargs: dict[str, Any] = {}
+    if os.name == "nt":
+        popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     proc = subprocess.Popen(
         [cli, "app-server", *CLI_CONFIG], cwd=cwd, env=cli_environment(),
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        text=True, encoding="utf-8",
+        text=True, encoding="utf-8", **popen_kwargs,
     )
     timer = Timer(20, proc.kill)
     timer.start()
@@ -266,10 +269,14 @@ def launch_turn(cli: str, attempt: Path, timeout: float, stop: Path, *, start_gu
                          "prompt_sha256": sha_file(attempt / "prompt.txt")}
                 once_write_json(start, spawn)
             try:
+                popen_kwargs: dict[str, Any] = {}
+                if os.name == "nt":
+                    popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
                 proc = subprocess.Popen(
                     [cli, "exec", "--ignore-user-config", "--ephemeral", *CLI_CONFIG, "--sandbox", "read-only",
                      "--skip-git-repo-check", "--json", "--output-schema", str(attempt / "transport_schema.json"), "-"],
                     cwd=attempt / "sandbox", env=cli_environment(), stdin=stdin, stdout=events, stderr=stderr,
+                    **popen_kwargs,
                 )
             except OSError as exc:
                 if start_guard:
@@ -632,7 +639,7 @@ def drive(
     runtime_paths: RuntimePaths | None = None, sync_drive: bool = False, sync_git: bool = False,
     poll_seconds: float = 30.0, isolated_e0_development: bool = False,
     e0_development_root: Path | None = None, e0_review: bool = False, e0_phase3: bool = False,
-    e0_publication: bool = False,
+    e0_publication: bool = False, continuous_cpu_research: bool = False,
 ) -> dict:
     state_dir = research_root / "state"
     status_path = state_dir / "STATUS.json"
@@ -641,10 +648,61 @@ def drive(
         (registry_dir / name).is_file() for name in ("events.sqlite", "events_snapshot.jsonl")
     ):
         raise RuntimeError("INTEGRITY_FAILURE:existing initialized research root required")
-    if continuous and runtime_paths is None:
+    if (continuous or continuous_cpu_research) and runtime_paths is None:
         raise ValueError("continuous mode requires runtime paths")
     adapter = get_platform_adapter()
     stop = state_dir / "STOP_REQUEST.json"
+    if continuous_cpu_research:
+        from .continuous_research import run_continuous_cpu_research
+
+        with adapter.host_lock(state_dir / "codex-orchestrator.lock"):
+            status = load_json(status_path)
+            program = ResearchProgramSupervisor(runtime_paths) if continuous and runtime_paths is not None else None
+            atomic_write_json(state_dir / "CODEX_DRIVER_STATUS.json", {
+                "status": "CONTINUOUS_CPU_RUNNING", "running": True, "pid": os.getpid(),
+                "updated_at": utc_now_iso(), "lane": "continuous_cpu",
+                "official_e0_hold_preserved": True,
+            })
+            lane_result = run_continuous_cpu_research(
+                runtime_paths,
+                cli=cli,
+                max_cycles=max_cycles,
+                wait_for_quota_reset=wait_for_quota_reset,
+                mirror_drive=sync_drive,
+            )
+            driver_data = {
+                "status": lane_result["status"],
+                "running": False,
+                "pid": os.getpid(),
+                "updated_at": utc_now_iso(),
+                "lane": "continuous_cpu",
+                "official_e0_hold_preserved": True,
+                "completed_cycles": lane_result.get("completed_cycles", 0),
+                "last_hypothesis_id": lane_result.get("last_hypothesis_id"),
+                "last_assessment": lane_result.get("last_assessment"),
+                "last_next_experiment": lane_result.get("last_next_experiment"),
+                "memory_revision": lane_result.get("memory_revision", 0),
+                "reason": lane_result.get("reason"),
+                "auto_resume": lane_result.get("auto_resume"),
+            }
+            atomic_write_json(state_dir / "CODEX_DRIVER_STATUS.json", driver_data)
+            if program:
+                if lane_result["status"] == "STOPPED" and stop.exists():
+                    pstate, sdetails = stop_state(stop)
+                    program.report(status, driver_data, state=pstate, **sdetails)
+                else:
+                    pstate_map = {
+                        "COMPLETE": "PROGRAM_CONTINUOUS_CPU_COMPLETE",
+                        "WAIT_RESET": "PROGRAM_WAIT_RESET",
+                        "WAIT_RESOURCE": "PROGRAM_WAIT_RESOURCE",
+                        "STOPPED": "PROGRAM_STOPPED_BY_USER",
+                    }
+                    program.report(
+                        status, driver_data,
+                        state=pstate_map.get(lane_result["status"], f"PROGRAM_{lane_result['status']}"),
+                        continuous_cpu_lane=lane_result,
+                    )
+            return driver_data
     if isolated_e0_development and (not continuous or sync_drive or sync_git
                                     or runtime_paths.research_root.resolve() != research_root.resolve()
                                     or research_root.resolve() == default_runtime_paths().research_root.resolve()):
@@ -885,6 +943,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Request a separate Codex Reviewer turn for sealed synthetic E0 evidence")
     parser.add_argument("--e0-publication", action="store_true",
                         help="Publish sealed Phase 3 evidence to the existing GitHub and Drive destinations")
+    parser.add_argument("--continuous-cpu-research", action="store_true",
+                        help="Run ContraMamba-style continuous isolated-CPU autonomous experimentation without touching held E0")
     args = parser.parse_args(argv)
     if any(limit is not None and limit <= 0 for limit in (args.max_cycles, args.max_turns)):
         parser.error("limits must be positive")
@@ -953,13 +1013,15 @@ def main(argv: list[str] | None = None) -> int:
             sync_drive=not args.no_auto_sync_drive, sync_git=not args.no_auto_git_backup,
             isolated_e0_development=args.isolated_e0_development,
             e0_development_root=args.e0_development_root, e0_review=args.e0_review, e0_phase3=args.e0_phase3,
-            e0_publication=args.e0_publication,
+            e0_publication=args.e0_publication, continuous_cpu_research=args.continuous_cpu_research,
         )
         print(json.dumps(result))
     except (OSError, ValueError, RuntimeError) as exc:
         print(json.dumps({"status": str(exc).split(":", 1)[0], "reason": str(exc)}))
         return 0 if args.continuous and str(exc).split(":", 1)[0] in {RESPONSE_INVALID, "UNKNOWN_OUTCOME"} else 1
     return 0 if result["status"] in {"COMPLETE", "TURN_LIMIT", "STOPPED"} or (
+        args.continuous_cpu_research and result["status"] in {"WAIT_RESET", "WAIT_RESOURCE"}
+    ) or (
         args.continuous and (
             result["status"] in {RESPONSE_INVALID, "UNKNOWN_OUTCOME"}
             or (result["status"] in {"SCIENTIFIC_HOLD", "WAIT_PROTOCOL"}
