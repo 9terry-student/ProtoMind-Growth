@@ -10,6 +10,8 @@ from typing import Any, Dict, List
 import pytest
 
 from pm_autonomous import codex_orchestrator
+from pm_autonomous.adapters import get_platform_adapter
+from pm_autonomous.adapters.base import CpuObservation
 from pm_autonomous.blind_env import FROZEN_V101_CONFIRMATION_SEEDS
 from pm_autonomous.codex_orchestrator import CodexQuotaExhausted, drive
 from pm_autonomous.continuous_research import (
@@ -20,6 +22,7 @@ from pm_autonomous.continuous_research import (
     validate_continuous_proposal,
     validate_critic_output,
 )
+from pm_autonomous.continuous_portfolio import select_topic
 from pm_autonomous.core import (
     CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
     Ledger,
@@ -30,6 +33,14 @@ from pm_autonomous.core import (
     sha_file,
     utc_now_iso,
 )
+
+
+@pytest.fixture(autouse=True)
+def isolated_test_cpu_capacity(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Live host load is shared with the scheduled worker; these fixtures have
+    # a separate lease database and run real, small CPU subprocesses.
+    monkeypatch.setattr(type(get_platform_adapter()), "observe_cpu",
+                        lambda self: CpuObservation(True, 1, 2 ** 24, "test fixture"))
 
 
 def _make_held_e0_runtime(tmp_path: Path) -> RuntimePaths:
@@ -170,9 +181,9 @@ for s in seeds:
     control_score = 0.55 + 0.04 * (sum(world) / len(world))
     treatment_score = control_score + {effect_size!r} + 0.005 * math.sin(s % 19)
     delta = treatment_score - control_score
-    if delta > 1e-6:
+    if delta > 1e-12:
         wins += 1
-    elif delta < -1e-6:
+    elif delta < -1e-12:
         losses += 1
     else:
         ties += 1
@@ -180,22 +191,24 @@ for s in seeds:
     c_vals.append(control_score)
     per_seed.append({{
         "seed": int(s),
-        "treatment": round(treatment_score, 6),
-        "control": round(control_score, 6),
-        "delta": round(delta, 6),
+        "observations": len(world),
+        "treatment": treatment_score,
+        "control": control_score,
+        "delta": delta,
     }})
 
 t_mean = statistics.fmean(t_vals)
 c_mean = statistics.fmean(c_vals)
 out = {{
     "input_sha256": expected_sha,
-    "treatment_metrics": {{"accuracy": round(t_mean, 6), "std": round(statistics.pstdev(t_vals), 6)}},
-    "control_metrics": {{"accuracy": round(c_mean, 6), "std": round(statistics.pstdev(c_vals), 6)}},
+    "treatment_metrics": {{"accuracy": t_mean, "std": round(statistics.pstdev(t_vals), 6)}},
+    "control_metrics": {{"accuracy": c_mean, "std": round(statistics.pstdev(c_vals), 6)}},
     "comparison": {{
         "primary_metric": "accuracy",
-        "treatment_mean": round(t_mean, 6),
-        "control_mean": round(c_mean, 6),
-        "delta": round(t_mean - c_mean, 6),
+        "higher_is_better": True,
+        "treatment_mean": t_mean,
+        "control_mean": c_mean,
+        "delta": t_mean - c_mean,
         "wins": wins,
         "ties": ties,
         "losses": losses,
@@ -225,6 +238,9 @@ def _proposal_template(idx: int, parent_id: str) -> Dict[str, Any]:
         "metrics_plan": ["accuracy", "delta", "wins_ties_losses"],
         "dev_seed_count": 6,
         "budget_seconds": 30,
+        "research_topic": "B",
+        "generator_spec": "Matched seed-driven Gaussian observations",
+        "novelty_rationale": f"Distinct fixture intervention {idx}",
     }
 
 
@@ -272,6 +288,7 @@ def test_four_cycle_autonomous_loop_and_official_e0_preservation(tmp_path: Path)
                 "theory_update": f"Updated mechanism understanding after cycle {n}.",
                 "limitations": "Synthetic CPU worlds only.",
                 "next_experiment": f"FOLLOWUP_TARGET_AFTER_CYCLE_{n}: test counter-mechanism {n + 1}.",
+                "information_value": "material",
             }
         raise AssertionError(f"unexpected role {role}")
 
@@ -348,6 +365,7 @@ def test_executor_automatic_bounded_repair_without_user_approval(tmp_path: Path)
             "theory_update": "Confirmed.",
             "limitations": "Synthetic CPU.",
             "next_experiment": "Test noise sensitivity.",
+            "information_value": "material",
         }
 
     out = run_continuous_cpu_research(paths, max_cycles=1, mirror_drive=False, role_runner=role_runner)
@@ -442,6 +460,7 @@ def test_quota_auto_wait_and_zero_duplicate_mid_cycle_resume(tmp_path: Path) -> 
                 "theory_update": "Confirmed.",
                 "limitations": "Synthetic CPU.",
                 "next_experiment": "Next step.",
+                "information_value": "material",
             }
         raise AssertionError(role)
 
@@ -544,17 +563,18 @@ for s in seeds:
     t = c * 0.7
     t_vals.append(t)
     c_vals.append(c)
-    per_seed.append({"seed": int(s), "treatment": round(t, 6), "control": round(c, 6), "delta": round(t - c, 6)})
+    per_seed.append({"seed": int(s), "observations": len(w), "treatment": t, "control": c, "delta": t - c})
 t_mean, c_mean = float(np.mean(t_vals)), float(np.mean(c_vals))
 print(json.dumps({
     "input_sha256": expected_sha,
-    "treatment_metrics": {"mse": round(t_mean, 6)},
-    "control_metrics": {"mse": round(c_mean, 6)},
+    "treatment_metrics": {"mse": t_mean},
+    "control_metrics": {"mse": c_mean},
     "comparison": {
         "primary_metric": "mse",
-        "treatment_mean": round(t_mean, 6),
-        "control_mean": round(c_mean, 6),
-        "delta": round(t_mean - c_mean, 6),
+        "higher_is_better": False,
+        "treatment_mean": t_mean,
+        "control_mean": c_mean,
+        "delta": t_mean - c_mean,
         "wins": len(seeds), "ties": 0, "losses": 0,
     },
     "per_seed": per_seed,
@@ -577,10 +597,65 @@ print(json.dumps({
             "theory_update": "Confirmed.",
             "limitations": "Synthetic CPU.",
             "next_experiment": "Proceed.",
+            "information_value": "material",
         }
 
     out = run_continuous_cpu_research(paths, max_cycles=1, mirror_drive=False, role_runner=runner)
     assert out["status"] == "COMPLETE"
     cdir = next((paths.research_root / "continuous_cpu" / "cycles").glob("cc-*"))
     assert load_json(cdir / "VERIFICATION_RECEIPT.json")["attempt"] == 1
+
+
+@pytest.mark.parametrize(("count", "assessment", "reason"), [
+    (4, "INCONCLUSIVE", "four_consecutive_unresolved"),
+    (8, "SUPPORTED", "eight_consecutive_low_information"),
+])
+def test_portfolio_switch_keeps_branch_lineage(count: int, assessment: str, reason: str) -> None:
+    history = [{"research_topic": "B", "hypothesis_id": f"b-{i}", "assessment": assessment,
+                "information_value": "low", "completed_at": str(i + 1)} for i in range(count)]
+    history[:0] = [
+        {"research_topic": "A", "hypothesis_id": "a-0", "completed_at": "0"},
+        {"research_topic": "C", "hypothesis_id": "c-0", "completed_at": "0"},
+        {"research_topic": "G", "hypothesis_id": "g-0", "completed_at": "0"},
+    ]
+    choice = select_topic(history, [])
+    assert choice["selected_topic"] == "C"
+    assert choice["parent_hypothesis_id"] == "c-0"
+    assert choice["previous_global_hypothesis_id"] == f"b-{count - 1}"
+    assert choice["reason"] == reason
+    assert choice["candidates"]["B"]["eligible"] is False
+    history[-1]["assessment"] = "SUPPORTED"
+    history[-1]["information_value"] = "material"
+    assert select_topic(history, [])["selected_topic"] == "B"
+
+
+def test_verified_worker_rejects_matching_placeholders(tmp_path: Path) -> None:
+    paths = _make_held_e0_runtime(tmp_path)
+    response = _deterministic_experiment_source(0.1)
+    cycle_calls = []
+
+    def role_runner(*, role_dir: Path, role: str, prompt: str, transport: Dict[str, Any]) -> Dict[str, Any]:
+        cycle_calls.append(role)
+        if role == "director":
+            return _proposal_template(1, "BASE-MEM-REV23")
+        if role == "executor":
+            source = response if role_dir.name.endswith("repair-1") else response.replace(
+                '"observations": len(world)', '"observations": 0')
+            return {"summary": "test measurement contract", "python_source": source}
+        return {
+            "assessment": "SUPPORTED", "information_value": "material", "summary": "Matched assay.",
+            "control_analysis": "Controls passed.", "falsification_result": "Threshold survived.",
+            "theory_update": "Limited update.", "limitations": "Synthetic assay.", "next_experiment": "Change the noise.",
+        }
+
+    outcome = run_continuous_cpu_research(paths, max_cycles=1, mirror_drive=False, role_runner=role_runner)
+    assert outcome["status"] == "COMPLETE"
+    assert cycle_calls == ["director", "executor", "executor", "critic"]
+    folder = next((paths.research_root / "continuous_cpu" / "cycles").iterdir())
+    assert "no evaluated observations" in load_json(folder / "EXECUTOR_ERROR.json")["error"]
+    verification = load_json(folder / "VERIFICATION_RECEIPT.json")
+    assert verification["attempt"] == 2
+    for worker in verification["workers"]:
+        assert set(worker["environment"]["threads"].values()) == {"1"}
+        assert all(pool["num_threads"] == 1 for pool in worker["environment"]["native_pools"])
 

@@ -16,6 +16,7 @@ never resumed by this lane.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from hashlib import sha256
 import json
 import math
 import os
@@ -29,6 +30,8 @@ import uuid
 from .adapters import get_platform_adapter
 from .blind_env import FROZEN_V101_CONFIRMATION_SEEDS, generate_disjoint_dev_seeds
 from .broker import ResourceBroker
+from .continuous_archive import DRIVE_ROOT, publish_backlog
+from .continuous_portfolio import LEGACY_TOPIC, select_topic
 from .core import (
     CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
     Ledger,
@@ -44,7 +47,7 @@ from .core import (
     utc_now_iso,
 )
 from .isolation import equivalent
-from .research_runner import inspect_research_source, run_research_source
+from .research_runner import CPU_THREAD_ENV, inspect_research_source, resolve_research_python, run_research_source
 from .succession import require_continuous_authority
 
 HELD_OFFICIAL_CYCLE_IDS: frozenset[str] = frozenset({
@@ -114,6 +117,23 @@ CRITIC_SCHEMA: Dict[str, Any] = {
         "next_experiment": {"type": "string"},
     },
     "additionalProperties": False,
+}
+
+PORTFOLIO_PROPOSAL_SCHEMA = {
+    **PROPOSAL_SCHEMA,
+    "required": [*PROPOSAL_SCHEMA["required"], "research_topic", "generator_spec", "novelty_rationale"],
+    "properties": {
+        **PROPOSAL_SCHEMA["properties"],
+        **{key: {"type": "string"} for key in ("research_topic", "generator_spec", "novelty_rationale")},
+    },
+}
+PORTFOLIO_CRITIC_SCHEMA = {
+    **CRITIC_SCHEMA,
+    "required": [*CRITIC_SCHEMA["required"], "information_value"],
+    "properties": {
+        **CRITIC_SCHEMA["properties"],
+        "information_value": {"type": "string", "enum": ["low", "material"]},
+    },
 }
 
 
@@ -236,6 +256,10 @@ def _append_continuous_memory(paths: RuntimePaths, record: Dict[str, Any], inter
         "next_experiment": interp["next_experiment"],
         "completed_at": record["completed_at"],
     }
+    for key in ("research_topic", "portfolio_reason", "hypothesis_origin", "information_value",
+                "evidence_status", "core_component"):
+        if key in record:
+            entry[key] = record[key]
     updated = {
         **current,
         "revision": next_rev,
@@ -256,7 +280,10 @@ def _append_continuous_memory(paths: RuntimePaths, record: Dict[str, Any], inter
             "summary": interp["summary"][:600],
             "theory_update": interp["theory_update"][:600],
         }]
-    once_write_json(mem_dir / f"revision-{next_rev:06d}.json", updated)
+    revision_path = mem_dir / f"revision-{next_rev:06d}.json"
+    if revision_path.is_file():
+        updated["updated_at"] = load_json(revision_path)["updated_at"]
+    once_write_json(revision_path, updated)
     atomic_write_json(mem_dir / "LATEST.json", updated)
     return updated
 
@@ -275,6 +302,7 @@ def validate_continuous_proposal(
     prior_hypothesis_ids: set[str],
     prior_fingerprints: set[str],
     expected_parent_id: str,
+    portfolio: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     if not isinstance(proposal, dict):
         raise ValueError("proposal must be a JSON object")
@@ -336,12 +364,27 @@ def validate_continuous_proposal(
     if fp in prior_fingerprints:
         raise ValueError("duplicate proposal protocol fingerprint")
 
-    # Ensure explicit parent linkage to previous cycle (or BASE-MEM-REV23 for first cycle)
+    if portfolio is not None:
+        if proposal.get("research_topic") != portfolio["selected_topic"]:
+            raise ValueError("proposal research_topic must match the selected portfolio branch")
+        if cleaned["parent_hypothesis_id"] != expected_parent_id:
+            raise ValueError("proposal parent_hypothesis_id must match the selected branch parent")
+        for key in ("generator_spec", "novelty_rationale"):
+            value = proposal.get(key)
+            if not isinstance(value, str) or not value.strip() or len(value) > 3000:
+                raise ValueError(f"proposal {key} must be nonempty and at most 3000 characters")
+            cleaned[key] = value.strip()
+        cleaned["research_topic"] = portfolio["selected_topic"]
+
+    # Preserve existing proposal handling for cycles already in flight.
     cleaned["parent_hypothesis_id"] = expected_parent_id
     return cleaned
 
 
-def validate_experiment_result(result: Any, *, expected_input_sha256: str, expected_seed_count: int) -> Dict[str, Any]:
+def validate_experiment_result(
+    result: Any, *, expected_input_sha256: str, expected_seed_count: int,
+    expected_seeds: Optional[List[int]] = None, core_assay: bool = False,
+) -> Dict[str, Any]:
     if not isinstance(result, dict):
         raise ValueError("experiment output must be a JSON object")
     if not _finite_tree(result):
@@ -387,10 +430,55 @@ def validate_experiment_result(result: Any, *, expected_input_sha256: str, expec
         raise ValueError("falsifier_detail must be a non-empty string")
     if type(result["controls_passed"]) is not bool:
         raise ValueError("controls_passed must be boolean")
+    if expected_seeds is not None:
+        direction = comp.get("higher_is_better")
+        if type(direction) is not bool:
+            raise ValueError("comparison.higher_is_better must be boolean")
+        for seed, row in zip(expected_seeds, per_seed, strict=True):
+            if not isinstance(row, dict) or type(row.get("seed")) is not int or row["seed"] != seed:
+                raise ValueError("per_seed must contain the exact issued seeds in order")
+            if type(row.get("observations")) is not int or row["observations"] < 1:
+                raise ValueError("no evaluated observations for an issued seed")
+            if any(type(row.get(key)) not in (int, float) for key in ("treatment", "control", "delta")):
+                raise ValueError("per_seed treatment, control and delta must be numeric")
+            if not _metric_equal(row["delta"], row["treatment"] - row["control"]):
+                raise ValueError("per_seed delta does not match the two arms")
+            if core_assay:
+                _validate_core_trace_counts(row)
+        deltas = [row["delta"] * (1 if direction else -1) for row in per_seed]
+        means = [math.fsum(row[arm] for row in per_seed) / expected_seed_count for arm in ("treatment", "control")]
+        if (not all(_metric_equal(actual, expected) for actual, expected in zip(
+                [comp["treatment_mean"], comp["control_mean"], comp["delta"]],
+                [*means, means[0] - means[1]], strict=True))
+                or [comp["wins"], comp["ties"], comp["losses"]] != [
+                    sum(d > 1e-12 for d in deltas), sum(abs(d) <= 1e-12 for d in deltas),
+                    sum(d < -1e-12 for d in deltas)]):
+            raise ValueError("primary comparison does not reconcile to the issued-seed measurements")
     return result
 
 
-def validate_critic_output(interp: Any, *, result: Dict[str, Any]) -> Dict[str, Any]:
+def _metric_equal(left: float, right: float) -> bool:
+    return math.isclose(left, right, rel_tol=1e-10, abs_tol=1e-12)
+
+
+def _validate_core_trace_counts(row: Dict[str, Any]) -> None:
+    metrics = row.get("core_trace")
+    keys = ("observed", "questions_generated", "question_actions", "feedback_observed",
+            "verified_updates", "later_reuse")
+    if not isinstance(metrics, dict) or any(type(metrics.get(key)) is not int or metrics[key] < 0 for key in keys):
+        raise ValueError("missing measured Core trace counts")
+    actions = metrics["question_actions"]
+    if not (metrics["observed"] > 0 and actions <= metrics["questions_generated"]
+            and actions <= metrics["feedback_observed"] <= metrics["observed"]):
+        raise ValueError("inconsistent Core observation and action counts")
+    controls = metrics.get("control_outcomes")
+    if (not isinstance(controls, dict)
+            or set(controls) != {"question_removed", "question_replaced", "random", "simple_learner"}
+            or any(type(value) not in (int, float) for value in controls.values())):
+        raise ValueError("missing matched Core control outcomes")
+
+
+def validate_critic_output(interp: Any, *, result: Dict[str, Any], portfolio: bool = False) -> Dict[str, Any]:
     if not isinstance(interp, dict):
         raise ValueError("critic output must be a JSON object")
     for key in CRITIC_SCHEMA["required"]:
@@ -403,7 +491,7 @@ def validate_critic_output(interp: Any, *, result: Dict[str, Any]) -> Dict[str, 
     if (result["falsifier_triggered"] or not result["controls_passed"]) and assessment == "SUPPORTED":
         # Scientific honesty invariant: a triggered falsifier or failed control cannot be SUPPORTED.
         assessment = "FALSIFIED" if result["falsifier_triggered"] else "INCONCLUSIVE"
-    return {
+    reviewed = {
         "assessment": assessment,
         "summary": interp["summary"].strip(),
         "control_analysis": interp["control_analysis"].strip(),
@@ -412,6 +500,17 @@ def validate_critic_output(interp: Any, *, result: Dict[str, Any]) -> Dict[str, 
         "limitations": interp["limitations"].strip(),
         "next_experiment": interp["next_experiment"].strip(),
     }
+    if portfolio:
+        if interp.get("information_value") not in {"low", "material"}:
+            raise ValueError("critic information_value must be low or material")
+        if not result["controls_passed"]:
+            reviewed["assessment"] = "INCONCLUSIVE"
+            reviewed["information_value"] = "low"
+        else:
+            if result["falsifier_triggered"]:
+                reviewed["assessment"] = "FALSIFIED"
+            reviewed["information_value"] = interp["information_value"]
+    return reviewed
 
 
 def _director_prompt(
@@ -421,8 +520,11 @@ def _director_prompt(
     expected_parent_id: str,
     prior_hypothesis_ids: List[str],
     repair_error: Optional[str] = None,
+    portfolio: Optional[Dict[str, Any]] = None,
 ) -> str:
     completed = memory.get("completed_cycles", [])
+    if portfolio is not None:
+        completed = [entry for entry in completed if entry.get("research_topic") == portfolio["selected_topic"]]
     recent_completed = completed[-6:]
     latest = completed[-1] if completed else None
     packet = {
@@ -435,7 +537,10 @@ def _director_prompt(
         "completed_continuous_cycles": recent_completed,
         "latest_completed_cycle": latest,
         "prior_hypothesis_ids_do_not_repeat": prior_hypothesis_ids[-20:],
-        "recent_next_questions": memory.get("next_questions", [])[-5:],
+        "recent_next_questions": (
+            [entry["next_experiment"] for entry in completed[-5:]]
+            if portfolio is not None else memory.get("next_questions", [])[-5:]
+        ),
     }
     instruction = (
         "You are the autonomous Research Director for ProtoMind running in ContraMamba-style continuous isolated-CPU mode. "
@@ -446,7 +551,28 @@ def _director_prompt(
         "The Supervisor automatically issues fresh cryptographically disjoint 64-bit development seeds in INPUT.json['dev_seeds'] "
         "(length = dev_seed_count); your falsifier and validity checks must evaluate directly on whatever dev_seeds are issued in INPUT.json.\n"
     )
-    if latest is not None:
+    if portfolio is not None:
+        packet["portfolio_selection"] = portfolio
+        instruction += (
+            f"Use research_topic={portfolio['selected_topic']!r} and parent_hypothesis_id={expected_parent_id!r}. "
+            "Specify a standalone synthetic data generator, distributions, RNG stream mapping, split rules, "
+            "matched control and measurable decision thresholds so an independent Executor can implement it from "
+            "this packet alone. Provide generator_spec and novelty_rationale. Prior cycle numbers and artifacts "
+            "are lineage references only. No unavailable dependencies or confirmation data. Specify a falsifier "
+            "that can be applied with positive evaluation counts for every seed. Budget covers BOTH worker runs. "
+            "The host verifies single-threaded BLAS and fresh-worker replay; do not request in-worker launch or "
+            "thread inspection. An externally proposed experiment is a Codex hypothesis.\n"
+        )
+        if portfolio["selected_topic"] == "A":
+            instruction += (
+                "Use the pinned existing InquiryCore component on a newly specified synthetic environment. Measure "
+                "observation, internally emitted question, chosen action, environment feedback, verified knowledge "
+                "update and later reuse. Use equal observation/action budgets for Core treatment, question removal, "
+                "question replacement, random and simple learner controls.\n"
+            )
+        if latest is not None:
+            instruction += "Follow up on the latest completed result in this branch with a distinct discriminating test.\n"
+    elif latest is not None:
         instruction += (
             f"IMPORTANT FOLLOW-UP REQUIREMENT: The previous cycle {latest['cycle_id']} ({latest['hypothesis_id']}) "
             f"produced assessment={latest['assessment']} with next_experiment={latest['next_experiment']!r}. "
@@ -461,7 +587,7 @@ def _director_prompt(
         instruction += f"PREVIOUS PROPOSAL WAS REJECTED WITH ERROR: {repair_error}. Fix this exact issue.\n"
     instruction += (
         "Return ONLY JSON wrapped in the response_json string field matching this schema: "
-        + canonical(PROPOSAL_SCHEMA)
+        + canonical(PORTFOLIO_PROPOSAL_SCHEMA if portfolio is not None else PROPOSAL_SCHEMA)
         + "\n\nRESEARCH CONTEXT:\n"
         + canonical(packet)
     )
@@ -494,11 +620,38 @@ def _executor_prompt(
         "   Note: wins + ties + losses MUST equal len(dev_seeds). Keep treatment_metrics/control_metrics compact (summary scalars only, no large per-world arrays). Finish well within budget_seconds!\n"
     )
     if repair_error:
+        repair_instruction = "PREVIOUS SCRIPT FAILED — FIX THE BUG AND RETURN COMPLETE WORKING python_source:"
+        if "research_topic" in proposal:
+            repair_instruction = (
+                "PREVIOUS SCRIPT FAILED — fix only the technical bug. Keep the exact generator, seed mapping, "
+                "arms, thresholds and budget from the immutable proposal. Return complete python_source:"
+            )
         instruction += (
-            "\nPREVIOUS SCRIPT FAILED — FIX THE BUG AND RETURN COMPLETE WORKING python_source:\n"
+            "\n" + repair_instruction + "\n"
             + canonical(repair_error)
             + "\n"
         )
+    if "research_topic" in proposal:
+        instruction += (
+            "\nThe full generator and evaluation must be implemented in this script. Inputs are limited to INPUT.json. "
+            "Use each full 64-bit seed with random.Random(seed) or numpy.random.default_rng(seed), with independent "
+            "derived streams where preregistered. Missing data, no evaluated units or missing formulas must raise "
+            "an error. Never emit defaults, surrogate metrics or artificial ties for unevaluated cases. "
+            "Add a positive integer observations to each measured per_seed row, ordered by issued seed. "
+            "The delta is treatment minus control. Set comparison.higher_is_better to a boolean, summarize the "
+            "unweighted means over roots, and count absolute oriented deltas <=1e-12 as ties. "
+            "The host independently executes the replay and verifies runtime and numerical-library thread counts. "
+            "Use the combined wall budget in both runs together. Do not inspect host state or launch subprocesses.\n"
+        )
+        if proposal["research_topic"] == "A":
+            instruction += (
+                "Import InquiryCore from protomind_inquiry_core (the harness loads and pins this audited component). "
+                "Measure Core's real prepare/decide, observe and later predict outputs. Record per_seed.core_trace "
+                "with integer observed, questions_generated, question_actions, feedback_observed, verified_updates "
+                "and later_reuse from those outputs, and control_outcomes with numerical question_removed, "
+                "question_replaced, random, simple_learner results from matched arms. If no questions are generated "
+                "in a valid assay, report zero and apply the preregistered scientific decision.\n"
+            )
     instruction += "\nPROPOSAL:\n" + canonical(proposal) + "\nINPUT_SUMMARY:\n" + canonical(input_schema)
     return instruction
 
@@ -511,6 +664,17 @@ def _critic_prompt(
     repair_error: Optional[str] = None,
 ) -> str:
     extra = f"PREVIOUS CRITIC OUTPUT WAS REJECTED WITH ERROR: {repair_error}. Fix this exact issue.\n" if repair_error else ""
+    portfolio = "research_topic" in proposal
+    if portfolio:
+        result = {key: result[key] for key in (
+            "comparison", "per_seed", "controls_passed", "falsifier_triggered")}
+        extra += (
+            "Use numerical claims only from the supplied measured fields. Distinguish passed controls from the "
+            "scientific falsifier. Classify information_value as material for a verified new result, a discriminating "
+            "negative result or a substantive independent replication, even with tiny effects. Use low for near-"
+            "duplicates, unresolved results without new constraints, or failed controls. An external Director's "
+            "hypothesis is never a Core-generated question. Attribute Core behavior only to measured trace counts.\n"
+        )
     return (
         "You are the autonomous Scientific Critic for ProtoMind. Do NOT use tools or inspect files. "
         "Analyze ONLY the verified empirical results below against the preregistered hypothesis, control arm, and falsifier. "
@@ -518,7 +682,7 @@ def _critic_prompt(
         "Respect claim_limit (synthetic CPU evidence only). Propose a concrete, high-information next_experiment directly motivated by these numbers.\n"
         + extra
         + "Return ONLY JSON wrapped in the response_json string field matching this schema: "
-        + canonical(CRITIC_SCHEMA)
+        + canonical(PORTFOLIO_CRITIC_SCHEMA if portfolio else CRITIC_SCHEMA)
         + "\n\nVERIFIED CYCLE EVIDENCE:\n"
         + canonical({"proposal": proposal, "result": result, "verification": verification})
     )
@@ -638,7 +802,7 @@ def _codex_role_turn(
 
 
 def _mirror_to_drive_best_effort(paths: RuntimePaths, status_payload: Dict[str, Any], cycle_dir: Optional[Path] = None) -> None:
-    drive_root = Path(r"G:\내 드라이브\ProtoMind-Research\AntigravityContinuous\continuous_cpu")
+    drive_root = DRIVE_ROOT
     if not drive_root.parent.exists():
         return
     try:
@@ -664,6 +828,65 @@ def _log_progress(msg: str) -> None:
         sys.stderr.flush()
     except OSError:
         pass
+
+
+def _run_portfolio_worker(
+    *, cycle_dir: Path, name: str, attempt: int, source: str, input_path: Path,
+    input_sha: str, seeds: List[int], core_source: Optional[Path], deadline: float,
+    work_dir: Path, artifacts_dir: Path, run_options: Dict[str, Any],
+) -> tuple[Dict[str, Any], Dict[str, Any]]:
+    receipt_path = cycle_dir / f"WORKER-{attempt}-{name}.json"
+    source_sha = sha256(source.encode("utf-8")).hexdigest()
+    expected = {"input_sha256": input_sha, "source_sha256": source_sha,
+                "core_sha256": sha_file(core_source) if core_source is not None else None}
+    if receipt_path.is_file():
+        receipt = load_json(receipt_path)
+    else:
+        # An interrupted attempt leaves logs but no receipt. A fresh directory
+        # avoids using files or process observations from the interrupted worker.
+        worker_dir = work_dir / uuid.uuid4().hex[:12]
+        worker_artifacts = artifacts_dir / worker_dir.name
+        result = run_research_source(
+            source=source, input_path=input_path, output_path=worker_dir / "RESULT.json",
+            work_dir=worker_dir, artifacts_dir=worker_artifacts, deadline=deadline,
+            continuous_contract=True, core_source=core_source, **run_options,
+        )
+        execution = load_json(worker_dir / "EXECUTION.json")
+        observation = load_json(worker_dir / "_input_observation.json")
+        if (execution["input_sha256"] != input_sha or execution["source_sha256"] != source_sha
+                or observation["input_sha256"] != input_sha or observation["source_sha256"] != source_sha
+                or observation["input_open_count"] < 1):
+            raise RuntimeError("INTEGRITY_FAILURE:worker input/source binding")
+        receipt = {
+            **expected, "result": result, "result_sha256": digest(result),
+            "environment": observation["environment"], "harness_sha256": execution["harness_sha256"],
+            "elapsed_seconds": execution["elapsed_seconds"], "rss_mib": execution["rss_mib"],
+            "artifact_sha256": execution["artifact_sha256"],
+        }
+    if (any(receipt.get(key) != value for key, value in expected.items())
+            or receipt["environment"]["threads"] != CPU_THREAD_ENV
+            or receipt["environment"]["core_sha256"] != expected["core_sha256"]
+            or digest(receipt["result"]) != receipt["result_sha256"]):
+        raise RuntimeError("INTEGRITY_FAILURE:worker receipt binding")
+    result = validate_experiment_result(
+        receipt["result"], expected_input_sha256=input_sha, expected_seed_count=len(seeds),
+        expected_seeds=seeds, core_assay=core_source is not None,
+    )
+    once_write_json(receipt_path, receipt)
+    return result, {k: v for k, v in receipt.items() if k != "result"}
+
+
+def _verify_completed_execution(cycle_dir: Path, receipt: dict, result: dict, input_sha: str) -> None:
+    attempt = receipt["attempt"]
+    suffix = "" if attempt == 1 else f"-repair-{attempt - 1}"
+    code = load_json(cycle_dir / f"EXECUTOR_CODE{suffix}.json")["python_source"]
+    if not (receipt["deterministic_replay_matched"] is True
+            and receipt["input_sha256"] == result["input_sha256"] == input_sha
+            and receipt["source_sha256"] == digest(code)
+            and receipt["run1_sha256"] == digest(result)
+            and receipt["controls_passed"] is result["controls_passed"]
+            and receipt["falsifier_triggered"] is result["falsifier_triggered"]):
+        raise RuntimeError("INTEGRITY_FAILURE:completed CPU receipt does not match source, input or result")
 
 
 def _write_lane_status(
@@ -719,6 +942,7 @@ def run_continuous_cpu_research(
     max_cycles: Optional[int] = None,
     wait_for_quota_reset: bool = False,
     mirror_drive: bool = True,
+    mirror_git: bool = False,
     role_runner: Optional[Callable[..., Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Run ContraMamba-style continuous isolated-CPU experiments under CONTINUOUS_AUTONOMOUS_AUTHORITY_ID.
@@ -787,12 +1011,25 @@ def run_continuous_cpu_research(
         completed_this_run = 0
         latest_cycle_dir: Optional[Path] = None
 
+        def preserve() -> None:
+            for drive, git in ((mirror_drive, False), (False, mirror_git)):
+                if not (drive or git):
+                    continue
+                try:
+                    publish_backlog(paths, ledger, memory, drive=drive, git=git)
+                except (OSError, RuntimeError, ValueError, TimeoutError) as exc:
+                    if str(exc).startswith("INTEGRITY_FAILURE:"):
+                        raise
+                    channel = "Drive" if drive else "GitHub"
+                    _log_progress(f"evidence preservation pending ({channel}): {exc}")
+                    append_error_log(lane, stage="PUBLICATION", category="WAIT_BACKUP", error=str(exc))
+
         try:
             ledger.verify()
             broker.recover()
             memory = _init_continuous_memory(paths)
             state["memory_revision"] = memory["revision"]
-            state["consecutive_technical_failures"] = 0
+            state.setdefault("consecutive_technical_failures", 0)
 
             while True:
                 if stop.exists():
@@ -800,6 +1037,10 @@ def run_continuous_cpu_research(
                         paths, state, status_label="STOPPED", reason="operator STOP_REQUEST.json present",
                         latest_cycle_dir=latest_cycle_dir, mirror_drive=mirror_drive,
                     )
+
+                # Existing scheduled invocations also repair any interrupted publication.
+                if completed_this_run == 0 or not state.get("current_cycle"):
+                    preserve()
 
                 if max_cycles is not None and completed_this_run >= max_cycles:
                     return _write_lane_status(
@@ -838,6 +1079,7 @@ def run_continuous_cpu_research(
                         "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
                         "memory_revision": memory["revision"],
                         "created_at": utc_now_iso(),
+                        "portfolio_enabled": True,
                     })
                     state["current_cycle"] = str(cycle_dir)
                     atomic_write_json(state_path, state)
@@ -851,8 +1093,19 @@ def run_continuous_cpu_research(
 
                 try:
                     # ---- STAGE 1: DIRECTOR (Hypothesis & Control Design) ----
+                    origin = load_json(cycle_dir / "ORIGIN.json")
+                    portfolio = None
+                    if origin.get("portfolio_enabled") is True:
+                        portfolio_path = cycle_dir / "PORTFOLIO.json"
+                        if not portfolio_path.is_file():
+                            once_write_json(portfolio_path, select_topic(
+                                memory["completed_cycles"], ledger.records("TECHNICAL_FAILURE"),
+                            ))
+                        portfolio = load_json(portfolio_path)
                     proposal_path = cycle_dir / "PROPOSAL.json"
                     expected_parent = state.get("last_hypothesis_id") or "BASE-MEM-REV23"
+                    if portfolio is not None:
+                        expected_parent = portfolio["parent_hypothesis_id"]
                     if not proposal_path.is_file():
                         prior_hids = set(state.get("hypothesis_ids", []))
                         prior_fps = set(state.get("protocol_fingerprints", []))
@@ -866,6 +1119,7 @@ def run_continuous_cpu_research(
                                 expected_parent_id=expected_parent,
                                 prior_hypothesis_ids=state.get("hypothesis_ids", []),
                                 repair_error=repair_err,
+                                portfolio=portfolio,
                             )
                             try:
                                 raw_prop = call_role(rdir, "director", prompt, ENVELOPE)
@@ -874,6 +1128,7 @@ def run_continuous_cpu_research(
                                     prior_hypothesis_ids=prior_hids,
                                     prior_fingerprints=prior_fps,
                                     expected_parent_id=expected_parent,
+                                    portfolio=portfolio,
                                 )
                                 break
                             except ValueError as exc:
@@ -892,6 +1147,11 @@ def run_continuous_cpu_research(
                     _log_progress(f"cycle={cycle_id} stage=DIRECTOR_DONE hid={proposal['hypothesis_id']} parent={proposal['parent_hypothesis_id']}")
 
                     # ---- STAGE 2: DISJOINT DEV SEEDS + INPUT.json ----
+                    core_source = None
+                    if proposal.get("research_topic") == "A":
+                        core_source = cycle_dir / "CORE_SOURCE.py"
+                        if not core_source.is_file():
+                            shutil.copyfile(Path(__file__).with_name("e0_inquiry_core.py"), core_source)
                     inp_path = cycle_dir / "INPUT.json"
                     if not inp_path.is_file():
                         exclude = set(FROZEN_V101_CONFIRMATION_SEEDS)
@@ -909,15 +1169,22 @@ def run_continuous_cpu_research(
                             existing_exclude=exclude,
                             resume_registered_batch=True,
                         )
-                        once_write_json(inp_path, {
+                        input_packet = {
                             "schema": "pm_continuous_cpu_input_v1",
                             "cycle_id": cycle_id,
                             "hypothesis_id": proposal["hypothesis_id"],
                             "dev_seeds": dev_seeds,
                             "proposal": proposal,
-                        })
+                        }
+                        if core_source is not None:
+                            input_packet["core_source_sha256"] = sha_file(core_source)
+                        once_write_json(inp_path, input_packet)
                     inp_data = load_json(inp_path)
                     inp_sha = sha_file(inp_path)
+                    if portfolio is not None and (inp_data.get("proposal") != proposal or inp_data.get("cycle_id") != cycle_id):
+                        raise RuntimeError("INTEGRITY_FAILURE:input differs from the saved experiment proposal")
+                    if core_source is not None and inp_data.get("core_source_sha256") != sha_file(core_source):
+                        raise RuntimeError("INTEGRITY_FAILURE:pinned Core component hash mismatch")
 
                     # ---- STAGE 3: EXECUTOR + SANDBOXED CPU RUN + DETERMINISTIC REPLAY (+ BOUNDED REPAIR) ----
                     result_path = cycle_dir / "EXECUTOR_RESULT.json"
@@ -978,6 +1245,9 @@ def run_continuous_cpu_research(
                             try:
                                 inspect_research_source(source_code)
                                 needs_torch = "import torch" in source_code or "from torch" in source_code
+                                python_info = resolve_research_python(
+                                    adapter=adapter, require_torch=needs_torch, require_threadpoolctl=True,
+                                ) if portfolio is not None else None
                                 # Acquire real ResourceBroker CPU lease for sandboxed execution + replay
                                 lease_id = broker.acquire(
                                     resource="cpu",
@@ -989,54 +1259,82 @@ def run_continuous_cpu_research(
                                 )
                                 try:
                                     t0 = time.monotonic()
-                                    r1 = run_research_source(
-                                        source=source_code,
-                                        input_path=inp_path,
-                                        output_path=run1_out,
-                                        work_dir=run1_dir,
-                                        artifacts_dir=art1_dir,
-                                        repo_root=paths.repo_root,
-                                        baseline_root=paths.baseline_root,
-                                        adapter=adapter,
-                                        require_torch=needs_torch,
-                                        max_total_wall_seconds=float(proposal["budget_seconds"]),
-                                        stall_timeout=60.0,
-                                        spin_timeout=120.0,
-                                        max_rss_mib=2048.0,
-                                        heartbeat_path=state_dir / "HEARTBEAT.json",
-                                        error_log_root=lane,
-                                        restrict_role_reads=True,
-                                    )
-                                    r1 = validate_experiment_result(
-                                        r1,
-                                        expected_input_sha256=inp_sha,
-                                        expected_seed_count=len(inp_data["dev_seeds"]),
-                                    )
-                                    # Deterministic independent replay in a clean second sandbox!
-                                    r2 = run_research_source(
-                                        source=source_code,
-                                        input_path=inp_path,
-                                        output_path=run2_out,
-                                        work_dir=run2_dir,
-                                        artifacts_dir=art2_dir,
-                                        repo_root=paths.repo_root,
-                                        baseline_root=paths.baseline_root,
-                                        adapter=adapter,
-                                        require_torch=needs_torch,
-                                        max_total_wall_seconds=float(proposal["budget_seconds"]),
-                                        stall_timeout=60.0,
-                                        spin_timeout=120.0,
-                                        max_rss_mib=2048.0,
-                                        heartbeat_path=state_dir / "HEARTBEAT.json",
-                                        error_log_root=lane,
-                                        restrict_role_reads=True,
-                                    )
-                                    r2 = validate_experiment_result(
-                                        r2,
-                                        expected_input_sha256=inp_sha,
-                                        expected_seed_count=len(inp_data["dev_seeds"]),
-                                    )
-                                    elapsed_both = round(time.monotonic() - t0, 3)
+                                    if portfolio is not None:
+                                        deadline = t0 + proposal["budget_seconds"]
+                                        worker_results = []
+                                        for name, work_dir, artifacts in (
+                                            ("primary", run1_dir, art1_dir), ("replay", run2_dir, art2_dir),
+                                        ):
+                                            worker_result, worker_evidence = _run_portfolio_worker(
+                                                cycle_dir=cycle_dir, name=name, attempt=attempt_idx + 1,
+                                                source=source_code, input_path=inp_path, input_sha=inp_sha,
+                                                seeds=inp_data["dev_seeds"], core_source=core_source, deadline=deadline,
+                                                work_dir=work_dir, artifacts_dir=artifacts,
+                                                run_options={
+                                                    "repo_root": paths.repo_root, "baseline_root": paths.baseline_root,
+                                                    "adapter": adapter, "require_torch": needs_torch,
+                                                    "python_info": python_info, "stop_path": stop, "max_rss_mib": 2048.0,
+                                                    "heartbeat_path": state_dir / "HEARTBEAT.json", "error_log_root": lane,
+                                                },
+                                            )
+                                            worker_results.append((worker_result, worker_evidence))
+                                            if name == "primary":
+                                                deadline -= max(0, worker_evidence["elapsed_seconds"] - (time.monotonic() - t0))
+                                        (r1, primary), (r2, replay) = worker_results
+                                        if primary["environment"] != replay["environment"]:
+                                            raise RuntimeError("ENVIRONMENT_MISMATCH:primary and replay worker versions differ")
+                                        if primary["artifact_sha256"] != replay["artifact_sha256"]:
+                                            raise RuntimeError("NONDETERMINISTIC_REPLAY:worker artifact hashes differ")
+                                        elapsed_both = round(primary["elapsed_seconds"] + replay["elapsed_seconds"], 3)
+                                    else:
+                                        r1 = run_research_source(
+                                            source=source_code,
+                                            input_path=inp_path,
+                                            output_path=run1_out,
+                                            work_dir=run1_dir,
+                                            artifacts_dir=art1_dir,
+                                            repo_root=paths.repo_root,
+                                            baseline_root=paths.baseline_root,
+                                            adapter=adapter,
+                                            require_torch=needs_torch,
+                                            max_total_wall_seconds=float(proposal["budget_seconds"]),
+                                            stall_timeout=60.0,
+                                            spin_timeout=120.0,
+                                            max_rss_mib=2048.0,
+                                            heartbeat_path=state_dir / "HEARTBEAT.json",
+                                            error_log_root=lane,
+                                            restrict_role_reads=True,
+                                        )
+                                        r1 = validate_experiment_result(
+                                            r1,
+                                            expected_input_sha256=inp_sha,
+                                            expected_seed_count=len(inp_data["dev_seeds"]),
+                                        )
+                                        # Deterministic independent replay in a clean second sandbox!
+                                        r2 = run_research_source(
+                                            source=source_code,
+                                            input_path=inp_path,
+                                            output_path=run2_out,
+                                            work_dir=run2_dir,
+                                            artifacts_dir=art2_dir,
+                                            repo_root=paths.repo_root,
+                                            baseline_root=paths.baseline_root,
+                                            adapter=adapter,
+                                            require_torch=needs_torch,
+                                            max_total_wall_seconds=float(proposal["budget_seconds"]),
+                                            stall_timeout=60.0,
+                                            spin_timeout=120.0,
+                                            max_rss_mib=2048.0,
+                                            heartbeat_path=state_dir / "HEARTBEAT.json",
+                                            error_log_root=lane,
+                                            restrict_role_reads=True,
+                                        )
+                                        r2 = validate_experiment_result(
+                                            r2,
+                                            expected_input_sha256=inp_sha,
+                                            expected_seed_count=len(inp_data["dev_seeds"]),
+                                        )
+                                        elapsed_both = round(time.monotonic() - t0, 3)
                                 finally:
                                     broker.release(lease_id, actual=round(time.monotonic() - t0, 3) if "t0" in locals() else None)
 
@@ -1058,15 +1356,18 @@ def run_continuous_cpu_research(
                                     "falsifier_triggered": r1["falsifier_triggered"],
                                     "verified_at": utc_now_iso(),
                                 }
+                                if portfolio is not None:
+                                    final_verify["workers"] = [primary, replay]
+                                    final_verify["combined_budget_seconds"] = proposal["budget_seconds"]
                                 break
                             except Exception as exc:
                                 err_msg = str(exc)
-                                if err_msg.startswith(("STOPPED:", "INTEGRITY_FAILURE:", "WAIT_RESOURCE:")):
+                                if err_msg.startswith(("STOPPED:", "INTEGRITY_FAILURE:", "WAIT_RESOURCE:", "ENVIRONMENT_MISMATCH:")):
                                     raise
                                 repair_err_info = {
                                     "attempt": attempt_idx + 1,
                                     "error": err_msg[-2500:],
-                                    "previous_source": source_code[-6000:],
+                                    "previous_source": source_code if portfolio is not None else source_code[-6000:],
                                 }
                                 once_write_json(error_json_path, repair_err_info)
                                 if attempt_idx >= 2:
@@ -1078,6 +1379,7 @@ def run_continuous_cpu_research(
 
                     exec_result = load_json(result_path)
                     verify_receipt = load_json(verify_path)
+                    _verify_completed_execution(cycle_dir, verify_receipt, exec_result, inp_sha)
                     comp = exec_result["comparison"]
                     _log_progress(
                         f"cycle={cycle_id} stage=EXECUTOR_VERIFIED attempt={verify_receipt['attempt']} "
@@ -1100,7 +1402,7 @@ def run_continuous_cpu_research(
                             )
                             try:
                                 raw_interp = call_role(rdir, "critic", critic_prompt, ENVELOPE)
-                                interp = validate_critic_output(raw_interp, result=exec_result)
+                                interp = validate_critic_output(raw_interp, result=exec_result, portfolio=portfolio is not None)
                                 break
                             except ValueError as exc:
                                 critic_err = str(exc)
@@ -1141,6 +1443,14 @@ def run_continuous_cpu_research(
                             "protocol_fingerprint": _proposal_fingerprint(proposal),
                             "completed_at": utc_now_iso(),
                         }
+                        if portfolio is not None:
+                            record.update({
+                                "research_topic": proposal["research_topic"], "portfolio_reason": portfolio["reason"],
+                                "hypothesis_origin": "CODEX_DIRECTOR", "information_value": interp["information_value"],
+                                "evidence_status": "VALID" if exec_result["controls_passed"] else "CONTROL_INVALID",
+                            })
+                            if core_source is not None:
+                                record["core_component"] = {"name": "InquiryCore", "sha256": sha_file(core_source)}
                         once_write_json(record_path, record)
                     record = load_json(record_path)
 
@@ -1154,16 +1464,17 @@ def run_continuous_cpu_research(
                             "controls_passed": record["controls_passed"],
                             "record_sha256": sha_file(record_path),
                         })
-                        ledger.export_jsonl(reg_dir / "events_snapshot.jsonl")
+                    ledger.export_jsonl(reg_dir / "events_snapshot.jsonl")
 
                     memory = _append_continuous_memory(paths, record, interp)
-                    once_write_json(cycle_dir / "COMPLETED.json", {
-                        "cycle_id": cycle_id,
-                        "hypothesis_id": record["hypothesis_id"],
-                        "assessment": record["assessment"],
-                        "memory_revision": memory["revision"],
-                        "completed_at": utc_now_iso(),
-                    })
+                    if not (cycle_dir / "COMPLETED.json").is_file():
+                        once_write_json(cycle_dir / "COMPLETED.json", {
+                            "cycle_id": cycle_id,
+                            "hypothesis_id": record["hypothesis_id"],
+                            "assessment": record["assessment"],
+                            "memory_revision": memory["revision"],
+                            "completed_at": record["completed_at"],
+                        })
 
                     if record["hypothesis_id"] not in state["hypothesis_ids"]:
                         state["hypothesis_ids"].append(record["hypothesis_id"])
@@ -1222,12 +1533,23 @@ def run_continuous_cpu_research(
                         )
                     if cat in {"DIRECTOR_INVALID", "EXECUTOR_REPAIR_EXHAUSTED", "CRITIC_INVALID"}:
                         # Record technical failure in ledger, clear stuck cycle, and move to a fresh cycle (ContraMamba pattern!)
-                        ledger.add("TECHNICAL_FAILURE", {"cycle_id": cycle_id, "category": cat, "error": msg[:1500]})
+                        failure = {
+                            "cycle_id": cycle_id, "category": cat, "error": msg[:1500],
+                            "research_topic": portfolio["selected_topic"] if portfolio else LEGACY_TOPIC,
+                            "assessment": "TECHNICAL_INVALID", "information_value": "low",
+                            "completed_at": utc_now_iso(),
+                        }
+                        failure_path = cycle_dir / "TECHNICAL_FAILURE.json"
+                        if not failure_path.is_file():
+                            once_write_json(failure_path, failure)
+                        if not any(e.get("cycle_id") == cycle_id for e in ledger.records("TECHNICAL_FAILURE")):
+                            ledger.add("TECHNICAL_FAILURE", load_json(failure_path))
                         ledger.export_jsonl(reg_dir / "events_snapshot.jsonl")
                         state["current_cycle"] = None
                         state["consecutive_technical_failures"] = state.get("consecutive_technical_failures", 0) + 1
                         atomic_write_json(state_path, state)
                         if state["consecutive_technical_failures"] >= 3:
+                            preserve()
                             return _write_lane_status(
                                 paths, state, status_label="TECHNICAL_FAILURE_LIMIT", reason=msg,
                                 latest_cycle_dir=cycle_dir, mirror_drive=mirror_drive,

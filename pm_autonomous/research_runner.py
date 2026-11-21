@@ -41,6 +41,7 @@ ALLOWED_RESEARCH_IMPORT_ROOTS: frozenset[str] = frozenset(
         "numpy",
         "pathlib",
         "pm_autonomous",
+        "protomind_inquiry_core",
         "random",
         "re",
         "statistics",
@@ -65,6 +66,7 @@ FORBIDDEN_RESEARCH_NAMES: frozenset[str] = frozenset(
         "input",
     }
 )
+CPU_THREAD_ENV = dict.fromkeys(("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"), "1")
 
 
 def inspect_research_source(source: str, *, proposal: Optional[Dict[str, Any]] = None) -> bool:
@@ -90,7 +92,7 @@ def inspect_research_source(source: str, *, proposal: Optional[Dict[str, Any]] =
 
 
 RESEARCH_HARNESS_CODE = r"""
-import json, os, pathlib, sys
+import hashlib, json, os, pathlib, sys
 
 code_path = pathlib.Path(sys.argv[1]).resolve()
 input_path = pathlib.Path(sys.argv[2]).resolve()
@@ -103,6 +105,7 @@ read_files = {pathlib.Path(p) for p in json.loads(os.environ.get("PM_RESEARCH_RE
 input_observation = work_dir / "_input_observation.json"
 observe_role = bool(read_roots)
 input_opens = 0
+continuous = os.environ.get("PM_CONTINUOUS_CPU_CONTRACT") == "1"
 
 def inside(path, roots):
     return any(path == root or root in path.parents for root in roots)
@@ -110,12 +113,38 @@ def inside(path, roots):
 try:
     import numpy  # Pre-load authorized NumPy native extensions before audit hook locks down ctypes.
 except ImportError:
-    pass
+    if continuous:
+        raise
 
 if os.environ.get("PM_REQUIRE_TORCH") == "1":
     import torch
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
+
+if continuous:
+    from threadpoolctl import threadpool_info
+    sys.dont_write_bytecode = True
+    core_path = os.environ.get("PM_CONTINUOUS_CORE_SOURCE")
+    if core_path:
+        import importlib.util
+        core_spec = importlib.util.spec_from_file_location("protomind_inquiry_core", core_path)
+        core_module = importlib.util.module_from_spec(core_spec)
+        core_spec.loader.exec_module(core_module)
+        sys.modules[core_spec.name] = core_module
+    pools = threadpool_info()
+    environment = {
+        "python": sys.version,
+        "numpy": numpy.__version__,
+        "threads": {name: os.environ.get(name) for name in
+                    ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")},
+        "native_pools": [{key: pool[key] for key in ("internal_api", "version", "num_threads")}
+                         for pool in pools],
+        "core_sha256": hashlib.sha256(pathlib.Path(core_path).read_bytes()).hexdigest() if core_path else None,
+    }
+    if (set(environment["threads"].values()) != {"1"} or
+            not any(pool["user_api"] == "blas" for pool in pools) or
+            any(pool["num_threads"] != 1 for pool in environment["native_pools"])):
+        raise RuntimeError("RESEARCH_THREAD_LIMIT_UNVERIFIED")
 
 def audit(event, args):
     global input_opens
@@ -162,12 +191,19 @@ def audit(event, args):
 
 sys.addaudithook(audit)
 sys.argv = [str(code_path), str(input_path), expected, str(artifacts_dir)]
-code = compile(code_path.read_bytes(), str(code_path), "exec")
+code_bytes = code_path.read_bytes()
+code = compile(code_bytes, str(code_path), "exec")
 exec(code, {"__name__": "__main__", "__file__": str(code_path)})
 if observe_role:
     observe_role = False
     with input_observation.open("x", encoding="utf-8") as receipt:
-        json.dump({"input_sha256": expected, "input_open_count": input_opens}, receipt)
+        observed = {"input_sha256": expected, "input_open_count": input_opens}
+        if continuous:
+            observed.update({
+                "source_sha256": hashlib.sha256(code_bytes).hexdigest(),
+                "environment": environment,
+            })
+        json.dump(observed, receipt)
 """
 
 
@@ -177,6 +213,7 @@ def resolve_research_python(
     adapter: Optional[PlatformAdapter] = None,
     require_torch: bool = True,
     extra_candidates: Optional[Sequence[str]] = None,
+    require_threadpoolctl: bool = False,
 ) -> Dict[str, Any]:
     """Locate and verify a Python interpreter whose isolated subprocess env matches research dependencies."""
     active_adapter = adapter or get_platform_adapter()
@@ -220,6 +257,7 @@ def resolve_research_python(
 
     probe_code = (
         "import json, sys, numpy; "
+        + ("import threadpoolctl; " if require_threadpoolctl else "")
         + ("import torch; tv = torch.__version__; " if require_torch else "tv = None; ")
         + "print(json.dumps({'executable': sys.executable, 'numpy': numpy.__version__, 'torch': tv}))"
     )
@@ -228,6 +266,7 @@ def resolve_research_python(
         if not Path(cand).exists() and shutil.which(cand) is None:
             continue
         env = active_adapter.isolated_subprocess_env(python_exe=cand)
+        env.update(CPU_THREAD_ENV)
         try:
             proc = subprocess.run(
                 [cand, "-X", "utf8", "-c", probe_code],
@@ -256,7 +295,7 @@ def resolve_research_python(
             err = (proc.stderr or proc.stdout or f"exit={proc.returncode}").strip()[-300:]
             probed.append({"candidate": cand, "ok": False, "error": err})
 
-    raise RuntimeError(f"ENVIRONMENT_MISMATCH:torch_unavailable_in_executor_env:{json.dumps(probed)}")
+    raise RuntimeError(f"ENVIRONMENT_MISMATCH:research_python_dependencies_unavailable:{json.dumps(probed)}")
 
 
 RUN_UNIT_CHECKPOINT_SCHEMA = "pm_ag_unit_checkpoint_v1"
@@ -494,6 +533,11 @@ def run_research_source(
     require_torch: bool = True,
     restrict_role_reads: bool = False,
     extra_env: Optional[Dict[str, str]] = None,
+    deadline: Optional[float] = None,
+    stop_path: Optional[Path] = None,
+    continuous_contract: bool = False,
+    core_source: Optional[Path] = None,
+    python_info: Optional[Dict[str, Any]] = None,
     clock: Callable[[], float] = time.monotonic,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Dict[str, Any]:
@@ -504,10 +548,11 @@ def run_research_source(
     work_dir.mkdir(parents=True, exist_ok=True)
     artifacts_dir.mkdir(parents=True, exist_ok=True)
 
-    py_info = resolve_research_python(
+    py_info = python_info or resolve_research_python(
         preferred=python_exe,
         adapter=adapter,
         require_torch=require_torch,
+        require_threadpoolctl=continuous_contract,
     )
     resolved_py = py_info["python_exe"]
 
@@ -532,8 +577,16 @@ def run_research_source(
     env["MKL_NUM_THREADS"] = "1"
     if extra_env:
         env.update({str(k): str(v) for k, v in extra_env.items()})
+    if continuous_contract:
+        env.update(CPU_THREAD_ENV)
+        env["PM_CONTINUOUS_CPU_CONTRACT"] = "1"
+        if core_source is not None:
+            env["PM_CONTINUOUS_CORE_SOURCE"] = str(core_source.resolve())
+        env.pop("PYTHONPATH", None)
+        env.pop("PM_BASELINE_ROOT", None)
+        restrict_role_reads = True
     if restrict_role_reads:
-        source_roots = [
+        source_roots = [] if continuous_contract else [
             path for root in (repo_root, baseline_root)
             for path in (root / "pm_autonomous", *root.glob("track_b_*")) if path.is_dir()
         ]
@@ -541,9 +594,10 @@ def run_research_source(
         env["PM_RESEARCH_READ_ROOTS"] = json.dumps([
             str(p.resolve()) for p in (work_dir, artifacts_dir, interpreter.parent, *source_roots)
         ])
-        env["PM_RESEARCH_READ_FILES"] = json.dumps([
-            str(p.resolve()) for p in (input_path, baseline_root / "evidence/v09/checkpoints/model0.pt")
-        ])
+        read_files = [input_path]
+        if not continuous_contract:
+            read_files.append(baseline_root / "evidence/v09/checkpoints/model0.pt")
+        env["PM_RESEARCH_READ_FILES"] = json.dumps([str(p.resolve()) for p in read_files])
 
     effective_unit_timeout = unit_timeout if unit_timeout is not None else timeout
 
@@ -552,6 +606,10 @@ def run_research_source(
     work_hb = work_dir / "HEARTBEAT.json"
 
     start_ts = clock()
+    if stop_path is not None and stop_path.exists():
+        raise RuntimeError("STOPPED:operator request before CPU launch")
+    if deadline is not None and start_ts >= deadline:
+        raise RuntimeError("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:combined budget exhausted")
     last_progress_ts = start_ts
     last_cpu_activity_ts = start_ts
     last_hb_ts = start_ts - max(0.2, heartbeat_interval)
@@ -670,6 +728,11 @@ def run_research_source(
                 if rc is not None:
                     break
 
+                if stop_path is not None and stop_path.exists():
+                    timed_out_reason = "STOPPED:operator request during CPU execution"
+                    _kill_proc()
+                    break
+
                 if max_rss_mib is not None and last_rss_mib is not None and last_rss_mib > float(max_rss_mib):
                     timed_out_reason = f"RESEARCH_RESOURCE_LIMIT:rss_{last_rss_mib}MiB_exceeded_{max_rss_mib}MiB"
                     _kill_proc()
@@ -694,6 +757,10 @@ def run_research_source(
                     timed_out_reason = f"RESEARCH_TOTAL_WALL_CEILING:exceeded_{max_total_wall_seconds}s"
                     _kill_proc()
                     break
+                if deadline is not None and now_mono >= deadline:
+                    timed_out_reason = "RESEARCH_TOTAL_WALL_CEILING:combined budget exhausted"
+                    _kill_proc()
+                    break
                 sleep_fn(min(0.25, max(0.05, heartbeat_interval / 4.0)))
         finally:
             if proc.poll() is None:
@@ -703,6 +770,8 @@ def run_research_source(
     elapsed_total = round(clock() - start_ts, 3)
     if max_total_wall_seconds is not None and timed_out_reason is None and elapsed_total > max_total_wall_seconds:
         timed_out_reason = f"RESEARCH_TOTAL_WALL_CEILING:exceeded_{max_total_wall_seconds}s"
+    if deadline is not None and timed_out_reason is None and clock() > deadline:
+        timed_out_reason = "RESEARCH_TOTAL_WALL_CEILING:combined budget exhausted"
     stdout_text = stdout_log.read_text(encoding="utf-8", errors="replace") if stdout_log.exists() else ""
     stderr_text = stderr_log.read_text(encoding="utf-8", errors="replace") if stderr_log.exists() else ""
     art_cnt, _, _ = _artifacts_progress(artifacts_dir)
@@ -756,10 +825,14 @@ def run_research_source(
             )
 
     if timed_out_reason is not None:
+        if timed_out_reason.startswith("STOPPED:"):
+            raise RuntimeError(timed_out_reason)
         msg = f"TRANSIENT_FAILURE:{timed_out_reason}:{stderr_text[-800:]}"
         _log_err("TRANSIENT_FAILURE", msg)
         raise RuntimeError(msg)
     if proc.returncode != 0:
+        if "RESEARCH_THREAD_LIMIT_UNVERIFIED" in stderr_text:
+            raise RuntimeError("ENVIRONMENT_MISMATCH:loaded numerical libraries failed the single-thread check")
         msg = f"TRANSIENT_FAILURE:RESEARCH_CODE:{stderr_text[-1200:]}"
         _log_err("TRANSIENT_FAILURE", msg)
         raise RuntimeError(msg)
