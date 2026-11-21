@@ -1,0 +1,8 @@
+# Preserve exact LF line endings so SHA-256 runtime pins and WSL sh scripts
+# remain byte-for-byte identical across Windows and Linux checkouts.
+runtime/planner.py text eol=lf
+runtime/run.sh text eol=lf
+audit_planner.py text eol=lf
+UPSTREAM_OPERATIONS_KO.txt text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
