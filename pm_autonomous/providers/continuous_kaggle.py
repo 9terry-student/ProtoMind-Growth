@@ -188,6 +188,8 @@ class ContinuousKaggleController:
         except GPUFailure:
             raise
         except Exception as exc:
+            if namespace == "CPU" and str(exc).startswith("WAIT_CREDENTIALS:"):
+                raise
             resp = getattr(exc, "response", None)
             code = getattr(resp, "status_code", None)
             body = getattr(resp, "content", b"") or b""
@@ -208,7 +210,9 @@ class ContinuousKaggleController:
                 raise GPUFailure("GPU_PERMISSION_REQUIRED", info) from exc
 
             cause = "READ_UNCONFIRMED"
-            if code == 403:
+            if namespace == "CPU" and str(exc) == "WAIT_RESOURCE:Kaggle CPU request limited":
+                cause = "RATE_LIMIT"
+            elif code == 403:
                 if any(x in text for x in ("cloudflare", "captcha", "challenge")):
                     cause = "SERVICE_CHALLENGE"
                 elif "quota" in text:
@@ -224,6 +228,8 @@ class ContinuousKaggleController:
 
             count = min(8, int(retry.get("failures", 0)) + 1)
             delay = float(min(300, 10 * 2 ** min(count - 1, 5)))
+            if namespace == "CPU" and cause == "RATE_LIMIT":
+                delay = max(60.0, delay)
             header = (getattr(resp, "headers", {}) or {}).get("Retry-After")
             if header:
                 try:

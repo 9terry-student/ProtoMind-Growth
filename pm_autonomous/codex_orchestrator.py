@@ -1025,7 +1025,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if args.continuous and str(exc).split(":", 1)[0] in {RESPONSE_INVALID, "UNKNOWN_OUTCOME"} else 1
     return 0 if result["status"] in {"COMPLETE", "TURN_LIMIT", "STOPPED"} or (
         args.continuous_cpu_research and result["status"] in {
-            "WAIT_RESET", "WAIT_RESOURCE", "UNKNOWN_OUTCOME", "REMOTE_UNKNOWN_OUTCOME",
+            "WAIT_RESET", "WAIT_RESOURCE", "WAIT_CREDENTIALS", "UNKNOWN_OUTCOME", "REMOTE_UNKNOWN_OUTCOME",
         }
     ) or (
         args.continuous and (

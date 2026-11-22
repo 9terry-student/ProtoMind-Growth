@@ -204,6 +204,7 @@ from pathlib import Path
 
 def execute():
     start = time.monotonic()
+    parent_cpu_start = time.process_time()
     bundle = json.loads(base64.b64decode(PM_PAYLOAD_B64))
     checksum = bundle.pop("job_sha256")
     if hashlib.sha256(json.dumps(bundle, sort_keys=True, separators=(",", ":")).encode()).hexdigest() != checksum:
@@ -264,6 +265,12 @@ def execute():
             "input_observation_sha256", "artifact_sha256", "rss_mib", "returncode", "timed_out_reason",
         )}
         execution["elapsed_seconds"] = round(time.monotonic() - start, 3)
+        if sys.platform.startswith("linux"):
+            import resource
+            usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+            execution["remote_cpu_seconds"] = round(
+                time.process_time() - parent_cpu_start + usage.ru_utime + usage.ru_stime, 3)
+            execution["remote_child_peak_rss_mib"] = round(usage.ru_maxrss / 1024, 2)
         return {
             "schema": "pm_remote_cpu_result_v2", "job_sha256": checksum,
             "result": result, "result_sha256": digest(result),
@@ -292,6 +299,21 @@ def _cpu_runtime():
     return base64.b64encode(contents.getvalue()).decode("ascii")
 
 
+def _cpu_provider_error(reply: str) -> RuntimeError:
+    # Classify fixed diagnostics without passing provider text or credential paths onward.
+    detail = reply.lower()
+    if re.search(r"\b401\b", detail) or any(term in detail for term in (
+            "unauthenticated", "could not find kaggle.json", "no kaggle credentials",
+            "you must be authenticated", "invalid api token", "kaggle api credentials")):
+        return RuntimeError("WAIT_CREDENTIALS:Kaggle authentication unavailable")
+    if re.search(r"\b429\b", detail) or any(term in detail for term in (
+            "resource exhausted", "too many requests", "session limit", "concurrent session", "quota")):
+        return RuntimeError("WAIT_RESOURCE:Kaggle CPU request limited")
+    if re.search(r"\b403\b", detail) or "permission denied" in detail:
+        return RuntimeError("WAIT_RESOURCE:Kaggle CPU request denied")
+    return RuntimeError("REMOTE_UNKNOWN_OUTCOME:Kaggle command not confirmed")
+
+
 def _cpu_cli(args: list[str], *, timeout: int = 90) -> str:
     """No shell, no authentication fields in diagnostics or exceptions."""
     command = shutil.which(args[0])
@@ -299,11 +321,11 @@ def _cpu_cli(args: list[str], *, timeout: int = 90) -> str:
         raise RuntimeError("WAIT_RESOURCE:REMOTE_CLIENT_UNAVAILABLE")
     try:
         process = subprocess.run(
-            [command, *args[1:]], capture_output=True, text=True, timeout=timeout, check=False)
+            [command, *args[1:]], capture_output=True, encoding="utf-8", errors="replace", timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired):
         raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:provider command failed or timed out") from None
     if process.returncode:
-        raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:provider command returned nonzero")
+        raise _cpu_provider_error(process.stderr + "\n" + process.stdout)
     return process.stdout
 
 
@@ -324,23 +346,43 @@ class KaggleCliCpuTransport(KaggleTransport):
             raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:unrecognized Kaggle worker status")
         return {"state": state, "kernel_ref": manifest["kernel_ref"], "telemetry_mode": "OBSERVED"}
 
-    def require_verified_free_cpu(self, owner: str) -> None:
-        """Require provider-backed CPU-only admission for this authenticated owner."""
-        # Kaggle CLI quota exposes only GPU/TPU. A CPU-specific free admission
-        # signal that also excludes paid expansion is required before enabling push.
-        raise RuntimeError("WAIT_RESOURCE:KAGGLE_FREE_CPU_ADMISSION_UNVERIFIED")
+    def authenticated_owner(self) -> str:
+        """Identify the linked owner with a read-only authenticated notebook query."""
+        raw = _cpu_cli(["kaggle", "kernels", "list", "--mine", "--page-size", "1", "--format", "json"])
+        try:
+            notebooks = json.loads(raw)
+            ref = notebooks[0]["ref"]
+            owner, _, slug = ref.partition("/")
+            if not slug or not re.fullmatch(r"[A-Za-z0-9_-]{3,50}", owner):
+                raise ValueError
+        except (IndexError, KeyError, AttributeError, TypeError, ValueError):
+            raise RuntimeError("WAIT_CREDENTIALS:Kaggle notebook owner could not be verified") from None
+        expected = os.environ.get("PM_KAGGLE_USERNAME")
+        if expected and expected.casefold() != owner.casefold():
+            raise RuntimeError("WAIT_CREDENTIALS:configured Kaggle owner differs from linked account")
+        return owner
 
     def push(self, manifest: Dict[str, Any], script_path: Path) -> Dict[str, Any]:
         metadata = json.loads((script_path.parent / "kernel-metadata.json").read_text(encoding="utf-8"))
-        if (metadata.get("id") != manifest["kernel_ref"]
+        allowed = {"id", "title", "code_file", "language", "kernel_type", "is_private", "enable_gpu",
+                   "enable_tpu", "enable_internet", "dataset_sources", "competition_sources", "kernel_sources",
+                   "model_sources"}
+        if (set(metadata) - allowed or metadata.get("id") != manifest["kernel_ref"]
+                or metadata.get("code_file") != "kernel.py" or script_path.name != "kernel.py"
+                or metadata.get("language") != "python" or metadata.get("kernel_type") != "script"
                 or any(metadata.get(key) is not False for key in ("enable_gpu", "enable_tpu", "enable_internet"))
-                or any(metadata.get(key) for key in ("machine_shape", "dataset_sources", "competition_sources",
-                                                      "kernel_sources", "model_sources", "id_no"))
+                or any(metadata.get(key, []) != [] for key in ("dataset_sources", "competition_sources",
+                                                               "kernel_sources", "model_sources"))
                 or metadata.get("is_private") is not True):
             raise RuntimeError("FORBIDDEN_OPERATION:unsafe Kaggle CPU kernel metadata")
-        self.require_verified_free_cpu(manifest["kernel_ref"].split("/", 1)[0])
-        _cpu_cli(["kaggle", "kernels", "push", "-p", str(script_path.parent), "--timeout", "180"], timeout=120)
-        return {"kernel_ref": manifest["kernel_ref"], "accepted": True, "telemetry_mode": "OBSERVED"}
+        out = _cpu_cli(["kaggle", "kernels", "push", "-p", str(script_path.parent), "--timeout", "180"], timeout=120)
+        if "Kernel push error:" in out:
+            raise _cpu_provider_error(out)
+        ref = re.escape(manifest["kernel_ref"])
+        if not re.search(r"^Kernel version 1 successfully pushed\.\s+Please check progress at "
+                         r"https://www\.kaggle\.com/code/" + ref + r"/?\s*$", out, re.MULTILINE):
+            raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:Kaggle did not confirm the expected version 1")
+        return {"kernel_ref": manifest["kernel_ref"], "accepted": True, "version": 1, "telemetry_mode": "OBSERVED"}
 
     def download(self, manifest: Dict[str, Any], dest: Path,
                  required_filenames: Iterable[str]) -> Dict[str, Any]:
@@ -363,7 +405,7 @@ def run_kaggle_cpu_source(
     stop_path: Optional[Path] = None, broker: Optional[ResourceBroker] = None,
     agent_id: str = "antigravity",
 ) -> Dict[str, Any]:
-    """Dispatch once or recover the immutable version after approval removal."""
+    """Dispatch an ordinary private CPU job once, or recover its immutable version."""
     from ..adapters import get_platform_adapter
 
     if (type(compute_budget_seconds) not in (int, float) or not math.isfinite(compute_budget_seconds)
@@ -382,23 +424,23 @@ def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir,
                        core_source, harness_source, compute_budget_seconds, stop_path, broker, agent_id):
     from .continuous_kaggle import ContinuousKaggleController, GPUFailure
 
-    approval = os.environ.get("PM_REMOTE_SUBMISSION_APPROVAL", "")
-    username = os.environ.get("PM_KAGGLE_USERNAME", "")
     work_dir = Path(work_dir)
     artifacts_dir = Path(artifacts_dir)
     workspace = work_dir / "_remote_kaggle"
     workspace.mkdir(parents=True, exist_ok=True)
     intent = workspace / "SUBMIT_INTENT.json"
     intent_exists = intent.is_file()
-    if not intent_exists and (not approval or not re.fullmatch(r"[A-Za-z0-9_-]{3,50}", username)):
-        raise RuntimeError("WAIT_RESOURCE:REMOTE_APPROVAL_OR_KAGGLE_ACCOUNT_MISSING")
     if stop_path is not None and stop_path.exists():
         raise RuntimeError("STOPPED:operator request before Kaggle CPU operation")
     transport = KaggleCliCpuTransport()
-    if not intent_exists:
-        if not shutil.which("kaggle"):
-            raise RuntimeError("WAIT_RESOURCE:REMOTE_CLIENT_UNAVAILABLE")
-        transport.require_verified_free_cpu(username)
+    def read(operation, call):
+        try:
+            return ContinuousKaggleController.read_provider(workspace, operation, call, namespace="CPU", redact=True)
+        except GPUFailure as exc:
+            if exc.evidence.get("cause") == "RATE_LIMIT":
+                raise RuntimeError("WAIT_RESOURCE:Kaggle CPU read limited") from None
+            raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:Kaggle read deferred") from None
+
     if intent_exists:
         previous = _load_cpu_record(intent)
         recorded = previous.get("manifest")
@@ -406,6 +448,8 @@ def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir,
         if not isinstance(kernel_ref, str) or not re.fullmatch(r"[A-Za-z0-9_-]{3,50}/pm-ag-cpu-[a-f0-9]{24}", kernel_ref):
             raise RuntimeError("INTEGRITY_FAILURE:invalid remote CPU intent identity")
         username = kernel_ref.split("/", 1)[0]
+    else:
+        username = read("account", transport.authenticated_owner)
     source_sha = hashlib.sha256(source.encode("utf-8")).hexdigest()
     input_sha = sha_file(input_path)
     core_bytes = Path(core_source).read_bytes() if core_source is not None else None
@@ -479,6 +523,10 @@ def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir,
             raise RuntimeError("STOPPED:operator request before Kaggle CPU submission")
         try:
             receipt = transport.push(manifest, script_path)
+        except RuntimeError as exc:
+            if str(exc).startswith(("WAIT_CREDENTIALS:", "WAIT_RESOURCE:")):
+                raise
+            raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:submission must be reconciled by status") from None
         except Exception:
             raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:submission must be reconciled by status") from None
         if (not isinstance(receipt, dict) or receipt.get("accepted") is not True
@@ -487,14 +535,6 @@ def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir,
         once_write_json(workspace / "SUBMIT_RESULT.json", receipt)
 
     result_cache = workspace / "COLLECTED.json"
-
-    def read(operation, call):
-        try:
-            return ContinuousKaggleController.read_provider(
-                workspace, operation, call, namespace="CPU", redact=True,
-            )
-        except GPUFailure:
-            raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:Kaggle read deferred") from None
 
     if result_cache.is_file():
         result, execution, observation, artifacts = _verify_cpu_result(_load_cpu_result(result_cache), package)
@@ -506,6 +546,8 @@ def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir,
             raise RuntimeError("INTEGRITY_FAILURE:remote CPU status identity")
         if status.get("state") == "RUNNING":
             raise RuntimeError("WAIT_RESOURCE:REMOTE_CPU_PENDING")
+        if status.get("state") == "ERROR":
+            raise RuntimeError("WAIT_RESOURCE:Kaggle CPU worker failed")
         if status.get("state") != "COMPLETE":
             raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:Kaggle terminal non-success")
         if stop_path is not None and stop_path.exists():

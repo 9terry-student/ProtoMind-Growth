@@ -92,14 +92,18 @@ def test_sdk_portable_mjs_syntax_valid() -> None:
 
 
 
-def test_remote_cpu_unapproved_never_submits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from pm_autonomous.providers.kaggle_adapter import run_kaggle_cpu_source
-    monkeypatch.delenv("PM_REMOTE_SUBMISSION_APPROVAL", raising=False)
-    monkeypatch.delenv("PM_KAGGLE_USERNAME", raising=False)
+def test_remote_cpu_missing_credentials_never_submits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from pm_autonomous.providers import kaggle_adapter as kaggle
+
+    def cli(args, **kwargs):
+        assert args[2] == "list"
+        raise kaggle._cpu_provider_error("401 Client Error: synthetic credential path")
+
+    monkeypatch.setattr(kaggle, "_cpu_cli", cli)
     inp = tmp_path / "INPUT.json"
     inp.write_text('{"dev_seeds":[1]}', encoding="utf-8")
-    with pytest.raises(RuntimeError, match="WAIT_RESOURCE:REMOTE_APPROVAL"):
-        run_kaggle_cpu_source(
+    with pytest.raises(RuntimeError, match="^WAIT_CREDENTIALS:Kaggle authentication unavailable$"):
+        kaggle.run_kaggle_cpu_source(
             source="pass", input_path=inp, output_path=tmp_path / "RESULT.json",
             work_dir=tmp_path / "work", artifacts_dir=tmp_path / "artifacts",
             require_torch=False, core_source=None, harness_source="pass",
@@ -114,10 +118,9 @@ def test_remote_kaggle_uses_private_cpu_and_never_resubmits_pending(
     import json
     import pm_autonomous.providers.kaggle_adapter as kaggle
 
-    monkeypatch.setenv("PM_REMOTE_SUBMISSION_APPROVAL", "test-only-approval")
-    monkeypatch.setenv("PM_KAGGLE_USERNAME", "exampleuser")
-    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "require_verified_free_cpu", lambda self, owner: None)
-    monkeypatch.setattr(kaggle.shutil, "which", lambda _name: "/nonexistent/fake-kaggle")
+    monkeypatch.delenv("PM_REMOTE_SUBMISSION_APPROVAL", raising=False)
+    monkeypatch.delenv("PM_KAGGLE_CPU_FREE_VERIFIED_UNTIL", raising=False)
+    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "authenticated_owner", lambda self: "exampleuser")
     events = []
     def fake_push(self, manifest, script_path):
         events.append(("push", manifest["kernel_ref"]))
@@ -184,12 +187,14 @@ def test_cpu_cli_contract_pins_version_and_uses_no_accelerator(tmp_path, monkeyp
         cli_calls.append(args)
         if args[2] == "status":
             return f'{ref}/1 has status "KernelWorkerStatus.RUNNING"\nFailure message: "complete"\n'
+        if args[2] == "push":
+            return f"Kernel version 1 successfully pushed.  Please check progress at https://www.kaggle.com/code/{ref}"
         return ""
 
     monkeypatch.setattr(kaggle, "_cpu_cli", cli)
-    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "require_verified_free_cpu", lambda self, owner: None)
     metadata = {
         "id": ref, "enable_gpu": False, "enable_tpu": False, "enable_internet": False, "is_private": True,
+        "code_file": "kernel.py", "language": "python", "kernel_type": "script",
     }
     (tmp_path / "kernel-metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
     transport = kaggle.KaggleCliCpuTransport()
@@ -203,37 +208,48 @@ def test_cpu_cli_contract_pins_version_and_uses_no_accelerator(tmp_path, monkeyp
     with pytest.raises(RuntimeError, match="FORBIDDEN_OPERATION"):
         transport.push(manifest, tmp_path / "kernel.py")
     assert len(cli_calls) == 3
+    (tmp_path / "kernel-metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
+    monkeypatch.setattr(kaggle, "_cpu_cli", lambda *args, **kw:
+                        f"Kernel version 2 successfully pushed.  Please check progress at https://www.kaggle.com/code/{ref}")
+    with pytest.raises(RuntimeError, match="REMOTE_UNKNOWN_OUTCOME:Kaggle did not confirm the expected version 1"):
+        transport.push(manifest, tmp_path / "kernel.py")
 
 
-
-def test_remote_cpu_declaration_cannot_enable_submission(tmp_path, monkeypatch):
-    import time
+def test_kaggle_cpu_linked_owner_without_a_quota_or_approval(monkeypatch):
     from pm_autonomous.providers import kaggle_adapter as kaggle
 
-    monkeypatch.setenv("PM_REMOTE_SUBMISSION_APPROVAL", "fixture")
-    monkeypatch.setenv("PM_KAGGLE_USERNAME", "exampleuser")
-    monkeypatch.setenv("PM_KAGGLE_CPU_FREE_VERIFIED_UNTIL", str(int(time.time()) + 3600))
-    monkeypatch.setattr(kaggle.shutil, "which", lambda _name: "/unused")
-    monkeypatch.setattr(kaggle, "_cpu_cli", lambda *args, **kw: pytest.fail("unexpected provider operation"))
-    inp = tmp_path / "INPUT.json"
-    inp.write_text("{}", encoding="utf-8")
+    def cli(args, **kwargs):
+        assert args == ["kaggle", "kernels", "list", "--mine", "--page-size", "1", "--format", "json"]
+        return '[{"ref":"exampleuser/existing"}]'
 
-    with pytest.raises(RuntimeError, match="WAIT_RESOURCE:KAGGLE_FREE_CPU_ADMISSION_UNVERIFIED"):
-        kaggle.run_kaggle_cpu_source(
-            source="pass", input_path=inp, output_path=tmp_path / "RESULT.json",
-            work_dir=tmp_path / "work", artifacts_dir=tmp_path / "artifacts",
-            require_torch=False, core_source=None, harness_source="pass", compute_budget_seconds=30,
-        )
-    assert not (tmp_path / "work/_remote_kaggle/SUBMIT_INTENT.json").exists()
+    monkeypatch.delenv("PM_KAGGLE_USERNAME", raising=False)
+    monkeypatch.delenv("PM_REMOTE_SUBMISSION_APPROVAL", raising=False)
+    monkeypatch.setattr(kaggle, "_cpu_cli", cli)
+    assert kaggle.KaggleCliCpuTransport().authenticated_owner() == "exampleuser"
+    monkeypatch.setenv("PM_KAGGLE_USERNAME", "differentowner")
+    with pytest.raises(RuntimeError, match="WAIT_CREDENTIALS:configured Kaggle owner differs"):
+        kaggle.KaggleCliCpuTransport().authenticated_owner()
 
-    package = tmp_path / "package"
-    package.mkdir()
-    (package / "kernel-metadata.json").write_text(
-        '{"id":"exampleuser/pm-test","enable_gpu":false,"enable_tpu":false,"enable_internet":false,"is_private":true}',
-        encoding="utf-8",
-    )
-    with pytest.raises(RuntimeError, match="WAIT_RESOURCE:KAGGLE_FREE_CPU_ADMISSION_UNVERIFIED"):
-        kaggle.KaggleCliCpuTransport().push({"kernel_ref": "exampleuser/pm-test"}, package / "kernel.py")
+    error = kaggle._cpu_provider_error("429 Client Error: secret response")
+    assert str(error) == "WAIT_RESOURCE:Kaggle CPU request limited"
+
+
+def test_kaggle_cpu_rate_limited_reads_back_off(tmp_path):
+    from pm_autonomous.providers.continuous_kaggle import ContinuousKaggleController, GPUFailure
+
+    reads = []
+
+    def throttled():
+        reads.append(True)
+        raise RuntimeError("WAIT_RESOURCE:Kaggle CPU request limited")
+
+    for now in (100, 159):
+        with pytest.raises(GPUFailure) as failure:
+            ContinuousKaggleController.read_provider(tmp_path, "status", throttled,
+                                                      now=now, namespace="CPU", redact=True)
+        assert failure.value.evidence["cause"] == "RATE_LIMIT"
+        assert failure.value.evidence["next_retry_at"] == 160
+    assert len(reads) == 1
 
 
 def test_remote_stop_before_dispatch_can_resume_without_duplicate(tmp_path, monkeypatch):
@@ -244,10 +260,7 @@ def test_remote_stop_before_dispatch_can_resume_without_duplicate(tmp_path, monk
     stop = tmp_path / "STOP_REQUEST.json"
     work = tmp_path / "work"
     pushes = []
-    monkeypatch.setenv("PM_REMOTE_SUBMISSION_APPROVAL", "fixture")
-    monkeypatch.setenv("PM_KAGGLE_USERNAME", "exampleuser")
-    monkeypatch.setattr(kaggle.shutil, "which", lambda _name: "/unused")
-    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "require_verified_free_cpu", lambda self, owner: None)
+    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "authenticated_owner", lambda self: "exampleuser")
     original_write = kaggle.once_write_json
 
     def write(path, value):

@@ -1015,6 +1015,14 @@ def _run_portfolio_worker(
     return result, {k: v for k, v in receipt.items() if k != "result"}
 
 
+def _worker_environments_match(primary: dict, replay: dict) -> bool:
+    """Native libraries are enumerated in load order by the provider."""
+    def normalized(environment: dict) -> dict:
+        return {**environment, "native_pools": sorted(environment["native_pools"], key=canonical)}
+
+    return normalized(primary) == normalized(replay)
+
+
 def _verify_completed_execution(cycle_dir: Path, receipt: dict, result: dict, input_sha: str) -> None:
     attempt = receipt["attempt"]
     suffix = "" if attempt == 1 else f"-repair-{attempt - 1}"
@@ -1240,7 +1248,7 @@ def run_continuous_cpu_research(
                 _log_progress(f"cycle={cycle_id} stage=START memory_rev={memory['revision']}")
                 lane_status_path = state_dir / "STATUS.json"
                 previous_status = load_json(lane_status_path) if lane_status_path.is_file() else {}
-                reported_hold = (previous_status.get("status") in {"UNKNOWN_OUTCOME", "REMOTE_UNKNOWN_OUTCOME", "WAIT_RESOURCE"}
+                reported_hold = (previous_status.get("status") in {"UNKNOWN_OUTCOME", "REMOTE_UNKNOWN_OUTCOME", "WAIT_RESOURCE", "WAIT_CREDENTIALS"}
                                  and previous_status.get("current_cycle") == str(cycle_dir))
                 if not reported_hold:
                     _write_lane_status(
@@ -1473,7 +1481,7 @@ def run_continuous_cpu_research(
                                             if name == "primary":
                                                 deadline -= max(0, worker_evidence["elapsed_seconds"] - (time.monotonic() - t0))
                                         (r1, primary), (r2, replay) = worker_results
-                                        if primary["environment"] != replay["environment"]:
+                                        if not _worker_environments_match(primary["environment"], replay["environment"]):
                                             raise RuntimeError("ENVIRONMENT_MISMATCH:primary and replay worker versions differ")
                                         if primary["artifact_sha256"] != replay["artifact_sha256"]:
                                             raise RuntimeError("NONDETERMINISTIC_REPLAY:worker artifact hashes differ")
@@ -1564,7 +1572,7 @@ def run_continuous_cpu_research(
                                 if backend == "kaggle" and isinstance(exc, (json.JSONDecodeError, KeyError)):
                                     raise RuntimeError("INTEGRITY_FAILURE:remote CPU evidence is malformed") from None
                                 if err_msg.startswith(("STOPPED:", "INTEGRITY_FAILURE:", "WAIT_RESOURCE:", "ENVIRONMENT_MISMATCH:",
-                                                       "UNKNOWN_OUTCOME:", "PAID_GATE_BLOCKED:", "REMOTE_")):
+                                                       "UNKNOWN_OUTCOME:", "PAID_GATE_BLOCKED:", "WAIT_CREDENTIALS:", "REMOTE_")):
                                     raise
                                 if trusted_core:
                                     raise RuntimeError("WAIT_RESOURCE:pinned assay requires operator review") from exc
@@ -1748,7 +1756,7 @@ def run_continuous_cpu_research(
                             paths, state, status_label="STOPPED", reason=msg,
                             latest_cycle_dir=cycle_dir, mirror_drive=mirror_drive,
                         )
-                    if cat in {"WAIT_RESOURCE", "UNKNOWN_OUTCOME", "REMOTE_UNKNOWN_OUTCOME"}:
+                    if cat in {"WAIT_RESOURCE", "WAIT_CREDENTIALS", "UNKNOWN_OUTCOME", "REMOTE_UNKNOWN_OUTCOME"}:
                         return _write_lane_status(
                             paths, state, status_label=cat, reason=msg,
                             latest_cycle_dir=cycle_dir, mirror_drive=mirror_drive,

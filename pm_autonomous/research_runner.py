@@ -124,6 +124,9 @@ if require_torch:
 
 if continuous:
     from threadpoolctl import threadpool_info
+    # Statistics (and its stdlib dependencies) are allowed experiment imports.
+    # Load them before the file fence on split-prefix Linux images.
+    import statistics
     sys.dont_write_bytecode = True
     core_path = os.environ.get("PM_CONTINUOUS_CORE_SOURCE")
     if core_path:

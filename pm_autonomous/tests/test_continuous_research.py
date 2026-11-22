@@ -839,9 +839,15 @@ def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypat
 
     paths = _make_held_e0_runtime(tmp_path)
     monkeypatch.setenv("PM_CONTINUOUS_CPU_BACKEND", "kaggle")
-    monkeypatch.setenv("PM_REMOTE_SUBMISSION_APPROVAL", "fixture-only")
-    monkeypatch.setenv("PM_KAGGLE_USERNAME", "exampleuser")
-    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "require_verified_free_cpu", lambda self, owner: None)
+    monkeypatch.delenv("PM_REMOTE_SUBMISSION_APPROVAL", raising=False)
+    auth_available = True
+
+    def account(self):
+        if not auth_available:
+            raise RuntimeError("WAIT_CREDENTIALS:fixture account unavailable")
+        return "exampleuser"
+
+    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "authenticated_owner", account)
     clock = count(10000, 301)
     read_provider = ContinuousKaggleController.read_provider
     monkeypatch.setattr(ContinuousKaggleController, "read_provider", staticmethod(
@@ -926,7 +932,7 @@ def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypat
 
     assert tick()["status"] == "REMOTE_UNKNOWN_OUTCOME"
     monkeypatch.delenv("PM_CONTINUOUS_CPU_BACKEND")
-    monkeypatch.delenv("PM_REMOTE_SUBMISSION_APPROVAL")
+    auth_available = False
     block = "connection"
     assert tick()["status"] == "REMOTE_UNKNOWN_OUTCOME"
     block = "missing_status"
@@ -957,10 +963,10 @@ def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypat
     assert not (cycle / "COMPLETED.json").exists()
     lane._stop_path(paths).unlink()
     block = "complete"
-    assert tick()["status"] == "WAIT_RESOURCE"  # Primary checkpoint resumed, Replay needs approval.
+    assert tick()["status"] == "WAIT_CREDENTIALS"  # Primary recovered, Replay awaits linked credentials.
     assert len(jobs) == 1 and calls == ["director", "executor"]
     assert len(downloads) == 2
-    monkeypatch.setenv("PM_REMOTE_SUBMISSION_APPROVAL", "fixture-only")
+    auth_available = True
     assert tick()["status"] == "COMPLETE"
     assert len(downloads) == 3
     assert len(jobs) == 2 and calls == ["director", "executor", "critic"]
@@ -1039,3 +1045,17 @@ def test_executor_does_not_retry_identical_static_failure(tmp_path, monkeypatch)
     assert failure["category"] == "FORBIDDEN_OPERATION"
     assert "previous_source" not in failure
     assert load_json(folder / "TECHNICAL_FAILURE.json")["error"].endswith("unchanged failed source")
+
+
+def test_worker_environments_match_only_ignores_native_pool_enumeration_order():
+    from pm_autonomous.continuous_research import _worker_environments_match
+
+    blas = {"internal_api": "openblas", "version": "0.3.27", "num_threads": 1}
+    omp = {"internal_api": "openmp", "version": None, "num_threads": 1}
+    primary = {"python": "3.13", "numpy": "2.1.3", "torch": "2.11.0+cpu", "native_pools": [blas, omp]}
+    replay = {**primary, "native_pools": [omp, blas]}
+    assert _worker_environments_match(primary, replay)
+    assert not _worker_environments_match(primary, {**replay, "numpy": "2.2.0"})
+    assert not _worker_environments_match(primary, {**replay, "native_pools": [omp, {**blas, "num_threads": 2}]})
+    assert not _worker_environments_match(primary, {**replay, "native_pools": [omp, {**blas, "version": "0.3.29"}]})
+    assert not _worker_environments_match(primary, {**replay, "native_pools": [omp, blas, blas]})
