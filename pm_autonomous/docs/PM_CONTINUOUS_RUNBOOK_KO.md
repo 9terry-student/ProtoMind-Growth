@@ -84,3 +84,20 @@ PYTHONPATH=/home/antigravity/ProtoMind-Growth-worktree \
   PYTHONPATH=/home/antigravity/pm_workspace/baselines/v101-a5c9713 \
     /home/antigravity/.venvs/pm/bin/python -m pytest track_b_v101/tests/test_blind.py -q
   ```
+
+
+## 5. Kaggle CPU 실환경 검증 게이트
+
+### 제출 전 확인
+
+- 개발 브랜치의 독립된 임시 루트를 사용한다. 연구 상태, 워크스페이스, CPU 브로커 DB, 원장, ResearchMemory는 모두 해당 루트 안에 둔다. 운영 예약 작업과 자동 백업은 사용하지 않는다.
+- 사용할 Kaggle 계정, 비공개 합성 작업 2회(Primary/Replay), 최대 CPU 세션 한도와 Kaggle로 전송할 합성 입력 범위를 별도로 승인받는다. 운영 데이터, 동결 시드, 자격 증명, 개인 파일을 패키지에 넣지 않는다.
+- 인증된 계정에서 CPU 슬롯·잔량과 유료 확장 금지를 공급자 증거로 확인한다. CLI 2.2.5의 읽기 전용 `kaggle quota`는 GPU/TPU 항목만 반환한다. 계정의 CPU 가용성과 과금 경로를 이 출력에서 판정할 수 없으므로, CPU 전용 입장 권한을 입증할 공급자 계약이 생기고 검증될 때까지 `KAGGLE_FREE_CPU_ADMISSION_UNVERIFIED`로 신규 제출이 차단된다. `PM_REMOTE_SUBMISSION_APPROVAL`은 제출 동의이고 `PM_KAGGLE_CPU_FREE_VERIFIED_UNTIL`을 설정해도 이 차단이 해제되지 않는다.
+- 메타데이터에서 비공개, Accelerator None, GPU/TPU 및 인터넷 비활성화, 외부 데이터 소스 없음, 신규 CPU Kernel 버전 1을 확인한다. Cloud Run은 별도의 무료 할당량·비용·승인 검증이 갖춰질 때까지 차단 상태로 둔다.
+
+### 합성 실험과 종료
+
+- `test_remote_cpu_receipts_recover_without_local_execution`의 고정 합성 fixture를 사용한다. 임시 루트에서 생성한 개발 시드로 시드마다 32개 관측을 생성하고 동일한 세계를 두 arm에 준다. 알려진 합성 차이와 작은 `trace.json`은 검증 경로를 확인하기 위한 자료다. 과학적 발견으로 기록하지 않는다.
+- Primary와 Replay는 별도 작업이다. 두 작업의 계산 예산은 합산 60초 이내이고, CLI 세션 제한 요청은 작업당 180초이다. 검증 1회에 세션 2개, 설정 상한 합계 360초를 계획치로 잡는다. 큐 대기, 컨테이너 초기화, 실제 무료 사용량 차감은 별도로 관측한다.
+- Primary와 Replay의 `WORKER` 영수증으로 입력·실험 소스·하니스·결과·산출물 해시를 대조한다. 각 `EXECUTION.json`과 `_input_observation.json`의 해시, 사용한 Python/NumPy/PyTorch 버전, CPU 스레드 수, 시드 순서, treatment/control, falsifier와 controls도 확인한다. 두 작업의 결과와 산출물이 일치한 경우에만 격리 사이클을 완료한다.
+- 문제가 생기면 격리 루트의 `STOP_REQUEST.json`으로 새 제출을 정지한다. `SUBMIT_INTENT.json`이 있으면 해당 버전의 상태와 출력만 조회한다. 확인 가능한 결과는 로컬 체크포인트에서 재사용한다. 원격 식별자 불일치, 영수증 검증 실패 또는 제출 여부 불명 상태에서는 자동 재제출, 로컬 실험, 완료 기록을 모두 막는다. 이미 실행 중인 원격 작업의 취소는 별도 승인과 명시적 조치가 필요하다.

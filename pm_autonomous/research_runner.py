@@ -116,7 +116,8 @@ except ImportError:
     if continuous:
         raise
 
-if os.environ.get("PM_REQUIRE_TORCH") == "1":
+require_torch = os.environ.get("PM_REQUIRE_TORCH") == "1"
+if require_torch:
     import torch
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
@@ -141,6 +142,8 @@ if continuous:
                          for pool in pools],
         "core_sha256": hashlib.sha256(pathlib.Path(core_path).read_bytes()).hexdigest() if core_path else None,
     }
+    if require_torch:
+        environment["torch"] = str(torch.__version__)
     if (set(environment["threads"].values()) != {"1"} or
             not any(pool["user_api"] == "blas" for pool in pools) or
             any(pool["num_threads"] != 1 for pool in environment["native_pools"])):
@@ -562,13 +565,16 @@ def run_research_source(
         budget = remote_compute_budget_seconds if remote_compute_budget_seconds is not None else max_total_wall_seconds
         if budget is None or not 0 < float(budget) <= 60:
             raise RuntimeError("WAIT_RESOURCE:REMOTE_CPU_BUDGET_INVALID")
-        return run_kaggle_cpu_source(
-            source=source, input_path=input_path, output_path=output_path,
-            work_dir=work_dir, artifacts_dir=artifacts_dir, require_torch=require_torch,
-            core_source=core_source, harness_source=RESEARCH_HARNESS_CODE,
-            compute_budget_seconds=float(budget), stop_path=stop_path,
-            broker=remote_broker, agent_id=remote_agent_id,
-        )
+        try:
+            return run_kaggle_cpu_source(
+                source=source, input_path=input_path, output_path=output_path,
+                work_dir=work_dir, artifacts_dir=artifacts_dir, require_torch=require_torch,
+                core_source=core_source, harness_source=RESEARCH_HARNESS_CODE,
+                compute_budget_seconds=float(budget), stop_path=stop_path,
+                broker=remote_broker, agent_id=remote_agent_id,
+            )
+        except OSError:
+            raise RuntimeError("WAIT_RESOURCE:local remote CPU evidence storage unavailable") from None
     work_dir = Path(work_dir)
     artifacts_dir = Path(artifacts_dir)
     work_dir.mkdir(parents=True, exist_ok=True)

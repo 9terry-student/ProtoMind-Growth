@@ -816,6 +816,9 @@ def test_codex_role_usage_aggregates_from_existing_receipts_only(tmp_path: Path)
             "usage": {"input_tokens": inp, "cached_input_tokens": cached, "output_tokens": out},
             "thread_id": "test-role-receipt",
         })
+    atomic_write_json(tmp_path / "roles/executor/attempt-02/COMPLETION.json", {
+        "usage": {"input_tokens": 40, "cached_input_tokens": 41, "output_tokens": 1},
+    })
     measured = _codex_usage_by_role(tmp_path)
     assert measured["director"] == {
         "turns": 1, "input_tokens": 100, "cached_input_tokens": 40, "output_tokens": 20}
@@ -827,21 +830,37 @@ def test_codex_role_usage_aggregates_from_existing_receipts_only(tmp_path: Path)
 
 @pytest.mark.usefixtures("stable_method_fixture")
 def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypatch):
+    from itertools import count
     import subprocess
     import sys
     from pm_autonomous import continuous_research as lane
     from pm_autonomous.providers import kaggle_adapter as kaggle
+    from pm_autonomous.providers.continuous_kaggle import ContinuousKaggleController
 
     paths = _make_held_e0_runtime(tmp_path)
     monkeypatch.setenv("PM_CONTINUOUS_CPU_BACKEND", "kaggle")
     monkeypatch.setenv("PM_REMOTE_SUBMISSION_APPROVAL", "fixture-only")
     monkeypatch.setenv("PM_KAGGLE_USERNAME", "exampleuser")
-    monkeypatch.setenv("PM_KAGGLE_CPU_FREE_VERIFIED_UNTIL", str(int(time.time()) + 3600))
+    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "require_verified_free_cpu", lambda self, owner: None)
+    clock = count(10000, 301)
+    read_provider = ContinuousKaggleController.read_provider
+    monkeypatch.setattr(ContinuousKaggleController, "read_provider", staticmethod(
+        lambda *args, **kw: read_provider(*args, now=next(clock), **kw)))
     monkeypatch.setattr(kaggle.shutil, "which", lambda _name: "/unused/fake-kaggle")
     monkeypatch.setattr(lane, "resolve_research_python", lambda **kwargs: pytest.fail("local interpreter probe"))
     monkeypatch.setattr(lane.ResourceBroker, "acquire", lambda *args, **kwargs: pytest.fail("local CPU lease"))
     originals = lane.run_research_source
-    calls, jobs, observed = [], {}, {}
+    calls, jobs, observed, downloads, worker_wrappers = [], {}, {}, [], []
+    popen = subprocess.Popen
+
+    def check_host_child(argv, *args, **kwargs):
+        if Path(argv[0]).stem.lower().startswith("python"):
+            assert len(argv) == 2 and Path(argv[1]).name == "wrapper.py", "unexpected local experiment child"
+            worker_wrappers.append(argv[1])
+        return popen(argv, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "Popen", check_host_child)
+    block = "submit"
 
     def only_remote(**kwargs):
         assert kwargs["execution_backend"] == "kaggle"
@@ -853,15 +872,21 @@ def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypat
         jobs[name] = path.read_text(encoding="utf-8")
         if len(jobs) == 1:
             raise TimeoutError("submission response deliberately lost")
-        return {"accepted": True}
-
-    ready = False
+        return {"accepted": True, "kernel_ref": manifest["kernel_ref"]}
 
     def status(self, manifest):
-        return {"state": "COMPLETE" if ready else "RUNNING", "kernel_ref": manifest["kernel_ref"]}
+        if block == "connection":
+            raise TimeoutError("connection lost during execution")
+        if block == "missing_status":
+            return {}
+        return {"state": "RUNNING" if block == "running" else "COMPLETE",
+                "kernel_ref": manifest["kernel_ref"]}
 
     def download(self, manifest, dest, names):
         name = manifest["kernel_ref"]
+        downloads.append(name)
+        if block == "download":
+            raise OSError("temporary result download failure")
         script_dir = tmp_path / name.rsplit("/", 1)[1]
         script_dir.mkdir()
         wrapper = script_dir / "wrapper.py"
@@ -874,6 +899,8 @@ def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypat
         for filename in names:
             (dest / filename).write_bytes((script_dir / filename).read_bytes())
         observed[name] = load_json(dest / "pm_remote_result.json")
+        if block == "after_download":
+            lane._stop_path(paths).touch()
 
     def role_runner(*, role, **kwargs):
         calls.append(role)
@@ -900,14 +927,44 @@ def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypat
     assert tick()["status"] == "REMOTE_UNKNOWN_OUTCOME"
     monkeypatch.delenv("PM_CONTINUOUS_CPU_BACKEND")
     monkeypatch.delenv("PM_REMOTE_SUBMISSION_APPROVAL")
+    block = "connection"
+    assert tick()["status"] == "REMOTE_UNKNOWN_OUTCOME"
+    block = "missing_status"
+    assert tick()["status"] == "REMOTE_UNKNOWN_OUTCOME"
+    block = "running"
     assert tick()["status"] == "WAIT_RESOURCE"
     assert len(jobs) == 1 and calls == ["director", "executor"]
-    ready = True
-    assert tick()["status"] == "WAIT_RESOURCE"  # Primary recovered, new Replay awaits approval.
+
+    cycle = next((paths.research_root / "continuous_cpu" / "cycles").iterdir())
+    intent_path = (paths.workspaces_root / "continuous_cpu" / cycle.name
+                   / "attempt-1/run1/remote-primary/_remote_kaggle/SUBMIT_INTENT.json")
+    original_intent = intent_path.read_bytes()
+    intent = load_json(intent_path)
+    intent_path.write_bytes(b"{")
+    with pytest.raises(RuntimeError, match="INTEGRITY_FAILURE:malformed remote CPU submission evidence"):
+        tick()
+    intent["manifest"]["kernel_ref"] = intent["manifest"]["kernel_ref"].replace("exampleuser/", "differentowner/")
+    atomic_write_json(intent_path, intent)
+    with pytest.raises(RuntimeError, match="INTEGRITY_FAILURE:remote CPU submission intent drift"):
+        tick()
+    intent_path.write_bytes(original_intent)
+
+    block = "download"
+    assert tick()["status"] == "REMOTE_UNKNOWN_OUTCOME"
+    block = "after_download"
+    assert tick()["status"] == "STOPPED"
+    assert not (cycle / "WORKER-1-primary.json").exists()
+    assert not (cycle / "COMPLETED.json").exists()
+    lane._stop_path(paths).unlink()
+    block = "complete"
+    assert tick()["status"] == "WAIT_RESOURCE"  # Primary checkpoint resumed, Replay needs approval.
     assert len(jobs) == 1 and calls == ["director", "executor"]
+    assert len(downloads) == 2
     monkeypatch.setenv("PM_REMOTE_SUBMISSION_APPROVAL", "fixture-only")
     assert tick()["status"] == "COMPLETE"
+    assert len(downloads) == 3
     assert len(jobs) == 2 and calls == ["director", "executor", "critic"]
+    assert len(set(worker_wrappers)) == 2
     folder = next((paths.research_root / "continuous_cpu" / "cycles").iterdir())
     verification = load_json(folder / "VERIFICATION_RECEIPT.json")
     assert verification["execution_backend"] == "kaggle"

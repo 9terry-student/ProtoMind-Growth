@@ -872,10 +872,15 @@ def _codex_usage_by_role(cycle_dir: Path) -> Dict[str, Dict[str, int]]:
         role = receipt.parent.parent.name.split("-", 1)[0]
         if role not in roles:
             continue
-        usage = load_json(receipt).get("usage")
+        try:
+            record = load_json(receipt)
+        except (OSError, ValueError):
+            continue
+        usage = record.get("usage") if isinstance(record, dict) else None
         if (not isinstance(usage, dict)
                 or any(type(usage.get(key)) is not int or usage[key] < 0
-                       for key in ("input_tokens", "cached_input_tokens", "output_tokens"))):
+                       for key in ("input_tokens", "cached_input_tokens", "output_tokens"))
+                or usage["cached_input_tokens"] > usage["input_tokens"]):
             continue
         roles[role]["turns"] += 1
         for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
@@ -1003,7 +1008,10 @@ def _run_portfolio_worker(
         receipt["result"], expected_input_sha256=input_sha, expected_seed_count=len(seeds),
         expected_seeds=seeds, core_assay=core_source is not None,
     )
-    once_write_json(receipt_path, receipt)
+    if remote and not receipt_path.exists():
+        atomic_write_json(receipt_path, receipt)
+    else:
+        once_write_json(receipt_path, receipt)
     return result, {k: v for k, v in receipt.items() if k != "result"}
 
 
@@ -1551,6 +1559,10 @@ def run_continuous_cpu_research(
                                 break
                             except Exception as exc:
                                 err_msg = str(exc)
+                                if backend == "kaggle" and isinstance(exc, OSError):
+                                    raise RuntimeError("WAIT_RESOURCE:remote CPU evidence storage unavailable") from None
+                                if backend == "kaggle" and isinstance(exc, (json.JSONDecodeError, KeyError)):
+                                    raise RuntimeError("INTEGRITY_FAILURE:remote CPU evidence is malformed") from None
                                 if err_msg.startswith(("STOPPED:", "INTEGRITY_FAILURE:", "WAIT_RESOURCE:", "ENVIRONMENT_MISMATCH:",
                                                        "UNKNOWN_OUTCOME:", "PAID_GATE_BLOCKED:", "REMOTE_")):
                                     raise

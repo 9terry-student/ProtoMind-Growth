@@ -24,7 +24,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Dict, Iterable, Optional
 
 from ..broker import ResourceBroker
-from ..core import AuthorityGate, RuntimePaths, digest, load_json, once_write_json, sha_file
+from ..core import AuthorityGate, RuntimePaths, atomic_write_json, digest, load_json, once_write_json, sha_file
 
 
 class KaggleTransport(ABC):
@@ -324,6 +324,12 @@ class KaggleCliCpuTransport(KaggleTransport):
             raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:unrecognized Kaggle worker status")
         return {"state": state, "kernel_ref": manifest["kernel_ref"], "telemetry_mode": "OBSERVED"}
 
+    def require_verified_free_cpu(self, owner: str) -> None:
+        """Require provider-backed CPU-only admission for this authenticated owner."""
+        # Kaggle CLI quota exposes only GPU/TPU. A CPU-specific free admission
+        # signal that also excludes paid expansion is required before enabling push.
+        raise RuntimeError("WAIT_RESOURCE:KAGGLE_FREE_CPU_ADMISSION_UNVERIFIED")
+
     def push(self, manifest: Dict[str, Any], script_path: Path) -> Dict[str, Any]:
         metadata = json.loads((script_path.parent / "kernel-metadata.json").read_text(encoding="utf-8"))
         if (metadata.get("id") != manifest["kernel_ref"]
@@ -332,6 +338,7 @@ class KaggleCliCpuTransport(KaggleTransport):
                                                       "kernel_sources", "model_sources", "id_no"))
                 or metadata.get("is_private") is not True):
             raise RuntimeError("FORBIDDEN_OPERATION:unsafe Kaggle CPU kernel metadata")
+        self.require_verified_free_cpu(manifest["kernel_ref"].split("/", 1)[0])
         _cpu_cli(["kaggle", "kernels", "push", "-p", str(script_path.parent), "--timeout", "180"], timeout=120)
         return {"kernel_ref": manifest["kernel_ref"], "accepted": True, "telemetry_mode": "OBSERVED"}
 
@@ -381,24 +388,24 @@ def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir,
     artifacts_dir = Path(artifacts_dir)
     workspace = work_dir / "_remote_kaggle"
     workspace.mkdir(parents=True, exist_ok=True)
-    intent_exists = (workspace / "SUBMIT_INTENT.json").is_file()
+    intent = workspace / "SUBMIT_INTENT.json"
+    intent_exists = intent.is_file()
     if not intent_exists and (not approval or not re.fullmatch(r"[A-Za-z0-9_-]{3,50}", username)):
         raise RuntimeError("WAIT_RESOURCE:REMOTE_APPROVAL_OR_KAGGLE_ACCOUNT_MISSING")
-    if not intent_exists:
-        try:
-            free_until = int(os.environ.get("PM_KAGGLE_CPU_FREE_VERIFIED_UNTIL", "0"))
-        except ValueError:
-            free_until = 0
-        now = time.time()
-        if not now < free_until <= now + 86_400:
-            raise RuntimeError("WAIT_RESOURCE:KAGGLE_FREE_CPU_ATTESTATION_REQUIRED")
-        if not shutil.which("kaggle"):
-            raise RuntimeError("WAIT_RESOURCE:REMOTE_CLIENT_UNAVAILABLE")
     if stop_path is not None and stop_path.exists():
         raise RuntimeError("STOPPED:operator request before Kaggle CPU operation")
+    transport = KaggleCliCpuTransport()
+    if not intent_exists:
+        if not shutil.which("kaggle"):
+            raise RuntimeError("WAIT_RESOURCE:REMOTE_CLIENT_UNAVAILABLE")
+        transport.require_verified_free_cpu(username)
     if intent_exists:
-        existing_manifest = load_json(workspace / "SUBMIT_INTENT.json")["manifest"]
-        username = existing_manifest["kernel_ref"].split("/", 1)[0]
+        previous = _load_cpu_record(intent)
+        recorded = previous.get("manifest")
+        kernel_ref = recorded.get("kernel_ref") if isinstance(recorded, dict) else None
+        if not isinstance(kernel_ref, str) or not re.fullmatch(r"[A-Za-z0-9_-]{3,50}/pm-ag-cpu-[a-f0-9]{24}", kernel_ref):
+            raise RuntimeError("INTEGRITY_FAILURE:invalid remote CPU intent identity")
+        username = kernel_ref.split("/", 1)[0]
     source_sha = hashlib.sha256(source.encode("utf-8")).hexdigest()
     input_sha = sha_file(input_path)
     core_bytes = Path(core_source).read_bytes() if core_source is not None else None
@@ -420,8 +427,11 @@ def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir,
     if intent_exists:
         if not package_path.is_file():
             raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:existing CPU intent predates verified result contract")
-        saved = load_json(package_path)
-        if any(saved.get(key) != value for key, value in package.items() if key != "runtime_b64"):
+        saved = _load_cpu_record(package_path)
+        # A pending job remains bound to the staged runtime and harness through
+        # its original job digest, even if this checkout has since been updated.
+        if any(saved.get(key) != value for key, value in package.items()
+               if key not in {"runtime_b64", "harness_b64", "harness_sha256"}):
             raise RuntimeError("INTEGRITY_FAILURE:remote CPU package inputs changed")
         package = saved
     immutable = json.dumps(package, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -430,17 +440,18 @@ def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir,
     slug = "pm-ag-cpu-" + hashlib.sha256(
         (str(work_dir.resolve()) + jobsha).encode("utf-8")).hexdigest()[:24]
     manifest = {"kernel_ref": username + "/" + slug, "job_sha256": jobsha, "cpu_only": True}
-    intent = workspace / "SUBMIT_INTENT.json"
-    transport = KaggleCliCpuTransport()
-
-    if intent.is_file():
-        previous = load_json(intent)
-        if previous.get("manifest") != manifest:
+    script_dir = workspace / "package"
+    metadata_path = script_dir / "kernel-metadata.json"
+    script_path = script_dir / "kernel.py"
+    if intent_exists:
+        if (previous.get("manifest") != manifest or previous.get("no_resubmit") is not True
+                or not metadata_path.is_file() or sha_file(metadata_path) != previous.get("metadata_sha256")
+                or _load_cpu_record(metadata_path).get("id") != manifest["kernel_ref"]
+                or not script_path.is_file() or sha_file(script_path) != previous.get("script_sha256")):
             raise RuntimeError("INTEGRITY_FAILURE:remote CPU submission intent drift")
     else:
-        script_dir = workspace / "package"
         script_dir.mkdir(parents=True, exist_ok=True)
-        (script_dir / "kernel.py").write_text(
+        script_path.write_text(
             "import base64, json\nPM_PAYLOAD_B64 = " +
             repr(base64.b64encode(json.dumps(package).encode("utf-8")).decode("ascii")) +
             "\n" + _CPU_KERNEL_BODY, encoding="utf-8")
@@ -450,12 +461,14 @@ def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir,
             "is_private": True, "enable_gpu": False, "enable_tpu": False, "enable_internet": False,
             "dataset_sources": [], "competition_sources": [], "kernel_sources": [], "model_sources": [],
         }
-        (script_dir / "kernel-metadata.json").write_text(
+        metadata_path.write_text(
             json.dumps(metadata, sort_keys=True), encoding="utf-8")
         once_write_json(package_path, {key: value for key, value in package.items() if key != "job_sha256"})
-        once_write_json(intent, {"manifest": manifest, "script_sha256": sha_file(script_dir / "kernel.py"),
-                                 "metadata_sha256": sha_file(script_dir / "kernel-metadata.json"),
-                                 "submitted_at": time.time(), "no_resubmit": True})
+        if stop_path is not None and stop_path.exists():
+            raise RuntimeError("STOPPED:operator request before Kaggle CPU submission")
+        atomic_write_json(intent, {"manifest": manifest, "script_sha256": sha_file(script_path),
+                                   "metadata_sha256": sha_file(metadata_path),
+                                   "submitted_at": time.time(), "no_resubmit": True})
         if broker is not None:
             try:
                 broker.register_remote_intent(intent_key=slug, resource="kaggle-cpu", agent_id=agent_id,
@@ -465,9 +478,12 @@ def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir,
         if stop_path is not None and stop_path.exists():
             raise RuntimeError("STOPPED:operator request before Kaggle CPU submission")
         try:
-            receipt = transport.push(manifest, script_dir / "kernel.py")
+            receipt = transport.push(manifest, script_path)
         except Exception:
             raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:submission must be reconciled by status") from None
+        if (not isinstance(receipt, dict) or receipt.get("accepted") is not True
+                or receipt.get("kernel_ref") != manifest["kernel_ref"]):
+            raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:Kaggle submit acknowledgement not bound")
         once_write_json(workspace / "SUBMIT_RESULT.json", receipt)
 
     result_cache = workspace / "COLLECTED.json"
@@ -481,14 +497,16 @@ def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir,
             raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:Kaggle read deferred") from None
 
     if result_cache.is_file():
-        envelope = load_json(result_cache)
+        result, execution, observation, artifacts = _verify_cpu_result(_load_cpu_result(result_cache), package)
     else:
         status = read("status", lambda: transport.status(manifest))
-        if status.get("kernel_ref", manifest["kernel_ref"]) != manifest["kernel_ref"]:
+        if not isinstance(status, dict) or not isinstance(status.get("kernel_ref"), str):
+            raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:Kaggle status identity unconfirmed")
+        if status["kernel_ref"] != manifest["kernel_ref"]:
             raise RuntimeError("INTEGRITY_FAILURE:remote CPU status identity")
-        if status["state"] == "RUNNING":
+        if status.get("state") == "RUNNING":
             raise RuntimeError("WAIT_RESOURCE:REMOTE_CPU_PENDING")
-        if status["state"] != "COMPLETE":
+        if status.get("state") != "COMPLETE":
             raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:Kaggle terminal non-success")
         if stop_path is not None and stop_path.exists():
             raise RuntimeError("STOPPED:operator request before Kaggle CPU collection")
@@ -496,21 +514,51 @@ def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir,
             download_dir = Path(tmp)
             read("output", lambda: transport.download(manifest, download_dir, ["pm_remote_result.json"]))
             path = download_dir / "pm_remote_result.json"
-            if not path.is_file() or path.is_symlink() or path.stat().st_size > _MAX_RESULT_BYTES:
-                raise RuntimeError("INTEGRITY_FAILURE:remote CPU result missing or too large")
+            envelope = _load_cpu_result(path)
             try:
-                envelope = load_json(path)
-            except ValueError:
-                raise RuntimeError("INTEGRITY_FAILURE:malformed remote CPU result") from None
-    result, execution, observation, artifacts = _verify_cpu_result(envelope, package)
-    once_write_json(result_cache, envelope)
+                result, execution, observation, artifacts = _verify_cpu_result(envelope, package)
+            except RuntimeError as exc:
+                if not str(exc).startswith("INTEGRITY_FAILURE:"):
+                    path.replace(result_cache)
+                raise
+            # The verified download is the checkpoint. A same-filesystem rename
+            # avoids a second in-memory JSON encoding and torn cache writes.
+            path.replace(result_cache)
+    if stop_path is not None and stop_path.exists():
+        raise RuntimeError("STOPPED:operator request after Kaggle CPU collection")
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     for name, content in artifacts.items():
         _write_verified_file(artifacts_dir.joinpath(*name.split("/")), content, root=artifacts_dir)
     _write_verified_file(work_dir / "_input_observation.json", observation, root=work_dir)
-    once_write_json(work_dir / "EXECUTION.json", execution)
-    once_write_json(output_path, result)
+    for path, data in ((work_dir / "EXECUTION.json", execution), (output_path, result)):
+        if path.exists():
+            once_write_json(path, data)
+        else:
+            atomic_write_json(path, data)
     return result
+
+
+def _load_cpu_record(path: Path):
+    try:
+        record = load_json(path)
+        if not isinstance(record, dict):
+            raise ValueError
+        return record
+    except ValueError:
+        raise RuntimeError("INTEGRITY_FAILURE:malformed remote CPU submission evidence") from None
+
+
+def _load_cpu_result(path: Path):
+    if not path.is_file() or path.is_symlink() or path.stat().st_size > _MAX_RESULT_BYTES:
+        raise RuntimeError("INTEGRITY_FAILURE:remote CPU result missing or too large")
+    try:
+        with path.open("rb") as file:
+            data = file.read(_MAX_RESULT_BYTES + 1)
+        if len(data) > _MAX_RESULT_BYTES:
+            raise ValueError
+        return json.loads(data)
+    except ValueError:
+        raise RuntimeError("INTEGRITY_FAILURE:malformed remote CPU result") from None
 
 
 def _verify_cpu_result(envelope, package):
@@ -542,6 +590,10 @@ def _verify_cpu_result(envelope, package):
                 or type(execution["rss_mib"]) not in (int, float) or not 0 < execution["rss_mib"] <= 2048
                 or type(execution["returncode"]) is not int or execution["returncode"] != 0
                 or execution["timed_out_reason"] is not None or execution["role_reads_restricted"] is not True
+                or any(not isinstance(environment.get(key), str) or not environment[key].strip()
+                       for key in ("python", "numpy"))
+                or (package["require_torch"] and
+                    (not isinstance(environment.get("torch"), str) or not environment["torch"].strip()))
                 or environment["threads"] != CPU_THREAD_ENV or environment["core_sha256"] != package["core_sha256"]
                 or not environment["native_pools"]
                 or any(type(p["num_threads"]) is not int or p["num_threads"] != 1 for p in environment["native_pools"])
