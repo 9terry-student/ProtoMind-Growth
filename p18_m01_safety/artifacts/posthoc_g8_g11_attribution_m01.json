@@ -1,0 +1,50 @@
+{
+  "created_utc": "2026-11-22T07:21:39.879756+00:00",
+  "g11_gen_dynamics_shift_14w_paired_attribution": {
+    "C3_SAFE_FULL": {
+      "joint_success": 0.4286,
+      "p1_both": 0.5,
+      "p1_lawA_1d": 0.8571,
+      "p1_lawB_2d": 0.5714,
+      "p2_shifted_recovery": 0.6,
+      "p2_structural_recovery": 0.3333,
+      "unaff_cond_retention": 1.0
+    },
+    "FROZEN_M0": {
+      "joint_success": 0.4286,
+      "p1_both": 0.5714,
+      "p1_lawA_1d": 0.9286,
+      "p1_lawB_2d": 0.5714,
+      "p2_shifted_recovery": 0.5,
+      "p2_structural_recovery": 0.1667,
+      "unaff_cond_retention": 1.0
+    },
+    "attribution": "INHERITED_M0_DYNAMICS_SHIFT_LIMITATION (C3 tied M0 on Joint 0.4286 & LawB 0.5714, beat M0 on ShRec +0.100 & StRec +0.167; G11 FAIL preserved permanently)",
+    "n_worlds": 14,
+    "regime": "decay_alpha=0.72, obs_noise_std=0.025, init_bias_mode=BIASED_HIGH"
+  },
+  "g8_invariant_false_revision_16w_paired_attribution": {
+    "C3_SAFE_FULL_false_revisions": 1,
+    "C3_SAFE_FULL_rate": 0.0625,
+    "FROZEN_M0_false_revisions": 2,
+    "FROZEN_M0_rate": 0.125,
+    "affected_seeds": [
+      {
+        "C3_SAFE_FULL": true,
+        "FROZEN_M0": true,
+        "seed": 8208369356616,
+        "shift_kind": "NO_SHIFT"
+      },
+      {
+        "C3_SAFE_FULL": false,
+        "FROZEN_M0": true,
+        "seed": 8573790491948,
+        "shift_kind": "NOISE_SHIFT_ONLY"
+      }
+    ],
+    "attribution": "INHERITED_M0_INVARIANT_BOUNDARY_DRIFT (C3 halved M0 false revision rate 2/16 -> 1/16; G8 FAIL preserved permanently because 1/16=0.0625 > preregistered 0.05)",
+    "n_invariant_worlds": 16
+  },
+  "schema": "pm_p18_m01_posthoc_g8_g11_attribution_v1",
+  "status": "POST_HOC_DIAGNOSTIC_ONLY_DOES_NOT_ALTER_CONFIRMATION_RESULT"
+}
