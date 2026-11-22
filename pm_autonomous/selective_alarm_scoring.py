@@ -38,8 +38,10 @@ def summarize(rows, regime, arm):
     return {
         "alarm_rate": sum(a is not None for a in alarms) / 24,
         "first_segment_rate": len(early) / 24,
+        "first_segment_count": len(early),
         "late_first_alarm_rate": len(later) / 24,
         "early_restricted_mean_delay": (sum(early) + 17 * (24 - len(early))) / 24,
+        "early_restricted_delay_total": sum(early) + 17 * (24 - len(early)),
         "final_mse": fsum(r["errors"][-1]["sse"] / r["errors"][-1]["n"] for r in outcomes) / 24,
         "stored_rule_checkpoint_rate": stored / (24 * 8),
         "matched_routing_preservation": sum(r["access_checkpoints"] for r in outcomes) / stored if stored else None,
@@ -65,9 +67,9 @@ def assess(roots, first, replay, digest):
     false_reduction = fsum(false_advantages.values()) / 2
     delay_increase = a["early_restricted_mean_delay"] - b["early_restricted_mean_delay"]
     gates = {"false_alarm": false_reduction >= .08 and min(false_advantages.values()) >= 0,
-             "persistent_sensitivity": a["first_segment_rate"] >= .75
-                                       and b["first_segment_rate"] - a["first_segment_rate"] <= .125,
-             "delay": delay_increase <= 4}
+             "persistent_sensitivity": a["first_segment_count"] >= 18
+                                       and b["first_segment_count"] - a["first_segment_count"] <= 3,
+             "delay": a["early_restricted_delay_total"] - b["early_restricted_delay_total"] <= 96}
     return {"assessment": "SUPPORTED" if all(gates.values()) else "FALSIFIED", "gates": gates,
             "selected_rule_roots": sum(r["selected_rule"] for r in rows), "summaries": summaries,
             "average_false_alarm_reduction": false_reduction, "extra_restricted_mean_delay": delay_increase}
