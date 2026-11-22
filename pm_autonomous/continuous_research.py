@@ -31,7 +31,8 @@ from .adapters import get_platform_adapter
 from .blind_env import FROZEN_V101_CONFIRMATION_SEEDS, generate_disjoint_dev_seeds
 from .broker import ResourceBroker
 from .continuous_archive import DRIVE_ROOT, publish_backlog
-from .continuous_portfolio import LEGACY_TOPIC, select_topic
+from .continuous_core_protocol import contract_for, executor_payload, interpretation_for, proposal_for
+from .continuous_portfolio import CORE_TRACK, LEGACY_TOPIC, assess_information, select_topic
 from .core import (
     CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
     Ledger,
@@ -257,7 +258,7 @@ def _append_continuous_memory(paths: RuntimePaths, record: Dict[str, Any], inter
         "completed_at": record["completed_at"],
     }
     for key in ("research_topic", "portfolio_reason", "hypothesis_origin", "information_value",
-                "evidence_status", "core_component"):
+                "evidence_status", "core_component", "allocation_track", "information_audit", "core_intervention"):
         if key in record:
             entry[key] = record[key]
     updated = {
@@ -570,6 +571,13 @@ def _director_prompt(
                 "update and later reuse. Use equal observation/action budgets for Core treatment, question removal, "
                 "question replacement, random and simple learner controls.\n"
             )
+        if portfolio.get("schema") == "pm_continuous_portfolio_v2":
+            instruction += (
+                "Development roots must vary the evaluated world or mechanism, rather than merely shuffle "
+                "an exhaustive table. State what counterexample would discriminate the proposed mechanism "
+                "from its rival. A deterministic invariant may be a sanity check, and repeated enumeration "
+                "cannot establish new information. Explain why this test expands the evidence beyond this family.\\n"
+            )
         if latest is not None:
             instruction += "Follow up on the latest completed result in this branch with a distinct discriminating test.\n"
     elif latest is not None:
@@ -696,7 +704,7 @@ def _codex_role_turn(
     role: str,
     prompt: str,
     transport: Dict[str, Any],
-    timeout: float = 180.0,
+    timeout: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Execute one durable, zero-duplicate Codex CLI turn with server quota auto-wait."""
     from .codex_orchestrator import (
@@ -721,36 +729,60 @@ def _codex_role_turn(
     if active_wait is not None:
         raise CodexQuotaExhausted(active_wait)
 
-    attempts = sorted(p for p in role_dir.glob("attempt-*") if p.is_dir())
-    if attempts:
-        last = attempts[-1]
+    if timeout is None:
+        timeout = {"director": 300.0, "executor": 420.0, "critic": 300.0}[role]
+    attempts = sorted((p for p in role_dir.glob("attempt-*") if p.is_dir()),
+                      key=lambda p: int(p.name.removeprefix("attempt-")))
+    quota_rejections = 0
+    attempt_idx = 1
+    for last in reversed(attempts):
         events_path = last / "events.jsonl"
-        if events_path.is_file() and events_path.stat().st_size > 0:
+        dispatch = last / "DISPATCH.json"
+        exit_p = last / "PROCESS_EXIT.json"
+        last_seq = int(last.name.removeprefix("attempt-"))
+        submitted = dispatch.is_file() or events_path.is_file() or exit_p.is_file()
+        if last == attempts[-1]:
+            # A pre-dispatch quota check can leave only an empty sandbox.
+            attempt_idx = last_seq + int(submitted)
+        if submitted:
             thread_id, answer, usage, category = read_turn(events_path)
+            exit_code = load_json(exit_p).get("returncode") if exit_p.is_file() else None
             if category == "COMPLETED":
-                exit_p = last / "PROCESS_EXIT.json"
-                if exit_p.is_file() and load_json(exit_p).get("returncode") != 0:
-                    raise RuntimeError("UNKNOWN_OUTCOME:completed Codex stream conflicts with non-zero exit")
+                sent = load_json(dispatch) if dispatch.is_file() else {}
+                prompt_path = last / "prompt.txt"
+                schema_path = last / "transport_schema.json"
+                if (exit_code != 0 or sent.get("role") != role or not prompt_path.is_file()
+                        or sent.get("prompt_sha256") != sha_file(prompt_path) or not schema_path.is_file()
+                        or load_json(schema_path) != transport):
+                    raise RuntimeError("UNKNOWN_OUTCOME:completed stream lacks a matching clean native exit")
                 try:
                     parsed = _decode_response(answer, transport)
                 except InvalidCodexResponse as exc:
                     raise ValueError(f"malformed Codex JSON response: {exc}") from exc
-                once_write_json(last / "COMPLETION.json", {
-                    "thread_id": thread_id, "usage": usage, "completed_at": utc_now_iso(),
-                })
+                completion = last / "COMPLETION.json"
+                events_sha = sha_file(events_path)
+                if completion.is_file():
+                    saved = load_json(completion)
+                    if (saved.get("thread_id") != thread_id or saved.get("usage") != usage
+                            or saved.get("events_sha256", events_sha) != events_sha):
+                        raise RuntimeError("INTEGRITY_FAILURE:Codex completion receipt drift")
+                else:
+                    once_write_json(completion, {
+                        "thread_id": thread_id, "usage": usage, "completed_at": utc_now_iso(),
+                        "events_sha256": events_sha,
+                    })
                 once_write_json(result_path, parsed)
                 return parsed
-            if category in {"CODEX_QUOTA", "TRANSIENT_FAILURE", "ORDINARY_USAGE_DENIED"}:
-                attempt_idx = int(last.name.split("-")[1]) + 1
-            elif not (last / "PROCESS_EXIT.json").is_file():
-                # Interrupted before clean exit (e.g. STOP or crash) -> safe to retry next attempt
-                attempt_idx = int(last.name.split("-")[1]) + 1
-            else:
-                raise RuntimeError(f"UNKNOWN_OUTCOME:prior incomplete attempt {last.name} ({category})")
-        else:
-            attempt_idx = int(last.name.split("-")[1]) + 1
-    else:
-        attempt_idx = 1
+            # A confirmed, zero-work quota rejection may be retried after admission
+            # recovers. A missing exit receipt or partial work is an unknown outcome.
+            if not (dispatch.is_file() and type(exit_code) is int and exit_code != 0
+                    and category == "CODEX_QUOTA" and not answer and usage is None
+                    and not any(json.loads(line)["type"].startswith("item.")
+                                for line in events_path.read_text(encoding="utf-8").splitlines())):
+                raise RuntimeError(f"UNKNOWN_OUTCOME:preserved unresolved {role} {last.name} ({category})")
+            quota_rejections += 1
+    if quota_rejections >= 3:
+        raise RuntimeError(f"UNKNOWN_OUTCOME:{role} exceeded bounded zero-work quota retries")
 
     attempt = role_dir / f"attempt-{attempt_idx:02d}"
     sandbox = attempt / "sandbox"
@@ -775,7 +807,15 @@ def _codex_role_turn(
         "quota_observed": quota_obs,
     })
 
-    launch_turn(cli, attempt, timeout=timeout, stop=stop)
+    try:
+        launch_turn(cli, attempt, timeout=timeout, stop=stop)
+    except (OSError, RuntimeError) as exc:
+        events = attempt / "events.jsonl"
+        once_write_json(attempt / "UNRESOLVED_DISPATCH.json", {
+            "observed_at": utc_now_iso(), "reason": str(exc),
+            "events_sha256": sha_file(events) if events.is_file() else None,
+        })
+        raise
     thread_id, answer, usage, category = read_turn(attempt / "events.jsonl")
     if category == "CODEX_QUOTA":
         try:
@@ -1086,10 +1126,15 @@ def run_continuous_cpu_research(
 
                 latest_cycle_dir = cycle_dir
                 _log_progress(f"cycle={cycle_id} stage=START memory_rev={memory['revision']}")
-                _write_lane_status(
-                    paths, state, status_label="RUNNING", reason=f"cycle {cycle_id}",
-                    latest_cycle_dir=cycle_dir, mirror_drive=mirror_drive,
-                )
+                lane_status_path = state_dir / "STATUS.json"
+                previous_status = load_json(lane_status_path) if lane_status_path.is_file() else {}
+                reported_hold = (previous_status.get("status") == "UNKNOWN_OUTCOME"
+                                 and previous_status.get("current_cycle") == str(cycle_dir))
+                if not reported_hold:
+                    _write_lane_status(
+                        paths, state, status_label="RUNNING", reason=f"cycle {cycle_id}",
+                        latest_cycle_dir=cycle_dir, mirror_drive=mirror_drive,
+                    )
 
                 try:
                     # ---- STAGE 1: DIRECTOR (Hypothesis & Control Design) ----
@@ -1104,6 +1149,7 @@ def run_continuous_cpu_research(
                         portfolio = load_json(portfolio_path)
                     proposal_path = cycle_dir / "PROPOSAL.json"
                     expected_parent = state.get("last_hypothesis_id") or "BASE-MEM-REV23"
+                    trusted_core = portfolio is not None and portfolio.get("allocation_track") == CORE_TRACK
                     if portfolio is not None:
                         expected_parent = portfolio["parent_hypothesis_id"]
                     if not proposal_path.is_file():
@@ -1122,7 +1168,8 @@ def run_continuous_cpu_research(
                                 portfolio=portfolio,
                             )
                             try:
-                                raw_prop = call_role(rdir, "director", prompt, ENVELOPE)
+                                raw_prop = (proposal_for(portfolio, cycle_id) if trusted_core
+                                            else call_role(rdir, "director", prompt, ENVELOPE))
                                 proposal = validate_continuous_proposal(
                                     raw_prop,
                                     prior_hypothesis_ids=prior_hids,
@@ -1178,6 +1225,9 @@ def run_continuous_cpu_research(
                         }
                         if core_source is not None:
                             input_packet["core_source_sha256"] = sha_file(core_source)
+                        if trusted_core:
+                            assert core_source is not None
+                            input_packet["core_contract"] = contract_for(portfolio, core_source)
                         once_write_json(inp_path, input_packet)
                     inp_data = load_json(inp_path)
                     inp_sha = sha_file(inp_path)
@@ -1185,6 +1235,11 @@ def run_continuous_cpu_research(
                         raise RuntimeError("INTEGRITY_FAILURE:input differs from the saved experiment proposal")
                     if core_source is not None and inp_data.get("core_source_sha256") != sha_file(core_source):
                         raise RuntimeError("INTEGRITY_FAILURE:pinned Core component hash mismatch")
+                    core_contract = inp_data.get("core_contract")
+                    if trusted_core and (not isinstance(core_contract, dict) or
+                                         core_contract.get("case") != portfolio["core_case"] or
+                                         core_contract.get("core_sha256") != inp_data["core_source_sha256"]):
+                        raise RuntimeError("INTEGRITY_FAILURE:Core causal contract missing or changed")
 
                     # ---- STAGE 3: EXECUTOR + SANDBOXED CPU RUN + DETERMINISTIC REPLAY (+ BOUNDED REPAIR) ----
                     result_path = cycle_dir / "EXECUTOR_RESULT.json"
@@ -1218,7 +1273,7 @@ def run_continuous_cpu_research(
                                     repair_error=repair_err_info,
                                 )
                                 try:
-                                    exec_payload = call_role(
+                                    exec_payload = executor_payload() if trusted_core else call_role(
                                         cycle_dir / "roles" / f"executor{suffix}",
                                         "executor",
                                         exec_prompt,
@@ -1233,6 +1288,8 @@ def run_continuous_cpu_research(
                                 once_write_json(code_json_path, exec_payload)
                             exec_payload = load_json(code_json_path)
                             source_code = exec_payload["python_source"]
+                            if trusted_core and sha256(source_code.encode()).hexdigest() != core_contract["assay_sha256"]:
+                                raise RuntimeError("INTEGRITY_FAILURE:Core causal assay source differs from contract")
 
                             work_base = paths.workspaces_root / "continuous_cpu" / cycle_id / f"attempt-{attempt_idx + 1}"
                             run1_dir = work_base / "run1"
@@ -1380,6 +1437,13 @@ def run_continuous_cpu_research(
                     exec_result = load_json(result_path)
                     verify_receipt = load_json(verify_path)
                     _verify_completed_execution(cycle_dir, verify_receipt, exec_result, inp_sha)
+                    if trusted_core:
+                        witnesses = verify_receipt.get("workers", [])
+                        if (len(witnesses) != 2 or not witnesses[0]["artifact_sha256"].get("core_causal_trace.json")
+                                or witnesses[0]["artifact_sha256"] != witnesses[1]["artifact_sha256"]
+                                or any(w["core_sha256"] != core_contract["core_sha256"]
+                                       or w["source_sha256"] != core_contract["assay_sha256"] for w in witnesses)):
+                            raise RuntimeError("INTEGRITY_FAILURE:Core causal execution witness missing or mismatched")
                     comp = exec_result["comparison"]
                     _log_progress(
                         f"cycle={cycle_id} stage=EXECUTOR_VERIFIED attempt={verify_receipt['attempt']} "
@@ -1401,7 +1465,8 @@ def run_continuous_cpu_research(
                                 repair_error=critic_err,
                             )
                             try:
-                                raw_interp = call_role(rdir, "critic", critic_prompt, ENVELOPE)
+                                raw_interp = (interpretation_for(exec_result) if trusted_core
+                                              else call_role(rdir, "critic", critic_prompt, ENVELOPE))
                                 interp = validate_critic_output(raw_interp, result=exec_result, portfolio=portfolio is not None)
                                 break
                             except ValueError as exc:
@@ -1446,11 +1511,21 @@ def run_continuous_cpu_research(
                         if portfolio is not None:
                             record.update({
                                 "research_topic": proposal["research_topic"], "portfolio_reason": portfolio["reason"],
-                                "hypothesis_origin": "CODEX_DIRECTOR", "information_value": interp["information_value"],
+                                "hypothesis_origin": "HOST_DEVELOPMENT_PROTOCOL" if trusted_core else "CODEX_DIRECTOR",
+                                "information_value": interp["information_value"],
                                 "evidence_status": "VALID" if exec_result["controls_passed"] else "CONTROL_INVALID",
                             })
                             if core_source is not None:
                                 record["core_component"] = {"name": "InquiryCore", "sha256": sha_file(core_source)}
+                            if trusted_core:
+                                record["core_intervention"] = {
+                                    "schema": core_contract["schema"], "case": core_contract["case"],
+                                    "trace_sha256": witnesses[0]["artifact_sha256"]["core_causal_trace.json"],
+                                    "changed_roots": exec_result["treatment_metrics"]["changed_roots"],
+                                }
+                            if portfolio.get("allocation_track"):
+                                record["allocation_track"] = portfolio["allocation_track"]
+                                record["information_audit"] = assess_information(record, exec_result, memory["completed_cycles"])
                         once_write_json(record_path, record)
                     record = load_json(record_path)
 
@@ -1520,15 +1595,17 @@ def run_continuous_cpu_research(
                 except RuntimeError as exc:
                     msg = str(exc)
                     cat = msg.split(":", 1)[0]
+                    if cat == "UNKNOWN_OUTCOME" and reported_hold and previous_status.get("reason") == msg:
+                        return previous_status
                     append_error_log(lane, stage="CONTINUOUS_CPU", category=cat, error=msg, cycle_id=cycle_id)
                     if cat == "STOPPED":
                         return _write_lane_status(
                             paths, state, status_label="STOPPED", reason=msg,
                             latest_cycle_dir=cycle_dir, mirror_drive=mirror_drive,
                         )
-                    if cat == "WAIT_RESOURCE":
+                    if cat in {"WAIT_RESOURCE", "UNKNOWN_OUTCOME"}:
                         return _write_lane_status(
-                            paths, state, status_label="WAIT_RESOURCE", reason=msg,
+                            paths, state, status_label=cat, reason=msg,
                             latest_cycle_dir=cycle_dir, mirror_drive=mirror_drive,
                         )
                     if cat in {"DIRECTOR_INVALID", "EXECUTOR_REPAIR_EXHAUSTED", "CRITIC_INVALID"}:
@@ -1539,6 +1616,8 @@ def run_continuous_cpu_research(
                             "assessment": "TECHNICAL_INVALID", "information_value": "low",
                             "completed_at": utc_now_iso(),
                         }
+                        if portfolio and portfolio.get("allocation_track"):
+                            failure["allocation_track"] = portfolio["allocation_track"]
                         failure_path = cycle_dir / "TECHNICAL_FAILURE.json"
                         if not failure_path.is_file():
                             once_write_json(failure_path, failure)

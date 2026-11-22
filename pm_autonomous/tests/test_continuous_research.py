@@ -22,7 +22,7 @@ from pm_autonomous.continuous_research import (
     validate_continuous_proposal,
     validate_critic_output,
 )
-from pm_autonomous.continuous_portfolio import select_topic
+from pm_autonomous.continuous_portfolio import CORE_TRACK, METHOD_TRACK, assess_information, select_topic
 from pm_autonomous.core import (
     CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
     Ledger,
@@ -41,6 +41,18 @@ def isolated_test_cpu_capacity(monkeypatch: pytest.MonkeyPatch) -> None:
     # a separate lease database and run real, small CPU subprocesses.
     monkeypatch.setattr(type(get_platform_adapter()), "observe_cpu",
                         lambda self: CpuObservation(True, 1, 2 ** 24, "test fixture"))
+
+
+@pytest.fixture
+def stable_method_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
+    # These tests exercise transport, recovery and immutable records with fixture
+    # role responses, so keep their protocol topic and parent fixed to the fixture.
+    def choose(completed, _failures):
+        return {"schema": "pm_continuous_portfolio_v1", "selected_topic": "B",
+                "reason": "method-fixture",
+                "parent_hypothesis_id": completed[-1]["hypothesis_id"] if completed else "BASE-MEM-REV23"}
+
+    monkeypatch.setattr("pm_autonomous.continuous_research.select_topic", choose)
 
 
 def _make_held_e0_runtime(tmp_path: Path) -> RuntimePaths:
@@ -244,6 +256,7 @@ def _proposal_template(idx: int, parent_id: str) -> Dict[str, Any]:
     }
 
 
+@pytest.mark.usefixtures("stable_method_fixture")
 def test_four_cycle_autonomous_loop_and_official_e0_preservation(tmp_path: Path) -> None:
     paths = _make_held_e0_runtime(tmp_path)
 
@@ -343,6 +356,7 @@ def test_four_cycle_autonomous_loop_and_official_e0_preservation(tmp_path: Path)
         ledger.close()
 
 
+@pytest.mark.usefixtures("stable_method_fixture")
 def test_executor_automatic_bounded_repair_without_user_approval(tmp_path: Path) -> None:
     paths = _make_held_e0_runtime(tmp_path)
     exec_calls = {"n": 0}
@@ -433,6 +447,7 @@ def test_scientific_honesty_and_scope_firewall() -> None:
         )
 
 
+@pytest.mark.usefixtures("stable_method_fixture")
 def test_quota_auto_wait_and_zero_duplicate_mid_cycle_resume(tmp_path: Path) -> None:
     paths = _make_held_e0_runtime(tmp_path)
     calls: List[str] = []
@@ -542,6 +557,7 @@ def test_codex_orchestrator_drive_continuous_cpu_integration(tmp_path: Path, mon
     assert driver["completed_cycles"] == 1
 
 
+@pytest.mark.usefixtures("stable_method_fixture")
 def test_numpy_import_allowed_in_sandbox_without_torch(tmp_path: Path) -> None:
     """Verify authorized NumPy works inside research_runner sandbox on Windows when require_torch=False."""
     paths = _make_held_e0_runtime(tmp_path)
@@ -606,29 +622,45 @@ print(json.dumps({
     assert load_json(cdir / "VERIFICATION_RECEIPT.json")["attempt"] == 1
 
 
-@pytest.mark.parametrize(("count", "assessment", "reason"), [
-    (4, "INCONCLUSIVE", "four_consecutive_unresolved"),
-    (8, "SUPPORTED", "eight_consecutive_low_information"),
-])
-def test_portfolio_switch_keeps_branch_lineage(count: int, assessment: str, reason: str) -> None:
-    history = [{"research_topic": "B", "hypothesis_id": f"b-{i}", "assessment": assessment,
-                "information_value": "low", "completed_at": str(i + 1)} for i in range(count)]
-    history[:0] = [
-        {"research_topic": "A", "hypothesis_id": "a-0", "completed_at": "0"},
-        {"research_topic": "C", "hypothesis_id": "c-0", "completed_at": "0"},
-        {"research_topic": "G", "hypothesis_id": "g-0", "completed_at": "0"},
-    ]
+def test_portfolio_breaks_legacy_streak_and_allocates_all_topics() -> None:
+    history = [{"research_topic": "C", "hypothesis_id": f"c-{i}", "assessment": "SUPPORTED",
+                "information_value": "material", "completed_at": f"{i:04d}"} for i in range(91)]
+    selections = []
+    for trial in range(21):
+        choice = select_topic(history, [])
+        selections.append(choice["selected_topic"])
+        expected_parent = next((row["hypothesis_id"] for row in reversed(history)
+                                if row["research_topic"] == choice["selected_topic"]), "BASE-MEM-REV23")
+        assert choice["parent_hypothesis_id"] == expected_parent
+        history.append({"research_topic": choice["selected_topic"], "hypothesis_id": f"new-{trial}",
+                        "assessment": "SUPPORTED", "information_value": "material",
+                        "completed_at": f"{trial+500:04d}", "allocation_track": choice["allocation_track"]})
+    assert selections.count("A") == 7 and selections[::3] == ["A"] * 7
+    assert set(selections[:12]) == set("ABCDEFG")
+
+
+def test_portfolio_reconsiders_low_yield_even_with_supported_verdicts() -> None:
+    history = [{"research_topic": "C", "hypothesis_id": f"c-{i}", "assessment": "SUPPORTED",
+                "information_audit": {"level": "low"}, "completed_at": str(i)} for i in range(4)]
+    history[-1]["allocation_track"] = METHOD_TRACK
     choice = select_topic(history, [])
-    assert choice["selected_topic"] == "C"
-    assert choice["parent_hypothesis_id"] == "c-0"
-    assert choice["previous_global_hypothesis_id"] == f"b-{count - 1}"
-    assert choice["reason"] == reason
-    assert choice["candidates"]["B"]["eligible"] is False
-    history[-1]["assessment"] = "SUPPORTED"
-    history[-1]["information_value"] = "material"
-    assert select_topic(history, [])["selected_topic"] == "B"
+    assert choice["reason"] == "method_recent_low_yield"
+    assert not choice["candidates"]["C"]["eligible"]
+    assert choice["selected_topic"] != "C"
+    assert select_topic(history, [{"allocation_track": CORE_TRACK}, {"allocation_track": METHOD_TRACK}])[
+        "allocation_track"] == CORE_TRACK
 
 
+def test_information_does_not_equate_zero_variance_with_invalidity() -> None:
+    record = {"hypothesis_id": "H-PM-CODEX-C-REFLECTION-NEW", "assessment": "SUPPORTED"}
+    result = {"controls_passed": True, "per_seed": [{"delta": 0.125}] * 8}
+    assert assess_information(record, result, [])["level"] == "candidate"
+    prior = [{"hypothesis_id": f"H-PM-CODEX-C-REFLECTION-OLD-{i}"} for i in range(3)]
+    assert assess_information(record, result, prior)["level"] == "low"
+    assert record["assessment"] == "SUPPORTED"
+
+
+@pytest.mark.usefixtures("stable_method_fixture")
 def test_verified_worker_rejects_matching_placeholders(tmp_path: Path) -> None:
     paths = _make_held_e0_runtime(tmp_path)
     response = _deterministic_experiment_source(0.1)
@@ -658,4 +690,108 @@ def test_verified_worker_rejects_matching_placeholders(tmp_path: Path) -> None:
     for worker in verification["workers"]:
         assert set(worker["environment"]["threads"].values()) == {"1"}
         assert all(pool["num_threads"] == 1 for pool in worker["environment"]["native_pools"])
+
+
+@pytest.mark.parametrize("case", ["noisy_threshold", "shifted_observations", "distractor_competition"])
+def test_trusted_core_slot_executes_actual_causal_assay(tmp_path: Path, monkeypatch, case: str) -> None:
+    paths = _make_held_e0_runtime(tmp_path)
+    monkeypatch.setattr("pm_autonomous.continuous_research.select_topic",
+                        lambda completed, failures: select_topic(completed, failures) | {"core_case": case})
+
+    def unexpected_role(**_kwargs):
+        pytest.fail("the pinned assay was unexpectedly delegated to a provider role")
+
+    result = run_continuous_cpu_research(paths, max_cycles=1, mirror_drive=False, role_runner=unexpected_role)
+    assert result["status"] == "COMPLETE"
+    lane = paths.research_root / "continuous_cpu"
+    cycle = next((lane / "cycles").glob("cc-*"))
+    proposal = load_json(cycle / "PROPOSAL.json")
+    evidence = load_json(cycle / "EXPERIMENT_RECORD.json")
+    receipt = load_json(cycle / "VERIFICATION_RECEIPT.json")
+    measured = load_json(cycle / "EXECUTOR_RESULT.json")
+    assert proposal["research_topic"] == "A"
+    assert evidence["hypothesis_origin"] == "HOST_DEVELOPMENT_PROTOCOL"
+    assert evidence["allocation_track"] == CORE_TRACK
+    assert evidence["core_intervention"]["case"] == case
+    assert measured["controls_passed"] is True
+    assert evidence["assessment"] == ("FALSIFIED" if measured["falsifier_triggered"] else "SUPPORTED")
+    hashes = {worker["artifact_sha256"]["core_causal_trace.json"] for worker in receipt["workers"]}
+    assert hashes == {evidence["core_intervention"]["trace_sha256"]}
+    assert sum(row["core_trace"]["same_state_trials"] for row in measured["per_seed"]) == 224
+    trace = [row["core_trace"] for row in measured["per_seed"]]
+    assert measured["treatment_metrics"]["changed_roots"] == sum(row["action_changes"] > 0 for row in trace)
+    assert measured["treatment_metrics"]["substitution_changed_roots"] == sum(
+        row["substitution_changes"] > 0 for row in trace) > 0
+    # A true null effect on removal is scientifically meaningful. What
+    # must vary is the independently sampled held-out world outcomes.
+    assert len({(row["treatment"], row["control"]) for row in measured["per_seed"]}) > 1
+
+
+def test_ambiguous_executor_is_preserved_without_dispatch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from pm_autonomous.continuous_research import _codex_role_turn
+    from uuid import uuid4
+
+    paths = _make_held_e0_runtime(tmp_path)
+    role_dir = paths.research_root / "roles" / "executor"
+    attempt = role_dir / "attempt-01"
+    attempt.mkdir(parents=True)
+    atomic_write_json(attempt / "DISPATCH.json", {"role": "executor"})
+    events = attempt / "events.jsonl"
+    events.write_text(json.dumps({"type": "thread.started", "thread_id": str(uuid4())}) +
+                      '\n{"type":"turn.started"}\n', encoding="utf-8")
+    (role_dir / "attempt-02" / "sandbox").mkdir(parents=True)
+    before = {p.name: sha_file(p) for p in attempt.iterdir()}
+
+    def unsafe(*_args, **_kwargs):
+        pytest.fail("ambiguous outcome should not reach admission or dispatch")
+
+    monkeypatch.setattr(codex_orchestrator, "observe_quota", unsafe)
+    monkeypatch.setattr(codex_orchestrator, "launch_turn", unsafe)
+    for _ in range(3):
+        with pytest.raises(RuntimeError, match="UNKNOWN_OUTCOME:preserved unresolved executor"):
+            _codex_role_turn(paths=paths, cli="codex", role_dir=role_dir, role="executor",
+                             prompt="must not be spent", transport=codex_orchestrator.EXECUTOR_SCHEMA)
+    assert {p.name: sha_file(p) for p in attempt.iterdir()} == before
+    assert sorted(p.name for p in role_dir.iterdir()) == ["attempt-01", "attempt-02"]
+
+
+def test_verified_turn_recovers_and_confirmed_quota_sandbox_is_reused(tmp_path, monkeypatch):
+    from pm_autonomous.continuous_research import _codex_role_turn
+    from uuid import uuid4
+
+    paths = _make_held_e0_runtime(tmp_path)
+    role_dir = paths.research_root / "roles" / "executor"
+    first = role_dir / "attempt-01"
+    second = role_dir / "attempt-02"
+    first.mkdir(parents=True)
+    (second / "sandbox").mkdir(parents=True)
+    atomic_write_json(first / "DISPATCH.json", {"role": "executor"})
+    atomic_write_json(first / "PROCESS_EXIT.json", {"returncode": 1})
+    thread_start = {"type": "thread.started", "thread_id": str(uuid4())}
+    turn_start = {"type": "turn.started"}
+    error = {"type": "turn.failed", "error": {"message": "usage limit reached"}}
+    (first / "events.jsonl").write_text("\n".join(map(json.dumps, (thread_start, turn_start, error))),
+                                      encoding="utf-8")
+    calls = []
+    payload = {"summary": "verified executor", "python_source": "print(1)"}
+
+    def launch(_cli, attempt, **_kwargs):
+        calls.append(attempt)
+        assert attempt == second
+        answer = {"type": "item.completed", "item": {"type": "agent_message", "text": json.dumps(payload)}}
+        done = {"type": "turn.completed", "usage": {"output_tokens": 4}}
+        (attempt / "events.jsonl").write_text("\n".join(map(json.dumps, (thread_start, turn_start, answer, done))),
+                                            encoding="utf-8")
+        atomic_write_json(attempt / "PROCESS_EXIT.json", {"returncode": 0})
+
+    monkeypatch.setattr(codex_orchestrator, "observe_quota", lambda *_: {"admitted": True})
+    monkeypatch.setattr(codex_orchestrator, "launch_turn", launch)
+    args = dict(paths=paths, cli="codex", role_dir=role_dir, role="executor",
+                prompt="fixture", transport=codex_orchestrator.EXECUTOR_SCHEMA)
+    assert _codex_role_turn(**args) == payload
+    # Simulate a crash before canonical role result restoration; the native
+    # receipt and verified stream are enough to restore it without relaunching.
+    (role_dir / "RESULT.json").unlink()
+    assert _codex_role_turn(**args) == payload
+    assert calls == [second]
 
