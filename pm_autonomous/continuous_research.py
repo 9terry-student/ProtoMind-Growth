@@ -863,6 +863,25 @@ def _mirror_to_drive_best_effort(paths: RuntimePaths, status_payload: Dict[str, 
         pass
 
 
+def _codex_usage_by_role(cycle_dir: Path) -> Dict[str, Dict[str, int]]:
+    """Aggregate already persisted Codex turn usage without making any LLM calls."""
+    roles = {role: {"turns": 0, "input_tokens": 0, "cached_input_tokens": 0,
+                    "output_tokens": 0} for role in ("director", "executor", "critic")}
+    for receipt in sorted((cycle_dir / "roles").glob("*/attempt-*/COMPLETION.json")):
+        role = receipt.parent.parent.name.split("-", 1)[0]
+        if role not in roles:
+            continue
+        usage = load_json(receipt).get("usage") or {}
+        if not isinstance(usage, dict):
+            continue
+        roles[role]["turns"] += 1
+        for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
+            value = usage.get(key)
+            if type(value) is int and value >= 0:
+                roles[role][key] += value
+    return roles
+
+
 def _log_progress(msg: str) -> None:
     try:
         sys.stderr.write(f"[{utc_now_iso()}][continuous_cpu] {msg}\n")
@@ -1433,12 +1452,15 @@ def run_continuous_cpu_research(
                                 break
                             except Exception as exc:
                                 err_msg = str(exc)
-                                if err_msg.startswith(("STOPPED:", "INTEGRITY_FAILURE:", "WAIT_RESOURCE:", "ENVIRONMENT_MISMATCH:")):
+                                if err_msg.startswith(("STOPPED:", "INTEGRITY_FAILURE:", "WAIT_RESOURCE:", "ENVIRONMENT_MISMATCH:",
+                                                       "UNKNOWN_OUTCOME:", "PAID_GATE_BLOCKED:", "REMOTE_")):
                                     raise
                                 repair_err_info = {
                                     "attempt": attempt_idx + 1,
                                     "error": err_msg[-2500:],
-                                    "previous_source": source_code if portfolio is not None else source_code[-6000:],
+                                    "previous_source_sha256": sha256(source_code.encode("utf-8")).hexdigest(),
+                                    "previous_source_excerpt": (source_code[:1200] + "\\n... [middle omitted; reimplement from unchanged proposal] ...\\n" +
+                                                                source_code[-1200:]) if len(source_code) > 2400 else source_code,
                                 }
                                 once_write_json(error_json_path, repair_err_info)
                                 if attempt_idx >= 2:
@@ -1540,6 +1562,7 @@ def run_continuous_cpu_research(
                             if portfolio.get("allocation_track"):
                                 record["allocation_track"] = portfolio["allocation_track"]
                                 record["information_audit"] = assess_information(record, exec_result, memory["completed_cycles"])
+                        record["codex_usage"] = _codex_usage_by_role(cycle_dir)
                         once_write_json(record_path, record)
                     record = load_json(record_path)
 
