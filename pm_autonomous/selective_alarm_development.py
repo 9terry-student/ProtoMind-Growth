@@ -17,7 +17,7 @@ from .selective_alarm_scoring import assess
 
 CONTRACT = "PM-CPU-CORE-SELECTIVE-ALARM-003"
 PROOF = Path("C:/pm-ag-workspace/workspaces/cpu-selective-alarm-proof-20261122")
-OLD_INPUT_SHA = "54c43239dbd1e2ba37107105296a31221032a7948dbb1b5804d6e8917bb36"
+OLD_INPUT_SHA = "54c43239dbd1e2ba37107105296a31221032a7948dbb1fd9b5804d6e8917bb36"
 STOP = Path("C:/pm-ag-workspace/research/state/STOP_REQUEST.json")
 WORKER = "counterevidence_assay.py"  # Filename expected by the shared worker-receipt verifier.
 
