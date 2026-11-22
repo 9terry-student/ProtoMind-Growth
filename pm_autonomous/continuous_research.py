@@ -31,6 +31,7 @@ from .adapters import get_platform_adapter
 from .blind_env import FROZEN_V101_CONFIRMATION_SEEDS, generate_disjoint_dev_seeds
 from .broker import ResourceBroker
 from .continuous_archive import DRIVE_ROOT, publish_backlog
+from .continuous_continuity import quarantine_path
 from .continuous_core_protocol import contract_for, executor_payload, interpretation_for, proposal_for
 from .continuous_portfolio import CORE_TRACK, LEGACY_TOPIC, assess_information, select_topic
 from .core import (
@@ -1110,17 +1111,30 @@ def run_continuous_cpu_research(
                 if state.get("current_cycle"):
                     cycle_dir = Path(state["current_cycle"])
                     cycle_id = cycle_dir.name
+                    if quarantine_path(lane, cycle_id).is_file():
+                        return _write_lane_status(
+                            paths, state, status_label="UNKNOWN_OUTCOME",
+                            reason="an operational quarantine receipt blocks this cursor",
+                            latest_cycle_dir=cycle_dir, mirror_drive=mirror_drive,
+                        )
                 else:
                     cycle_id = f"cc-{uuid.uuid4().hex[:12]}"
                     cycle_dir = cycles_dir / cycle_id
                     cycle_dir.mkdir(parents=True, exist_ok=True)
-                    once_write_json(cycle_dir / "ORIGIN.json", {
+                    origin = {
                         "cycle_id": cycle_id,
                         "authority_id": CONTINUOUS_AUTONOMOUS_AUTHORITY_ID,
                         "memory_revision": memory["revision"],
                         "created_at": utc_now_iso(),
                         "portfolio_enabled": True,
-                    })
+                    }
+                    previous_dispatch = state.get("last_quarantined_dispatch")
+                    if previous_dispatch and previous_dispatch["memory_revision"] == memory["revision"]:
+                        receipt_path = quarantine_path(lane, previous_dispatch["cycle_id"])
+                        if not receipt_path.is_file() or sha_file(receipt_path) != previous_dispatch["receipt_sha256"]:
+                            raise RuntimeError("INTEGRITY_FAILURE:continuity quarantine receipt mismatch")
+                        origin["after_quarantined_dispatch"] = previous_dispatch
+                    once_write_json(cycle_dir / "ORIGIN.json", origin)
                     state["current_cycle"] = str(cycle_dir)
                     atomic_write_json(state_path, state)
 

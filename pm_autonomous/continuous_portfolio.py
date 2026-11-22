@@ -83,7 +83,9 @@ def select_topic(completed: list[dict], failures: list[dict]) -> dict:
     allocated = [row for row in events if row.get("allocation_track") in {CORE_TRACK, METHOD_TRACK}]
     opportunity = len(allocated)
     core_count = sum(row["allocation_track"] == CORE_TRACK for row in allocated)
-    core_slot = opportunity % 3 == 0
+    reserved_core_slot = opportunity % 3 == 0
+    # The same protocol cannot be presented as a fresh hypothesis after all pinned cases are used.
+    core_slot = reserved_core_slot and core_count < len(CORE_CASES)
     methods = [row for row in recent if row["topic"] in TOPICS and row["topic"] != "A"]
     previous_method = methods[-1]["topic"] if methods else None
     streak = 0
@@ -115,6 +117,7 @@ def select_topic(completed: list[dict], failures: list[dict]) -> dict:
     selected = max((topic for topic in candidates if candidates[topic]["eligible"]),
                    key=lambda topic: (candidates[topic]["total"], candidates[topic]["opportunities_since_last"], topic))
     reason = ("reserved_core_one_in_three" if core_slot else
+              "reserved_core_no_unused_contract" if reserved_core_slot else
               "method_recent_low_yield" if low_quality >= 2 else
               "method_streak_cap" if streak >= 3 else "method_coverage_and_evidence_yield")
     parent = next((row["hypothesis_id"] for row in reversed(completed)
@@ -124,7 +127,9 @@ def select_topic(completed: list[dict], failures: list[dict]) -> dict:
         "reason": reason, "parent_hypothesis_id": parent,
         "allocation_track": CORE_TRACK if core_slot else METHOD_TRACK,
         "allocation_opportunity": opportunity + 1, "core_share": {"numerator": 1, "denominator": 3},
-        "core_case": CORE_CASES[core_count % len(CORE_CASES)] if core_slot else None,
+        "core_case": CORE_CASES[core_count] if core_slot else None,
+        "reserved_core_slot": reserved_core_slot,
+        "unused_core_contracts": max(0, len(CORE_CASES) - core_count),
         "previous_global_hypothesis_id": completed[-1]["hypothesis_id"] if completed else None,
         "candidates": candidates, "recent_outcomes": recent[-8:],
     }

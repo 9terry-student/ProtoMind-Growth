@@ -396,9 +396,13 @@ class Ledger:
         self.db.close()
 
     def verify(self) -> str:
+        return self.verify_connection(self.db)
+
+    @staticmethod
+    def verify_connection(connection: sqlite3.Connection) -> str:
         prev = "0" * 64
         expected_seq = 1
-        for seq, kind, payload_raw, previous, row_hash in self.db.execute(
+        for seq, kind, payload_raw, previous, row_hash in connection.execute(
             "SELECT seq, kind, payload, previous, hash FROM events ORDER BY seq"
         ):
             if seq != expected_seq or previous != prev or digest([seq, kind, payload_raw, previous]) != row_hash:

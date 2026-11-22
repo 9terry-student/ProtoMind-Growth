@@ -629,13 +629,16 @@ def test_portfolio_breaks_legacy_streak_and_allocates_all_topics() -> None:
     for trial in range(21):
         choice = select_topic(history, [])
         selections.append(choice["selected_topic"])
+        assert choice["reserved_core_slot"] == (trial % 3 == 0)
+        if trial >= 9 and choice["reserved_core_slot"]:
+            assert choice["reason"] == "reserved_core_no_unused_contract"
         expected_parent = next((row["hypothesis_id"] for row in reversed(history)
                                 if row["research_topic"] == choice["selected_topic"]), "BASE-MEM-REV23")
         assert choice["parent_hypothesis_id"] == expected_parent
         history.append({"research_topic": choice["selected_topic"], "hypothesis_id": f"new-{trial}",
                         "assessment": "SUPPORTED", "information_value": "material",
                         "completed_at": f"{trial+500:04d}", "allocation_track": choice["allocation_track"]})
-    assert selections.count("A") == 7 and selections[::3] == ["A"] * 7
+    assert selections.count("A") == 3 and selections[:9:3] == ["A"] * 3
     assert set(selections[:12]) == set("ABCDEFG")
 
 
