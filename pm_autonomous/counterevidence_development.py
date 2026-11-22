@@ -166,7 +166,8 @@ def windows_peak_rss(proc):
 
 def execute(repo, directory):
     directory = directory.resolve(strict=True)
-    if directory.parent != DEV_ROOT.resolve() or directory.name != "frozen-v4":
+    if (directory.parent != DEV_ROOT.resolve() or not directory.name.startswith("frozen-v")
+            or not directory.name.removeprefix("frozen-v").isdigit()):
         raise RuntimeError("FORBIDDEN_OPERATION:requires isolated development output root")
     adapter = get_platform_adapter()
     with adapter.host_lock(directory / "development.lock"):
@@ -214,13 +215,19 @@ def execute(repo, directory):
                         raise RuntimeError("INTEGRITY_FAILURE:sealed CPU result changed")
                     verify_worker(run, directory, inputs)
                     outputs[name] = load_json(run / "RESULT.json")
-                except (KeyError, OSError, ValueError, RuntimeError) as error:
+                except (KeyError, OSError, TypeError, ValueError, RuntimeError) as error:
                     once_write_json(failure, {"error": str(error)})
                     break
                 continue
             if intent.is_file():
                 break
-            require_capacity(adapter)
+            try:
+                require_capacity(adapter)
+            except RuntimeError as error:
+                if not str(error).startswith("STOPPED:"):
+                    raise
+                once_write_json(failure, {"error": str(error)})
+                break
             once_write_json(intent, {"started_at_utc": utc_now_iso(), "input_sha256": sha_file(inputs)})
             try:
                 result = run_research_source(
@@ -232,11 +239,16 @@ def execute(repo, directory):
                     read_native_peak_rss=windows_peak_rss,
                 )
                 verify_worker(run, directory, inputs)
-            except (KeyError, OSError, ValueError, RuntimeError) as error:
+                if (OPERATING / "state/STOP_REQUEST.json").exists():
+                    raise RuntimeError("STOPPED:operator request before sealing CPU result")
+            except (KeyError, OSError, TypeError, ValueError, RuntimeError) as error:
                 once_write_json(failure, {"error": str(error)})
                 break
             outputs[name] = result
             once_write_json(sealed, {"result_sha256": sha_file(run / "RESULT.json"), "execution_sha256": sha_file(run / "EXECUTION.json")})
+        if (OPERATING / "state/STOP_REQUEST.json").exists():
+            once_write_json(directory / "ADJUDICATION_STOP.json", {"reason": "STOPPED:operator request at adjudication"})
+            outputs.pop("replay", None)
         verdict = assess(seeds, outputs.get("primary", {}), outputs.get("replay", {}), sha_file(inputs))
         once_write_json(final, verdict)
         return verdict

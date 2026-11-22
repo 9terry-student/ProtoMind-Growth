@@ -1,7 +1,7 @@
 from copy import deepcopy
 
 from pm_autonomous.counterevidence_assay import (
-    ARMS, REGIMES, Policy, Rule, native_step, public_prediction, purge_target, run_root, withdrawal_core_type,
+    ARMS, REGIMES, Policy, Rule, native_step, public_prediction, purge_target, run_root, train_arm, withdrawal_core_type,
 )
 from pm_autonomous.counterevidence_scoring import assess, custody_valid
 from pm_autonomous.e0_inquiry_core import InquiryCore
@@ -103,6 +103,36 @@ def test_other_rules_keep_routing_and_learning_after_withdrawal():
     assert core.knowledge["1:2"] == old_other and "2:2" in core.knowledge
     table = core.predict([1.0, 0.0, 0.0])
     assert {"1:2", "2:2"} <= set(table["applied_rules"])
+
+
+def matched_learning_fixture():
+    core = InquiryCore(3, 3)
+    old = Rule(0, 0.0, (-1.0, 1.0))
+    core.knowledge["0:2"] = {"action": 0, "target": 2, "sensor": 0, "cut": 0.0, "delta": old.deltas}
+    initial = core.checkpoint()
+    stream = []
+    for index in range(96):
+        action = index % 3
+        x = (-1.0, 1.0)[(index // 3) % 2]
+        obs = (x, 0.0, 0.0)
+        stream.append((obs, action, (x, 0.0, -x if action == 0 else x)))
+    witness = {}
+    for arm in ARMS:
+        snaps, diagnostics, start, trajectory = train_arm(InquiryCore, initial, arm, (0, 2, old), stream)
+        state = snaps[-1][0]
+        witness[arm] = {"initial_sha256": start, "trajectory_sha256": trajectory,
+                        "learned_untargeted_claims": sorted(k for k in state["knowledge"] if k != "0:2"),
+                        "target_receipts": sum(k.startswith("0:2:") for k in state["receipts"]),
+                        "deactivated": "deactivated" in diagnostics["events"]}
+    return witness
+
+
+def test_paired_arms_match_when_other_claims_actually_form():
+    witness = matched_learning_fixture()
+    assert len({arm["initial_sha256"] for arm in witness.values()}) == 1
+    assert len({arm["trajectory_sha256"] for arm in witness.values()}) == 1
+    assert all(arm["learned_untargeted_claims"] == ["1:2", "2:2"] for arm in witness.values())
+    assert witness["withdraw"]["deactivated"] and witness["withdraw"]["target_receipts"] == 0
 
 
 def test_scoring_distinguishes_falsification_and_replay_failure():
