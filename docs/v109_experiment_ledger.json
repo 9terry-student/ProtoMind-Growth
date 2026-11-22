@@ -1,0 +1,879 @@
+{
+  "version": "v0.10.9-invariant-driver-removal",
+  "title": "Track B v0.10.9 — Invariant Driver Assumption Removal & Generalizable Dynamics Learning (E-A1)",
+  "branch": "research/ag-blind-compositional-v109",
+  "base_commit": "15d88f217734b77e1c229da07bc165d56824bde6",
+  "pre_freeze_commit": "c883ca67",
+  "freeze_commit": "ce449caf",
+  "seed_draw_commit": "2c3cbc7c",
+  "expansion_seed_commit": "5832f326",
+  "v109_code_sha256": "d32cb29a34c2b0d6ef2037716b95c694f09bdc7f46de39e744965509001dd650",
+  "v101_code_sha256": "8c17be082df2242d426b4cfe961e90a70abfd29fe628c802d86d4080c320fd14",
+  "freeze_sha256": "a3a21fbf0779fb6429db6f1f43152bf03912b1306ce86970a8ec86502fecf597",
+  "analysis_sha256": "13f53eba57bc2407cbdf6ca3e2816865b4b4d816bc37c556e7137cd19e9f5b29",
+  "cross_process_determinism_sha256": {
+    "PYTHONHASHSEED_0": "ffca9793cad4e0fc81ca30e612059cb462d0d306c3fcb8cafeb80fb9ad9844cc",
+    "PYTHONHASHSEED_42": "ffca9793cad4e0fc81ca30e612059cb462d0d306c3fcb8cafeb80fb9ad9844cc",
+    "PYTHONHASHSEED_1337": "ffca9793cad4e0fc81ca30e612059cb462d0d306c3fcb8cafeb80fb9ad9844cc",
+    "all_identical": true
+  },
+  "phase1_pre_audits": {
+    "pre_audit_a_v108_retention": {
+      "reported_recall_ratio_128_to_168": 1.0164,
+      "exact_set_retention": 1.0,
+      "retained_slots": 401,
+      "total_slots_128": 401,
+      "dropped_slots": 0,
+      "late_new_discoveries": 10,
+      "late_new_discovery_worlds": 8,
+      "spec_refinement_rate": 0.1222,
+      "conclusion": "1.0164 was recall ratio r168/r128 including 10 late discoveries; exact set retention across all 64 v0.10.8 checkpoints is 1.0000 (401/401, 0 dropped)."
+    },
+    "pre_audit_b_hash_determinism": {
+      "v108_ghost_benchmark_affected_suites": [
+        "G1",
+        "G2"
+      ],
+      "v108_g4_invariant": true,
+      "v109_fix": "Replaced Python builtin hash(str) with deterministic CONTEXT_ID + zlib.crc32 across all v0.10.9 generators; AST-verified 0 builtin hash() calls."
+    }
+  },
+  "phase3_development_abandoned_candidates": [
+    {
+      "name": "B2_dense_ridge_dev",
+      "description": "Simultaneous dense multi-axis Ridge RBF over all 5 other axes (no per-axis CV selection)",
+      "reason_abandoned": "High small-sample variance caused FAR=17%-39%, Precision=56%-72%, and 0.0% E3 ABC compositional success in dev study (results/v109_development/v109_dev_study.json)."
+    },
+    {
+      "name": "FlexibleDynamicsLearner_v1_15center_cv",
+      "description": "76-feature 15-center RBF inside 2-fold CV screen",
+      "reason_abandoned": "Small early fit subsets caused occasional linear fallback on nonlinear axes (Null FPR=11.25% E0, 6.88% E3); replaced by compact 9-center CV screen + 15-center final fit before freeze (results/v109_development/v109_dev_v2_check.json)."
+    }
+  ],
+  "confirmation_design": {
+    "n_initial": 48,
+    "expansion_triggered": true,
+    "expansion_reason": "At N=48 E0 and E2 had 16 and 13 physically ABC-eligible worlds. The pre-registered one-time rule triggered. The original expansion runner log shows 48 results restored from cache and 16 new environments completed.",
+    "n_final": 64,
+    "excluded_prior_seeds": 335,
+    "single_factor_regimes": {
+      "E0": 1.0,
+      "E1": 0.97,
+      "E2": 0.85,
+      "E3": 0.7
+    },
+    "integrity_verification": {
+      "verified": true,
+      "scope_disclaimer": "Certifies cryptographic, physical replay, single-factor control, PYTHONHASHSEED-free AST, and information-boundary integrity ONLY; does not guarantee external generalization.",
+      "version": "v0.10.9-invariant-driver-removal",
+      "confirmation": true,
+      "v109_code_sha256": "d32cb29a34c2b0d6ef2037716b95c694f09bdc7f46de39e744965509001dd650",
+      "v101_code_sha256": "8c17be082df2242d426b4cfe961e90a70abfd29fe628c802d86d4080c320fd14",
+      "worlds": 64,
+      "checkpoints_verified": 128,
+      "total_physical_replays": 13402,
+      "max_replay_err_diff": 5e-07,
+      "ast_boundary_checked": [
+        "track_b_v101/general_dynamics_learner.py",
+        "track_b_v101/context_validity.py",
+        "track_b_v101/pre_action_planner.py",
+        "track_b_v101/no_aux_sgd.py"
+      ],
+      "zero_builtin_hash_in_generator_verified": true,
+      "single_factor_gamma_drv_verified": true,
+      "zero_self_transitions_verified": true,
+      "fit_hold_disjoint_verified": true,
+      "zero_aux_sgd_verified": true,
+      "analysis_sha256": "13f53eba57bc2407cbdf6ca3e2816865b4b4d816bc37c556e7137cd19e9f5b29"
+    },
+    "post_finalization_audit": {
+      "seeds": 64,
+      "prior_disjoint": 335,
+      "expansion_initial_worlds": {
+        "E0": 16,
+        "E2": 13
+      },
+      "full_run_locks_verified": 64,
+      "checkpoint_file_receipt_and_embedded_lock_verified": 128,
+      "full_spec_single_factor_checks": 256,
+      "fit_hold_and_tracker_fit_only_rechecked_in_b2_checkpoints": 128,
+      "integrity_report_exact_readonly_recheck": true,
+      "runtime_oracle_boundary_review": "The oracle spec is supplied only to B4. B0-B3 train from the shared observed episode stream. Frozen AST and physical replay rechecked.",
+      "initial_and_extension_logs_both_exit_0": true,
+      "unit_regression_passed": 63,
+      "official_worlds_rerun_during_finalization": 0,
+      "frozen_analyze_only_reproduced_official_bytes": true,
+      "analysis_reproduction_scope": "Scratch directory containing copied bytes of the 64 original runs; official analysis.json left untouched."
+    },
+    "determinism_scope": {
+      "suite_sample": {
+        "seed_count": 16,
+        "seeds": [
+          3635468231309423233,
+          119716537336760026,
+          1410636146975760203,
+          7719903967907332879,
+          4573540625798357838,
+          3530845749179316402,
+          6870947375504196144,
+          7318364352750158995,
+          6835222123158042581,
+          1427288464958398955,
+          4383304014524230492,
+          7501615443541028758,
+          3240879277716162027,
+          3044162934123335305,
+          4975937686722487391,
+          3091769890253188550
+        ],
+        "regimes": [
+          "E0",
+          "E2"
+        ],
+        "suites": [
+          "ABC",
+          "OLD",
+          "G1"
+        ],
+        "tuple_fields": [
+          "tag",
+          "reset_seed",
+          "eligible",
+          "goal_rounded_to_6_decimals",
+          "disabled"
+        ]
+      },
+      "training_sample": {
+        "seed": 3635468231309423233,
+        "regime": "E2",
+        "model": "B2_flexible_dynamics_relations",
+        "episodes": 144,
+        "digest_fields": [
+          "gamma_rounded_to_7_decimals",
+          "sorted_discovered_slots",
+          "discovered_specs_rounded_to_7_decimals"
+        ]
+      },
+      "source_log": {
+        "original_task": 1115,
+        "start_utc": "2026-11-22T11:45:03Z",
+        "completion_utc": "2026-11-22T11:49:04Z",
+        "exit_code": 0,
+        "logfile_sha256": "955e85aaa44f8a257364d3ef52711c312222e136fbea154d086b12d812a21fe0",
+        "elapsed_seconds": 241.0
+      }
+    }
+  },
+  "hypothesis_verdicts": {
+    "H1_structural_dependency": {
+      "verdict": "PARTIAL",
+      "summary": "B0 E3 recall and physical eligible target count fell, and ABC MSE fell. B0 recovered scalar driver decay at recorded precision. Collapse without a static driver is FALSIFIED. The B4 recall drop and reduced driver RMS are consistent with weaker excitation. Per-relation causes remain unresolved.",
+      "frozen_results": {
+        "b0_e3_vs_e0_r128": {
+          "n_envs": 64,
+          "mean_diff": -0.14062031249999998,
+          "sd_diff": 0.2181995665685302,
+          "se_diff": 0.027274945821066276,
+          "ci95_low": -0.19196249999999998,
+          "ci95_high": -0.08705312499999998,
+          "min_diff": -0.5714,
+          "max_diff": 0.4285,
+          "wins": 9,
+          "ties": 13,
+          "losses": 42,
+          "perm_p_two_sided": 1.999960000799984e-05,
+          "wilcoxon_p_two_sided": 1.999960000799984e-05,
+          "cohen_d": -0.6445,
+          "n_eligible_worlds": 64,
+          "p_holm": 8e-05
+        },
+        "b0_e2_vs_e0_r128": {
+          "n_envs": 64,
+          "mean_diff": -0.0267875,
+          "sd_diff": 0.15455874056718463,
+          "se_diff": 0.01931984257089808,
+          "ci95_low": -0.064728125,
+          "ci95_high": 0.011157812499999998,
+          "min_diff": -0.4286,
+          "max_diff": 0.4285,
+          "wins": 14,
+          "ties": 27,
+          "losses": 23,
+          "perm_p_two_sided": 0.16651666966660666,
+          "wilcoxon_p_two_sided": 0.15357692846143078,
+          "cohen_d": -0.1733,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.166517
+        },
+        "b0_e3_vs_e0_abc_mse": {
+          "n_envs": 64,
+          "mean_diff": -0.0011922031249999997,
+          "sd_diff": 0.003846008407735354,
+          "se_diff": 0.00048075105096691923,
+          "ci95_low": -0.0022038187500000002,
+          "ci95_high": -0.0003289066406250001,
+          "min_diff": -0.016998,
+          "max_diff": 0.005881,
+          "wins": 17,
+          "ties": 0,
+          "losses": 47,
+          "perm_p_two_sided": 0.010279794404111918,
+          "wilcoxon_p_two_sided": 0.0032799344013119736,
+          "cohen_d": -0.31,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.02056
+        },
+        "phys_e3_vs_e0_abc_elig": {
+          "n_envs": 64,
+          "mean_diff": -0.25,
+          "sd_diff": 0.5909368402852788,
+          "se_diff": 0.07386710503565985,
+          "ci95_low": -0.40625,
+          "ci95_high": -0.109375,
+          "min_diff": -2.0,
+          "max_diff": 0.0,
+          "wins": 0,
+          "ties": 53,
+          "losses": 11,
+          "perm_p_two_sided": 0.000879982400351993,
+          "wilcoxon_p_two_sided": 0.0009765625,
+          "cohen_d": -0.4231,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.00264
+        }
+      }
+    },
+    "H2_base_dynamics_generalization": {
+      "verdict": "PARTIAL",
+      "summary": "Blind B1 recovered the correct nonlinear input for 768/768 nonlinear output axes and did not choose nonlinear input for the 768 linear axes at episode 144. B1 beat B3 on E2/E3 base MSE, but had significantly higher base MSE than B0 on E0/E2.",
+      "frozen_results": {
+        "e0_b1_vs_b0_base": {
+          "n_envs": 64,
+          "mean_diff": 0.00029365624999999997,
+          "sd_diff": 0.001173531344476258,
+          "se_diff": 0.00014669141805953226,
+          "ci95_low": 9.021875000000001e-05,
+          "ci95_high": 0.0006329902343749995,
+          "min_diff": -1.799999999999999e-05,
+          "max_diff": 0.009038,
+          "wins": 33,
+          "ties": 20,
+          "losses": 11,
+          "perm_p_two_sided": 1.999960000799984e-05,
+          "wilcoxon_p_two_sided": 1.999960000799984e-05,
+          "cohen_d": 0.2502,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.00012
+        },
+        "e1_b1_vs_b0_base": {
+          "n_envs": 64,
+          "mean_diff": 0.00023584375,
+          "sd_diff": 0.0008999708675840569,
+          "se_diff": 0.00011249635844800712,
+          "ci95_low": -6.515624999999939e-07,
+          "ci95_high": 0.0004475332031249999,
+          "min_diff": -0.004886,
+          "max_diff": 0.003037,
+          "wins": 27,
+          "ties": 33,
+          "losses": 4,
+          "perm_p_two_sided": 0.031919361612767747,
+          "wilcoxon_p_two_sided": 1.999960000799984e-05,
+          "cohen_d": 0.2621,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.063839
+        },
+        "e2_b1_vs_b0_base": {
+          "n_envs": 64,
+          "mean_diff": 0.000159859375,
+          "sd_diff": 0.0005058095779214382,
+          "se_diff": 6.322619724017978e-05,
+          "ci95_low": 3.894882812500001e-05,
+          "ci95_high": 0.00028584960937499986,
+          "min_diff": -0.0018369999999999999,
+          "max_diff": 0.001953,
+          "wins": 24,
+          "ties": 36,
+          "losses": 4,
+          "perm_p_two_sided": 0.011199776004479911,
+          "wilcoxon_p_two_sided": 0.00021999560008799824,
+          "cohen_d": 0.316,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.033599
+        },
+        "e3_b1_vs_b0_base": {
+          "n_envs": 64,
+          "mean_diff": -1.3656249999999997e-05,
+          "sd_diff": 0.0008003008009641186,
+          "se_diff": 0.00010003760012051482,
+          "ci95_low": -0.00023579023437500003,
+          "ci95_high": 0.00012842343749999997,
+          "min_diff": -0.005969,
+          "max_diff": 0.001218,
+          "wins": 17,
+          "ties": 37,
+          "losses": 10,
+          "perm_p_two_sided": 0.993920121597568,
+          "wilcoxon_p_two_sided": 0.06087878242435151,
+          "cohen_d": -0.0171,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.99392
+        },
+        "e2_b1_vs_b3_base": {
+          "n_envs": 64,
+          "mean_diff": -0.0007444375,
+          "sd_diff": 0.0005907442944528297,
+          "se_diff": 7.384303680660371e-05,
+          "ci95_low": -0.0008842675781249999,
+          "ci95_high": -0.00060017109375,
+          "min_diff": -0.0027180000000000004,
+          "max_diff": 0.001265,
+          "wins": 6,
+          "ties": 0,
+          "losses": 58,
+          "perm_p_two_sided": 1.999960000799984e-05,
+          "wilcoxon_p_two_sided": 1.999960000799984e-05,
+          "cohen_d": -1.2602,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.00012
+        },
+        "e3_b1_vs_b3_base": {
+          "n_envs": 64,
+          "mean_diff": -0.000915,
+          "sd_diff": 0.0007159831513491591,
+          "se_diff": 8.949789391864489e-05,
+          "ci95_low": -0.0010977066406250003,
+          "ci95_high": -0.0007513589843750001,
+          "min_diff": -0.0039010000000000004,
+          "max_diff": 0.00017,
+          "wins": 2,
+          "ties": 0,
+          "losses": 62,
+          "perm_p_two_sided": 1.999960000799984e-05,
+          "wilcoxon_p_two_sided": 1.999960000799984e-05,
+          "cohen_d": -1.278,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.00012
+        }
+      }
+    },
+    "H3_relation_discovery_restoration": {
+      "verdict": "PARTIAL",
+      "summary": "The frozen ABC MSE and E2 FAR advantages passed. B2 approved 1.25%-2.50% of Null slots versus zero for B0. The frozen SAP defines no numerical Null pass threshold or formal Null comparison. E2/E3 recall comparisons with B0 do not establish equivalence.",
+      "frozen_results": {
+        "e1_b2_vs_b1_abc_mse": {
+          "n_envs": 64,
+          "mean_diff": -0.0069453281250000005,
+          "sd_diff": 0.007346315087635125,
+          "se_diff": 0.0009182893859543906,
+          "ci95_low": -0.008798314453124999,
+          "ci95_high": -0.005222969140625,
+          "min_diff": -0.034117,
+          "max_diff": 0.0004299999999999998,
+          "wins": 1,
+          "ties": 0,
+          "losses": 63,
+          "perm_p_two_sided": 1.999960000799984e-05,
+          "wilcoxon_p_two_sided": 1.999960000799984e-05,
+          "cohen_d": -0.9454,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.00012
+        },
+        "e2_b2_vs_b1_abc_mse": {
+          "n_envs": 64,
+          "mean_diff": -0.0050434375,
+          "sd_diff": 0.005071857475324006,
+          "se_diff": 0.0006339821844155007,
+          "ci95_low": -0.006306488671875,
+          "ci95_high": -0.0038872328125000005,
+          "min_diff": -0.02424,
+          "max_diff": 0.005508999999999998,
+          "wins": 2,
+          "ties": 0,
+          "losses": 62,
+          "perm_p_two_sided": 1.999960000799984e-05,
+          "wilcoxon_p_two_sided": 1.999960000799984e-05,
+          "cohen_d": -0.9944,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.00012
+        },
+        "e3_b2_vs_b1_abc_mse": {
+          "n_envs": 64,
+          "mean_diff": -0.004421078125,
+          "sd_diff": 0.0049396757823838445,
+          "se_diff": 0.0006174594727979806,
+          "ci95_low": -0.005689945703124999,
+          "ci95_high": -0.003296622265625,
+          "min_diff": -0.018023,
+          "max_diff": 0.0029580000000000006,
+          "wins": 3,
+          "ties": 2,
+          "losses": 59,
+          "perm_p_two_sided": 1.999960000799984e-05,
+          "wilcoxon_p_two_sided": 1.999960000799984e-05,
+          "cohen_d": -0.895,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.00012
+        },
+        "e2_b2_vs_relonly_far": {
+          "n_envs": 64,
+          "mean_diff": -0.9170859375,
+          "sd_diff": 0.10374286109260036,
+          "se_diff": 0.012967857636575045,
+          "ci95_low": -0.9411218749999999,
+          "ci95_high": -0.8906421875,
+          "min_diff": -1.0,
+          "max_diff": -0.4615,
+          "wins": 0,
+          "ties": 0,
+          "losses": 64,
+          "perm_p_two_sided": 1.999960000799984e-05,
+          "wilcoxon_p_two_sided": 1.999960000799984e-05,
+          "cohen_d": -8.84,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.00012
+        },
+        "e2_b2_vs_b0_r128": {
+          "n_envs": 64,
+          "mean_diff": -0.008929687499999998,
+          "sd_diff": 0.050106910082303335,
+          "se_diff": 0.006263363760287917,
+          "ci95_low": -0.022320312499999995,
+          "ci95_high": 0.002232812500000003,
+          "min_diff": -0.14290000000000003,
+          "max_diff": 0.14290000000000003,
+          "wins": 2,
+          "ties": 56,
+          "losses": 6,
+          "perm_p_two_sided": 0.21067578648427032,
+          "wilcoxon_p_two_sided": 0.21875,
+          "cohen_d": -0.1782,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.421352
+        },
+        "e3_b2_vs_b0_r128": {
+          "n_envs": 64,
+          "mean_diff": 0.0022312500000000023,
+          "sd_diff": 0.10336168255516605,
+          "se_diff": 0.012920210319395756,
+          "ci95_low": -0.020092187499999994,
+          "ci95_high": 0.029017187500000003,
+          "min_diff": -0.28569999999999995,
+          "max_diff": 0.5714,
+          "wins": 5,
+          "ties": 52,
+          "losses": 7,
+          "perm_p_two_sided": 0.9634007319853602,
+          "wilcoxon_p_two_sided": 0.8740234375,
+          "cohen_d": 0.0216,
+          "n_eligible_worlds": 64,
+          "p_holm": 0.963401
+        }
+      },
+      "null_fpr": {
+        "E0": {
+          "B0_frozen_v108": {
+            "mean_fpr": 0.0,
+            "total_false_slots": 0,
+            "worlds_with_any_fp": 0
+          },
+          "B2_flexible_dynamics_relations": {
+            "mean_fpr": 0.025,
+            "total_false_slots": 32,
+            "worlds_with_any_fp": 14
+          }
+        },
+        "E2": {
+          "B0_frozen_v108": {
+            "mean_fpr": 0.0,
+            "total_false_slots": 0,
+            "worlds_with_any_fp": 0
+          },
+          "B2_flexible_dynamics_relations": {
+            "mean_fpr": 0.0125,
+            "total_false_slots": 16,
+            "worlds_with_any_fp": 9
+          }
+        },
+        "E3": {
+          "B0_frozen_v108": {
+            "mean_fpr": 0.0,
+            "total_false_slots": 0,
+            "worlds_with_any_fp": 0
+          },
+          "B2_flexible_dynamics_relations": {
+            "mean_fpr": 0.01875,
+            "total_false_slots": 24,
+            "worlds_with_any_fp": 11
+          }
+        }
+      }
+    },
+    "H4_compositional_restoration": {
+      "verdict": "SUPPORTED",
+      "summary": "All six implemented frozen Post ABC contrasts passed. B3 and causal-ablation comparisons are confirmatory on E2. E3 shuffle rescued a target that original B2 failed. The broader all-regime claim is PARTIAL. Episode 112 pre-ABC is descriptive. B2 Post ABC was below B0 in every regime.",
+      "frozen_results": {
+        "e1_b2_vs_b1_post_abc": {
+          "n_envs": 20,
+          "mean_diff": 0.6,
+          "sd_diff": 0.5026246899500346,
+          "se_diff": 0.11239029738980327,
+          "ci95_low": 0.4,
+          "ci95_high": 0.8,
+          "min_diff": 0.0,
+          "max_diff": 1.0,
+          "wins": 12,
+          "ties": 8,
+          "losses": 0,
+          "perm_p_two_sided": 0.0006799864002719945,
+          "wilcoxon_p_two_sided": 0.00048828125,
+          "cohen_d": 1.1937,
+          "n_eligible_worlds": 20,
+          "p_holm": 0.00293
+        },
+        "e2_b2_vs_b1_post_abc": {
+          "n_envs": 16,
+          "mean_diff": 0.75,
+          "sd_diff": 0.4472135954999579,
+          "se_diff": 0.11180339887498948,
+          "ci95_low": 0.5,
+          "ci95_high": 0.9375,
+          "min_diff": 0.0,
+          "max_diff": 1.0,
+          "wins": 12,
+          "ties": 4,
+          "losses": 0,
+          "perm_p_two_sided": 0.00048828125,
+          "wilcoxon_p_two_sided": 0.00048828125,
+          "cohen_d": 1.6771,
+          "n_eligible_worlds": 16,
+          "p_holm": 0.00293
+        },
+        "e3_b2_vs_b1_post_abc": {
+          "n_envs": 11,
+          "mean_diff": 0.5454545454545454,
+          "sd_diff": 0.5222329678670935,
+          "se_diff": 0.1574591643244434,
+          "ci95_low": 0.2727272727272727,
+          "ci95_high": 0.8181818181818182,
+          "min_diff": 0.0,
+          "max_diff": 1.0,
+          "wins": 6,
+          "ties": 5,
+          "losses": 0,
+          "perm_p_two_sided": 0.03125,
+          "wilcoxon_p_two_sided": 0.03125,
+          "cohen_d": 1.0445,
+          "n_eligible_worlds": 11,
+          "p_holm": 0.03125
+        },
+        "e2_b2_vs_b3_post_abc": {
+          "n_envs": 16,
+          "mean_diff": 0.46875,
+          "sd_diff": 0.5313112709765027,
+          "se_diff": 0.13282781774412566,
+          "ci95_low": 0.21875,
+          "ci95_high": 0.71875,
+          "min_diff": -0.5,
+          "max_diff": 1.0,
+          "wins": 9,
+          "ties": 6,
+          "losses": 1,
+          "perm_p_two_sided": 0.0078125,
+          "wilcoxon_p_two_sided": 0.0078125,
+          "cohen_d": 0.8823,
+          "n_eligible_worlds": 16,
+          "p_holm": 0.015625
+        },
+        "e2_b2_vs_remove": {
+          "n_envs": 16,
+          "mean_diff": 0.75,
+          "sd_diff": 0.4472135954999579,
+          "se_diff": 0.11180339887498948,
+          "ci95_low": 0.5,
+          "ci95_high": 0.9375,
+          "min_diff": 0.0,
+          "max_diff": 1.0,
+          "wins": 12,
+          "ties": 4,
+          "losses": 0,
+          "perm_p_two_sided": 0.00048828125,
+          "wilcoxon_p_two_sided": 0.00048828125,
+          "cohen_d": 1.6771,
+          "n_eligible_worlds": 16,
+          "p_holm": 0.00293
+        },
+        "e2_b2_vs_shuffle": {
+          "n_envs": 16,
+          "mean_diff": 0.75,
+          "sd_diff": 0.4472135954999579,
+          "se_diff": 0.11180339887498948,
+          "ci95_low": 0.5,
+          "ci95_high": 0.9375,
+          "min_diff": 0.0,
+          "max_diff": 1.0,
+          "wins": 12,
+          "ties": 4,
+          "losses": 0,
+          "perm_p_two_sided": 0.00048828125,
+          "wilcoxon_p_two_sided": 0.00048828125,
+          "cohen_d": 1.6771,
+          "n_eligible_worlds": 16,
+          "p_holm": 0.00293
+        }
+      },
+      "protocol_wording_beyond_implemented_tests": "PARTIAL"
+    },
+    "H5_e0_preservation_ni": {
+      "verdict": "PARTIAL",
+      "summary": "Three of four criteria passed the frozen endpoint and one-sided p<.025 rules. Post ABC is INCONCLUSIVE at the -0.05 boundary with one B2 loss on seed 7719903967907332879 and 19 ties.",
+      "frozen_results": {
+        "e0_r128_ni": {
+          "n_envs": 64,
+          "mean_diff": -0.020089062499999998,
+          "sd_diff": 0.07578635408682625,
+          "se_diff": 0.009473294260853282,
+          "ci95_low": -0.03795,
+          "ci95_high": -0.0022328125000000004,
+          "min_diff": -0.28569999999999995,
+          "max_diff": 0.14290000000000003,
+          "wins": 4,
+          "ties": 48,
+          "losses": 12,
+          "perm_p_two_sided": 0.0376992460150797,
+          "wilcoxon_p_two_sided": 0.037322998046875,
+          "cohen_d": -0.2651,
+          "margin": -0.05,
+          "ni_perm_p": 0.00112,
+          "ni_supported": true,
+          "n_eligible_worlds": 64
+        },
+        "e0_post_abc_ni": {
+          "n_envs": 20,
+          "mean_diff": -0.05,
+          "sd_diff": 0.22360679774997894,
+          "se_diff": 0.04999999999999999,
+          "ci95_low": -0.15,
+          "ci95_high": 0.0,
+          "min_diff": -1.0,
+          "max_diff": 0.0,
+          "wins": 0,
+          "ties": 19,
+          "losses": 1,
+          "perm_p_two_sided": 1.0,
+          "wilcoxon_p_two_sided": 1.0,
+          "cohen_d": -0.2236,
+          "margin": -0.05,
+          "ni_perm_p": 0.49991,
+          "ni_supported": false,
+          "n_eligible_worlds": 20
+        },
+        "e0_old_plan_ni": {
+          "n_envs": 54,
+          "mean_diff": 0.0,
+          "sd_diff": 0.0,
+          "se_diff": 0.0,
+          "ci95_low": 0.0,
+          "ci95_high": 0.0,
+          "min_diff": 0.0,
+          "max_diff": 0.0,
+          "wins": 0,
+          "ties": 54,
+          "losses": 0,
+          "perm_p_two_sided": 1.0,
+          "wilcoxon_p_two_sided": 1.0,
+          "cohen_d": 0.0,
+          "margin": -0.05,
+          "ni_perm_p": 2e-05,
+          "ni_supported": true,
+          "n_eligible_worlds": 54
+        },
+        "e0_abc_mse_upper_ni": {
+          "n_envs": 64,
+          "mean_diff": 0.0001983750000000001,
+          "sd_diff": 0.0008642255272235146,
+          "se_diff": 0.00010802819090293932,
+          "ci95_low": -1.6985937499999958e-05,
+          "ci95_high": 0.000407846484375,
+          "min_diff": -0.0041649999999999986,
+          "max_diff": 0.003447,
+          "wins": 29,
+          "ties": 23,
+          "losses": 12,
+          "perm_p_two_sided": 0.06897862042759145,
+          "wilcoxon_p_two_sided": 0.0007199856002879943,
+          "cohen_d": 0.2295,
+          "upper_margin": 0.001,
+          "ni_perm_p": 2e-05,
+          "ni_supported": true,
+          "n_eligible_worlds": 64
+        }
+      },
+      "post_abc_subverdict": "INCONCLUSIVE"
+    },
+    "H6_resource_efficiency": {
+      "verdict": "SUPPORTED",
+      "summary": "Frozen resource figures reported. E2 B2 CPU was 2.02x B0. RSS is measured at worker scope. Overall process CPU, model-specific RSS and some evaluator transitions are unrecorded. B3 main Adam updates are separate from structural models with zero auxiliary SGD.",
+      "frozen_results": {
+        "mean_peak_rss_mb": 346.518438,
+        "total_self_transitions": 0,
+        "per_model_e2_cpu": {
+          "B0_frozen_v108": 12.276391,
+          "B1_generic_dynamics_only": 15.468719,
+          "B2_flexible_dynamics_relations": 24.785906,
+          "B3_general_neural": 4.547813,
+          "B4_oracle_dynamics_diag": 4.548125
+        },
+        "per_model_e0_cpu": {
+          "B0_frozen_v108": 8.513437,
+          "B1_generic_dynamics_only": 12.251188,
+          "B2_flexible_dynamics_relations": 20.319578,
+          "B3_general_neural": 4.567578,
+          "B4_oracle_dynamics_diag": 4.081297
+        },
+        "b2_vs_b0_e2_cpu": {
+          "n_envs": 64,
+          "mean_diff": 12.509515624999999,
+          "sd_diff": 4.756363413405972,
+          "se_diff": 0.5945454266757465,
+          "ci95_low": 11.398221874999999,
+          "ci95_high": 13.692689453125,
+          "min_diff": 7.046999999999999,
+          "max_diff": 28.625,
+          "wins": 64,
+          "ties": 0,
+          "losses": 0,
+          "perm_p_two_sided": 1.999960000799984e-05,
+          "wilcoxon_p_two_sided": 1.999960000799984e-05,
+          "cohen_d": 2.6301,
+          "n_eligible_worlds": 64
+        }
+      }
+    }
+  },
+  "ood_adaptation_return_highlights": {
+    "e0_to_e2_16ep_adapt_base_mse": {
+      "B2": 0.001197,
+      "B0": 0.001866,
+      "B1": 0.000331,
+      "B3": 0.001308
+    },
+    "e0_to_e2_16ep_adapt_abc_mse": {
+      "B2": 0.006162,
+      "B0": 0.00795,
+      "B1": 0.007444,
+      "B3": 0.001639
+    },
+    "e0_return_exact_set_retention": {
+      "B2": 0.9988,
+      "B0": 0.9962,
+      "B1": 1.0
+    },
+    "e0_return_abc_plan": {
+      "B2": 0.525,
+      "B0": 0.425,
+      "B1": 0.0,
+      "B3": 0.2
+    },
+    "e3_zero_adapt_abc_mse": {
+      "B0_frozen_v108": 0.004645734,
+      "B1_generic_dynamics_only": 0.005911062,
+      "B2_flexible_dynamics_relations": 0.004609266,
+      "B3_general_neural": 0.003801719
+    },
+    "b2_e2_adaptation_16ep_worse_than_zero_counts": {
+      "base": 43,
+      "abc": 31,
+      "n_envs": 64
+    },
+    "b2_e3_within_family_abc_mse": 0.00115
+  },
+  "files": {
+    "structural_audit": "docs/v109_structural_audit_ko.md",
+    "benchmark_spec": "docs/v109_generalized_driver_benchmark_ko.md",
+    "next_roadmap": "docs/v109_next_research_direction_ko.md",
+    "freeze": "docs/v109_confirmation_freeze.json",
+    "seeds": "docs/v109_confirmation_seeds.json",
+    "report": "docs/TRACK_B_V0_10_9_REPORT_KO.md",
+    "analysis": "results/v109_confirmation/analysis.json",
+    "integrity": "results/v109_confirmation/integrity.json",
+    "pre_confirmation_roadmap": "docs/v109_representation_growth_next_ko.md",
+    "determinism": "results/v109_confirmation/determinism.json",
+    "failure_diagnostics": "results/v109_confirmation/failure_diagnostics.json",
+    "finalization_audit": "results/v109_confirmation/finalization_audit.json",
+    "archive_manifest": "results/v109_confirmation/archive_manifest.json",
+    "raw_runs": "results/v109_confirmation/runs",
+    "checkpoints": "results/v109_confirmation/checkpoints",
+    "logs": "results/v109_confirmation/audit_logs"
+  },
+  "finalization": {
+    "date_kst": "2026-11-23",
+    "completed_worlds_rerun": 0,
+    "analysis_sha256": "13f53eba57bc2407cbdf6ca3e2816865b4b4d816bc37c556e7137cd19e9f5b29",
+    "integrity_sha256": "9147dc22d4c7a13fab4f57ad7130a7a660fe1714abb111f2e0c0c44943dbd8d0",
+    "final_seed_registry_sha256": "594dc9bdccaebd8dad68b2c734e129c3588316c318c591220f791a64e0029f68",
+    "initial_local_head": "5832f3261c1e7a63d4790f0a6bf04bebb8013e88",
+    "process_state_at_resume": "No live v109 confirmation or determinism process found.",
+    "analysis_recheck": "Byte-identical frozen --analyze-only output in a scratch directory with 64 saved runs.",
+    "execution_timing": {
+      "world_wall_seconds": {
+        "initial_48": {
+          "n": 48,
+          "mean": 416.725333333,
+          "median": 404.297,
+          "max": 561.393,
+          "min": 373.579,
+          "total": 20002.816
+        },
+        "expansion_16": {
+          "n": 16,
+          "mean": 508.986625,
+          "median": 465.847,
+          "max": 718.434,
+          "min": 391.592,
+          "total": 8143.786
+        },
+        "all_64": {
+          "n": 64,
+          "mean": 439.79065625,
+          "median": 411.17049999999995,
+          "max": 718.434,
+          "min": 373.579,
+          "total": 28146.602
+        }
+      },
+      "job_elapsed_seconds": {
+        "active_jobs": 14192.0,
+        "gap": 41,
+        "first_start_through_second_exit": 14233.0
+      },
+      "main_model_cpu_seconds_by_model": {
+        "B0_frozen_v108": 2867.101,
+        "B1_generic_dynamics_only": 3657.479,
+        "B2_flexible_dynamics_relations": 5911.701,
+        "B3_general_neural": 1159.834,
+        "B4_oracle_dynamics_diag": 1103.379,
+        "B2_relations_only": 7191.394
+      },
+      "worker_lifetime_peak_rss_mib": {
+        "n": 64,
+        "mean": 346.5184375,
+        "median": 341.66499999999996,
+        "max": 380.0,
+        "min": 319.55,
+        "total": 22177.18
+      }
+    },
+    "pre_finalization_ledger": "results/v109_confirmation/audit_logs/ledger_before_finalization.json",
+    "next_direction": {
+      "priority": "E-A2",
+      "v0_10_10_confirmatory_execution_started": false
+    },
+    "archive": {
+      "github_branch": "research/ag-blind-compositional-v109",
+      "drive_archive_name": "antigravity_blind_v109",
+      "manifest": "results/v109_confirmation/archive_manifest.json",
+      "split": "GitHub carries the original commit chain, reports, raw runs and receipts. Drive carries the complete byte-level archive with binary checkpoints. For exact frozen hash reproduction use the archived source and protocol bytes with a checkout of the research branch."
+    }
+  }
+}

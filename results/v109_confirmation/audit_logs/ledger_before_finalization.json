@@ -1,0 +1,153 @@
+{
+  "version": "v0.10.9-invariant-driver-removal",
+  "title": "Track B v0.10.9 — Invariant Driver Assumption Removal & Generalizable Dynamics Learning (E-A1)",
+  "branch": "research/ag-blind-compositional-v109",
+  "base_commit": "15d88f217734b77e1c229da07bc165d56824bde6",
+  "pre_freeze_commit": "c883ca67",
+  "freeze_commit": "ce449caf",
+  "seed_draw_commit": "2c3cbc7c",
+  "expansion_seed_commit": "5832f326",
+  "v109_code_sha256": "d32cb29a34c2b0d6ef2037716b95c694f09bdc7f46de39e744965509001dd650",
+  "v101_code_sha256": "8c17be082df2242d426b4cfe961e90a70abfd29fe628c802d86d4080c320fd14",
+  "freeze_sha256": "a3a21fbf0779fb6429db6f1f43152bf03912b1306ce86970a8ec86502fecf597",
+  "analysis_sha256": "13f53eba57bc2407cbdf6ca3e2816865b4b4d816bc37c556e7137cd19e9f5b29",
+  "cross_process_determinism_sha256": {
+    "PYTHONHASHSEED_0": "ffca9793cad4e0fc81ca30e612059cb462d0d306c3fcb8cafeb80fb9ad9844cc",
+    "PYTHONHASHSEED_42": "ffca9793cad4e0fc81ca30e612059cb462d0d306c3fcb8cafeb80fb9ad9844cc",
+    "PYTHONHASHSEED_1337": "ffca9793cad4e0fc81ca30e612059cb462d0d306c3fcb8cafeb80fb9ad9844cc",
+    "all_identical": true
+  },
+  "phase1_pre_audits": {
+    "pre_audit_a_v108_retention": {
+      "reported_recall_ratio_128_to_168": 1.0164,
+      "exact_set_retention": 1.0,
+      "retained_slots": 401,
+      "total_slots_128": 401,
+      "dropped_slots": 0,
+      "late_new_discoveries": 10,
+      "late_new_discovery_worlds": 8,
+      "spec_refinement_rate": 0.1222,
+      "conclusion": "1.0164 was recall ratio r168/r128 including 10 late discoveries; exact set retention across all 64 v0.10.8 checkpoints is 1.0000 (401/401, 0 dropped)."
+    },
+    "pre_audit_b_hash_determinism": {
+      "v108_ghost_benchmark_affected_suites": ["G1", "G2"],
+      "v108_g4_invariant": true,
+      "v109_fix": "Replaced Python builtin hash(str) with deterministic CONTEXT_ID + zlib.crc32 across all v0.10.9 generators; AST-verified 0 builtin hash() calls."
+    }
+  },
+  "phase3_development_abandoned_candidates": [
+    {
+      "name": "B2_dense_ridge_dev",
+      "description": "Simultaneous dense multi-axis Ridge RBF over all 5 other axes (no per-axis CV selection)",
+      "reason_abandoned": "High small-sample variance caused FAR=17%-39%, Precision=56%-72%, and 0.0% E3 ABC compositional success in dev study (results/v109_development/v109_dev_study.json)."
+    },
+    {
+      "name": "FlexibleDynamicsLearner_v1_15center_cv",
+      "description": "76-feature 15-center RBF inside 2-fold CV screen",
+      "reason_abandoned": "Small early fit subsets caused occasional linear fallback on nonlinear axes (Null FPR=11.25% E0, 6.88% E3); replaced by compact 9-center CV screen + 15-center final fit before freeze (results/v109_development/v109_dev_v2_check.json)."
+    }
+  ],
+  "confirmation_design": {
+    "n_initial": 48,
+    "expansion_triggered": true,
+    "expansion_reason": "Pre-registered rule triggered at N=48 (E0 abc_eligible_worlds=16 < 24 and E2 abc_eligible_worlds=13 < 18); expanded once to N=64 with 16 fresh disjoint 63-bit seeds prior to hypothesis inspection.",
+    "n_final": 64,
+    "excluded_prior_seeds": 335,
+    "single_factor_regimes": {"E0": 1.0, "E1": 0.97, "E2": 0.85, "E3": 0.70},
+    "integrity_verification": {
+      "verified": true,
+      "scope_disclaimer": "Certifies cryptographic, physical replay, single-factor control, PYTHONHASHSEED-free AST, and information-boundary integrity ONLY; does not guarantee external generalization.",
+      "worlds": 64,
+      "checkpoints_verified": 128,
+      "total_physical_replays": 13402,
+      "max_replay_err_diff": 5e-07,
+      "zero_self_transitions_verified": true,
+      "fit_hold_disjoint_verified": true,
+      "zero_aux_sgd_verified": true
+    }
+  },
+  "hypothesis_verdicts": {
+    "H1_structural_dependency": {
+      "verdict": "PARTIALLY_SUPPORTED_STATIC_COLLAPSE_FALSIFIED",
+      "summary": "Argon's static claim that B0 collapses when gamma_drv < 1.0 is FALSIFIED: B0's existing rel_gains fallback + unpenalized gamma_d recovered gamma_drv with 0.00000 error and 0.00% Null FPR across E0..E3. However, E3 (gamma_drv=0.70) produced a statistically significant drop in B0 R@128 (-14.1%p, p_holm=8e-5) and physical ABC eligibility (20->11 worlds, p_holm=0.00264), affecting B4_oracle identically (-13.4%p), proving physical excitation contraction (driver_rms 0.455->0.159) rather than base-dynamics collapse.",
+      "key_stats": {
+        "b0_e3_vs_e0_r128": {"mean_diff": -0.1406, "p_holm": 0.00008, "cohen_d": -0.6445},
+        "b0_e2_vs_e0_r128": {"mean_diff": -0.0268, "p_holm": 0.166517, "cohen_d": -0.1733},
+        "phys_e3_vs_e0_abc_elig": {"mean_diff": -0.25, "p_holm": 0.00264, "cohen_d": -0.4231},
+        "b4_oracle_e3_vs_e0_r128": -0.1339
+      }
+    },
+    "H2_base_dynamics_generalization": {
+      "verdict": "PARTIALLY_SUPPORTED",
+      "summary": "B1 (zero invariant-driver code) recovered 100.0% (768/768) of true nonlinear driver axes with 0/768 false nonlinearities and 0.00000 gamma_err_drv across E0..E3, and massively outperformed B3 general neural on E2/E3 base MSE (p_holm=0.00012, d=-1.26/-1.28). However, B1 did NOT reduce mean base MSE below B0 (B0 beat B1 on E0/E2 because B0 survived scalar decay and B1 lacks relation-slot masking; once relations are masked in B2, mean base MSE beat B0 on E1 [0.000065 vs 0.000120] and E3 [0.000168 vs 0.000204]).",
+      "key_stats": {
+        "e2_b1_vs_b3_base": {"mean_diff": -0.000744, "p_holm": 0.00012, "cohen_d": -1.2602},
+        "e3_b1_vs_b3_base": {"mean_diff": -0.000915, "p_holm": 0.00012, "cohen_d": -1.278},
+        "e0_b1_vs_b0_base": {"mean_diff": 0.000294, "p_holm": 0.00012, "cohen_d": 0.2502},
+        "e2_b1_vs_b0_base": {"mean_diff": 0.000160, "p_holm": 0.033599, "cohen_d": 0.316},
+        "blind_nl_axis_recovery_rate": 1.0
+      }
+    },
+    "H3_relation_discovery_restoration": {
+      "verdict": "SUPPORTED_WITH_NULL_FPR_CAVEAT",
+      "summary": "B2 decisively reduced ABC MSE vs dynamics-only B1 across E1..E3 (all p_holm=0.00012, d=-0.90 to -0.99) and reduced FAR by -91.7%p vs B2_relations_only on E2 (0.0361 vs 0.9531, p_holm=0.00012, d=-8.84), matching B0/B4 recall parity on E2/E3. Caveat: removing the global driver tie incurred a 1.25%-2.50% Null FPR (16-32/1280 slots) vs B0's 0.00% due to early-episode per-axis 2-fold CV variance.",
+      "key_stats": {
+        "e1_b2_vs_b1_abc_mse": {"mean_diff": -0.006945, "p_holm": 0.00012, "cohen_d": -0.9454},
+        "e2_b2_vs_b1_abc_mse": {"mean_diff": -0.005043, "p_holm": 0.00012, "cohen_d": -0.9944},
+        "e3_b2_vs_b1_abc_mse": {"mean_diff": -0.004421, "p_holm": 0.00012, "cohen_d": -0.895},
+        "e2_b2_vs_relonly_far": {"mean_diff": -0.9171, "p_holm": 0.00012, "cohen_d": -8.84},
+        "b2_null_fpr": {"E0": 0.025, "E2": 0.0125, "E3": 0.01875}
+      }
+    },
+    "H4_compositional_restoration": {
+      "verdict": "SUPPORTED",
+      "summary": "All 6 pre-registered Holm-corrected compositional tests passed: B2 outperformed B1 (0%) across E1 (60.0%), E2 (75.0%), E3 (54.5%), outperformed B3 neural on E2 (75.0% vs 28.1%, p_holm=0.0156), and collapsed to 0.0% under causal remove/shuffle on E2 (p_holm=0.00293), while preserving G1 P4 ghost protection (97.7%-99.2% vs P0 28.2%-34.0%).",
+      "key_stats": {
+        "e1_b2_vs_b1_post_abc": {"mean_diff": 0.60, "n_eligible_worlds": 20, "p_holm": 0.00293, "cohen_d": 1.1937},
+        "e2_b2_vs_b1_post_abc": {"mean_diff": 0.75, "n_eligible_worlds": 16, "p_holm": 0.00293, "cohen_d": 1.6771},
+        "e3_b2_vs_b1_post_abc": {"mean_diff": 0.5455, "n_eligible_worlds": 11, "p_holm": 0.03125, "cohen_d": 1.0445},
+        "e2_b2_vs_b3_post_abc": {"mean_diff": 0.4688, "n_eligible_worlds": 16, "p_holm": 0.015625, "cohen_d": 0.8823},
+        "e2_b2_vs_remove": {"mean_diff": 0.75, "n_eligible_worlds": 16, "p_holm": 0.00293, "cohen_d": 1.6771},
+        "e2_b2_vs_shuffle": {"mean_diff": 0.75, "n_eligible_worlds": 16, "p_holm": 0.00293, "cohen_d": 1.6771}
+      }
+    },
+    "H5_e0_preservation_ni": {
+      "verdict": "PARTIALLY_SUPPORTED",
+      "summary": "3 of 4 pre-registered E0 non-inferiority criteria passed strongly (R@128 ni_p=0.00112, OLD plan 98.15% vs 98.15% ni_p=2e-5, ABC MSE upper ni_p=2e-5). E0 Post-ABC NI was inconclusive at the exact -0.05 boundary (57.5% vs 62.5%, diff=-0.0500, 19 ties / 1 loss on seed=7719903967907332879, ni_p=0.49991).",
+      "key_stats": {
+        "e0_r128_ni": {"mean_diff": -0.0201, "margin": -0.05, "ni_perm_p": 0.00112, "supported": true},
+        "e0_old_plan_ni": {"mean_diff": 0.0, "margin": -0.05, "ni_perm_p": 0.00002, "supported": true},
+        "e0_abc_mse_upper_ni": {"mean_diff": 0.000198, "upper_margin": 0.001, "ni_perm_p": 0.00002, "supported": true},
+        "e0_post_abc_ni": {"mean_diff": -0.05, "margin": -0.05, "ni_perm_p": 0.49991, "supported": false}
+      }
+    },
+    "H6_resource_efficiency": {
+      "verdict": "SUPPORTED_WITH_CPU_TRADEOFF",
+      "summary": "Zero auxiliary SGD updates, 0 self-transitions, 346.5 MB mean peak RSS, ~1,281-1,374 parameters for B2 (vs 29,574 for B3 neural). Removing the invariant-driver assumption via per-axis 2-fold fit-CV incurs a +12.51s (2.02x) CPU cost vs B0 on E2 (24.79s vs 12.28s).",
+      "key_stats": {
+        "mean_peak_rss_mb": 346.52,
+        "total_self_transitions": 0,
+        "b2_e2_cpu_s": 24.79,
+        "b0_e2_cpu_s": 12.28,
+        "b3_e2_cpu_s": 4.55,
+        "b2_rel_only_e2_cpu_s": 65.01
+      }
+    }
+  },
+  "ood_adaptation_return_highlights": {
+    "e0_to_e2_16ep_adapt_base_mse": {"B2": 0.001197, "B0": 0.001866, "B1": 0.000331, "B3": 0.001308},
+    "e0_to_e2_16ep_adapt_abc_mse": {"B2": 0.006162, "B0": 0.007950, "B1": 0.007444, "B3": 0.001639},
+    "e0_return_exact_set_retention": {"B2": 0.9988, "B0": 0.9962, "B1": 1.0},
+    "e0_return_abc_plan": {"B2": 0.525, "B0": 0.425, "B1": 0.0, "B3": 0.20}
+  },
+  "files": {
+    "structural_audit": "docs/v109_structural_audit_ko.md",
+    "benchmark_spec": "docs/v109_generalized_driver_benchmark_ko.md",
+    "next_roadmap": "docs/v109_representation_growth_next_ko.md",
+    "freeze": "docs/v109_confirmation_freeze.json",
+    "seeds": "docs/v109_confirmation_seeds.json",
+    "report": "docs/TRACK_B_V0_10_9_REPORT_KO.md",
+    "analysis": "results/v109_confirmation/analysis.json",
+    "integrity": "results/v109_confirmation/integrity.json"
+  }
+}

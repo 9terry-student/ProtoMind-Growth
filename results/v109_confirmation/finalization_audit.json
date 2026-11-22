@@ -1,0 +1,4417 @@
+{
+  "seals": {
+    "freeze_sha256": "a3a21fbf0779fb6429db6f1f43152bf03912b1306ce86970a8ec86502fecf597",
+    "seeds_sha256": "594dc9bdccaebd8dad68b2c734e129c3588316c318c591220f791a64e0029f68",
+    "analysis_sha256": "13f53eba57bc2407cbdf6ca3e2816865b4b4d816bc37c556e7137cd19e9f5b29",
+    "integrity_sha256": "9147dc22d4c7a13fab4f57ad7130a7a660fe1714abb111f2e0c0c44943dbd8d0",
+    "bootstrap_sha256_by_file": {
+      "model0.pt": "b2685ea70ce68d6e9021c4dbf82e82cf20063bb71afd09f616b8d32e0ff780a3",
+      "model1.pt": "76fa4af77d8f09713c222c80bca1fe5506dcf8a4791def0b43bef1a74d123989",
+      "model2.pt": "4a8b9ee3ab36a32752b4d1c05039acf29de52d7e40f294b1c6310a624f1b38a5",
+      "model3.pt": "c010ca6ab4535a3459837a51452e5545c1d6228a866ce5855ba867d640a12898",
+      "model4.pt": "e8032d734ee743a11c69a6f0742428776eb95642e13ce663bc6ff68369459290"
+    }
+  },
+  "integrity": {
+    "seeds": 64,
+    "prior_disjoint": 335,
+    "expansion_initial_worlds": {
+      "E0": 16,
+      "E2": 13
+    },
+    "full_run_locks_verified": 64,
+    "checkpoint_file_receipt_and_embedded_lock_verified": 128,
+    "full_spec_single_factor_checks": 256,
+    "fit_hold_and_tracker_fit_only_rechecked_in_b2_checkpoints": 128,
+    "integrity_report_exact_readonly_recheck": true,
+    "runtime_oracle_boundary_review": "The oracle spec is supplied only to B4. B0-B3 train from the shared observed episode stream. Frozen AST and physical replay rechecked.",
+    "initial_and_extension_logs_both_exit_0": true,
+    "unit_regression_passed": 63,
+    "official_worlds_rerun_during_finalization": 0,
+    "frozen_analyze_only_reproduced_official_bytes": true,
+    "analysis_reproduction_scope": "Scratch directory containing copied bytes of the 64 original runs; official analysis.json left untouched."
+  },
+  "origin_jobs": {
+    "unit_regression.log": {
+      "original_task": 1094,
+      "start_utc": "2026-11-22T07:44:16Z",
+      "completion_utc": "2026-11-22T07:45:39Z",
+      "exit_code": 0,
+      "logfile_sha256": "ba7258d8c660279330750ce06e8abda76cb53fbd198335d056120a55d43af1c6",
+      "elapsed_seconds": 83.0
+    },
+    "confirmation_48.log": {
+      "original_task": 1102,
+      "start_utc": "2026-11-22T07:47:18Z",
+      "completion_utc": "2026-11-22T10:34:31Z",
+      "exit_code": 0,
+      "logfile_sha256": "bc6e985ebc65ecf6280efddf1ce8e9475ca5b834d053ef1c6c9d19f36a391e89",
+      "elapsed_seconds": 10033.0
+    },
+    "confirmation_64.log": {
+      "original_task": 1108,
+      "start_utc": "2026-11-22T10:35:12Z",
+      "completion_utc": "2026-11-22T11:44:31Z",
+      "exit_code": 0,
+      "logfile_sha256": "f93da387e55ebbb379366bf4145a1399df376f415c7b6c88464306993ae12604",
+      "elapsed_seconds": 4159.0
+    },
+    "cross_process_determinism.log": {
+      "original_task": 1115,
+      "start_utc": "2026-11-22T11:45:03Z",
+      "completion_utc": "2026-11-22T11:49:04Z",
+      "exit_code": 0,
+      "logfile_sha256": "955e85aaa44f8a257364d3ef52711c312222e136fbea154d086b12d812a21fe0",
+      "elapsed_seconds": 241.0
+    }
+  },
+  "b1_final_selected_source_axis_counts": {
+    "correct_linear": 768,
+    "correct_nonlinear_source": 768
+  },
+  "world_wall_seconds": {
+    "initial_48": {
+      "n": 48,
+      "mean": 416.725333333,
+      "median": 404.297,
+      "max": 561.393,
+      "min": 373.579,
+      "total": 20002.816
+    },
+    "expansion_16": {
+      "n": 16,
+      "mean": 508.986625,
+      "median": 465.847,
+      "max": 718.434,
+      "min": 391.592,
+      "total": 8143.786
+    },
+    "all_64": {
+      "n": 64,
+      "mean": 439.79065625,
+      "median": 411.17049999999995,
+      "max": 718.434,
+      "min": 373.579,
+      "total": 28146.602
+    }
+  },
+  "job_elapsed_seconds": {
+    "active_jobs": 14192.0,
+    "gap": 41,
+    "first_start_through_second_exit": 14233.0
+  },
+  "per_regime_model_resources": {
+    "E0": {
+      "B0_frozen_v108": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 8.5134375,
+          "median": 7.906499999999999,
+          "max": 14.953,
+          "min": 6.094,
+          "total": 544.86
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 1327.6875,
+            "median": 1374.0,
+            "max": 1944,
+            "min": 918,
+            "total": 84972
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 1327.6875,
+            "median": 1374.0,
+            "max": 1944,
+            "min": 918,
+            "total": 84972
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 6.59375,
+            "median": 7.0,
+            "max": 12,
+            "min": 3,
+            "total": 422
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 188567.296875,
+            "median": 168788.0,
+            "max": 338868,
+            "min": 160858,
+            "total": 12068307
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 6.817748038,
+            "median": 6.314849399961531,
+            "max": 12.736343300202861,
+            "min": 4.522936299908906,
+            "total": 436.3358744
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 1030.109375,
+            "median": 973.5,
+            "max": 2886,
+            "min": 279,
+            "total": 65927
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 214450.5,
+            "median": 210768.0,
+            "max": 360144,
+            "min": 139536,
+            "total": 13724832
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 11458.59375,
+            "median": 10986.5,
+            "max": 20870,
+            "min": 6590,
+            "total": 733350
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 124249.6875,
+            "median": 124296.0,
+            "max": 124866,
+            "min": 123840,
+            "total": 7951980
+          }
+        }
+      },
+      "B1_generic_dynamics_only": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 12.2511875,
+          "median": 11.289,
+          "max": 20.469,
+          "min": 9.891,
+          "total": 784.076
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 196838.78125,
+            "median": 171288.0,
+            "max": 343868,
+            "min": 160858,
+            "total": 12597682
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 10.606887919,
+            "median": 9.757563949679025,
+            "max": 18.20198149990756,
+            "min": 8.489551099948585,
+            "total": 678.8408268
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 31920,
+            "median": 31920.0,
+            "max": 31920,
+            "min": 31920,
+            "total": 2042880
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 123498,
+            "median": 123498.0,
+            "max": 123498,
+            "min": 123498,
+            "total": 7903872
+          }
+        }
+      },
+      "B2_flexible_dynamics_relations": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 20.319578125,
+          "median": 18.773000000000003,
+          "max": 37.734,
+          "min": 13.875,
+          "total": 1300.453
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 1374,
+            "median": 1374.0,
+            "max": 2172,
+            "min": 1032,
+            "total": 87936
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 1374,
+            "median": 1374.0,
+            "max": 2172,
+            "min": 1032,
+            "total": 87936
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 7,
+            "median": 7.0,
+            "max": 14,
+            "min": 4,
+            "total": 448
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 213413.78125,
+            "median": 168788.0,
+            "max": 511448,
+            "min": 160858,
+            "total": 13658482
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 18.443440975,
+            "median": 17.167233999993186,
+            "max": 35.73691600037273,
+            "min": 11.884924700367264,
+            "total": 1180.3802224
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 1256.34375,
+            "median": 1215.0,
+            "max": 2661,
+            "min": 368,
+            "total": 80406
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 280016.25,
+            "median": 265752.0,
+            "max": 449280,
+            "min": 169536,
+            "total": 17921040
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 16352.265625,
+            "median": 15239.0,
+            "max": 29428,
+            "min": 7439,
+            "total": 1046545
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 124296,
+            "median": 124296.0,
+            "max": 125094,
+            "min": 123954,
+            "total": 7954944
+          }
+        }
+      },
+      "B3_general_neural": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 4.567578125,
+          "median": 4.156,
+          "max": 7.875,
+          "min": 3.984,
+          "total": 292.325
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 29574,
+            "median": 29574.0,
+            "max": 29574,
+            "min": 29574,
+            "total": 1892736
+          },
+          "updates": {
+            "n": 64,
+            "mean": 3456,
+            "median": 3456.0,
+            "max": 3456,
+            "min": 3456,
+            "total": 221184
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 221184,
+            "median": 221184.0,
+            "max": 221184,
+            "min": 221184,
+            "total": 14155776
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 4.339978125,
+            "median": 3.9112,
+            "max": 7.5398,
+            "min": 3.7448,
+            "total": 277.7586
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          }
+        }
+      },
+      "B4_oracle_dynamics_diag": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 4.081296875,
+          "median": 3.82,
+          "max": 6.656,
+          "min": 2.812,
+          "total": 261.203
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 1220.8125,
+            "median": 1260.0,
+            "max": 1374,
+            "min": 918,
+            "total": 78132
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 1220.8125,
+            "median": 1260.0,
+            "max": 1374,
+            "min": 918,
+            "total": 78132
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 5.65625,
+            "median": 6.0,
+            "max": 7,
+            "min": 3,
+            "total": 362
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 188528.234375,
+            "median": 168788.0,
+            "max": 338868,
+            "min": 160858,
+            "total": 12065807
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 2.381741603,
+            "median": 2.2367736001615413,
+            "max": 4.261343500227667,
+            "min": 1.361055799643509,
+            "total": 152.4314626
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 942.140625,
+            "median": 884.0,
+            "max": 2189,
+            "min": 305,
+            "total": 60297
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 190752,
+            "median": 192504.0,
+            "max": 220176,
+            "min": 144960,
+            "total": 12208128
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 10141.5,
+            "median": 10255.0,
+            "max": 13734,
+            "min": 6003,
+            "total": 649056
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 124142.8125,
+            "median": 124182.0,
+            "max": 124296,
+            "min": 123840,
+            "total": 7945140
+          }
+        }
+      },
+      "B2_relations_only": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 47.36015625,
+          "median": 44.281,
+          "max": 78.297,
+          "min": 33.766,
+          "total": 3031.05
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 2563.875,
+            "median": 2628.0,
+            "max": 2856,
+            "min": 1944,
+            "total": 164088
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 2563.875,
+            "median": 2628.0,
+            "max": 2856,
+            "min": 1944,
+            "total": 164088
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 17.4375,
+            "median": 18.0,
+            "max": 20,
+            "min": 12,
+            "total": 1116
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 202493.078125,
+            "median": 180253.0,
+            "max": 341368,
+            "min": 160858,
+            "total": 12959557
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 45.398625831,
+            "median": 42.4278932500747,
+            "max": 75.8034945995314,
+            "min": 31.869347899220884,
+            "total": 2905.5120532
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 3405.453125,
+            "median": 3046.5,
+            "max": 8504,
+            "min": 1016,
+            "total": 217949
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 655649.25,
+            "median": 658080.0,
+            "max": 668496,
+            "min": 621216,
+            "total": 41961552
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 42577.09375,
+            "median": 42646.5,
+            "max": 44301,
+            "min": 39934,
+            "total": 2724934
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 125485.875,
+            "median": 125550.0,
+            "max": 125778,
+            "min": 124866,
+            "total": 8031096
+          }
+        }
+      }
+    },
+    "E1": {
+      "B0_frozen_v108": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 12.32646875,
+          "median": 11.3905,
+          "max": 18.469,
+          "min": 9.031,
+          "total": 788.894
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 1304.53125,
+            "median": 1260.0,
+            "max": 1602,
+            "min": 918,
+            "total": 83490
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 1304.53125,
+            "median": 1260.0,
+            "max": 1602,
+            "min": 918,
+            "total": 83490
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 6.390625,
+            "median": 6.0,
+            "max": 9,
+            "min": 3,
+            "total": 409
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 186327.296875,
+            "median": 168788.0,
+            "max": 375938,
+            "min": 160858,
+            "total": 11924947
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 10.645464923,
+            "median": 9.918028799991589,
+            "max": 15.9599749998888,
+            "min": 7.6481353003764525,
+            "total": 681.3097551
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 935.3125,
+            "median": 869.5,
+            "max": 1819,
+            "min": 273,
+            "total": 59860
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 211676.25,
+            "median": 207696.0,
+            "max": 301728,
+            "min": 140736,
+            "total": 13547280
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 11375.40625,
+            "median": 11304.0,
+            "max": 19453,
+            "min": 5352,
+            "total": 728026
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 124226.53125,
+            "median": 124182.0,
+            "max": 124524,
+            "min": 123840,
+            "total": 7950498
+          }
+        }
+      },
+      "B1_generic_dynamics_only": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 14.001671875,
+          "median": 12.8985,
+          "max": 22.375,
+          "min": 11.531,
+          "total": 896.107
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 194110.5,
+            "median": 171288.0,
+            "max": 443438,
+            "min": 160858,
+            "total": 12423072
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 12.364250541,
+            "median": 11.382061449810863,
+            "max": 20.22110040008556,
+            "min": 10.023057700018398,
+            "total": 791.3120346
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 31920,
+            "median": 31920.0,
+            "max": 31920,
+            "min": 31920,
+            "total": 2042880
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 123498,
+            "median": 123498.0,
+            "max": 123498,
+            "min": 123498,
+            "total": 7903872
+          }
+        }
+      },
+      "B2_flexible_dynamics_relations": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 23.039515625,
+          "median": 21.125,
+          "max": 54.109,
+          "min": 15.766,
+          "total": 1474.529
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 1324.125,
+            "median": 1374.0,
+            "max": 1716,
+            "min": 918,
+            "total": 84744
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 1324.125,
+            "median": 1374.0,
+            "max": 1716,
+            "min": 918,
+            "total": 84744
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 6.5625,
+            "median": 7.0,
+            "max": 10,
+            "min": 3,
+            "total": 420
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 209656.4375,
+            "median": 168788.0,
+            "max": 726018,
+            "min": 160858,
+            "total": 13418012
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 21.154627889,
+            "median": 19.438014350191224,
+            "max": 51.13981280033477,
+            "min": 14.00527079985477,
+            "total": 1353.8961849
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 1048.5,
+            "median": 985.0,
+            "max": 2681,
+            "min": 307,
+            "total": 67104
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 282033.75,
+            "median": 271608.0,
+            "max": 621168,
+            "min": 146064,
+            "total": 18050160
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 16580.953125,
+            "median": 15615.0,
+            "max": 40306,
+            "min": 5862,
+            "total": 1061181
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 124246.125,
+            "median": 124296.0,
+            "max": 124638,
+            "min": 123840,
+            "total": 7951752
+          }
+        }
+      },
+      "B3_general_neural": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 4.544625,
+          "median": 4.1015,
+          "max": 7.703,
+          "min": 3.969,
+          "total": 290.856
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 29574,
+            "median": 29574.0,
+            "max": 29574,
+            "min": 29574,
+            "total": 1892736
+          },
+          "updates": {
+            "n": 64,
+            "mean": 3456,
+            "median": 3456.0,
+            "max": 3456,
+            "min": 3456,
+            "total": 221184
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 221184,
+            "median": 221184.0,
+            "max": 221184,
+            "min": 221184,
+            "total": 14155776
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 4.31755625,
+            "median": 3.88525,
+            "max": 7.3716,
+            "min": 3.7704,
+            "total": 276.3236
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          }
+        }
+      },
+      "B4_oracle_dynamics_diag": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 4.421421875,
+          "median": 4.1175,
+          "max": 7.906,
+          "min": 3.219,
+          "total": 282.971
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 1240.40625,
+            "median": 1260.0,
+            "max": 1374,
+            "min": 918,
+            "total": 79386
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 1240.40625,
+            "median": 1260.0,
+            "max": 1374,
+            "min": 918,
+            "total": 79386
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 5.828125,
+            "median": 6.0,
+            "max": 7,
+            "min": 3,
+            "total": 373
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 186288.234375,
+            "median": 168788.0,
+            "max": 375938,
+            "min": 160858,
+            "total": 11922447
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 2.706722923,
+            "median": 2.5347920499625616,
+            "max": 4.908174300100654,
+            "min": 1.6451573999365792,
+            "total": 173.2302671
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 904.21875,
+            "median": 865.0,
+            "max": 1849,
+            "min": 273,
+            "total": 57870
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 195027.75,
+            "median": 195720.0,
+            "max": 222384,
+            "min": 130896,
+            "total": 12481776
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 10426.140625,
+            "median": 10512.5,
+            "max": 14651,
+            "min": 5352,
+            "total": 667273
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 124162.40625,
+            "median": 124182.0,
+            "max": 124296,
+            "min": 123840,
+            "total": 7946394
+          }
+        }
+      }
+    },
+    "E2": {
+      "B0_frozen_v108": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 12.276390625,
+          "median": 11.633,
+          "max": 18.766,
+          "min": 8.656,
+          "total": 785.689
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 1238.625,
+            "median": 1260.0,
+            "max": 1716,
+            "min": 690,
+            "total": 79272
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 1238.625,
+            "median": 1260.0,
+            "max": 1716,
+            "min": 690,
+            "total": 79272
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 5.8125,
+            "median": 6.0,
+            "max": 10,
+            "min": 1,
+            "total": 372
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 178506.125,
+            "median": 166288.0,
+            "max": 320508,
+            "min": 160858,
+            "total": 11424392
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 10.608786686,
+            "median": 10.11156990006566,
+            "max": 16.16773749992717,
+            "min": 7.213642000104301,
+            "total": 678.9623479
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 737.28125,
+            "median": 759.5,
+            "max": 1325,
+            "min": 196,
+            "total": 47186
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 191802.75,
+            "median": 192384.0,
+            "max": 299568,
+            "min": 99648,
+            "total": 12275376
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 10266.578125,
+            "median": 10015.0,
+            "max": 17423,
+            "min": 5445,
+            "total": 657061
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 124160.625,
+            "median": 124182.0,
+            "max": 124638,
+            "min": 123612,
+            "total": 7946280
+          }
+        }
+      },
+      "B1_generic_dynamics_only": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 15.46871875,
+          "median": 14.4845,
+          "max": 23.656,
+          "min": 12.828,
+          "total": 989.998
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 185088.15625,
+            "median": 171288.0,
+            "max": 323008,
+            "min": 160858,
+            "total": 11845642
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 13.869982142,
+            "median": 12.980468450230546,
+            "max": 21.42844529962167,
+            "min": 11.171025300049223,
+            "total": 887.6788571
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 31920,
+            "median": 31920.0,
+            "max": 31920,
+            "min": 31920,
+            "total": 2042880
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 123498,
+            "median": 123498.0,
+            "max": 123498,
+            "min": 123498,
+            "total": 7903872
+          }
+        }
+      },
+      "B2_flexible_dynamics_relations": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 24.78590625,
+          "median": 22.844,
+          "max": 47.391,
+          "min": 17.266,
+          "total": 1586.298
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 1281.375,
+            "median": 1260.0,
+            "max": 1830,
+            "min": 918,
+            "total": 82008
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 1281.375,
+            "median": 1260.0,
+            "max": 1830,
+            "min": 918,
+            "total": 82008
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 6.1875,
+            "median": 6.0,
+            "max": 11,
+            "min": 3,
+            "total": 396
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 194032.453125,
+            "median": 166288.0,
+            "max": 472228,
+            "min": 160858,
+            "total": 12418077
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 22.955383166,
+            "median": 21.103898499975912,
+            "max": 44.661215699627064,
+            "min": 15.710599199170247,
+            "total": 1469.1445226
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 815.46875,
+            "median": 805.0,
+            "max": 1662,
+            "min": 216,
+            "total": 52190
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 259488.75,
+            "median": 243816.0,
+            "max": 520848,
+            "min": 113184,
+            "total": 16607280
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 15254.578125,
+            "median": 14439.5,
+            "max": 33119,
+            "min": 5508,
+            "total": 976293
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 124203.375,
+            "median": 124182.0,
+            "max": 124752,
+            "min": 123840,
+            "total": 7949016
+          }
+        }
+      },
+      "B3_general_neural": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 4.5478125,
+          "median": 4.125,
+          "max": 8.141,
+          "min": 4.0,
+          "total": 291.06
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 29574,
+            "median": 29574.0,
+            "max": 29574,
+            "min": 29574,
+            "total": 1892736
+          },
+          "updates": {
+            "n": 64,
+            "mean": 3456,
+            "median": 3456.0,
+            "max": 3456,
+            "min": 3456,
+            "total": 221184
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 221184,
+            "median": 221184.0,
+            "max": 221184,
+            "min": 221184,
+            "total": 14155776
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 4.332810937,
+            "median": 3.90265,
+            "max": 7.8673,
+            "min": 3.8165,
+            "total": 277.2999
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          }
+        }
+      },
+      "B4_oracle_dynamics_diag": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 4.548125,
+          "median": 4.234500000000001,
+          "max": 7.406,
+          "min": 3.344,
+          "total": 291.08
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 1211.90625,
+            "median": 1260.0,
+            "max": 1374,
+            "min": 690,
+            "total": 77562
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 1211.90625,
+            "median": 1260.0,
+            "max": 1374,
+            "min": 690,
+            "total": 77562
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 5.578125,
+            "median": 6.0,
+            "max": 7,
+            "min": 1,
+            "total": 357
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 177773.703125,
+            "median": 166288.0,
+            "max": 320508,
+            "min": 160858,
+            "total": 11377517
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 2.8347231,
+            "median": 2.6712682496290654,
+            "max": 4.770142400055192,
+            "min": 1.8135508999694139,
+            "total": 181.4222784
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 711.328125,
+            "median": 731.0,
+            "max": 1330,
+            "min": 184,
+            "total": 45525
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 185369.25,
+            "median": 189432.0,
+            "max": 222240,
+            "min": 92064,
+            "total": 11863632
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 9882.578125,
+            "median": 9854.5,
+            "max": 13506,
+            "min": 6306,
+            "total": 632485
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 124133.90625,
+            "median": 124182.0,
+            "max": 124296,
+            "min": 123612,
+            "total": 7944570
+          }
+        }
+      },
+      "B2_relations_only": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 65.005375,
+          "median": 62.156,
+          "max": 101.172,
+          "min": 49.375,
+          "total": 4160.344
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 2807.90625,
+            "median": 2856.0,
+            "max": 2856,
+            "min": 2286,
+            "total": 179706
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 2807.90625,
+            "median": 2856.0,
+            "max": 2856,
+            "min": 2286,
+            "total": 179706
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 19.578125,
+            "median": 20.0,
+            "max": 20,
+            "min": 15,
+            "total": 1253
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 191074.484375,
+            "median": 175135.5,
+            "max": 331133,
+            "min": 160858,
+            "total": 12228767
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 62.722984425,
+            "median": 59.918219650222454,
+            "max": 98.27958920004312,
+            "min": 47.26579009986017,
+            "total": 4014.2710032
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 4521,
+            "median": 4410.0,
+            "max": 9863,
+            "min": 1147,
+            "total": 289344
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 663231,
+            "median": 664488.0,
+            "max": 668304,
+            "min": 648960,
+            "total": 42446784
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 44360.09375,
+            "median": 44401.0,
+            "max": 45065,
+            "min": 42743,
+            "total": 2839046
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 125729.90625,
+            "median": 125778.0,
+            "max": 125778,
+            "min": 125208,
+            "total": 8046714
+          }
+        }
+      }
+    },
+    "E3": {
+      "B0_frozen_v108": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 11.68215625,
+          "median": 11.4845,
+          "max": 18.188,
+          "min": 8.75,
+          "total": 747.658
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 1156.6875,
+            "median": 1146.0,
+            "max": 1488,
+            "min": 804,
+            "total": 74028
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 1156.6875,
+            "median": 1146.0,
+            "max": 1488,
+            "min": 804,
+            "total": 74028
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 5.09375,
+            "median": 5.0,
+            "max": 8,
+            "min": 2,
+            "total": 326
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 166063.96875,
+            "median": 160858.0,
+            "max": 320508,
+            "min": 7830,
+            "total": 10628094
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 10.119194147,
+            "median": 9.92709279974224,
+            "max": 15.939613200491294,
+            "min": 7.337552099837922,
+            "total": 647.6284254
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 597.359375,
+            "median": 539.0,
+            "max": 1633,
+            "min": 82,
+            "total": 38231
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 178955.25,
+            "median": 173568.0,
+            "max": 252384,
+            "min": 107232,
+            "total": 11453136
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 9722.96875,
+            "median": 9611.0,
+            "max": 16087,
+            "min": 3590,
+            "total": 622270
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 124078.6875,
+            "median": 124068.0,
+            "max": 124410,
+            "min": 123726,
+            "total": 7941036
+          }
+        }
+      },
+      "B1_generic_dynamics_only": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 15.42653125,
+          "median": 14.609,
+          "max": 23.609,
+          "min": 12.5,
+          "total": 987.298
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 170751.46875,
+            "median": 160858.0,
+            "max": 323008,
+            "min": 12830,
+            "total": 10928094
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 13.923274222,
+            "median": 13.195802300062496,
+            "max": 21.746117999427952,
+            "min": 11.096921599470079,
+            "total": 891.0895502
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 31920,
+            "median": 31920.0,
+            "max": 31920,
+            "min": 31920,
+            "total": 2042880
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 123498,
+            "median": 123498.0,
+            "max": 123498,
+            "min": 123498,
+            "total": 7903872
+          }
+        }
+      },
+      "B2_flexible_dynamics_relations": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 24.225328125,
+          "median": 22.57,
+          "max": 54.141,
+          "min": 17.094,
+          "total": 1550.421
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 1210.125,
+            "median": 1146.0,
+            "max": 2172,
+            "min": 804,
+            "total": 77448
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 1210.125,
+            "median": 1146.0,
+            "max": 2172,
+            "min": 804,
+            "total": 77448
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 5.5625,
+            "median": 5.0,
+            "max": 14,
+            "min": 2,
+            "total": 356
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 175939.59375,
+            "median": 160858.0,
+            "max": 472228,
+            "min": 7830,
+            "total": 11260134
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 22.530719034,
+            "median": 21.10407469997881,
+            "max": 50.98770439974032,
+            "min": 15.679890100145712,
+            "total": 1441.9660182
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 658.453125,
+            "median": 612.0,
+            "max": 1446,
+            "min": 79,
+            "total": 42141
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 246969,
+            "median": 230808.0,
+            "max": 521520,
+            "min": 92352,
+            "total": 15806016
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 14615.25,
+            "median": 13584.0,
+            "max": 34571,
+            "min": 3774,
+            "total": 935376
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 10260,
+            "median": 10260.0,
+            "max": 10260,
+            "min": 10260,
+            "total": 656640
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 124132.125,
+            "median": 124068.0,
+            "max": 125094,
+            "min": 123726,
+            "total": 7944456
+          }
+        }
+      },
+      "B3_general_neural": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 4.462390625,
+          "median": 4.094,
+          "max": 7.438,
+          "min": 3.906,
+          "total": 285.593
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 29574,
+            "median": 29574.0,
+            "max": 29574,
+            "min": 29574,
+            "total": 1892736
+          },
+          "updates": {
+            "n": 64,
+            "mean": 3456,
+            "median": 3456.0,
+            "max": 3456,
+            "min": 3456,
+            "total": 221184
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 221184,
+            "median": 221184.0,
+            "max": 221184,
+            "min": 221184,
+            "total": 14155776
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 4.257009375,
+            "median": 3.8768000000000002,
+            "max": 7.2948,
+            "min": 3.724,
+            "total": 272.4486
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          }
+        }
+      },
+      "B4_oracle_dynamics_diag": {
+        "cpu_seconds": {
+          "n": 64,
+          "mean": 4.189453125,
+          "median": 4.016,
+          "max": 7.672,
+          "min": 2.688,
+          "total": 268.125
+        },
+        "budget": {
+          "parameters": {
+            "n": 64,
+            "mean": 1115.71875,
+            "median": 1146.0,
+            "max": 1374,
+            "min": 804,
+            "total": 71406
+          },
+          "trainable_parameters": {
+            "n": 64,
+            "mean": 1115.71875,
+            "median": 1146.0,
+            "max": 1374,
+            "min": 804,
+            "total": 71406
+          },
+          "initial_parameters": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "active_relations": {
+            "n": 64,
+            "mean": 4.734375,
+            "median": 5.0,
+            "max": 7,
+            "min": 2,
+            "total": 303
+          },
+          "updates": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "train_rows": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "predict_rows": {
+            "n": 64,
+            "mean": 165292.484375,
+            "median": 160858.0,
+            "max": 318008,
+            "min": 7830,
+            "total": 10578719
+          },
+          "train_seconds": {
+            "n": 64,
+            "mean": 2.586214536,
+            "median": 2.487725149956532,
+            "max": 5.128005800419487,
+            "min": 1.6814115999732167,
+            "total": 165.5177303
+          },
+          "gate_rows": {
+            "n": 64,
+            "mean": 545.921875,
+            "median": 497.5,
+            "max": 1376,
+            "min": 82,
+            "total": 34939
+          },
+          "node_fit_rows": {
+            "n": 64,
+            "mean": 171196.5,
+            "median": 168072.0,
+            "max": 220752,
+            "min": 91968,
+            "total": 10956576
+          },
+          "relation_fit_rows": {
+            "n": 64,
+            "mean": 9247.515625,
+            "median": 8949.5,
+            "max": 14117,
+            "min": 3590,
+            "total": 591841
+          },
+          "auxiliary_parameters": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "node_lut_scalars": {
+            "n": 64,
+            "mean": 122910,
+            "median": 122910.0,
+            "max": 122910,
+            "min": 122910,
+            "total": 7866240
+          },
+          "node_bank_scalars": {
+            "n": 64,
+            "mean": 0,
+            "median": 0.0,
+            "max": 0,
+            "min": 0,
+            "total": 0
+          },
+          "replay_rows": {
+            "n": 64,
+            "mean": 1728,
+            "median": 1728.0,
+            "max": 1728,
+            "min": 1728,
+            "total": 110592
+          },
+          "reserved_hold_rows": {
+            "n": 64,
+            "mean": 576,
+            "median": 576.0,
+            "max": 576,
+            "min": 576,
+            "total": 36864
+          },
+          "effective_inference_parameters": {
+            "n": 64,
+            "mean": 124037.71875,
+            "median": 124068.0,
+            "max": 124296,
+            "min": 123726,
+            "total": 7938414
+          }
+        }
+      }
+    }
+  },
+  "main_model_cpu_seconds_by_model": {
+    "B0_frozen_v108": 2867.101,
+    "B1_generic_dynamics_only": 3657.479,
+    "B2_flexible_dynamics_relations": 5911.701,
+    "B3_general_neural": 1159.834,
+    "B4_oracle_dynamics_diag": 1103.379,
+    "B2_relations_only": 7191.394
+  },
+  "main_model_cpu_seconds_total": 21890.888,
+  "worker_lifetime_peak_rss_mib": {
+    "n": 64,
+    "mean": 346.5184375,
+    "median": 341.66499999999996,
+    "max": 380.0,
+    "min": 319.55,
+    "total": 22177.18
+  },
+  "transition_counts": {
+    "distinct_main_stream_per_world": 9216,
+    "distinct_null_stream_per_world": 2304,
+    "distinct_adapt_stream_per_world": 256,
+    "distinct_observation_transitions_64": 753664,
+    "main_model_exposures_all": 3244032,
+    "null_model_exposures_all": 294912,
+    "adapt_model_exposures_all": 65536,
+    "logged_main_plan_executed_actions_by_model": {
+      "B0_frozen_v108": 10656,
+      "B1_generic_dynamics_only": 10656,
+      "B2_flexible_dynamics_relations": 11458,
+      "B3_general_neural": 10656,
+      "B4_oracle_dynamics_diag": 10656,
+      "B2_relations_only": 5436
+    },
+    "logged_main_plan_executed_actions_total": 59518,
+    "main_stream_self_transitions": 0,
+    "scope": "Training observation streams and executed actions in logged plans. Audit, MSE, unlogged OOD plans, simulated candidate rollouts, and other evaluator transitions are outside the count."
+  },
+  "non_driver_mse": {
+    "E0": {
+      "B0_frozen_v108": 5.4531e-05,
+      "B1_generic_dynamics_only": 0.000407062,
+      "B2_flexible_dynamics_relations": 0.000132969,
+      "B3_general_neural": 0.001839,
+      "B4_oracle_dynamics_diag": 0.0,
+      "B2_relations_only": 0.036037266
+    },
+    "E1": {
+      "B0_frozen_v108": 0.000144031,
+      "B1_generic_dynamics_only": 0.000427,
+      "B2_flexible_dynamics_relations": 7.7687e-05,
+      "B3_general_neural": 0.001467484,
+      "B4_oracle_dynamics_diag": 0.0
+    },
+    "E2": {
+      "B0_frozen_v108": 7.3906e-05,
+      "B1_generic_dynamics_only": 0.000265703,
+      "B2_flexible_dynamics_relations": 0.000143859,
+      "B3_general_neural": 0.001133922,
+      "B4_oracle_dynamics_diag": 0.0,
+      "B2_relations_only": 0.035819859
+    },
+    "E3": {
+      "B0_frozen_v108": 0.000245422,
+      "B1_generic_dynamics_only": 0.000228891,
+      "B2_flexible_dynamics_relations": 0.000201172,
+      "B3_general_neural": 0.001302594,
+      "B4_oracle_dynamics_diag": 0.0
+    }
+  },
+  "retention_ep128_to_ep144": {
+    "E0": {
+      "B0_frozen_v108": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 0.995535719,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 0.714286,
+          "total": 63.714286
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0.03125,
+          "median": 0.0,
+          "max": 2,
+          "min": 0,
+          "total": 2
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0.015625,
+          "median": 0.0,
+          "max": 1,
+          "min": 0,
+          "total": 1
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.121602156,
+          "median": 0.1339285,
+          "max": 0.6,
+          "min": 0.0,
+          "total": 7.782538
+        }
+      },
+      "B1_generic_dynamics_only": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.0,
+          "median": 0.0,
+          "max": 0.0,
+          "min": 0.0,
+          "total": 0.0
+        }
+      },
+      "B2_flexible_dynamics_relations": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0.03125,
+          "median": 0.0,
+          "max": 2,
+          "min": 0,
+          "total": 2
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.036589656,
+          "median": 0.0,
+          "max": 0.25,
+          "min": 0.0,
+          "total": 2.341738
+        }
+      },
+      "B3_general_neural": null,
+      "B4_oracle_dynamics_diag": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.010044656,
+          "median": 0.0,
+          "max": 0.166667,
+          "min": 0.0,
+          "total": 0.642858
+        }
+      },
+      "B2_relations_only": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 0.987360484,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 0.777778,
+          "total": 63.191071
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0.1875,
+          "median": 0.0,
+          "max": 4,
+          "min": 0,
+          "total": 12
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0.59375,
+          "median": 0.0,
+          "max": 4,
+          "min": 0,
+          "total": 38
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.101251453,
+          "median": 0.0954545,
+          "max": 0.363636,
+          "min": 0.0,
+          "total": 6.480093
+        }
+      }
+    },
+    "E1": {
+      "B0_frozen_v108": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0.015625,
+          "median": 0.0,
+          "max": 1,
+          "min": 0,
+          "total": 1
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.049857406,
+          "median": 0.0,
+          "max": 0.25,
+          "min": 0.0,
+          "total": 3.190874
+        }
+      },
+      "B1_generic_dynamics_only": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.0,
+          "median": 0.0,
+          "max": 0.0,
+          "min": 0.0,
+          "total": 0.0
+        }
+      },
+      "B2_flexible_dynamics_relations": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 0.998263891,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 0.888889,
+          "total": 63.888889
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0.015625,
+          "median": 0.0,
+          "max": 1,
+          "min": 0,
+          "total": 1
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0.015625,
+          "median": 0.0,
+          "max": 1,
+          "min": 0,
+          "total": 1
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.018768609,
+          "median": 0.0,
+          "max": 0.2,
+          "min": 0.0,
+          "total": 1.201191
+        }
+      },
+      "B3_general_neural": null,
+      "B4_oracle_dynamics_diag": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0.015625,
+          "median": 0.0,
+          "max": 1,
+          "min": 0,
+          "total": 1
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.012388391,
+          "median": 0.0,
+          "max": 0.25,
+          "min": 0.0,
+          "total": 0.792857
+        }
+      }
+    },
+    "E2": {
+      "B0_frozen_v108": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.072321438,
+          "median": 0.0,
+          "max": 0.4,
+          "min": 0.0,
+          "total": 4.628572
+        }
+      },
+      "B1_generic_dynamics_only": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.0,
+          "median": 0.0,
+          "max": 0.0,
+          "min": 0.0,
+          "total": 0.0
+        }
+      },
+      "B2_flexible_dynamics_relations": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 0.9921875,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 0.5,
+          "total": 63.5
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0.03125,
+          "median": 0.0,
+          "max": 2,
+          "min": 0,
+          "total": 2
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.040290188,
+          "median": 0.0,
+          "max": 0.333333,
+          "min": 0.0,
+          "total": 2.578572
+        }
+      },
+      "B3_general_neural": null,
+      "B4_oracle_dynamics_diag": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.027083344,
+          "median": 0.0,
+          "max": 0.333333,
+          "min": 0.0,
+          "total": 1.733334
+        }
+      },
+      "B2_relations_only": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 0.997333,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 0.9375,
+          "total": 63.829312
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0.046875,
+          "median": 0.0,
+          "max": 1,
+          "min": 0,
+          "total": 3
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0.265625,
+          "median": 0.0,
+          "max": 2,
+          "min": 0,
+          "total": 17
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.096815609,
+          "median": 0.1,
+          "max": 0.388889,
+          "min": 0.0,
+          "total": 6.196199
+        }
+      }
+    },
+    "E3": {
+      "B0_frozen_v108": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0.015625,
+          "median": 0.0,
+          "max": 1,
+          "min": 0,
+          "total": 1
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.061569953,
+          "median": 0.0,
+          "max": 0.5,
+          "min": 0.0,
+          "total": 3.940477
+        }
+      },
+      "B1_generic_dynamics_only": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.0,
+          "median": 0.0,
+          "max": 0.0,
+          "min": 0.0,
+          "total": 0.0
+        }
+      },
+      "B2_flexible_dynamics_relations": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0.03125,
+          "median": 0.0,
+          "max": 1,
+          "min": 0,
+          "total": 2
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.030524547,
+          "median": 0.0,
+          "max": 0.333333,
+          "min": 0.0,
+          "total": 1.953571
+        }
+      },
+      "B3_general_neural": null,
+      "B4_oracle_dynamics_diag": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0.015625,
+          "median": 0.0,
+          "max": 1,
+          "min": 0,
+          "total": 1
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.007961313,
+          "median": 0.0,
+          "max": 0.2,
+          "min": 0.0,
+          "total": 0.509524
+        }
+      }
+    }
+  },
+  "ood": {
+    "B0_frozen_v108": {
+      "zero": {
+        "E1": {
+          "base_mse": {
+            "n": 64,
+            "mean": 0.000254609,
+            "median": 5.55e-05,
+            "max": 0.011846,
+            "min": 2.5e-05,
+            "total": 0.016295
+          },
+          "abc_mse": {
+            "n": 64,
+            "mean": 0.0058195,
+            "median": 0.002789,
+            "max": 0.030619,
+            "min": 2.7e-05,
+            "total": 0.372448
+          },
+          "base_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.000134578,
+            "median": 9.999999999999999e-06,
+            "max": 0.011801,
+            "min": -0.004873,
+            "total": 0.008613
+          },
+          "abc_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.004893781,
+            "median": 0.002414,
+            "max": 0.030545,
+            "min": -0.002407000000000001,
+            "total": 0.313202
+          }
+        },
+        "E2": {
+          "base_mse": {
+            "n": 64,
+            "mean": 0.000122188,
+            "median": 8.2e-05,
+            "max": 0.001069,
+            "min": 2.6e-05,
+            "total": 0.00782
+          },
+          "abc_mse": {
+            "n": 64,
+            "mean": 0.005637703,
+            "median": 0.0028325,
+            "max": 0.068882,
+            "min": 3.4e-05,
+            "total": 0.360813
+          },
+          "base_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 6.0578e-05,
+            "median": 4.7499999999999996e-05,
+            "max": 0.001039,
+            "min": -0.001668,
+            "total": 0.003877
+          },
+          "abc_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.005233062,
+            "median": 0.0026709999999999998,
+            "max": 0.068853,
+            "min": -0.0008969999999999999,
+            "total": 0.334916
+          }
+        },
+        "E3": {
+          "base_mse": {
+            "n": 64,
+            "mean": 0.000204047,
+            "median": 0.0001195,
+            "max": 0.001844,
+            "min": 2.7e-05,
+            "total": 0.013059
+          },
+          "abc_mse": {
+            "n": 64,
+            "mean": 0.004645734,
+            "median": 0.003521,
+            "max": 0.01842,
+            "min": 3.9e-05,
+            "total": 0.297327
+          },
+          "base_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": -3.59e-07,
+            "median": 5.85e-05,
+            "max": 0.001811,
+            "min": -0.005698,
+            "total": -2.3e-05
+          },
+          "abc_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.003937516,
+            "median": 0.0025104999999999997,
+            "max": 0.018393999999999997,
+            "min": -0.005142,
+            "total": 0.252001
+          },
+          "worst_abc_mse_seed": 4833418041694050254
+        }
+      },
+      "adapt16": {
+        "base_mse": {
+          "n": 64,
+          "mean": 0.001865687,
+          "median": 0.000123,
+          "max": 0.031188,
+          "min": 2.4e-05,
+          "total": 0.119404
+        },
+        "abc_mse": {
+          "n": 64,
+          "mean": 0.007950437,
+          "median": 0.0027455,
+          "max": 0.102328,
+          "min": 3.4e-05,
+          "total": 0.508828
+        },
+        "abc_plan": {
+          "n": 16,
+          "mean": 0.46875,
+          "median": 0.5,
+          "max": 1.0,
+          "min": 0.0,
+          "total": 7.5
+        },
+        "worse_base_count": 38,
+        "worse_abc_count": 23,
+        "worst_base_change": {
+          "seed": 7664474190629616361,
+          "before_base": 0.001069,
+          "after_base": 0.031188,
+          "before_abc": 0.011281,
+          "after_abc": 0.102328
+        }
+      },
+      "return_abc_plan": {
+        "n": 20,
+        "mean": 0.425,
+        "median": 0.16665,
+        "max": 1.0,
+        "min": 0.0,
+        "total": 8.5
+      },
+      "return_retention": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 0.996205359,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 0.857143,
+          "total": 63.757143
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0.03125,
+          "median": 0.0,
+          "max": 1,
+          "min": 0,
+          "total": 2
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 1.46875,
+          "median": 1.0,
+          "max": 5,
+          "min": 0,
+          "total": 94
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.244121969,
+          "median": 0.2,
+          "max": 0.8,
+          "min": 0.0,
+          "total": 15.623806
+        }
+      }
+    },
+    "B1_generic_dynamics_only": {
+      "zero": {
+        "E1": {
+          "base_mse": {
+            "n": 64,
+            "mean": 0.000377406,
+            "median": 6e-05,
+            "max": 0.013177,
+            "min": 2.3e-05,
+            "total": 0.024154
+          },
+          "abc_mse": {
+            "n": 64,
+            "mean": 0.008255141,
+            "median": 0.0048085,
+            "max": 0.040675,
+            "min": 7.2e-05,
+            "total": 0.528329
+          },
+          "base_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 2.1531e-05,
+            "median": 3.499999999999997e-06,
+            "max": 0.011289,
+            "min": -0.0030110000000000002,
+            "total": 0.001378
+          },
+          "abc_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": -7.6797e-05,
+            "median": 1.1499999999999358e-05,
+            "max": 0.005155,
+            "min": -0.006942999999999998,
+            "total": -0.004915
+          }
+        },
+        "E2": {
+          "base_mse": {
+            "n": 64,
+            "mean": 0.000366312,
+            "median": 0.000124,
+            "max": 0.009739,
+            "min": 2.6e-05,
+            "total": 0.023444
+          },
+          "abc_mse": {
+            "n": 64,
+            "mean": 0.007447469,
+            "median": 0.004617,
+            "max": 0.070023,
+            "min": 0.000215,
+            "total": 0.476638
+          },
+          "base_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.000144844,
+            "median": 4.7499999999999996e-05,
+            "max": 0.009706,
+            "min": -0.001862,
+            "total": 0.00927
+          },
+          "abc_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.000183891,
+            "median": 6.250000000000006e-05,
+            "max": 0.009302000000000001,
+            "min": -0.0034079999999999996,
+            "total": 0.011769
+          }
+        },
+        "E3": {
+          "base_mse": {
+            "n": 64,
+            "mean": 0.000314797,
+            "median": 0.00015000000000000001,
+            "max": 0.003276,
+            "min": 2.8e-05,
+            "total": 0.020147
+          },
+          "abc_mse": {
+            "n": 64,
+            "mean": 0.005911062,
+            "median": 0.0044275,
+            "max": 0.029484,
+            "min": 0.000207,
+            "total": 0.378308
+          },
+          "base_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.000124047,
+            "median": 7.399999999999998e-05,
+            "max": 0.0030759999999999997,
+            "min": -0.0016430000000000001,
+            "total": 0.007939
+          },
+          "abc_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.000340062,
+            "median": 0.00014400000000000025,
+            "max": 0.011390999999999998,
+            "min": -0.0012269999999999998,
+            "total": 0.021764
+          },
+          "worst_abc_mse_seed": 4833418041694050254
+        }
+      },
+      "adapt16": {
+        "base_mse": {
+          "n": 64,
+          "mean": 0.000330594,
+          "median": 0.0001225,
+          "max": 0.00242,
+          "min": 2.5e-05,
+          "total": 0.021158
+        },
+        "abc_mse": {
+          "n": 64,
+          "mean": 0.007443953,
+          "median": 0.005161499999999999,
+          "max": 0.07002,
+          "min": 0.000212,
+          "total": 0.476413
+        },
+        "abc_plan": {
+          "n": 16,
+          "mean": 0.0,
+          "median": 0.0,
+          "max": 0.0,
+          "min": 0.0,
+          "total": 0.0
+        },
+        "worse_base_count": 34,
+        "worse_abc_count": 30,
+        "worst_base_change": {
+          "seed": 8493537096955953201,
+          "before_base": 0.000177,
+          "after_base": 0.00242,
+          "before_abc": 0.019404,
+          "after_abc": 0.020738
+        }
+      },
+      "return_abc_plan": {
+        "n": 20,
+        "mean": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "min": 0.0,
+        "total": 0.0
+      },
+      "return_retention": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 1.0,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 1.0,
+          "total": 64.0
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 0,
+          "median": 0.0,
+          "max": 0,
+          "min": 0,
+          "total": 0
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.0,
+          "median": 0.0,
+          "max": 0.0,
+          "min": 0.0,
+          "total": 0.0
+        }
+      }
+    },
+    "B2_flexible_dynamics_relations": {
+      "zero": {
+        "E1": {
+          "base_mse": {
+            "n": 64,
+            "mean": 0.000300656,
+            "median": 5.75e-05,
+            "max": 0.013504,
+            "min": 2.5e-05,
+            "total": 0.019242
+          },
+          "abc_mse": {
+            "n": 64,
+            "mean": 0.005996953,
+            "median": 0.0032440000000000004,
+            "max": 0.031518,
+            "min": 2.7e-05,
+            "total": 0.383805
+          },
+          "base_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.000235875,
+            "median": 1.2e-05,
+            "max": 0.013459,
+            "min": -0.001316,
+            "total": 0.015096
+          },
+          "abc_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.004610344,
+            "median": 0.0024355,
+            "max": 0.024991999999999997,
+            "min": -0.001206,
+            "total": 0.295062
+          }
+        },
+        "E2": {
+          "base_mse": {
+            "n": 64,
+            "mean": 0.000172453,
+            "median": 9.05e-05,
+            "max": 0.004766,
+            "min": 2.6e-05,
+            "total": 0.011037
+          },
+          "abc_mse": {
+            "n": 64,
+            "mean": 0.005807203,
+            "median": 0.002822,
+            "max": 0.069958,
+            "min": 3.4e-05,
+            "total": 0.371661
+          },
+          "base_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 5.2578e-05,
+            "median": 5.4e-05,
+            "max": 0.004731,
+            "min": -0.0021309999999999996,
+            "total": 0.003365
+          },
+          "abc_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.003587062,
+            "median": 0.002137,
+            "max": 0.021693,
+            "min": -0.005859999999999999,
+            "total": 0.229572
+          }
+        },
+        "E3": {
+          "base_mse": {
+            "n": 64,
+            "mean": 0.000239844,
+            "median": 0.000123,
+            "max": 0.004607,
+            "min": 2.7e-05,
+            "total": 0.01535
+          },
+          "abc_mse": {
+            "n": 64,
+            "mean": 0.004609266,
+            "median": 0.003607,
+            "max": 0.018477,
+            "min": 3.9e-05,
+            "total": 0.294993
+          },
+          "base_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 7.225e-05,
+            "median": 7.500000000000001e-05,
+            "max": 0.004581,
+            "min": -0.002142,
+            "total": 0.004624
+          },
+          "abc_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.003459344,
+            "median": 0.0021175,
+            "max": 0.018407,
+            "min": -0.005138,
+            "total": 0.221398
+          },
+          "worst_abc_mse_seed": 4833418041694050254
+        }
+      },
+      "adapt16": {
+        "base_mse": {
+          "n": 64,
+          "mean": 0.001197047,
+          "median": 0.000203,
+          "max": 0.017177,
+          "min": 2.2e-05,
+          "total": 0.076611
+        },
+        "abc_mse": {
+          "n": 64,
+          "mean": 0.006162375,
+          "median": 0.002702,
+          "max": 0.079076,
+          "min": 3.8e-05,
+          "total": 0.394392
+        },
+        "abc_plan": {
+          "n": 16,
+          "mean": 0.46875,
+          "median": 0.5,
+          "max": 1.0,
+          "min": 0.0,
+          "total": 7.5
+        },
+        "worse_base_count": 43,
+        "worse_abc_count": 31,
+        "worst_base_change": {
+          "seed": 1613197856109557139,
+          "before_base": 5.4e-05,
+          "after_base": 0.017177,
+          "before_abc": 0.002103,
+          "after_abc": 0.019784
+        }
+      },
+      "return_abc_plan": {
+        "n": 20,
+        "mean": 0.525,
+        "median": 0.58335,
+        "max": 1.0,
+        "min": 0.0,
+        "total": 10.5
+      },
+      "return_retention": {
+        "exact_set_retention": {
+          "n": 64,
+          "mean": 0.998798078,
+          "median": 1.0,
+          "max": 1.0,
+          "min": 0.923077,
+          "total": 63.923077
+        },
+        "dropped": {
+          "n": 64,
+          "mean": 0.015625,
+          "median": 0.0,
+          "max": 1,
+          "min": 0,
+          "total": 1
+        },
+        "newly_discovered": {
+          "n": 64,
+          "mean": 1.046875,
+          "median": 1.0,
+          "max": 5,
+          "min": 0,
+          "total": 67
+        },
+        "spec_change_rate": {
+          "n": 64,
+          "mean": 0.203411297,
+          "median": 0.166667,
+          "max": 0.666667,
+          "min": 0.0,
+          "total": 13.018323
+        }
+      }
+    },
+    "B3_general_neural": {
+      "zero": {
+        "E1": {
+          "base_mse": {
+            "n": 64,
+            "mean": 0.000971859,
+            "median": 0.0009484999999999999,
+            "max": 0.00246,
+            "min": 0.000398,
+            "total": 0.062199
+          },
+          "abc_mse": {
+            "n": 64,
+            "mean": 0.004570437,
+            "median": 0.0027605,
+            "max": 0.019595,
+            "min": 0.000279,
+            "total": 0.292508
+          },
+          "base_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": -0.00028,
+            "median": -9.15e-05,
+            "max": 0.0007030000000000001,
+            "min": -0.003227,
+            "total": -0.01792
+          },
+          "abc_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.000483422,
+            "median": 0.00014900000000000004,
+            "max": 0.006792000000000001,
+            "min": -0.0066269999999999975,
+            "total": 0.030939
+          }
+        },
+        "E2": {
+          "base_mse": {
+            "n": 64,
+            "mean": 0.000956781,
+            "median": 0.0009159999999999999,
+            "max": 0.002689,
+            "min": 0.000337,
+            "total": 0.061234
+          },
+          "abc_mse": {
+            "n": 64,
+            "mean": 0.004607297,
+            "median": 0.0028395,
+            "max": 0.051087,
+            "min": 0.000274,
+            "total": 0.294867
+          },
+          "base_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": -9.125e-06,
+            "median": 1.1500000000000008e-05,
+            "max": 0.001118,
+            "min": -0.0017730000000000003,
+            "total": -0.000584
+          },
+          "abc_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.002000203,
+            "median": 0.000842,
+            "max": 0.038726,
+            "min": -0.005956000000000001,
+            "total": 0.128013
+          }
+        },
+        "E3": {
+          "base_mse": {
+            "n": 64,
+            "mean": 0.000993406,
+            "median": 0.000919,
+            "max": 0.001902,
+            "min": 0.000427,
+            "total": 0.063578
+          },
+          "abc_mse": {
+            "n": 64,
+            "mean": 0.003801719,
+            "median": 0.0029845,
+            "max": 0.015747,
+            "min": 0.000363,
+            "total": 0.24331
+          },
+          "base_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": -0.000112344,
+            "median": -4.550000000000002e-05,
+            "max": 0.000714,
+            "min": -0.0027730000000000003,
+            "total": -0.00719
+          },
+          "abc_mse_minus_within_family_ep128": {
+            "n": 64,
+            "mean": 0.001634422,
+            "median": 0.0008979999999999999,
+            "max": 0.010653000000000001,
+            "min": -0.00233,
+            "total": 0.104603
+          },
+          "worst_abc_mse_seed": 678274646142949899
+        }
+      },
+      "adapt16": {
+        "base_mse": {
+          "n": 64,
+          "mean": 0.001307766,
+          "median": 0.0011145,
+          "max": 0.003295,
+          "min": 0.000442,
+          "total": 0.083697
+        },
+        "abc_mse": {
+          "n": 64,
+          "mean": 0.001638578,
+          "median": 0.0011635,
+          "max": 0.00676,
+          "min": 0.000363,
+          "total": 0.104869
+        },
+        "abc_plan": {
+          "n": 16,
+          "mean": 0.28125,
+          "median": 0.0,
+          "max": 1.0,
+          "min": 0.0,
+          "total": 4.5
+        },
+        "worse_base_count": 45,
+        "worse_abc_count": 6,
+        "worst_base_change": {
+          "seed": 8396669451171536466,
+          "before_base": 0.001046,
+          "after_base": 0.003295,
+          "before_abc": 0.003148,
+          "after_abc": 0.001191
+        }
+      },
+      "return_abc_plan": {
+        "n": 20,
+        "mean": 0.2,
+        "median": 0.0,
+        "max": 1.0,
+        "min": 0.0,
+        "total": 4.0
+      },
+      "return_retention": null
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "verified": true,
+  "digests_by_pythonhashseed": {
+    "0": "ffca9793cad4e0fc81ca30e612059cb462d0d306c3fcb8cafeb80fb9ad9844cc",
+    "42": "ffca9793cad4e0fc81ca30e612059cb462d0d306c3fcb8cafeb80fb9ad9844cc",
+    "1337": "ffca9793cad4e0fc81ca30e612059cb462d0d306c3fcb8cafeb80fb9ad9844cc"
+  },
+  "source_log": {
+    "original_task": 1115,
+    "start_utc": "2026-11-22T11:45:03Z",
+    "completion_utc": "2026-11-22T11:49:04Z",
+    "exit_code": 0,
+    "logfile_sha256": "955e85aaa44f8a257364d3ef52711c312222e136fbea154d086b12d812a21fe0",
+    "elapsed_seconds": 241.0
+  },
+  "evidence_path": "audit_logs/cross_process_determinism.log",
+  "observed_command": "Set-Location 'C:\\pm-ag-blind-v109'; $env:OMP_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; @'\nimport hashlib, json, os, subprocess, sys\nfrom pathlib import Path\n\nseeds = json.loads(Path('docs/v109_confirmation_seeds.json').read_text())['seeds']\ncode = \"\"\"\nimport hashlib, json, numpy as np, torch\nfrom track_b_v101.generalized_driver_world import (\n    GeneralizedDriverSpec, build_generalized_abc_suite,\n    build_generalized_old_suite, build_generalized_g1_ghost_suite,\n)\nfrom tools.v109_dev_study import collect_shared_stream\nfrom tools.v109_experiment import _make_v109_model\n\ntorch.set_num_threads(1)\ntorch.use_deterministic_algorithms(True)\nseeds = json.loads(open('docs/v109_confirmation_seeds.json').read())['seeds']\n# 1. All 64 worlds suite hash across E0..E3\nh = hashlib.sha256()\nfor s in seeds[:16]:\n    for reg in ('E0', 'E2'):\n        sp = GeneralizedDriverSpec(s, regime=reg)\n        for fn in (build_generalized_abc_suite, build_generalized_old_suite, build_generalized_g1_ghost_suite):\n            tasks = fn(s, sp)\n            for t in tasks:\n                h.update(json.dumps([t['tag'], t['reset_seed'], t['eligible'], round(float(t['goal']), 6), t.get('disabled', [])]).encode())\n# 2. Full B2 E2 training determinism on confirmation seed 0\ns0 = seeds[0]\nsp0 = GeneralizedDriverSpec(s0, regime='E2')\neps = collect_shared_stream(s0, sp0, 0)\nm = _make_v109_model('B2_flexible_dynamics_relations', 0, s0, sp0)\nfor _, ep in eps:\n    m.observe(ep)\nh.update(json.dumps({\n    'gamma': [round(float(x), 7) for x in m.gamma],\n    'disc': sorted(int(k) for k in m.discovered),\n    'specs': {str(k): {sk: round(float(sv), 7) if isinstance(sv, float) else sv for sk, sv in v.items()} for k, v in sorted(m.discovered_specs.items())},\n}, sort_keys=True).encode())\nprint(h.hexdigest())\n\"\"\"\ndigests = {}\nfor phs in ('0', '42', '1337'):\n    env = dict(os.environ, PYTHONHASHSEED=phs, OMP_NUM_THREADS='1', MKL_NUM_THREADS='1')\n    out = subprocess.check_output([sys.executable, '-c', code], env=env, text=True).strip()\n    digests[phs] = out\n    print(f\"PYTHONHASHSEED={phs:4s} -> {out}\")\nassert len(set(digests.values())) == 1, f\"Determinism mismatch: {digests}\"\nprint(\"CROSS_PROCESS_DETERMINISM_VERIFIED=True\")\n'@ | python -",
+  "suite_sample": {
+    "seed_count": 16,
+    "seeds": [
+      3635468231309423233,
+      119716537336760026,
+      1410636146975760203,
+      7719903967907332879,
+      4573540625798357838,
+      3530845749179316402,
+      6870947375504196144,
+      7318364352750158995,
+      6835222123158042581,
+      1427288464958398955,
+      4383304014524230492,
+      7501615443541028758,
+      3240879277716162027,
+      3044162934123335305,
+      4975937686722487391,
+      3091769890253188550
+    ],
+    "regimes": [
+      "E0",
+      "E2"
+    ],
+    "suites": [
+      "ABC",
+      "OLD",
+      "G1"
+    ],
+    "tuple_fields": [
+      "tag",
+      "reset_seed",
+      "eligible",
+      "goal_rounded_to_6_decimals",
+      "disabled"
+    ]
+  },
+  "training_sample": {
+    "seed": 3635468231309423233,
+    "regime": "E2",
+    "model": "B2_flexible_dynamics_relations",
+    "episodes": 144,
+    "digest_fields": [
+      "gamma_rounded_to_7_decimals",
+      "sorted_discovered_slots",
+      "discovered_specs_rounded_to_7_decimals"
+    ]
+  },
+  "scope": "Targeted digest of serialized selected fields. The finalization did not rerun the targeted audit or the 64 official worlds.",
+  "source_comment_correction": "The original command comment saying all 64 worlds and E0-E3 is inconsistent with its loop. The executable scope is first 16 seeds and E0/E2 for suite fields."
+}
