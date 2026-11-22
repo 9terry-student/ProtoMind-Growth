@@ -28,6 +28,9 @@ def latest(settings, index):
         )
         if entry.get("reason"):
             details.append(f"  - {entry['reason']}")
+        copy = entry.get("drive_report_observation")
+        if copy:
+            details.append(f"  - Drive 보고서 비교 {copy['status']} · 사본 갱신 {copy.get('mount_updated_utc', '미확인')}")
         if entry.get("sources"):
             details.append(f"  - {refs(entry['sources'])}")
     return "\n".join([
@@ -108,6 +111,24 @@ def analyses(index, evidence):
         )
     if false and false["assessment"] == "FALSIFIED":
         synthesis.append("- Track B의 새 문맥 오차 상한 비열등성은 사전 기준을 충족하지 못했습니다." + cite(false))
+    topics = {
+        "relation": "관계와 문맥", "revision": "지식 수정", "composition": "조합 계획",
+        "intervention": "능동 개입", "retention": "지식 보존", "representation": "표현 생성",
+    }
+    links = []
+    for tag, name in topics.items():
+        latest_by_stream = {row["stream_id"]: row for row in current if tag in row["tags"]}
+        if len(latest_by_stream) > 1:
+            observations = list(latest_by_stream.values())
+            labels = " · ".join(f"{r.get('hypothesis_id', r['id'].split(':')[-1])} "
+                                f"({r['basis']}, {r['assessment']})" for r in observations)
+            links.append(f"- **{name}**. {labels}.{cite(*observations)}")
+    if links:
+        synthesis.extend(["", "## 공통 메커니즘별 최근 연결", "", *links])
+    missing = [sid for sid, row in index["streams"].items()
+               if row.get("freshness") in {"UNVERIFIED", "STALE", "CONFLICT", "UNVERIFIED_NEWER_CANDIDATE"}]
+    if missing:
+        synthesis.extend(["", "최신 원천 재확인이 필요한 스트림 " + ", ".join(missing) + "."])
     cpu = index["streams"]["codex_continuous_cpu"]
     if "topic_counts" in cpu:
         c, delta = cpu["topic_counts"], cpu["since_baseline"]["counts"]

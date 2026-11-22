@@ -319,6 +319,14 @@ TOPICS = {
     "D": ["representation"], "E": ["retention", "revision"], "F": ["relation", "representation"],
     "G": ["revision", "validation"], "legacy_covariance_scorer": ["validation"],
 }
+WAIT_REASONS = {
+    "UNKNOWN_OUTCOME": "실행기가 완료 여부를 검증하지 못함",
+    "WAIT_RESOURCE": "기존 실행기의 자원 기준 충족을 기다림",
+    "WAIT_RESET": "기존 실행기의 공급자 한도 리셋을 기다림",
+    "STOPPED": "실행기가 중지 상태를 보고함",
+    "INTEGRITY_FAILURE": "실행기가 무결성 실패를 보고함",
+    "TECHNICAL_FAILURE_LIMIT": "실행기가 기술 재시도 한도 도달을 보고함",
+}
 
 
 def cpu_evidence(summary, ledger, read_record, source):
@@ -428,7 +436,8 @@ def collect_cpu(git, branch, commit, source, runtime, drive, now, settings):
         "integrity": "VERIFIED" if copy_state != "CONFLICT" else "CONFLICT",
         "freshness": freshness, "drive_consistency": copy_state, "validity": "DEV",
         "reason": copy_reason or process_reason or scope_reason or
-                  ("저장 상태가 신선도 기준을 넘음" if freshness == "STALE" else None),
+                  ("저장 상태가 신선도 기준을 넘음" if freshness == "STALE" else
+                   WAIT_REASONS.get(status["status"])),
         "quota_reset_utc": at(stamp(status["auto_resume"]["reset_at_utc"])) if status.get("auto_resume") else None,
         "process_gate": status["status"] if status["status"] != "RUNNING" else None,
         "completed_assessment_counts": dict(Counter(e["assessment"] for e in current[1])),

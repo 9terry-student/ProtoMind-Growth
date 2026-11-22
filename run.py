@@ -9,7 +9,7 @@ import subprocess
 from tempfile import NamedTemporaryFile
 import time
 
-from collector import Git, SOURCE_ERRORS, at, canonical, collect, digest, json_object, require, sha
+from collector import Git, SOURCE_ERRORS, at, canonical, collect, digest, json_object, require, sha, stamp
 from render import INDEX, LATEST, HISTORY, LEDGER, analyses, latest
 
 ROOT = Path(__file__).resolve().parent
@@ -131,6 +131,7 @@ def prepare(settings, streams, new, now, prior, old_evidence, history):
                 current_ids.append(key)
                 selected[key] = recorded[key]
     semantic = {
+        "projection": {file: sha((ROOT / file).read_bytes()) for file in ("collector.py", "render.py", SETTINGS)},
         "streams": {name: {k: v for k, v in doc.items() if k != "collected_utc"} for name, doc in streams.items()},
         "evidence": current_ids,
     }
@@ -193,7 +194,7 @@ def publish_git(git, heads, settings, files):
     require(git.heads().get(branch) == commit, "Git publication branch readback mismatch")
     for name, data in files.items():
         require(sha(git.blob(commit, name)) == sha(data), "Git publication bytes readback mismatch")
-    return {"verified_commit": commit, "commit_utc": git.time(commit), "all_sha256_verified": True}
+    return {"verified_commit": commit, "commit_utc": at(stamp(git.time(commit))), "all_sha256_verified": True}
 
 
 def publish_drive(parent, files):
