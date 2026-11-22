@@ -20,6 +20,7 @@ CYCLE_FILES = (
     "EXECUTOR_CODE*.json", "EXECUTOR_ERROR*.json", "WORKER-*.json", "EXECUTOR_RESULT.json",
     "VERIFICATION_RECEIPT.json", "INTERPRETATION.json", "EXPERIMENT_RECORD.json",
     "COMPLETED.json", "TECHNICAL_FAILURE.json",
+    "CORE_CANDIDATE.py", "CORE_ASSAY.py", "CORE_CONTEXT.json", "CORE_PREREGISTRATION.json", "CORE_CONTRACT_HOLD.json",
 )
 
 
@@ -120,6 +121,12 @@ def publish_backlog(paths, ledger, memory: dict, *, drive: bool, git: bool) -> N
                         for source in sorted(folder.glob(pattern)):
                             if source.is_file():
                                 write(f"cycles/{cycle}/{source.name}", source.read_bytes())
+                    for role in ("core-contract-director", "core-contract-review"):
+                        for pattern in ("RESULT.json", "attempt-*/DISPATCH.json", "attempt-*/COMPLETION.json",
+                                        "attempt-*/PROCESS_EXIT.json"):
+                            for source in sorted((folder / "roles" / role).glob(pattern)):
+                                name = source.relative_to(folder).as_posix()
+                                write(f"cycles/{cycle}/{name}", source.read_bytes())
                     worker_receipts = sorted(folder.glob("WORKER-*.json"))
                     if not worker_receipts and not (folder / "PORTFOLIO.json").exists():
                         for artifact_root in sorted(folder.glob("artifacts_attempt_*")):

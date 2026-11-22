@@ -32,6 +32,7 @@ from .blind_env import FROZEN_V101_CONFIRMATION_SEEDS, generate_disjoint_dev_see
 from .broker import ResourceBroker
 from .continuous_archive import DRIVE_ROOT, publish_backlog
 from .continuous_continuity import quarantine_path
+from . import continuous_core_discovery as discovery
 from .continuous_core_protocol import contract_for, executor_payload, interpretation_for, proposal_for
 from .continuous_portfolio import CORE_TRACK, LEGACY_TOPIC, assess_information, select_topic
 from .core import (
@@ -259,7 +260,8 @@ def _append_continuous_memory(paths: RuntimePaths, record: Dict[str, Any], inter
         "completed_at": record["completed_at"],
     }
     for key in ("research_topic", "portfolio_reason", "hypothesis_origin", "information_value",
-                "evidence_status", "core_component", "allocation_track", "information_audit", "core_intervention"):
+                "evidence_status", "core_component", "allocation_track", "information_audit", "core_intervention",
+                "core_contract_hold"):
         if key in record:
             entry[key] = record[key]
     updated = {
@@ -911,7 +913,7 @@ def _run_portfolio_worker(
         raise RuntimeError("INTEGRITY_FAILURE:worker receipt binding")
     result = validate_experiment_result(
         receipt["result"], expected_input_sha256=input_sha, expected_seed_count=len(seeds),
-        expected_seeds=seeds, core_assay=core_source is not None,
+        expected_seeds=seeds, core_assay=core_source is not None and not (cycle_dir / "CORE_PREREGISTRATION.json").is_file(),
     )
     once_write_json(receipt_path, receipt)
     return result, {k: v for k, v in receipt.items() if k != "result"}
@@ -1154,13 +1156,23 @@ def run_continuous_cpu_research(
                     # ---- STAGE 1: DIRECTOR (Hypothesis & Control Design) ----
                     origin = load_json(cycle_dir / "ORIGIN.json")
                     portfolio = None
+                    director_core = None
                     if origin.get("portfolio_enabled") is True:
                         portfolio_path = cycle_dir / "PORTFOLIO.json"
                         if not portfolio_path.is_file():
-                            once_write_json(portfolio_path, select_topic(
-                                memory["completed_cycles"], ledger.records("TECHNICAL_FAILURE"),
-                            ))
+                            failures = ledger.records("TECHNICAL_FAILURE")
+                            selected = select_topic(memory["completed_cycles"], failures)
+                            if selected["reason"] == "reserved_core_no_unused_contract":
+                                selected = discovery.prepare_contract(cycle_dir, selected, memory, failures,
+                                                                      call_role, ENVELOPE)
+                            once_write_json(portfolio_path, selected)
                         portfolio = load_json(portfolio_path)
+                        if portfolio.get("core_hypothesis_origin") == "CODEX_DIRECTOR":
+                            path = cycle_dir / "CORE_PREREGISTRATION.json"
+                            if not path.is_file() or sha_file(path) != portfolio["core_preregistration_sha256"]:
+                                raise RuntimeError("INTEGRITY_FAILURE:missing Director Core preregistration")
+                            director_core = load_json(path)
+                            discovery.verify_contract(cycle_dir, director_core)
                     proposal_path = cycle_dir / "PROPOSAL.json"
                     expected_parent = state.get("last_hypothesis_id") or "BASE-MEM-REV23"
                     trusted_core = portfolio is not None and portfolio.get("allocation_track") == CORE_TRACK
@@ -1173,17 +1185,18 @@ def run_continuous_cpu_research(
                         proposal: Optional[Dict[str, Any]] = None
                         for attempt_no in range(2):
                             rdir = cycle_dir / "roles" / ("director" if attempt_no == 0 else f"director-repair-{attempt_no}")
-                            prompt = _director_prompt(
-                                goal_objective=goal_objective,
-                                memory=memory,
-                                expected_parent_id=expected_parent,
-                                prior_hypothesis_ids=state.get("hypothesis_ids", []),
-                                repair_error=repair_err,
-                                portfolio=portfolio,
-                            )
                             try:
-                                raw_prop = (proposal_for(portfolio, cycle_id) if trusted_core
-                                            else call_role(rdir, "director", prompt, ENVELOPE))
+                                if director_core is not None:
+                                    raw_prop = discovery.proposal_for(director_core, portfolio, expected_parent, cycle_id)
+                                elif trusted_core:
+                                    raw_prop = proposal_for(portfolio, cycle_id)
+                                else:
+                                    prompt = _director_prompt(
+                                        goal_objective=goal_objective, memory=memory, expected_parent_id=expected_parent,
+                                        prior_hypothesis_ids=state.get("hypothesis_ids", []),
+                                        repair_error=repair_err, portfolio=portfolio,
+                                    )
+                                    raw_prop = call_role(rdir, "director", prompt, ENVELOPE)
                                 proposal = validate_continuous_proposal(
                                     raw_prop,
                                     prior_hypothesis_ids=prior_hids,
@@ -1210,7 +1223,7 @@ def run_continuous_cpu_research(
                     # ---- STAGE 2: DISJOINT DEV SEEDS + INPUT.json ----
                     core_source = None
                     if proposal.get("research_topic") == "A":
-                        core_source = cycle_dir / "CORE_SOURCE.py"
+                        core_source = cycle_dir / ("CORE_CANDIDATE.py" if director_core is not None else "CORE_SOURCE.py")
                         if not core_source.is_file():
                             shutil.copyfile(Path(__file__).with_name("e0_inquiry_core.py"), core_source)
                     inp_path = cycle_dir / "INPUT.json"
@@ -1241,7 +1254,7 @@ def run_continuous_cpu_research(
                             input_packet["core_source_sha256"] = sha_file(core_source)
                         if trusted_core:
                             assert core_source is not None
-                            input_packet["core_contract"] = contract_for(portfolio, core_source)
+                            input_packet["core_contract"] = director_core or contract_for(portfolio, core_source)
                         once_write_json(inp_path, input_packet)
                     inp_data = load_json(inp_path)
                     inp_sha = sha_file(inp_path)
@@ -1250,6 +1263,8 @@ def run_continuous_cpu_research(
                     if core_source is not None and inp_data.get("core_source_sha256") != sha_file(core_source):
                         raise RuntimeError("INTEGRITY_FAILURE:pinned Core component hash mismatch")
                     core_contract = inp_data.get("core_contract")
+                    if director_core is not None and core_contract != director_core:
+                        raise RuntimeError("INTEGRITY_FAILURE:Director Core input differs from preregistration")
                     if trusted_core and (not isinstance(core_contract, dict) or
                                          core_contract.get("case") != portfolio["core_case"] or
                                          core_contract.get("core_sha256") != inp_data["core_source_sha256"]):
@@ -1287,12 +1302,15 @@ def run_continuous_cpu_research(
                                     repair_error=repair_err_info,
                                 )
                                 try:
-                                    exec_payload = executor_payload() if trusted_core else call_role(
+                                    exec_payload = ({"summary": "Frozen independently reviewed Core assay",
+                                                     "python_source": (cycle_dir / "CORE_ASSAY.py").read_text(encoding="utf-8")}
+                                                    if director_core is not None else
+                                                    executor_payload() if trusted_core else call_role(
                                         cycle_dir / "roles" / f"executor{suffix}",
                                         "executor",
                                         exec_prompt,
                                         EXECUTOR_SCHEMA,
-                                    )
+                                    ))
                                 except ValueError as exc:
                                     repair_err_info = {"attempt": attempt_idx + 1, "error": str(exc)[-2500:], "previous_source": ""}
                                     once_write_json(error_json_path, repair_err_info)
@@ -1451,6 +1469,8 @@ def run_continuous_cpu_research(
                     exec_result = load_json(result_path)
                     verify_receipt = load_json(verify_path)
                     _verify_completed_execution(cycle_dir, verify_receipt, exec_result, inp_sha)
+                    if director_core is not None:
+                        discovery.check_outcome(director_core, exec_result)
                     if trusted_core:
                         witnesses = verify_receipt.get("workers", [])
                         if (len(witnesses) != 2 or not witnesses[0]["artifact_sha256"].get("core_causal_trace.json")
@@ -1479,7 +1499,9 @@ def run_continuous_cpu_research(
                                 repair_error=critic_err,
                             )
                             try:
-                                raw_interp = (interpretation_for(exec_result) if trusted_core
+                                raw_interp = (discovery.interpretation_for(director_core, exec_result)
+                                              if director_core is not None
+                                              else interpretation_for(exec_result) if trusted_core
                                               else call_role(rdir, "critic", critic_prompt, ENVELOPE))
                                 interp = validate_critic_output(raw_interp, result=exec_result, portfolio=portfolio is not None)
                                 break
@@ -1525,7 +1547,8 @@ def run_continuous_cpu_research(
                         if portfolio is not None:
                             record.update({
                                 "research_topic": proposal["research_topic"], "portfolio_reason": portfolio["reason"],
-                                "hypothesis_origin": "HOST_DEVELOPMENT_PROTOCOL" if trusted_core else "CODEX_DIRECTOR",
+                                "hypothesis_origin": ("HOST_DEVELOPMENT_PROTOCOL" if trusted_core and director_core is None
+                                                      else "CODEX_DIRECTOR"),
                                 "information_value": interp["information_value"],
                                 "evidence_status": "VALID" if exec_result["controls_passed"] else "CONTROL_INVALID",
                             })
@@ -1537,6 +1560,12 @@ def run_continuous_cpu_research(
                                     "trace_sha256": witnesses[0]["artifact_sha256"]["core_causal_trace.json"],
                                     "changed_roots": exec_result["treatment_metrics"]["changed_roots"],
                                 }
+                                if director_core is not None:
+                                    record["core_intervention"]["preregistration_sha256"] = portfolio["core_preregistration_sha256"]
+                                    record["core_intervention"]["prior_evidence_cycle"] = director_core["hypothesis"]["prior_cycle_id"]
+                            hold = cycle_dir / "CORE_CONTRACT_HOLD.json"
+                            if hold.is_file():
+                                record["core_contract_hold"] = load_json(hold)
                             if portfolio.get("allocation_track"):
                                 record["allocation_track"] = portfolio["allocation_track"]
                                 record["information_audit"] = assess_information(record, exec_result, memory["completed_cycles"])
@@ -1632,6 +1661,8 @@ def run_continuous_cpu_research(
                         }
                         if portfolio and portfolio.get("allocation_track"):
                             failure["allocation_track"] = portfolio["allocation_track"]
+                        if director_core is not None:
+                            failure["director_core_family"] = director_core["case"]
                         failure_path = cycle_dir / "TECHNICAL_FAILURE.json"
                         if not failure_path.is_file():
                             once_write_json(failure_path, failure)

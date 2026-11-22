@@ -102,6 +102,8 @@ def test_real_isolated_cpu_slots_cover_a_to_g_after_release(tmp_path, monkeypatc
     topics = []
     seen = set()
     def synthetic_role(*, role_dir, role, **_kwargs):
+        if role_dir.name == "core-contract-director":
+            return {}  # No admissible hypothesis for this scripted allocation test.
         cycle = role_dir.parent.parent
         assert cycle.name != OLD
         selection = load_json(cycle / "PORTFOLIO.json")
