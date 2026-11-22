@@ -56,7 +56,8 @@ def test_fewer_false_alarms_do_not_rescue_an_inactive_detector():
                          "arms": {arm: {"alarm": 8 if arm == "original" else 12 if (
                              arm == "supported_signed" and detect and regime == "persistent") else None,
                              "errors": [{"sse": 1.0, "n": 108}] * 8, "evidence_checks": 0,
-                             "stored_checkpoints": 8, "access_checkpoints": 8} for arm in ARMS}}
+                             "stored_checkpoints": 8, "access_checkpoints": 8,
+                             "stored_by_checkpoint": [True]*8, "access_by_checkpoint": [True]*8} for arm in ARMS}}
                 for regime in REGIMES}} for root in roots]}
 
     a = trial(False)

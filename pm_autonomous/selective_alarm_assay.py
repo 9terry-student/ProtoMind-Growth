@@ -95,13 +95,13 @@ def learn(core_type, initial, selected, stream):
 def evaluate(core_type, snapshots, selected, decisions, evaluation):
     action, target = selected[:2] if selected is not None else (None, None)
     errors = {arm: [] for arm in ARMS}
-    access = dict.fromkeys(ARMS, 0)
-    stored_count = 0
+    access = {arm: [] for arm in ARMS}
+    stored_states = []
     for (state, count), block in zip(snapshots, evaluation, strict=True):
         core = core_type.restore(deepcopy(state))
         mark = checksum(core.checkpoint())
         stored = selected is not None and f"{action}:{target}" in core.knowledge
-        stored_count += int(stored)
+        stored_states.append(stored)
         loss, difference = [], []
         for obs, truth in block:
             table = core.predict(list(obs))
@@ -114,12 +114,13 @@ def evaluate(core_type, snapshots, selected, decisions, evaluation):
         total, penalty = fsum(loss), fsum(difference)
         for arm in ARMS:
             tripped = decisions[arm] is not None and decisions[arm] <= count
-            access[arm] += int(stored and not tripped)
+            access[arm].append(stored and not tripped)
             errors[arm].append({"sse": max(0., total + (penalty if tripped else 0.)), "n": len(loss)})
         if checksum(core.checkpoint()) != mark:
             raise ValueError("evaluation changed the learning checkpoint")
-    return {arm: {"errors": errors[arm], "access_checkpoints": access[arm],
-                  "stored_checkpoints": stored_count, "alarm": decisions[arm]} for arm in ARMS}
+    return {arm: {"errors": errors[arm], "access_checkpoints": sum(access[arm]),
+                  "stored_checkpoints": sum(stored_states), "alarm": decisions[arm],
+                  "access_by_checkpoint": access[arm], "stored_by_checkpoint": stored_states} for arm in ARMS}
 
 
 def run_root(core_type, root, *, evaluation_transform=None):

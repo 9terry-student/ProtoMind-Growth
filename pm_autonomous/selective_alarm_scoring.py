@@ -26,6 +26,11 @@ def validate_rows(rows):
                     return False
                 if not 0 <= record["access_checkpoints"] <= record["stored_checkpoints"] <= 8:
                     return False
+                access, stored = record["access_by_checkpoint"], record["stored_by_checkpoint"]
+                if (len(access) != 8 or len(stored) != 8 or any(type(value) is not bool for value in access + stored)
+                        or any(a and not s for a, s in zip(access, stored, strict=True))
+                        or sum(access) != record["access_checkpoints"] or sum(stored) != record["stored_checkpoints"]):
+                    return False
     return sum(row["selected_rule"] is True for row in rows) >= 20
 
 
@@ -35,6 +40,7 @@ def summarize(rows, regime, arm):
     early = [a for a in alarms if a is not None and a <= 16]
     later = [a for a in alarms if a is not None and a > 16]
     stored = sum(r["stored_checkpoints"] for r in outcomes)
+    stored_by_step = [sum(r["stored_by_checkpoint"][i] for r in outcomes) for i in range(8)]
     return {
         "alarm_rate": sum(a is not None for a in alarms) / 24,
         "first_segment_rate": len(early) / 24,
@@ -45,6 +51,10 @@ def summarize(rows, regime, arm):
         "final_mse": fsum(r["errors"][-1]["sse"] / r["errors"][-1]["n"] for r in outcomes) / 24,
         "stored_rule_checkpoint_rate": stored / (24 * 8),
         "matched_routing_preservation": sum(r["access_checkpoints"] for r in outcomes) / stored if stored else None,
+        "routing_preservation_by_checkpoint": [
+            sum(r["access_by_checkpoint"][i] for r in outcomes) / eligible if eligible else None
+            for i, eligible in enumerate(stored_by_step)
+        ],
         "mean_evidence_checks": sum(r["evidence_checks"] for r in outcomes) / 24,
     }
 
