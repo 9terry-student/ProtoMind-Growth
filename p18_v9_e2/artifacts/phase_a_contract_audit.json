@@ -1,0 +1,302 @@
+{
+  "a1_three_way_1d_oracle_audit": {
+    "E2_BILINEAR_PRODUCT": {
+      "1_exact_empirical_in_sample_bal_any1d": 0.129916,
+      "1_exact_empirical_in_sample_bal_step": 0.134196,
+      "2_exact_empirical_oos_bal_any1d": 0.150386,
+      "2_exact_empirical_oos_bal_step": 0.147052,
+      "2_exact_empirical_oos_uni_any1d": 0.130746,
+      "2_exact_empirical_oos_uni_step": 0.128771,
+      "3_theoretical_bayes_1d_balanced": 0.141515,
+      "3_theoretical_bayes_1d_uniform": 0.127541,
+      "constant_var_balanced": 0.143855,
+      "constant_var_uniform": 0.125728,
+      "n_worlds": 20,
+      "theoretical_1d_explained_r2_balanced": 0.03896,
+      "theoretical_1d_explained_r2_uniform": 0.0155,
+      "v8_coarse_grid_1d_mse": 0.182326
+    },
+    "E2_CONJUNCTION_AND": {
+      "1_exact_empirical_in_sample_bal_any1d": 0.085714,
+      "1_exact_empirical_in_sample_bal_step": 0.086975,
+      "2_exact_empirical_oos_bal_any1d": 0.089955,
+      "2_exact_empirical_oos_bal_step": 0.089628,
+      "2_exact_empirical_oos_uni_any1d": 0.086264,
+      "2_exact_empirical_oos_uni_step": 0.086039,
+      "3_theoretical_bayes_1d_balanced": 0.088512,
+      "3_theoretical_bayes_1d_uniform": 0.083987,
+      "constant_var_balanced": 0.132768,
+      "constant_var_uniform": 0.13425,
+      "n_worlds": 20,
+      "theoretical_1d_explained_r2_balanced": 0.33333,
+      "theoretical_1d_explained_r2_uniform": 0.37171,
+      "v8_coarse_grid_1d_mse": 0.088344
+    },
+    "E2_NULL_NOISE_CONTROL": {
+      "1_exact_empirical_in_sample_bal_any1d": 0.0,
+      "1_exact_empirical_in_sample_bal_step": 0.0,
+      "2_exact_empirical_oos_bal_any1d": 0.0,
+      "2_exact_empirical_oos_bal_step": 0.0,
+      "2_exact_empirical_oos_uni_any1d": 0.0,
+      "2_exact_empirical_oos_uni_step": 0.0,
+      "3_theoretical_bayes_1d_balanced": 0.0,
+      "3_theoretical_bayes_1d_uniform": 0.0,
+      "constant_var_balanced": 0.0,
+      "constant_var_uniform": 0.0,
+      "n_worlds": 20,
+      "theoretical_1d_explained_r2_balanced": 0.0,
+      "theoretical_1d_explained_r2_uniform": 0.0,
+      "v8_coarse_grid_1d_mse": 0.0
+    },
+    "E2_SIMPLE_1D_CONTROL": {
+      "1_exact_empirical_in_sample_bal_any1d": 0.0,
+      "1_exact_empirical_in_sample_bal_step": 0.0,
+      "2_exact_empirical_oos_bal_any1d": 0.0,
+      "2_exact_empirical_oos_bal_step": 0.0,
+      "2_exact_empirical_oos_uni_any1d": 0.000518,
+      "2_exact_empirical_oos_uni_step": 0.000518,
+      "3_theoretical_bayes_1d_balanced": 0.0,
+      "3_theoretical_bayes_1d_uniform": 0.0,
+      "constant_var_balanced": 0.39322,
+      "constant_var_uniform": 0.388403,
+      "n_worlds": 20,
+      "theoretical_1d_explained_r2_balanced": 1.0,
+      "theoretical_1d_explained_r2_uniform": 1.0,
+      "v8_coarse_grid_1d_mse": 0.007123
+    },
+    "E2_XOR_INTERACTION": {
+      "1_exact_empirical_in_sample_bal_any1d": 0.379465,
+      "1_exact_empirical_in_sample_bal_step": 0.387557,
+      "2_exact_empirical_oos_bal_any1d": 0.424516,
+      "2_exact_empirical_oos_bal_step": 0.416281,
+      "2_exact_empirical_oos_uni_any1d": 0.40867,
+      "2_exact_empirical_oos_uni_step": 0.406746,
+      "3_theoretical_bayes_1d_balanced": 0.403215,
+      "3_theoretical_bayes_1d_uniform": 0.398173,
+      "constant_var_balanced": 0.403215,
+      "constant_var_uniform": 0.402533,
+      "n_worlds": 20,
+      "theoretical_1d_explained_r2_balanced": 0.0,
+      "theoretical_1d_explained_r2_uniform": 0.01091,
+      "v8_coarse_grid_1d_mse": 0.389898
+    }
+  },
+  "a2_xor_marginal_and_trajectory_audit": {
+    "biased_random_traj_apparent_1d_r2_mean": 0.3431,
+    "biased_random_traj_law_quadrant_coverage_mean": 0.9875,
+    "biased_random_traj_mean_law_counts_per_quad_00_01_10_11": [
+      15.7,
+      5.85,
+      6,
+      4.3
+    ],
+    "biased_random_traj_spurious_1d_worse_than_const_rate": 1.0,
+    "four_way_xor_failure_taxonomy": {
+      "1_sensor_unreachability": "Under biased reset (--), random exploration visits (++) in only ~1-2 act_law samples per 200 steps -> active 2-sensor steering is physically required.",
+      "2_marginal_absence_and_spurious_bias": "True balanced 1D R^2 is identically 0.0000 (uniform <= ~0.025), yet biased-reset trajectories induce SPURIOUS local 1D R^2 that HURTS balanced heldout MSE.",
+      "3_candidate_synthesis_failure": "1D-only greedy splitters fail to propose 2-predicate partitions when neither sensor alone passes 1D discovery.",
+      "4_insufficient_prospective_confirmation": "Even if synthesized, without steering across >=3 quadrants post-lock, prospective incremental e-process cannot confirm 2D gain over 1D."
+    },
+    "n_xor_worlds": 20,
+    "theoretical_1d_r2_balanced_mean": 0.0,
+    "theoretical_1d_r2_uniform_mean": 0.01091,
+    "unbiased_random_traj_apparent_1d_r2_mean": 0.285,
+    "unbiased_random_traj_law_quadrant_coverage_mean": 1.0,
+    "unbiased_random_traj_mean_law_counts_per_quad_00_01_10_11": [
+      8.2,
+      7.95,
+      7.85,
+      7.95
+    ]
+  },
+  "created_utc": "2026-11-22T00:35:09.989906+00:00",
+  "n_seeds_per_kind": 20,
+  "schema": "pm_p18_v9_e2_phase_a_contract_audit_v1",
+  "xor_per_world_sample": [
+    {
+      "bayes_1d_r2_balanced": 0.0,
+      "bayes_1d_r2_uniform": 0.01331,
+      "biased_random_traj": {
+        "apparent_1d_r2_on_traj": 0.6781,
+        "balanced_const_mse": 0.36639,
+        "n_law_samples": 27,
+        "quad_counts_law": [
+          18,
+          1,
+          7,
+          1
+        ],
+        "quad_coverage_all": 1.0,
+        "quad_coverage_law": 1.0,
+        "spurious_1d_worse_than_const": true,
+        "traj_1d_oos_balanced_mse": 0.61293
+      },
+      "cut_a": 0.0725,
+      "cut_b": -0.1112,
+      "seed": 961041,
+      "unbiased_random_traj": {
+        "apparent_1d_r2_on_traj": 0.3952,
+        "balanced_const_mse": 0.36639,
+        "n_law_samples": 27,
+        "quad_counts_law": [
+          6,
+          14,
+          2,
+          5
+        ],
+        "quad_coverage_all": 1.0,
+        "quad_coverage_law": 1.0,
+        "spurious_1d_worse_than_const": true,
+        "traj_1d_oos_balanced_mse": 0.49433
+      }
+    },
+    {
+      "bayes_1d_r2_balanced": 0.0,
+      "bayes_1d_r2_uniform": 0.01381,
+      "biased_random_traj": {
+        "apparent_1d_r2_on_traj": 0.4725,
+        "balanced_const_mse": 0.3925,
+        "n_law_samples": 37,
+        "quad_counts_law": [
+          24,
+          6,
+          5,
+          2
+        ],
+        "quad_coverage_all": 1.0,
+        "quad_coverage_law": 1.0,
+        "spurious_1d_worse_than_const": true,
+        "traj_1d_oos_balanced_mse": 0.54521
+      },
+      "cut_a": 0.1141,
+      "cut_b": 0.0175,
+      "seed": 961042,
+      "unbiased_random_traj": {
+        "apparent_1d_r2_on_traj": 0.1519,
+        "balanced_const_mse": 0.3925,
+        "n_law_samples": 38,
+        "quad_counts_law": [
+          9,
+          13,
+          10,
+          6
+        ],
+        "quad_coverage_all": 1.0,
+        "quad_coverage_law": 1.0,
+        "spurious_1d_worse_than_const": true,
+        "traj_1d_oos_balanced_mse": 0.47678
+      }
+    },
+    {
+      "bayes_1d_r2_balanced": 0.0,
+      "bayes_1d_r2_uniform": 0.01423,
+      "biased_random_traj": {
+        "apparent_1d_r2_on_traj": 0.1855,
+        "balanced_const_mse": 0.46023,
+        "n_law_samples": 24,
+        "quad_counts_law": [
+          9,
+          5,
+          4,
+          6
+        ],
+        "quad_coverage_all": 1.0,
+        "quad_coverage_law": 1.0,
+        "spurious_1d_worse_than_const": true,
+        "traj_1d_oos_balanced_mse": 0.56081
+      },
+      "cut_a": -0.0604,
+      "cut_b": -0.1142,
+      "seed": 961043,
+      "unbiased_random_traj": {
+        "apparent_1d_r2_on_traj": 0.1308,
+        "balanced_const_mse": 0.46023,
+        "n_law_samples": 36,
+        "quad_counts_law": [
+          9,
+          6,
+          9,
+          12
+        ],
+        "quad_coverage_all": 1.0,
+        "quad_coverage_law": 1.0,
+        "spurious_1d_worse_than_const": true,
+        "traj_1d_oos_balanced_mse": 0.53136
+      }
+    },
+    {
+      "bayes_1d_r2_balanced": 0.0,
+      "bayes_1d_r2_uniform": 0.01244,
+      "biased_random_traj": {
+        "apparent_1d_r2_on_traj": 0.3863,
+        "balanced_const_mse": 0.41101,
+        "n_law_samples": 30,
+        "quad_counts_law": [
+          13,
+          5,
+          10,
+          2
+        ],
+        "quad_coverage_all": 1.0,
+        "quad_coverage_law": 1.0,
+        "spurious_1d_worse_than_const": true,
+        "traj_1d_oos_balanced_mse": 0.53281
+      },
+      "cut_a": 0.1069,
+      "cut_b": 0.0759,
+      "seed": 961044,
+      "unbiased_random_traj": {
+        "apparent_1d_r2_on_traj": 0.1475,
+        "balanced_const_mse": 0.41101,
+        "n_law_samples": 34,
+        "quad_counts_law": [
+          9,
+          11,
+          9,
+          5
+        ],
+        "quad_coverage_all": 1.0,
+        "quad_coverage_law": 1.0,
+        "spurious_1d_worse_than_const": true,
+        "traj_1d_oos_balanced_mse": 0.47633
+      }
+    },
+    {
+      "bayes_1d_r2_balanced": 0.0,
+      "bayes_1d_r2_uniform": 0.00607,
+      "biased_random_traj": {
+        "apparent_1d_r2_on_traj": 0.2504,
+        "balanced_const_mse": 0.4485,
+        "n_law_samples": 42,
+        "quad_counts_law": [
+          24,
+          5,
+          5,
+          8
+        ],
+        "quad_coverage_all": 1.0,
+        "quad_coverage_law": 1.0,
+        "spurious_1d_worse_than_const": true,
+        "traj_1d_oos_balanced_mse": 0.62028
+      },
+      "cut_a": -0.0686,
+      "cut_b": -0.0811,
+      "seed": 961045,
+      "unbiased_random_traj": {
+        "apparent_1d_r2_on_traj": 0.357,
+        "balanced_const_mse": 0.4485,
+        "n_law_samples": 32,
+        "quad_counts_law": [
+          9,
+          7,
+          11,
+          5
+        ],
+        "quad_coverage_all": 1.0,
+        "quad_coverage_law": 1.0,
+        "spurious_1d_worse_than_const": true,
+        "traj_1d_oos_balanced_mse": 0.55545
+      }
+    }
+  ]
+}
