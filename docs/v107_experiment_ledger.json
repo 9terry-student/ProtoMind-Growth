@@ -1,0 +1,140 @@
+{
+  "version": "v0.10.7-targeted-exec-fb",
+  "title": "ProtoMind Track B v0.10.7 — Targeted Active Context Verification & Execution-Feedback Causal Planning",
+  "base_branch": "research/ag-blind-compositional-v106",
+  "base_commit": "239c1fd2ffca0e44f566f326b0294e0fc4abcdbc",
+  "branch": "research/ag-blind-compositional-v107",
+  "worktree": "C:/pm-ag-blind-v107",
+  "implementation_commit": "9a9e5a6",
+  "freeze_commit": "9817bf7",
+  "seeds_commit": "de04fbe",
+  "frozen_code_sha256": "42d785b677f2de75b1e4071fcd60baf9898ea7570e2804d3265b79da582179f8",
+  "freeze_sha256": "7b9459a5f4297880793755026207e1b38cc484a4c2e822b96344ac4d17765e68",
+  "seed_disjointness": {
+    "excluded_prior_seeds": 193,
+    "breakdown": "135 (v0.10.1..v0.10.6 dev) + 48 (v0.10.6 conf) + 10 (v0.10.7 dev)",
+    "fresh_confirmation_seeds_drawn": 48,
+    "v106_regression_seeds_excluded_from_confirmation": true
+  },
+  "unit_tests": {
+    "track_b_v101_suite": "52 passed (48 existing + 4 new v0.10.7 safety/contract tests covering Section 9 checks 1-10)",
+    "safety_checks_verified": [
+      "blind_import_boundaries",
+      "weights_and_specs_preserved",
+      "checkpoint_roundtrip_gate_and_verifier",
+      "off_relation_reverification_and_reactivation",
+      "rolling_window_probe_budget_enforced",
+      "zero_self_transitions",
+      "exec_feedback_no_future_leak_causal_spy",
+      "exact_action_and_replan_logging",
+      "zero_shot_eval_zero_learner_mutation",
+      "zero_track_b_regression"
+    ]
+  },
+  "development_studies": {
+    "status": "COMPLETED_SEPARATED_FROM_CONFIRMATION",
+    "regression_5_seeds": "results/v107_development/v106_failure_regression.json",
+    "fresh_dev_10_seeds_v1": "results/v107_development/v107_dev_benchmark.json",
+    "fresh_dev_10_seeds_v2_rolling": "results/v107_development/v107_dev_rolling_budget_v2.json",
+    "key_dev_insight": "v1 cumulative 0.40 probe cap exhausted at ep 83/208 on 8/10 dev seeds, starving s=0677 at ABC@128; switching to rolling-window budget (<=5 probe eps per 16-ep window) + debounced shift trigger eliminated the outlier (s=0677: 0.00330->0.00249, ABC128 mean 0.00065 < A0 0.00073) while cutting probe eps 60.3% vs A2_broad_probe."
+  },
+  "confirmation_study": {
+    "directory": "results/v107_confirmation",
+    "n_envs": 48,
+    "runs": 240,
+    "episodes_per_run": 208,
+    "transitions_per_run": 3328,
+    "checkpoints": 960,
+    "replayed_abc_plans": 16416,
+    "replayed_old_plans": 3648,
+    "verified": true,
+    "a0_a1_identical_streams_verified": true,
+    "fit_hold_disjoint": true,
+    "gate_fit_hold_disjoint": true,
+    "rolling_probe_budget_verified": true,
+    "zero_self_transitions_verified": true,
+    "abc_eligible_envs": 32,
+    "old_eligible_envs": 41,
+    "expansion_triggered": false,
+    "summary_by_condition": {
+      "A0_always_on": {
+        "r112": 0.8869, "r128": 0.9196, "prec112": 0.9944, "ret_128_208": 0.9871,
+        "abc128_mean": 0.000482, "abc128_p90": 0.000093, "abc128_max": 0.011429, "severe_fd": 0,
+        "old144_mean": 0.007552, "old144_median": 0.004293, "old176_mean": 0.007595,
+        "ab186_mean": 0.003979, "bc198_mean": 0.001621, "old208_mean": 0.007664,
+        "zs_env": 0.9427, "post_env": 0.9583, "old128_zero_learn": 1.0, "old144_env": 1.0,
+        "fa_old": 1.0, "fd_abc": 0.0, "probe_eps": 0.0, "online_cpu_sec": 34.46, "peak_rss_mb": 313.16
+      },
+      "A1_recent_fit": {
+        "r112": 0.8869, "r128": 0.9196, "prec112": 0.9944, "ret_128_208": 0.9871,
+        "abc128_mean": 0.000747, "abc128_p90": 0.001308, "abc128_max": 0.011429, "severe_fd": 0,
+        "old144_mean": 0.000949, "old144_median": 0.000047, "old176_mean": 0.000522,
+        "ab186_mean": 0.002231, "bc198_mean": 0.001425, "old208_mean": 0.000931,
+        "zs_env": 0.9427, "post_env": 0.9583, "old128_zero_learn": 1.0, "old144_env": 1.0,
+        "fa_old": 0.3874, "fd_abc": 0.2154, "probe_eps": 0.0, "online_cpu_sec": 34.97, "peak_rss_mb": 312.96
+      },
+      "A2_broad_probe": {
+        "r112": 0.8750, "r128": 0.9018, "prec112": 0.9939, "ret_128_208": 1.0,
+        "abc128_mean": 0.001113, "abc128_p90": 0.001641, "abc128_max": 0.014932, "severe_fd": 2,
+        "old144_mean": 0.000284, "old144_median": 0.000042, "old176_mean": 0.000075,
+        "ab186_mean": 0.000778, "bc198_mean": 0.000557, "old208_mean": 0.000110,
+        "zs_env": 0.8594, "post_env": 0.9219, "old128_zero_learn": 1.0, "old144_env": 1.0,
+        "fa_old": 0.2728, "fd_abc": 0.1458, "probe_eps": 115.94, "online_cpu_sec": 37.11, "peak_rss_mb": 313.15
+      },
+      "A3_targeted": {
+        "r112": 0.8839, "r128": 0.9137, "prec112": 0.9892, "ret_128_208": 1.0,
+        "abc128_mean": 0.000563, "abc128_p90": 0.000315, "abc128_max": 0.011429, "severe_fd": 0,
+        "old144_mean": 0.000099, "old144_median": 0.000043, "old176_mean": 0.000236,
+        "ab186_mean": 0.000933, "bc198_mean": 0.000529, "old208_mean": 0.000897,
+        "zs_env": 0.9427, "post_env": 0.9896, "old128_zero_learn": 1.0, "old144_env": 1.0,
+        "fa_old": 0.3408, "fd_abc": 0.1697, "probe_eps": 45.96, "probe_actions_steered": 95.25,
+        "probe_verified_hits": 44.67, "fa_reduction_per_probe_ep": 0.01434,
+        "online_cpu_sec": 35.46, "gate_verify_cpu_sec": 0.221, "peak_rss_mb": 313.17
+      },
+      "A4_matched_random": {
+        "r112": 0.8839, "r128": 0.9167, "prec112": 0.9909, "ret_128_208": 0.9965,
+        "abc128_mean": 0.000620, "abc128_p90": 0.001083, "abc128_max": 0.011430, "severe_fd": 0,
+        "old144_mean": 0.000915, "old144_median": 0.000047, "old176_mean": 0.000613,
+        "ab186_mean": 0.001061, "bc198_mean": 0.000959, "old208_mean": 0.000856,
+        "zs_env": 0.9427, "post_env": 1.0, "old128_zero_learn": 1.0, "old144_env": 1.0,
+        "fa_old": 0.4087, "fd_abc": 0.1967, "probe_eps": 48.23, "probe_actions_steered": 120.27,
+        "online_cpu_sec": 34.86, "peak_rss_mb": 313.18
+      }
+    }
+  },
+  "pre_registered_verdicts": {
+    "H1_targeted_verification": {
+      "verdict": "SUPPORTED",
+      "detail": "All 4 pre-registered criteria met at N=48: probe_eps A3 vs A2 = -69.98 (-60.4%, 48/48 wins, d=-4.64, p_holm=0.00006); old144 log10R A3 vs A4_matched_random = -0.308 (9.3x mean MSE cut, p_holm=0.0172); old144 log10R A3 vs A1_recent_fit = -0.307 (9.6x mean MSE cut, p_holm=0.0172); old144 NI A3 vs A2 supported (mean diff +0.017, CI high +0.146 < +0.30, ni_p=0.00002)."
+    },
+    "H2_abc_safety": {
+      "verdict": "SUPPORTED",
+      "detail": "Resolves v0.10.6 H2 failure: ABC@128 upper NI A3 vs A0 = +0.000081, 95% CI [+0.000007, +0.000214] << +0.0010 margin (ni_p=0.00002), 0/48 severe FD failures (>+0.005; vs 2/48 in A2_broad_probe), R@112 NI (ni_p=0.0016), R@128 NI (ni_p=0.00636), Ret(128->208)=100%."
+    },
+    "H3_old_knowledge_reuse": {
+      "verdict": "SUPPORTED",
+      "detail": "old144 0.007552->0.000099 (76.6x mean / 98.9x median, log10R=-1.819, d=-2.50, 48/48 wins, p=0.00002); old176 0.007595->0.000236 (32.2x, 48/48 wins, p=0.00002); 0-learn OLD@128=100% (41/41, first-action=100%); OLD@144/@176/@208=100%; causal ABC remove/shuffle=0.0%, OLD remove_old=0.0%."
+    },
+    "H4_planning_safety": {
+      "verdict": "INCONCLUSIVE (Zero-regression safety SUPPORTED; phantom-rescue superiority not triggered because C0 achieved 41/41=100% on OLD)",
+      "detail": "C3_exec_feedback preserved 100% of C0_always_on (Open-loop ZS 93.2%, Closed-loop ZS 94.3%, Post 99.0%, OLD 100.0%, 0 regressions, 0 false refutations) while C1 collapsed ZS to 3.1% and C2 regressed Post to 96.9%. However, 0/41 OLD phantom failures occurred in C0 on the 48 confirmation worlds (0 rescue opportunities), leaving phantom-rescue superiority inconclusive in confirmation."
+    },
+    "H5_partial_overlap_generalization": {
+      "verdict": "SUPPORTED",
+      "detail": "All 3 irregular-length partial-overlap regimes beat A0 with Holm-Bonferroni: AB@186 (10 eps) -0.888 log10R (4.3x, p_holm=0.00006), BC@198 (12 eps) -0.456 log10R (3.1x, p_holm=0.00092), old@208 (10 eps) -1.531 log10R (8.5x, 47/48 wins, p_holm=0.00006), Ret(128->208)=100%."
+    },
+    "H6_resource_efficiency": {
+      "verdict": "SUPPORTED",
+      "detail": "A3 online CPU (35.46s) significantly lower than A2_broad_probe (37.11s, diff=-1.65s, 39/48 wins, p=0.00032), within +2.9% of A0 (34.46s, p=0.181 NS; gate+verify CPU=0.221s=0.62%), peak RSS 313.17 MB vs A0 313.16 MB (+0.01 MB), only 2.86% actions steered (95.25/3328)."
+    }
+  },
+  "counterexamples_preserved": {
+    "abc128_diff_gt_0005": [
+      {"seed": 4475334655719270231, "A0": 0.00003, "A3": 0.00293, "diff": 0.00289, "note": "A=10, B=7, B_mid=9 remained OFF at ep 128 under 5/16 rolling budget"}
+    ],
+    "old144_gt_0005": [
+      {"seed": 8727085854919860068, "A0": 0.00657, "A3": 0.00103, "note": "slots 26, 9 unrefuted at ep 144"},
+      {"seed": 7493232416733253536, "A0": 0.00171, "A3": 0.00060, "note": "slot 13 unrefuted at ep 144"}
+    ]
+  }
+}
