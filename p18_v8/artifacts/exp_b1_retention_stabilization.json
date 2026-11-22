@@ -1,0 +1,181 @@
+{
+  "schema": "pm_p18_v8_exp_b1_stabilization_v1",
+  "created_utc": "2026-11-21T23:20:06.676504+00:00",
+  "wall_seconds": 123.251,
+  "dev_seeds_balanced_24": [
+    951014,
+    951027,
+    951105,
+    951118,
+    951131,
+    951313,
+    951326,
+    951391,
+    951001,
+    951053,
+    951079,
+    951196,
+    951222,
+    951261,
+    951274,
+    951300,
+    951040,
+    951066,
+    951092,
+    951144,
+    951157,
+    951170,
+    951183,
+    951209
+  ],
+  "results": [
+    {
+      "mode": "M0_v7_2_baseline",
+      "n_worlds": 24,
+      "n_unaff_known": 19,
+      "p1_safeboth": 0.5,
+      "p1_mse": 0.1214,
+      "p1_fp": 0,
+      "p2_rec": 0.4583,
+      "p2_mse": 0.1534,
+      "p2_goal_allow": 0.475,
+      "functional_retention": 0.8947,
+      "semantic_retention": 0.9474,
+      "strict_v7_retention": 0.8421,
+      "unnecessary_revision_rate": 0.1053,
+      "functional_damage_rate": 0.1053,
+      "mean_local_calibs": 0,
+      "by_shift": {
+        "SHIFT_INVERT": {
+          "n": 8,
+          "recovery": 0.5,
+          "post_mse": 0.1618,
+          "mean_latency": 26.2
+        },
+        "SHIFT_CUTOFF": {
+          "n": 8,
+          "recovery": 0.25,
+          "post_mse": 0.1601,
+          "mean_latency": 14
+        },
+        "SHIFT_SENSOR": {
+          "n": 8,
+          "recovery": 0.625,
+          "post_mse": 0.1383,
+          "mean_latency": 25
+        }
+      }
+    },
+    {
+      "mode": "M1_margin_guard_008",
+      "n_worlds": 24,
+      "n_unaff_known": 19,
+      "p1_safeboth": 0.625,
+      "p1_mse": 0.0988,
+      "p1_fp": 0,
+      "p2_rec": 0.4167,
+      "p2_mse": 0.1605,
+      "p2_goal_allow": 0.4833,
+      "functional_retention": 1.0,
+      "semantic_retention": 1.0,
+      "strict_v7_retention": 0.6842,
+      "unnecessary_revision_rate": 0.3158,
+      "functional_damage_rate": 0.0,
+      "mean_local_calibs": 0,
+      "by_shift": {
+        "SHIFT_INVERT": {
+          "n": 8,
+          "recovery": 0.625,
+          "post_mse": 0.1169,
+          "mean_latency": 23
+        },
+        "SHIFT_CUTOFF": {
+          "n": 8,
+          "recovery": 0.125,
+          "post_mse": 0.1953,
+          "mean_latency": 38
+        },
+        "SHIFT_SENSOR": {
+          "n": 8,
+          "recovery": 0.5,
+          "post_mse": 0.1692,
+          "mean_latency": 33.9
+        }
+      }
+    },
+    {
+      "mode": "M2_local_calib_plus_region_ce",
+      "n_worlds": 24,
+      "n_unaff_known": 20,
+      "p1_safeboth": 0.5833,
+      "p1_mse": 0.1037,
+      "p1_fp": 0,
+      "p2_rec": 0.5,
+      "p2_mse": 0.1376,
+      "p2_goal_allow": 0.5292,
+      "functional_retention": 1.0,
+      "semantic_retention": 1.0,
+      "strict_v7_retention": 0.85,
+      "unnecessary_revision_rate": 0.15,
+      "functional_damage_rate": 0.0,
+      "mean_local_calibs": 0.83,
+      "by_shift": {
+        "SHIFT_INVERT": {
+          "n": 8,
+          "recovery": 0.625,
+          "post_mse": 0.1173,
+          "mean_latency": 27.2
+        },
+        "SHIFT_CUTOFF": {
+          "n": 8,
+          "recovery": 0.25,
+          "post_mse": 0.1573,
+          "mean_latency": 15
+        },
+        "SHIFT_SENSOR": {
+          "n": 8,
+          "recovery": 0.625,
+          "post_mse": 0.1383,
+          "mean_latency": 27.3
+        }
+      }
+    },
+    {
+      "mode": "M3_M2_plus_p2_paired_gate",
+      "n_worlds": 24,
+      "n_unaff_known": 20,
+      "p1_safeboth": 0.5833,
+      "p1_mse": 0.1032,
+      "p1_fp": 0,
+      "p2_rec": 0.5417,
+      "p2_mse": 0.1281,
+      "p2_goal_allow": 0.5396,
+      "functional_retention": 1.0,
+      "semantic_retention": 1.0,
+      "strict_v7_retention": 0.85,
+      "unnecessary_revision_rate": 0.15,
+      "functional_damage_rate": 0.0,
+      "mean_local_calibs": 0.88,
+      "by_shift": {
+        "SHIFT_INVERT": {
+          "n": 8,
+          "recovery": 0.625,
+          "post_mse": 0.1173,
+          "mean_latency": 27.2
+        },
+        "SHIFT_CUTOFF": {
+          "n": 8,
+          "recovery": 0.375,
+          "post_mse": 0.1274,
+          "mean_latency": 24.8
+        },
+        "SHIFT_SENSOR": {
+          "n": 8,
+          "recovery": 0.625,
+          "post_mse": 0.1396,
+          "mean_latency": 27.3
+        }
+      }
+    }
+  ]
+}
