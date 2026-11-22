@@ -353,15 +353,18 @@ def run_kaggle_cpu_source(
     from ..core import atomic_write_json, sha_file
     approval = os.environ.get("PM_REMOTE_SUBMISSION_APPROVAL", "")
     username = os.environ.get("PM_KAGGLE_USERNAME", "")
-    if not approval or not re.fullmatch(r"[A-Za-z0-9_-]{3,50}", username):
-        raise RuntimeError("WAIT_RESOURCE:REMOTE_APPROVAL_OR_KAGGLE_ACCOUNT_MISSING")
-    if not shutil.which("kaggle"):
-        raise RuntimeError("WAIT_RESOURCE:REMOTE_CLIENT_UNAVAILABLE")
-
     work_dir = Path(work_dir)
     artifacts_dir = Path(artifacts_dir)
     workspace = work_dir / "_remote_kaggle"
     workspace.mkdir(parents=True, exist_ok=True)
+    intent_exists = (workspace / "SUBMIT_INTENT.json").is_file()
+    if not intent_exists and (not approval or not re.fullmatch(r"[A-Za-z0-9_-]{3,50}", username)):
+        raise RuntimeError("WAIT_RESOURCE:REMOTE_APPROVAL_OR_KAGGLE_ACCOUNT_MISSING")
+    if not shutil.which("kaggle"):
+        raise RuntimeError("WAIT_RESOURCE:REMOTE_CLIENT_UNAVAILABLE")
+    if intent_exists:
+        existing_manifest = load_json(workspace / "SUBMIT_INTENT.json")["manifest"]
+        username = existing_manifest["kernel_ref"].split("/", 1)[0]
     source_sha = hashlib.sha256(source.encode("utf-8")).hexdigest()
     input_sha = sha_file(input_path)
     core_bytes = Path(core_source).read_bytes() if core_source is not None else None
@@ -438,6 +441,8 @@ def run_kaggle_cpu_source(
             or observation.get("source_sha256") != source_sha):
         raise RuntimeError("INTEGRITY_FAILURE:remote CPU source/input/harness verification failed")
     artifacts_dir.mkdir(parents=True, exist_ok=True)
+    if set(envelope["artifacts_b64"]) != set(execution["artifact_sha256"]):
+        raise RuntimeError("INTEGRITY_FAILURE:remote artifact manifest incomplete")
     for name, body in envelope["artifacts_b64"].items():
         rel = Path(name)
         if rel.is_absolute() or ".." in rel.parts or "\\" in name:
