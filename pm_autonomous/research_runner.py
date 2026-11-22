@@ -538,11 +538,30 @@ def run_research_source(
     continuous_contract: bool = False,
     core_source: Optional[Path] = None,
     python_info: Optional[Dict[str, Any]] = None,
+    remote_compute_budget_seconds: Optional[float] = None,
     clock: Callable[[], float] = time.monotonic,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Dict[str, Any]:
-    """Execute authorized NumPy/PyTorch research code inside write-fenced CPU subprocess with genuine-progress monitoring."""
+    """Execute research via isolated CPU subprocess, or explicitly selected remote CPU backend."""
     inspect_research_source(source)
+    backend = os.environ.get("PM_CONTINUOUS_CPU_BACKEND", "local").strip().lower()
+    if backend not in {"local", "kaggle", "remote", "cloudrun"}:
+        raise RuntimeError("WAIT_RESOURCE:UNKNOWN_REMOTE_CPU_BACKEND")
+    if backend != "local":
+        if not continuous_contract:
+            raise RuntimeError("WAIT_RESOURCE:REMOTE_LEGACY_CONTRACT_NOT_PORTED")
+        if backend == "cloudrun":
+            raise RuntimeError("WAIT_RESOURCE:CLOUDRUN_BUDGET_AND_IMAGE_NOT_VERIFIED")
+        from .providers.kaggle_adapter import run_kaggle_cpu_source
+        budget = remote_compute_budget_seconds if remote_compute_budget_seconds is not None else max_total_wall_seconds
+        if budget is None or not 0 < float(budget) <= 60:
+            raise RuntimeError("WAIT_RESOURCE:REMOTE_CPU_BUDGET_INVALID")
+        return run_kaggle_cpu_source(
+            source=source, input_path=input_path, output_path=output_path,
+            work_dir=work_dir, artifacts_dir=artifacts_dir, require_torch=require_torch,
+            core_source=core_source, harness_source=RESEARCH_HARNESS_CODE,
+            compute_budget_seconds=float(budget),
+        )
     work_dir = Path(work_dir)
     artifacts_dir = Path(artifacts_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
