@@ -19,10 +19,10 @@ class UnifiedCausalConceptCore(SafeUnifiedInquiryCore):
     """The authorizing graph and action policy stay on the observation loop."""
 
     def __init__(self, width, actions, *, seed=0, reuse=True, qualification_required=True, episodic=True,
-                 observation_space=DEFAULT_OBSERVATION_SPACE):
+                 observation_space=DEFAULT_OBSERVATION_SPACE, legacy_matched=False):
         super().__init__(width, actions)
         self.config = {"seed": seed, "reuse": reuse, "qualification_required": qualification_required,
-                       "episodic": episodic, "observation_space": observation_space}
+                       "episodic": episodic, "observation_space": observation_space, "legacy_matched": legacy_matched}
         self.rng = np.random.default_rng(seed)
         self.records = {}
         self.snapshots = {}
@@ -274,7 +274,7 @@ class UnifiedCausalConceptCore(SafeUnifiedInquiryCore):
     def _inherit_online_records(self):
         for claim, old in self.memory.items():
             latest = self.records.get(claim)
-            if old["status"] != "APPROVED" or old.get("live_model") is None:
+            if old["status"] not in ("APPROVED", "REVISED", "RESTORED") or old.get("live_model") is None:
                 if latest and self._available(latest):
                     self._invalidate(claim, "M01_COUNTEREXAMPLE", clear_rows=False)
                 continue
@@ -285,9 +285,13 @@ class UnifiedCausalConceptCore(SafeUnifiedInquiryCore):
                            {"context": "M01_ONLINE_COMPATIBILITY", "inherited_evidence": old["prospective_evidence"]},
                            reified=model["op"] in TWO_D)
 
+    def _has_matched_protocol(self):
+        return self.config["episodic"] or self.config.get("legacy_matched", False)
+
     def request_experiment(self, remaining):
         """The runner supplies repeatable starts. The Core selects claim and actions."""
-        if not self.config["episodic"] or self.trial or remaining < BLOCKS * STEPS_PER_BLOCK:
+        steps = STEPS_PER_BLOCK + (0 if self.config["episodic"] else 2)
+        if not self._has_matched_protocol() or self.trial or remaining < BLOCKS * steps:
             return False
         mapping = self.learned_steering_map()
         if sum(len(directions) == 2 for directions in mapping.values()) < 2:
@@ -309,6 +313,7 @@ class UnifiedCausalConceptCore(SafeUnifiedInquiryCore):
         def control_cost(a):
             rows = self.rows[str(a)]
             return max(float(np.mean([abs(r[2][self.records[key]["target"]] -
+                                         self.records[key]["model"].get("decay_alpha", 1.0) *
                                          r[1][self.records[key]["target"]]) for r in rows])) for key in group)
         control = min(controls, key=control_cost)
         locked_design = {"steering": {str(s): {str(d): list(item) for d, item in directions.items()}
@@ -332,12 +337,14 @@ class UnifiedCausalConceptCore(SafeUnifiedInquiryCore):
         paths = choose_paths(self, self.records[trial["anchor"]], start, trial["locked_design"])
         if paths is None:
             raise ValueError("candidate lost both feasible steering paths")
-        order = self.rng.permutation(4).tolist()
-        trial["remaining_paths"] = [[f"{r}:{arm}", paths[r] + [trial["action"] if arm else trial["control"]]]
-                                    for r, arm in (divmod(k, 2) for k in order)]
+        assignments = [[f"{route}:{arm}", steering + [trial["action"] if arm else trial["control"]]]
+                       for route, steering in enumerate(paths) for arm in (0, 1)]
+        if not self.config["episodic"]:
+            assignments.extend([[f"N:{arm}", [trial["action"] if arm else trial["control"]]] for arm in (0, 1)])
+        trial["remaining_paths"] = [assignments[k] for k in self.rng.permutation(len(assignments))]
         trial["current"] = []
         trial["block"] = {}
-        return len(order)
+        return len(assignments)
 
     def _consume_intervention(self, pre, action, nxt):
         trial = self.trial
@@ -358,7 +365,8 @@ class UnifiedCausalConceptCore(SafeUnifiedInquiryCore):
             for claim in trial["claims"]:
                 record = self.records[claim]
                 assert record["revision_id"] == trial["locked_revisions"][claim] and self._available(record)
-                result = analyze(self, record, trial["blocks"], trial["control"], trial["locked_design"]["steering"])
+                result = analyze(self, record, trial["blocks"], trial["control"], trial["locked_design"]["steering"],
+                                 dynamics=None if self.config["episodic"] else trial["locked_design"]["dynamics"])
                 result["observation_space"] = self.config["observation_space"]
                 record["epistemic_status"] = "CAUSAL_VERIFIED" if result["qualified"] else "CAUSAL_UNRESOLVED"
                 record["qualification_scope"] = result if result["qualified"] else None
@@ -382,8 +390,8 @@ class UnifiedCausalConceptCore(SafeUnifiedInquiryCore):
 
     def plan_goal(self, obs, target, sign, minimum, *, observation_space=None, diagnostic=None):
         choices, predictive = [], []
-        if not self.config["episodic"]:
-            # Historical worlds provide no controlled repeated-start protocol.
+        if not self._has_matched_protocol():
+            # Historical worlds without a repeated-start provider retain predictive access only.
             return {"action": None, "decision_mode": "ABSTAIN", "reason": "NO_MATCHED_RESET_PROTOCOL"}
         if observation_space is None or observation_space != self.config["observation_space"]:
             return {"action": None, "decision_mode": "ABSTAIN", "reason": "OBSERVATION_SPACE_UNVERIFIED"}
@@ -428,7 +436,7 @@ class UnifiedCausalConceptCore(SafeUnifiedInquiryCore):
 
     def prepare(self, obs, *, step, goal=None, observation_space=None):
         self._decision = None
-        if not self.config["episodic"] and goal is None:
+        if not self.config["episodic"] and goal is None and self.trial is None:
             prepared = super().prepare(obs, step=step)
             self._goal = None
             return prepared
@@ -448,11 +456,11 @@ class UnifiedCausalConceptCore(SafeUnifiedInquiryCore):
             if self._decision["action"] is None:
                 self._last_action = None
                 return self._decision
-        elif not self.config["episodic"]:
-            self._decision = super().act(draw=draw, effective_question=effective_question)
         elif self.trial:
             _, path = self.trial["remaining_paths"][0]
             self._decision = {"action": path[len(self.trial["current"])], "decision_mode": "INTERVENTION"}
+        elif not self.config["episodic"]:
+            self._decision = super().act(draw=draw, effective_question=effective_question)
         else:
             smallest = min(self.probe_counts)
             options = [a for a in range(self.actions) if self.probe_counts[a] == smallest]
@@ -468,7 +476,7 @@ class UnifiedCausalConceptCore(SafeUnifiedInquiryCore):
             self.counts["GOAL"] += 1
             node = self.records[self._decision["claim"]]
             trace = {"step": self._last_step, "rule_id": node["rule_id"], "action": action,
-                     "goal": list(self._goal), "actual_delta": nxt[node["target"]] - obs[node["target"]],
+                     "goal": list(self._goal), "actual_delta": nxt[node["target"]] - node["model"].get("decay_alpha", 1.0) * obs[node["target"]],
                      "depends_on": copy.deepcopy(node["depends_on"])}
             node["reuse_log"].append(trace)
             for claim, _ in node["depends_on"]:
@@ -477,17 +485,21 @@ class UnifiedCausalConceptCore(SafeUnifiedInquiryCore):
             if self._decision["decision_mode"] == "QUALIFIED_GOAL" and self._goal[1] * trace["actual_delta"] <= 0:
                 self._invalidate(self._decision["claim"], "QUALIFIED_GOAL_SIGN_COUNTEREXAMPLE")
             update = {"updates": []}
+        elif self.trial:
+            self.counts["INTERVENTION"] += 1
+            self._consume_intervention(obs, action, nxt)
+            update = {"updates": []}
         else:
             update = super().observe(nxt)
-            if self.trial:
-                self.counts["INTERVENTION"] += 1
-                self._consume_intervention(obs, action, nxt)
+            self.counts["DISCOVERY"] += 1
+            if self.config["episodic"]:
+                self._learn_episodic(obs, action, nxt)
             else:
-                self.counts["DISCOVERY"] += 1
-                if self.config["episodic"]:
-                    self._learn_episodic(obs, action, nxt)
-                else:
-                    self._inherit_online_records()
+                self._inherit_online_records()
+                if self.config.get("legacy_matched", False):
+                    rows = self.rows[str(action)]
+                    rows.append([self._last_step, obs, nxt])
+                    del rows[:-120]
         self._decision = None
         return update
 
@@ -515,6 +527,3 @@ class UnifiedCausalConceptCore(SafeUnifiedInquiryCore):
         if not all(node["status"] != "LIVE" or core._dependencies_live(node) for node in core.records.values()):
             raise ValueError("checkpoint has a stale live dependency")
         return core
-
-
-

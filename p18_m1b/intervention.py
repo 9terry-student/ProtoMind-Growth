@@ -43,17 +43,20 @@ def choose_paths(core, record, state, locked_design):
     return [low[int(core.rng.integers(len(low)))], high[int(core.rng.integers(len(high)))]]
 
 
-def analyze(core, record, blocks, control, steering):
+def analyze(core, record, blocks, control, steering, *, dynamics=None):
     """Eligibility is insufficient until effect levels and steering contrast replicate."""
     target = record["target"]
+    alpha = record["model"].get("decay_alpha", 1.0)
     support = {}
     errors, contrasts, start_gap, nuisance_gap, control_abs = [], [], [], [], []
     steering = {int(s): directions for s, directions in steering.items()}
     raw_inputs = core.raw_inputs(record)
     all_relevant = set(raw_inputs)
+    natural_count = 0
     for block in blocks:
         per_route = []
-        for route in range(2):
+        routes = (0, 1, "N") if "N:0" in block else (0, 1)
+        for route in routes:
             treatment, reference = (block[f"{route}:{arm}"] for arm in (1, 0))
             left, right = treatment[-1], reference[-1]
             before, after = left["pre"], left["post"]
@@ -63,12 +66,19 @@ def analyze(core, record, blocks, control, steering):
                           if any(a in [step["action"] for step in treatment[:-1]] for a, _ in directions.values())}
             others = [s for s in range(core.width) if s not in controlled]
             if others:
-                nuisance_gap.append(max(abs(treatment[0]["pre"][s] - before[s]) for s in others))
-            effect = (after[target] - before[target]) - (ca[target] - cb[target])
-            control_abs.append(abs(ca[target] - cb[target]))
+                projected = treatment[0]["pre"]
+                if dynamics is not None:
+                    for step in treatment[:-1]:
+                        projected = [a * x + b for x, (a, b, _) in zip(projected, dynamics[step["action"]])]
+                nuisance_gap.append(max(abs(projected[s] - before[s]) for s in others))
+            effect = (after[target] - alpha * before[target]) - (ca[target] - alpha * cb[target])
+            control_abs.append(abs(ca[target] - alpha * cb[target]))
             forecast = core.predict_record(record, before)
             errors.append((effect - forecast) ** 2)
-            per_route.append((forecast, effect))
+            if route == "N":
+                natural_count += 1
+            else:
+                per_route.append((forecast, effect))
             cell = core.cell(record, before)
             support.setdefault(cell, []).append({"effect": effect, "observed": [before[i] for i in raw_inputs]})
         p0, y0 = per_route[0]
@@ -102,8 +112,7 @@ def analyze(core, record, blocks, control, steering):
     return {"scope": ACTION_SCOPE, "control": control, "sensor_mediation": "CAUSAL_UNRESOLVED",
             "qualified": all(checks.values()), "checks": checks, "support": confirmed,
             "independent_blocks": len(blocks), "informative_blocks": n, "contrasts": contrasts,
+            "randomized_natural_route_count": natural_count,
             "signed_contrast_lower95": lower, "mse": float(np.mean(errors)),
             "matched_preprobe_gap": max(start_gap), "nuisance_change_max": max(nuisance_gap),
             "raw_inputs": sorted(all_relevant)}
-
-
