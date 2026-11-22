@@ -770,6 +770,8 @@ def run_research_source(
 
     elapsed_total = round(clock() - start_ts, 3)
     native_peak_rss_mib = read_native_peak_rss(proc) if read_native_peak_rss is not None else None
+    if read_native_peak_rss is not None and stop_path is not None and stop_path.exists() and timed_out_reason is None:
+        timed_out_reason = "STOPPED:operator request before CPU result acceptance"
     if (timed_out_reason is None and max_rss_mib is not None and native_peak_rss_mib is not None
             and native_peak_rss_mib > max_rss_mib):
         timed_out_reason = f"RESEARCH_RESOURCE_LIMIT:native_peak_rss_{native_peak_rss_mib}MiB_exceeded_{max_rss_mib}MiB"

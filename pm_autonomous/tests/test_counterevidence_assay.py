@@ -1,7 +1,7 @@
 from copy import deepcopy
 
 from pm_autonomous.counterevidence_assay import (
-    ARMS, REGIMES, Policy, Rule, public_prediction, purge_target, run_root, withdrawal_core_type,
+    ARMS, REGIMES, Policy, Rule, native_step, public_prediction, purge_target, run_root, withdrawal_core_type,
 )
 from pm_autonomous.counterevidence_scoring import assess, custody_valid
 from pm_autonomous.e0_inquiry_core import InquiryCore
@@ -83,6 +83,26 @@ def test_evaluation_label_mutation_cannot_change_core_or_policy():
             assert original["errors"] != updated["errors"]
             assert {k: v for k, v in original.items() if k != "errors"} == {
                 k: v for k, v in updated.items() if k != "errors"}
+
+
+def test_other_rules_keep_routing_and_learning_after_withdrawal():
+    component = withdrawal_core_type(InquiryCore)
+    core = component(3, 3)
+    core.knowledge["0:2"] = {"action": 0, "target": 2, "sensor": 0, "cut": 0.0, "delta": (-1, 1)}
+    for index in range(10):
+        x = (-1.0, 1.0)[index % 2]
+        native_step(core, index, (x, 0.0, 0.0), 1, (x, 0.0, x))
+    old_other = deepcopy(core.knowledge["1:2"])
+    purge_target(core, 0, 2)
+    core.withdrawn_claim = "0:2"
+    for index in range(30):
+        action = index % 3
+        x = (-1.0, 1.0)[(index // 3) % 2]
+        native_step(core, 10 + index, (x, 0.0, 0.0), action, (x, 0.0, x))
+    assert "0:2" not in core.knowledge and not any(key.startswith("0:2:") for key in core.receipts)
+    assert core.knowledge["1:2"] == old_other and "2:2" in core.knowledge
+    table = core.predict([1.0, 0.0, 0.0])
+    assert {"1:2", "2:2"} <= set(table["applied_rules"])
 
 
 def test_scoring_distinguishes_falsification_and_replay_failure():

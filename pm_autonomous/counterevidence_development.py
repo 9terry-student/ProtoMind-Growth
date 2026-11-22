@@ -166,7 +166,7 @@ def windows_peak_rss(proc):
 
 def execute(repo, directory):
     directory = directory.resolve(strict=True)
-    if directory.parent != DEV_ROOT.resolve() or directory.name != "frozen-v3":
+    if directory.parent != DEV_ROOT.resolve() or directory.name != "frozen-v4":
         raise RuntimeError("FORBIDDEN_OPERATION:requires isolated development output root")
     adapter = get_platform_adapter()
     with adapter.host_lock(directory / "development.lock"):
@@ -203,20 +203,27 @@ def execute(repo, directory):
             run = directory / name
             sealed = run / "SEALED_RESULT.json"
             intent = run / "RUN_INTENT.json"
+            failure = run / "FAILURE.json"
+            if failure.is_file():
+                break
             if sealed.is_file():
-                record = load_json(sealed)
-                if any(record[key] != sha_file(run / file) for key, file in (
-                        ("result_sha256", "RESULT.json"), ("execution_sha256", "EXECUTION.json"))):
-                    raise RuntimeError("INTEGRITY_FAILURE:sealed CPU result changed")
-                verify_worker(run, directory, inputs)
-                outputs[name] = load_json(run / "RESULT.json")
+                try:
+                    record = load_json(sealed)
+                    if any(record[key] != sha_file(run / file) for key, file in (
+                            ("result_sha256", "RESULT.json"), ("execution_sha256", "EXECUTION.json"))):
+                        raise RuntimeError("INTEGRITY_FAILURE:sealed CPU result changed")
+                    verify_worker(run, directory, inputs)
+                    outputs[name] = load_json(run / "RESULT.json")
+                except (KeyError, OSError, ValueError, RuntimeError) as error:
+                    once_write_json(failure, {"error": str(error)})
+                    break
                 continue
             if intent.is_file():
                 break
             require_capacity(adapter)
             once_write_json(intent, {"started_at_utc": utc_now_iso(), "input_sha256": sha_file(inputs)})
             try:
-                outputs[name] = run_research_source(
+                result = run_research_source(
                     source=source, input_path=inputs, output_path=run / "RESULT.json",
                     work_dir=run, artifacts_dir=run / "artifacts", repo_root=repo, baseline_root=repo,
                     adapter=adapter, require_torch=False, continuous_contract=True, core_source=directory / "FROZEN_CORE.py",
@@ -224,10 +231,11 @@ def execute(repo, directory):
                     stop_path=OPERATING / "state/STOP_REQUEST.json",
                     read_native_peak_rss=windows_peak_rss,
                 )
-            except RuntimeError as error:
-                once_write_json(run / "FAILURE.json", {"error": str(error)})
+                verify_worker(run, directory, inputs)
+            except (KeyError, OSError, ValueError, RuntimeError) as error:
+                once_write_json(failure, {"error": str(error)})
                 break
-            verify_worker(run, directory, inputs)
+            outputs[name] = result
             once_write_json(sealed, {"result_sha256": sha_file(run / "RESULT.json"), "execution_sha256": sha_file(run / "EXECUTION.json")})
         verdict = assess(seeds, outputs.get("primary", {}), outputs.get("replay", {}), sha_file(inputs))
         once_write_json(final, verdict)
