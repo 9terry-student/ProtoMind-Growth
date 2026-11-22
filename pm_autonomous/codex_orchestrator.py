@@ -51,6 +51,9 @@ EXECUTOR_SCHEMA = {
     "additionalProperties": False,
 }
 CLI_CONFIG = (
+    # Pin model and reasoning in every unattended CLI role. --ignore-user-config ignores local defaults.
+    "-c", 'model="gpt-6.2-sol"',
+    "-c", 'model_reasoning_effort="high"',
     "-c", 'forced_login_method="chatgpt"',
     "-c", 'model_provider="openai"',
     "-c", 'chatgpt_base_url="https://chatgpt.com/backend-api/"',
