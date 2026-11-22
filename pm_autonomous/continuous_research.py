@@ -896,24 +896,33 @@ def _log_progress(msg: str) -> None:
         pass
 
 
-def _cycle_cpu_backend(cycle_dir: Path, workspaces_root: Path) -> str:
-    requested = os.environ.get("PM_CONTINUOUS_CPU_BACKEND", "local").strip().lower()
-    requested = "kaggle" if requested == "remote" else requested
+def _new_cycle_cpu_backend() -> str:
+    requested = os.environ.get("PM_CONTINUOUS_CPU_BACKEND", "kaggle").strip().lower()
+    return "kaggle" if requested == "remote" else requested
+
+
+def _cycle_cpu_backend(cycle_dir: Path, workspaces_root: Path, origin: dict) -> str:
+    """Recover the backend from cycle evidence, independent of the current settings."""
+    backend = origin.get("cpu_execution_backend")
     binding = cycle_dir / "CPU_EXECUTION_BACKEND.json"
     if binding.is_file():
-        backend = load_json(binding)["backend"]
-        if backend != requested and requested != "local":
-            raise RuntimeError("WAIT_RESOURCE:configured CPU backend differs from immutable cycle binding")
-        return backend
-    # Older development runs may already have an intent without this binding.
-    work = workspaces_root / "continuous_cpu" / cycle_dir.name
-    if any(work.glob("attempt-*/*/remote-*/_remote_kaggle/SUBMIT_INTENT.json")):
-        requested = "kaggle"
-    if requested not in {"local", "kaggle", "cloudrun"}:
-        raise RuntimeError("WAIT_RESOURCE:UNKNOWN_REMOTE_CPU_BACKEND")
-    if requested != "local":
-        once_write_json(binding, {"backend": requested})
-    return requested
+        recorded = load_json(binding)["backend"]
+        if backend is not None and backend != recorded:
+            raise RuntimeError("INTEGRITY_FAILURE:conflicting cycle CPU backend bindings")
+        backend = recorded
+
+    # Earlier work may have a remote intent without an explicit backend binding.
+    if backend != "kaggle":
+        work = workspaces_root / "continuous_cpu" / cycle_dir.name
+        if any(work.glob("attempt-*/*/remote-*/_remote_kaggle/SUBMIT_INTENT.json")):
+            if backend is not None:
+                raise RuntimeError("INTEGRITY_FAILURE:saved CPU backend conflicts with remote intent")
+            backend = "kaggle"
+    if backend is None:
+        backend = "local"
+    if backend not in {"local", "kaggle", "cloudrun"}:
+        raise RuntimeError("INTEGRITY_FAILURE:invalid saved cycle CPU backend")
+    return backend
 
 
 def _compact_executor_failure(source: str, error: Exception, attempt: int) -> Dict[str, Any]:
@@ -1091,6 +1100,7 @@ def run_continuous_cpu_research(
     mirror_drive: bool = True,
     mirror_git: bool = False,
     role_runner: Optional[Callable[..., Dict[str, Any]]] = None,
+    remote_new_cycles_only: bool = False,
 ) -> Dict[str, Any]:
     """Run ContraMamba-style continuous isolated-CPU experiments under CONTINUOUS_AUTONOMOUS_AUTHORITY_ID.
 
@@ -1224,6 +1234,18 @@ def run_continuous_cpu_research(
                             latest_cycle_dir=cycle_dir, mirror_drive=mirror_drive,
                         )
                 else:
+                    backend = _new_cycle_cpu_backend()
+                    blocked = {
+                        "cloudrun": "CLOUDRUN_BUDGET_AND_IMAGE_NOT_VERIFIED",
+                        "local": "LOCAL_CPU_DISABLED_FOR_NEW_AUTONOMOUS_CYCLES",
+                    }
+                    allowed = {"kaggle"} if remote_new_cycles_only else {"local", "kaggle"}
+                    if backend not in allowed:
+                        reason = "WAIT_RESOURCE:" + blocked.get(backend, "UNKNOWN_REMOTE_CPU_BACKEND")
+                        return _write_lane_status(
+                            paths, state, status_label="WAIT_RESOURCE", reason=reason,
+                            latest_cycle_dir=latest_cycle_dir, mirror_drive=mirror_drive,
+                        )
                     cycle_id = f"cc-{uuid.uuid4().hex[:12]}"
                     cycle_dir = cycles_dir / cycle_id
                     cycle_dir.mkdir(parents=True, exist_ok=True)
@@ -1233,6 +1255,7 @@ def run_continuous_cpu_research(
                         "memory_revision": memory["revision"],
                         "created_at": utc_now_iso(),
                         "portfolio_enabled": True,
+                        "cpu_execution_backend": backend,
                     }
                     previous_dispatch = state.get("last_quarantined_dispatch")
                     if previous_dispatch and previous_dispatch["memory_revision"] == memory["revision"]:
@@ -1371,7 +1394,7 @@ def run_continuous_cpu_research(
                             "dev_seed_count": len(inp_data["dev_seeds"]),
                             "budget_seconds": proposal["budget_seconds"],
                         }
-                        backend = _cycle_cpu_backend(cycle_dir, paths.workspaces_root)
+                        backend = _cycle_cpu_backend(cycle_dir, paths.workspaces_root, origin)
                         if backend == "cloudrun":
                             raise RuntimeError("WAIT_RESOURCE:CLOUDRUN_BUDGET_AND_IMAGE_NOT_VERIFIED")
                         if backend != "local" and portfolio is None:

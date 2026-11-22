@@ -673,6 +673,7 @@ def drive(
                 wait_for_quota_reset=wait_for_quota_reset,
                 mirror_drive=sync_drive,
                 mirror_git=sync_git,
+                remote_new_cycles_only=True,
             )
             driver_data = {
                 "status": lane_result["status"],

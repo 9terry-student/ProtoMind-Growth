@@ -37,8 +37,9 @@ from pm_autonomous.core import (
 
 @pytest.fixture(autouse=True)
 def isolated_test_cpu_capacity(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Live host load is shared with the scheduled worker; these fixtures have
-    # a separate lease database and run real, small CPU subprocesses.
+    # Most fixtures explicitly exercise the retained local path with an isolated broker.
+    monkeypatch.setenv("PM_CONTINUOUS_CPU_BACKEND", "local")
+    # Live host load is shared with the scheduled worker; these fixtures run small subprocesses.
     monkeypatch.setattr(type(get_platform_adapter()), "observe_cpu",
                         lambda self: CpuObservation(True, 1, 2 ** 24, "test fixture"))
 
@@ -522,6 +523,7 @@ def test_codex_orchestrator_drive_continuous_cpu_integration(tmp_path: Path, mon
     official_status_before = sha_file(paths.research_root / "state" / "STATUS.json")
 
     def fake_lane(runtime_paths: RuntimePaths, **kwargs: Any) -> Dict[str, Any]:
+        assert kwargs["remote_new_cycles_only"] is True
         return {
             "status": "COMPLETE",
             "completed_cycles": 1,
@@ -838,7 +840,7 @@ def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypat
     from pm_autonomous.providers.continuous_kaggle import ContinuousKaggleController
 
     paths = _make_held_e0_runtime(tmp_path)
-    monkeypatch.setenv("PM_CONTINUOUS_CPU_BACKEND", "kaggle")
+    monkeypatch.delenv("PM_CONTINUOUS_CPU_BACKEND")  # Exercise the production default.
     monkeypatch.delenv("PM_REMOTE_SUBMISSION_APPROVAL", raising=False)
     auth_available = True
 
@@ -928,10 +930,12 @@ def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypat
     monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "download", download)
 
     def tick():
-        return run_continuous_cpu_research(paths, max_cycles=1, mirror_drive=False, role_runner=role_runner)
+        return run_continuous_cpu_research(
+            paths, max_cycles=1, mirror_drive=False, role_runner=role_runner, remote_new_cycles_only=True,
+        )
 
     assert tick()["status"] == "REMOTE_UNKNOWN_OUTCOME"
-    monkeypatch.delenv("PM_CONTINUOUS_CPU_BACKEND")
+    monkeypatch.setenv("PM_CONTINUOUS_CPU_BACKEND", "local")
     auth_available = False
     block = "connection"
     assert tick()["status"] == "REMOTE_UNKNOWN_OUTCOME"
@@ -974,6 +978,7 @@ def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypat
     folder = next((paths.research_root / "continuous_cpu" / "cycles").iterdir())
     verification = load_json(folder / "VERIFICATION_RECEIPT.json")
     assert verification["execution_backend"] == "kaggle"
+    assert load_json(folder / "ORIGIN.json")["cpu_execution_backend"] == "kaggle"
     assert verification["combined_wall_seconds"] <= verification["combined_budget_seconds"] <= 60
     assert verification["deterministic_replay_matched"] is True
     for run, worker in enumerate(("primary", "replay"), 1):
@@ -1059,3 +1064,48 @@ def test_worker_environments_match_only_ignores_native_pool_enumeration_order():
     assert not _worker_environments_match(primary, {**replay, "native_pools": [omp, {**blas, "num_threads": 2}]})
     assert not _worker_environments_match(primary, {**replay, "native_pools": [omp, {**blas, "version": "0.3.29"}]})
     assert not _worker_environments_match(primary, {**replay, "native_pools": [omp, blas, blas]})
+
+
+
+def test_existing_cycle_backend_is_recovered_without_current_configuration(tmp_path, monkeypatch):
+    from pm_autonomous.continuous_research import _cycle_cpu_backend
+
+    cycle = tmp_path / "cycles" / "cc-legacy"
+    workspace = tmp_path / "workspaces"
+    origin = {"cycle_id": cycle.name}
+    monkeypatch.setenv("PM_CONTINUOUS_CPU_BACKEND", "kaggle")
+    assert _cycle_cpu_backend(cycle, workspace, origin) == "local"
+    assert _cycle_cpu_backend(cycle, workspace, {**origin, "cpu_execution_backend": "local"}) == "local"
+
+    pending = workspace / "continuous_cpu" / cycle.name / "attempt-1/run1/remote-primary/_remote_kaggle"
+    atomic_write_json(pending / "SUBMIT_INTENT.json", {})
+    monkeypatch.setenv("PM_CONTINUOUS_CPU_BACKEND", "local")
+    assert _cycle_cpu_backend(cycle, workspace, origin) == "kaggle"
+    with pytest.raises(RuntimeError, match="INTEGRITY_FAILURE:saved CPU backend conflicts with remote intent"):
+        _cycle_cpu_backend(cycle, workspace, {**origin, "cpu_execution_backend": "local"})
+    atomic_write_json(cycle / "CPU_EXECUTION_BACKEND.json", {"backend": "kaggle"})
+    assert _cycle_cpu_backend(cycle, workspace, origin) == "kaggle"
+    with pytest.raises(RuntimeError, match="INTEGRITY_FAILURE:conflicting cycle CPU backend"):
+        _cycle_cpu_backend(cycle, workspace, {**origin, "cpu_execution_backend": "local"})
+
+
+@pytest.mark.parametrize(("override", "reason"), [
+    ("", "UNKNOWN_REMOTE_CPU_BACKEND"),
+    ("cloudrun", "CLOUDRUN_BUDGET_AND_IMAGE_NOT_VERIFIED"),
+    ("invalid", "UNKNOWN_REMOTE_CPU_BACKEND"),
+    ("local", "LOCAL_CPU_DISABLED_FOR_NEW_AUTONOMOUS_CYCLES"),
+])
+def test_new_cycle_with_unsupported_backend_does_not_dispatch(tmp_path, monkeypatch, override, reason):
+    paths = _make_held_e0_runtime(tmp_path)
+    monkeypatch.setenv("PM_CONTINUOUS_CPU_BACKEND", override)
+
+    def unexpected(**kwargs):
+        pytest.fail("unsupported backend dispatched a role")
+
+    outcome = run_continuous_cpu_research(
+        paths, max_cycles=1, mirror_drive=False, role_runner=unexpected, remote_new_cycles_only=True,
+    )
+    assert outcome["status"] == "WAIT_RESOURCE"
+    assert outcome["reason"] == f"WAIT_RESOURCE:{reason}"
+    lane = paths.research_root / "continuous_cpu"
+    assert not list((lane / "cycles").iterdir())

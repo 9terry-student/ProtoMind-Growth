@@ -208,8 +208,9 @@ def test_resolve_research_python_and_torch_mismatch(tmp_path: Path, monkeypatch:
         "subprocess.run",
         lambda *a, **kw: type("P", (), {"returncode": 1, "stdout": "", "stderr": "ModuleNotFoundError: No module named 'torch'"})(),
     )
-    with pytest.raises(RuntimeError, match="ENVIRONMENT_MISMATCH:torch_unavailable_in_executor_env"):
+    with pytest.raises(RuntimeError, match="^ENVIRONMENT_MISMATCH:research_python_dependencies_unavailable:") as error:
         resolve_research_python(preferred=sys.executable, adapter=adapter, require_torch=True)
+    assert "ModuleNotFoundError: No module named 'torch'" in str(error.value)
 
 
 def test_run_research_source_writes_heartbeat_and_logs_stall(tmp_path: Path) -> None:

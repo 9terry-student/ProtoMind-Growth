@@ -119,6 +119,7 @@ def test_real_isolated_cpu_slots_cover_a_to_g_after_release(tmp_path, monkeypatc
                 "falsification_result": "fixture", "theory_update": "fixture", "limitations": "fixture",
                 "next_experiment": "fixture", "information_value": "material"}
 
+    monkeypatch.setenv("PM_CONTINUOUS_CPU_BACKEND", "local")
     status = run_continuous_cpu_research(paths, max_cycles=10, mirror_drive=False, role_runner=synthetic_role)
     assert status["status"] == "COMPLETE"
     memory = load_json(lane / "memory/LATEST.json")["completed_cycles"]
