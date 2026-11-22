@@ -8,7 +8,9 @@ REGIMES = ("stable", "persistent", "temporary")
 
 
 def metric(cells, regime, arm):
-    blocks = cells[regime][arm]["errors"][4:]
+    blocks = cells[regime][arm]["errors"]
+    if regime != "stable":
+        blocks = blocks[4:]
     return fsum(block["sse"] for block in blocks) / sum(block["n"] for block in blocks)
 
 
@@ -18,8 +20,8 @@ def custody_valid(cells):
     all_arms = [cell for group in cells.values() for cell in group.values()]
     return (
         len({cell["initial_sha256"] for cell in all_arms}) == 1
-        and all(len({cell["final_core_sha256"] for cell in group.values()}) == 1 for group in cells.values())
-        and all(cell["observations"] == 96 and len(cell["errors"]) == 8 and all(
+        and all(len({cell["final_unselected_core_sha256"] for cell in group.values()}) == 1 for group in cells.values())
+        and all(cell["observations"] == cell["matched_actions"] == 96 and len(cell["errors"]) == 8 and all(
             block["n"] == 108 and isfinite(block["sse"]) and block["sse"] >= 0 for block in cell["errors"]
         ) for cell in all_arms)
     )

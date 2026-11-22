@@ -79,6 +79,8 @@ class Policy:
         self.window = []
         self.pending = None
         self.events = []
+        self.withdrawn = False
+        self.evidence_count = 0
 
     def before_feedback(self, obs, action, pooled):
         if self.pending is not None:
@@ -96,6 +98,7 @@ class Policy:
             raise ValueError("feedback without pre-observation prediction")
         obs, pooled, proposed, side = self.pending
         self.pending = None
+        self.evidence_count += 1
         target = feedback[self.target]
         if self.state == "fit":
             self.fit.append((obs, target))
@@ -142,6 +145,8 @@ class Policy:
             self.state = "sleep"
         else:
             self.state = "fit"
+        if self.name == "withdraw":
+            self.withdrawn = True
         self.active = None
 
 
@@ -165,6 +170,25 @@ def select_rule(core):
         return None
     old = core.knowledge[min(core.knowledge)]
     return (old["action"], old["target"], Rule(old["sensor"], old["cut"], tuple(old["delta"])))
+
+
+def purge_target(core, action, target):
+    """Remove the retired claim and candidate receipts before native routing or candidate selection."""
+    claim = f"{action}:{target}"
+    core.knowledge.pop(claim, None)
+    for key in tuple(core.receipts):
+        if key.startswith(claim + ":"):
+            core.receipts.pop(key)
+
+
+def unchanged_native_state(core, selected):
+    state = core.checkpoint()
+    if selected is None:
+        return checksum(state)
+    claim = f"{selected[0]}:{selected[1]}"
+    return checksum({"samples": state["samples"],
+                     "knowledge": {k: v for k, v in state["knowledge"].items() if k != claim},
+                     "receipts": {k: v for k, v in state["receipts"].items() if not k.startswith(claim + ":")}})
 
 
 def rng_for(root, label):
@@ -203,15 +227,23 @@ def train_arm(core_type, initial, arm, selected, stream):
     initial_hash = checksum(core.checkpoint())
     policy = Policy(arm, selected)
     snapshots = []
+    dormancy_steps = 0
+    matched_actions = 0
     for index, (obs, action, feedback) in enumerate(stream, 1):
+        dormancy_steps += int(policy.state == "sleep")
         if action == policy.action:
             base = core.predict(list(obs))["baseline"][action][policy.target]
             policy.before_feedback(obs, action, base)
         native_step(core, 47 + index, obs, action, feedback)
+        matched_actions += 1
         policy.after_feedback(action, feedback)
+        if policy.withdrawn:
+            purge_target(core, policy.action, policy.target)
         if (index - 1) % 48 + 1 in POSITIONS:
             snapshots.append((deepcopy(core.checkpoint()), policy.active))
-    return snapshots, tuple(policy.events), initial_hash, checksum(core.checkpoint())
+    diagnostics = {"dormancy_steps": dormancy_steps, "evidence_count": policy.evidence_count,
+                   "matched_actions": matched_actions, "events": tuple(policy.events)}
+    return snapshots, diagnostics, initial_hash, unchanged_native_state(core, selected)
 
 
 def evaluate_arm(core_type, snapshots, arm, selected, evaluation):
@@ -261,8 +293,9 @@ def run_root(core_type, root, *, evaluation_transform=None):
         cells[regime] = {
             arm: {"errors": evaluate_arm(core_type, snaps, arm, selected, eval_blocks),
                   "training_sha256": checksum([[checksum(state), asdict(rule) if rule else None] for state, rule in snaps]),
-                  "final_core_sha256": final, "events": events, "observations": len(train), "initial_sha256": start}
-            for arm, (snaps, events, start, final) in arms.items()
+                  "final_unselected_core_sha256": final, "observations": len(train), "initial_sha256": start,
+                  **diagnostics}
+            for arm, (snaps, diagnostics, start, final) in arms.items()
         }
     return {"root": root, "selected_rule": selected is not None, "distinct_observations": distinct, "cells": cells}
 

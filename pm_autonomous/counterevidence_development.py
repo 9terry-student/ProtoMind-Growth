@@ -11,7 +11,7 @@ from .blind_env import generate_disjoint_dev_seeds
 from .codex_orchestrator import ENVELOPE, _decode_response, read_turn
 from .core import load_json, once_write_json, sha_file, utc_now_iso
 from .counterevidence_scoring import assess
-from .research_runner import run_research_source
+from .research_runner import CPU_THREAD_ENV, RESEARCH_HARNESS_CODE, run_research_source
 
 
 CONTRACT = "PM-CPU-CORE-COUNTEREVIDENCE-POLICIES-001"
@@ -20,6 +20,14 @@ REVIEW_SHA = "a6ce7a9e10debaed0031c1fcdf092c736e0cb98d1d8740f9795d494230f3321c"
 CORE_SHA = "3d3973c5af803d81823cc7b4a80b389f176150ab217f911d97ccd96b1aa23438"
 CPU_SECONDS, RSS_MIB = 120, 512
 SOURCE_FILES = ("counterevidence_assay.py", "counterevidence_scoring.py", "counterevidence_development.py")
+DEPENDENCIES = {
+    "dependency_seed_manager.py": "blind_env.py",
+    "dependency_runner.py": "research_runner.py",
+    "dependency_windows.py": "adapters/windows.py",
+    "dependency_base.py": "adapters/base.py",
+    "dependency_core.py": "core.py",
+    "dependency_p18_contract.py": "p18_contract.py",
+}
 DEV_ROOT = Path("C:/pm-ag-workspace/workspaces/cpu-counterevidence-proof-20261122")
 OPERATING = Path("C:/pm-ag-workspace/research")
 
@@ -35,15 +43,15 @@ def source_hash(source):
 def verify_frozen(directory, repo):
     manifest = load_json(directory / "EXECUTION_MANIFEST.json")
     expected_files = {"DESIGN.md", "DESIGN_REVIEW.json", "DESIGN_REGISTRATION.json", "FROZEN_CORE.py",
-                      "PREFLIGHT_RECEIPT.json", "UNIT_TESTS.txt", *SOURCE_FILES}
+                      "PREFLIGHT_RECEIPT.json", "UNIT_TESTS.txt", *SOURCE_FILES, *DEPENDENCIES}
     if (manifest.get("contract_id") != CONTRACT or set(manifest["files"]) != expected_files
             or manifest.get("limits") != {"max_wall_seconds": CPU_SECONDS, "max_rss_mib": RSS_MIB}
             or any(sha_file(directory / name) != digest for name, digest in manifest["files"].items())):
         raise RuntimeError("INTEGRITY_FAILURE:frozen implementation manifest")
-    for name in SOURCE_FILES:
-        if sha_file(directory / name) != source_hash(git(repo, "show", f"{manifest['commit']}:pm_autonomous/{name}")):
+    for name, source_path in {**{name: name for name in SOURCE_FILES}, **DEPENDENCIES}.items():
+        if sha_file(directory / name) != source_hash(git(repo, "show", f"{manifest['commit']}:pm_autonomous/{source_path}")):
             raise RuntimeError("INTEGRITY_FAILURE:frozen source differs from implementation commit")
-        if sha_file(directory / name) != source_hash(Path(__file__).with_name(name).read_text(encoding="utf-8").encode()):
+        if sha_file(directory / name) != source_hash((Path(__file__).parent / source_path).read_text(encoding="utf-8").encode()):
             raise RuntimeError("INTEGRITY_FAILURE:execution checkout differs from reviewed source")
     verified = {"DESIGN.md": DESIGN_SHA, "DESIGN_REVIEW.json": REVIEW_SHA, "FROZEN_CORE.py": CORE_SHA}
     if any(manifest["files"][name] != digest for name, digest in verified.items()):
@@ -98,9 +106,27 @@ def require_capacity(adapter):
         raise RuntimeError("WAIT_RESOURCE:CPU reserved or host pressure")
 
 
+def verify_worker(run, directory, inputs):
+    execution = load_json(run / "EXECUTION.json")
+    observation = load_json(run / "_input_observation.json")
+    if (execution["source_sha256"] != sha_file(directory / "counterevidence_assay.py")
+            or execution["input_sha256"] != sha_file(inputs)
+            or execution["input_observation_sha256"] != sha_file(run / "_input_observation.json")
+            or execution["harness_sha256"] != source_hash(RESEARCH_HARNESS_CODE.encode())
+            or execution["returncode"] != 0 or execution["timed_out_reason"] is not None
+            or execution["elapsed_seconds"] > CPU_SECONDS or execution["max_rss_mib"] != RSS_MIB
+            or execution["rss_mib"] > RSS_MIB or not execution["role_reads_restricted"]
+            or observation["input_open_count"] < 1
+            or observation["input_sha256"] != execution["input_sha256"]
+            or observation["source_sha256"] != execution["source_sha256"]
+            or observation["environment"]["core_sha256"] != CORE_SHA
+            or observation["environment"]["threads"] != CPU_THREAD_ENV):
+        raise RuntimeError("INTEGRITY_FAILURE:invalid sandbox or independent replay receipt")
+
+
 def execute(repo, directory):
     directory = directory.resolve(strict=True)
-    if directory.parent != DEV_ROOT.resolve() or directory.name != "frozen":
+    if directory.parent != DEV_ROOT.resolve() or directory.name != "frozen-v2":
         raise RuntimeError("FORBIDDEN_OPERATION:requires isolated development output root")
     adapter = get_platform_adapter()
     with adapter.host_lock(directory / "development.lock"):
@@ -123,7 +149,13 @@ def execute(repo, directory):
         if not issuance.is_file():
             once_write_json(issuance, {"input_sha256": sha_file(inputs), "registry_sha256": snapshot,
                                        "local_registry_sha256": sha_file(directory / "LOCAL_DEV_SEEDS.json"),
-                                       "issued_at_utc": utc_now_iso(), "count": 12})
+                                       "approval_sha256": approval_sha, "issued_at_utc": utc_now_iso(), "count": 12})
+        saved = load_json(issuance)
+        if (saved["input_sha256"] != sha_file(inputs)
+                or saved["local_registry_sha256"] != sha_file(directory / "LOCAL_DEV_SEEDS.json")
+                or saved["approval_sha256"] != approval_sha or saved["count"] != len(seeds)
+                or set(saved["registry_sha256"]) != set(snapshot) or set(seeds) & exclusion_snapshot()[0]):
+            raise RuntimeError("INTEGRITY_FAILURE:seed issuance custody changed")
         source = (directory / "counterevidence_assay.py").read_text(encoding="utf-8")
         outputs = {}
         for name in ("primary", "replay"):
@@ -135,6 +167,7 @@ def execute(repo, directory):
                 if any(record[key] != sha_file(run / file) for key, file in (
                         ("result_sha256", "RESULT.json"), ("execution_sha256", "EXECUTION.json"))):
                     raise RuntimeError("INTEGRITY_FAILURE:sealed CPU result changed")
+                verify_worker(run, directory, inputs)
                 outputs[name] = load_json(run / "RESULT.json")
                 continue
             if intent.is_file():
@@ -152,9 +185,7 @@ def execute(repo, directory):
             except RuntimeError as error:
                 once_write_json(run / "FAILURE.json", {"error": str(error)})
                 break
-            execution = load_json(run / "EXECUTION.json")
-            if execution["source_sha256"] != sha_file(directory / "counterevidence_assay.py") or execution["input_sha256"] != sha_file(inputs):
-                raise RuntimeError("INTEGRITY_FAILURE:CPU execution input or source changed")
+            verify_worker(run, directory, inputs)
             once_write_json(sealed, {"result_sha256": sha_file(run / "RESULT.json"), "execution_sha256": sha_file(run / "EXECUTION.json")})
         verdict = assess(seeds, outputs.get("primary", {}), outputs.get("replay", {}), sha_file(inputs))
         once_write_json(final, verdict)
