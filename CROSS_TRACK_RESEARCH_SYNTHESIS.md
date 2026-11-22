@@ -1,6 +1,6 @@
 # 교차 연구 증거 분석
 
-스냅샷 4a4c7025532303e5cc65e7532f360776d3d362e556c58646635deb3547fb6e23 · 2026-11-22T01:19:25.482774+00:00
+스냅샷 0090ff640521ac8a1c6a09984731d8ef78e8e2afeadf3b793c3b003926262888 · 2026-11-22T01:34:26.541197+00:00
 
 ## 관측된 결과
 
@@ -25,6 +25,8 @@
 - **조합 계획**. H-PM-CODEX-B-SHARED-COMPLETION-JOINT-RETURN-5F7C (DEV, SUPPORTED) · H6-experience-efficiency (FROZEN_CONFIRMATION, SUPPORTED). [Git CPU 전체 해시 원장 및 최근 원시 기록](https://github.com/9terry-student/ProtoMind-Growth/blob/75c7df6c745879dcd06389e56a61142c0651a31c/continuous-cpu-r000165-67f7ae38ead6cf9a.zip) · [Track B 동결 매니페스트](https://github.com/9terry-student/ProtoMind-Growth/blob/239c1fd2ffca0e44f566f326b0294e0fc4abcdbc/docs/v106_confirmation_freeze.json) · [Track B 실험 원장](https://github.com/9terry-student/ProtoMind-Growth/blob/239c1fd2ffca0e44f566f326b0294e0fc4abcdbc/docs/v106_experiment_ledger.json)
 - **능동 개입**. H-PM-CODEX-C-REFLECTION-REPEAT-OVERLAP-SIGN-42D7 (DEV, SUPPORTED) · H4-onpolicy-probe-direct (FROZEN_CONFIRMATION, INCONCLUSIVE). [Git CPU 전체 해시 원장 및 최근 원시 기록](https://github.com/9terry-student/ProtoMind-Growth/blob/75c7df6c745879dcd06389e56a61142c0651a31c/continuous-cpu-r000165-67f7ae38ead6cf9a.zip) · [Track B 동결 매니페스트](https://github.com/9terry-student/ProtoMind-Growth/blob/239c1fd2ffca0e44f566f326b0294e0fc4abcdbc/docs/v106_confirmation_freeze.json) · [Track B 실험 원장](https://github.com/9terry-student/ProtoMind-Growth/blob/239c1fd2ffca0e44f566f326b0294e0fc4abcdbc/docs/v106_experiment_ledger.json)
 - **지식 보존**. margin-guard (DEV, FALSIFIED) · H3-revisit-causal-control (FROZEN_CONFIRMATION, SUPPORTED). [P18 개발 마진 가드 반례](https://github.com/9terry-student/ProtoMind-Growth/blob/60dac056c1ee5c43681c0433990f4f3f85262969/p18_v8/artifacts/exp_b1_retention_stabilization.json) · [P18 보고서](https://github.com/9terry-student/ProtoMind-Growth/blob/60dac056c1ee5c43681c0433990f4f3f85262969/docs/P18_V8_SELF_INQUIRY_REPORT_KO.md) · [Track B 동결 매니페스트](https://github.com/9terry-student/ProtoMind-Growth/blob/239c1fd2ffca0e44f566f326b0294e0fc4abcdbc/docs/v106_confirmation_freeze.json) · [Track B 실험 원장](https://github.com/9terry-student/ProtoMind-Growth/blob/239c1fd2ffca0e44f566f326b0294e0fc4abcdbc/docs/v106_experiment_ledger.json)
+
+최신 원천 재확인이 필요한 스트림 track_b_v010.
 
 ## 연구 방향 편중
 
