@@ -112,16 +112,18 @@ def test_remote_kaggle_uses_private_cpu_and_never_resubmits_pending(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import json
+    import time
     import pm_autonomous.providers.kaggle_adapter as kaggle
 
     monkeypatch.setenv("PM_REMOTE_SUBMISSION_APPROVAL", "test-only-approval")
     monkeypatch.setenv("PM_KAGGLE_USERNAME", "exampleuser")
+    monkeypatch.setenv("PM_KAGGLE_CPU_FREE_VERIFIED_UNTIL", str(int(time.time()) + 3600))
     monkeypatch.setattr(kaggle.shutil, "which", lambda _name: "/nonexistent/fake-kaggle")
     events = []
     def fake_push(self, manifest, script_path):
         events.append(("push", manifest["kernel_ref"]))
         meta = json.loads((script_path.parent / "kernel-metadata.json").read_text(encoding="utf-8"))
-        assert meta["enable_gpu"] is False
+        assert meta["enable_gpu"] is meta["enable_tpu"] is False
         assert meta["enable_internet"] is False
         assert meta["is_private"] is True
         return {"accepted": True}
@@ -169,3 +171,35 @@ def test_cloudrun_no_unverified_free_quota_cannot_execute_locally(
             continuous_contract=True, remote_compute_budget_seconds=30,
         )
     assert not (tmp_path / "work/experiment_script.py").exists()
+
+
+def test_cpu_cli_contract_pins_version_and_uses_no_accelerator(tmp_path, monkeypatch):
+    import json
+    from pm_autonomous.providers import kaggle_adapter as kaggle
+
+    ref = "owner/pm-ag-cpu-test"
+    manifest = {"kernel_ref": ref}
+    cli_calls = []
+
+    def cli(args, **kwargs):
+        cli_calls.append(args)
+        if args[2] == "status":
+            return f'{ref}/1 has status "KernelWorkerStatus.RUNNING"\nFailure message: "complete"\n'
+        return ""
+
+    monkeypatch.setattr(kaggle, "_cpu_cli", cli)
+    metadata = {
+        "id": ref, "enable_gpu": False, "enable_tpu": False, "enable_internet": False, "is_private": True,
+    }
+    (tmp_path / "kernel-metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
+    transport = kaggle.KaggleCliCpuTransport()
+    transport.push(manifest, tmp_path / "kernel.py")
+    assert transport.status(manifest)["state"] == "RUNNING"
+    (tmp_path / "pm_remote_result.json").write_text("{}", encoding="utf-8")
+    transport.download(manifest, tmp_path, ["pm_remote_result.json"])
+    assert "--accelerator" not in cli_calls[0]
+    assert cli_calls[1][-1] == cli_calls[2][3] == f"{ref}/1"
+    (tmp_path / "kernel-metadata.json").write_text(json.dumps({**metadata, "enable_tpu": True}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="FORBIDDEN_OPERATION"):
+        transport.push(manifest, tmp_path / "kernel.py")
+    assert len(cli_calls) == 3

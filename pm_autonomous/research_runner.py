@@ -539,12 +539,18 @@ def run_research_source(
     core_source: Optional[Path] = None,
     python_info: Optional[Dict[str, Any]] = None,
     remote_compute_budget_seconds: Optional[float] = None,
+    execution_backend: Optional[str] = None,
+    remote_broker: Any = None,
+    remote_agent_id: str = "antigravity",
     clock: Callable[[], float] = time.monotonic,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Dict[str, Any]:
     """Execute research via isolated CPU subprocess, or explicitly selected remote CPU backend."""
     inspect_research_source(source)
-    backend = os.environ.get("PM_CONTINUOUS_CPU_BACKEND", "local").strip().lower()
+    backend = execution_backend
+    if backend is None:
+        backend = os.environ.get("PM_CONTINUOUS_CPU_BACKEND", "local") if continuous_contract else "local"
+    backend = backend.strip().lower()
     if backend not in {"local", "kaggle", "remote", "cloudrun"}:
         raise RuntimeError("WAIT_RESOURCE:UNKNOWN_REMOTE_CPU_BACKEND")
     if backend != "local":
@@ -560,7 +566,8 @@ def run_research_source(
             source=source, input_path=input_path, output_path=output_path,
             work_dir=work_dir, artifacts_dir=artifacts_dir, require_torch=require_torch,
             core_source=core_source, harness_source=RESEARCH_HARNESS_CODE,
-            compute_budget_seconds=float(budget),
+            compute_budget_seconds=float(budget), stop_path=stop_path,
+            broker=remote_broker, agent_id=remote_agent_id,
         )
     work_dir = Path(work_dir)
     artifacts_dir = Path(artifacts_dir)

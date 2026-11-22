@@ -168,11 +168,18 @@ class ContinuousKaggleController:
         return q
 
     def read_operation(self, directory: Path, operation: str, call: Callable[[], Any], now: Optional[float] = None) -> Any:
+        return self.read_provider(directory, operation, call, now=now, read_session=self.read_session)
+
+    @staticmethod
+    def read_provider(
+        directory: Path, operation: str, call: Callable[[], Any], *, now: Optional[float] = None,
+        read_session: str = "cpu", namespace: str = "GPU", redact: bool = False,
+    ) -> Any:
         """Bounded exponential backoff on reads only. Never retries submission."""
-        path = directory / f"GPU_{operation.upper()}_RETRY.json"
+        path = directory / f"{namespace}_{operation.upper()}_RETRY.json"
         retry = load_json(path) if path.exists() else {}
         now_ts = time.time() if now is None else float(now)
-        if retry.get("exhausted"):
+        if retry.get("exhausted") and namespace == "GPU":
             raise GPUFailure("GPU_READ_RETRY_EXHAUSTED", retry)
         if now_ts < float(retry.get("next_retry_at", 0)):
             raise GPUFailure("GPU_READ_BACKOFF", retry)
@@ -187,7 +194,7 @@ class ContinuousKaggleController:
             text = body.decode("utf-8", errors="replace").lower() if isinstance(body, bytes) else str(exc).lower()
             info: Dict[str, Any] = {
                 "error_type": type(exc).__name__,
-                "message": str(exc)[:500],
+                "message": None if redact else str(exc)[:500],
                 "http_status": code,
                 "response_sha256": hashlib.sha256(body).hexdigest() if isinstance(body, bytes) else None,
             }
@@ -215,7 +222,7 @@ class ContinuousKaggleController:
             elif code and code >= 500:
                 cause = "SERVICE_TEMPORARY"
 
-            count = int(retry.get("failures", 0)) + 1
+            count = min(8, int(retry.get("failures", 0)) + 1)
             delay = float(min(300, 10 * 2 ** min(count - 1, 5)))
             header = (getattr(resp, "headers", {}) or {}).get("Retry-After")
             if header:
@@ -227,7 +234,7 @@ class ContinuousKaggleController:
                     except (TypeError, ValueError, OverflowError):
                         pass
             next_state = {
-                "session": self.read_session,
+                "session": read_session,
                 "operation": operation,
                 "failures": count,
                 "cause": cause,
@@ -237,7 +244,7 @@ class ContinuousKaggleController:
                 "no_resubmit": True,
             }
             atomic_write_json(path, next_state)
-            with (path.parent / "GPU_READ_HISTORY.jsonl").open("a", encoding="utf-8") as fh:
+            with (path.parent / f"{namespace}_READ_HISTORY.jsonl").open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps({"observed_at": now_ts, **next_state}, sort_keys=True) + "\n")
             raise GPUFailure(
                 "GPU_READ_RETRY_EXHAUSTED" if next_state["exhausted"] else "GPU_READ_BACKOFF",
@@ -248,7 +255,7 @@ class ContinuousKaggleController:
             atomic_write_json(
                 path,
                 {
-                    "session": self.read_session,
+                    "session": read_session,
                     "operation": operation,
                     "failures": 0,
                     "next_retry_at": 0,
@@ -324,7 +331,7 @@ class ContinuousKaggleController:
             except Exception as exc:
                 once_write_json(
                     cycle_dir / "GPU_SUBMISSION_UNKNOWN.json",
-                    {"error_type": type(exc).__name__, "message": str(exc)[:500], "no_resubmit": True},
+                    {"error_type": type(exc).__name__, "message": None if redact else str(exc)[:500], "no_resubmit": True},
                 )
 
         remote = self.read_operation(cycle_dir, "remote", lambda: self.transport.status(m))

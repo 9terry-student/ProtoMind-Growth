@@ -8,19 +8,23 @@ ContraMamba's internal filesystem layout and Python environment.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from io import BytesIO
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 import base64
 import hashlib
 import json
 import os
 import re
+import math
 import shutil
 import subprocess
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Dict, Iterable, Optional
 
 from ..broker import ResourceBroker
-from ..core import AuthorityGate, RuntimePaths, load_json, once_write_json
+from ..core import AuthorityGate, RuntimePaths, digest, load_json, once_write_json, sha_file
 
 
 class KaggleTransport(ABC):
@@ -188,106 +192,104 @@ class PMKaggleAdapter:
 # Private, CPU-only Kaggle experiment transport for the existing continuous-CPU lane.
 # No Kaggle API call is made unless the user explicitly enables remote submissions.
 # The payload and result format are also reusable by a preapproved Cloud Run worker.
-_CPU_KERNEL_BODY = r'''
-import base64
-import hashlib
-import json
-import os
-from pathlib import Path
-import resource
-import subprocess
-import sys
-import time
+_MAX_RESULT_BYTES = 12 * 1024 * 1024
+_RUNTIME_FILES = (
+    "__init__.py", "adapters/__init__.py", "adapters/base.py", "adapters/linux.py", "adapters/windows.py",
+    "core.py", "isolation.py", "p18_contract.py", "research_runner.py",
+)
 
-bundle = json.loads(base64.b64decode(PM_PAYLOAD_B64).decode("utf-8"))
-root = Path("/kaggle/working/pm_cpu")
-work = root / "work"
-artifacts = root / "artifacts"
-work.mkdir(parents=True, exist_ok=True)
-artifacts.mkdir(parents=True, exist_ok=True)
-source = base64.b64decode(bundle["source_b64"])
-input_bytes = base64.b64decode(bundle["input_b64"])
-harness = base64.b64decode(bundle["harness_b64"])
-assert hashlib.sha256(input_bytes).hexdigest() == bundle["input_sha256"]
-assert hashlib.sha256(source).hexdigest() == bundle["source_sha256"]
-assert hashlib.sha256(harness).hexdigest() == bundle["harness_sha256"]
-code_path = work / "experiment_script.py"
-input_path = work / "INPUT.json"
-harness_path = work / "_research_harness.py"
-code_path.write_bytes(source)
-input_path.write_bytes(input_bytes)
-harness_path.write_bytes(harness)
-env = dict(os.environ)
-for key in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
-    env[key] = "1"
-env["PM_CONTINUOUS_CPU_CONTRACT"] = "1"
-env["PM_REQUIRE_TORCH"] = "1" if bundle["require_torch"] else "0"
-env["PM_RESEARCH_READ_ROOTS"] = json.dumps(
-    [str(work.resolve()), str(artifacts.resolve()), str(Path(sys.executable).resolve().parent)])
-env["PM_RESEARCH_READ_FILES"] = json.dumps([str(input_path.resolve())])
-env.pop("PYTHONPATH", None)
-env.pop("PM_BASELINE_ROOT", None)
-env["PYTHONDONTWRITEBYTECODE"] = "1"
-if bundle["core_b64"] is not None:
-    core_path = work / "protomind_inquiry_core.py"
-    core_path.write_bytes(base64.b64decode(bundle["core_b64"]))
-    assert hashlib.sha256(core_path.read_bytes()).hexdigest() == bundle["core_sha256"]
-    env["PM_CONTINUOUS_CORE_SOURCE"] = str(core_path)
-start = time.monotonic()
-out_path = work / "_stdout.log"
-err_path = work / "_stderr.log"
-with out_path.open("wb") as stdout, err_path.open("wb") as stderr:
-    process = subprocess.run(
-        [sys.executable, "-X", "utf8", str(harness_path), str(code_path),
-         str(input_path), bundle["input_sha256"], str(work), str(artifacts)],
-        cwd=str(work), env=env, stdout=stdout, stderr=stderr,
-        timeout=float(bundle["compute_budget_seconds"]), check=False)
-elapsed = round(time.monotonic() - start, 3)
-if process.returncode != 0:
-    raise RuntimeError("REMOTE_RESEARCH_CHILD_FAILED")
-last = out_path.read_text(encoding="utf-8").strip().splitlines()[-1]
-result = json.loads(last)
-if result.get("input_sha256") != bundle["input_sha256"]:
-    raise RuntimeError("REMOTE_INPUT_HASH_DRIFT")
-observation = json.loads((work / "_input_observation.json").read_text(encoding="utf-8"))
-if (observation.get("input_sha256") != bundle["input_sha256"]
-        or observation.get("source_sha256") != bundle["source_sha256"]
-        or observation.get("input_open_count", 0) < 1):
-    raise RuntimeError("REMOTE_OBSERVATION_DRIFT")
-file_data = {}
-file_hashes = {}
-total_bytes = 0
-for path in sorted(artifacts.rglob("*")):
-    if path.is_symlink():
-        raise RuntimeError("REMOTE_SYMLINK_DENIED")
-    if not path.is_file():
-        continue
-    rel = path.relative_to(artifacts).as_posix()
-    content = path.read_bytes()
-    total_bytes += len(content)
-    if total_bytes > 8 * 1024 * 1024 or len(file_data) >= 256:
-        raise RuntimeError("REMOTE_ARTIFACT_LIMIT")
-    file_data[rel] = base64.b64encode(content).decode("ascii")
-    file_hashes[rel] = hashlib.sha256(content).hexdigest()
-rss = round(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024, 2)
-if rss > 2048:
-    raise RuntimeError("REMOTE_RSS_LIMIT")
-execution = {
-    "input_sha256": bundle["input_sha256"],
-    "source_sha256": bundle["source_sha256"],
-    "harness_sha256": bundle["harness_sha256"],
-    "elapsed_seconds": elapsed,
-    "rss_mib": rss,
-    "artifact_sha256": file_hashes,
-}
-envelope = {
-    "schema": "pm_remote_cpu_result_v1", "job_sha256": bundle["job_sha256"],
-    "result": result, "observation": observation, "execution": execution,
-    "artifacts_b64": file_data,
-}
-(Path("/kaggle/working") / "pm_remote_result.json").write_text(
-    json.dumps(envelope, separators=(",", ":")), encoding="utf-8")
+_CPU_KERNEL_BODY = r'''
+import base64, hashlib, json, sys, tempfile, time
+from pathlib import Path
+
+def execute():
+    start = time.monotonic()
+    bundle = json.loads(base64.b64decode(PM_PAYLOAD_B64))
+    checksum = bundle.pop("job_sha256")
+    if hashlib.sha256(json.dumps(bundle, sort_keys=True, separators=(",", ":")).encode()).hexdigest() != checksum:
+        raise RuntimeError("CPU payload checksum")
+    with tempfile.TemporaryDirectory(prefix="pm-kaggle-cpu-") as temp:
+        root = Path(temp)
+        runtime = root / "runtime.zip"
+        runtime.write_bytes(base64.b64decode(bundle["runtime_b64"]))
+        sys.path.insert(0, str(runtime))
+        from pm_autonomous.adapters import get_platform_adapter
+        from pm_autonomous.core import digest, load_json, sha_file
+        from pm_autonomous.research_runner import RESEARCH_HARNESS_CODE, run_research_source
+
+        source = base64.b64decode(bundle["source_b64"])
+        inp = root / "INPUT.json"
+        inp.write_bytes(base64.b64decode(bundle["input_b64"]))
+        if (sha_file(inp) != bundle["input_sha256"]
+                or hashlib.sha256(source).hexdigest() != bundle["source_sha256"]
+                or hashlib.sha256(RESEARCH_HARNESS_CODE.encode()).hexdigest() != bundle["harness_sha256"]):
+            raise RuntimeError("CPU input/source/harness checksum")
+        core = None
+        if bundle["core_b64"] is not None:
+            core = root / "protomind_inquiry_core.py"
+            core.write_bytes(base64.b64decode(bundle["core_b64"]))
+            if sha_file(core) != bundle["core_sha256"]:
+                raise RuntimeError("CPU Core checksum")
+        work, artifacts = root / "work", root / "artifacts"
+        try:
+            result = run_research_source(
+                source=source.decode("utf-8"), input_path=inp, output_path=work / "RESULT.json",
+                work_dir=work, artifacts_dir=artifacts, repo_root=root, baseline_root=root,
+                adapter=get_platform_adapter(), continuous_contract=True, core_source=core,
+                require_torch=bundle["require_torch"], execution_backend="local",
+                deadline=start + bundle["compute_budget_seconds"], max_rss_mib=2048.0,
+                stall_timeout=30.0, spin_timeout=45.0,
+            )
+        except (RuntimeError, ValueError) as exc:
+            detail = str(exc)
+            if detail.startswith("TRANSIENT_FAILURE:RESEARCH_INVALID_JSON:"):
+                failure = "RESEARCH_INVALID_JSON"
+            elif detail.startswith("TRANSIENT_FAILURE:RESEARCH_CODE:") and any(
+                    error in detail for error in ("NameError:", "TypeError:", "AssertionError:", "IndexError:")):
+                failure = "RESEARCH_CODE"
+            else:
+                failure = "REMOTE_WORKER_DID_NOT_VERIFY"
+            return {"schema": "pm_remote_cpu_result_v2", "job_sha256": checksum, "failure": failure}
+        execution = load_json(work / "EXECUTION.json")
+        observation = (work / "_input_observation.json").read_bytes()
+        artifacts_b64, size = {}, 0
+        for name, expected in execution["artifact_sha256"].items():
+            path = artifacts / name
+            size += path.stat().st_size
+            if path.is_symlink() or size > 8 * 1024 * 1024 or len(artifacts_b64) >= 256 or sha_file(path) != expected:
+                raise RuntimeError("CPU artifact bounds or checksum")
+            artifacts_b64[name] = base64.b64encode(path.read_bytes()).decode()
+        execution = {key: execution[key] for key in (
+            "input_sha256", "source_sha256", "harness_sha256", "role_reads_restricted",
+            "input_observation_sha256", "artifact_sha256", "rss_mib", "returncode", "timed_out_reason",
+        )}
+        execution["elapsed_seconds"] = round(time.monotonic() - start, 3)
+        return {
+            "schema": "pm_remote_cpu_result_v2", "job_sha256": checksum,
+            "result": result, "result_sha256": digest(result),
+            "observation_b64": base64.b64encode(observation).decode(),
+            "execution": execution, "artifacts_b64": artifacts_b64,
+        }
+
+try:
+    encoded = json.dumps(execute(), separators=(",", ":"), allow_nan=False).encode()
+    if len(encoded) > 12 * 1024 * 1024:
+        raise RuntimeError("CPU output bound")
+    (Path("/kaggle/working") / "pm_remote_result.json").write_bytes(encoded)
+except Exception:
+    raise SystemExit("ProtoMind CPU wrapper failed") from None
 '''
+
+
+def _cpu_runtime():
+    """Package the existing sandbox runner and its dependencies only."""
+    package = Path(__file__).resolve().parents[1]
+    contents = BytesIO()
+    with ZipFile(contents, "w") as archive:
+        for filename in _RUNTIME_FILES:
+            archive.writestr(ZipInfo("pm_autonomous/" + filename), (package / filename).read_bytes(),
+                             compress_type=ZIP_DEFLATED)
+    return base64.b64encode(contents.getvalue()).decode("ascii")
 
 
 def _cpu_cli(args: list[str], *, timeout: int = 90) -> str:
@@ -298,8 +300,8 @@ def _cpu_cli(args: list[str], *, timeout: int = 90) -> str:
     try:
         process = subprocess.run(
             [command, *args[1:]], capture_output=True, text=True, timeout=timeout, check=False)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:provider command failed or timed out") from exc
+    except (OSError, subprocess.TimeoutExpired):
+        raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:provider command failed or timed out") from None
     if process.returncode:
         raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:provider command returned nonzero")
     return process.stdout
@@ -309,32 +311,35 @@ class KaggleCliCpuTransport(KaggleTransport):
     """Actual free CPU Kaggle CLI transport; never requests GPU or paid resources."""
 
     def status(self, manifest: Dict[str, Any]) -> Dict[str, Any]:
-        out = _cpu_cli(["kaggle", "kernels", "status", manifest["kernel_ref"]])
-        normalized = out.lower()
-        if "complete" in normalized:
-            state = "COMPLETE"
-        elif "error" in normalized or "cancel" in normalized:
-            state = "ERROR"
-        elif any(x in normalized for x in ("queued", "pending", "running", "initializing")):
+        ref = manifest["kernel_ref"] + "/1"
+        out = _cpu_cli(["kaggle", "kernels", "status", ref])
+        match = re.search(r'^' + re.escape(ref) + r' has status "(?:KernelWorkerStatus\.)?([A-Z_]+)"$',
+                          out, re.MULTILINE | re.IGNORECASE)
+        state = match[1].upper() if match else "UNKNOWN"
+        if state in {"QUEUED", "PENDING", "RUNNING", "INITIALIZING"}:
             state = "RUNNING"
-        else:
+        elif state in {"CANCELLED", "CANCELED", "ERROR"}:
+            state = "ERROR"
+        elif state != "COMPLETE":
             raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:unrecognized Kaggle worker status")
         return {"state": state, "kernel_ref": manifest["kernel_ref"], "telemetry_mode": "OBSERVED"}
 
     def push(self, manifest: Dict[str, Any], script_path: Path) -> Dict[str, Any]:
         metadata = json.loads((script_path.parent / "kernel-metadata.json").read_text(encoding="utf-8"))
         if (metadata.get("id") != manifest["kernel_ref"]
-                or metadata.get("enable_gpu") is not False
-                or metadata.get("enable_internet") is not False
+                or any(metadata.get(key) is not False for key in ("enable_gpu", "enable_tpu", "enable_internet"))
+                or any(metadata.get(key) for key in ("machine_shape", "dataset_sources", "competition_sources",
+                                                      "kernel_sources", "model_sources", "id_no"))
                 or metadata.get("is_private") is not True):
             raise RuntimeError("FORBIDDEN_OPERATION:unsafe Kaggle CPU kernel metadata")
-        _cpu_cli(["kaggle", "kernels", "push", "-p", str(script_path.parent)], timeout=120)
+        _cpu_cli(["kaggle", "kernels", "push", "-p", str(script_path.parent), "--timeout", "180"], timeout=120)
         return {"kernel_ref": manifest["kernel_ref"], "accepted": True, "telemetry_mode": "OBSERVED"}
 
     def download(self, manifest: Dict[str, Any], dest: Path,
                  required_filenames: Iterable[str]) -> Dict[str, Any]:
         dest.mkdir(parents=True, exist_ok=True)
-        _cpu_cli(["kaggle", "kernels", "output", manifest["kernel_ref"], "-p", str(dest), "--force"])
+        _cpu_cli(["kaggle", "kernels", "output", manifest["kernel_ref"] + "/1", "-p", str(dest), "--force",
+                  "--quiet", "--file-pattern", r"^pm_remote_result\.json$"])
         paths = {}
         for name in required_filenames:
             path = dest / name
@@ -348,9 +353,28 @@ def run_kaggle_cpu_source(
     *, source: str, input_path: Path, output_path: Path, work_dir: Path,
     artifacts_dir: Path, require_torch: bool, core_source: Optional[Path],
     harness_source: str, compute_budget_seconds: float,
+    stop_path: Optional[Path] = None, broker: Optional[ResourceBroker] = None,
+    agent_id: str = "antigravity",
 ) -> Dict[str, Any]:
-    """Resume one immutable Kaggle CPU submission; never resubmit ambiguous work."""
-    from ..core import atomic_write_json, sha_file
+    """Dispatch once or recover the immutable version after approval removal."""
+    from ..adapters import get_platform_adapter
+
+    if (type(compute_budget_seconds) not in (int, float) or not math.isfinite(compute_budget_seconds)
+            or not 0 < compute_budget_seconds <= 60):
+        raise RuntimeError("WAIT_RESOURCE:REMOTE_CPU_BUDGET_INVALID")
+    workspace = work_dir / "_remote_kaggle"
+    workspace.mkdir(parents=True, exist_ok=True)
+    with get_platform_adapter().host_lock(workspace / "dispatch.lock"):
+        return _run_kaggle_locked(
+            source, input_path, output_path, work_dir, artifacts_dir, require_torch, core_source,
+            harness_source, compute_budget_seconds, stop_path, broker, agent_id,
+        )
+
+
+def _run_kaggle_locked(source, input_path, output_path, work_dir, artifacts_dir, require_torch,
+                       core_source, harness_source, compute_budget_seconds, stop_path, broker, agent_id):
+    from .continuous_kaggle import ContinuousKaggleController, GPUFailure
+
     approval = os.environ.get("PM_REMOTE_SUBMISSION_APPROVAL", "")
     username = os.environ.get("PM_KAGGLE_USERNAME", "")
     work_dir = Path(work_dir)
@@ -360,14 +384,26 @@ def run_kaggle_cpu_source(
     intent_exists = (workspace / "SUBMIT_INTENT.json").is_file()
     if not intent_exists and (not approval or not re.fullmatch(r"[A-Za-z0-9_-]{3,50}", username)):
         raise RuntimeError("WAIT_RESOURCE:REMOTE_APPROVAL_OR_KAGGLE_ACCOUNT_MISSING")
-    if not shutil.which("kaggle"):
-        raise RuntimeError("WAIT_RESOURCE:REMOTE_CLIENT_UNAVAILABLE")
+    if not intent_exists:
+        try:
+            free_until = int(os.environ.get("PM_KAGGLE_CPU_FREE_VERIFIED_UNTIL", "0"))
+        except ValueError:
+            free_until = 0
+        now = time.time()
+        if not now < free_until <= now + 86_400:
+            raise RuntimeError("WAIT_RESOURCE:KAGGLE_FREE_CPU_ATTESTATION_REQUIRED")
+        if not shutil.which("kaggle"):
+            raise RuntimeError("WAIT_RESOURCE:REMOTE_CLIENT_UNAVAILABLE")
+    if stop_path is not None and stop_path.exists():
+        raise RuntimeError("STOPPED:operator request before Kaggle CPU operation")
     if intent_exists:
         existing_manifest = load_json(workspace / "SUBMIT_INTENT.json")["manifest"]
         username = existing_manifest["kernel_ref"].split("/", 1)[0]
     source_sha = hashlib.sha256(source.encode("utf-8")).hexdigest()
     input_sha = sha_file(input_path)
     core_bytes = Path(core_source).read_bytes() if core_source is not None else None
+    if input_path.stat().st_size + len(source.encode("utf-8")) + len(core_bytes or b"") > 512 * 1024:
+        raise RuntimeError("WAIT_RESOURCE:Kaggle CPU inputs exceed upload bound")
     package = {
         "source_b64": base64.b64encode(source.encode("utf-8")).decode("ascii"),
         "input_b64": base64.b64encode(input_path.read_bytes()).decode("ascii"),
@@ -377,8 +413,17 @@ def run_kaggle_cpu_source(
         "core_b64": base64.b64encode(core_bytes).decode("ascii") if core_bytes is not None else None,
         "core_sha256": hashlib.sha256(core_bytes).hexdigest() if core_bytes is not None else None,
         "require_torch": bool(require_torch),
+        "runtime_b64": None if intent_exists else _cpu_runtime(),
         "compute_budget_seconds": round(float(compute_budget_seconds), 3),
     }
+    package_path = workspace / "PACKAGE.json"
+    if intent_exists:
+        if not package_path.is_file():
+            raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:existing CPU intent predates verified result contract")
+        saved = load_json(package_path)
+        if any(saved.get(key) != value for key, value in package.items() if key != "runtime_b64"):
+            raise RuntimeError("INTEGRITY_FAILURE:remote CPU package inputs changed")
+        package = saved
     immutable = json.dumps(package, sort_keys=True, separators=(",", ":")).encode("utf-8")
     package["job_sha256"] = hashlib.sha256(immutable).hexdigest()
     jobsha = package["job_sha256"]
@@ -402,66 +447,142 @@ def run_kaggle_cpu_source(
         metadata = {
             "id": manifest["kernel_ref"], "title": slug,
             "code_file": "kernel.py", "language": "python", "kernel_type": "script",
-            "is_private": True, "enable_gpu": False, "enable_internet": False,
-            "dataset_sources": [], "competition_sources": [], "kernel_sources": [],
+            "is_private": True, "enable_gpu": False, "enable_tpu": False, "enable_internet": False,
+            "dataset_sources": [], "competition_sources": [], "kernel_sources": [], "model_sources": [],
         }
         (script_dir / "kernel-metadata.json").write_text(
             json.dumps(metadata, sort_keys=True), encoding="utf-8")
+        once_write_json(package_path, {key: value for key, value in package.items() if key != "job_sha256"})
         once_write_json(intent, {"manifest": manifest, "script_sha256": sha_file(script_dir / "kernel.py"),
                                  "metadata_sha256": sha_file(script_dir / "kernel-metadata.json"),
                                  "submitted_at": time.time(), "no_resubmit": True})
+        if broker is not None:
+            try:
+                broker.register_remote_intent(intent_key=slug, resource="kaggle-cpu", agent_id=agent_id,
+                                              kernel_ref=manifest["kernel_ref"], payload={"job_sha256": jobsha})
+            except Exception:
+                raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:remote broker intent requires reconciliation") from None
+        if stop_path is not None and stop_path.exists():
+            raise RuntimeError("STOPPED:operator request before Kaggle CPU submission")
         try:
             receipt = transport.push(manifest, script_dir / "kernel.py")
-        except Exception as exc:
-            raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:submission must be reconciled by status") from exc
+        except Exception:
+            raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:submission must be reconciled by status") from None
         once_write_json(workspace / "SUBMIT_RESULT.json", receipt)
 
     result_cache = workspace / "COLLECTED.json"
+
+    def read(operation, call):
+        try:
+            return ContinuousKaggleController.read_provider(
+                workspace, operation, call, namespace="CPU", redact=True,
+            )
+        except GPUFailure:
+            raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:Kaggle read deferred") from None
+
     if result_cache.is_file():
         envelope = load_json(result_cache)
     else:
-        status = transport.status(manifest)
+        status = read("status", lambda: transport.status(manifest))
+        if status.get("kernel_ref", manifest["kernel_ref"]) != manifest["kernel_ref"]:
+            raise RuntimeError("INTEGRITY_FAILURE:remote CPU status identity")
         if status["state"] == "RUNNING":
             raise RuntimeError("WAIT_RESOURCE:REMOTE_CPU_PENDING")
         if status["state"] != "COMPLETE":
             raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:Kaggle terminal non-success")
-        download_dir = workspace / "download"
-        files = transport.download(manifest, download_dir, ["pm_remote_result.json"])
-        envelope = load_json(Path(files["files"]["pm_remote_result.json"]))
-        once_write_json(result_cache, envelope)
-
-    if envelope.get("schema") != "pm_remote_cpu_result_v1" or envelope.get("job_sha256") != jobsha:
-        raise RuntimeError("INTEGRITY_FAILURE:remote CPU result identity mismatch")
-    execution = envelope["execution"]
-    observation = envelope["observation"]
-    if (execution["input_sha256"] != input_sha or execution["source_sha256"] != source_sha
-            or execution["harness_sha256"] != package["harness_sha256"]
-            or observation.get("input_open_count", 0) < 1
-            or observation.get("input_sha256") != input_sha
-            or observation.get("source_sha256") != source_sha):
-        raise RuntimeError("INTEGRITY_FAILURE:remote CPU source/input/harness verification failed")
+        if stop_path is not None and stop_path.exists():
+            raise RuntimeError("STOPPED:operator request before Kaggle CPU collection")
+        with TemporaryDirectory(prefix="download-", dir=workspace) as tmp:
+            download_dir = Path(tmp)
+            read("output", lambda: transport.download(manifest, download_dir, ["pm_remote_result.json"]))
+            path = download_dir / "pm_remote_result.json"
+            if not path.is_file() or path.is_symlink() or path.stat().st_size > _MAX_RESULT_BYTES:
+                raise RuntimeError("INTEGRITY_FAILURE:remote CPU result missing or too large")
+            try:
+                envelope = load_json(path)
+            except ValueError:
+                raise RuntimeError("INTEGRITY_FAILURE:malformed remote CPU result") from None
+    result, execution, observation, artifacts = _verify_cpu_result(envelope, package)
+    once_write_json(result_cache, envelope)
     artifacts_dir.mkdir(parents=True, exist_ok=True)
-    if set(envelope["artifacts_b64"]) != set(execution["artifact_sha256"]):
-        raise RuntimeError("INTEGRITY_FAILURE:remote artifact manifest incomplete")
-    for name, body in envelope["artifacts_b64"].items():
-        rel = Path(name)
-        if rel.is_absolute() or ".." in rel.parts or "\\" in name:
-            raise RuntimeError("INTEGRITY_FAILURE:unsafe remote artifact path")
-        dest = artifacts_dir / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        content = base64.b64decode(body, validate=True)
-        if hashlib.sha256(content).hexdigest() != execution["artifact_sha256"].get(name):
-            raise RuntimeError("INTEGRITY_FAILURE:remote artifact digest mismatch")
-        if dest.exists() and dest.read_bytes() != content:
-            raise RuntimeError("INTEGRITY_FAILURE:remote artifact conflict")
-        if not dest.exists():
-            dest.write_bytes(content)
-    atomic_write_json(work_dir / "_input_observation.json", observation)
-    atomic_write_json(work_dir / "EXECUTION.json", execution)
-    if envelope["result"].get("input_sha256") != input_sha:
-        raise RuntimeError("INTEGRITY_FAILURE:remote result input hash mismatch")
-    if output_path.exists() and load_json(output_path) != envelope["result"]:
-        raise RuntimeError("INTEGRITY_FAILURE:remote result conflict")
-    if not output_path.exists():
-        once_write_json(output_path, envelope["result"])
-    return envelope["result"]
+    for name, content in artifacts.items():
+        _write_verified_file(artifacts_dir.joinpath(*name.split("/")), content, root=artifacts_dir)
+    _write_verified_file(work_dir / "_input_observation.json", observation, root=work_dir)
+    once_write_json(work_dir / "EXECUTION.json", execution)
+    once_write_json(output_path, result)
+    return result
+
+
+def _verify_cpu_result(envelope, package):
+    from ..research_runner import CPU_THREAD_ENV
+
+    try:
+        if (envelope.get("schema") != "pm_remote_cpu_result_v2"
+                or envelope.get("job_sha256") != package["job_sha256"]):
+            raise ValueError
+        if "failure" in envelope:
+            if set(envelope) != {"schema", "job_sha256", "failure"}:
+                raise ValueError
+            failure = envelope["failure"]
+            if failure == "REMOTE_WORKER_DID_NOT_VERIFY":
+                raise RuntimeError("WAIT_RESOURCE:remote worker ended without verified evidence")
+            if failure in {"RESEARCH_CODE", "RESEARCH_INVALID_JSON"}:
+                raise RuntimeError(f"{failure}:Kaggle sandbox reported an experiment error")
+            raise ValueError
+        execution, result = envelope["execution"], envelope["result"]
+        raw_observation = base64.b64decode(envelope["observation_b64"], validate=True)
+        observation = json.loads(raw_observation)
+        environment = observation["environment"]
+        if (any(execution[k] != package[k] for k in ("input_sha256", "source_sha256", "harness_sha256"))
+                or any(observation[k] != package[k] for k in ("input_sha256", "source_sha256"))
+                or type(observation["input_open_count"]) is not int or observation["input_open_count"] < 1
+                or execution["input_observation_sha256"] != hashlib.sha256(raw_observation).hexdigest()
+                or type(execution["elapsed_seconds"]) not in (int, float)
+                or not 0 < execution["elapsed_seconds"] <= package["compute_budget_seconds"]
+                or type(execution["rss_mib"]) not in (int, float) or not 0 < execution["rss_mib"] <= 2048
+                or type(execution["returncode"]) is not int or execution["returncode"] != 0
+                or execution["timed_out_reason"] is not None or execution["role_reads_restricted"] is not True
+                or environment["threads"] != CPU_THREAD_ENV or environment["core_sha256"] != package["core_sha256"]
+                or not environment["native_pools"]
+                or any(type(p["num_threads"]) is not int or p["num_threads"] != 1 for p in environment["native_pools"])
+                or result["input_sha256"] != package["input_sha256"] or digest(result) != envelope["result_sha256"]):
+            raise ValueError
+        files, hashes = envelope["artifacts_b64"], execution["artifact_sha256"]
+        if set(files) != set(hashes) or len(files) > 256:
+            raise ValueError
+        verified, folded, size = {}, set(), 0
+        for name, body in files.items():
+            if (len(name) > 200 or name.casefold() in folded
+                    or any(not re.fullmatch(r"[A-Za-z0-9_.-]+", part) or part.endswith(".")
+                           or re.fullmatch(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])", part.split(".")[0], re.I)
+                           for part in name.split("/"))):
+                raise ValueError
+            folded.add(name.casefold())
+            content = base64.b64decode(body, validate=True)
+            size += len(content)
+            if size > 8 * 1024 * 1024 or hashlib.sha256(content).hexdigest() != hashes[name]:
+                raise ValueError
+            verified[name] = content
+        if any(parent.as_posix().casefold() in folded
+               for name in files for parent in PurePosixPath(name).parents if parent.parts):
+            raise ValueError
+    except (KeyError, TypeError, ValueError, AttributeError):
+        raise RuntimeError("INTEGRITY_FAILURE:remote CPU result, observation or artifact binding") from None
+    return result, execution, raw_observation, verified
+
+
+def _write_verified_file(path, content, *, root):
+    if not path.resolve().is_relative_to(root.resolve()) or path.is_symlink():
+        raise RuntimeError("INTEGRITY_FAILURE:unsafe remote evidence destination")
+    if path.is_file():
+        if path.read_bytes() != content:
+            raise RuntimeError("INTEGRITY_FAILURE:local remote evidence conflict")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+        temp.write(content)
+        tmp = Path(temp.name)
+    try:
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)

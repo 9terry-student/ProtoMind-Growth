@@ -20,6 +20,7 @@ from hashlib import sha256
 import json
 import math
 import os
+import re
 from pathlib import Path
 import shutil
 import sys
@@ -756,10 +757,6 @@ def _codex_role_turn(
                         or sent.get("prompt_sha256") != sha_file(prompt_path) or not schema_path.is_file()
                         or load_json(schema_path) != transport):
                     raise RuntimeError("UNKNOWN_OUTCOME:completed stream lacks a matching clean native exit")
-                try:
-                    parsed = _decode_response(answer, transport)
-                except InvalidCodexResponse as exc:
-                    raise ValueError(f"malformed Codex JSON response: {exc}") from exc
                 completion = last / "COMPLETION.json"
                 events_sha = sha_file(events_path)
                 if completion.is_file():
@@ -772,6 +769,10 @@ def _codex_role_turn(
                         "thread_id": thread_id, "usage": usage, "completed_at": utc_now_iso(),
                         "events_sha256": events_sha,
                     })
+                try:
+                    parsed = _decode_response(answer, transport)
+                except InvalidCodexResponse as exc:
+                    raise ValueError(f"malformed Codex JSON response: {exc}") from exc
                 once_write_json(result_path, parsed)
                 return parsed
             # A confirmed, zero-work quota rejection may be retried after admission
@@ -828,16 +829,16 @@ def _codex_role_turn(
     if category != "COMPLETED":
         raise RuntimeError(f"{category}:Codex {role} turn did not complete")
 
-    try:
-        parsed = _decode_response(answer, transport)
-    except InvalidCodexResponse as exc:
-        raise ValueError(f"malformed Codex JSON response: {exc}") from exc
     once_write_json(attempt / "COMPLETION.json", {
         "thread_id": thread_id,
         "usage": usage,
         "completed_at": utc_now_iso(),
         "events_sha256": sha_file(attempt / "events.jsonl"),
     })
+    try:
+        parsed = _decode_response(answer, transport)
+    except InvalidCodexResponse as exc:
+        raise ValueError(f"malformed Codex JSON response: {exc}") from exc
     once_write_json(result_path, parsed)
     return parsed
 
@@ -871,14 +872,14 @@ def _codex_usage_by_role(cycle_dir: Path) -> Dict[str, Dict[str, int]]:
         role = receipt.parent.parent.name.split("-", 1)[0]
         if role not in roles:
             continue
-        usage = load_json(receipt).get("usage") or {}
-        if not isinstance(usage, dict):
+        usage = load_json(receipt).get("usage")
+        if (not isinstance(usage, dict)
+                or any(type(usage.get(key)) is not int or usage[key] < 0
+                       for key in ("input_tokens", "cached_input_tokens", "output_tokens"))):
             continue
         roles[role]["turns"] += 1
         for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
-            value = usage.get(key)
-            if type(value) is int and value >= 0:
-                roles[role][key] += value
+            roles[role][key] += usage[key]
     return roles
 
 
@@ -890,6 +891,50 @@ def _log_progress(msg: str) -> None:
         pass
 
 
+def _cycle_cpu_backend(cycle_dir: Path, workspaces_root: Path) -> str:
+    requested = os.environ.get("PM_CONTINUOUS_CPU_BACKEND", "local").strip().lower()
+    requested = "kaggle" if requested == "remote" else requested
+    binding = cycle_dir / "CPU_EXECUTION_BACKEND.json"
+    if binding.is_file():
+        backend = load_json(binding)["backend"]
+        if backend != requested and requested != "local":
+            raise RuntimeError("WAIT_RESOURCE:configured CPU backend differs from immutable cycle binding")
+        return backend
+    # Older development runs may already have an intent without this binding.
+    work = workspaces_root / "continuous_cpu" / cycle_dir.name
+    if any(work.glob("attempt-*/*/remote-*/_remote_kaggle/SUBMIT_INTENT.json")):
+        requested = "kaggle"
+    if requested not in {"local", "kaggle", "cloudrun"}:
+        raise RuntimeError("WAIT_RESOURCE:UNKNOWN_REMOTE_CPU_BACKEND")
+    if requested != "local":
+        once_write_json(binding, {"backend": requested})
+    return requested
+
+
+def _compact_executor_failure(source: str, error: Exception, attempt: int) -> Dict[str, Any]:
+    message = str(error)
+    if isinstance(error, SyntaxError):
+        category, line = "SYNTAX", error.lineno
+        message = error.msg
+    else:
+        prefix, _, suffix = message.partition(":")
+        category = suffix.split(":", 1)[0] if prefix == "TRANSIENT_FAILURE" else prefix
+        if not re.fullmatch(r"[A-Z_]{3,64}", category):
+            category = "INVALID_SOURCE_OR_RESULT"
+        match = re.search(r'experiment_script\.py", line (\d+)', message)
+        line = int(match[1]) if match else None
+    lines = source.splitlines()
+    if line and 1 <= line <= len(lines):
+        start, end = max(0, line - 8), line + 7
+        excerpt = "\n".join(lines[start:end])[:1600]
+    else:
+        start = 0
+        excerpt = source if len(source) <= 1600 else source[:800] + "\n…\n" + source[-800:]
+    return {"attempt": attempt, "category": category, "error": message[-600:],
+            "source_sha256": sha256(source.encode("utf-8")).hexdigest(),
+            "excerpt_start_line": start + 1, "source_excerpt": excerpt}
+
+
 def _run_portfolio_worker(
     *, cycle_dir: Path, name: str, attempt: int, source: str, input_path: Path,
     input_sha: str, seeds: List[int], core_source: Optional[Path], deadline: float,
@@ -897,6 +942,8 @@ def _run_portfolio_worker(
 ) -> tuple[Dict[str, Any], Dict[str, Any]]:
     receipt_path = cycle_dir / f"WORKER-{attempt}-{name}.json"
     source_sha = sha256(source.encode("utf-8")).hexdigest()
+    remote = run_options.get("execution_backend") == "kaggle"
+    worker_dir = work_dir / ("remote-" + name) if remote else None
     expected = {"input_sha256": input_sha, "source_sha256": source_sha,
                 "core_sha256": sha_file(core_source) if core_source is not None else None}
     if receipt_path.is_file():
@@ -904,7 +951,7 @@ def _run_portfolio_worker(
     else:
         # An interrupted attempt leaves logs but no receipt. A fresh directory
         # avoids using files or process observations from the interrupted worker.
-        worker_dir = work_dir / ("remote-" + name if os.environ.get("PM_CONTINUOUS_CPU_BACKEND", "local") != "local" else uuid.uuid4().hex[:12])
+        worker_dir = worker_dir or work_dir / uuid.uuid4().hex[:12]
         worker_artifacts = artifacts_dir / worker_dir.name
         result = run_research_source(
             source=source, input_path=input_path, output_path=worker_dir / "RESULT.json",
@@ -923,6 +970,30 @@ def _run_portfolio_worker(
             "elapsed_seconds": execution["elapsed_seconds"], "rss_mib": execution["rss_mib"],
             "artifact_sha256": execution["artifact_sha256"],
         }
+    if remote:
+        worker_artifacts = artifacts_dir / worker_dir.name
+        execution_path = worker_dir / "EXECUTION.json"
+        observation_path = worker_dir / "_input_observation.json"
+        if not execution_path.is_file() or not observation_path.is_file():
+            raise RuntimeError("INTEGRITY_FAILURE:remote worker execution evidence missing")
+        execution = load_json(execution_path)
+        observation = load_json(observation_path)
+        expected_evidence = {"execution_sha256": sha_file(execution_path),
+                             "observation_sha256": sha_file(observation_path)}
+        actual_artifacts = {path.relative_to(worker_artifacts).as_posix(): sha_file(path)
+                            for path in worker_artifacts.rglob("*") if path.is_file() and not path.is_symlink()}
+        if (any(path.is_symlink() for path in worker_artifacts.rglob("*"))
+                or execution["input_observation_sha256"] != expected_evidence["observation_sha256"]
+                or any(execution[key] != expected[key] for key in ("input_sha256", "source_sha256"))
+                or any(observation[key] != expected[key] for key in ("input_sha256", "source_sha256"))
+                or receipt["environment"] != observation["environment"]
+                or receipt["artifact_sha256"] != execution["artifact_sha256"] or actual_artifacts != receipt["artifact_sha256"]
+                or any(receipt[key] != execution[key] for key in ("harness_sha256", "elapsed_seconds", "rss_mib"))
+                or any(key in receipt and receipt[key] != value for key, value in expected_evidence.items())):
+            raise RuntimeError("INTEGRITY_FAILURE:remote worker evidence differs from receipt")
+        if receipt_path.is_file() and any(key not in receipt for key in expected_evidence):
+            raise RuntimeError("INTEGRITY_FAILURE:remote worker lacks bound execution or observation digest")
+        receipt.update(expected_evidence)
     if (any(receipt.get(key) != value for key, value in expected.items())
             or receipt["environment"]["threads"] != CPU_THREAD_ENV
             or receipt["environment"]["core_sha256"] != expected["core_sha256"]
@@ -1161,7 +1232,7 @@ def run_continuous_cpu_research(
                 _log_progress(f"cycle={cycle_id} stage=START memory_rev={memory['revision']}")
                 lane_status_path = state_dir / "STATUS.json"
                 previous_status = load_json(lane_status_path) if lane_status_path.is_file() else {}
-                reported_hold = (previous_status.get("status") == "UNKNOWN_OUTCOME"
+                reported_hold = (previous_status.get("status") in {"UNKNOWN_OUTCOME", "REMOTE_UNKNOWN_OUTCOME", "WAIT_RESOURCE"}
                                  and previous_status.get("current_cycle") == str(cycle_dir))
                 if not reported_hold:
                     _write_lane_status(
@@ -1284,7 +1355,13 @@ def run_continuous_cpu_research(
                             "dev_seed_count": len(inp_data["dev_seeds"]),
                             "budget_seconds": proposal["budget_seconds"],
                         }
+                        backend = _cycle_cpu_backend(cycle_dir, paths.workspaces_root)
+                        if backend == "cloudrun":
+                            raise RuntimeError("WAIT_RESOURCE:CLOUDRUN_BUDGET_AND_IMAGE_NOT_VERIFIED")
+                        if backend != "local" and portfolio is None:
+                            raise RuntimeError("WAIT_RESOURCE:REMOTE_LEGACY_CONTRACT_NOT_PORTED")
                         repair_err_info: Optional[Dict[str, Any]] = None
+                        failed_sources = set()
                         final_result: Optional[Dict[str, Any]] = None
                         final_verify: Optional[Dict[str, Any]] = None
 
@@ -1296,6 +1373,14 @@ def run_continuous_cpu_research(
                             error_json_path = cycle_dir / f"EXECUTOR_ERROR{suffix}.json"
                             if error_json_path.is_file():
                                 repair_err_info = load_json(error_json_path)
+                                legacy = repair_err_info.pop("previous_source", "")
+                                if legacy:
+                                    repair_err_info = _compact_executor_failure(
+                                        legacy, ValueError(repair_err_info["error"]), attempt_idx + 1,
+                                    )
+                                known_sha = repair_err_info.get("source_sha256") or repair_err_info.get("previous_source_sha256")
+                                if known_sha:
+                                    failed_sources.add(known_sha)
                                 if attempt_idx >= 2:
                                     raise RuntimeError(f"EXECUTOR_REPAIR_EXHAUSTED:{repair_err_info.get('error', '')}")
                                 continue
@@ -1313,7 +1398,7 @@ def run_continuous_cpu_research(
                                         EXECUTOR_SCHEMA,
                                     )
                                 except ValueError as exc:
-                                    repair_err_info = {"attempt": attempt_idx + 1, "error": str(exc)[-2500:], "previous_source": ""}
+                                    repair_err_info = _compact_executor_failure("", exc, attempt_idx + 1)
                                     once_write_json(error_json_path, repair_err_info)
                                     if attempt_idx >= 2:
                                         raise RuntimeError(f"EXECUTOR_REPAIR_EXHAUSTED:{exc}") from exc
@@ -1321,6 +1406,8 @@ def run_continuous_cpu_research(
                                 once_write_json(code_json_path, exec_payload)
                             exec_payload = load_json(code_json_path)
                             source_code = exec_payload["python_source"]
+                            if sha256(source_code.encode("utf-8")).hexdigest() in failed_sources:
+                                raise RuntimeError("EXECUTOR_REPAIR_EXHAUSTED:unchanged failed source")
                             if trusted_core and sha256(source_code.encode()).hexdigest() != core_contract["assay_sha256"]:
                                 raise RuntimeError("INTEGRITY_FAILURE:Core causal assay source differs from contract")
 
@@ -1335,7 +1422,7 @@ def run_continuous_cpu_research(
                             try:
                                 inspect_research_source(source_code)
                                 needs_torch = "import torch" in source_code or "from torch" in source_code
-                                remote_cpu = os.environ.get("PM_CONTINUOUS_CPU_BACKEND", "local") != "local"
+                                remote_cpu = backend == "kaggle"
                                 python_info = resolve_research_python(
                                     adapter=adapter, require_torch=needs_torch, require_threadpoolctl=True,
                                 ) if portfolio is not None and not remote_cpu else None
@@ -1367,6 +1454,8 @@ def run_continuous_cpu_research(
                                                     "repo_root": paths.repo_root, "baseline_root": paths.baseline_root,
                                                     "adapter": adapter, "require_torch": needs_torch,
                                                     "python_info": python_info, "stop_path": stop, "max_rss_mib": 2048.0,
+                                                    "execution_backend": backend, "remote_broker": broker if remote_cpu else None,
+                                                    "remote_agent_id": paths.agent_id,
                                                     "remote_compute_budget_seconds": (max(0.0, proposal["budget_seconds"] -
                                                         sum(receipt["elapsed_seconds"] for _, receipt in worker_results)) if remote_cpu else None),
                                                     "heartbeat_path": state_dir / "HEARTBEAT.json", "error_log_root": lane,
@@ -1457,19 +1546,18 @@ def run_continuous_cpu_research(
                                 if portfolio is not None:
                                     final_verify["workers"] = [primary, replay]
                                     final_verify["combined_budget_seconds"] = proposal["budget_seconds"]
+                                    if remote_cpu:
+                                        final_verify["execution_backend"] = backend
                                 break
                             except Exception as exc:
                                 err_msg = str(exc)
                                 if err_msg.startswith(("STOPPED:", "INTEGRITY_FAILURE:", "WAIT_RESOURCE:", "ENVIRONMENT_MISMATCH:",
                                                        "UNKNOWN_OUTCOME:", "PAID_GATE_BLOCKED:", "REMOTE_")):
                                     raise
-                                repair_err_info = {
-                                    "attempt": attempt_idx + 1,
-                                    "error": err_msg[-2500:],
-                                    "previous_source_sha256": sha256(source_code.encode("utf-8")).hexdigest(),
-                                    "previous_source_excerpt": (source_code[:1200] + "\\n... [middle omitted; reimplement from unchanged proposal] ...\\n" +
-                                                                source_code[-1200:]) if len(source_code) > 2400 else source_code,
-                                }
+                                if trusted_core:
+                                    raise RuntimeError("WAIT_RESOURCE:pinned assay requires operator review") from exc
+                                repair_err_info = _compact_executor_failure(source_code, exc, attempt_idx + 1)
+                                failed_sources.add(repair_err_info["source_sha256"])
                                 once_write_json(error_json_path, repair_err_info)
                                 if attempt_idx >= 2:
                                     raise RuntimeError(f"EXECUTOR_REPAIR_EXHAUSTED:{err_msg}") from exc
@@ -1640,7 +1728,7 @@ def run_continuous_cpu_research(
                 except RuntimeError as exc:
                     msg = str(exc)
                     cat = msg.split(":", 1)[0]
-                    if cat == "UNKNOWN_OUTCOME" and reported_hold and previous_status.get("reason") == msg:
+                    if reported_hold and previous_status.get("status") == cat and previous_status.get("reason") == msg:
                         return previous_status
                     append_error_log(lane, stage="CONTINUOUS_CPU", category=cat, error=msg, cycle_id=cycle_id)
                     if cat == "STOPPED":

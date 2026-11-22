@@ -823,3 +823,162 @@ def test_codex_role_usage_aggregates_from_existing_receipts_only(tmp_path: Path)
         "turns": 2, "input_tokens": 260, "cached_input_tokens": 70, "output_tokens": 100}
     assert measured["critic"] == {
         "turns": 1, "input_tokens": 120, "cached_input_tokens": 30, "output_tokens": 45}
+
+
+@pytest.mark.usefixtures("stable_method_fixture")
+def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+    from pm_autonomous import continuous_research as lane
+    from pm_autonomous.providers import kaggle_adapter as kaggle
+
+    paths = _make_held_e0_runtime(tmp_path)
+    monkeypatch.setenv("PM_CONTINUOUS_CPU_BACKEND", "kaggle")
+    monkeypatch.setenv("PM_REMOTE_SUBMISSION_APPROVAL", "fixture-only")
+    monkeypatch.setenv("PM_KAGGLE_USERNAME", "exampleuser")
+    monkeypatch.setenv("PM_KAGGLE_CPU_FREE_VERIFIED_UNTIL", str(int(time.time()) + 3600))
+    monkeypatch.setattr(kaggle.shutil, "which", lambda _name: "/unused/fake-kaggle")
+    monkeypatch.setattr(lane, "resolve_research_python", lambda **kwargs: pytest.fail("local interpreter probe"))
+    monkeypatch.setattr(lane.ResourceBroker, "acquire", lambda *args, **kwargs: pytest.fail("local CPU lease"))
+    originals = lane.run_research_source
+    calls, jobs, observed = [], {}, {}
+
+    def only_remote(**kwargs):
+        assert kwargs["execution_backend"] == "kaggle"
+        return originals(**kwargs)
+
+    def push(self, manifest, path):
+        name = manifest["kernel_ref"]
+        assert name not in jobs
+        jobs[name] = path.read_text(encoding="utf-8")
+        if len(jobs) == 1:
+            raise TimeoutError("submission response deliberately lost")
+        return {"accepted": True}
+
+    ready = False
+
+    def status(self, manifest):
+        return {"state": "COMPLETE" if ready else "RUNNING", "kernel_ref": manifest["kernel_ref"]}
+
+    def download(self, manifest, dest, names):
+        name = manifest["kernel_ref"]
+        script_dir = tmp_path / name.rsplit("/", 1)[1]
+        script_dir.mkdir()
+        wrapper = script_dir / "wrapper.py"
+        # Same generated kernel, with the provider's output directory redirected to the fixture.
+        wrapper.write_text(jobs[name].replace('Path("/kaggle/working")', f"Path({str(script_dir)!r})"),
+                           encoding="utf-8")
+        proc = subprocess.run([sys.executable, str(wrapper)], cwd=script_dir, capture_output=True,
+                              timeout=25, check=False)
+        assert proc.returncode == 0, proc.stderr.decode(errors="replace")
+        for filename in names:
+            (dest / filename).write_bytes((script_dir / filename).read_bytes())
+        observed[name] = load_json(dest / "pm_remote_result.json")
+
+    def role_runner(*, role, **kwargs):
+        calls.append(role)
+        if role == "director":
+            return _proposal_template(1, "BASE-MEM-REV23")
+        if role == "executor":
+            source = _deterministic_experiment_source(0.1)
+            source += '\n(Path(sys.argv[3]) / "trace.json").write_text("[1,2,3]")'
+            return {"summary": "fixture", "python_source": source}
+        return {
+            "assessment": "SUPPORTED", "information_value": "material", "summary": "Matched assay.",
+            "control_analysis": "Controls passed.", "falsification_result": "Threshold survived.",
+            "theory_update": "Limited update.", "limitations": "Synthetic assay.", "next_experiment": "Change noise.",
+        }
+
+    monkeypatch.setattr(lane, "run_research_source", only_remote)
+    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "push", push)
+    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "status", status)
+    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "download", download)
+
+    def tick():
+        return run_continuous_cpu_research(paths, max_cycles=1, mirror_drive=False, role_runner=role_runner)
+
+    assert tick()["status"] == "REMOTE_UNKNOWN_OUTCOME"
+    monkeypatch.delenv("PM_CONTINUOUS_CPU_BACKEND")
+    monkeypatch.delenv("PM_REMOTE_SUBMISSION_APPROVAL")
+    assert tick()["status"] == "WAIT_RESOURCE"
+    assert len(jobs) == 1 and calls == ["director", "executor"]
+    ready = True
+    assert tick()["status"] == "WAIT_RESOURCE"  # Primary recovered, new Replay awaits approval.
+    assert len(jobs) == 1 and calls == ["director", "executor"]
+    monkeypatch.setenv("PM_REMOTE_SUBMISSION_APPROVAL", "fixture-only")
+    assert tick()["status"] == "COMPLETE"
+    assert len(jobs) == 2 and calls == ["director", "executor", "critic"]
+    folder = next((paths.research_root / "continuous_cpu" / "cycles").iterdir())
+    verification = load_json(folder / "VERIFICATION_RECEIPT.json")
+    assert verification["execution_backend"] == "kaggle"
+    assert verification["combined_wall_seconds"] <= verification["combined_budget_seconds"] <= 60
+    assert verification["deterministic_replay_matched"] is True
+    for run, worker in enumerate(("primary", "replay"), 1):
+        work = paths.workspaces_root / "continuous_cpu" / folder.name / "attempt-1"
+        work = work / ("run1" if run == 1 else "run2_verify") / ("remote-" + worker)
+        receipt = load_json(folder / f"WORKER-1-{worker}.json")
+        execution = load_json(work / "EXECUTION.json")
+        observation = work / "_input_observation.json"
+        artifact = folder / f"artifacts_attempt_1_run{run}" / ("remote-" + worker) / "trace.json"
+        assert receipt["execution_sha256"] == sha_file(work / "EXECUTION.json")
+        assert receipt["observation_sha256"] == execution["input_observation_sha256"] == sha_file(observation)
+        assert receipt["environment"] == load_json(observation)["environment"]
+        assert receipt["artifact_sha256"] == execution["artifact_sha256"] == {"trace.json": sha_file(artifact)}
+        assert receipt["input_sha256"] == execution["input_sha256"] == sha_file(folder / "INPUT.json")
+
+    # The same scientific payload cannot authorize altered downloaded results or artifacts.
+    manifest = next(iter(observed))
+    envelope = observed[manifest]
+    primary = paths.workspaces_root / "continuous_cpu" / folder.name / "attempt-1/run1/remote-primary/_remote_kaggle"
+    package = {**load_json(primary / "PACKAGE.json"), "job_sha256": envelope["job_sha256"]}
+    for tampered in ({**envelope, "result_sha256": "0" * 64},
+                     {**envelope, "observation_b64": "e30="},
+                     {**envelope, "artifacts_b64": {"trace.json": "W10="}},
+                     {**envelope, "artifacts_b64": {}}):
+        with pytest.raises(RuntimeError, match="INTEGRITY_FAILURE"):
+            kaggle._verify_cpu_result(tampered, package)
+
+
+def test_compact_retry_keeps_science_and_reduces_only_failed_source_context():
+    from pm_autonomous.continuous_research import _compact_executor_failure, _executor_prompt
+
+    proposal = _proposal_template(1, "BASE-MEM-REV23")
+    source = "# implementation context\n" * 400 + "bad =\n"
+    error = SyntaxError("invalid syntax", ("experiment_script.py", 401, 6, "bad ="))
+    old = _executor_prompt(proposal=proposal, input_schema={}, repair_error={
+        "previous_source": source, "error": str(error), "attempt": 1,
+    })
+    compact = _compact_executor_failure(source, error, 1)
+    new = _executor_prompt(proposal=proposal, input_schema={}, repair_error=compact)
+    assert new.split("\nPROPOSAL:\n")[1] == old.split("\nPROPOSAL:\n")[1]
+    assert compact["category"] == "SYNTAX" and "bad =" in compact["source_excerpt"]
+    assert len(new.encode()) < len(old.encode()) * 0.5
+
+
+
+@pytest.mark.usefixtures("stable_method_fixture")
+def test_executor_does_not_retry_identical_static_failure(tmp_path, monkeypatch):
+    from pm_autonomous import continuous_research as lane
+
+    paths = _make_held_e0_runtime(tmp_path)
+    calls = []
+    monkeypatch.setattr(lane, "resolve_research_python", lambda **kw: pytest.fail("failed source reached CPU"))
+
+    def role_runner(*, role, role_dir, **kwargs):
+        calls.append(role)
+        if role == "director":
+            return _proposal_template(1, "BASE-MEM-REV23")
+        if role == "executor":
+            if role_dir.name == "executor-repair-1":
+                lane._stop_path(paths).write_text("{}")
+            return {"summary": "same invalid source", "python_source": "import os"}
+        pytest.fail("failed experiment reached Critic")
+
+    outcome = run_continuous_cpu_research(paths, max_cycles=1, mirror_drive=False, role_runner=role_runner)
+    assert outcome["status"] == "STOPPED"
+    assert calls == ["director", "executor", "executor"]
+    folder = next((paths.research_root / "continuous_cpu/cycles").iterdir())
+    failure = load_json(folder / "EXECUTOR_ERROR.json")
+    assert failure["category"] == "FORBIDDEN_OPERATION"
+    assert "previous_source" not in failure
+    assert load_json(folder / "TECHNICAL_FAILURE.json")["error"].endswith("unchanged failed source")
