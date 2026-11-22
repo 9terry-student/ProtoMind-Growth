@@ -1,7 +1,7 @@
 from copy import deepcopy
 
 from pm_autonomous.counterevidence_assay import (
-    ARMS, REGIMES, Policy, Rule, public_prediction, purge_target, run_root,
+    ARMS, REGIMES, Policy, Rule, public_prediction, purge_target, run_root, withdrawal_core_type,
 )
 from pm_autonomous.counterevidence_scoring import assess, custody_valid
 from pm_autonomous.e0_inquiry_core import InquiryCore
@@ -42,7 +42,7 @@ def test_alarms_revise_and_relearn_only_with_fresh_validation_windows():
 
 
 def test_withdraw_mask_blocks_even_poisoned_native_paths():
-    core = InquiryCore(3, 3)
+    core = withdrawal_core_type(InquiryCore)(3, 3)
     core.knowledge["0:2"] = {"action": 0, "target": 2, "sensor": 0, "cut": 0.0, "delta": (-1, 1)}
     core.knowledge["1:1"] = {"action": 1, "target": 1, "sensor": 0, "cut": 0.0, "delta": (-4, 4)}
     obs = [0.5, 1.0, 3.0]
@@ -53,9 +53,19 @@ def test_withdraw_mask_blocks_even_poisoned_native_paths():
     assert withdrawn[0][2] == 3.0 and withdrawn[1][1] == 5.0
     assert public_prediction(core, "retain", 0, 2, None, obs)[0][2] == 1002.0
     purge_target(core, 0, 2)
+    core.withdrawn_claim = "0:2"
+    core.samples = [[[x, 0.0, 0.0], 0, [x, 0.0, float(x)]] for x in [-1, 1] * 4]
     assert "0:2" not in core.knowledge and "0:2:0" not in core.receipts
     assert core.predict(obs)["routed"] == withdrawn
-    assert "0:2" not in core.prepare(obs, 0)["predictions"]["applied_rules"]
+    assert any(row["rule"]["target"] == 2 for row in InquiryCore._candidates(core, obs, core.predict(obs)))
+    decision = core.prepare(obs, 0)
+    assert "0:2" not in decision["predictions"]["applied_rules"]
+    assert "1:1" in decision["predictions"]["applied_rules"]
+    assert not any(row["rule"]["action"] == 0 and row["rule"]["target"] == 2 for row in decision["candidates"])
+    core.act("E", 0, None)
+    core.observe([0.5, 1.0, 3.0])
+    assert "0:2" not in core.knowledge and "0:2:0" not in core.receipts
+    assert core.predict(obs)["routed"][1][1] == 5.0
 
 
 def test_evaluation_label_mutation_cannot_change_core_or_policy():
@@ -80,7 +90,7 @@ def test_scoring_distinguishes_falsification_and_replay_failure():
     per_root = []
     for root in roots:
         cell = {"observations": 96, "matched_actions": 96, "initial_sha256": "same",
-                "final_unselected_core_sha256": "same", "events": [],
+                "unselected_trajectory_sha256": "same", "events": [],
                 "errors": [{"sse": 12.0, "n": 108} for _ in range(8)]}
         row = {regime: {arm: deepcopy(cell) for arm in ARMS} for regime in REGIMES}
         for block in row["persistent"]["revise"]["errors"][4:]:

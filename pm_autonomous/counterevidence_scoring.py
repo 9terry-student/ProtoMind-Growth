@@ -20,7 +20,7 @@ def custody_valid(cells):
     all_arms = [cell for group in cells.values() for cell in group.values()]
     return (
         len({cell["initial_sha256"] for cell in all_arms}) == 1
-        and all(len({cell["final_unselected_core_sha256"] for cell in group.values()}) == 1 for group in cells.values())
+        and all(len({cell["unselected_trajectory_sha256"] for cell in group.values()}) == 1 for group in cells.values())
         and all(cell["observations"] == cell["matched_actions"] == 96 and len(cell["errors"]) == 8 and all(
             block["n"] == 108 and isfinite(block["sse"]) and block["sse"] >= 0 for block in cell["errors"]
         ) for cell in all_arms)

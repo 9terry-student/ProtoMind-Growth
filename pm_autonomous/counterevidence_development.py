@@ -95,6 +95,24 @@ def exclusion_snapshot():
     return excluded, hashes
 
 
+def saved_exclusions(directory, live_hashes):
+    values, stored = set(), {}
+    for key, live_hash in live_hashes.items():
+        path = directory / "seed-exclusions" / key
+        if not path.is_file():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            raw = (OPERATING / key).read_bytes()
+            if source_hash(raw) != live_hash:
+                raise RuntimeError("WAIT_RESOURCE:official registry advanced while recording exclusions")
+            with path.open("xb") as file:
+                file.write(raw)
+        registry = load_json(path)
+        values.update(registry.get("seeds", []))
+        values.update(seed for batch in registry.get("batches", []) for seed in batch["seeds"])
+        stored[key] = sha_file(path)
+    return values, stored
+
+
 def require_capacity(adapter):
     if (OPERATING / "state/STOP_REQUEST.json").exists():
         raise RuntimeError("STOPPED:operator STOP")
@@ -116,6 +134,9 @@ def verify_worker(run, directory, inputs):
             or execution["returncode"] != 0 or execution["timed_out_reason"] is not None
             or execution["elapsed_seconds"] > CPU_SECONDS or execution["max_rss_mib"] != RSS_MIB
             or execution["rss_mib"] > RSS_MIB or not execution["role_reads_restricted"]
+            or not (0 < execution["native_peak_rss_mib"] <= RSS_MIB)
+            or execution["stdout_sha256"] != sha_file(run / "_stdout.log")
+            or load_json(run / "_stdout.log") != load_json(run / "RESULT.json")
             or observation["input_open_count"] < 1
             or observation["input_sha256"] != execution["input_sha256"]
             or observation["source_sha256"] != execution["source_sha256"]
@@ -124,9 +145,28 @@ def verify_worker(run, directory, inputs):
         raise RuntimeError("INTEGRITY_FAILURE:invalid sandbox or independent replay receipt")
 
 
+def windows_peak_rss(proc):
+    from ctypes import POINTER, Structure, WinDLL, byref, c_size_t, sizeof
+    from ctypes.wintypes import DWORD, HANDLE
+
+    class MemoryCounters(Structure):
+        _fields_ = [("cb", DWORD), ("page_faults", DWORD)] + [
+            (name, c_size_t) for name in ("peak_working_set", "working_set", "peak_paged_pool", "paged_pool",
+                                        "peak_nonpaged_pool", "nonpaged_pool", "pagefile", "peak_pagefile")
+        ]
+
+    read = WinDLL("psapi", use_last_error=True).GetProcessMemoryInfo
+    read.argtypes = [HANDLE, POINTER(MemoryCounters), DWORD]
+    counts = MemoryCounters()
+    counts.cb = sizeof(counts)
+    if not read(int(proc._handle), byref(counts), counts.cb) or not counts.peak_working_set:
+        raise RuntimeError("INTEGRITY_FAILURE:kernel peak working set could not be read")
+    return counts.peak_working_set / (1024 * 1024)
+
+
 def execute(repo, directory):
     directory = directory.resolve(strict=True)
-    if directory.parent != DEV_ROOT.resolve() or directory.name != "frozen-v2":
+    if directory.parent != DEV_ROOT.resolve() or directory.name != "frozen-v3":
         raise RuntimeError("FORBIDDEN_OPERATION:requires isolated development output root")
     adapter = get_platform_adapter()
     with adapter.host_lock(directory / "development.lock"):
@@ -137,8 +177,9 @@ def execute(repo, directory):
             return load_json(final)
         require_capacity(adapter)
         exclude, snapshot = exclusion_snapshot()
+        prior_exclude, stored_hashes = saved_exclusions(directory, snapshot)
         seeds = generate_disjoint_dev_seeds(12, registry_path=directory / "LOCAL_DEV_SEEDS.json",
-                                           purpose=f"{CONTRACT}:{approval_sha}", existing_exclude=exclude,
+                                           purpose=f"{CONTRACT}:{approval_sha}", existing_exclude=exclude | prior_exclude,
                                            resume_registered_batch=True)
         if set(seeds) & exclusion_snapshot()[0]:
             raise RuntimeError("INTEGRITY_FAILURE:development seed overlap")
@@ -147,14 +188,14 @@ def execute(repo, directory):
                                  "manifest_sha256": sha_file(directory / "EXECUTION_MANIFEST.json")})
         issuance = directory / "SEED_ISSUANCE_CUSTODY.json"
         if not issuance.is_file():
-            once_write_json(issuance, {"input_sha256": sha_file(inputs), "registry_sha256": snapshot,
+            once_write_json(issuance, {"input_sha256": sha_file(inputs), "registry_sha256": stored_hashes,
                                        "local_registry_sha256": sha_file(directory / "LOCAL_DEV_SEEDS.json"),
                                        "approval_sha256": approval_sha, "issued_at_utc": utc_now_iso(), "count": 12})
         saved = load_json(issuance)
         if (saved["input_sha256"] != sha_file(inputs)
                 or saved["local_registry_sha256"] != sha_file(directory / "LOCAL_DEV_SEEDS.json")
                 or saved["approval_sha256"] != approval_sha or saved["count"] != len(seeds)
-                or set(saved["registry_sha256"]) != set(snapshot) or set(seeds) & exclusion_snapshot()[0]):
+                or saved["registry_sha256"] != stored_hashes or set(seeds) & (prior_exclude | exclusion_snapshot()[0])):
             raise RuntimeError("INTEGRITY_FAILURE:seed issuance custody changed")
         source = (directory / "counterevidence_assay.py").read_text(encoding="utf-8")
         outputs = {}
@@ -181,6 +222,7 @@ def execute(repo, directory):
                     adapter=adapter, require_torch=False, continuous_contract=True, core_source=directory / "FROZEN_CORE.py",
                     max_total_wall_seconds=CPU_SECONDS, max_rss_mib=RSS_MIB, stall_timeout=75, spin_timeout=100,
                     stop_path=OPERATING / "state/STOP_REQUEST.json",
+                    read_native_peak_rss=windows_peak_rss,
                 )
             except RuntimeError as error:
                 once_write_json(run / "FAILURE.json", {"error": str(error)})

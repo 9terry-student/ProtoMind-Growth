@@ -81,6 +81,8 @@ class Policy:
         self.events = []
         self.withdrawn = False
         self.evidence_count = 0
+        self.fit_observations = 0
+        self.validation_observations = 0
 
     def before_feedback(self, obs, action, pooled):
         if self.pending is not None:
@@ -98,9 +100,10 @@ class Policy:
             raise ValueError("feedback without pre-observation prediction")
         obs, pooled, proposed, side = self.pending
         self.pending = None
-        self.evidence_count += 1
+        self.evidence_count += int(self.state != "active")
         target = feedback[self.target]
         if self.state == "fit":
+            self.fit_observations += 1
             self.fit.append((obs, target))
             if len(self.fit) == 8:
                 self.candidate = fit_rule(self.fit, self.target, self.structure)
@@ -108,6 +111,7 @@ class Policy:
                 self.state = "validate"
             return
         gain = None if proposed is None else (target - pooled) ** 2 - (target - proposed) ** 2
+        self.validation_observations += int(self.state in {"validate", "sleep"})
         self.window.append((gain, side))
         if len(self.window) < 4:
             return
@@ -222,13 +226,35 @@ def make_world(root):
     return warm, train, heldout, outcomes
 
 
+def withdrawal_core_type(core_type):
+    class DevelopmentCore(core_type):
+        withdrawn_claim = None
+
+        def _candidates(self, obs, table):
+            if self.withdrawn_claim is None:
+                yield from super()._candidates(obs, table)
+                return
+            # Membership skips the selected cell before fitting. No rule information is supplied
+            # and the sentinel is absent from native prediction, feedback, and checkpoints.
+            knowledge = self.knowledge
+            self.knowledge = {**knowledge, self.withdrawn_claim: {}}
+            try:
+                yield from super()._candidates(obs, table)
+            finally:
+                self.knowledge = knowledge
+
+    return DevelopmentCore
+
+
 def train_arm(core_type, initial, arm, selected, stream):
-    core = core_type.restore(deepcopy(initial))
+    component = withdrawal_core_type(core_type) if arm == "withdraw" else core_type
+    core = component.restore(deepcopy(initial))
     initial_hash = checksum(core.checkpoint())
     policy = Policy(arm, selected)
     snapshots = []
     dormancy_steps = 0
     matched_actions = 0
+    unselected_trace = []
     for index, (obs, action, feedback) in enumerate(stream, 1):
         dormancy_steps += int(policy.state == "sleep")
         if action == policy.action:
@@ -237,13 +263,19 @@ def train_arm(core_type, initial, arm, selected, stream):
         native_step(core, 47 + index, obs, action, feedback)
         matched_actions += 1
         policy.after_feedback(action, feedback)
-        if policy.withdrawn:
+        if policy.withdrawn and core.withdrawn_claim is None:
             purge_target(core, policy.action, policy.target)
+            core.withdrawn_claim = f"{policy.action}:{policy.target}"
+        if policy.withdrawn and (core.withdrawn_claim in core.knowledge
+                                 or any(key.startswith(core.withdrawn_claim + ":") for key in core.receipts)):
+            raise ValueError("withdrawn rule or candidate reached native state")
+        unselected_trace.append(unchanged_native_state(core, selected))
         if (index - 1) % 48 + 1 in POSITIONS:
             snapshots.append((deepcopy(core.checkpoint()), policy.active))
     diagnostics = {"dormancy_steps": dormancy_steps, "evidence_count": policy.evidence_count,
+                   "fit_observations": policy.fit_observations, "validation_observations": policy.validation_observations,
                    "matched_actions": matched_actions, "events": tuple(policy.events)}
-    return snapshots, diagnostics, initial_hash, unchanged_native_state(core, selected)
+    return snapshots, diagnostics, initial_hash, checksum(unselected_trace)
 
 
 def evaluate_arm(core_type, snapshots, arm, selected, evaluation):
@@ -293,7 +325,7 @@ def run_root(core_type, root, *, evaluation_transform=None):
         cells[regime] = {
             arm: {"errors": evaluate_arm(core_type, snaps, arm, selected, eval_blocks),
                   "training_sha256": checksum([[checksum(state), asdict(rule) if rule else None] for state, rule in snaps]),
-                  "final_unselected_core_sha256": final, "observations": len(train), "initial_sha256": start,
+                  "unselected_trajectory_sha256": final, "observations": len(train), "initial_sha256": start,
                   **diagnostics}
             for arm, (snaps, diagnostics, start, final) in arms.items()
         }

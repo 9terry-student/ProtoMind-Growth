@@ -537,6 +537,7 @@ def run_research_source(
     stop_path: Optional[Path] = None,
     continuous_contract: bool = False,
     core_source: Optional[Path] = None,
+    read_native_peak_rss: Optional[Callable[[Any], float]] = None,
     python_info: Optional[Dict[str, Any]] = None,
     clock: Callable[[], float] = time.monotonic,
     sleep_fn: Callable[[float], None] = time.sleep,
@@ -768,6 +769,10 @@ def run_research_source(
                 proc.wait(timeout=5)
 
     elapsed_total = round(clock() - start_ts, 3)
+    native_peak_rss_mib = read_native_peak_rss(proc) if read_native_peak_rss is not None else None
+    if (timed_out_reason is None and max_rss_mib is not None and native_peak_rss_mib is not None
+            and native_peak_rss_mib > max_rss_mib):
+        timed_out_reason = f"RESEARCH_RESOURCE_LIMIT:native_peak_rss_{native_peak_rss_mib}MiB_exceeded_{max_rss_mib}MiB"
     if max_total_wall_seconds is not None and timed_out_reason is None and elapsed_total > max_total_wall_seconds:
         timed_out_reason = f"RESEARCH_TOTAL_WALL_CEILING:exceeded_{max_total_wall_seconds}s"
     if deadline is not None and timed_out_reason is None and clock() > deadline:
@@ -807,6 +812,8 @@ def run_research_source(
             p.relative_to(artifacts_dir).as_posix(): sha_file(p)
             for p in sorted(artifacts_dir.rglob("*")) if p.is_file()
         }
+    if native_peak_rss_mib is not None:
+        exec_doc["native_peak_rss_mib"] = native_peak_rss_mib
     atomic_write_json(work_dir / "EXECUTION.json", exec_doc)
 
     def _log_err(cat: str, msg: str) -> None:
