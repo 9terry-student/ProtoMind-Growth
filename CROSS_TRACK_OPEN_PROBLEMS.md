@@ -1,6 +1,6 @@
 # 교차 연구 열린 문제
 
-스냅샷 9ddd87bd8a99ed0747b4b2ac4ec3e774f43b627140066e1fbaaf8e910b5515b0 · 2026-11-22T01:04:26.024462+00:00
+스냅샷 610b0fb2b6f19ab3ae0c37d4e3914837336f7189878d7968b615bb417e2064ac · 2026-11-22T01:06:04.062613+00:00
 
 - **선택적 수정**. 구조 변화와 경계 오차를 구별하면서 과거 관계를 복구할 수 있는가? [P18 개발 마진 가드 반례](https://github.com/9terry-student/ProtoMind-Growth/blob/60dac056c1ee5c43681c0433990f4f3f85262969/p18_v8/artifacts/exp_b1_retention_stabilization.json) · [P18 보고서](https://github.com/9terry-student/ProtoMind-Growth/blob/60dac056c1ee5c43681c0433990f4f3f85262969/docs/P18_V8_SELF_INQUIRY_REPORT_KO.md) · [Track B 동결 매니페스트](https://github.com/9terry-student/ProtoMind-Growth/blob/239c1fd2ffca0e44f566f326b0294e0fc4abcdbc/docs/v106_confirmation_freeze.json) · [Track B 실험 원장](https://github.com/9terry-student/ProtoMind-Growth/blob/239c1fd2ffca0e44f566f326b0294e0fc4abcdbc/docs/v106_experiment_ledger.json)
 - **계획 중 관계 검증**. 즉시 예측 기준으로 닫힌 관계를 장기 계획에서 다시 확인할 조건은 무엇인가? [Track B 동결 매니페스트](https://github.com/9terry-student/ProtoMind-Growth/blob/239c1fd2ffca0e44f566f326b0294e0fc4abcdbc/docs/v106_confirmation_freeze.json) · [Track B 실험 원장](https://github.com/9terry-student/ProtoMind-Growth/blob/239c1fd2ffca0e44f566f326b0294e0fc4abcdbc/docs/v106_experiment_ledger.json) · [P18 동결 매니페스트](https://github.com/9terry-student/ProtoMind-Growth/blob/60dac056c1ee5c43681c0433990f4f3f85262969/p18_v8/artifacts/CONFIRMATION_FREEZE_V8.json) · [P18 원시 집계](https://github.com/9terry-student/ProtoMind-Growth/blob/60dac056c1ee5c43681c0433990f4f3f85262969/p18_v8/artifacts/CONFIRMATION_RESULT_V8.json)
