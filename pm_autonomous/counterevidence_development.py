@@ -1,0 +1,168 @@
+"""Frozen development-only run gate for the separately preregistered assay."""
+
+import argparse
+from hashlib import sha256
+from pathlib import Path
+import sqlite3
+import subprocess
+
+from .adapters import get_platform_adapter
+from .blind_env import generate_disjoint_dev_seeds
+from .codex_orchestrator import ENVELOPE, _decode_response, read_turn
+from .core import load_json, once_write_json, sha_file, utc_now_iso
+from .counterevidence_scoring import assess
+from .research_runner import run_research_source
+
+
+CONTRACT = "PM-CPU-CORE-COUNTEREVIDENCE-POLICIES-001"
+DESIGN_SHA = "0fe7964f067acf486053b264766f86164c562b6d79ebf956b7201b39c17a54e7"
+REVIEW_SHA = "a6ce7a9e10debaed0031c1fcdf092c736e0cb98d1d8740f9795d494230f3321c"
+CORE_SHA = "3d3973c5af803d81823cc7b4a80b389f176150ab217f911d97ccd96b1aa23438"
+CPU_SECONDS, RSS_MIB = 120, 512
+SOURCE_FILES = ("counterevidence_assay.py", "counterevidence_scoring.py", "counterevidence_development.py")
+DEV_ROOT = Path("C:/pm-ag-workspace/workspaces/cpu-counterevidence-proof-20261122")
+OPERATING = Path("C:/pm-ag-workspace/research")
+
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args], timeout=20)
+
+
+def source_hash(source):
+    return sha256(source).hexdigest()
+
+
+def verify_frozen(directory, repo):
+    manifest = load_json(directory / "EXECUTION_MANIFEST.json")
+    expected_files = {"DESIGN.md", "DESIGN_REVIEW.json", "DESIGN_REGISTRATION.json", "FROZEN_CORE.py",
+                      "PREFLIGHT_RECEIPT.json", "UNIT_TESTS.txt", *SOURCE_FILES}
+    if (manifest.get("contract_id") != CONTRACT or set(manifest["files"]) != expected_files
+            or manifest.get("limits") != {"max_wall_seconds": CPU_SECONDS, "max_rss_mib": RSS_MIB}
+            or any(sha_file(directory / name) != digest for name, digest in manifest["files"].items())):
+        raise RuntimeError("INTEGRITY_FAILURE:frozen implementation manifest")
+    for name in SOURCE_FILES:
+        if sha_file(directory / name) != source_hash(git(repo, "show", f"{manifest['commit']}:pm_autonomous/{name}")):
+            raise RuntimeError("INTEGRITY_FAILURE:frozen source differs from implementation commit")
+        if sha_file(directory / name) != source_hash(Path(__file__).with_name(name).read_text(encoding="utf-8").encode()):
+            raise RuntimeError("INTEGRITY_FAILURE:execution checkout differs from reviewed source")
+    verified = {"DESIGN.md": DESIGN_SHA, "DESIGN_REVIEW.json": REVIEW_SHA, "FROZEN_CORE.py": CORE_SHA}
+    if any(manifest["files"][name] != digest for name, digest in verified.items()):
+        raise RuntimeError("INTEGRITY_FAILURE:original preregistration custody mismatch")
+    return manifest
+
+
+def verify_approval(directory):
+    role = directory / "execution-review"
+    response = load_json(role / "RESULT.json")
+    submitted = list(role.glob("attempt-*/DISPATCH.json"))
+    completed = submitted[0].parent if len(submitted) == 1 else None
+    manifest_sha = sha_file(directory / "EXECUTION_MANIFEST.json")
+    if (response.get("verdict") != "APPROVE_EXECUTION" or response.get("manifest_sha256") != manifest_sha
+            or not completed or load_json(submitted[0])["role"] != "critic"
+            or load_json(completed / "PROCESS_EXIT.json")["returncode"] != 0
+            or load_json(completed / "COMPLETION.json")["events_sha256"] != sha_file(completed / "events.jsonl")
+            or load_json(submitted[0])["prompt_sha256"] != sha_file(completed / "prompt.txt")
+            or manifest_sha not in (completed / "prompt.txt").read_text(encoding="utf-8")):
+        raise RuntimeError("WAIT_EXECUTION_APPROVAL:unbound or non-approving independent review")
+    thread, answer, usages, status = read_turn(completed / "events.jsonl")
+    receipt = load_json(completed / "COMPLETION.json")
+    if (status != "COMPLETED" or receipt["thread_id"] != thread or receipt["usage"] != usages
+            or _decode_response(answer, ENVELOPE) != response):
+        raise RuntimeError("WAIT_EXECUTION_APPROVAL:saved approval differs from native response")
+    return sha_file(role / "RESULT.json")
+
+
+def exclusion_snapshot():
+    paths = [OPERATING / "authority/SEED_REGISTRY.json", OPERATING / "authority/DEV_SEED_REGISTRY.json",
+             OPERATING / "continuous_cpu/authority/DEV_SEED_REGISTRY.json"]
+    excluded, hashes = set(), {}
+    for path in paths:
+        before = sha_file(path)
+        registry = load_json(path)
+        if sha_file(path) != before:
+            raise RuntimeError("WAIT_RESOURCE:seed registry advanced during read")
+        excluded.update(registry.get("seeds", []))
+        excluded.update(seed for batch in registry.get("batches", []) for seed in batch["seeds"])
+        hashes[path.relative_to(OPERATING).as_posix()] = before
+    return excluded, hashes
+
+
+def require_capacity(adapter):
+    if (OPERATING / "state/STOP_REQUEST.json").exists():
+        raise RuntimeError("STOPPED:operator STOP")
+    db = OPERATING.parent / "broker/ledger/leases.sqlite"
+    with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as connection:
+        active = connection.execute("SELECT count(*) FROM leases WHERE resource='cpu' AND state!='RELEASED'").fetchone()[0]
+    obs = adapter.observe_cpu()
+    if active or not obs.available:
+        raise RuntimeError("WAIT_RESOURCE:CPU reserved or host pressure")
+
+
+def execute(repo, directory):
+    directory = directory.resolve(strict=True)
+    if directory.parent != DEV_ROOT.resolve() or directory.name != "frozen":
+        raise RuntimeError("FORBIDDEN_OPERATION:requires isolated development output root")
+    adapter = get_platform_adapter()
+    with adapter.host_lock(directory / "development.lock"):
+        verify_frozen(directory, repo)
+        approval_sha = verify_approval(directory)
+        final = directory / "VERDICT.json"
+        if final.is_file():
+            return load_json(final)
+        require_capacity(adapter)
+        exclude, snapshot = exclusion_snapshot()
+        seeds = generate_disjoint_dev_seeds(12, registry_path=directory / "LOCAL_DEV_SEEDS.json",
+                                           purpose=f"{CONTRACT}:{approval_sha}", existing_exclude=exclude,
+                                           resume_registered_batch=True)
+        if set(seeds) & exclusion_snapshot()[0]:
+            raise RuntimeError("INTEGRITY_FAILURE:development seed overlap")
+        inputs = directory / "INPUT.json"
+        once_write_json(inputs, {"mode": "DEVELOPMENT", "roots": seeds, "approval_sha256": approval_sha,
+                                 "manifest_sha256": sha_file(directory / "EXECUTION_MANIFEST.json")})
+        issuance = directory / "SEED_ISSUANCE_CUSTODY.json"
+        if not issuance.is_file():
+            once_write_json(issuance, {"input_sha256": sha_file(inputs), "registry_sha256": snapshot,
+                                       "local_registry_sha256": sha_file(directory / "LOCAL_DEV_SEEDS.json"),
+                                       "issued_at_utc": utc_now_iso(), "count": 12})
+        source = (directory / "counterevidence_assay.py").read_text(encoding="utf-8")
+        outputs = {}
+        for name in ("primary", "replay"):
+            run = directory / name
+            sealed = run / "SEALED_RESULT.json"
+            intent = run / "RUN_INTENT.json"
+            if sealed.is_file():
+                record = load_json(sealed)
+                if any(record[key] != sha_file(run / file) for key, file in (
+                        ("result_sha256", "RESULT.json"), ("execution_sha256", "EXECUTION.json"))):
+                    raise RuntimeError("INTEGRITY_FAILURE:sealed CPU result changed")
+                outputs[name] = load_json(run / "RESULT.json")
+                continue
+            if intent.is_file():
+                break
+            require_capacity(adapter)
+            once_write_json(intent, {"started_at_utc": utc_now_iso(), "input_sha256": sha_file(inputs)})
+            try:
+                outputs[name] = run_research_source(
+                    source=source, input_path=inputs, output_path=run / "RESULT.json",
+                    work_dir=run, artifacts_dir=run / "artifacts", repo_root=repo, baseline_root=repo,
+                    adapter=adapter, require_torch=False, continuous_contract=True, core_source=directory / "FROZEN_CORE.py",
+                    max_total_wall_seconds=CPU_SECONDS, max_rss_mib=RSS_MIB, stall_timeout=75, spin_timeout=100,
+                    stop_path=OPERATING / "state/STOP_REQUEST.json",
+                )
+            except RuntimeError as error:
+                once_write_json(run / "FAILURE.json", {"error": str(error)})
+                break
+            execution = load_json(run / "EXECUTION.json")
+            if execution["source_sha256"] != sha_file(directory / "counterevidence_assay.py") or execution["input_sha256"] != sha_file(inputs):
+                raise RuntimeError("INTEGRITY_FAILURE:CPU execution input or source changed")
+            once_write_json(sealed, {"result_sha256": sha_file(run / "RESULT.json"), "execution_sha256": sha_file(run / "EXECUTION.json")})
+        verdict = assess(seeds, outputs.get("primary", {}), outputs.get("replay", {}), sha_file(inputs))
+        once_write_json(final, verdict)
+        return verdict
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("directory", type=Path)
+    args = parser.parse_args()
+    print(execute(Path.cwd(), args.directory))

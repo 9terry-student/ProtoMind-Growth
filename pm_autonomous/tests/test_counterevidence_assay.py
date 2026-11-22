@@ -1,0 +1,91 @@
+from copy import deepcopy
+
+from pm_autonomous.counterevidence_assay import (
+    ARMS, REGIMES, Policy, Rule, public_prediction, run_root,
+)
+from pm_autonomous.counterevidence_scoring import assess, custody_valid
+from pm_autonomous.e0_inquiry_core import InquiryCore
+
+
+def window(policy, signal, count=4):
+    for index in range(count):
+        x = (-1, 1)[index % 2]
+        obs = (x, 0.0, 0.0)
+        policy.before_feedback(obs, 0, 0.0)
+        policy.after_feedback(0, (x, 0.0, signal * x))
+
+
+def test_alarms_revise_and_relearn_only_with_fresh_validation_windows():
+    old = Rule(0, 0.0, (-1.0, 1.0))
+    retained, revise, withdraw, dormant = [Policy(arm, (0, 2, old)) for arm in ARMS]
+    for policy in (retained, revise, withdraw, dormant):
+        window(policy, -1)
+        assert policy.active == old
+        window(policy, -1)
+    assert retained.active == old and retained.events == ["alarm"]
+    assert revise.active is None and revise.structure == (0, 0)
+    assert withdraw.active is withdraw.cached is withdraw.structure is withdraw.candidate is None
+    assert withdraw.fit == withdraw.window == []
+    assert dormant.active is None and dormant.cached == old
+    for policy in (revise, withdraw):
+        window(policy, -1, 8)
+        assert policy.state == "validate" and policy.active is None and policy.candidate != old
+        window(policy, -1)
+        assert policy.state == "active" and policy.active.deltas == (1.0, -1.0)
+    window(dormant, 1)
+    assert dormant.active is None and dormant.cached == old
+    window(dormant, -1)
+    window(dormant, 1)
+    assert dormant.active is None and dormant.cached == old
+    window(dormant, 1)
+    assert dormant.active == old and dormant.cached is None
+
+
+def test_withdraw_mask_blocks_even_poisoned_native_paths():
+    core = InquiryCore(3, 3)
+    core.knowledge["0:2"] = {"action": 0, "target": 2, "sensor": 0, "cut": 0.0, "delta": (-1, 1)}
+    core.knowledge["1:1"] = {"action": 1, "target": 1, "sensor": 0, "cut": 0.0, "delta": (-4, 4)}
+    obs = [0.5, 1.0, 3.0]
+    withdrawn = public_prediction(core, "withdraw", 0, 2, None, obs)
+    core.knowledge["0:2"]["delta"] = [-99, 999]
+    core.receipts["0:2:0"] = {"rule": deepcopy(core.knowledge["0:2"]), "sides": [0, 1], "refutations": 0}
+    assert public_prediction(core, "withdraw", 0, 2, None, obs) == withdrawn
+    assert withdrawn[0][2] == 3.0 and withdrawn[1][1] == 5.0
+    assert public_prediction(core, "retain", 0, 2, None, obs)[0][2] == 1002.0
+
+
+def test_evaluation_label_mutation_cannot_change_core_or_policy():
+    first = run_root(InquiryCore, 1)
+
+    def shifted(blocks):
+        return [[(obs, [[x + 7 for x in target] for target in labels]) for obs, labels in block] for block in blocks]
+
+    second = run_root(InquiryCore, 1, evaluation_transform=shifted)
+    assert custody_valid(first["cells"]) and custody_valid(second["cells"])
+    assert first["distinct_observations"] and second["distinct_observations"]
+    for regime in REGIMES:
+        for arm in ARMS:
+            original, updated = first["cells"][regime][arm], second["cells"][regime][arm]
+            assert original["errors"] != updated["errors"]
+            assert {k: v for k, v in original.items() if k != "errors"} == {
+                k: v for k, v in updated.items() if k != "errors"}
+
+
+def test_scoring_distinguishes_falsification_and_replay_failure():
+    roots = list(range(12))
+    per_root = []
+    for root in roots:
+        cell = {"observations": 96, "initial_sha256": "same", "final_core_sha256": "same", "events": [],
+                "errors": [{"sse": 12.0, "n": 108} for _ in range(8)]}
+        row = {regime: {arm: deepcopy(cell) for arm in ARMS} for regime in REGIMES}
+        for block in row["persistent"]["revise"]["errors"][4:]:
+            block["sse"] = 2.0
+        per_root.append({"root": root, "selected_rule": root < 10, "distinct_observations": True, "cells": row})
+    output = {"roots": per_root, "mode": "DEVELOPMENT", "input_sha256": "fixture"}
+    verdict = assess(roots, output, deepcopy(output), "fixture")
+    assert verdict["A"]["assessment"] == "SUPPORTED"
+    assert verdict["B"]["assessment"] == "FALSIFIED"
+    for row in per_root[:2]:
+        row["cells"]["stable"]["revise"]["events"] = ["deactivated"]
+    assert assess(roots, output, deepcopy(output), "fixture")["A"]["assessment"] == "FALSIFIED"
+    assert assess(roots, output, {}, "fixture")["A"]["assessment"] == "INCONCLUSIVE"
