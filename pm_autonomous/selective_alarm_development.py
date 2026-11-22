@@ -27,10 +27,13 @@ def assemble_worker(original, new):
     lines = original.splitlines(keepends=True)
     definitions = []
     for node in ast.parse(original).body:
+        if (isinstance(node, ast.Assign) and (ast.get_source_segment(original, node) or "")
+                == "WIDTH, ACTIONS = 3, 3"):
+            definitions.append("".join(lines[node.lineno-1:node.end_lineno]))
         if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in wanted:
             start = min([node.lineno, *(row.lineno for row in node.decorator_list)]) - 1
             definitions.append("".join(lines[start:node.end_lineno]))
-    if len(definitions) != len(wanted):
+    if len(definitions) != len(wanted) + 1:
         raise ValueError("pinned baseline definitions missing")
     imported = "from pm_autonomous.counterevidence_assay import checksum, make_world, native_step, select_rule"
     if new.count(imported) != 1:
