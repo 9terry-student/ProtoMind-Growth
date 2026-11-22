@@ -904,7 +904,7 @@ def _run_portfolio_worker(
     else:
         # An interrupted attempt leaves logs but no receipt. A fresh directory
         # avoids using files or process observations from the interrupted worker.
-        worker_dir = work_dir / uuid.uuid4().hex[:12]
+        worker_dir = work_dir / ("remote-" + name if os.environ.get("PM_CONTINUOUS_CPU_BACKEND", "local") != "local" else uuid.uuid4().hex[:12])
         worker_artifacts = artifacts_dir / worker_dir.name
         result = run_research_source(
             source=source, input_path=input_path, output_path=worker_dir / "RESULT.json",
@@ -1335,18 +1335,21 @@ def run_continuous_cpu_research(
                             try:
                                 inspect_research_source(source_code)
                                 needs_torch = "import torch" in source_code or "from torch" in source_code
+                                remote_cpu = os.environ.get("PM_CONTINUOUS_CPU_BACKEND", "local") != "local"
                                 python_info = resolve_research_python(
                                     adapter=adapter, require_torch=needs_torch, require_threadpoolctl=True,
-                                ) if portfolio is not None else None
+                                ) if portfolio is not None and not remote_cpu else None
                                 # Acquire real ResourceBroker CPU lease for sandboxed execution + replay
-                                lease_id = broker.acquire(
-                                    resource="cpu",
-                                    observation=adapter.observe_cpu().to_dict(),
-                                    estimate=float(proposal["budget_seconds"]),
-                                    project="prototype",
-                                    agent_id=paths.agent_id,
-                                    telemetry_mode="OBSERVED",
-                                )
+                                lease_id = None
+                                if not remote_cpu:
+                                    lease_id = broker.acquire(
+                                        resource="cpu",
+                                        observation=adapter.observe_cpu().to_dict(),
+                                        estimate=float(proposal["budget_seconds"]),
+                                        project="prototype",
+                                        agent_id=paths.agent_id,
+                                        telemetry_mode="OBSERVED",
+                                    )
                                 try:
                                     t0 = time.monotonic()
                                     if portfolio is not None:
@@ -1364,6 +1367,8 @@ def run_continuous_cpu_research(
                                                     "repo_root": paths.repo_root, "baseline_root": paths.baseline_root,
                                                     "adapter": adapter, "require_torch": needs_torch,
                                                     "python_info": python_info, "stop_path": stop, "max_rss_mib": 2048.0,
+                                                    "remote_compute_budget_seconds": (max(0.0, proposal["budget_seconds"] -
+                                                        sum(receipt["elapsed_seconds"] for _, receipt in worker_results)) if remote_cpu else None),
                                                     "heartbeat_path": state_dir / "HEARTBEAT.json", "error_log_root": lane,
                                                 },
                                             )
@@ -1376,6 +1381,8 @@ def run_continuous_cpu_research(
                                         if primary["artifact_sha256"] != replay["artifact_sha256"]:
                                             raise RuntimeError("NONDETERMINISTIC_REPLAY:worker artifact hashes differ")
                                         elapsed_both = round(primary["elapsed_seconds"] + replay["elapsed_seconds"], 3)
+                                        if remote_cpu and elapsed_both > float(proposal["budget_seconds"]) + 0.01:
+                                            raise RuntimeError("REMOTE_BUDGET_EXCEEDED:combined primary/replay compute limit")
                                     else:
                                         r1 = run_research_source(
                                             source=source_code,
@@ -1426,7 +1433,8 @@ def run_continuous_cpu_research(
                                         )
                                         elapsed_both = round(time.monotonic() - t0, 3)
                                 finally:
-                                    broker.release(lease_id, actual=round(time.monotonic() - t0, 3) if "t0" in locals() else None)
+                                    if lease_id is not None:
+                                        broker.release(lease_id, actual=round(time.monotonic() - t0, 3) if "t0" in locals() else None)
 
                                 if not equivalent(r1, r2):
                                     raise RuntimeError("NONDETERMINISTIC_REPLAY:run1 and run2 results differ; ensure strict seed determinism")
@@ -1640,7 +1648,7 @@ def run_continuous_cpu_research(
                             paths, state, status_label="STOPPED", reason=msg,
                             latest_cycle_dir=cycle_dir, mirror_drive=mirror_drive,
                         )
-                    if cat in {"WAIT_RESOURCE", "UNKNOWN_OUTCOME"}:
+                    if cat in {"WAIT_RESOURCE", "UNKNOWN_OUTCOME", "REMOTE_UNKNOWN_OUTCOME"}:
                         return _write_lane_status(
                             paths, state, status_label=cat, reason=msg,
                             latest_cycle_dir=cycle_dir, mirror_drive=mirror_drive,
