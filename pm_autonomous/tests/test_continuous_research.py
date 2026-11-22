@@ -798,3 +798,28 @@ def test_verified_turn_recovers_and_confirmed_quota_sandbox_is_reused(tmp_path, 
     assert _codex_role_turn(**args) == payload
     assert calls == [second]
 
+
+
+
+def test_codex_role_usage_aggregates_from_existing_receipts_only(tmp_path: Path) -> None:
+    from pm_autonomous.continuous_research import _codex_usage_by_role
+    from pm_autonomous.core import atomic_write_json
+
+    for role, inp, cached, out in (
+        ("director", 100, 40, 20),
+        ("executor", 180, 60, 75),
+        ("executor-repair-1", 80, 10, 25),
+        ("critic", 120, 30, 45),
+    ):
+        p = tmp_path / "roles" / role / "attempt-01" / "COMPLETION.json"
+        atomic_write_json(p, {
+            "usage": {"input_tokens": inp, "cached_input_tokens": cached, "output_tokens": out},
+            "thread_id": "test-role-receipt",
+        })
+    measured = _codex_usage_by_role(tmp_path)
+    assert measured["director"] == {
+        "turns": 1, "input_tokens": 100, "cached_input_tokens": 40, "output_tokens": 20}
+    assert measured["executor"] == {
+        "turns": 2, "input_tokens": 260, "cached_input_tokens": 70, "output_tokens": 100}
+    assert measured["critic"] == {
+        "turns": 1, "input_tokens": 120, "cached_input_tokens": 30, "output_tokens": 45}
