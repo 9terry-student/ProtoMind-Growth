@@ -1,0 +1,394 @@
+{
+  "a1_v8_negative_results": {
+    "block_qgen_reversal_exploratory_audit": {
+      "arm_A_summary": {
+        "p1_both_laws_rate": 0.4375,
+        "p2_post_goal_allow": 0.4297,
+        "p2_shifted_mse_mean": 0.17458,
+        "p2_shifted_recovery_rate": 0.4844,
+        "p2_strict_retention": 0.9545
+      },
+      "arm_BLOCK_QGEN_summary": {
+        "p1_both_laws_rate": 0.5,
+        "p2_post_goal_allow": 0.4773,
+        "p2_shifted_mse_mean": 0.14073,
+        "p2_shifted_recovery_rate": 0.5938,
+        "p2_strict_retention": 1.0
+      },
+      "epistemic_status": "POST_HOC_EXPLORATORY_MULTI_METRIC_OBSERVATION_NOT_CAUSAL_PROOF",
+      "hypothesis_for_m0_diagnostic": "In v8, prereq-reuse questions consumed steering steps on Law1->Law2 before Law1/Law2 refutation or boundary exploration completed. M0 Phase B-3 directly isolates question diversity, prior-law reference rate, steering reachability, discovery latency, and revision delay.",
+      "paired_two_sided_perm_p_unadjusted": {
+        "p1_both_laws_diff": {
+          "mean_diff": 0.0625,
+          "p_two_sided": 0.384062
+        },
+        "p2_goal_diff": {
+          "mean_diff": 0.0477,
+          "p_two_sided": 0.276972
+        },
+        "p2_mse_improvement_bq_over_a": {
+          "mean_diff": 0.03385,
+          "p_two_sided": 0.30157
+        },
+        "p2_recovery_diff": {
+          "mean_diff": 0.1094,
+          "p_two_sided": 0.094291
+        }
+      }
+    },
+    "retention_denominator_separation": {
+      "conditional_functional_retained": "44/44",
+      "conditional_functional_retained_rate": 1.0,
+      "conditional_strict_rate": 0.9545,
+      "conditional_strict_revision_unchanged": "42/44",
+      "p1_unaffected_discovered": 44,
+      "p1_unaffected_discovered_rate": 0.6875,
+      "total_eligible_worlds": 64,
+      "unconditional_all_worlds_discovered_and_retained": "44/64",
+      "unconditional_all_worlds_rate": 0.6875,
+      "unnecessary_revisions": 2
+    },
+    "shift_kind_arm_A": {
+      "SHIFT_CUTOFF": {
+        "failed_mean_paired_vetoes": 0.421,
+        "failed_mean_refut_q": 11.63,
+        "mean_local_calibs_p2": 0.296,
+        "mean_paired_vetoes": 0.704,
+        "mean_revisions": 0.444,
+        "n": 27,
+        "p2_shifted_mse_mean": 0.18963,
+        "recovered_k": 8,
+        "recovered_rate": 0.2963
+      },
+      "SHIFT_INVERT": {
+        "failed_mean_paired_vetoes": 0,
+        "failed_mean_refut_q": 7.83,
+        "mean_local_calibs_p2": 0.526,
+        "mean_paired_vetoes": 0.105,
+        "mean_revisions": 0.684,
+        "n": 19,
+        "p2_shifted_mse_mean": 0.16098,
+        "recovered_k": 13,
+        "recovered_rate": 0.6842
+      },
+      "SHIFT_SENSOR": {
+        "failed_mean_paired_vetoes": 0,
+        "failed_mean_refut_q": 4.38,
+        "mean_local_calibs_p2": 0.389,
+        "mean_paired_vetoes": 0.167,
+        "mean_revisions": 0.611,
+        "n": 18,
+        "p2_shifted_mse_mean": 0.16637,
+        "recovered_k": 10,
+        "recovered_rate": 0.5556
+      }
+    },
+    "v8_confirmation_sha256": "c97517dbce93225b7aa9a1919f99c62ed1cb2707ed62cd48b648829ca0a43a64"
+  },
+  "a2_unified_statistical_safety": {
+    "S6_COMBINED_20_LOCKS_BUDGET_AUDIT": {
+      "fp_rate_union_hardened_2400_50": 0.0,
+      "fp_rate_weak_thresh_100_10": 0.0175,
+      "locks_per_world": 20,
+      "n_trials": 400
+    },
+    "S7_NOISE_SHIFT_ONLY_STD_0_055": {
+      "n_trials": 400,
+      "naive_ce_trigger_rate_0_05": 0.0,
+      "selective_ce_trigger_rate_0_22": 0.0
+    },
+    "proved_vs_empirical_boundary": {
+      "empirical_only_not_proved": "1) H0_1D_suffices when locked 1D baseline has estimation bias^2 > delta_comp (S4 shows nonzero FP); 2) AR(1) autocorrelated errors under fixed-sign adaptive steering (S5); 3) Non-stationary drift; 4) Phase-2 revision gates after CONTESTED transition (empirically controlled via Hold-vs-Live paired improvement + de la Pena e-value, NOT claimed as theoretical anytime-valid FWER).",
+      "proved_anytime_valid": "Under fixed locked candidate vs fixed locked baseline (H0_locked) with conditionally symmetric zero-mean noise given past filtration F_{k-1}, de la Pena self-normalized supermartingale satisfies E[E_t] <= 1 (Ville's inequality gives P(sup E_t >= 1/alpha) <= alpha). Combined across <= K locks via union bound alpha_k summing to <= alpha_world."
+    },
+    "scenarios_2d_sequential": {
+      "S1_GAUSSIAN_H0_LOCKED": {
+        "fp_rate_dp_only_50": 0.0,
+        "fp_rate_dual_gate": 0.0,
+        "fp_rate_t_only_2400": 0.0,
+        "n_trials": 400
+      },
+      "S2_HEAVY_TAIL_STUDENT_T3": {
+        "fp_rate_dp_only_50": 0.0,
+        "fp_rate_dual_gate": 0.0,
+        "fp_rate_t_only_2400": 0.0,
+        "n_trials": 400
+      },
+      "S3_HETEROSCEDASTIC_SYMM": {
+        "fp_rate_dp_only_50": 0.0,
+        "fp_rate_dual_gate": 0.0,
+        "fp_rate_t_only_2400": 0.0,
+        "n_trials": 400
+      },
+      "S4_TRUE_1D_IMPERFECT_LOCK_BIAS": {
+        "fp_rate_dp_only_50": 0.0025,
+        "fp_rate_dual_gate": 0.0,
+        "fp_rate_t_only_2400": 0.0,
+        "n_trials": 400
+      },
+      "S5_AR1_AUTOCORRELATED_0_7": {
+        "fp_rate_dp_only_50": 0.08,
+        "fp_rate_dual_gate": 0.0525,
+        "fp_rate_t_only_2400": 0.0525,
+        "n_trials": 400
+      }
+    }
+  },
+  "code_fragmentation_audit": {
+    "capability_matrix_8_axes": [
+      {
+        "axis": "1_1d_and_2d_relation_discovery",
+        "common_mechanism": "Residual-variance-triggered candidate search over numeric sensors with LOO/CV pre-screening.",
+        "intentionally_excluded_in_v9_static": "Chained Law1->Law2 prerequisite discovery (v9 tested single static law per world).",
+        "required_for_unified_m0": "Single unified candidate pipeline discovering 1D and 2D laws concurrently from shared observe() ledger.",
+        "semantically_equivalent_diff_repr": "v8 fit_joint_ols_threshold (slope+intercept+delta[0,1]) vs v9 _fit_1d_threshold_loo (quiet-alpha residual + m0/m1).",
+        "v8_tested": "1D threshold rules (joint OLS + threshold) on Law1 & chained Law2; ZERO 2D synthesis.",
+        "v9_tested": "1D threshold (SIMPLE_1D 40/40) + 2D residual synthesis (PARTITION_2D, PRODUCT_2D: 97/120 = 80.8%)."
+      },
+      {
+        "axis": "2_candidate_generation_and_locking",
+        "common_mechanism": "Strict pre-approval parameter freeze (lock_step) separating exploratory fit from prospective testing.",
+        "intentionally_excluded_in_v9_static": "Multi-candidate Hold competition on a single claim (v9 overwrites single 'a:t' slot).",
+        "required_for_unified_m0": "Unified Hold pool supporting concurrent 1D/2D discovery locks AND revision candidates without overwriting Live.",
+        "semantically_equivalent_diff_repr": "v8 locked_tests vs v9 locked_candidates (both lock exploratory params before collecting prospective samples).",
+        "v8_tested": "locked_tests dict keyed by candidate_key with sequential alpha_k error-spending allocation.",
+        "v9_tested": "locked_candidates dict keyed by claim 'a:t' with separate max_1d_locks=8 & max_2d_locks=12 caps."
+      },
+      {
+        "axis": "3_internal_question_generation_and_action_selection",
+        "common_mechanism": "Core-internal numeric question generation driving active sensor steering without oracle hints.",
+        "intentionally_excluded_in_v9_static": "BOUNDARY_CHECK, CUT_REFINE, and REFUTATION questions.",
+        "required_for_unified_m0": "Single question generator emitting 1D, 2D, boundary-check, and refutation questions with explicit competing_hypotheses.",
+        "semantically_equivalent_diff_repr": "v8 target_side steering vs v9 target_quadrant 2-sensor steering.",
+        "v8_tested": "Directive-free questions (SCOPE_LIMIT, BOUNDARY_CHECK, CUT_REFINE, REFUTATION, PREREQ_REUSE) + 1D steering.",
+        "v9_tested": "Structured 2D quadrant-disagreement questions (COMPOSITE_2D_DISCRIMINATION) + 2-sensor quadrant steering."
+      },
+      {
+        "axis": "4_prospective_approval_and_error_budget",
+        "common_mechanism": "Dual parametric (group-invariant t) + non-parametric (de la Pena self-normalized) sequential e-values.",
+        "intentionally_excluded_in_v9_static": "Phase-2 prospective paired-improvement revision gate (v9 had no Phase-2 revision).",
+        "required_for_unified_m0": "Explicitly budgeted 1D + 2D discovery e-processes + conservative Hold-vs-Live paired revision gate.",
+        "semantically_equivalent_diff_repr": "v8 delapena_symmetry_evalue vs v9 delapena_evalue (same self-normalized supermartingale family).",
+        "v8_tested": "Matched-time paired W_k with group_invariant_t_evalue + delapena_symmetry_evalue + union-bound alpha_k.",
+        "v9_tested": "1D paired W_k + 2D prospective squared-error difference D_k = e1^2 - e2^2 - delta_comp with dual t & de la Pena e-values."
+      },
+      {
+        "axis": "5_counterexample_detection_and_structural_revision",
+        "common_mechanism": "None (architectural disconnect flagged by Argon 2026-11-22 audit).",
+        "intentionally_excluded_in_v9_static": "Entire Phase-2 dynamic refutation subsystem was omitted from static E2 prototype.",
+        "required_for_unified_m0": "Unified ACTIVE->CONTESTED->REVISED/RESTORED/RETRACTED lifecycle covering BOTH 1D and 2D rules, separating noise, boundary imprecision, param shift, and structural shift.",
+        "semantically_equivalent_diff_repr": "None.",
+        "v8_tested": "ACTIVE -> CONTESTED -> REVISED / RESTORED / RETRACTED, local cut calibration, paired-improvement veto (48.4% P2 recovery; SHIFT_CUTOFF 8/27).",
+        "v9_tested": "NOT IMPLEMENTED (0 lines of CONTESTED/RETRACTED/revision logic in core_e2.py)."
+      },
+      {
+        "axis": "6_functional_knowledge_preservation",
+        "common_mechanism": "Claim-keyed isolation prevents cross-action weight overwriting, though vulnerable to spurious self-retraction on noise/boundaries.",
+        "intentionally_excluded_in_v9_static": "Non-stationary retention & noise-vs-shift selectivity.",
+        "required_for_unified_m0": "Selective counterexample & local cut calibration protecting unaffected 1D/2D rules under both NO_SHIFT, NOISE_SHIFT_ONLY, and concurrent shifts on other laws (including shared-sensor & shared-action worlds).",
+        "semantically_equivalent_diff_repr": "None.",
+        "v8_tested": "44/44 (100%) conditional functional retention (44/64 = 68.75% all-world), 42/44 strict revision invariance, 0% functional damage.",
+        "v9_tested": "Static worlds only (no Phase-2 shift -> preservation under concurrent shift untested)."
+      },
+      {
+        "axis": "7_planning_reuse_of_stored_relations",
+        "common_mechanism": "One-step predictive transition model predict_next_state() rolled out inside BFS planner.",
+        "intentionally_excluded_in_v9_static": "Post-revision goal planning comparing revised vs stale models.",
+        "required_for_unified_m0": "Single predict_next_state() reading Live 1D+2D records, evaluated under ALLOW / DROP_REVISED / REPLACE_STALE / BLOCK_UNAFFECTED / SHUFFLE.",
+        "semantically_equivalent_diff_repr": "v8 predict_next_state (routed 1D) vs v9 predict_next_state (routed 1D+2D).",
+        "v8_tested": "Chained prerequisite steering (Law1->Law2) + multi-step BFS goal planner (ALLOW 42.97% vs DENY 0.39%).",
+        "v9_tested": "Depth-4 BFS goal planner using 1D+2D knowledge (ALLOW 74.6% vs DROP_2D 45.8%, DENY 46.0%)."
+      },
+      {
+        "axis": "8_checkpoint_restore_and_provenance",
+        "common_mechanism": "Deterministic JSON-serializable state snapshot + SHA-256 digest verification.",
+        "intentionally_excluded_in_v9_static": "Immutable historical model snapshots + parent_revision lineage + concept_id/depends_on fields.",
+        "required_for_unified_m0": "Unified KnowledgeRecord with concept_id, rule_id, depends_on, revision_id, parent_revision, Live/Hold/Snapshot tiers, provenance, validity_scope, and reuse_log (Depth-2 M1 ready).",
+        "semantically_equivalent_diff_repr": "v8 _checkpoint_view() vs v9 checkpoint().",
+        "v8_tested": "Bit-exact SHA-256 checkpoint/restore, revision/parent_revision, origin_question_id, retrieval_log.",
+        "v9_tested": "Bit-exact SHA-256 checkpoint/restore, HUMAN_PRIOR_GRAMMAR_DISCLOSURE, PROVENANCE_CORE_SYNTHESIS, synthesis_log."
+      }
+    ],
+    "judgment": "Static E2 prototype (v9) was scientifically valid for testing static 2D representation synthesis, but omitted v8's dynamic refutation/preservation subsystem entirely because E2SynthesisCore was authored as a standalone class rather than unified with SelfInquiryCoreV8. P18-M0 resolves this fragmentation by testing whether 1D+2D discovery, selective revision, preservation, and planning genuinely accumulate inside ONE UnifiedInquiryCore.",
+    "source_files": {
+      "v7_1": {
+        "classes": {
+          "SelfInquiryCoreV7": {
+            "bases": [],
+            "lineno": 285,
+            "methods": [
+              "__init__",
+              "_checkpoint_view",
+              "checkpoint",
+              "restore",
+              "_validate_obs",
+              "_rows_for_action",
+              "_fit_baseline_table",
+              "_refit_threshold_rule",
+              "predict",
+              "retrieve_relevant_knowledge",
+              "_action_mean_residual_var",
+              "_is_aleatoric_now",
+              "_detect_controllable_sensors",
+              "_build_candidates_and_questions",
+              "_derive_underverified_sides_from_memory",
+              "_question_discrimination_value",
+              "_select_action_from_question",
+              "_coverage_fallback_action",
+              "_prediction_error_action",
+              "_learning_progress_action",
+              "_strong_information_gain_action",
+              "_strong_qfree_structural_action",
+              "prepare",
+              "act",
+              "observe",
+              "plan_goal_action"
+            ]
+          }
+        },
+        "file": "p18_v7/core_v7_1.py",
+        "has_contested_token": true,
+        "has_delapena_token": true,
+        "has_local_calib_token": false,
+        "has_partition_2d_token": false,
+        "has_product_2d_token": false,
+        "has_retracted_token": true,
+        "imports": [
+          "__future__",
+          "copy",
+          "hashlib",
+          "json",
+          "math",
+          "scipy",
+          "typing"
+        ],
+        "n_lines": 2257,
+        "sha256": "911ec13c04ccdd965f915d6efbbd5b2c38c64dacff5c9067d936ed3a9f2b835d"
+      },
+      "v7_2": {
+        "classes": {
+          "SelfInquiryCoreV7": {
+            "bases": [
+              "_BaseCoreV71"
+            ],
+            "lineno": 52,
+            "methods": [
+              "_checkpoint_view",
+              "restore",
+              "_build_candidates_and_questions",
+              "observe"
+            ]
+          }
+        },
+        "file": "p18_v7/core_v7_2.py",
+        "has_contested_token": false,
+        "has_delapena_token": true,
+        "has_local_calib_token": false,
+        "has_partition_2d_token": false,
+        "has_product_2d_token": false,
+        "has_retracted_token": false,
+        "imports": [
+          "__future__",
+          "copy",
+          "hashlib",
+          "json",
+          "math",
+          "p18_v7.core_v7_1",
+          "scipy",
+          "typing"
+        ],
+        "n_lines": 263,
+        "sha256": "8ed79786ddd930075a0e824491a4b29d6bd0931dd157e7fcac1bcc99425e57c3"
+      },
+      "v8": {
+        "classes": {
+          "SelfInquiryCoreV8": {
+            "bases": [
+              "_BaseCoreV72"
+            ],
+            "lineno": 58,
+            "methods": [
+              "__init__",
+              "_checkpoint_view",
+              "restore",
+              "_try_local_cut_calibration",
+              "observe"
+            ]
+          }
+        },
+        "file": "p18_v8/core_v8_1.py",
+        "has_contested_token": true,
+        "has_delapena_token": true,
+        "has_local_calib_token": true,
+        "has_partition_2d_token": false,
+        "has_product_2d_token": false,
+        "has_retracted_token": true,
+        "imports": [
+          "__future__",
+          "copy",
+          "hashlib",
+          "json",
+          "math",
+          "p18_v7.core_v7_1",
+          "p18_v7.core_v7_2",
+          "typing"
+        ],
+        "n_lines": 536,
+        "sha256": "44163ebc7335832bf25c53708183f2043853c1ba94f8ed3475ab016af57623a3"
+      },
+      "v9_e2": {
+        "classes": {
+          "E2SynthesisCore": {
+            "bases": [],
+            "lineno": 350,
+            "methods": [
+              "__init__",
+              "checkpoint",
+              "restore",
+              "_dyn_fit",
+              "_median_sensor_var",
+              "learned_steering_map",
+              "controllable_sensors",
+              "is_noise_trap",
+              "_claim_xy",
+              "_candidate_claims_by_unexplained_var",
+              "predict_next_state",
+              "predict_delta",
+              "_maybe_synthesize_and_lock",
+              "_update_prospective_locks",
+              "_refine_approved_2d_in_place",
+              "_build_question_candidates",
+              "prepare",
+              "_steer_toward_question",
+              "_act_a3_strong_qfree",
+              "act",
+              "observe",
+              "plan_goal_action"
+            ]
+          }
+        },
+        "file": "p18_v9_e2/core_e2.py",
+        "has_contested_token": false,
+        "has_delapena_token": true,
+        "has_local_calib_token": false,
+        "has_partition_2d_token": true,
+        "has_product_2d_token": true,
+        "has_retracted_token": false,
+        "imports": [
+          "__future__",
+          "copy",
+          "hashlib",
+          "json",
+          "math",
+          "numpy",
+          "typing"
+        ],
+        "n_lines": 1394,
+        "sha256": "a4f652af24f2161f47895f2800dcd4ec2535c2da86a0cd74b4e036e3271eab8c"
+      }
+    },
+    "v9_inherits_v8": false
+  },
+  "created_utc": "2026-11-22T04:46:29.392105+00:00",
+  "schema": "pm_p18_m0_phase_a_audit_v1"
+}
