@@ -1,6 +1,6 @@
 # 통합 실험 제안
 
-스냅샷 48a06d52c8883afbfc82ad30a9736646a4b53e0f20612d9446a230c5b78d941d · 2026-11-22T01:49:26.526087+00:00
+스냅샷 a1e88309937ef589d798c395e2fb579b0757923a4e72d59117c7f9bf322757bd · 2026-11-22T02:04:26.444276+00:00
 
 ## 승인 전 연구 설계
 
@@ -16,6 +16,6 @@
 
 ### 3. 내부 표현 후보의 반례와 전이
 
-고정 후보군과 내부 표현 생성 조건에 같은 신규 관측을 제공합니다. 후보 생성 시점, 경쟁 가설의 구별 개입, 반례 뒤 부분 수정, 별도 환경에서의 기능 전이를 비교합니다. 비공개 평가와 누출 감사 뒤에 시험합니다. [P18 E2 표현 생성 계약](https://github.com/9terry-student/ProtoMind-Growth/blob/60dac056c1ee5c43681c0433990f4f3f85262969/docs/P18_E2_REPRESENTATION_CONTRACT_KO.md) · [Git CPU 전체 해시 원장 및 최근 원시 기록](https://github.com/9terry-student/ProtoMind-Growth/blob/67c60d3665133bbda11922b8a2a082ac7cb6311d/continuous-cpu-r000165-67f7ae38ead6cf9a.zip)
+고정 후보군과 내부 표현 생성 조건에 같은 신규 관측을 제공합니다. 후보 생성 시점, 경쟁 가설의 구별 개입, 반례 뒤 부분 수정, 별도 환경에서의 기능 전이를 비교합니다. 비공개 평가와 누출 감사 뒤에 시험합니다. [P18 E2 표현 생성 계약](https://github.com/9terry-student/ProtoMind-Growth/blob/60dac056c1ee5c43681c0433990f4f3f85262969/docs/P18_E2_REPRESENTATION_CONTRACT_KO.md) · [Git CPU 전체 해시 원장 및 최근 원시 기록](https://github.com/9terry-student/ProtoMind-Growth/blob/30bc12c5990fdbe0b10ef7426f160c826a2baa65/continuous-cpu-r000166-e9c54621cd36fae4.zip)
 
 이 자료는 연구 관리용입니다. 새 실험과 확증 실행에는 기존 승인 절차가 적용됩니다.
