@@ -89,3 +89,83 @@ def test_sdk_portable_mjs_syntax_valid() -> None:
     sdk_path = Path(__file__).resolve().parents[2] / "pm_autonomous/providers/sdk_portable.mjs"
     proc = subprocess.run([node, "--check", str(sdk_path)], capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr
+
+
+
+def test_remote_cpu_unapproved_never_submits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from pm_autonomous.providers.kaggle_adapter import run_kaggle_cpu_source
+    monkeypatch.delenv("PM_REMOTE_SUBMISSION_APPROVAL", raising=False)
+    monkeypatch.delenv("PM_KAGGLE_USERNAME", raising=False)
+    inp = tmp_path / "INPUT.json"
+    inp.write_text('{"dev_seeds":[1]}', encoding="utf-8")
+    with pytest.raises(RuntimeError, match="WAIT_RESOURCE:REMOTE_APPROVAL"):
+        run_kaggle_cpu_source(
+            source="pass", input_path=inp, output_path=tmp_path / "RESULT.json",
+            work_dir=tmp_path / "work", artifacts_dir=tmp_path / "artifacts",
+            require_torch=False, core_source=None, harness_source="pass",
+            compute_budget_seconds=30,
+        )
+    assert not (tmp_path / "work/_remote_kaggle/SUBMIT_INTENT.json").exists()
+
+
+def test_remote_kaggle_uses_private_cpu_and_never_resubmits_pending(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+    import pm_autonomous.providers.kaggle_adapter as kaggle
+
+    monkeypatch.setenv("PM_REMOTE_SUBMISSION_APPROVAL", "test-only-approval")
+    monkeypatch.setenv("PM_KAGGLE_USERNAME", "exampleuser")
+    monkeypatch.setattr(kaggle.shutil, "which", lambda _name: "/nonexistent/fake-kaggle")
+    events = []
+    def fake_push(self, manifest, script_path):
+        events.append(("push", manifest["kernel_ref"]))
+        meta = json.loads((script_path.parent / "kernel-metadata.json").read_text(encoding="utf-8"))
+        assert meta["enable_gpu"] is False
+        assert meta["enable_internet"] is False
+        assert meta["is_private"] is True
+        return {"accepted": True}
+
+    def fake_status(self, manifest):
+        events.append(("status", manifest["kernel_ref"]))
+        return {"state": "RUNNING"}
+
+    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "push", fake_push)
+    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "status", fake_status)
+    inp = tmp_path / "INPUT.json"
+    inp.write_text('{"dev_seeds":[1]}', encoding="utf-8")
+    kwargs = dict(
+        source="pass", input_path=inp, output_path=tmp_path / "RESULT.json",
+        work_dir=tmp_path / "work", artifacts_dir=tmp_path / "artifacts",
+        require_torch=False, core_source=None, harness_source="pass",
+        compute_budget_seconds=30,
+    )
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="WAIT_RESOURCE:REMOTE_CPU_PENDING"):
+            kaggle.run_kaggle_cpu_source(**kwargs)
+    assert len([event for event in events if event[0] == "push"]) == 1
+    assert len([event for event in events if event[0] == "status"]) == 2
+    # An interrupted submission cannot be submitted again when status is unknown.
+    def unknown_status(self, manifest):
+        raise RuntimeError("REMOTE_UNKNOWN_OUTCOME:provider unavailable")
+    monkeypatch.setattr(kaggle.KaggleCliCpuTransport, "status", unknown_status)
+    with pytest.raises(RuntimeError, match="REMOTE_UNKNOWN_OUTCOME"):
+        kaggle.run_kaggle_cpu_source(**kwargs)
+    assert len([event for event in events if event[0] == "push"]) == 1
+
+
+def test_cloudrun_no_unverified_free_quota_cannot_execute_locally(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pm_autonomous.research_runner import run_research_source
+    monkeypatch.setenv("PM_CONTINUOUS_CPU_BACKEND", "cloudrun")
+    inp = tmp_path / "INPUT.json"
+    inp.write_text('{"dev_seeds":[1]}', encoding="utf-8")
+    with pytest.raises(RuntimeError, match="WAIT_RESOURCE:CLOUDRUN_BUDGET"):
+        run_research_source(
+            source="pass", input_path=inp, output_path=tmp_path / "RESULT.json",
+            work_dir=tmp_path / "work", artifacts_dir=tmp_path / "artifacts",
+            repo_root=tmp_path, baseline_root=tmp_path, adapter=LinuxAdapter(),
+            continuous_contract=True, remote_compute_budget_seconds=30,
+        )
+    assert not (tmp_path / "work/experiment_script.py").exists()
