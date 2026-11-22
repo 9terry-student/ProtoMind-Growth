@@ -1,0 +1,118 @@
+{
+  "version": "v0.10.8-pre-action-context-validity",
+  "title": "Mechanism Attribution & Pre-Action Context Validity",
+  "branch": "research/ag-blind-compositional-v108",
+  "worktree": "C:/pm-ag-blind-v108",
+  "base_branch": "research/ag-blind-compositional-v107",
+  "base_commit": "a055b97d334bec55d5192f28cede6090d2d500c1",
+  "pre_freeze_impl_commit": "27535404",
+  "freeze_commit": "fc234522",
+  "seeds_commit": "1fcb1dd6",
+  "freeze_sha256": "9a31a9c888a6ecf0538f339a02a5b46866e0c343bcf6a4d6e865f47af0f8735e",
+  "v108_code_sha256": "33cbc2e0693d161109588be1607a42df924c429a778915c8bfddebe058265c82",
+  "v101_code_sha256": "cc3dabf4d8df72dc11d2a9fab929ec853e434c1e6d5d14ba3aa24a59ab5e2bed",
+  "unit_and_regression_tests": {
+    "command": "python -m pytest track_b_v101/tests/ -q",
+    "passed": 58,
+    "failed": 0,
+    "existing_v101_v107_regression": 52,
+    "new_v108_tests": 6,
+    "resume_determinism_non_cpu_bit_exact": true
+  },
+  "phase_a_development_audit": {
+    "status": "DEVELOPMENT_AUDIT_ONLY (not confirmation)",
+    "file": "results/v108_phase_a/sgd_head_causal_ablation.json",
+    "n_seeds": 12,
+    "s0_vs_s1_bit_exact_seeds": "12/12",
+    "s0_vs_s1_max_pred_diff": 0.0,
+    "s1_train_cpu_saving_pct": 14.01,
+    "s1_total_cpu_saving_pct": 12.61,
+    "s2_functional_residual_abc128_change_pct": 48.91,
+    "s2_verdict": "REJECTED (degrades clean ABC@128 on 11/12 seeds due to non-stationary drift)",
+    "fair_neural_attribution_n": 6,
+    "neural_abc128_mse": {
+      "N0_standard": 0.019455,
+      "N1_matched_compute": 0.007684,
+      "N2_analytic_features": 0.00425,
+      "S1_no_aux_sgd": 0.001926
+    },
+    "neural_old144_mse": {
+      "N0_standard": 0.009542,
+      "N1_matched_compute": 0.004273,
+      "N2_analytic_features": 0.001086,
+      "S1_no_aux_sgd": 0.001502
+    }
+  },
+  "phase_b_development_benchmarks": {
+    "v1_file": "results/v108_development/v108_dev_benchmark.json",
+    "v2_file": "results/v108_development/v108_dev_benchmark_v2.json",
+    "n_dev_seeds": 10,
+    "bugs_caught_and_fixed_before_freeze": [
+      "G4 twin generator upgraded to exact zero-common-solution constraint (min_seq max(da, db) >= 0.22) and exact 2/3-step physics probe identifiability simulation",
+      "P4 epistemic_fallback forbidden from re-enabling slots refuted during live probe in current room",
+      "Primary P5_matched_budget_probe decoupled from P4 runtime output using identical pre-specified (8 steps, 2 resets) budget cap"
+    ]
+  },
+  "phase_d_independent_confirmation": {
+    "directory": "results/v108_confirmation",
+    "analysis_file": "results/v108_confirmation/analysis.json",
+    "integrity_file": "results/v108_confirmation/integrity.json",
+    "analysis_sha256": "2cbeff41090c531705c1ea38d3dfc539f9668abd93da82eb095acfb33756b8f5",
+    "verified": true,
+    "verified_scope": "Cryptographic, physical replay (20,380 replays, max_diff=3.1e-6), probe-budget, execution-feedback temporal-order, AST information-boundary, and 64/64 checkpoint SHA-256 integrity ONLY",
+    "n_worlds": 64,
+    "expansion_triggered": false,
+    "eligible_world_counts": {
+      "abc": 46,
+      "old": 58,
+      "g1_old": 64,
+      "g2_ab": 63,
+      "g2_bc": 60,
+      "g3_old": 64,
+      "g4_pairs": 24
+    },
+    "eligible_task_totals": {
+      "abc": 74,
+      "old": 58,
+      "g1_old": 256,
+      "g2_ab": 149,
+      "g2_bc": 127,
+      "g3_old": 192,
+      "g4_twin_tasks": 180
+    },
+    "hypotheses": {
+      "H1_pre_action_validity": {
+        "verdict": "SUPPORTED",
+        "evidence": "G1 ghost_use -94.53%p (94.53%->0.00%, d=-6.27, 64/64, p_holm=0.0001); G1 pre-action OL +89.45%p (10.55%->100.00%, d=5.22, p_holm=0.0001); G2_ab ghost -69.44%p, G2_bc ghost -74.44%p, G3_old ghost -93.75%p (all p_holm=0.0001); validity_acc abc128=89.22%, old144=83.22%."
+      },
+      "H2_ghost_conflict_success": {
+        "verdict": "SUPPORTED",
+        "evidence": "G1 P4=100.00% vs P0=28.12% (+71.88%p, d=2.92, p_holm=0.00012) & vs P3=33.59% (+66.41%p, d=2.63, p_holm=0.00012); G2_ab P4=94.44% vs P0=32.67% (+61.77%p, p_holm=0.00012); G2_bc P4=88.61% vs P0=18.89% (+69.72%p, p_holm=0.00012); G3_old P4=98.96% vs P0=19.27% (+79.69%p, p_holm=0.00012). P3 vs P0 rescue also supported (+5.47%p, 59/256 rescued, p_holm=0.00044), resolving v0.10.7 H4."
+      },
+      "H3_matched_budget_causal": {
+        "verdict": "SUPPORTED",
+        "evidence": "G4 twins (24 worlds, 180 tasks, independent pre-specified cap <=8 steps/<=2 resets): P4=86.28% vs P5=72.74% (+13.54%p, 95% CI [+6.94,+20.49], d=0.78, p_holm=0.0010); pre-action OL P4=84.72% vs P5=68.40% (+16.32%p, d=0.85, p_holm=0.00096); ghost_use -20.31%p (p_holm=0.0001); probe steps -3.93 (-49.1%, 4.07 vs 8.00, 24/24 wins, p_holm=0.0001). Secondary yoked P5 diagnostic: +23.44%p OL (p_holm=0.00018)."
+      },
+      "H4_regression_safety_ni": {
+        "verdict": "SUPPORTED",
+        "evidence": "4/4 non-inferiority tests passed (delta_NI=-0.05, one-sided ni_p=0.00002): ZS ABC@112 diff=0.00%p (65.94% vs 65.94%; P1 collapsed to 0.0%), Post ABC@128 diff=-0.72%p (70.65% vs 71.38%, CI low -2.17%p > -5.0%p), Revisit OLD@144 diff=0.00%p (100.0% vs 100.0%), Rapid ABC@168 diff=0.00%p (77.17% vs 77.17%; P1 collapsed to 42.75%). Note: 0-learn OLD@128 was 96.55% (56/58) vs P0 100%."
+      },
+      "H5_identifiability_and_memory_use": {
+        "verdict": "SUPPORTED",
+        "evidence": "G4 twins (exact bit-identical features AUC=0.5000): 0-probe OL=42.36% (<=50% ceiling) -> P4 probe-assisted OL=84.72% (+42.36%p, d=1.71, p=0.00002); 3-way split: 147/170 identifiable solved (86.5%), 23/170 identifiable failed, 10/180 unidentifiable within budget. Memory vs use: G1 intact=99.61% -> flip validity only (weights intact)=39.84% (p=0.00002); ABC intact=71.38% -> remove/shuffle memory=0.00% (p=0.00002)."
+      },
+      "H6_resource_efficiency": {
+        "verdict": "SUPPORTED",
+        "evidence": "Online CPU=16.40s (explore 2.77s + train 13.51s + gate/track 0.123s; aux_sgd=0.0s, 0 updates, 0 aux params), peak RSS=308.71 MB, 0 self-transitions. Probe overhead: +0.35 steps on post-ctx G1, +1.09-1.13 on G2, 4.07 vs P5 8.00 (-49.1%) on G4. Tradeoff disclosed: probed-task planning CPU ~585-598 ms vs P0 ~95 ms (~0.5s/probed task)."
+      }
+    },
+    "counterexample_counts": {
+      "g1_old_p4_failures": 0,
+      "g2_ab_p4_failures": 9,
+      "g2_bc_p4_failures": 15,
+      "g3_old_p4_failures": 2,
+      "g4_identifiable_p4_failures": 23,
+      "g4_unidentifiable_within_budget": 10
+    }
+  }
+}
