@@ -1,0 +1,74 @@
+{
+  "hypothesis": "H-B-INQUIRY-003",
+  "title": "Autonomous Discriminative Intervention & Budget Reallocation",
+  "stage": "DEVELOPMENT_ONLY",
+  "parent": "727d744a8503bad6e6f421d97c2bf7933e679956",
+  "confirmation": "HOLD_SEPARATE_FROZEN_CONTRACT_AND_RESOURCES_REQUIRED",
+  "worlds": {
+    "parity": [
+      "di3-p01",
+      "di3-p02",
+      "di3-p03",
+      "di3-p04"
+    ],
+    "joint": [
+      "di3-j01",
+      "di3-j02",
+      "di3-j03",
+      "di3-j04"
+    ],
+    "iid_null": [
+      "di3-n01",
+      "di3-n02",
+      "di3-n03",
+      "di3-n04"
+    ]
+  },
+  "arms": [
+    "Q-L-F",
+    "Q-L-S",
+    "Q-O-F",
+    "Q-O-S",
+    "A-O-S",
+    "R-O-S"
+  ],
+  "warmup": 24,
+  "epochs": 8,
+  "slots": 24,
+  "looks": [
+    8,
+    16,
+    24
+  ],
+  "alpha": 0.05,
+  "gate": {
+    "min_pairs": 4,
+    "empirical_gap": 0.375,
+    "model_gap": 0.18,
+    "fit": 0.05,
+    "reject": 0.0125,
+    "margin": 1.3862943611198906
+  },
+  "objective": {
+    "anchor_max_gap": 0.3,
+    "target_min_gap": 0.18,
+    "min_weight": 0.012,
+    "oracle_effect": 0.25,
+    "oracle_miscalibration": 0.25
+  },
+  "holdout_draws": 16,
+  "forced_draws_per_context_action": 48,
+  "checkpoints": [
+    0,
+    24,
+    120,
+    216
+  ],
+  "limits": {
+    "worker_wall_seconds": 20,
+    "worker_cpu_seconds": 6,
+    "worker_peak_rss_bytes": 134217728,
+    "max_response_bytes": 65536,
+    "total_cpu_seconds": 240
+  }
+}
