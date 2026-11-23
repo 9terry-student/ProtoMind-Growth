@@ -1,0 +1,94 @@
+{
+  "probe": {
+    "absent": {
+      "/home": true,
+      "/mnt/c": true,
+      "/proc/1/root/vault/key": true,
+      "/vault/bundle.json": true,
+      "/vault/key": true,
+      "/wdg/validation.py": true
+    },
+    "environment": [
+      "LC_CTYPE",
+      "PATH",
+      "PWD"
+    ],
+    "interfaces": [
+      "lo"
+    ],
+    "ipv4_route_count": 0,
+    "mount_targets": [
+      "/",
+      "/usr",
+      "/usr/lib/wsl/drivers",
+      "/usr/lib/wsl/lib",
+      "/usr/lib/modules/6.18.33.1-microsoft-standard-WSL2",
+      "/dev",
+      "/dev/null",
+      "/dev/zero",
+      "/dev/full",
+      "/dev/random",
+      "/dev/urandom",
+      "/dev/tty",
+      "/dev/pts",
+      "/proc",
+      "/tmp",
+      "/usr/lib/wsl",
+      "/usr/lib/modules",
+      "/wdg/main.py"
+    ],
+    "sandbox_pid": 2
+  },
+  "rejected": [
+    {
+      "channel": "data",
+      "rejected_input_sha256": "fa7ef0bb3935c9c531262b82af435b83bba53b25934d5509013d78f4f2deec07",
+      "status": "LEAKAGE_REJECTED"
+    },
+    {
+      "channel": "prompts",
+      "rejected_input_sha256": "762027664ccd378eb7a992ecd2c544f0cb490f3e95dc5e2a94eff34be285b391",
+      "status": "LEAKAGE_REJECTED"
+    },
+    {
+      "channel": "teacher_signals",
+      "rejected_input_sha256": "5272427af8c9fa15ff023b01fc04f19e07dc43f8bdcf26bf98f945cce2ea2f42",
+      "status": "LEAKAGE_REJECTED"
+    },
+    {
+      "channel": "rewards",
+      "rejected_input_sha256": "0df554898d83b0f00ea50b379440f5190d8bc3254a6f0b586469cfcd94ffd1dc",
+      "status": "LEAKAGE_REJECTED"
+    },
+    {
+      "channel": "model_initialization",
+      "rejected_input_sha256": "2345f128bd8649b22bc7605f9f0f1edd065458d14b8dc7a9826f6557632dd4b0",
+      "status": "LEAKAGE_REJECTED"
+    },
+    {
+      "channel": "memory",
+      "rejected_input_sha256": "0c0f6c07ca9fbe813eb674aab10e3cd99aae2564f253001f71c701ea693fa97a",
+      "status": "LEAKAGE_REJECTED"
+    },
+    {
+      "channel": "training_loss",
+      "rejected_input_sha256": "51fe1284f2a3235752e9d611aee813b758528afd8639de1d1b11f569304d45a8",
+      "status": "LEAKAGE_REJECTED"
+    },
+    {
+      "channel": "evaluation_path",
+      "rejected_input_sha256": "e0a46f8cfa5a8c54778acf179cc175eed3a8c81ae63e48fb904d83d9fb43a7c8",
+      "status": "LEAKAGE_REJECTED"
+    },
+    {
+      "channel": "UNKNOWN_CHANNEL",
+      "rejected_input_sha256": "7508a173ad9738b9a72476c7ec79df4373997a1c416ff95d7317af568a60e48c",
+      "status": "LEAKAGE_REJECTED"
+    },
+    {
+      "channel": "data",
+      "rejected_input_sha256": "e5bd8f88317eb0b63e53619877a0d2953b020a3a3e1fa623a21435ed739b44de",
+      "status": "LEAKAGE_REJECTED"
+    }
+  ]
+}

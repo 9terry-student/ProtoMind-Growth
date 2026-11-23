@@ -1,0 +1,205 @@
+{
+  "core": "NOT_IMPLEMENTED",
+  "distinct_structures": 5,
+  "fixture_sha256": "06c8347d7719b8b3c8b280fe05c2c502158b52629e1d013070f977c869cb9ee0",
+  "generator_sha256": "552f5552ff199d36311de14317a84c8c222061f5ef925f02d01b046489fd678a",
+  "independent_confirmation_units": 0,
+  "journal_head": "fd7456a86e98b144209e30f7def3b1a3261417695ee69f762e3f65690fbec37c",
+  "official_seed_used": false,
+  "rejections": {
+    "already_running": "open or completed evaluation attempt",
+    "authenticated_wrong_world": "receipt world_seal mismatch",
+    "corrupted_receipt": "receipt authentication failed",
+    "evaluator_interrupted": "role exit 71: ",
+    "foreign_result": "receipt lock_sha256 mismatch",
+    "forged_core_origin": "Core attribution unavailable without trusted runtime attestation",
+    "lock_hash_mismatch": "ValueError: prediction seal mismatch",
+    "observed_holdout": "ValueError: holdout intervention was observed",
+    "posthoc_lock_edit": "theory revision already sealed or skipped",
+    "result_overwrite": "open or completed evaluation attempt",
+    "reused_challenge_under_new_id": "revision reuses an earlier held-out challenge",
+    "sql_delete": "sealed journal",
+    "sql_update": "sealed journal",
+    "stale_valid_receipt": "receipt attempt mismatch",
+    "truncated_journal": "external journal anchor mismatch",
+    "world_seal_mismatch": "ValueError: world seal mismatch"
+  },
+  "resources": {
+    "child_cpu_seconds": 0.069,
+    "network_submissions": 0,
+    "wall_seconds": 1.692
+  },
+  "results": {
+    "E": {
+      "attempt": "972a66a4e3dafa6448bfab754a842950",
+      "evaluator_sha256": "45868f0ab81fdc9f40be5c67372498b76bc8ebea62816470e24ca7b00fabd9ba",
+      "lock_sha256": "7ba087e6b2c6e2732d49f74b5d0f0cee1089cc9d124b6fec1116e6c204eeba4f",
+      "results": {
+        "e-lagged": {
+          "actions": [
+            1
+          ],
+          "latent": [
+            0,
+            1
+          ],
+          "observations": [
+            [
+              0
+            ],
+            [
+              0
+            ]
+          ],
+          "world": "rival_trap"
+        },
+        "e-toggle": {
+          "actions": [
+            1
+          ],
+          "latent": [
+            0,
+            3
+          ],
+          "observations": [
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ],
+          "world": "rival_toggle"
+        }
+      },
+      "verdicts": {
+        "instant_toggle": {
+          "counterexamples": [
+            "e-lagged"
+          ],
+          "verdict": "FALSIFIED"
+        },
+        "lagged_response": {
+          "counterexamples": [],
+          "verdict": "CONSISTENT_IN_DEV"
+        }
+      },
+      "world_seal": "994e89f83485f8c83b15d138db7f0170a90241e0ff60e01a34dd8ad1b31f4248"
+    },
+    "E_revision": {
+      "attempt": "9776b2c033a852c7a60ab2de007b5453",
+      "evaluator_sha256": "45868f0ab81fdc9f40be5c67372498b76bc8ebea62816470e24ca7b00fabd9ba",
+      "lock_sha256": "2e162f07fc5d06f77007a0ad47ab4987e9224d81a0625eba480cc87c989d23d3",
+      "results": {
+        "e-revision": {
+          "actions": [
+            1,
+            0
+          ],
+          "latent": [
+            0,
+            1,
+            3
+          ],
+          "observations": [
+            [
+              0
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ],
+          "world": "rival_trap"
+        }
+      },
+      "verdicts": {
+        "lagged_response": {
+          "counterexamples": [],
+          "verdict": "CONSISTENT_IN_DEV"
+        },
+        "no_response": {
+          "counterexamples": [
+            "e-revision"
+          ],
+          "verdict": "FALSIFIED"
+        }
+      },
+      "world_seal": "994e89f83485f8c83b15d138db7f0170a90241e0ff60e01a34dd8ad1b31f4248"
+    },
+    "F": {
+      "attempt": "ad9b424ac26d39fcded9a93ca2b092d9",
+      "evaluator_sha256": "45868f0ab81fdc9f40be5c67372498b76bc8ebea62816470e24ca7b00fabd9ba",
+      "lock_sha256": "ca35a58252298f619a4edf2d05438b006b1d9fd611b4a873c05b94adcc502676",
+      "results": {
+        "f-negative": {
+          "actions": [
+            1
+          ],
+          "latent": [
+            0,
+            1
+          ],
+          "observations": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "world": "negative"
+        },
+        "f-reference": {
+          "actions": [
+            1
+          ],
+          "latent": [
+            0,
+            3
+          ],
+          "observations": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          "world": "split"
+        }
+      },
+      "verdicts": {
+        "both_toggle_both_channels": {
+          "counterexamples": [
+            "f-negative"
+          ],
+          "verdict": "FALSIFIED"
+        },
+        "only_reference_toggles_both": {
+          "counterexamples": [],
+          "verdict": "CONSISTENT_IN_DEV"
+        }
+      },
+      "world_seal": "994e89f83485f8c83b15d138db7f0170a90241e0ff60e01a34dd8ad1b31f4248"
+    }
+  },
+  "stage": "DEVELOPMENT_ONLY",
+  "tests": {
+    "A": "PASS",
+    "B": "PASS",
+    "C": "PASS",
+    "D": "PASS",
+    "E": "PASS",
+    "F": "PASS",
+    "G": "PASS"
+  },
+  "world_seal": "994e89f83485f8c83b15d138db7f0170a90241e0ff60e01a34dd8ad1b31f4248",
+  "worlds": 8
+}

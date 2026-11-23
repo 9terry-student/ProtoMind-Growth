@@ -1,0 +1,71 @@
+{
+  "matches": {
+    "fixture_sha256": true,
+    "generator_sha256": true,
+    "tests": true,
+    "rejections": true,
+    "observations": true,
+    "world_lineage": true,
+    "forecasts_outcomes_and_verdicts": true
+  },
+  "nonce_bound_seals_differ_between_independent_runs": true,
+  "runtime": {
+    "python": "3.14.4",
+    "kernel": "6.18.33.1-microsoft-standard-WSL2",
+    "bubblewrap": "bubblewrap 0.11.1"
+  },
+  "runs": [
+    {
+      "world_seal": "994e89f83485f8c83b15d138db7f0170a90241e0ff60e01a34dd8ad1b31f4248",
+      "journal_head": "fd7456a86e98b144209e30f7def3b1a3261417695ee69f762e3f65690fbec37c",
+      "resources": {
+        "child_cpu_seconds": 0.069,
+        "network_submissions": 0,
+        "wall_seconds": 1.692
+      },
+      "local_archive": "/home/home1/.local/state/wdg01a/476ea60378d54c78af413c494c51baef/baseline"
+    },
+    {
+      "world_seal": "17e4b17d6898da25c4640dfa3a9ae9473ff6593d6f26492eef7be9c078ce7896",
+      "journal_head": "ff53fe58e56e11a567a30afdce64bac59f185e1a13cdc310c44ceb16a74ddb2e",
+      "resources": {
+        "child_cpu_seconds": 0.07,
+        "network_submissions": 0,
+        "wall_seconds": 1.697
+      },
+      "local_archive": "/home/home1/.local/state/wdg01a/476ea60378d54c78af413c494c51baef/independent-replay"
+    }
+  ],
+  "first_run_evidence_sha256": {
+    "development_results.json": "e60ca511512c06c9c675b8f097153438362a64efd0f6d85e69b32cf40b98e268",
+    "generator_manifest.json": "7db5ee1a50dd755f12b578eeb07bba6440199ac7c1edd529d8f4cbc754614483",
+    "isolation.json": "6af87661014d69b614f119394b74f3ca32027632522d556390b728e0f89782d1",
+    "journal_export.json": "e420d849a329d2901da33f22edc852b8ee7422200acc3a54dba7487a72980fa5",
+    "observations.json": "cc4993cb58a3dc3f0cb4ca5693f74d60320a08968091be59aabf80cacbed88b9",
+    "rejected_receipt.json": "194c922b61b3e62048b9eac6d0cf41f725cbe5a9d267e23ce2c181336569be46",
+    "rejected_wrong_world_receipt.json": "dbd2254fc38ba173dcfd491dd4ab21a6f1be93bd5c18ba9254063f6ee496096f",
+    "world_validation.json": "53586dbdc45aa7497c7b9cc4f0fb31ca6b14f64116e8b2203d3ad08114b643d0"
+  },
+  "initial_failed_runs": [
+    {
+      "run": 1,
+      "failure": "bwrap --disable-userns requires explicit --unshare-user",
+      "resolved": true
+    },
+    {
+      "run": 2,
+      "failure": "independent equivalence test caught chain and lagged transition isomorphism",
+      "resolved": true
+    },
+    {
+      "run": 3,
+      "failure": "network probe treated sandbox-local loopback as host networking and PWD was omitted from allowlist",
+      "resolved": true
+    },
+    {
+      "run": "evidence-export",
+      "failure": "WSL temporary storage no longer held earlier successful test archives",
+      "resolved": true
+    }
+  ]
+}
