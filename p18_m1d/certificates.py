@@ -18,14 +18,14 @@ def pins_for(core, claim):
     pins = []
     def visit(key):
         if key in seen:
-            return
+            return True
         seen.add(key)
-        node = core.records[key]
+        node = core.records.get(key)
+        if node is None or not core._available(node):
+            return False
         pins.append(RevisionPin(node["concept_id"],node["rule_id"],node["revision_id"]))
-        for child,_ in node["depends_on"]:
-            visit(child)
-    visit(claim)
-    return tuple(pins)
+        return all(visit(child) for child, _ in node["depends_on"])
+    return tuple(pins) if visit(claim) else ()
 
 
 def live_pins(core):
@@ -57,7 +57,6 @@ class EvidenceBank:
 
     def __init__(self):
         self.entries = []
-        self.records = []
         self.events = []
         self.attempted = set()
 

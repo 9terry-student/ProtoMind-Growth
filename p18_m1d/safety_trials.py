@@ -138,4 +138,3 @@ def old_pairs(forensic_path):
                     "action":a,"observed":obs,"goal":goal,"rows":endpoints})
     assert sum(v["wrong"] for r in out for v in r["rows"] if v["variant"]=="NO_ATOMIC_BINDING")==10
     return out
-

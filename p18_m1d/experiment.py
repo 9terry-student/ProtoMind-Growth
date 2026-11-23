@@ -183,7 +183,11 @@ def run(seed,regime,*,arms=ARMS,n_goals=12,tight_cap=None,reuse_panel=False):
                 assert setup is None
                 original=dict(task)
                 peer=dict(task,init_state=[float(np.clip(x+0.025,-1.,1.)) for x in task["init_state"]])
-                fixed.extend(((original,None),(peer,None),(original,None),(peer,None)))
+                again, peer_again = original, peer
+                if reuse_panel == "weaker":
+                    again = dict(original, min_delta=0.9*original["min_delta"])
+                    peer_again = dict(peer, min_delta=0.9*peer["min_delta"])
+                fixed.extend(((original,None),(peer,None),(again,None),(peer_again,None)))
             tests=fixed
         cap = tight_cap or ((2298 if episodic else 988) + sum(
             t["horizon"]+192+len(s["setup"] if s else []) for t,s in tests))
@@ -222,5 +226,3 @@ def run(seed,regime,*,arms=ARMS,n_goals=12,tight_cap=None,reuse_panel=False):
                   "rss_peak":getattr(proc.memory_info(),"peak_wset",None),
                   "candidate_evaluations":getattr(core,"evaluations",0)+core.compute_costs["candidate_evaluations"]}
     return {"seed":seed,"regime":regime,"reuse_panel":reuse_panel,"arms":out,"tight":tight_cap is not None}
-
-
