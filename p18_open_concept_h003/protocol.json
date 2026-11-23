@@ -1,0 +1,66 @@
+{
+  "id": "H-P18-QUESTION-VALUE-003",
+  "version": "h003-dev-v1",
+  "state": "DEVELOPMENT_ONLY",
+  "seeds": {
+    "A_COMPETING": [
+      330301,
+      330302,
+      330303,
+      330304,
+      330305,
+      330306
+    ],
+    "B_NOISE": [
+      330401,
+      330402,
+      330403,
+      330404,
+      330405,
+      330406
+    ],
+    "C_UNRELATED": [
+      330501,
+      330502,
+      330503,
+      330504,
+      330505,
+      330506
+    ]
+  },
+  "confirmation_seeds": [],
+  "rounds": 4,
+  "probes_per_round": 8,
+  "pool_size": 32,
+  "initial_contexts": 24,
+  "validation_contexts": 24,
+  "anchor_contexts": 32,
+  "test_contexts": 128,
+  "steps": 60,
+  "arms": [
+    "RANDOM",
+    "ACTION_ONLY",
+    "RIVAL_ACTIVE",
+    "VOI",
+    "NEURAL_RANDOM",
+    "VOI_SHUFFLE",
+    "QUESTION_DROP",
+    "QUESTION_REPLACE",
+    "REP_REPLACE",
+    "NO_REUSE",
+    "NO_DEPENDENCY"
+  ],
+  "decisions": {
+    "A": "Report VOI minus ACTION_ONLY paired MSE and rate of selecting discriminating interventions",
+    "B": "Report paired clean-region MSE and noise-trap selection fraction",
+    "C": "Report paired MSE, false unification and both rival errors",
+    "harm": "A positive paired delta is a counterexample to uniform superiority",
+    "hold": "Development pilot has no confirmatory pass or security/causal planning approval"
+  },
+  "provenance": {
+    "architecture": "HUMAN_SPECIFIED_PRIOR",
+    "experiment": "EXTERNAL_RESEARCH_AGENT",
+    "scores_and_choices": "PROTOMIND_CORE_GENERATED",
+    "law_and_holdout_outcomes": "EVALUATOR_ONLY"
+  }
+}
