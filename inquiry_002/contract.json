@@ -1,0 +1,71 @@
+{
+  "hypothesis": "H-B-INQUIRY-002",
+  "title": "Repeatable Inquiry & Epistemic Discrimination",
+  "stage": "DEVELOPMENT_ONLY",
+  "confirmation": "HOLD_SEPARATE_FROZEN_CONTRACT_AND_RESOURCES_REQUIRED",
+  "parent": "2848aa0f0b74c80463193e549aabb0ec2387641b",
+  "families": {
+    "parity": [
+      "ri2-p01",
+      "ri2-p02",
+      "ri2-p03",
+      "ri2-p04"
+    ],
+    "actuator": [
+      "ri2-a01",
+      "ri2-a02",
+      "ri2-a03",
+      "ri2-a04"
+    ],
+    "iid_null": [
+      "ri2-n01",
+      "ri2-n02",
+      "ri2-n03",
+      "ri2-n04"
+    ]
+  },
+  "arms": [
+    "Q-R",
+    "Q-U",
+    "A-R",
+    "Q-P",
+    "Q−"
+  ],
+  "repeat_arms": [
+    "Q-R",
+    "A-R",
+    "Q-P"
+  ],
+  "blocks": 12,
+  "warmup_blocks": 2,
+  "trials_per_block": 16,
+  "checkpoints": [
+    0,
+    2,
+    7,
+    12
+  ],
+  "holdout_draws": 8,
+  "gate": {
+    "n_per_condition": 8,
+    "separation_p_max": 0.025,
+    "observed_gap_min": 0.375,
+    "predictive_gap_min": 0.2,
+    "winner_fit_p_min": 0.05,
+    "loser_reject_p_max": 0.0125,
+    "log_likelihood_margin_min": 1.3862943611198906,
+    "max_weight_adjustment": 2,
+    "abstain_cooldown_blocks": 2
+  },
+  "diagnostics": {
+    "oracle_min_effect": 0.25,
+    "oracle_bad_calibration": 0.25
+  },
+  "limits": {
+    "worker_wall_seconds": 15,
+    "worker_cpu_seconds": 5,
+    "worker_peak_rss_bytes": 134217728,
+    "max_response_bytes": 65536,
+    "total_cpu_seconds": 200
+  }
+}
