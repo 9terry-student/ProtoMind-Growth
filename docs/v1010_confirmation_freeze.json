@@ -89,7 +89,7 @@
     "candidate_adaptation_episodes": 16
   },
   "sample_size_status": "NOT_FIXED",
-  "power_scenarios": "results/v1010_development/feedback_safe_v2/power_scenarios.json",
+  "power_scenarios": "results/v1010_development/v1010_development_decision.json",
   "excluded_seeds": [
     191000000,
     191000013,
@@ -548,15 +548,18 @@
     9176748006684191957
   ],
   "development_code_sha256": {
-    "tools/test_v1010_mechanism.py": "51fe76636c79f62d002c0fa9a29b49ba7719c6f092a5dc0459d7329ad4a97c2e",
     "tools/v1010_analysis.py": "631b6d4ce5056337cea733736ba55c252686b7f78ee57756f151bf699afc3685",
     "tools/v1010_audit_development.py": "d2c76e5fc7074aa405d82187568a9ca492992377aec2275116780cf5a4035781",
     "tools/v1010_common.py": "e64e2501b193e49f671c801f92af6963d46993888cab5ffd811779812b2b52df",
     "tools/v1010_design.py": "9881612af40b8f176dcaf96cec515a34604043c6151042fb4772d350cf29accd",
     "tools/v1010_experiment.py": "b4c3a99a8cf30ffb192479b3ad05f055c2aef1639abf71cbdf9965a68de3a589",
     "tools/v1010_hard_null.py": "5647409e54bd22ec0c3006d65216a32d705ef9ed53563188ac62333755cb72f1",
+    "tools/v1010_informative_null.py": "f192651caf681448dfa58de449dc3209def7fd35ec60118b1c5b6c690ba1ccbc",
     "tools/v1010_models.py": "26058dc5e9ddcbd1cf326b7427af9bb5df4fb8b8354f85df2bbecca13c1b059e",
+    "tools/v1010_ood_extension.py": "9131f818695e58898f3b128de8156ad7664f28089cc2f4ac843b52eb85619a71",
+    "tools/v1010_physics_diagnostics.py": "8696aca845f8f212d86465b4e9f5d4a7731d36b19da212dbb20f7af343a969b5",
     "tools/v1010_planning.py": "98b0abc2599effcd2daceea6e0a0a65ccb2143520995430a349bb8bef52310a1",
+    "tools/v1010_resume_audit.py": "608a2f2501e724a3a73dc11af4af1b6db885d6feff2defe2937bf69a4a059e5f",
     "tools/v1010_screen.py": "ab7d2203851aa11f02680d3e46d50a8731609f57f952cc9815f422de6d1c31ff",
     "tools/v1010_stability.py": "48a5d28f26e71f088cfe40ab01c252e705af810eedb023762019e11773fe270e",
     "tools/v1010_stable_ood.py": "50cb11cc6ca19f1194fbebff5955f85a7705769e4f60dc6157a0bae559d37b1a",
@@ -564,8 +567,24 @@
     "tools/v1010_stable_plan.py": "cfce228c8cc235b5acf2e99b8f73b62ce9de18629d51c8be4f73eeaa6307f5bf",
     "tools/v1010_stable_world.py": "37d1ed6ac6525c79590f943f438c9981c6f1b868130db1e009b5b5ba0a91e6db",
     "tools/v1010_verify.py": "102903d45e9098e187622b44d44e732e5d9ccfca0a7700c4e8c3159c13c01357",
-    "tools/v1010_world.py": "d17f1e05a268884a8aeac7e4c12fc6e1d09cda2706ff4892eef033053f1ba65f"
+    "tools/v1010_world.py": "d17f1e05a268884a8aeac7e4c12fc6e1d09cda2706ff4892eef033053f1ba65f",
+    "tools/test_v1010_mechanism.py": "51fe76636c79f62d002c0fa9a29b49ba7719c6f092a5dc0459d7329ad4a97c2e"
   },
   "official_confirmation_code_sha256": null,
-  "official_expansion_rule": null
+  "official_expansion_rule": null,
+  "review_2026_11_23": {
+    "physics_finite_stress_passed_in_scope": true,
+    "independent_physics_task_definition": true,
+    "informative_null_task_hash": "bc39aab93bcb6a21a2734c6fe770ed43c105adf1951ee99b7da9bd701a27b3ed",
+    "E3_B1_P4_affected_development_environments": 2,
+    "E3_B2_P4_affected_development_environments": 0,
+    "rationale": "The representative effect and detection reliability on new seeds remain unknown. Only two targeted E2 planning environments and one adaptation environment were studied. Power and resource caps for a joint confirmation are unset. The CPU-matched neural comparison and stable v2 full-run freeze binding are incomplete.",
+    "preserved_separate_outcomes": [
+      "false approved",
+      "false used",
+      "actual harm or benefit under the same-goal intervention"
+    ],
+    "proposed_harm_outcome": "Environment has at least one baseline significant false use with a matched failure-to-success reversal under evaluator-only false memory removal",
+    "ruling": "DEVELOPMENT_ONLY_HOLD_CONFIRMATORY_DRAW"
+  }
 }

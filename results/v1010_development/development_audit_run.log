@@ -1,0 +1,65 @@
+{
+  "status": "PASS_DEVELOPMENT_ONLY",
+  "official_confirmatory": false,
+  "retained_v109_frozen_sha256": "d32cb29a34c2b0d6ef2037716b95c694f09bdc7f46de39e744965509001dd650",
+  "fit_hold_oracle_static": [
+    "tools/v1010_models.py",
+    "tools/v1010_planning.py"
+  ],
+  "development_screen_v1": {
+    "observed_transitions": 13824,
+    "fit_hold_models": 120
+  },
+  "development_full_budget_v1": {
+    "verified": true,
+    "mode": "development",
+    "seeds": [
+      2026112310100217
+    ],
+    "learner_planner_ast_checked": [
+      "tools/v1010_models.py",
+      "tools/v1010_planning.py"
+    ],
+    "observed_transitions": 6528,
+    "fit_hold_models": 22,
+    "plan_replays": 355,
+    "replayed_plan_transitions": 1528,
+    "checkpoints": 7,
+    "determinism": {
+      "all_identical": true,
+      "python_hash_seeds": {
+        "0": "d72d6ed627ff71fd4af5132df7df6bfff1d648f86db763e9335d4daec2c487e2",
+        "42": "d72d6ed627ff71fd4af5132df7df6bfff1d648f86db763e9335d4daec2c487e2",
+        "1337": "d72d6ed627ff71fd4af5132df7df6bfff1d648f86db763e9335d4daec2c487e2"
+      },
+      "scope": "One non-confirmatory E2 fixture, physical tasks, 16 Null observations episodes, fit and approval traces."
+    }
+  },
+  "v2_stable_null": {
+    "observed_transitions": 8192,
+    "held_observed_transitions": 3072,
+    "fit_hold_models": 64,
+    "plan_records_replayed": 1536,
+    "plan_actions_replayed": 6144
+  },
+  "v2_stable_plan": {
+    "observed_transitions": 6912,
+    "fit_hold_models": 18,
+    "plan_records_replayed": 150,
+    "plan_actions_replayed": 644,
+    "checkpoints": 6
+  },
+  "v2_stable_ood": {
+    "same_e0_observed_transitions_verified": 2304,
+    "verified_plan_records": 80
+  },
+  "v2_cross_process_determinism": {
+    "hash_identical": true,
+    "hashes": {
+      "0": "672efb4c86cc5b5473f11a7fcc5f1b0eaf21cd67422b4715bbaeeaa0583c3ca4",
+      "42": "672efb4c86cc5b5473f11a7fcc5f1b0eaf21cd67422b4715bbaeeaa0583c3ca4",
+      "1337": "672efb4c86cc5b5473f11a7fcc5f1b0eaf21cd67422b4715bbaeeaa0583c3ca4"
+    },
+    "scope": "v2 E2 test fixture, 16 Null episodes: physical tasks, stream, model coupling, approval trace"
+  }
+}
