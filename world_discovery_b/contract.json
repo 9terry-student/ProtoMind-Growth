@@ -1,0 +1,30 @@
+{
+  "id": "H-B-OPEN-WORLD-001",
+  "title": "Cold-Start Self-Generated Inquiry and Discriminative Intervention",
+  "stage": "DEVELOPMENT_ONLY",
+  "confirmation": "HOLD_SEPARATE_FROZEN_CONTRACT_AND_RESOURCES_REQUIRED",
+  "base_track_b": "e21fa5bb02816df5dd2ea6eb4d9927078783ddac",
+  "governance": "8b8e159245a61c5fe588f4a3f4d1e24220c35b5e",
+  "attempt": "track-b-open-world-development-01",
+  "development_ids": {
+    "context_gate": ["wd-b1-gate-01", "wd-b1-gate-02", "wd-b1-gate-03", "wd-b1-gate-04"],
+    "history_switch": ["wd-b1-history-01", "wd-b1-history-02", "wd-b1-history-03", "wd-b1-history-04"],
+    "iid_null": ["wd-b1-null-01", "wd-b1-null-02", "wd-b1-null-03", "wd-b1-null-04"]
+  },
+  "arms": ["question", "ablated", "active", "random", "fixed", "mlp"],
+  "actions": 4,
+  "warmup_steps": 12,
+  "training_steps": 72,
+  "future_checkpoints": [0, 24, 48, 72],
+  "mlp": {"members": 3, "hidden": [32, 24], "updates_per_observation": 5, "minibatch": 16},
+  "limits": {
+    "logical_cpus": 1,
+    "parallel_workers": 1,
+    "retained_observations": 72,
+    "worker_cpu_seconds": 5,
+    "worker_peak_rss_bytes": 201326592,
+    "total_cpu_seconds": 150,
+    "max_response_bytes": 65536,
+    "worker_wall_seconds": 12
+  }
+}
