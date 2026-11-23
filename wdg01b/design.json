@@ -1,0 +1,88 @@
+{
+  "version": "WDG01B_DEV_V1",
+  "scope": "development only",
+  "hypothesis_origin": "EXTERNAL_RESEARCH_AGENT",
+  "H1": "An internally generated, delivered question adds predictive and discriminative information under matched interaction budget.",
+  "H0": "Action policy, luck or model and compute account for the difference. Questions add no material gain.",
+  "worlds": [
+    [
+      "split",
+      "LEARNABLE",
+      881321
+    ],
+    [
+      "chain",
+      "LEARNABLE",
+      881322
+    ],
+    [
+      "rival_toggle",
+      "RIVAL",
+      881323
+    ],
+    [
+      "rival_trap",
+      "RIVAL",
+      881323
+    ],
+    [
+      "negative",
+      "NEGATIVE",
+      881324
+    ],
+    [
+      "noise_null",
+      "NULL",
+      881325
+    ]
+  ],
+  "arms": [
+    "CORE_SELF_QUESTION",
+    "ACTION_ONLY",
+    "QUESTION_REMOVED",
+    "QUESTION_REPLACED",
+    "RANDOM",
+    "STRONG_GENERAL_LEARNER",
+    "EXTERNAL_QUESTION"
+  ],
+  "seed_namespace": "WDG01B_DEV_TYPED_V1",
+  "learner_seed": 13907,
+  "independent_unit": "fixed fixture; rival pair is a single matched mechanism contrast; no inference across worlds",
+  "warm": 8,
+  "adaptive": 12,
+  "unseen_multistep_cases": 16,
+  "limits": {
+    "per_role_cpu_seconds": 2,
+    "per_role_rss_kib": 98304,
+    "whole_run_wall_seconds": 60
+  },
+  "criteria": {
+    "min_mean_loss_gain_vs_action_only": 0.025,
+    "min_mean_loss_gain_vs_removed": 0.025,
+    "min_mean_loss_gain_vs_random": 0.025,
+    "min_mean_loss_gain_vs_external": 0.025,
+    "min_rival_accuracy_gain_vs_action_only": 0.125,
+    "min_same_state_action_changes": 1,
+    "max_extra_null_false_rules": 0
+  },
+  "metrics": [
+    "held-out mean squared error of clipped point forecasts",
+    "terminal exact vector accuracy",
+    "paired rival discrimination",
+    "question-attributed before/after held-out loss delta",
+    "same-state action changes",
+    "revisions and reuse",
+    "null adoption",
+    "abstention"
+  ],
+  "priors": [
+    "blank numerical checkpoint",
+    "discrete two-action interface",
+    "fixed sensor threshold residual grammar with pooled rival",
+    "bench helper reset schedule",
+    "no learned weights, language, reward, teacher signals or preloaded memory"
+  ],
+  "decision": "FALSIFIED_IN_DEVELOPMENT if complete integrity-checked panel misses any predeclared development effect. No population claim. Technical or provenance failure is SCIENTIFIC_HOLD.",
+  "confirmation_seeds": [],
+  "kaggle_jobs": 0
+}

@@ -1,0 +1,131 @@
+{
+  "verdict": "WDG01A_EVIDENCE_VERIFIED",
+  "baseline_commit": "374dfaba9385448d93839b694869df664943c04c",
+  "files": {
+    "development_results.json": "e60ca511512c06c9c675b8f097153438362a64efd0f6d85e69b32cf40b98e268",
+    "generator_manifest.json": "7db5ee1a50dd755f12b578eeb07bba6440199ac7c1edd529d8f4cbc754614483",
+    "isolation.json": "6af87661014d69b614f119394b74f3ca32027632522d556390b728e0f89782d1",
+    "journal_export.json": "e420d849a329d2901da33f22edc852b8ee7422200acc3a54dba7487a72980fa5",
+    "observations.json": "cc4993cb58a3dc3f0cb4ca5693f74d60320a08968091be59aabf80cacbed88b9",
+    "rejected_receipt.json": "194c922b61b3e62048b9eac6d0cf41f725cbe5a9d267e23ce2c181336569be46",
+    "rejected_wrong_world_receipt.json": "dbd2254fc38ba173dcfd491dd4ab21a6f1be93bd5c18ba9254063f6ee496096f",
+    "world_validation.json": "53586dbdc45aa7497c7b9cc4f0fb31ca6b14f64116e8b2203d3ad08114b643d0"
+  },
+  "worlds": 8,
+  "dependency_structures": 5,
+  "authenticated_archive_runs": 2,
+  "wrong_route_rejections": [
+    "data",
+    "prompts",
+    "teacher_signals",
+    "rewards",
+    "model_initialization",
+    "memory",
+    "training_loss",
+    "evaluation_path",
+    "UNKNOWN_CHANNEL",
+    "data"
+  ],
+  "failed_mount_closed": true,
+  "read_only_canary_controls": [
+    {
+      "visible": {
+        "/vault/key": false,
+        "/vault/bundle.json": false,
+        "/home": false,
+        "/mnt/c": false,
+        "/wdg/validation.py": false,
+        "/proc/1/root/vault/key": false
+      },
+      "wrote_host_canary": false,
+      "interfaces": [
+        "lo"
+      ],
+      "mount_ns": "mnt:[4026532228]",
+      "pid_ns": "pid:[4026532231]"
+    },
+    {
+      "visible": {
+        "/vault/key": false,
+        "/vault/bundle.json": false,
+        "/home": false,
+        "/mnt/c": false,
+        "/wdg/validation.py": false,
+        "/proc/1/root/vault/key": false
+      },
+      "wrote_host_canary": false,
+      "interfaces": [
+        "lo"
+      ],
+      "mount_ns": "mnt:[4026532229]",
+      "pid_ns": "pid:[4026532301]"
+    }
+  ],
+  "initial_failed_runs": [
+    {
+      "run": 1,
+      "failure": "bwrap --disable-userns requires explicit --unshare-user",
+      "resolved": true
+    },
+    {
+      "run": 2,
+      "failure": "independent equivalence test caught chain and lagged transition isomorphism",
+      "resolved": true
+    },
+    {
+      "run": 3,
+      "failure": "network probe treated sandbox-local loopback as host networking and PWD was omitted from allowlist",
+      "resolved": true
+    },
+    {
+      "run": "evidence-export",
+      "failure": "WSL temporary storage no longer held earlier successful test archives",
+      "resolved": true
+    }
+  ],
+  "separate_process_evidence": {
+    "absent": {
+      "/home": true,
+      "/mnt/c": true,
+      "/proc/1/root/vault/key": true,
+      "/vault/bundle.json": true,
+      "/vault/key": true,
+      "/wdg/validation.py": true
+    },
+    "environment": [
+      "LC_CTYPE",
+      "PATH",
+      "PWD"
+    ],
+    "interfaces": [
+      "lo"
+    ],
+    "ipv4_route_count": 0,
+    "mount_targets": [
+      "/",
+      "/usr",
+      "/usr/lib/wsl/drivers",
+      "/usr/lib/wsl/lib",
+      "/usr/lib/modules/6.18.33.1-microsoft-standard-WSL2",
+      "/dev",
+      "/dev/null",
+      "/dev/zero",
+      "/dev/full",
+      "/dev/random",
+      "/dev/urandom",
+      "/dev/tty",
+      "/dev/pts",
+      "/proc",
+      "/tmp",
+      "/usr/lib/wsl",
+      "/usr/lib/modules",
+      "/wdg/main.py"
+    ],
+    "sandbox_pid": 2
+  },
+  "limitations": [
+    "trusted host and mounted runtime",
+    "explicit routes only",
+    "no independent Core scientific discovery"
+  ]
+}
