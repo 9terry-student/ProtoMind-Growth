@@ -293,3 +293,42 @@ def test_remote_stop_before_dispatch_can_resume_without_duplicate(tmp_path, monk
         with pytest.raises(RuntimeError, match="WAIT_RESOURCE:REMOTE_CPU_PENDING"):
             tick()
     assert len(pushes) == 1
+
+
+@pytest.mark.parametrize(("detail", "collecting", "category"), [
+    ("TRANSIENT_FAILURE:RESEARCH_CODE: PermissionError: RESEARCH_READ_OUTSIDE_SANDBOX", False, "sandbox_access"),
+    ("ENVIRONMENT_MISMATCH:research_python_dependencies_unavailable: torch", False, "dependency_startup"),
+    ("ENVIRONMENT_MISMATCH:single-thread check", False, "environment"),
+    ("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:combined budget exhausted", False, "time_budget"),
+    ("TRANSIENT_FAILURE:RESEARCH_RESOURCE_LIMIT:rss_exceeded", False, "memory_limit"),
+    ("TRANSIENT_FAILURE:RESEARCH_INVALID_JSON:invalid", False, "result_json"),
+    ("TRANSIENT_FAILURE:RESEARCH_CODE: NameError: invalid name", False, "source_runtime"),
+    ("FileNotFoundError", True, "receipt"),
+])
+def test_failure_diagnostic_is_bounded_allowlisted_and_bound(detail, collecting, category):
+    import base64
+    import json
+    from hashlib import sha256
+    from pm_autonomous.providers.kaggle_adapter import _verify_cpu_result
+    from pm_autonomous.research_runner import make_remote_cpu_diagnostic
+
+    packet = {
+        "input_sha256": "1" * 64, "source_sha256": "2" * 64, "harness_sha256": "3" * 64,
+        "runtime_b64": base64.b64encode(b"runtime").decode(), "job_sha256": "4" * 64,
+    }
+    secret = r"C:\Users\secret\experiment token=private-data"
+    evidence = detail + " " + secret
+    diagnostic = make_remote_cpu_diagnostic(RuntimeError(evidence), packet, collecting=collecting)
+    assert diagnostic["category"] == category
+    assert diagnostic["evidence_sha256"] == sha256(evidence.encode()).hexdigest()
+    assert secret not in json.dumps(diagnostic) and len(json.dumps(diagnostic).encode()) <= 2048
+    failure = {"schema": "pm_remote_cpu_result_v2", "job_sha256": packet["job_sha256"],
+               "failure": "REMOTE_WORKER_DID_NOT_VERIFY"}
+    with pytest.raises(RuntimeError, match="^WAIT_RESOURCE:remote worker ended without verified evidence$"):
+        _verify_cpu_result(failure, packet)
+    with pytest.raises(RuntimeError, match=r"WAIT_RESOURCE:remote worker ended without verified evidence \(" + category + r"\)"):
+        _verify_cpu_result({**failure, "diagnostic": diagnostic}, packet)
+    for bad in ({"runtime_sha256": "f" * 64}, {"message": "X" * 4096}, {"source_sha256": "f" * 64},
+                {"stage": "mismatched"}, {"message": secret}, {"unexpected": True}):
+        with pytest.raises(RuntimeError, match="INTEGRITY_FAILURE"):
+            _verify_cpu_result({**failure, "diagnostic": {**diagnostic, **bad}}, packet)

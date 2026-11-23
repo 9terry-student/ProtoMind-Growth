@@ -1330,3 +1330,167 @@ def test_handoff_releases_both_driver_locks_and_excludes_a_duplicate_scheduler(
     with adapter.host_lock(paths.research_root / "state/codex-orchestrator.lock"):
         with adapter.host_lock(root / "state/continuous-cpu.lock"):
             assert (root / "state/HANDOFF_READY.json").is_file()
+
+
+
+@pytest.mark.usefixtures("stable_method_fixture")
+@pytest.mark.parametrize("replacement_fails", [False, True])
+def test_numpy_worker_recovery_keeps_original_and_never_calls_executor_again(
+    tmp_path, monkeypatch, handoff_fixture, replacement_fails,
+):
+    import base64
+    from hashlib import sha256
+    from pm_autonomous import continuous_research as lane
+    from pm_autonomous.providers.kaggle_adapter import _cpu_runtime
+    from pm_autonomous.research_runner import RESEARCH_HARNESS_CODE
+
+    paths = _make_held_e0_runtime(tmp_path)
+    workers, response = handoff_fixture
+    saved_worker = lane._run_portfolio_worker
+    roles = []
+    submitted = set()
+    cycle_root = paths.research_root / "continuous_cpu"
+
+    def run_role(*, role, **kwargs):
+        roles.append(role)
+        return response(role)
+
+    def run_worker(*, attempt, name, **kwargs):
+        submitted.add((attempt, name))
+        if attempt == 1 or replacement_fails:
+            raise RuntimeError("WAIT_RESOURCE:remote worker ended without verified evidence")
+        return saved_worker(name=name, **kwargs)
+
+    def run():
+        return lane.run_continuous_cpu_research(paths, role_runner=run_role, max_cycles=1, mirror_drive=False)
+
+    monkeypatch.setattr(lane, "_run_portfolio_worker", run_worker)
+    assert run()["status"] == "WAIT_RESOURCE"
+    cycle = next((cycle_root / "cycles").iterdir())
+    code = load_json(cycle / "EXECUTOR_CODE.json")
+    source_sha = sha256(code["python_source"].encode()).hexdigest()
+    input_sha = sha_file(cycle / "INPUT.json")
+    prior = paths.workspaces_root / "continuous_cpu" / cycle.name / "attempt-1/run1/remote-primary/_remote_kaggle"
+    prior.mkdir(parents=True)
+    package = {"input_sha256": input_sha, "source_sha256": source_sha, "harness_sha256": "0" * 64}
+    job_sha = sha256(json.dumps(package, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    kernel_ref = "synthetic/original"
+    original = {
+        "PACKAGE.json": package,
+        "SUBMIT_INTENT.json": {"no_resubmit": True, "manifest": {"job_sha256": job_sha, "kernel_ref": kernel_ref}},
+        "SUBMIT_RESULT.json": {"accepted": True, "kernel_ref": kernel_ref, "version": 1},
+        "COLLECTED.json": {"schema": "pm_remote_cpu_result_v2", "job_sha256": job_sha,
+                           "failure": "REMOTE_WORKER_DID_NOT_VERIFY"},
+    }
+    for name, data in original.items():
+        atomic_write_json(prior / name, data)
+    hashes = {name: sha_file(prior / name) for name in original}
+    plan = {
+        "schema": "pm_remote_cpu_numpy_recovery_v1",
+        "cycle_id": cycle.name,
+        "input_sha256": input_sha,
+        "source_sha256": source_sha,
+        "prior_intent_sha256": hashes["SUBMIT_INTENT.json"],
+        "prior_acknowledgement_sha256": hashes["SUBMIT_RESULT.json"],
+        "prior_failure_sha256": hashes["COLLECTED.json"],
+        "replacement_harness_sha256": sha256(RESEARCH_HARNESS_CODE.encode()).hexdigest(),
+        "replacement_runtime_sha256": sha256(base64.b64decode(_cpu_runtime())).hexdigest(),
+        "replacement_primary_limit": 1,
+        "reproduction": {"category": "sandbox_access", "old_harness_sha256": "0" * 64,
+                         "image_digest": "1" * 64, "exact_package_reproduction_sha256": "2" * 64,
+                         "kaggle_probe_sha256": "3" * 64, "fixed_pair_sha256": "4" * 64},
+    }
+    plan_path = cycle / "REMOTE_CPU_RECOVERY.json"
+    atomic_write_json(plan_path, {**plan, "replacement_primary_limit": 2})
+    with pytest.raises(RuntimeError, match="INTEGRITY_FAILURE"):
+        lane._verify_numpy_recovery(cycle, paths.workspaces_root, input_sha, "kaggle")
+    atomic_write_json(plan_path, plan)
+    status = run()["status"]
+    assert sha_file(cycle / "INPUT.json") == input_sha
+    assert load_json(cycle / "EXECUTOR_CODE-repair-1.json") == code
+    assert all(sha_file(prior / name) == sha for name, sha in hashes.items())
+    assert not (cycle / "WORKER-1-primary.json").exists()
+    if replacement_fails:
+        assert status == "WAIT_RESOURCE"
+        assert run()["status"] == "WAIT_RESOURCE"
+        assert submitted == {(1, "primary"), (2, "primary")}
+        assert roles == ["director", "executor"]
+        assert not (cycle / "COMPLETED.json").exists()
+    else:
+        assert status == "COMPLETE"
+        assert submitted == {(1, "primary"), (2, "primary"), (2, "replay")}
+        assert roles == ["director", "executor", "critic"]
+        assert workers == ["primary", "replay"]
+        verified = load_json(cycle / "VERIFICATION_RECEIPT.json")
+        assert verified["attempt"] == 2
+        assert verified["remote_recovery_sha256"] == sha_file(plan_path)
+        assert (cycle / "COMPLETED.json").is_file()
+
+
+def test_numpy_rng_preloads_under_split_prefix_without_widening_sandbox(tmp_path):
+    import ast
+    import os
+    import subprocess
+    import sys
+    from pm_autonomous.research_runner import CPU_THREAD_ENV, RESEARCH_HARNESS_CODE, inspect_research_source
+
+    work = tmp_path / "work"
+    artifacts = tmp_path / "artifacts"
+    work.mkdir()
+    artifacts.mkdir()
+    input_path = tmp_path / "INPUT.json"
+    atomic_write_json(input_path, {"seed": 123})
+    private = tmp_path / "unapproved.txt"
+    private.write_text("isolated sentinel", encoding="utf-8")
+    script = work / "experiment_script.py"
+    harness = work / "_research_harness.py"
+    # Match Linux split-prefix behavior: the interpreter's site-packages are not
+    # in the read roots, even when this fixture is hosted on Windows.
+    env = {**os.environ, **CPU_THREAD_ENV, "PM_CONTINUOUS_CPU_CONTRACT": "1", "PM_REQUIRE_TORCH": "0",
+           "PM_RESEARCH_READ_ROOTS": json.dumps([str(work), str(artifacts)]),
+           "PM_RESEARCH_READ_FILES": json.dumps([str(input_path)])}
+    env.pop("PYTHONPATH", None)
+    env.pop("PM_CONTINUOUS_CORE_SOURCE", None)
+    argv = [sys.executable, "-X", "utf8", str(harness), str(script), str(input_path),
+            sha_file(input_path), str(work), str(artifacts)]
+
+    def run(source, harness_code=RESEARCH_HARNESS_CODE):
+        inspect_research_source(source)
+        script.write_text(source, encoding="utf-8")
+        harness.write_text(harness_code, encoding="utf-8")
+        observation = work / "_input_observation.json"
+        observation.unlink(missing_ok=True)
+        return subprocess.run(argv, cwd=work, env=env, capture_output=True, text=True, timeout=15)
+
+    rng = (
+        "import json, sys, numpy as np\nfrom pathlib import Path\n"
+        "packet = json.loads(Path(sys.argv[1]).read_bytes())\n"
+        "print(np.random.Generator(np.random.PCG64DXSM(packet['seed'])).normal(size=8).tolist())\n"
+    )
+    previous = RESEARCH_HARNESS_CODE.replace("    import numpy.random\n", "", 1)
+    failed = run(rng, previous)
+    assert failed.returncode != 0 and "RESEARCH_READ_OUTSIDE_SANDBOX" in failed.stderr
+    assert "numpy/random/" in failed.stderr.replace("\\", "/")
+    with_rng, replay = run(rng), run(rng)
+    assert with_rng.returncode == replay.returncode == 0
+    assert ast.literal_eval(with_rng.stdout) == ast.literal_eval(replay.stdout)
+    receipt = load_json(work / "_input_observation.json")
+    assert receipt["input_sha256"] == sha_file(input_path)
+    assert receipt["environment"]["python"] and receipt["environment"]["numpy"]
+    assert receipt["environment"]["threads"] == CPU_THREAD_ENV
+    assert all(p["num_threads"] == 1 for p in receipt["environment"]["native_pools"])
+
+    for extra, expected in (
+        (f"\nPath({str(private)!r}).read_text()", "RESEARCH_READ_OUTSIDE_SANDBOX"),
+        (f"\nPath({str(private)!r}).write_text('changed')", "RESEARCH_WRITE_OUTSIDE_SANDBOX"),
+        ("\nsys.audit('ctypes.dlopen', 'fixture')", "RESEARCH_SIDE_EFFECT_DENIED"),
+        ("\nsys.audit('socket.connect', None)", "RESEARCH_SIDE_EFFECT_DENIED"),
+        ("\nsys.audit('subprocess.Popen', None)", "RESEARCH_SIDE_EFFECT_DENIED"),
+    ):
+        denied = run(rng + extra)
+        assert denied.returncode != 0 and expected in denied.stderr
+        assert not (work / "_input_observation.json").exists()
+    for name in ("socket", "ctypes", "subprocess"):
+        with pytest.raises(RuntimeError, match="FORBIDDEN_OPERATION"):
+            inspect_research_source(f"import {name}")
+    assert private.read_text(encoding="utf-8") == "isolated sentinel"

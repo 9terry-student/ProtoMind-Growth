@@ -1024,6 +1024,67 @@ def _run_portfolio_worker(
     return result, {k: v for k, v in receipt.items() if k != "result"}
 
 
+def _verify_numpy_recovery(cycle_dir: Path, workspaces_root: Path, input_sha: str, backend: str) -> Optional[str]:
+    """Bind a single replacement attempt to the failed version and the tested worker."""
+    path = cycle_dir / "REMOTE_CPU_RECOVERY.json"
+    if not path.is_file():
+        return None
+    import base64
+
+    from .providers.kaggle_adapter import _cpu_runtime
+    from .research_runner import RESEARCH_HARNESS_CODE
+
+    original = (workspaces_root / "continuous_cpu" / cycle_dir.name
+                / "attempt-1/run1/remote-primary/_remote_kaggle")
+    try:
+        plan = load_json(path)
+        package = load_json(original / "PACKAGE.json")
+        intent = load_json(original / "SUBMIT_INTENT.json")
+        acknowledgement = load_json(original / "SUBMIT_RESULT.json")
+        cached = load_json(original / "COLLECTED.json")
+        code = load_json(cycle_dir / "EXECUTOR_CODE.json")
+        source_sha = sha256(code["python_source"].encode()).hexdigest()
+        job_sha = sha256(json.dumps(package, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        expected = {
+            "schema": "pm_remote_cpu_numpy_recovery_v1",
+            "cycle_id": cycle_dir.name,
+            "input_sha256": input_sha,
+            "source_sha256": source_sha,
+            "prior_intent_sha256": sha_file(original / "SUBMIT_INTENT.json"),
+            "prior_acknowledgement_sha256": sha_file(original / "SUBMIT_RESULT.json"),
+            "prior_failure_sha256": sha_file(original / "COLLECTED.json"),
+            "replacement_harness_sha256": sha256(RESEARCH_HARNESS_CODE.encode()).hexdigest(),
+            "replacement_runtime_sha256": sha256(base64.b64decode(_cpu_runtime(), validate=True)).hexdigest(),
+            "replacement_primary_limit": 1,
+        }
+        evidence = plan["reproduction"]
+        if (backend != "kaggle" or {k: v for k, v in plan.items() if k != "reproduction"} != expected
+                or package["input_sha256"] != input_sha or package["source_sha256"] != source_sha
+                or intent["manifest"]["job_sha256"] != job_sha or cached["job_sha256"] != job_sha
+                or cached["failure"] != "REMOTE_WORKER_DID_NOT_VERIFY"
+                or cached["schema"] != "pm_remote_cpu_result_v2"
+                or set(cached) != {"schema", "job_sha256", "failure"}
+                or intent["no_resubmit"] is not True or acknowledgement["accepted"] is not True
+                or acknowledgement["kernel_ref"] != intent["manifest"]["kernel_ref"]
+                or acknowledgement["version"] != 1 or (cycle_dir / "WORKER-1-primary.json").exists()
+                or (original.parents[2] / "run2_verify/remote-replay/_remote_kaggle/SUBMIT_INTENT.json").exists()
+                or (cycle_dir / "EXECUTOR_ERROR-repair-1.json").exists()
+                or set(evidence) != {"category", "old_harness_sha256", "image_digest",
+                                     "exact_package_reproduction_sha256", "kaggle_probe_sha256", "fixed_pair_sha256"}
+                or evidence["category"] != "sandbox_access"
+                or evidence["old_harness_sha256"] != package["harness_sha256"]
+                or any(not isinstance(evidence[k], str) or not re.fullmatch(r"[a-f0-9]{64}", evidence[k])
+                       for k in ("old_harness_sha256", "image_digest", "exact_package_reproduction_sha256",
+                                 "kaggle_probe_sha256", "fixed_pair_sha256"))):
+            raise ValueError
+        replacement = cycle_dir / "EXECUTOR_CODE-repair-1.json"
+        if replacement.is_file() and load_json(replacement) != code:
+            raise ValueError
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise RuntimeError("INTEGRITY_FAILURE:invalid NumPy worker recovery lineage") from None
+    return sha_file(path)
+
+
 def _worker_environments_match(primary: dict, replay: dict) -> bool:
     """Native libraries are enumerated in load order by the provider."""
     def normalized(environment: dict) -> dict:
@@ -1036,6 +1097,10 @@ def _verify_completed_execution(cycle_dir: Path, receipt: dict, result: dict, in
     attempt = receipt["attempt"]
     suffix = "" if attempt == 1 else f"-repair-{attempt - 1}"
     code = load_json(cycle_dir / f"EXECUTOR_CODE{suffix}.json")["python_source"]
+    if "remote_recovery_sha256" in receipt:
+        path = cycle_dir / "REMOTE_CPU_RECOVERY.json"
+        if not path.is_file() or sha_file(path) != receipt["remote_recovery_sha256"]:
+            raise RuntimeError("INTEGRITY_FAILURE:CPU recovery lineage changed")
     if not (receipt["deterministic_replay_matched"] is True
             and receipt["input_sha256"] == result["input_sha256"] == input_sha
             and receipt["source_sha256"] == digest(code)
@@ -1487,12 +1552,13 @@ def run_continuous_cpu_research(
                             raise RuntimeError("WAIT_RESOURCE:CLOUDRUN_BUDGET_AND_IMAGE_NOT_VERIFIED")
                         if backend != "local" and portfolio is None:
                             raise RuntimeError("WAIT_RESOURCE:REMOTE_LEGACY_CONTRACT_NOT_PORTED")
+                        recovery = _verify_numpy_recovery(cycle_dir, paths.workspaces_root, inp_sha, backend)
                         repair_err_info: Optional[Dict[str, Any]] = None
                         failed_sources = set()
                         final_result: Optional[Dict[str, Any]] = None
                         final_verify: Optional[Dict[str, Any]] = None
 
-                        for attempt_idx in range(3):
+                        for attempt_idx in ((1,) if recovery else range(3)):
                             if stop.exists():
                                 raise RuntimeError("STOPPED:stop requested during executor stage")
                             suffix = "" if attempt_idx == 0 else f"-repair-{attempt_idx}"
@@ -1511,6 +1577,8 @@ def run_continuous_cpu_research(
                                 if attempt_idx >= 2:
                                     raise RuntimeError(f"EXECUTOR_REPAIR_EXHAUSTED:{repair_err_info.get('error', '')}")
                                 continue
+                            if recovery and not code_json_path.is_file():
+                                once_write_json(code_json_path, load_json(cycle_dir / "EXECUTOR_CODE.json"))
                             if not code_json_path.is_file():
                                 if (handoff := handoff_status()) is not None:
                                     return handoff
@@ -1677,6 +1745,8 @@ def run_continuous_cpu_research(
                                     final_verify["combined_budget_seconds"] = proposal["budget_seconds"]
                                     if remote_cpu:
                                         final_verify["execution_backend"] = backend
+                                if recovery:
+                                    final_verify["remote_recovery_sha256"] = recovery
                                 break
                             except Exception as exc:
                                 err_msg = str(exc)
@@ -1687,6 +1757,8 @@ def run_continuous_cpu_research(
                                 if err_msg.startswith(("STOPPED:", "INTEGRITY_FAILURE:", "WAIT_RESOURCE:", "ENVIRONMENT_MISMATCH:",
                                                        "UNKNOWN_OUTCOME:", "PAID_GATE_BLOCKED:", "WAIT_CREDENTIALS:", "REMOTE_")):
                                     raise
+                                if recovery:
+                                    raise RuntimeError("WAIT_RESOURCE:bounded NumPy worker recovery did not verify") from exc
                                 if trusted_core:
                                     raise RuntimeError("WAIT_RESOURCE:pinned assay requires operator review") from exc
                                 repair_err_info = _compact_executor_failure(source_code, exc, attempt_idx + 1)

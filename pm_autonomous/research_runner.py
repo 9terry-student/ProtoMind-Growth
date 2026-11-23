@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import ast
+import base64
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -17,6 +19,7 @@ from .adapters.base import PlatformAdapter
 from .core import (
     append_error_log,
     atomic_write_json,
+    canonical,
     digest,
     load_json,
     once_write_json,
@@ -123,6 +126,9 @@ if require_torch:
     torch.use_deterministic_algorithms(True)
 
 if continuous:
+    # NumPy loads random on first access. Load only this approved submodule before
+    # the audit fence, since Linux site-packages may be outside the interpreter root.
+    import numpy.random
     from threadpoolctl import threadpool_info
     # Statistics (and its stdlib dependencies) are allowed experiment imports.
     # Load them before the file fence on split-prefix Linux images.
@@ -211,6 +217,79 @@ if observe_role:
             })
         json.dump(observed, receipt)
 """
+
+
+_REMOTE_CPU_FAILURES = {
+    "dependency_startup": ("initialization", "ImportError", "Numerical runtime dependency initialization failed."),
+    "environment": ("initialization", "RuntimeError", "Required worker environment could not be verified."),
+    "sandbox_access": ("experiment", "PermissionError", "The research sandbox denied a file or system operation."),
+    "source_runtime": ("experiment", "Exception", "The experiment process did not exit cleanly."),
+    "time_budget": ("experiment", "TimeoutError", "The worker exceeded a time or progress limit."),
+    "memory_limit": ("experiment", "MemoryError", "The worker exceeded its memory limit."),
+    "input_integrity": ("verification", "RuntimeError", "The worker rejected the input binding."),
+    "result_json": ("verification", "JSONDecodeError", "The experiment output did not contain a valid JSON object."),
+    "receipt": ("verification", "Exception", "A valid execution or artifact receipt could not be collected."),
+    "worker_unknown": ("experiment", "Exception", "The worker failed without a recognized diagnostic."),
+}
+_REMOTE_CPU_DIAGNOSTIC_VERSION = "pm_remote_cpu_worker_v3"
+_REMOTE_CPU_DIAGNOSTIC_KEYS = ("input_sha256", "source_sha256", "harness_sha256")
+
+
+def _remote_cpu_diagnostic_bindings(package: dict) -> dict:
+    return {**{key: package[key] for key in _REMOTE_CPU_DIAGNOSTIC_KEYS},
+            "runtime_sha256": sha256(base64.b64decode(package["runtime_b64"], validate=True)).hexdigest()}
+
+
+def make_remote_cpu_diagnostic(exc: Exception, package: dict, *, collecting=False) -> dict:
+    """Use fixed messages and emit only a digest of the original failure evidence."""
+    detail = str(exc)
+    if collecting:
+        category = "receipt"
+    elif detail.startswith("TRANSIENT_FAILURE:RESEARCH_RESOURCE_LIMIT:"):
+        category = "memory_limit"
+    elif detail.startswith(("TRANSIENT_FAILURE:RESEARCH_TOTAL_WALL_CEILING:",
+                            "TRANSIENT_FAILURE:RESEARCH_UNIT_TIMEOUT:", "TRANSIENT_FAILURE:RESEARCH_STALLED:",
+                            "TRANSIENT_FAILURE:RESEARCH_RUNAWAY_LOOP:")):
+        category = "time_budget"
+    elif detail.startswith("TRANSIENT_FAILURE:RESEARCH_INVALID_JSON:"):
+        category = "result_json"
+    elif detail.startswith("INTEGRITY_FAILURE:research input"):
+        category = "input_integrity"
+    elif detail.startswith("ENVIRONMENT_MISMATCH:research_python_dependencies_unavailable:"):
+        category = "dependency_startup"
+    elif detail.startswith("ENVIRONMENT_MISMATCH:"):
+        category = "environment"
+    elif detail.startswith("TRANSIENT_FAILURE:RESEARCH_CODE:"):
+        category = "sandbox_access" if "PermissionError: RESEARCH_" in detail else "source_runtime"
+    else:
+        category = "worker_unknown"
+    stage, kind, message = _REMOTE_CPU_FAILURES[category]
+    return {
+        "schema": "pm_remote_cpu_diagnostic_v1", "worker_contract": _REMOTE_CPU_DIAGNOSTIC_VERSION,
+        "stage": stage, "category": category, "exception_type": kind, "message": message,
+        "evidence_sha256": sha256(detail.encode("utf-8", errors="replace")).hexdigest(),
+        **_remote_cpu_diagnostic_bindings(package),
+    }
+
+
+def verify_remote_cpu_diagnostic(diagnostic: dict, package: dict) -> str:
+    """Validate the failure-only schema and bind it to the submitted worker."""
+    bindings = _remote_cpu_diagnostic_bindings(package)
+    keys = {"schema", "worker_contract", "stage", "category", "exception_type", "message", "evidence_sha256"}
+    if (not isinstance(diagnostic, dict) or set(diagnostic) != keys | bindings.keys()
+            or len(canonical(diagnostic).encode("utf-8")) > 2048
+            or diagnostic["schema"] != "pm_remote_cpu_diagnostic_v1"
+            or diagnostic["worker_contract"] != _REMOTE_CPU_DIAGNOSTIC_VERSION
+            or not isinstance(diagnostic["category"], str)
+            or any(diagnostic[k] != v for k, v in bindings.items())
+            or not isinstance(diagnostic["evidence_sha256"], str)
+            or len(diagnostic["evidence_sha256"]) != 64
+            or any(ch not in "0123456789abcdef" for ch in diagnostic["evidence_sha256"])):
+        raise ValueError("invalid remote CPU diagnostic")
+    category = diagnostic["category"]
+    if _REMOTE_CPU_FAILURES.get(category) != (diagnostic["stage"], diagnostic["exception_type"], diagnostic["message"]):
+        raise ValueError("invalid remote CPU diagnostic classification")
+    return category
 
 
 def resolve_research_python(
@@ -874,6 +953,8 @@ def run_research_source(
     raw_out = stdout_text.strip().splitlines()[-1] if stdout_text.strip() else ""
     try:
         value = json.loads(raw_out)
+        if not isinstance(value, dict):
+            raise ValueError("JSON object required")
     except ValueError as exc:
         msg = f"TRANSIENT_FAILURE:RESEARCH_INVALID_JSON:{raw_out[:400]}"
         _log_err("TRANSIENT_FAILURE", msg)

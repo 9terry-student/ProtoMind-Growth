@@ -19,7 +19,7 @@ CYCLE_FILES = (
     "ORIGIN.json", "PORTFOLIO.json", "PROPOSAL.json", "INPUT.json", "CORE_SOURCE.py",
     "EXECUTOR_CODE*.json", "EXECUTOR_ERROR*.json", "WORKER-*.json", "EXECUTOR_RESULT.json",
     "VERIFICATION_RECEIPT.json", "INTERPRETATION.json", "EXPERIMENT_RECORD.json",
-    "COMPLETED.json", "TECHNICAL_FAILURE.json",
+    "COMPLETED.json", "TECHNICAL_FAILURE.json", "REMOTE_CPU_RECOVERY.json",
 )
 
 

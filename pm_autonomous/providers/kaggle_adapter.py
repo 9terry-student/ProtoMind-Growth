@@ -215,8 +215,8 @@ def execute():
         runtime.write_bytes(base64.b64decode(bundle["runtime_b64"]))
         sys.path.insert(0, str(runtime))
         from pm_autonomous.adapters import get_platform_adapter
-        from pm_autonomous.core import digest, load_json, sha_file
-        from pm_autonomous.research_runner import RESEARCH_HARNESS_CODE, run_research_source
+        from pm_autonomous.core import digest, sha_file
+        from pm_autonomous.research_runner import RESEARCH_HARNESS_CODE, make_remote_cpu_diagnostic, run_research_source
 
         source = base64.b64decode(bundle["source_b64"])
         inp = root / "INPUT.json"
@@ -241,7 +241,7 @@ def execute():
                 deadline=start + bundle["compute_budget_seconds"], max_rss_mib=2048.0,
                 stall_timeout=30.0, spin_timeout=45.0,
             )
-        except (RuntimeError, ValueError) as exc:
+        except (RuntimeError, ValueError, OSError) as exc:
             detail = str(exc)
             if detail.startswith("TRANSIENT_FAILURE:RESEARCH_INVALID_JSON:"):
                 failure = "RESEARCH_INVALID_JSON"
@@ -250,20 +250,14 @@ def execute():
                 failure = "RESEARCH_CODE"
             else:
                 failure = "REMOTE_WORKER_DID_NOT_VERIFY"
-            return {"schema": "pm_remote_cpu_result_v2", "job_sha256": checksum, "failure": failure}
-        execution = load_json(work / "EXECUTION.json")
-        observation = (work / "_input_observation.json").read_bytes()
-        artifacts_b64, size = {}, 0
-        for name, expected in execution["artifact_sha256"].items():
-            path = artifacts / name
-            size += path.stat().st_size
-            if path.is_symlink() or size > 8 * 1024 * 1024 or len(artifacts_b64) >= 256 or sha_file(path) != expected:
-                raise RuntimeError("CPU artifact bounds or checksum")
-            artifacts_b64[name] = base64.b64encode(path.read_bytes()).decode()
-        execution = {key: execution[key] for key in (
-            "input_sha256", "source_sha256", "harness_sha256", "role_reads_restricted",
-            "input_observation_sha256", "artifact_sha256", "rss_mib", "returncode", "timed_out_reason",
-        )}
+            return {"schema": "pm_remote_cpu_result_v2", "job_sha256": checksum, "failure": failure,
+                    "diagnostic": make_remote_cpu_diagnostic(exc, bundle)}
+        try:
+            execution, observation, artifacts_b64 = collect_worker(work, artifacts)
+        except (ValueError, RuntimeError, OSError, KeyError) as exc:
+            return {"schema": "pm_remote_cpu_result_v2", "job_sha256": checksum,
+                    "failure": "REMOTE_WORKER_DID_NOT_VERIFY", "diagnostic": make_remote_cpu_diagnostic(
+                        exc, bundle, collecting=True)}
         execution["elapsed_seconds"] = round(time.monotonic() - start, 3)
         if sys.platform.startswith("linux"):
             import resource
@@ -277,6 +271,24 @@ def execute():
             "observation_b64": base64.b64encode(observation).decode(),
             "execution": execution, "artifacts_b64": artifacts_b64,
         }
+
+def collect_worker(work, artifacts):
+    from pm_autonomous.core import load_json, sha_file
+
+    execution = load_json(work / "EXECUTION.json")
+    observation = (work / "_input_observation.json").read_bytes()
+    artifacts_b64, size = {}, 0
+    for name, expected in execution["artifact_sha256"].items():
+        path = artifacts / name
+        size += path.stat().st_size
+        if path.is_symlink() or size > 8 * 1024 * 1024 or len(artifacts_b64) >= 256 or sha_file(path) != expected:
+            raise RuntimeError("CPU artifact bounds or checksum")
+        artifacts_b64[name] = base64.b64encode(path.read_bytes()).decode()
+    execution = {key: execution[key] for key in (
+        "input_sha256", "source_sha256", "harness_sha256", "role_reads_restricted",
+        "input_observation_sha256", "artifact_sha256", "rss_mib", "returncode", "timed_out_reason",
+    )}
+    return execution, observation, artifacts_b64
 
 try:
     encoded = json.dumps(execute(), separators=(",", ":"), allow_nan=False).encode()
@@ -604,20 +616,23 @@ def _load_cpu_result(path: Path):
 
 
 def _verify_cpu_result(envelope, package):
-    from ..research_runner import CPU_THREAD_ENV
+    from ..research_runner import CPU_THREAD_ENV, verify_remote_cpu_diagnostic
 
     try:
         if (envelope.get("schema") != "pm_remote_cpu_result_v2"
                 or envelope.get("job_sha256") != package["job_sha256"]):
             raise ValueError
         if "failure" in envelope:
-            if set(envelope) != {"schema", "job_sha256", "failure"}:
+            keys = {"schema", "job_sha256", "failure"}
+            if set(envelope) not in (keys, keys | {"diagnostic"}):
                 raise ValueError
+            category = verify_remote_cpu_diagnostic(envelope["diagnostic"], package) if "diagnostic" in envelope else None
+            suffix = f" ({category})" if category else ""
             failure = envelope["failure"]
             if failure == "REMOTE_WORKER_DID_NOT_VERIFY":
-                raise RuntimeError("WAIT_RESOURCE:remote worker ended without verified evidence")
+                raise RuntimeError(f"WAIT_RESOURCE:remote worker ended without verified evidence{suffix}")
             if failure in {"RESEARCH_CODE", "RESEARCH_INVALID_JSON"}:
-                raise RuntimeError(f"{failure}:Kaggle sandbox reported an experiment error")
+                raise RuntimeError(f"{failure}:Kaggle sandbox reported an experiment error{suffix}")
             raise ValueError
         execution, result = envelope["execution"], envelope["result"]
         raw_observation = base64.b64decode(envelope["observation_b64"], validate=True)
