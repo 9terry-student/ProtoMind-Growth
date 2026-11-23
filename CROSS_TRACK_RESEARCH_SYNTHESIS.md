@@ -1,6 +1,6 @@
 # 교차 연구 증거 분석
 
-스냅샷 f7afd2e41b6462fb5a33c36c9ab5c910101c5237d981eb8e2089e52e4e7979d1 · 2026-11-23T05:19:25.957562+00:00
+스냅샷 da2177a51b2167d1a3e2a9749bf0600a0c813a60a53820b682915065fe22c6a8 · 2026-11-23T05:34:25.896354+00:00
 
 ## 관측된 결과
 
@@ -27,7 +27,7 @@
 - **지식 보존**. H-PM-CODEX-E-COLLISION-COMPANION-PAIR-4C92 (DEV, SUPPORTED) · margin-guard (DEV, FALSIFIED) · H3-revisit-causal-control (FROZEN_CONFIRMATION, SUPPORTED). [Git CPU 전체 해시 원장 및 최근 원시 기록](https://github.com/9terry-student/ProtoMind-Growth/blob/ce706d8eabf5971d62de2e429cad6494a2f7f090/continuous-cpu-r000194-83feae79a8367cd2.zip) · [P18 개발 마진 가드 반례](https://github.com/9terry-student/ProtoMind-Growth/blob/60dac056c1ee5c43681c0433990f4f3f85262969/p18_v8/artifacts/exp_b1_retention_stabilization.json) · [P18 보고서](https://github.com/9terry-student/ProtoMind-Growth/blob/60dac056c1ee5c43681c0433990f4f3f85262969/docs/P18_V8_SELF_INQUIRY_REPORT_KO.md) · [Track B 동결 매니페스트](https://github.com/9terry-student/ProtoMind-Growth/blob/239c1fd2ffca0e44f566f326b0294e0fc4abcdbc/docs/v106_confirmation_freeze.json) · [Track B 실험 원장](https://github.com/9terry-student/ProtoMind-Growth/blob/239c1fd2ffca0e44f566f326b0294e0fc4abcdbc/docs/v106_experiment_ledger.json)
 - **표현 생성**. H-PM-CODEX-D-PAIRWISE-MATCHED-TRIPLET-PARITY-5B8E (DEV, SUPPORTED) · representation-contract (CONTRACT_ONLY, CONTRACT_ONLY). [Git CPU 전체 해시 원장 및 최근 원시 기록](https://github.com/9terry-student/ProtoMind-Growth/blob/ce706d8eabf5971d62de2e429cad6494a2f7f090/continuous-cpu-r000194-83feae79a8367cd2.zip) · [P18 E2 표현 생성 계약](https://github.com/9terry-student/ProtoMind-Growth/blob/60dac056c1ee5c43681c0433990f4f3f85262969/docs/P18_E2_REPRESENTATION_CONTRACT_KO.md)
 
-최신 원천 재확인이 필요한 스트림 codex_continuous_cpu, track_b_v010.
+최신 원천 재확인이 필요한 스트림 track_b_v010.
 
 ## 연구 방향 편중
 
