@@ -831,7 +831,8 @@ def test_codex_role_usage_aggregates_from_existing_receipts_only(tmp_path: Path)
 
 
 @pytest.mark.usefixtures("stable_method_fixture")
-def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypatch):
+@pytest.mark.parametrize("handoff_phase", [None, "primary", "replay"])
+def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypatch, handoff_phase):
     from itertools import count
     import subprocess
     import sys
@@ -878,6 +879,8 @@ def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypat
         name = manifest["kernel_ref"]
         assert name not in jobs
         jobs[name] = path.read_text(encoding="utf-8")
+        if handoff_phase == ("primary" if len(jobs) == 1 else "replay"):
+            _request_test_handoff(paths)
         if len(jobs) == 1:
             raise TimeoutError("submission response deliberately lost")
         return {"accepted": True, "kernel_ref": manifest["kernel_ref"]}
@@ -935,6 +938,8 @@ def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypat
         )
 
     assert tick()["status"] == "REMOTE_UNKNOWN_OUTCOME"
+    if handoff_phase == "primary":
+        assert not (paths.research_root / "continuous_cpu/state/HANDOFF_READY.json").exists()
     monkeypatch.setenv("PM_CONTINUOUS_CPU_BACKEND", "local")
     auth_available = False
     block = "connection"
@@ -971,7 +976,9 @@ def test_remote_cpu_receipts_recover_without_local_execution(tmp_path, monkeypat
     assert len(jobs) == 1 and calls == ["director", "executor"]
     assert len(downloads) == 2
     auth_available = True
-    assert tick()["status"] == "COMPLETE"
+    assert tick()["status"] == ("HANDOFF_READY" if handoff_phase else "COMPLETE")
+    if handoff_phase:
+        assert tick()["status"] == "HANDOFF_READY"
     assert len(downloads) == 3
     assert len(jobs) == 2 and calls == ["director", "executor", "critic"]
     assert len(set(worker_wrappers)) == 2
@@ -1109,3 +1116,217 @@ def test_new_cycle_with_unsupported_backend_does_not_dispatch(tmp_path, monkeypa
     assert outcome["reason"] == f"WAIT_RESOURCE:{reason}"
     lane = paths.research_root / "continuous_cpu"
     assert not list((lane / "cycles").iterdir())
+
+
+def _request_test_handoff(paths):
+    path = paths.research_root / "continuous_cpu/state/HANDOFF_REQUEST.json"
+    atomic_write_json(path, {"schema": "pm_cpu_handoff_request_v1", "request_id": "a" * 32})
+    return path
+
+
+@pytest.fixture
+def handoff_fixture(monkeypatch):
+    from pm_autonomous import continuous_research as lane
+
+    monkeypatch.delenv("PM_CONTINUOUS_CPU_BACKEND", raising=False)
+    monkeypatch.setattr(lane.ResourceBroker, "acquire", lambda *a, **kw: pytest.fail("local lease"))
+    monkeypatch.setattr(lane, "resolve_research_python", lambda **kw: pytest.fail("local interpreter"))
+    monkeypatch.setattr(lane, "run_research_source", lambda **kw: pytest.fail("local experiment"))
+    workers = []
+
+    def worker(*, name, input_sha, seeds, run_options, **kwargs):
+        assert run_options["execution_backend"] == "kaggle"
+        workers.append(name)
+        result = {
+            "input_sha256": input_sha, "treatment_metrics": {"score": 0.75}, "control_metrics": {"score": 0.5},
+            "comparison": {"primary_metric": "score", "higher_is_better": True, "treatment_mean": 0.75,
+                           "control_mean": 0.5, "delta": 0.25, "wins": len(seeds), "ties": 0, "losses": 0},
+            "per_seed": [{"seed": seed, "observations": 32, "treatment": 0.75, "control": 0.5, "delta": 0.25}
+                         for seed in seeds],
+            "falsifier_triggered": False, "falsifier_detail": "known fixture", "controls_passed": True,
+        }
+        lane.validate_experiment_result(result, expected_input_sha256=input_sha, expected_seed_count=len(seeds),
+                                        expected_seeds=seeds)
+        return result, {"input_sha256": input_sha, "elapsed_seconds": 1.0,
+                        "environment": {"native_pools": []}, "artifact_sha256": {}}
+
+    monkeypatch.setattr(lane, "_run_portfolio_worker", worker)
+
+    def role_response(role):
+        if role == "director":
+            return _proposal_template(1, "BASE-MEM-REV23")
+        if role == "executor":
+            return {"summary": "handoff fixture", "python_source": _deterministic_experiment_source(0.1)}
+        return {"assessment": "SUPPORTED", "information_value": "material", "summary": "Fixture result.",
+                "control_analysis": "Matched.", "falsification_result": "Threshold survived.",
+                "theory_update": "Synthetic only.", "limitations": "Fixture.", "next_experiment": "Vary noise."}
+
+    return workers, role_response
+
+
+@pytest.mark.usefixtures("stable_method_fixture")
+@pytest.mark.parametrize("phase", ["director", "executor_saved", "cycle_completed",
+                                  "ledger_committed", "memory_committed", "before_ready"])
+def test_quiescent_handoff_repairs_persisted_checkpoints_without_role_or_memory_duplication(
+    tmp_path, monkeypatch, handoff_fixture, phase,
+):
+    from pm_autonomous import continuous_research as lane
+
+    paths = _make_held_e0_runtime(tmp_path)
+    root = paths.research_root / "continuous_cpu"
+    workers, response = handoff_fixture
+    calls = []
+    injected = False
+
+    def request_once(crash=False):
+        nonlocal injected
+        if not injected:
+            injected = True
+            _request_test_handoff(paths)
+            if crash:
+                raise KeyboardInterrupt
+
+    def roles(*, role, **kwargs):
+        calls.append(role)
+        if phase == "director" and role == "director":
+            request_once()
+        return response(role)
+
+    save = lane.once_write_json
+    update = lane.atomic_write_json
+    status = lane._write_lane_status
+    append_memory = lane._append_continuous_memory
+
+    def save_once(path, value):
+        save(path, value)
+        if phase == "executor_saved" and path.name == "EXECUTOR_CODE.json":
+            request_once()
+
+    def write_atomic(path, value):
+        if (phase == "memory_committed" and path.name == "STATE.json"
+                and value.get("completed_cycles") == 1 and value.get("current_cycle") is None):
+            request_once(crash=True)
+        if phase == "before_ready" and path.name == "HANDOFF_READY.json" and not (root / "state/CRASH_INJECTED").exists():
+            (root / "state/CRASH_INJECTED").touch()
+            raise KeyboardInterrupt
+        return update(path, value)
+
+    def report(*args, **kwargs):
+        result = status(*args, **kwargs)
+        if phase in {"cycle_completed", "before_ready"} and kwargs["status_label"] == "CYCLE_COMPLETED":
+            request_once()
+        return result
+
+    def append(*args, **kwargs):
+        if phase == "ledger_committed":
+            assert not (root / "memory/revision-000001.json").exists() or injected
+            request_once(crash=True)
+        return append_memory(*args, **kwargs)
+
+    monkeypatch.setattr(lane, "once_write_json", save_once)
+    monkeypatch.setattr(lane, "atomic_write_json", write_atomic)
+    monkeypatch.setattr(lane, "_write_lane_status", report)
+    monkeypatch.setattr(lane, "_append_continuous_memory", append)
+
+    def tick():
+        return run_continuous_cpu_research(paths, mirror_drive=False, role_runner=roles, remote_new_cycles_only=True)
+
+    if phase in {"ledger_committed", "memory_committed", "before_ready"}:
+        with pytest.raises(KeyboardInterrupt):
+            tick()
+        assert not (root / "state/HANDOFF_READY.json").exists()
+
+    assert tick()["status"] == "HANDOFF_READY"
+    assert tick()["status"] == "HANDOFF_READY"
+    assert calls == ["director", "executor", "critic"]
+    assert workers == ["primary", "replay"]
+    ready_path = root / "state/HANDOFF_READY.json"
+    proof = load_json(ready_path)
+    assert proof["state_sha256"] == sha_file(root / "state/STATE.json")
+    assert proof["memory_sha256"] == sha_file(root / "memory/LATEST.json")
+    assert proof["memory_revision"] == 1 and proof["undispatched_cycle"] is None
+    assert len(list((root / "cycles").iterdir())) == 1
+    assert len(load_json(root / "memory/LATEST.json")["completed_cycles"]) == 1
+    db = Ledger(root / "registry/events.sqlite")
+    try:
+        assert db.verify() == proof["ledger_tail_sha256"]
+        assert len(db.records("CYCLE_COMPLETED")) == 1
+    finally:
+        db.close()
+
+    with get_platform_adapter().host_lock(root / "state/continuous-cpu.lock"):
+        pass
+
+
+@pytest.mark.usefixtures("stable_method_fixture")
+def test_handoff_reservation_is_preserved_and_reused_on_cancel(tmp_path, monkeypatch, handoff_fixture):
+    from pm_autonomous import continuous_research as lane
+
+    paths = _make_held_e0_runtime(tmp_path)
+    root = paths.research_root / "continuous_cpu"
+    workers, response = handoff_fixture
+    select = lane.select_topic
+
+    def select_then_request(*args):
+        _request_test_handoff(paths)
+        return select(*args)
+
+    monkeypatch.setattr(lane, "select_topic", select_then_request)
+    calls = []
+
+    def roles(*, role, **kwargs):
+        calls.append(role)
+        return response(role)
+
+    def tick():
+        return run_continuous_cpu_research(
+            paths, max_cycles=1, mirror_drive=False, role_runner=roles, remote_new_cycles_only=True,
+        )
+
+    assert tick()["status"] == "HANDOFF_READY"
+    ready = load_json(root / "state/HANDOFF_READY.json")
+    assert ready["undispatched_cycle"]
+    cycle = root / "cycles" / ready["undispatched_cycle"]
+    origin_sha = sha_file(cycle / "ORIGIN.json")
+    assert load_json(cycle / "ORIGIN.json")["cpu_execution_backend"] == "kaggle"
+    assert calls == workers == []
+    (root / "state/HANDOFF_REQUEST.json").unlink()
+    assert tick()["status"] == "COMPLETE"
+    assert calls == ["director", "executor", "critic"] and workers == ["primary", "replay"]
+    assert sha_file(cycle / "ORIGIN.json") == origin_sha
+    assert (cycle / "COMPLETED.json").is_file()
+
+
+@pytest.mark.usefixtures("stable_method_fixture")
+def test_handoff_releases_both_driver_locks_and_excludes_a_duplicate_scheduler(
+    tmp_path, monkeypatch, handoff_fixture,
+):
+    from pm_autonomous import continuous_research as lane
+
+    paths = _make_held_e0_runtime(tmp_path)
+    root = paths.research_root / "continuous_cpu"
+    workers, response = handoff_fixture
+    calls = []
+    saved_lane = lane.run_continuous_cpu_research
+    options = dict(cli="codex", supervisor_args=[], max_cycles=None, max_turns=None, retry=False,
+                   continuous=True, runtime_paths=paths, sync_drive=False, continuous_cpu_research=True)
+
+    def roles(*, role, **kwargs):
+        calls.append(role)
+        if role == "executor":
+            _request_test_handoff(paths)
+            with pytest.raises(RuntimeError, match="ALREADY_RUNNING"):
+                drive(paths.research_root, **options)
+        return response(role)
+
+    monkeypatch.setattr(lane, "run_continuous_cpu_research",
+                        lambda runtime_paths, **kwargs: saved_lane(runtime_paths, role_runner=roles, **kwargs))
+    assert drive(paths.research_root, **options)["status"] == "HANDOFF_READY"
+    assert drive(paths.research_root, **options)["status"] == "HANDOFF_READY"
+    assert calls == ["director", "executor", "critic"] and workers == ["primary", "replay"]
+    driver = load_json(paths.research_root / "state/CODEX_DRIVER_STATUS.json")
+    assert driver["running"] is False
+    adapter = get_platform_adapter()
+    with adapter.host_lock(paths.research_root / "state/codex-orchestrator.lock"):
+        with adapter.host_lock(root / "state/continuous-cpu.lock"):
+            assert (root / "state/HANDOFF_READY.json").is_file()

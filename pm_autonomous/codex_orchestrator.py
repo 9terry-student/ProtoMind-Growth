@@ -636,6 +636,24 @@ def _replay_protocol_now_supported(cycle: Path | None, status: dict) -> bool:
     return True
 
 
+def _continuous_runtime_identity(lane_file: str) -> dict:
+    """Record the checkout and actual source paths used by this driver process."""
+    driver = Path(__file__).resolve()
+    source_root = driver.parents[1]
+    checkout = None
+    try:
+        proc = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=source_root,
+                              capture_output=True, text=True, timeout=3, check=False)
+        head = proc.stdout.strip()
+        if proc.returncode == 0 and len(head) == 40 and all(ch in "0123456789abcdef" for ch in head):
+            checkout = head
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    sources = (driver, Path(lane_file).resolve())
+    return {"checkout_head": checkout,
+            "modules": [{"path": str(p), "sha256": sha_file(p)} for p in sources]}
+
+
 def drive(
     research_root: Path, cli: str, supervisor_args: list[str], *, max_cycles: int | None,
     max_turns: int | None, retry: bool, wait_for_quota_reset: bool = False, continuous: bool = False,
@@ -656,17 +674,19 @@ def drive(
     adapter = get_platform_adapter()
     stop = state_dir / "STOP_REQUEST.json"
     if continuous_cpu_research:
-        from .continuous_research import run_continuous_cpu_research
+        from . import continuous_research as cpu_lane
 
         with adapter.host_lock(state_dir / "codex-orchestrator.lock"):
             status = load_json(status_path)
             program = ResearchProgramSupervisor(runtime_paths) if continuous and runtime_paths is not None else None
+            runtime_identity = _continuous_runtime_identity(cpu_lane.__file__)
             atomic_write_json(state_dir / "CODEX_DRIVER_STATUS.json", {
                 "status": "CONTINUOUS_CPU_RUNNING", "running": True, "pid": os.getpid(),
                 "updated_at": utc_now_iso(), "lane": "continuous_cpu",
                 "official_e0_hold_preserved": True,
+                "runtime_identity": runtime_identity,
             })
-            lane_result = run_continuous_cpu_research(
+            lane_result = cpu_lane.run_continuous_cpu_research(
                 runtime_paths,
                 cli=cli,
                 max_cycles=max_cycles,
@@ -689,6 +709,7 @@ def drive(
                 "memory_revision": lane_result.get("memory_revision", 0),
                 "reason": lane_result.get("reason"),
                 "auto_resume": lane_result.get("auto_resume"),
+                "runtime_identity": runtime_identity,
             }
             atomic_write_json(state_dir / "CODEX_DRIVER_STATUS.json", driver_data)
             if program:
@@ -1027,6 +1048,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if result["status"] in {"COMPLETE", "TURN_LIMIT", "STOPPED"} or (
         args.continuous_cpu_research and result["status"] in {
             "WAIT_RESET", "WAIT_RESOURCE", "WAIT_CREDENTIALS", "UNKNOWN_OUTCOME", "REMOTE_UNKNOWN_OUTCOME",
+            "HANDOFF_READY",
         }
     ) or (
         args.continuous and (

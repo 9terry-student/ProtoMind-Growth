@@ -1091,6 +1091,77 @@ def _write_lane_status(
     return payload
 
 
+def _quiescent_handoff(lane: Path, workspaces_root: Path, state: dict, memory: dict, ledger: Ledger) -> Optional[dict]:
+    """Seal a handoff only at a committed boundary or a reservation with no dispatch."""
+    request_path = lane / "state" / "HANDOFF_REQUEST.json"
+    try:
+        raw = request_path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+    cursor = state.get("current_cycle")
+    if cursor:
+        cycle = Path(cursor)
+        if (cycle.parent != lane / "cycles" or not (cycle / "ORIGIN.json").is_file()
+                or any(p.name not in {"ORIGIN.json", "PORTFOLIO.json"} for p in cycle.iterdir())
+                or (workspaces_root / "continuous_cpu" / cycle.name).exists()
+                or any(row["cycle_id"] == cycle.name for row in ledger.records("PROPOSAL_CREATED"))):
+            return None  # The active cycle keeps its normal dispatch and recovery contract.
+
+    try:
+        request = json.loads(raw)
+        request_id = request["request_id"]
+        if request.get("schema") != "pm_cpu_handoff_request_v1" or not isinstance(request_id, str) or not re.fullmatch(
+                r"[a-f0-9]{32}", request_id):
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError("INTEGRITY_FAILURE:invalid continuous CPU handoff request") from None
+
+    state_path = lane / "state" / "STATE.json"
+    latest_memory = lane / "memory" / "LATEST.json"
+    revision = memory["revision"]
+    snapshot = lane / "memory" / f"revision-{revision:06d}.json"
+    completed = ledger.records("CYCLE_COMPLETED")
+    committed_ids = [row["cycle_id"] for row in completed]
+    if (memory != load_json(latest_memory) or sha_file(latest_memory) != sha_file(snapshot)
+            or revision != len(committed_ids) or len(set(committed_ids)) != revision
+            or committed_ids != [entry["cycle_id"] for entry in memory["completed_cycles"]]
+            or state["completed_cycles"] != revision):
+        raise RuntimeError("INTEGRITY_FAILURE:handoff ledger, memory and state disagree")
+    if not state_path.is_file() and revision == 0 and not cursor:
+        atomic_write_json(state_path, state)
+    durable_state = load_json(state_path)
+    if (durable_state.get("memory_revision") != revision or durable_state.get("completed_cycles") != revision
+            or durable_state.get("current_cycle") != cursor):
+        raise RuntimeError("INTEGRITY_FAILURE:handoff state is not durable")
+    last = completed[-1] if completed else None
+    if last:
+        cycle = lane / "cycles" / last["cycle_id"]
+        record = load_json(cycle / "EXPERIMENT_RECORD.json")
+        completion = load_json(cycle / "COMPLETED.json")
+        if (sha_file(cycle / "EXPERIMENT_RECORD.json") != last["record_sha256"]
+                or completion["cycle_id"] != last["cycle_id"] or completion["memory_revision"] != revision
+                or sha_file(cycle / "EXECUTOR_RESULT.json") != record["result_sha256"]
+                or sha_file(cycle / "VERIFICATION_RECEIPT.json") != record["verification_sha256"]):
+            raise RuntimeError("INTEGRITY_FAILURE:handoff completion evidence does not match ledger")
+
+    receipt = {
+        "schema": "pm_cpu_handoff_ready_v1",
+        "request_id": request_id,
+        "request_sha256": sha256(raw).hexdigest(),
+        "ledger_tail_sha256": ledger.verify(),
+        "state_sha256": sha_file(state_path),
+        "memory_sha256": sha_file(latest_memory),
+        "memory_revision": revision,
+        "last_completed_cycle": last["cycle_id"] if last else None,
+        "undispatched_cycle": Path(cursor).name if cursor else None,
+    }
+    ready_path = lane / "state" / "HANDOFF_READY.json"
+    if not ready_path.is_file() or load_json(ready_path) != receipt:
+        atomic_write_json(ready_path, receipt)
+    return receipt
+
+
 def run_continuous_cpu_research(
     paths: RuntimePaths,
     *,
@@ -1106,7 +1177,7 @@ def run_continuous_cpu_research(
 
     Repeats Director -> Executor (+ bounded repair) -> Sandboxed CPU execution with
     control arm -> Deterministic independent replay -> Critic -> ResearchMemory update
-    until STOP_REQUEST.json, CODEX_QUOTA wait, or max_cycles.
+    until an operator stop, a quiescent handoff, a Codex quota wait, or max_cycles.
     """
     from .codex_orchestrator import CodexQuotaExhausted, ENVELOPE, EXECUTOR_SCHEMA
 
@@ -1188,6 +1259,16 @@ def run_continuous_cpu_research(
             state["memory_revision"] = memory["revision"]
             state.setdefault("consecutive_technical_failures", 0)
 
+            def handoff_status() -> Optional[dict]:
+                receipt = _quiescent_handoff(lane, paths.workspaces_root, state, memory, ledger)
+                if receipt is None:
+                    return None
+                return _write_lane_status(
+                    paths, state, status_label="HANDOFF_READY",
+                    reason="persisted cycle boundary; launcher must verify both locks are released",
+                    latest_cycle_dir=latest_cycle_dir, mirror_drive=mirror_drive,
+                )
+
             while True:
                 if stop.exists():
                     return _write_lane_status(
@@ -1198,6 +1279,9 @@ def run_continuous_cpu_research(
                 # Existing scheduled invocations also repair any interrupted publication.
                 if completed_this_run == 0 or not state.get("current_cycle"):
                     preserve()
+
+                if (handoff := handoff_status()) is not None:
+                    return handoff
 
                 if max_cycles is not None and completed_this_run >= max_cycles:
                     return _write_lane_status(
@@ -1311,6 +1395,10 @@ def run_continuous_cpu_research(
                                 portfolio=portfolio,
                             )
                             try:
+                                # Recheck before the Director's first dispatch: a
+                                # request may arrive while the cursor is reserved.
+                                if (handoff := handoff_status()) is not None:
+                                    return handoff
                                 raw_prop = (proposal_for(portfolio, cycle_id) if trusted_core
                                             else call_role(rdir, "director", prompt, ENVELOPE))
                                 proposal = validate_continuous_proposal(
@@ -1424,6 +1512,8 @@ def run_continuous_cpu_research(
                                     raise RuntimeError(f"EXECUTOR_REPAIR_EXHAUSTED:{repair_err_info.get('error', '')}")
                                 continue
                             if not code_json_path.is_file():
+                                if (handoff := handoff_status()) is not None:
+                                    return handoff
                                 exec_prompt = _executor_prompt(
                                     proposal=proposal,
                                     input_schema=input_summary,
