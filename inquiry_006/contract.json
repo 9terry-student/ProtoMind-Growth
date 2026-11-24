@@ -1,0 +1,135 @@
+{
+  "hypothesis": "H-B-INQUIRY-006",
+  "title": "Two-Horizon Inquiry Control & Discovery Preservation",
+  "stage": "DEVELOPMENT_ONLY",
+  "parent": "5af23b4a2e346ddb6e0078d263c7c58363023d61",
+  "confirmation": "HOLD_SEPARATE_FROZEN_CONTRACT_AND_RESOURCES_REQUIRED",
+  "worlds": {
+    "blocked": [
+      "di6-b01",
+      "di6-b02",
+      "di6-b03",
+      "di6-b04"
+    ],
+    "low_prob_varied": [
+      "di6-l01",
+      "di6-l02",
+      "di6-l03",
+      "di6-l04"
+    ],
+    "drifting_oscillating": [
+      "di6-d01",
+      "di6-d02",
+      "di6-d03",
+      "di6-d04"
+    ],
+    "rare_high_value": [
+      "di6-r01",
+      "di6-r02",
+      "di6-r03",
+      "di6-r04"
+    ],
+    "mixed_noise": [
+      "di6-m01",
+      "di6-m02",
+      "di6-m03",
+      "di6-m04"
+    ],
+    "iid_null": [
+      "di6-n01",
+      "di6-n02",
+      "di6-n03",
+      "di6-n04"
+    ]
+  },
+  "arms": [
+    "Q-R-STOP",
+    "Q-ROUTE",
+    "Q-STOP",
+    "Q-2H",
+    "Q-2H-PB",
+    "Q-2H-P",
+    "A-2H-P",
+    "Q-R"
+  ],
+  "warmup": 24,
+  "epochs": 8,
+  "slots": 24,
+  "looks": [
+    8,
+    16,
+    24
+  ],
+  "alpha": 0.05,
+  "gate": {
+    "min_pairs": 4,
+    "empirical_gap": 0.375,
+    "model_gap": 0.18,
+    "fit": 0.05,
+    "reject": 0.0125,
+    "margin": 1.3862943611198906
+  },
+  "objective": {
+    "anchor_max_gap": 0.3,
+    "target_min_gap": 0.18,
+    "min_weight": 0.012,
+    "oracle_effect": 0.25,
+    "oracle_miscalibration": 0.25
+  },
+  "reachability": {
+    "prior_strength": 0.4,
+    "forgetting": 0.9,
+    "short_forgetting": 0.7,
+    "idle_decay_per_epoch": 0.55,
+    "ucb_kappa": 0.35,
+    "drift_var_per_epoch": 0.04,
+    "ucb_z": 1.645,
+    "drift_gap_threshold": 0.25,
+    "drift_min_attempts": 6
+  },
+  "short_horizon": {
+    "question_rel_floor": 0.85,
+    "min_normal_reach_mean": 0.08
+  },
+  "long_horizon": {
+    "planning_horizon_slots": 48,
+    "marginal_slot_cost": 0.00010,
+    "min_residual_brier_total": 0.0022,
+    "structural_extrap_floor": 0.08,
+    "unseen_context_extrap_floor": 0.25,
+    "min_active_epochs_before_full_stop": 1,
+    "legacy_voi_hurdle": 0.016
+  },
+  "rare_protection": {
+    "max_recheck_probes_per_condition": 12,
+    "burst_probes": 2,
+    "min_rare_voi_brier": 0.0015,
+    "min_ucb_reach": 0.15,
+    "cooldown_base": 24,
+    "cooldown_drift": 12,
+    "cooldown_max": 72
+  },
+  "efficiency": {
+    "equal_brier_tolerance": 0.005,
+    "discovered_excess_brier_max": 0.05,
+    "diagnostic_reference_only": {
+      "blocked_impossible_requests_max": 30,
+      "low_prob_discovery_recall_min": 0.95,
+      "rare_high_value_discovery_recall_min": 0.65
+    }
+  },
+  "holdout_draws": 16,
+  "checkpoints": [
+    0,
+    24,
+    120,
+    216
+  ],
+  "limits": {
+    "worker_wall_seconds": 20,
+    "worker_cpu_seconds": 6,
+    "worker_peak_rss_bytes": 134217728,
+    "max_response_bytes": 65536,
+    "total_cpu_seconds": 600
+  }
+}
