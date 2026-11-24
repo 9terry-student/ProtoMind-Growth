@@ -43,6 +43,15 @@ def find_tasks(root, config):
             j = int(admitted[0])
             tasks["wrong_relation"] = task("wrong_relation",on[j],invalid_sequence=seq[lookup[j]].tolist(),
                                             invalid_actual_error=float(wrong_error[j]))
+        if config.get("false_context_control") and "false_context" not in tasks:
+            index_guess=np.argmin(np.abs(on[:,None]-off[None,:]),axis=0)
+            error=np.abs(off[index_guess]-off)
+            safe=np.flatnonzero((error>=config["wrong_gap"]) &
+                                (np.abs(on[index_guess]-off)<=tol))
+            if len(safe):
+                j=int(safe[0])
+                tasks["false_context"]=task("false_context",off[j],invalid_sequence=seq[index_guess[j]].tolist(),
+                                            invalid_actual_error=float(error[j]))
         if "null" not in tasks:
             tasks["null"] = task("null",off[len(off)//4],without_best=0.0)
         if len(tasks)==4:
