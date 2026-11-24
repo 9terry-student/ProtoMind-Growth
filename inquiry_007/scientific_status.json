@@ -1,0 +1,131 @@
+{
+  "hypothesis": "H-B-INQUIRY-007",
+  "study": "Structural Inquiry in Combinatorial Worlds",
+  "run_status": "DEV_TESTED",
+  "scientific_status": "DEVELOPMENT_INCONCLUSIVE",
+  "fixed_subset_self_inquiry_verdict": "FALSIFIED_PIVOT_TO_REPRESENTATION_FORMATION",
+  "previous_statuses": {
+    "open_world_001": "DEVELOPMENT_INCONCLUSIVE",
+    "inquiry_002": "DEVELOPMENT_INCONCLUSIVE",
+    "inquiry_003": "DEVELOPMENT_INCONCLUSIVE",
+    "inquiry_004": "DEVELOPMENT_INCONCLUSIVE",
+    "inquiry_005": "DEVELOPMENT_INCONCLUSIVE",
+    "inquiry_006": "DEVELOPMENT_INCONCLUSIVE"
+  },
+  "handover_note_006_savings": {
+    "q_2h_p_vs_max_budget_pct": 38.2,
+    "a_2h_p_vs_max_budget_pct": 40.7,
+    "q_2h_p_vs_q_r_stop_pct": 18.7,
+    "a_2h_p_vs_q_r_stop_pct": 22.0
+  },
+  "source_commit": "968c993545a4a1676822751edb4f9a9a72d249e8",
+  "base_commit": "2de18f4124b4db809d4a9f93e3d1b0c8ab4ee412",
+  "manifest_sha256": "c9d8549375fa02bb56dab7b3625538cf316d6dd255c2405d904c7e8922d635e3",
+  "evaluation_sha256": "4948c23295b81f8ed5cae39218492a9045246a9d3d179f09cd743cdf3e087b19",
+  "aux_long_horizon_audit_sha256": "741354a1667caed4b12c3ffc4069c6ceb9debbb45aed920a6a4465fc55b79cbf",
+  "fresh_worlds": 60,
+  "regimes": 5,
+  "families": 6,
+  "arms": 6,
+  "policy_executions": 360,
+  "error_control": {
+    "total_scopes": 205,
+    "approved_or_revised": 0,
+    "max_fisher_p": null,
+    "per_look_alpha_bound": 0.0020833333333333333,
+    "false_approvals": 0,
+    "wrong_rejections": 0
+  },
+  "placebo_identity_verified": {
+    "mean_unseen_brier_diff": 0.0,
+    "delta_actions": 0,
+    "exact_match_worlds": 60
+  },
+  "overall_60worlds_by_arm": {
+    "Q-STRUCT": {
+      "unseen_brier": 0.24328,
+      "unseen_log_loss": 0.68011,
+      "all_brier": 0.20460,
+      "unseen_discoverable_recall": 0.59839,
+      "exact_mask_rate": 0.44937,
+      "total_used_actions": 19019,
+      "stopped_early_count": 57,
+      "worker_cpu_seconds": 37.0781
+    },
+    "A-STRUCT": {
+      "unseen_brier": 0.22897,
+      "unseen_log_loss": 0.65102,
+      "all_brier": 0.20057,
+      "unseen_discoverable_recall": 0.58676,
+      "exact_mask_rate": 0.48101,
+      "total_used_actions": 17874,
+      "stopped_early_count": 60,
+      "worker_cpu_seconds": 30.9219
+    },
+    "Q-PLACEBO": {
+      "unseen_brier": 0.22897,
+      "unseen_log_loss": 0.65102,
+      "all_brier": 0.20057,
+      "unseen_discoverable_recall": 0.58676,
+      "exact_mask_rate": 0.48101,
+      "total_used_actions": 17874,
+      "stopped_early_count": 60,
+      "worker_cpu_seconds": 35.0000
+    },
+    "R-STRUCT": {
+      "unseen_brier": 0.23709,
+      "unseen_log_loss": 0.67227,
+      "all_brier": 0.20550,
+      "unseen_discoverable_recall": 0.46132,
+      "exact_mask_rate": 0.39241,
+      "total_used_actions": 20586,
+      "stopped_early_count": 39,
+      "worker_cpu_seconds": 19.1406
+    },
+    "Q-FIXED": {
+      "unseen_brier": 0.23011,
+      "unseen_log_loss": 0.65038,
+      "all_brier": 0.19735,
+      "unseen_discoverable_recall": 0.64285,
+      "exact_mask_rate": 0.52532,
+      "total_used_actions": 22252,
+      "stopped_early_count": 0,
+      "worker_cpu_seconds": 42.2656
+    },
+    "A-FIXED": {
+      "unseen_brier": 0.21170,
+      "unseen_log_loss": 0.61038,
+      "all_brier": 0.18830,
+      "unseen_discoverable_recall": 0.62764,
+      "exact_mask_rate": 0.61392,
+      "total_used_actions": 22248,
+      "stopped_early_count": 0,
+      "worker_cpu_seconds": 34.5313
+    }
+  },
+  "high_dim_structured_16worlds": {
+    "Q-FIXED_unseen_brier": 0.17481,
+    "A-FIXED_unseen_brier": 0.16848,
+    "fixed_equal_cost_gain_A_minus_Q": -0.00632,
+    "Q-STRUCT_unseen_brier": 0.18418,
+    "A-STRUCT_unseen_brier": 0.18595,
+    "Q-FIXED_unseen_discoverable_recall": 0.78783,
+    "A-FIXED_unseen_discoverable_recall": 0.75601,
+    "Q-FIXED_exact_mask_rate": 0.59615,
+    "A-FIXED_exact_mask_rate": 0.67308
+  },
+  "auxiliary_long_horizon_summary": {
+    "calibration_multiplier": 1.0,
+    "matched_48slot_pairs": 437,
+    "pooled_pearson_r": -0.01864,
+    "pooled_partial_r_given_rem_obs": -0.12448,
+    "s64_b448_pearson_r": 0.3456,
+    "s256_b400_pearson_r": -0.1765,
+    "cf_at_stop_q_struct_mean_gain": 0.00726,
+    "cf_at_stop_a_struct_mean_gain": 0.01181
+  },
+  "verdict_rationale": "Across 60 independent combinatorial worlds (16 to 1,024 cells, 360 runs), exact Bayesian active learning (A-FIXED / A-STRUCT) outperformed fixed-subset structural self-questioning (Q-FIXED / Q-STRUCT) at equal actual action cost both overall (unseen Brier 0.21170 vs 0.23011) and on high-dimensional structured worlds (0.16848 vs 0.17481; exact mask recovery 67.3% vs 59.6%), with Q-PLACEBO matching A-STRUCT identically across 60/60 worlds. While Q-FIXED showed a localized mid-budget advantage on S1024_B576 (act=288/432) and slightly higher unseen discoverable recall (78.8% vs 75.6%), it did not yield a consistent equal-cost generalization gain. Per Section 7, fixed-subset policy micro-tuning stops here; subsequent research should pivot to open-ended representation formation, selective structural growth, and compositional operator learning.",
+  "confirmation": "HOLD_SEPARATE_FROZEN_CONTRACT_AND_RESOURCES_REQUIRED",
+  "official_seeds_drawn": 0,
+  "official_confirmation_runs": 0
+}
