@@ -1,0 +1,85 @@
+{
+  "study": "H-P18-VOI-NOISE-COUNTERFACTUAL-004",
+  "version": "h004-dev-v1",
+  "state": "DEVELOPMENT_ONLY",
+  "roots": {
+    "A": [
+      440101,
+      440102,
+      440103,
+      440104,
+      440105
+    ],
+    "B": [
+      440201,
+      440202,
+      440203,
+      440204,
+      440205
+    ],
+    "C": [
+      440301,
+      440302,
+      440303,
+      440304,
+      440305
+    ],
+    "D": [
+      440401,
+      440402,
+      440403,
+      440404,
+      440405
+    ]
+  },
+  "tuning_roots": {
+    "A": 440181,
+    "B": 440281,
+    "C": 440381,
+    "D": 440481
+  },
+  "official_confirmation_seeds": [],
+  "accounting": {
+    "budget": 168,
+    "menus": 20,
+    "candidates": 8,
+    "calibration_contexts": 24,
+    "route_contexts": 20,
+    "holdout": 80,
+    "goal_count": 48,
+    "repeats": 2
+  },
+  "arms": [
+    "BASE",
+    "NOISE_ONLY",
+    "EPISTEMIC_ONLY",
+    "VOI_COMBINED",
+    "REP_RANDOM",
+    "REP_SIGN",
+    "ACTION_ONLY",
+    "RIVAL_ACTIVE",
+    "RANDOM",
+    "NEURAL_RANDOM",
+    "QUESTION_REPLACE",
+    "SCORE_SHUFFLE",
+    "NO_DEPENDENCY",
+    "PURE_NOISE"
+  ],
+  "ideal_arms": [
+    "BASE",
+    "NOISE_ONLY",
+    "EPISTEMIC_ONLY",
+    "VOI_COMBINED"
+  ],
+  "variants": [
+    "native",
+    "rotated_swapped"
+  ],
+  "falsifier": "Compare locked predictions and executed goals on paired worlds; additional value must improve clean MSE and high-structure MSE against noise-only at paid cost; report mixed or negative evidence.",
+  "priors": {
+    "scoring": "HUMAN_SPECIFIED_PRIOR",
+    "experiment": "EXTERNAL_RESEARCH_AGENT",
+    "fitted_scores_and_selected_questions": "PROTOMIND_CORE_GENERATED",
+    "law_and_scores": "EVALUATOR_ONLY"
+  }
+}

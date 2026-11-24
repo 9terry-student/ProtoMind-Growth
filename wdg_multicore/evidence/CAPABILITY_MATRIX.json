@@ -1,0 +1,513 @@
+{
+  "cores": {
+    "p18_h004_voi": {
+      "area_a_init_observe": {
+        "initialize": {
+          "adapter_added_component": false,
+          "evidence": "Learner(seed, recipe) + Inquiry(seed, initial)",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "observe": {
+          "adapter_added_component": false,
+          "evidence": "Buffers calibration & online (x, action, y) rows",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "receive_feedback": {
+          "adapter_added_component": false,
+          "evidence": "Appends actual (x, action, y) to observed history",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "record_priors": {
+          "adapter_added_component": false,
+          "evidence": "PriorManifest + VENDOR_MANIFEST.json",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "select_action": {
+          "adapter_added_component": false,
+          "evidence": "choose(arm, xs, learner, rows, inquiry, rng)",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "update_from_experience": {
+          "adapter_added_component": false,
+          "evidence": "Learner.update(rows, cold=...)",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        }
+      },
+      "area_b_question_hypothesis_prediction": {
+        "open_ended_question_generation": {
+          "adapter_added_component": false,
+          "evidence": "H004 requires an externally provided candidate menu xs; no unconstrained question synthesis exists.",
+          "notes": "",
+          "status": "NOT_IMPLEMENTED"
+        },
+        "predict_before_observation": {
+          "adapter_added_component": false,
+          "evidence": "Learner.predict(xs) and goal_plan(model_predictions)",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "propose_competing_hypotheses": {
+          "adapter_added_component": false,
+          "evidence": "Learner.predict(xs) returns 2 rival model forecasts (SharedRepresentation vs IndependentPredictor)",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "propose_experiment": {
+          "adapter_added_component": false,
+          "evidence": "Selects (candidate_idx, action) from externally supplied menu",
+          "notes": "Does not invent unconstrained contexts or actions outside supplied menu.",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "propose_question": {
+          "adapter_added_component": false,
+          "evidence": "Inquiry.scores() + choose() over evaluator-supplied candidate menu",
+          "notes": "Menu selection only; candidate observation menu is supplied externally by evaluator.",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "record_question_internal_cause": {
+          "adapter_added_component": false,
+          "evidence": "Inquiry.scores() returns predicted_variance_reduction, variance, disagreement, rival_predictions",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        }
+      },
+      "area_c_knowledge_memory_revision": {
+        "adapter_full_state_checkpoint_restore": {
+          "adapter_added_component": true,
+          "evidence": "P18H004Adapter.save_checkpoint/load_checkpoint(mode='adapter_full')",
+          "notes": "External adapter serialization of models, optimizers, Inquiry, history, counters, and torch/numpy RNG.",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "identify_knowledge_state": {
+          "adapter_added_component": false,
+          "evidence": "Deterministic SHA-256 of float32 model state_dicts + optimizer state",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "native_checkpoint_restore": {
+          "adapter_added_component": false,
+          "evidence": "p18_open_concept_h004/learner.py defines no save/restore method; study.py saves model/optim dicts only.",
+          "notes": "",
+          "status": "NOT_IMPLEMENTED"
+        },
+        "preserve_existing_knowledge": {
+          "adapter_added_component": false,
+          "evidence": "Re-trains on full accumulated history list; no dedicated anti-forgetting consolidation mechanism",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "record_representation_changes": {
+          "adapter_added_component": false,
+          "evidence": "Tracks SharedRepresentation.encoder weights and latent outputs before/after updates",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "reuse_learned_knowledge": {
+          "adapter_added_component": false,
+          "evidence": "Learner.representation(xs) feeds Inquiry epistemic projection; models feed goal_plan()",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "track_knowledge_revision": {
+          "adapter_added_component": false,
+          "evidence": "Adapter increments knowledge_revision on cold calibration and each online update",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        }
+      },
+      "area_d_evaluation_provenance": {
+        "code_sha_attestation": {
+          "adapter_added_component": false,
+          "evidence": "Byte-exact SHA-256 verified against VENDOR_MANIFEST.json",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "independent_evaluation": {
+          "adapter_added_component": false,
+          "evidence": "Separate evaluator subprocess PID",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "origin_attribution_separation": {
+          "adapter_added_component": false,
+          "evidence": "Strict separation of PROTOMIND_CORE_GENERATED, HUMAN_SPECIFIED_PRIOR, EXTERNAL_RESEARCH_AGENT, EVALUATOR_ONLY",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "pre_prediction_seal": {
+          "adapter_added_component": false,
+          "evidence": "SealedEvaluationRegistry append-only SQLite + HMAC receipt",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "raw_history_logging": {
+          "adapter_added_component": false,
+          "evidence": "Full raw (x, action, y) history + SHA-256 digest",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "resource_cost_accounting": {
+          "adapter_added_component": false,
+          "evidence": "Native Learner.cost() + ResourceTracker separating Core CPU vs instrumentation overhead",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "stage_ingress_isolation": {
+          "adapter_added_component": false,
+          "evidence": "audit_core_ingress + isolated learner worker process",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        }
+      },
+      "core_source_commit": "6222d4264f450fc1c672ac9f894758eed17b320d",
+      "core_track": "P18_H004",
+      "core_variant": "p18_h004:VOI_COMBINED"
+    },
+    "track_b_v1010_cross_axis_sparse": {
+      "area_a_init_observe": {
+        "initialize": {
+          "adapter_added_component": false,
+          "evidence": "cross_axis_sparse (WorldModel + Learner.__init__)",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "observe": {
+          "adapter_added_component": false,
+          "evidence": "Learner.observe(episode)",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "receive_feedback": {
+          "adapter_added_component": false,
+          "evidence": "Learner.observe(episode) consumes numeric action/outcome episodes",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "record_priors": {
+          "adapter_added_component": false,
+          "evidence": "PriorManifest + VENDOR_MANIFEST.json",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "select_action": {
+          "adapter_added_component": false,
+          "evidence": "track_b_v101.planner.choose(learner, history, horizon, axis, goal, source)",
+          "notes": "Goal-directed planning action over externally supplied (axis, goal, horizon); NOT a Core self-question.",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "update_from_experience": {
+          "adapter_added_component": false,
+          "evidence": "Learner.observe() + Learner.grow() every 4 episodes",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        }
+      },
+      "area_b_question_hypothesis_prediction": {
+        "open_ended_question_generation": {
+          "adapter_added_component": false,
+          "evidence": "No open-ended scientific question or hypothesis generator in Track B v0.10.10.",
+          "notes": "",
+          "status": "NOT_IMPLEMENTED"
+        },
+        "predict_before_observation": {
+          "adapter_added_component": false,
+          "evidence": "Learner.predict(x, a, source) and Learner.rollout_sequences(history, seq, source)",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "propose_competing_hypotheses": {
+          "adapter_added_component": false,
+          "evidence": "Exposes internal candidate relation-slot evaluations (learner.events) and with-vs-without-relation rollout contrast",
+          "notes": "Native Learner tests candidate hinge relation slots on fit/hold windows; no free-form rival theory generator.",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "propose_experiment": {
+          "adapter_added_component": false,
+          "evidence": "No native Core experiment/probe generator in v0.10.10 Learner/planner; external schedules carry EXTERNAL_RESEARCH_AGENT.",
+          "notes": "",
+          "status": "NOT_IMPLEMENTED"
+        },
+        "propose_question": {
+          "adapter_added_component": false,
+          "evidence": "Track B v0.10.10 Learner/planner API has no native Core self-question generation method.",
+          "notes": "planner.choose() is strictly a goal-directed action selector and is never reclassified as a self-question.",
+          "status": "NOT_IMPLEMENTED"
+        },
+        "record_question_internal_cause": {
+          "adapter_added_component": false,
+          "evidence": "Self-questioning is NOT_IMPLEMENTED in Track B v0.10.10.",
+          "notes": "",
+          "status": "NOT_IMPLEMENTED"
+        }
+      },
+      "area_c_knowledge_memory_revision": {
+        "adapter_full_state_checkpoint_restore": {
+          "adapter_added_component": true,
+          "evidence": "TrackBV1010Adapter.save_checkpoint/load_checkpoint(mode='adapter_full')",
+          "notes": "External adapter serialization of full Learner/CrossAxisLearner state including fit/hold/ep_base/discovered/LUT/cross_matrix/optimizer/RNG.",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "identify_knowledge_state": {
+          "adapter_added_component": false,
+          "evidence": "Deterministic SHA-256 of net.blocks, gamma, driver_axis, node_lut, discovered_specs, and cross_matrix",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "native_checkpoint_restore": {
+          "adapter_added_component": false,
+          "evidence": "Learner.snapshot() records partial read-only state (weights/specs/node_bank/gamma/driver_axis) with NO restore() method and omits fit/hold/ep_base/discovered/optimizer/rng/cross_matrix.",
+          "notes": "",
+          "status": "NOT_IMPLEMENTED"
+        },
+        "preserve_existing_knowledge": {
+          "adapter_added_component": false,
+          "evidence": "Retains fit/hold episode buffers and quality-gated slot preservation (unless condition='no_preserve')",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "record_representation_changes": {
+          "adapter_added_component": false,
+          "evidence": "Learner.snapshot(step), learner.events, learner.discovered, learner.discovered_specs",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "reuse_learned_knowledge": {
+          "adapter_added_component": false,
+          "evidence": "Approved hinge relation blocks and node_lut are invoked in Learner.predict() and rollout_sequences()",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "track_knowledge_revision": {
+          "adapter_added_component": false,
+          "evidence": "Tracks per-episode and per-grow() relation approvals, rejections/holds, prunings, and spec updates",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        }
+      },
+      "area_d_evaluation_provenance": {
+        "code_sha_attestation": {
+          "adapter_added_component": false,
+          "evidence": "Byte-exact SHA-256 verified against VENDOR_MANIFEST.json",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "independent_evaluation": {
+          "adapter_added_component": false,
+          "evidence": "Separate evaluator subprocess PID",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "origin_attribution_separation": {
+          "adapter_added_component": false,
+          "evidence": "Separates Core predictions/actions from external goals/schedules and marks self-questioning NOT_IMPLEMENTED",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "pre_prediction_seal": {
+          "adapter_added_component": false,
+          "evidence": "SealedEvaluationRegistry append-only SQLite + HMAC receipt",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "raw_history_logging": {
+          "adapter_added_component": false,
+          "evidence": "Full raw episode starts, actions, outcomes + SHA-256 digest",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "resource_cost_accounting": {
+          "adapter_added_component": false,
+          "evidence": "Native Learner.budget() + ResourceTracker separating Core CPU vs instrumentation overhead",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "stage_ingress_isolation": {
+          "adapter_added_component": false,
+          "evidence": "audit_core_ingress + isolated learner worker process",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        }
+      },
+      "core_source_commit": "e21fa5bb02816df5dd2ea6eb4d9927078783ddac",
+      "core_track": "TRACK_B_V0_10_10",
+      "core_variant": "cross_axis_sparse:growth"
+    },
+    "track_b_v1010_learner": {
+      "area_a_init_observe": {
+        "initialize": {
+          "adapter_added_component": false,
+          "evidence": "v101_learner (WorldModel + Learner.__init__)",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "observe": {
+          "adapter_added_component": false,
+          "evidence": "Learner.observe(episode)",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "receive_feedback": {
+          "adapter_added_component": false,
+          "evidence": "Learner.observe(episode) consumes numeric action/outcome episodes",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "record_priors": {
+          "adapter_added_component": false,
+          "evidence": "PriorManifest + VENDOR_MANIFEST.json",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "select_action": {
+          "adapter_added_component": false,
+          "evidence": "track_b_v101.planner.choose(learner, history, horizon, axis, goal, source)",
+          "notes": "Goal-directed planning action over externally supplied (axis, goal, horizon); NOT a Core self-question.",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "update_from_experience": {
+          "adapter_added_component": false,
+          "evidence": "Learner.observe() + Learner.grow() every 4 episodes",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        }
+      },
+      "area_b_question_hypothesis_prediction": {
+        "open_ended_question_generation": {
+          "adapter_added_component": false,
+          "evidence": "No open-ended scientific question or hypothesis generator in Track B v0.10.10.",
+          "notes": "",
+          "status": "NOT_IMPLEMENTED"
+        },
+        "predict_before_observation": {
+          "adapter_added_component": false,
+          "evidence": "Learner.predict(x, a, source) and Learner.rollout_sequences(history, seq, source)",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "propose_competing_hypotheses": {
+          "adapter_added_component": false,
+          "evidence": "Exposes internal candidate relation-slot evaluations (learner.events) and with-vs-without-relation rollout contrast",
+          "notes": "Native Learner tests candidate hinge relation slots on fit/hold windows; no free-form rival theory generator.",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "propose_experiment": {
+          "adapter_added_component": false,
+          "evidence": "No native Core experiment/probe generator in v0.10.10 Learner/planner; external schedules carry EXTERNAL_RESEARCH_AGENT.",
+          "notes": "",
+          "status": "NOT_IMPLEMENTED"
+        },
+        "propose_question": {
+          "adapter_added_component": false,
+          "evidence": "Track B v0.10.10 Learner/planner API has no native Core self-question generation method.",
+          "notes": "planner.choose() is strictly a goal-directed action selector and is never reclassified as a self-question.",
+          "status": "NOT_IMPLEMENTED"
+        },
+        "record_question_internal_cause": {
+          "adapter_added_component": false,
+          "evidence": "Self-questioning is NOT_IMPLEMENTED in Track B v0.10.10.",
+          "notes": "",
+          "status": "NOT_IMPLEMENTED"
+        }
+      },
+      "area_c_knowledge_memory_revision": {
+        "adapter_full_state_checkpoint_restore": {
+          "adapter_added_component": true,
+          "evidence": "TrackBV1010Adapter.save_checkpoint/load_checkpoint(mode='adapter_full')",
+          "notes": "External adapter serialization of full Learner/CrossAxisLearner state including fit/hold/ep_base/discovered/LUT/cross_matrix/optimizer/RNG.",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "identify_knowledge_state": {
+          "adapter_added_component": false,
+          "evidence": "Deterministic SHA-256 of net.blocks, gamma, driver_axis, node_lut, discovered_specs, and cross_matrix",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "native_checkpoint_restore": {
+          "adapter_added_component": false,
+          "evidence": "Learner.snapshot() records partial read-only state (weights/specs/node_bank/gamma/driver_axis) with NO restore() method and omits fit/hold/ep_base/discovered/optimizer/rng/cross_matrix.",
+          "notes": "",
+          "status": "NOT_IMPLEMENTED"
+        },
+        "preserve_existing_knowledge": {
+          "adapter_added_component": false,
+          "evidence": "Retains fit/hold episode buffers and quality-gated slot preservation (unless condition='no_preserve')",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "record_representation_changes": {
+          "adapter_added_component": false,
+          "evidence": "Learner.snapshot(step), learner.events, learner.discovered, learner.discovered_specs",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "reuse_learned_knowledge": {
+          "adapter_added_component": false,
+          "evidence": "Approved hinge relation blocks and node_lut are invoked in Learner.predict() and rollout_sequences()",
+          "notes": "",
+          "status": "NATIVE_SUPPORTED"
+        },
+        "track_knowledge_revision": {
+          "adapter_added_component": false,
+          "evidence": "Tracks per-episode and per-grow() relation approvals, rejections/holds, prunings, and spec updates",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        }
+      },
+      "area_d_evaluation_provenance": {
+        "code_sha_attestation": {
+          "adapter_added_component": false,
+          "evidence": "Byte-exact SHA-256 verified against VENDOR_MANIFEST.json",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "independent_evaluation": {
+          "adapter_added_component": false,
+          "evidence": "Separate evaluator subprocess PID",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "origin_attribution_separation": {
+          "adapter_added_component": false,
+          "evidence": "Separates Core predictions/actions from external goals/schedules and marks self-questioning NOT_IMPLEMENTED",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "pre_prediction_seal": {
+          "adapter_added_component": false,
+          "evidence": "SealedEvaluationRegistry append-only SQLite + HMAC receipt",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "raw_history_logging": {
+          "adapter_added_component": false,
+          "evidence": "Full raw episode starts, actions, outcomes + SHA-256 digest",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "resource_cost_accounting": {
+          "adapter_added_component": false,
+          "evidence": "Native Learner.budget() + ResourceTracker separating Core CPU vs instrumentation overhead",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        },
+        "stage_ingress_isolation": {
+          "adapter_added_component": false,
+          "evidence": "audit_core_ingress + isolated learner worker process",
+          "notes": "",
+          "status": "ADAPTER_EXPOSED"
+        }
+      },
+      "core_source_commit": "e21fa5bb02816df5dd2ea6eb4d9927078783ddac",
+      "core_track": "TRACK_B_V0_10_10",
+      "core_variant": "v101_learner:growth"
+    }
+  },
+  "generated_at": "2026-11-24T00:56:17.591355+00:00",
+  "schema": "wdg_multicore_capability_matrix_v1"
+}

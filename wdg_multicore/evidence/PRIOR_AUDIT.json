@@ -1,0 +1,226 @@
+{
+  "generated_at": "2026-11-24T00:56:17.592121+00:00",
+  "manifests": {
+    "p18_h004_voi": {
+      "action_schema": {
+        "action_count": 2,
+        "actions": [
+          0,
+          1
+        ]
+      },
+      "allowed_evaluation_levels": [
+        "LEVEL_1_NATIVE"
+      ],
+      "core_source_commit": "6222d4264f450fc1c672ac9f894758eed17b320d",
+      "core_source_sha256": "295c7d6ded75a692af71a668bd46cab06f35a0cc17d5111fd4efa55e610b880c",
+      "core_track": "P18_H004",
+      "core_variant": "p18_h004:VOI_COMBINED",
+      "external_agent_contributions": {
+        "adapter_state_serialization": "ADAPTER_EXTERNAL_COMPONENT",
+        "candidate_menu_generation": "EVALUATOR_ONLY",
+        "experiment_protocol_and_arms": "EXTERNAL_RESEARCH_AGENT",
+        "world_laws_and_holdouts": "EVALUATOR_ONLY"
+      },
+      "human_specified_priors": {
+        "architecture": "SharedRepresentation(3->24->1->2, Tanh, 125 params) + IndependentPredictor(2x(3->12->1), Tanh, 122 params)",
+        "arm_policy_selector": "VOI_COMBINED",
+        "h002_lineage_inherited": [
+          "SharedRepresentation",
+          "IndependentPredictor",
+          "predict"
+        ],
+        "h002_not_used_in_h004_learner": [
+          "ConceptLedger"
+        ],
+        "inquiry_scoring_formula": "1 + gap/(0.1+gap) multiplied by ridge-precision (4I) projected variance reduction over [1, x, z, z^2] with inverse-distance 4-NN repeat noise estimate (+0.0025)",
+        "optimizer": "Adam(lr=0.025, cold_steps=90, online_steps=8)",
+        "origin": "HUMAN_SPECIFIED_PRIOR"
+      },
+      "initialization_type": "COLD_START",
+      "sensor_schema": {
+        "outcome_dim": 1,
+        "outcome_dtype": "float32",
+        "requires_candidate_menu": true,
+        "requires_repeat_calibration": true,
+        "sensor_dim": 3,
+        "sensor_dtype": "float32",
+        "stateful_transition": false
+      },
+      "vendored_files_sha256": {
+        "p18_open_concept_h002/core.py": "6eebbf388dc29a71b887841934de1103582566e6abc3fd53e1f5fbab29c7361e",
+        "p18_open_concept_h004/__init__.py": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
+        "p18_open_concept_h004/learner.py": "b5c098214f221dd506792ec713484eb275cd1590731fbf3f043ac56836e5f817",
+        "p18_open_concept_h004/protocol.json": "cc18f3bd69b394b846233ccc025177e50911506f65734b2907a672e60e3e7224",
+        "p18_open_concept_h004/wire.py": "8c47dd9b60bf02fb91a35cf5bc2ee56d4cc9ec8710ff883f9ae3456e5fbdee88"
+      }
+    },
+    "track_b_v1010_cross_axis_sparse": {
+      "action_schema": {
+        "action_count": 5,
+        "actions": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "pair_slots": "5..29 (20 non-self directed pairs)"
+      },
+      "allowed_evaluation_levels": [
+        "LEVEL_1_NATIVE"
+      ],
+      "core_source_commit": "e21fa5bb02816df5dd2ea6eb4d9927078783ddac",
+      "core_source_sha256": "a195234180ef55e04bf73b0db01407ad7ed0fba42a6a60074b743cf5b3b3ab41",
+      "core_track": "TRACK_B_V0_10_10",
+      "core_variant": "cross_axis_sparse:growth",
+      "external_agent_contributions": {
+        "adapter_full_state_serialization": "ADAPTER_EXTERNAL_COMPONENT",
+        "experiment_protocol": "EXTERNAL_RESEARCH_AGENT",
+        "goal_specification_and_schedule": "EXTERNAL_RESEARCH_AGENT",
+        "world_laws_and_truth_relations": "EVALUATOR_ONLY"
+      },
+      "human_specified_priors": {
+        "base_dynamics_family": "per-axis fit-CV linear vs 1D RBF (+ cross-axis off-diagonal linear coupling in CrossAxisLearner)",
+        "condition": "growth",
+        "fit_hold_split_rule": "3:1 episode cadence (every 4th episode reserved for internal hold gate)",
+        "learner_kind": "cross_axis_sparse",
+        "origin": "HUMAN_SPECIFIED_PRIOR",
+        "planning_algorithm": "exhaustive 5^H action-sequence rollout via planner.choose()",
+        "pretrained_base_checkpoint_sha256": null,
+        "slot_routing_family": "30-slot sparse hinge blocks (5 action + 25 directed action-pair slots)"
+      },
+      "initialization_type": "COLD_START",
+      "sensor_schema": {
+        "history_encoding_dim": 28,
+        "outcome_dim": 6,
+        "outcome_dtype": "float32",
+        "requires_candidate_menu": false,
+        "requires_repeat_calibration": false,
+        "sensor_dim": 6,
+        "sensor_dtype": "float32",
+        "stateful_transition": true
+      },
+      "vendored_files_sha256": {
+        "tools/v1010_models.py": "26058dc5e9ddcbd1cf326b7427af9bb5df4fb8b8354f85df2bbecca13c1b059e",
+        "tools/v1010_planning.py": "98b0abc2599effcd2daceea6e0a0a65ccb2143520995430a349bb8bef52310a1",
+        "track_b_origin/__init__.py": "964d80aad9f1005ad830661bbbcb639df5f59df3e7e38c77e6f7e318731b60aa",
+        "track_b_origin/concepts.py": "9e9e00db6e576ef247034083ea1bbdd77603f51c9a2788c8e5c7de4f4777780e",
+        "track_b_origin/environment.py": "2fab6e08cda7a96f427e1d05b5ddcb37fb12e6801d669c531ddcbd343540b398",
+        "track_b_origin/exploration.py": "080fdcd68d6805e979f0e49eac371bbe27d55f0370fd0acd0056335c384c859d",
+        "track_b_origin/memory.py": "060efb371b08c0f12fad94b59bde66cd086b6864592ea381948b29798f518681",
+        "track_b_origin/representation.py": "bf874148d96aed5d0dc274ddbade78a08646671985965f76f832697568f218bc",
+        "track_b_origin/world_model.py": "fe6463e88eef3a1be26be6dae2fe14c1eee8b75bbb17f0b25ed5b8bb60bed384",
+        "track_b_v02/__init__.py": "e63be95a949cd58eb0f53a06811a8eff993346189eda4250df5b1cca4260a418",
+        "track_b_v02/evidence.py": "4be3a1b619d8193e45dafd538597f02b890e66bf9c64dfe8fcba1a2470bd95d5",
+        "track_b_v03/__init__.py": "7f823fdde7b7b55be82a8f33aae158bd760a1f711774cf648f2214db3ac864c0",
+        "track_b_v03/lifecycle.py": "891f120dc738316b411e071647375652075258277ad9d570606dbb469085e9c6",
+        "track_b_v03/worlds.py": "d9756800c6c0772f2cfcde8800291943d430325291f7157596af69b01c07da5b",
+        "track_b_v04/__init__.py": "1922c5d271b2311489701c520d39e035e3711e387063a003f52956ee2a4bc42e",
+        "track_b_v04/decision.py": "fb5f91abc7ae6ff7e3c26c670fe566779e9878f083e415edd5ab11b4cc582d86",
+        "track_b_v04/sensor_env.py": "da7c4c0548d9cb58b1a19ae1493cadab55e39daaef2450c7392d687439829ebf",
+        "track_b_v05/__init__.py": "2d51ee1b8433b7eabd38037a95a343b3bf19b8510c137fe8d70451b82e09d252",
+        "track_b_v05/core.py": "cf9b821a304f0022d263388c54e4998158a64f85bc844f09ab7a78cc6a7e8b34",
+        "track_b_v05/environment.py": "efa3586b767008584adcfef3293d8915cbbb3f4bfcfeb852a2e2bdef7a12c4f1",
+        "track_b_v05/planning.py": "add0c104d10d85223251651ac4978f72d12fb26a6dd256f3735a9cc5442d753b",
+        "track_b_v101/__init__.py": "f89b30cc32ba98db6fb34f036f736f05f89b595ba1e4f6b3f9f44c7792d01b3d",
+        "track_b_v101/context_validity.py": "613f3ba15dddd0eacf798bd96e09c2c829c36c2ba515017422175b623e87e995",
+        "track_b_v101/contextual_gate.py": "22e77d006d5a545f08739c34c8d991b3466cf5f24b2509fb9312581280d1748b",
+        "track_b_v101/explorer.py": "fa685e192b8473766134880f75bf41c6db55fa0d8d996518f27bf8e9ace5e7af",
+        "track_b_v101/fitting.py": "a1145e5059d5c4147fa3c633a45d09f9fe5a1e8a18eeb70bb9378cf6e304c7fa",
+        "track_b_v101/general_dynamics_learner.py": "355f0095f2aec33135f7bfbe7c6975cf485cae5a10daf31164f7d70aab36ff37",
+        "track_b_v101/learner.py": "56185053c0fdc8605805d581d10c53462f029032c4e7dfe7d612130fb0909364",
+        "track_b_v101/no_aux_sgd.py": "1df1631c1658e846d00f4cdd028d860955ae93025bdfe2335ed06e7f8cf1f349",
+        "track_b_v101/planner.py": "83da61e489e02b20d0d8de539ba32c94cc6da1437fa870363f8e7db084be868a",
+        "track_b_v101/protocol.json": "7b06710ea24482078518cfa9d2383000a463f016c38d51385dbfbbfb1b08e2bc"
+      }
+    },
+    "track_b_v1010_learner": {
+      "action_schema": {
+        "action_count": 5,
+        "actions": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "pair_slots": "5..29 (20 non-self directed pairs)"
+      },
+      "allowed_evaluation_levels": [
+        "LEVEL_1_NATIVE"
+      ],
+      "core_source_commit": "e21fa5bb02816df5dd2ea6eb4d9927078783ddac",
+      "core_source_sha256": "a195234180ef55e04bf73b0db01407ad7ed0fba42a6a60074b743cf5b3b3ab41",
+      "core_track": "TRACK_B_V0_10_10",
+      "core_variant": "v101_learner:growth",
+      "external_agent_contributions": {
+        "adapter_full_state_serialization": "ADAPTER_EXTERNAL_COMPONENT",
+        "experiment_protocol": "EXTERNAL_RESEARCH_AGENT",
+        "goal_specification_and_schedule": "EXTERNAL_RESEARCH_AGENT",
+        "world_laws_and_truth_relations": "EVALUATOR_ONLY"
+      },
+      "human_specified_priors": {
+        "base_dynamics_family": "zero-initialized gamma + per-axis RBF LUT",
+        "condition": "growth",
+        "fit_hold_split_rule": "3:1 episode cadence (every 4th episode reserved for internal hold gate)",
+        "learner_kind": "v101_learner",
+        "origin": "HUMAN_SPECIFIED_PRIOR",
+        "planning_algorithm": "exhaustive 5^H action-sequence rollout via planner.choose()",
+        "pretrained_base_checkpoint_sha256": null,
+        "slot_routing_family": "30-slot sparse hinge blocks (5 action + 25 directed action-pair slots)"
+      },
+      "initialization_type": "COLD_START",
+      "sensor_schema": {
+        "history_encoding_dim": 28,
+        "outcome_dim": 6,
+        "outcome_dtype": "float32",
+        "requires_candidate_menu": false,
+        "requires_repeat_calibration": false,
+        "sensor_dim": 6,
+        "sensor_dtype": "float32",
+        "stateful_transition": true
+      },
+      "vendored_files_sha256": {
+        "tools/v1010_models.py": "26058dc5e9ddcbd1cf326b7427af9bb5df4fb8b8354f85df2bbecca13c1b059e",
+        "tools/v1010_planning.py": "98b0abc2599effcd2daceea6e0a0a65ccb2143520995430a349bb8bef52310a1",
+        "track_b_origin/__init__.py": "964d80aad9f1005ad830661bbbcb639df5f59df3e7e38c77e6f7e318731b60aa",
+        "track_b_origin/concepts.py": "9e9e00db6e576ef247034083ea1bbdd77603f51c9a2788c8e5c7de4f4777780e",
+        "track_b_origin/environment.py": "2fab6e08cda7a96f427e1d05b5ddcb37fb12e6801d669c531ddcbd343540b398",
+        "track_b_origin/exploration.py": "080fdcd68d6805e979f0e49eac371bbe27d55f0370fd0acd0056335c384c859d",
+        "track_b_origin/memory.py": "060efb371b08c0f12fad94b59bde66cd086b6864592ea381948b29798f518681",
+        "track_b_origin/representation.py": "bf874148d96aed5d0dc274ddbade78a08646671985965f76f832697568f218bc",
+        "track_b_origin/world_model.py": "fe6463e88eef3a1be26be6dae2fe14c1eee8b75bbb17f0b25ed5b8bb60bed384",
+        "track_b_v02/__init__.py": "e63be95a949cd58eb0f53a06811a8eff993346189eda4250df5b1cca4260a418",
+        "track_b_v02/evidence.py": "4be3a1b619d8193e45dafd538597f02b890e66bf9c64dfe8fcba1a2470bd95d5",
+        "track_b_v03/__init__.py": "7f823fdde7b7b55be82a8f33aae158bd760a1f711774cf648f2214db3ac864c0",
+        "track_b_v03/lifecycle.py": "891f120dc738316b411e071647375652075258277ad9d570606dbb469085e9c6",
+        "track_b_v03/worlds.py": "d9756800c6c0772f2cfcde8800291943d430325291f7157596af69b01c07da5b",
+        "track_b_v04/__init__.py": "1922c5d271b2311489701c520d39e035e3711e387063a003f52956ee2a4bc42e",
+        "track_b_v04/decision.py": "fb5f91abc7ae6ff7e3c26c670fe566779e9878f083e415edd5ab11b4cc582d86",
+        "track_b_v04/sensor_env.py": "da7c4c0548d9cb58b1a19ae1493cadab55e39daaef2450c7392d687439829ebf",
+        "track_b_v05/__init__.py": "2d51ee1b8433b7eabd38037a95a343b3bf19b8510c137fe8d70451b82e09d252",
+        "track_b_v05/core.py": "cf9b821a304f0022d263388c54e4998158a64f85bc844f09ab7a78cc6a7e8b34",
+        "track_b_v05/environment.py": "efa3586b767008584adcfef3293d8915cbbb3f4bfcfeb852a2e2bdef7a12c4f1",
+        "track_b_v05/planning.py": "add0c104d10d85223251651ac4978f72d12fb26a6dd256f3735a9cc5442d753b",
+        "track_b_v101/__init__.py": "f89b30cc32ba98db6fb34f036f736f05f89b595ba1e4f6b3f9f44c7792d01b3d",
+        "track_b_v101/context_validity.py": "613f3ba15dddd0eacf798bd96e09c2c829c36c2ba515017422175b623e87e995",
+        "track_b_v101/contextual_gate.py": "22e77d006d5a545f08739c34c8d991b3466cf5f24b2509fb9312581280d1748b",
+        "track_b_v101/explorer.py": "fa685e192b8473766134880f75bf41c6db55fa0d8d996518f27bf8e9ace5e7af",
+        "track_b_v101/fitting.py": "a1145e5059d5c4147fa3c633a45d09f9fe5a1e8a18eeb70bb9378cf6e304c7fa",
+        "track_b_v101/general_dynamics_learner.py": "355f0095f2aec33135f7bfbe7c6975cf485cae5a10daf31164f7d70aab36ff37",
+        "track_b_v101/learner.py": "56185053c0fdc8605805d581d10c53462f029032c4e7dfe7d612130fb0909364",
+        "track_b_v101/no_aux_sgd.py": "1df1631c1658e846d00f4cdd028d860955ae93025bdfe2335ed06e7f8cf1f349",
+        "track_b_v101/planner.py": "83da61e489e02b20d0d8de539ba32c94cc6da1437fa870363f8e7db084be868a",
+        "track_b_v101/protocol.json": "7b06710ea24482078518cfa9d2383000a463f016c38d51385dbfbbfb1b08e2bc"
+      }
+    }
+  },
+  "preserved_wdg01b_verdict": {
+    "commit": "17dedf592f1cbe4717dda9108a90434dfd4d6e54",
+    "preregistered_commit": "75b564ec37967009d8deccd5447e568855e4f9d8",
+    "retroactively_modified": false,
+    "verdict": "CORE_QUESTION_CAUSAL_VALUE_FALSIFIED"
+  },
+  "schema": "wdg_multicore_prior_audit_v1"
+}
