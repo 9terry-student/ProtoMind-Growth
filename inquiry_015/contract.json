@@ -1,0 +1,85 @@
+{
+  "hypothesis": "H-B-INQUIRY-015",
+  "title": "Complexity-Aware Competing Explanations & Compositional Extrapolation",
+  "parent": "eacf42eb1fb65dbf4a432fefbc854a94047e19c3",
+  "stage": "DEVELOPMENT_ONLY",
+  "confirmation": "HOLD",
+  "families": {
+    "additive_comp": ["di15-a01", "di15-a02", "di15-a03"],
+    "nonadditive_comp": ["di15-x01", "di15-x02", "di15-x03"],
+    "mixed_comp": ["di15-m01", "di15-m02", "di15-m03"],
+    "partial_scope": ["di15-p01", "di15-p02", "di15-p03"],
+    "missing_source": ["di15-u01", "di15-u02", "di15-u03"],
+    "source_shift": ["di15-s01", "di15-s02", "di15-s03"],
+    "independent_raw": ["di15-r01", "di15-r02", "di15-r03"],
+    "true_iid_null": ["di15-n01", "di15-n02", "di15-n03"]
+  },
+  "replay_policies": [
+    "COMPETING_014",
+    "COMPLEXITY_FIXED",
+    "COMPLEXITY_ADAPTIVE",
+    "NO_FACTOR",
+    "NO_TABLE",
+    "NO_REUSE",
+    "STRONG_RAW",
+    "GATE_013_BEST",
+    "UNIFORM_0.5",
+    "NULL_ONLY"
+  ],
+  "online_policies": [
+    "ONLINE_RANDOM",
+    "ONLINE_JSD",
+    "ONLINE_GENERAL_ACTIVE",
+    "ONLINE_JSD_COVERAGE"
+  ],
+  "nsealed": 20,
+  "draws": 16,
+  "source_train": 48,
+  "source_verify": 24,
+  "target_train": 48,
+  "target_verify": 24,
+  "adapt_batches": 4,
+  "adapt_batch_size": 8,
+  "online_jsd_quota": 6,
+  "online_cov_quota": 2,
+  "gate013_screen": 8,
+  "gate013_verify": 24,
+  "gate013_screen_margin": 0.02,
+  "gate013_verify_margin": 0.03,
+  "gate013_competitor_margin": 0.03,
+  "source_gates": {
+    "source_log_margin": 2.995732273553991,
+    "source_effect": 0.3,
+    "target_log_gain": 0.02,
+    "rewrite_tolerance": 0.005
+  },
+  "priors_014": {
+    "NULL": 0.0,
+    "ARCHIVE": -0.5,
+    "REMAP": -0.5,
+    "RAW_REFIT": -1.5,
+    "COMP_TABLE": -1.5,
+    "COMP_FACTOR": -1.5,
+    "SCOPE_RESCUE": -3.0
+  },
+  "logistic_l2": 1.0,
+  "raw_logistic_l2": 2.0,
+  "criteria": {
+    "k1_min_log_gain_vs_noncomp": 0.02,
+    "k2_min_extrap_gain_vs_ablation": 0.03,
+    "k3_nonadd_min_gain_vs_no_table": 0.05,
+    "k3_nonadd_max_regression_vs_014": 0.015,
+    "k4_null_max_excess_over_uniform": 0.025,
+    "k4_null_max_excess_over_null_only": 0.025,
+    "k4_null_min_gain_vs_gate013": 0.2,
+    "k4_null_max_false_struct_dom": 1,
+    "k4_missing_source_max_false_concept_reg": 0
+  },
+  "limits": {
+    "worker_wall_seconds": 40,
+    "worker_cpu_seconds": 25,
+    "worker_peak_rss_bytes": 134217728,
+    "max_response_bytes": 524288,
+    "total_cpu_seconds": 180
+  }
+}
