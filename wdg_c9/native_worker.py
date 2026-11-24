@@ -15,14 +15,15 @@ from wdg_multicore.contract import audit_core_ingress
 from wdg_multicore.isolation import install_learner_import_guard
 install_learner_import_guard()
 
+os.environ.setdefault('USER','wdg')
+os.environ.setdefault('LOGNAME','wdg')
+
 track=None
 state=None
 
 
 def h_api():
     import numpy as np
-    os.environ.setdefault('USER','wdg')
-    os.environ.setdefault('LOGNAME','wdg')
     import torch
     from p18_adaptive_core_h012.core import Core, inputs
     return np,torch,Core,inputs
