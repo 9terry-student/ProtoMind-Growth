@@ -1,0 +1,97 @@
+{
+  "phase_locks": {
+    "diagnostic": {
+      "request": 274,
+      "response": 948,
+      "lock": 674,
+      "score": 114,
+      "query": 176,
+      "act": 384,
+      "batch_preregistered": 2,
+      "restore": 4
+    },
+    "cross": {
+      "request": 486,
+      "response": 4428,
+      "lock": 3942,
+      "score": 2214,
+      "query": 1728
+    },
+    "sequential": {
+      "request": 3294,
+      "response": 9990,
+      "lock": 6696,
+      "score": 432,
+      "act": 4536,
+      "batch_preregistered": 54,
+      "query": 1728,
+      "restore": 54
+    },
+    "memory": {
+      "request": 4158,
+      "response": 11826,
+      "lock": 7668,
+      "score": 540,
+      "act": 5832,
+      "query": 1296,
+      "restore": 54
+    }
+  },
+  "number_of_evaluation_worlds": 54,
+  "number_of_diagnostic_worlds": 2,
+  "phase4_gate": {
+    "passed": false,
+    "branch_contrasts": {
+      "BATCH_FULL": {
+        "n": 6,
+        "delta": -0.018388088742227558,
+        "ci95": [
+          -0.031421820338623556,
+          -0.004027005424677189
+        ],
+        "wilcoxon": 0.09375,
+        "negative": 5,
+        "positive": 1,
+        "ties": 0,
+        "d_z": -0.9652599835548837,
+        "per_root": {
+          "989301": -0.028513255199890425,
+          "989302": -0.017702090670604458,
+          "989303": -0.03911211950662502,
+          "989304": -0.032045668573998196,
+          "989305": -0.004704337385387253,
+          "989306": 0.01174893888314002
+        },
+        "success_difference": 0.041666666666666664
+      },
+      "SEQUENTIAL_GENERIC_ACTIVE": {
+        "n": 6,
+        "delta": -0.02432781337298527,
+        "ci95": [
+          -0.04111752996686243,
+          -0.007538096779108113
+        ],
+        "wilcoxon": 0.09375,
+        "negative": 5,
+        "positive": 1,
+        "ties": 0,
+        "d_z": -1.0471454720252005,
+        "per_root": {
+          "989301": -0.05657769402791214,
+          "989302": -0.026571316334421828,
+          "989303": -0.040684263013858316,
+          "989304": -0.025609949383211844,
+          "989305": -0.0018402446085917373,
+          "989306": 0.005316587130084233
+        },
+        "success_difference": 0.08333333333333333
+      }
+    },
+    "crossover_condition": false
+  },
+  "harmful_case_count": 7,
+  "restores": {
+    "SEQUENTIAL_FEEDBACK_RESTORE": 54,
+    "DISCOVERY_MEMORY_RESTORE": 54
+  }
+}
