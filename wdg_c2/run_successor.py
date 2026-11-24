@@ -14,6 +14,7 @@ from time import monotonic, process_time
 
 from wdg01a.common import check, digest, encode
 from wdg01b.session import Session, command
+from wdg_multicore.contract import audit_core_ingress
 from wdg_multicore.isolation import SealedEvaluationRegistry, sign_evaluator_receipt, utc_now_iso
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,7 +105,9 @@ class Evaluation:
         check(request is not None
               and request["lock_sha256"] == digest(request["lock"])
               and request["world_seal"] == self.world_seal
-              and request["lock"]["prediction"]["world_seal"] == self.world_seal,
+              and request["lock"]["prediction"]["world_seal"] == self.world_seal
+              and request["evaluator_sha256"] == self.evaluator_sha
+              and request["lock"]["prediction"]["evaluator_sha256"] == self.evaluator_sha,
               "outcome requires untampered prediction lock")
         last = self.registry.history()[-1]
         check(last["kind"] == "STARTED"
@@ -255,7 +258,11 @@ def main():
         extract(commit, plan["learner_files"], sources)
         extract(commit, plan["evaluator_files"], evaluator)
         extract(commit, [plan["prior"]], priors)
-        prior = priors/plan["prior"]
+        prior_frozen = json.loads((priors/plan["prior"]).read_bytes())
+        public_prior = {k: prior_frozen[k] for k in plan["public_prior_keys"]}
+        audit_core_ingress(public_prior)
+        prior = priors/"public_prior.json"
+        prior.write_bytes(encode(public_prior))
         files = dict.fromkeys(plan["learner_files"]+plan["evaluator_files"]+[plan["prior"]])
         for n in files:
             files[n] = hashlib.sha256(git("show", f"{commit}:{n}")).hexdigest()
@@ -263,7 +270,8 @@ def main():
                         [plan.get("case_root"), plan.get("case_id"), plan["family"]], root)
         sys.path.insert(0, str(evaluator))
         out = {"track": a.track, "source_commit": commit, "files": files,
-               "native_checkpoint_restore": "NOT_IMPLEMENTED", "scope": "NATIVE_INTERFACE_SMOKE"}
+               "native_checkpoint_restore": "NOT_IMPLEMENTED", "scope": "NATIVE_INTERFACE_SMOKE",
+               "public_prior_keys": sorted(public_prior), "public_prior_sha256": digest(public_prior)}
         try:
             with learner(a.track, sources, prior) as (call, cost):
                 info = call("boundary")
