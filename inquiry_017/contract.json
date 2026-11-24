@@ -1,0 +1,73 @@
+{
+  "hypothesis": "H-B-INQUIRY-017",
+  "title": "Continual Concept Accumulation, Revision & Cross-World Compositional Transfer",
+  "parent": "7e6fc9e162596514264fec6c26f76ea8f60f6943",
+  "stage": "DEVELOPMENT_ONLY",
+  "confirmation": "HOLD",
+  "phase_boundary_visibility": "KNOWN_PHASE_BOUNDARY",
+  "families": {
+    "persistent_shared": ["di17-p01", "di17-p02"],
+    "partial_shared": ["di17-s01", "di17-s02"],
+    "sensor_remapped": ["di17-m01", "di17-m02"],
+    "compositional_expansion": ["di17-c01", "di17-c02"],
+    "recurring_exceptions": ["di17-e01", "di17-e02"],
+    "disappear_reappear": ["di17-d01", "di17-d02"],
+    "independent_no_common": ["di17-i01", "di17-i02"],
+    "shift_to_iid_null": ["di17-n01", "di17-n02"]
+  },
+  "replay_policies": [
+    "CONTINUAL_FULL",
+    "RESET",
+    "WEIGHT_CARRY",
+    "REPLAY_MEMORY",
+    "NO_FAILURE_MEMORY",
+    "NO_SCOPE_MEMORY",
+    "NO_COMPOSITION",
+    "STALE_CARRY",
+    "STRONG_CONTINUAL_RAW"
+  ],
+  "online_policies": [
+    "ONLINE_RANDOM",
+    "ONLINE_GENERAL_ACTIVE",
+    "ONLINE_JSD"
+  ],
+  "n_phases": 4,
+  "nsealed": 20,
+  "draws": 16,
+  "source_train": 48,
+  "source_verify": 24,
+  "adapt_batches": 4,
+  "adapt_batch_size": 8,
+  "replay_buffer_cap": 64,
+  "target_loss_threshold": 0.45,
+  "source_gates": {
+    "source_log_margin": 2.995732273553991,
+    "source_effect": 0.3,
+    "target_log_gain": 0.02,
+    "rewrite_tolerance": 0.005
+  },
+  "logistic_l2": 1.0,
+  "raw_logistic_l2": 2.0,
+  "criteria": {
+    "l1_min_gain_vs_reset": 0.04,
+    "l1_min_gain_vs_continual_baselines": 0.05,
+    "l2_comp_min_gain_vs_no_comp": 0.04,
+    "l2_stale_min_gain_vs_stale": 0.15,
+    "l2_recall_min_gain_vs_reset_and_weight": 0.05,
+    "l3_max_retention_forgetting": 0.01,
+    "l3_min_causal_concept_removal_delta": 0.05,
+    "l3_max_active_duplicate_ratio": 0.0,
+    "l4_indep_max_neg_transfer_vs_reset": 0.02,
+    "l4_indep_min_gain_vs_stale": 0.25,
+    "l4_null_max_excess_over_uniform": 0.025,
+    "l4_null_min_gain_vs_stale": 0.2,
+    "l4_null_max_false_struct_dom": 1
+  },
+  "limits": {
+    "worker_wall_seconds": 90,
+    "worker_cpu_seconds": 60,
+    "worker_peak_rss_bytes": 134217728,
+    "max_response_bytes": 1048576,
+    "total_cpu_seconds": 480
+  }
+}
