@@ -1,0 +1,103 @@
+{
+  "hypothesis": "H-B-INQUIRY-004",
+  "title": "Separate Physical Reachability Learning, Value-of-Information, and Discovery-Preserving Stopping",
+  "stage": "DEVELOPMENT_ONLY",
+  "parent": "f1718a7ce77c1002df7a311d2e8122f101f9ddd2",
+  "confirmation": "HOLD_SEPARATE_FROZEN_CONTRACT_AND_RESOURCES_REQUIRED",
+  "worlds": {
+    "open_learnable": [
+      "di4-o01",
+      "di4-o02",
+      "di4-o03",
+      "di4-o04"
+    ],
+    "blocked": [
+      "di4-b01",
+      "di4-b02",
+      "di4-b03",
+      "di4-b04"
+    ],
+    "low_prob": [
+      "di4-l01",
+      "di4-l02",
+      "di4-l03",
+      "di4-l04"
+    ],
+    "drifting": [
+      "di4-d01",
+      "di4-d02",
+      "di4-d03",
+      "di4-d04"
+    ],
+    "mixed_noise": [
+      "di4-m01",
+      "di4-m02",
+      "di4-m03",
+      "di4-m04"
+    ],
+    "iid_null": [
+      "di4-n01",
+      "di4-n02",
+      "di4-n03",
+      "di4-n04"
+    ]
+  },
+  "arms": [
+    "Q-O-S",
+    "Q-R",
+    "Q-R-STOP",
+    "A-R-STOP"
+  ],
+  "warmup": 24,
+  "epochs": 8,
+  "slots": 24,
+  "looks": [
+    8,
+    16,
+    24
+  ],
+  "alpha": 0.05,
+  "gate": {
+    "min_pairs": 4,
+    "empirical_gap": 0.375,
+    "model_gap": 0.18,
+    "fit": 0.05,
+    "reject": 0.0125,
+    "margin": 1.3862943611198906
+  },
+  "objective": {
+    "anchor_max_gap": 0.3,
+    "target_min_gap": 0.18,
+    "min_weight": 0.012,
+    "oracle_effect": 0.25,
+    "oracle_miscalibration": 0.25
+  },
+  "reachability": {
+    "prior_strength": 0.4,
+    "forgetting": 0.9,
+    "idle_decay_per_epoch": 0.55,
+    "ucb_kappa": 0.35
+  },
+  "stopping": {
+    "voi_cost_hurdle": 0.016,
+    "min_active_epochs_before_full_stop": 1
+  },
+  "efficiency": {
+    "equal_brier_tolerance": 0.005,
+    "discovered_excess_brier_max": 0.05
+  },
+  "holdout_draws": 16,
+  "checkpoints": [
+    0,
+    24,
+    120,
+    216
+  ],
+  "limits": {
+    "worker_wall_seconds": 20,
+    "worker_cpu_seconds": 6,
+    "worker_peak_rss_bytes": 134217728,
+    "max_response_bytes": 65536,
+    "total_cpu_seconds": 300
+  }
+}
