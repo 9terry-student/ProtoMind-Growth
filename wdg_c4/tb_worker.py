@@ -9,11 +9,17 @@ from time import process_time
 sys.path[:0]=["/repo","/runtime/venv/lib/python3.13/site-packages"]
 from wdg01a.common import check, digest, encode
 from wdg_c3.tb_learner import PanelLearner
-from wdg_multicore.contract import audit_core_ingress
+from wdg_multicore.contract import ObservationEnvelope, audit_core_ingress
 import numpy as np
 
 
 class ScopeLearner(PanelLearner):
+    def observe(self, payload):
+        audit_core_ingress(payload)
+        step=self.adapter.knowledge_revision+1
+        self.adapter.observe(ObservationEnvelope(step=step,payload=payload))
+        return self.knowledge()
+
     def export(self, name):
         check(name.isascii() and name.replace("_","").isalnum(),"invalid checkpoint name")
         path=Path("/export")/(name+".pt")
