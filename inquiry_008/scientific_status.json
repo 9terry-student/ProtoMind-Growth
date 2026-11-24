@@ -1,0 +1,114 @@
+{
+  "hypothesis": "H-B-INQUIRY-008",
+  "study": "Counterexample-Driven Representation Formation & Selective Structural Growth",
+  "run_status": "DEV_TESTED",
+  "scientific_status": "DEVELOPMENT_INCONCLUSIVE",
+  "previous_statuses": {
+    "open_world_001": "DEVELOPMENT_INCONCLUSIVE",
+    "inquiry_002": "DEVELOPMENT_INCONCLUSIVE",
+    "inquiry_003": "DEVELOPMENT_INCONCLUSIVE",
+    "inquiry_004": "DEVELOPMENT_INCONCLUSIVE",
+    "inquiry_005": "DEVELOPMENT_INCONCLUSIVE",
+    "inquiry_006": "DEVELOPMENT_INCONCLUSIVE",
+    "inquiry_007": "DEVELOPMENT_INCONCLUSIVE"
+  },
+  "source_commit": "1c8d4402dd5f62663fd7c954aa41ff424f792097",
+  "base_commit": "7ca598399b1be4b22449325747715f07009b26ad",
+  "manifest_sha256": "7a6aa83346d72e5ab06bf57d43b2cc4e5fd03ec4ab9c742f682eccdf729a3641",
+  "replay_results_sha256": "feb4dfdb8d08fec4c9f4d11cadeb15fc0f98c4b1c17a68a00eb1d018017b5454",
+  "evaluation_sha256": "767a512fda3ea4fd7c04ba513981ef38e4df3e5abf97f6ef350829b34900ee52",
+  "fresh_worlds": 28,
+  "families": 7,
+  "online_arms": 7,
+  "online_policy_executions": 196,
+  "sealed_holdout_leakage_count": 0,
+  "experiment_a_replay_overall": {
+    "balanced_random": {
+      "FIX-A": 0.20462,
+      "FIX-BIG-A": 0.19664,
+      "TREE-A": 0.20360,
+      "GROW": 0.22821,
+      "RAND-GROW": 0.23694,
+      "GROW_ablate_all_degradation": 0.02752
+    },
+    "coverage_shared": {
+      "FIX-A": 0.20062,
+      "FIX-BIG-A": 0.19307,
+      "TREE-A": 0.19942,
+      "GROW": 0.22167,
+      "RAND-GROW": 0.23217,
+      "GROW_ablate_all_degradation": 0.02928
+    }
+  },
+  "experiment_b_online_overall_28worlds": {
+    "FIX-A": {
+      "sealed_brier": 0.22573,
+      "sealed_log_loss": 0.67826,
+      "semantic_equivalence_rate": 0.31579,
+      "candidate_evaluations": 9623680,
+      "worker_cpu_seconds": 17.4219
+    },
+    "FIX-BIG-A": {
+      "sealed_brier": 0.19538,
+      "sealed_log_loss": 0.57457,
+      "semantic_equivalence_rate": 0.42105,
+      "candidate_evaluations": 16239552,
+      "worker_cpu_seconds": 18.9063
+    },
+    "TREE-A": {
+      "sealed_brier": 0.20720,
+      "sealed_log_loss": 0.61358,
+      "semantic_equivalence_rate": 0.34211,
+      "candidate_evaluations": 66708,
+      "worker_cpu_seconds": 13.6406
+    },
+    "GROW-A": {
+      "sealed_brier": 0.22939,
+      "sealed_log_loss": 0.67942,
+      "semantic_equivalence_rate": 0.22368,
+      "candidate_evaluations": 56062,
+      "worker_cpu_seconds": 13.9688,
+      "verified_6criteria_nodes": 78,
+      "reused_verified_6criteria_nodes": 3,
+      "false_structure_approvals": 28,
+      "ablate_all_degradation": 0.02608,
+      "ablate_reuse_degradation": -0.00072
+    },
+    "GROW-Q": {
+      "sealed_brier": 0.23448,
+      "sealed_log_loss": 0.68599,
+      "semantic_equivalence_rate": 0.23684,
+      "candidate_evaluations": 55582,
+      "worker_cpu_seconds": 13.6719,
+      "verified_6criteria_nodes": 81,
+      "reused_verified_6criteria_nodes": 2,
+      "false_structure_approvals": 20,
+      "ablate_all_degradation": 0.03279,
+      "ablate_reuse_degradation": 0.00055
+    },
+    "GROW-R": {
+      "sealed_brier": 0.23800,
+      "sealed_log_loss": 0.67143,
+      "semantic_equivalence_rate": 0.13158,
+      "candidate_evaluations": 53595,
+      "worker_cpu_seconds": 11.3438,
+      "verified_6criteria_nodes": 51,
+      "false_structure_approvals": 26,
+      "ablate_all_degradation": 0.02058
+    },
+    "RAND-GROW": {
+      "sealed_brier": 0.24500,
+      "sealed_log_loss": 0.69121,
+      "semantic_equivalence_rate": 0.06579,
+      "candidate_evaluations": 4092,
+      "worker_cpu_seconds": 12.5156,
+      "verified_6criteria_nodes": 47,
+      "false_structure_approvals": 28,
+      "ablate_all_degradation": 0.01251
+    }
+  },
+  "verdict_rationale": "Cold-start counterexample-driven growth beat undirected RAND-GROW (+0.01561 online; +0.0087/+0.0105 replay) and GROW-R (+0.00861), demonstrated strong causal ablation degradation (+0.02608 GROW-A; +0.03279 GROW-Q) with 78/81 nodes passing all 6 strict verification criteria, and resisted overfitting on unstructured_random and iid_null (0 false approvals on iid_null for GROW-Q and replay GROW). However, on the shared sealed 64-cell holdout panel, strong controls FIX-BIG-A (0.19538) and TREE-A (0.20720) substantially outperformed GROW-A (0.22939) and GROW-Q (0.23448) both in identical-experience replay and online due to hard-commit verification delay and limited depth/reuse realization under finite budget. GROW-A outperformed GROW-Q overall (-0.00510; -0.01434 on non-low-order structured worlds), which is preserved transparently without weakening controls.",
+  "confirmation": "HOLD_SEPARATE_FROZEN_CONTRACT_AND_RESOURCES_REQUIRED",
+  "official_seeds_drawn": 0,
+  "official_confirmation_runs": 0
+}
