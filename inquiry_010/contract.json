@@ -1,0 +1,57 @@
+{
+  "hypothesis": "H-B-INQUIRY-010",
+  "title": "Compositional Concept Formation & Compression",
+  "parent": "af58c20498a106a85b18b733d6c384f7d0fe1b3f",
+  "stage": "DEVELOPMENT_ONLY",
+  "confirmation": "HOLD",
+  "families": {
+    "transfer": [
+      "di10-t01",
+      "di10-t02",
+      "di10-t03"
+    ],
+    "revision": [
+      "di10-r01",
+      "di10-r02",
+      "di10-r03"
+    ],
+    "noncomposable": [
+      "di10-n01",
+      "di10-n02",
+      "di10-n03"
+    ]
+  },
+  "arms": [
+    "RAW-GROW",
+    "TABLE-REUSE",
+    "DAG-REUSE",
+    "DAG-REWRITE",
+    "SHUFFLE-REUSE",
+    "FIX-BIG-A",
+    "TABLE-STALE"
+  ],
+  "modes": [
+    "REPLAY",
+    "ONLINE"
+  ],
+  "train_source": 48,
+  "validate_source": 24,
+  "train_target": 40,
+  "validate_target": 24,
+  "batch": 8,
+  "holdout_contexts": 20,
+  "holdout_draws": 12,
+  "gates": {
+    "source_log_margin": 2.995732273553991,
+    "source_effect": 0.3,
+    "target_log_gain": 0.02,
+    "rewrite_tolerance": 0.005
+  },
+  "limits": {
+    "worker_wall_seconds": 15,
+    "worker_cpu_seconds": 8,
+    "worker_peak_rss_bytes": 134217728,
+    "max_response_bytes": 524288,
+    "total_cpu_seconds": 160
+  }
+}
