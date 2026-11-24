@@ -1,0 +1,140 @@
+{
+  "research_id": "H-P18-H011-ADAPTIVE-CONCEPT-CORE",
+  "protocol": "H011-DEV-v1",
+  "scientific_status": "DEVELOPMENT_ONLY / SCIENTIFIC_HOLD",
+  "verification_status": "NOT_INDEPENDENTLY_VERIFIED",
+  "base_h010_head": "fde24d80338ce6c8d9fb430e63dcc12c720391cc",
+  "base_h010_data_commit": "facd15c3052b960122840b802224c9e0932aae46",
+  "confirmation_allowed": false,
+  "hypotheses": ["H11-A", "H11-B", "H11-C", "H11-D", "H11-E", "H11-F"],
+  "verdict_taxonomy": [
+    "SUPPORTED_IN_DEVELOPMENT",
+    "COUNTEREXAMPLE_OBSERVED",
+    "EQUIVALENCE_SUPPORTED",
+    "INCONCLUSIVE",
+    "NOT_TESTED"
+  ],
+  "compute_policy": {
+    "max_workers": 8,
+    "torch_num_threads": 1,
+    "deterministic_torch": true,
+    "shared_cpu_ceiling_per_arm_s": 18.0,
+    "bootstrap_samples": 4000
+  },
+  "phases": {
+    "phase1": {
+      "name": "Representation Learning Gate (H11-A / H11-F)",
+      "families": {
+        "P1_POLY_MECH": [971101, 971102, 971103, 971104, 971105, 971106, 971107, 971108],
+        "P1_NONPOLY_MECH": [971201, 971202, 971203, 971204, 971205, 971206, 971207, 971208],
+        "P1_PERIODIC_APERIODIC": [971301, 971302, 971303, 971304, 971305, 971306, 971307, 971308],
+        "P1_DISCONTINUOUS": [971401, 971402, 971403, 971404, 971405, 971406, 971407, 971408],
+        "P1_NOISY_MISSING": [971501, 971502, 971503, 971504, 971505, 971506, 971507, 971508],
+        "P1_SIMPLE_NO_CONCEPT": [971601, 971602, 971603, 971604, 971605, 971606, 971607, 971608]
+      },
+      "arms": [
+        "H010_FROZEN_CORE",
+        "EXPANDED_FIXED_RFF",
+        "ADAPTIVE_DENSE",
+        "LEARNABLE_FIXED_SLOTS",
+        "MODULAR_SMALL",
+        "MODULAR_NEURAL",
+        "REPLAY_NEURAL"
+      ],
+      "stages": {"A": 64, "B": 64, "C": 48},
+      "holdout_n": 100,
+      "gate": {
+        "min_rel_reduction_vs_h010": 0.50,
+        "noninferiority_margin_vs_modular_small": 0.035,
+        "description": "LEARNABLE_FIXED_SLOTS must cut mean MSE by >=50% vs H010_FROZEN_CORE across all 6 families and on P1_NONPOLY_MECH, and stay within +0.035 MSE of MODULAR_SMALL within CPU ceiling."
+      }
+    },
+    "phase2": {
+      "name": "Module Growth, Sparse Routing & Causal Interventions (H11-B / H11-F)",
+      "families": {
+        "P2_COMP_REUSE": [972101, 972102, 972103, 972104, 972105, 972106, 972107, 972108],
+        "P2_UNSEEN_COMBO": [972201, 972202, 972203, 972204, 972205, 972206, 972207, 972208],
+        "P2_FALSE_REUSE_TRAP": [972301, 972302, 972303, 972304, 972305, 972306, 972307, 972308]
+      },
+      "arms": [
+        "DENSE_BASELINE",
+        "FIXED_MODULES",
+        "ADAPTIVE_ROUTING",
+        "GROWTH_FULL",
+        "GROWTH_BLOCK",
+        "RANDOM_GROWTH",
+        "CAPACITY_MATCH"
+      ],
+      "causal_interventions": [
+        "PRE_BLOCK_RELEVANT",
+        "POST_BLOCK_RELEVANT",
+        "POST_BLOCK_UNRELATED",
+        "REPLACE_RANDOM_EQUAL_CAP",
+        "REPLACE_FOREIGN_CONTENT",
+        "RESTORE_ORIGINAL",
+        "PRE_BLOCK_RETRAIN_EQUAL_BUDGET"
+      ],
+      "stages": {"A": 64, "B": 64, "C": 44, "D": 32},
+      "holdout_n": 100
+    },
+    "phase3": {
+      "name": "Selective Revision & Functional Knowledge Retention (H11-C / H11-F)",
+      "families": {
+        "P3_SHARED_MULTI_OUT": [973101, 973102, 973103, 973104],
+        "P3_SINGLE_REP_MULTI_FN": [973201, 973202, 973203, 973204],
+        "P3_PARTIAL_LINK_SHIFT": [973301, 973302, 973303, 973304],
+        "P3_COMMON_CAUSE_SHIFT": [973401, 973402, 973403, 973404],
+        "P3_NO_SHIFT": [973501, 973502, 973503, 973504],
+        "P3_TRANSIENT_OUTLIER": [973601, 973602, 973603, 973604],
+        "P3_LAW_RETURN": [973701, 973702, 973703, 973704]
+      },
+      "arms": [
+        "FULL_NN_RETRAIN",
+        "EXPERIENCE_REPLAY_NN",
+        "FREEZABLE_SLOTS",
+        "SPARSE_REVISION",
+        "LEARNED_DEP_REVISION",
+        "RANDOM_DEP_REVISION",
+        "ORACLE_DEP_DIAGNOSTIC"
+      ],
+      "stages": {"init": 96, "adapt": 32, "return": 24},
+      "holdout_n": 100,
+      "online_goals": 4
+    },
+    "phase4": {
+      "name": "Aleatoric vs Epistemic Uncertainty & Active Inquiry (H11-D / H11-F)",
+      "families": {
+        "P4_IDENTIFIABLE": [974101, 974102, 974103, 974104],
+        "P4_INTERVENTION_IDENT": [974201, 974202, 974203, 974204],
+        "P4_UNIDENT_HIDDEN": [974301, 974302, 974303, 974304],
+        "P4_ALREADY_LEARNED": [974401, 974402, 974403, 974404],
+        "P4_NEWLY_REFUTED": [974501, 974502, 974503, 974504]
+      },
+      "arms": [
+        "ACC_UNCERTAINTY_FULL",
+        "DISTANCE_HOLD_H010",
+        "ENSEMBLE_ONLY",
+        "HETERO_ONLY",
+        "RANDOM_INQUIRY"
+      ],
+      "budgets": {"init_rows": 120, "menu_size": 36, "inquiry_queries": 10, "holdout_n": 120},
+      "candidate_targets": {"min_unident_hold": 0.70, "max_ident_overhold": 0.15}
+    },
+    "phase5": {
+      "name": "Shared Prediction-Transition Representation & Closed-Loop Online Planning (H11-E / H11-F)",
+      "families": {
+        "P5_SHARED_DYNAMICS": [975101, 975102, 975103, 975104, 975105, 975106, 975107, 975108],
+        "P5_CONFLICT_DYNAMICS": [975201, 975202, 975203, 975204, 975205, 975206, 975207, 975208],
+        "P5_PARTIAL_SHARED": [975301, 975302, 975303, 975304, 975305, 975306, 975307, 975308]
+      },
+      "arms": [
+        "INDEPENDENT_PRED_TRANS",
+        "SHARED_PRED_TRANS",
+        "PARTIAL_MODULE_SHARE",
+        "SHARED_PATH_BLOCKED",
+        "FIXED_CAP_BASELINE"
+      ],
+      "budgets": {"train_rows": 80, "holdout_n": 100, "online_goals": 6, "horizon": 3, "success_mean_cost": 0.42, "action_cost": 0.025}
+    }
+  }
+}
