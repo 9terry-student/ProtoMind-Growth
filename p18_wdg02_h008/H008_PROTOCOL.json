@@ -1,0 +1,98 @@
+{
+  "id": "H-P18-H008-FUNCTIONAL-CONCEPT-AND-REVISION",
+  "program": "World Discovery / WDG-02 (P18 Core)",
+  "version": "h008-dev-v1",
+  "status": "DEVELOPMENT_ONLY / SCIENTIFIC_HOLD",
+  "independent_verification": "NOT_INDEPENDENTLY_VERIFIED",
+  "baseline_h007_head": "a069df9a56cafb90bb9384846bf35af66040b21d",
+  "protected_h006_head": "2662389eafcde5c5d650474c12d366875dfa49a9",
+  "protected_h005_head": "ad380f25d538ad70d794422c704ad75c1a99b83d",
+  "reserved_seed_range": [880000, 889999],
+  "exposed_prior_seed_quarantine": [771105],
+  "phase1_families": ["H8_E_SHARED", "H8_E_PRIVATE", "H8_F_OUTLIER", "H8_A_STATIC_COND"],
+  "phase1_roots": {
+    "H8_E_SHARED": [881101, 881102, 881103, 881104, 881105, 881106, 881107, 881108],
+    "H8_E_PRIVATE": [881201, 881202, 881203, 881204, 881205, 881206, 881207, 881208],
+    "H8_F_OUTLIER": [881301, 881302, 881303, 881304, 881305, 881306, 881307, 881308],
+    "H8_A_STATIC_COND": [881401, 881402, 881403, 881404, 881405, 881406, 881407, 881408]
+  },
+  "phase1_arms": [
+    "STATIC_NO_REVISION",
+    "STATIC_WITH_REVISION",
+    "GROWTH_NO_REVISION",
+    "GROWTH_WITH_REVISION",
+    "FIXED_LOWRANK_WITH_REVISION",
+    "FIXED_CAPACITY_WITH_REVISION",
+    "REPLAY_NEURAL_WITH_REVISION",
+    "MOE_WITH_REVISION"
+  ],
+  "phase2_roots": [882101, 882102, 882103, 882104, 882105, 882106, 882107, 882108],
+  "phase2_d_regimes": [
+    "D1_SHARED_SHIFT",
+    "D2_PRIVATE_SHIFT",
+    "D3_COMPOSED_NEW_LAW",
+    "D4_SHARED_INVALIDATED",
+    "D5_EASY_CONTROL"
+  ],
+  "phase2_concept_arms": [
+    "CONCEPT_RETAIN",
+    "CONCEPT_BLOCK",
+    "CONCEPT_RANDOM",
+    "CONCEPT_RESTORE"
+  ],
+  "phase3_fm_roots": {
+    "H8_FM_TRAP": [883101, 883102, 883103, 883104, 883105, 883106, 883107, 883108],
+    "H8_FM_REVALID": [883201, 883202, 883203, 883204, 883205, 883206, 883207, 883208]
+  },
+  "phase3_fm_arms": [
+    "FAILURE_MEMORY_FULL",
+    "FAILURE_MEMORY_BLOCK",
+    "FAILURE_MEMORY_SHUFFLED",
+    "PERMANENT_REJECTION",
+    "EXPERIENCE_REPLAY_BASELINE"
+  ],
+  "phase3_scope_roots": [883301, 883302, 883303, 883304, 883305, 883306, 883307, 883308],
+  "phase3_question_arms": [
+    "Q_STRUCT_GUIDED",
+    "Q_STATIC_ONLY",
+    "Q_RANDOM",
+    "Q_PATH_BLOCK",
+    "Q_PATH_RESTORE",
+    "Q_FAILURE_MEMORY_GUIDED"
+  ],
+  "phase4_comp_roots": [884101, 884102, 884103, 884104, 884105, 884106],
+  "budget": {
+    "source_A": 72,
+    "source_B": 60,
+    "target_C": 36,
+    "target_D": 24,
+    "composed_probes": 6,
+    "menu": 6,
+    "holdout": 80,
+    "goal_count": 16,
+    "goal_horizon": 3
+  },
+  "C_stages": [0, 12, 24, 36],
+  "D_stages": [0, 8, 16, 24],
+  "bounds": {
+    "min_growth_samples": 24,
+    "verify_fraction": 0.25,
+    "split_verify_gain_margin": 0.008,
+    "split_complexity_penalty": 0.004,
+    "split_min_relative_huber_gain": 0.25,
+    "split_min_regime_mass": 0.18,
+    "shared_corr_threshold": 0.72,
+    "shared_verify_gain_margin": 0.006,
+    "shared_complexity_penalty": 0.004,
+    "revision_window": 5,
+    "revision_abs_threshold": 0.18,
+    "revision_baseline_ratio": 2.4,
+    "uncertainty_abstain_threshold": 0.09
+  },
+  "provenance": {
+    "generic_growth_revision_scope_and_failure_memory_operators": "HUMAN_SPECIFIED_PRIOR",
+    "world_suite_and_protocol": "EXTERNAL_RESEARCH_AGENT",
+    "discovered_nodes_graphs_scopes_failure_records_and_queries": "PROTOMIND_CORE_GENERATED",
+    "hidden_physics_subsets_shifts_and_oracle_bounds": "EVALUATOR_ONLY"
+  }
+}
