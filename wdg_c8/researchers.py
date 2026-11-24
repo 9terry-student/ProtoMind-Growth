@@ -56,7 +56,7 @@ def collect(directory,task,view):
         path.write_bytes(encode(SCHEMA))
         args=["codex","--ask-for-approval","never","exec","--ephemeral","--ignore-user-config","--skip-git-repo-check",
               "--sandbox","read-only","--disable","shell_tool","--disable","unified_exec","--disable","hooks",
-              "--color","never","--json","-m","gpt-5.4","-c",'model_reasoning_effort="low"',
+              "--color","never","--json","-m","gpt-6.2-sol","-c",'model_reasoning_effort="low"',
               "--output-schema",str(path),"-"]
         try:
             p=subprocess.run(args,input=prompt.encode("utf8"),capture_output=True,cwd=root,timeout=75)
@@ -87,7 +87,8 @@ def collect(directory,task,view):
                     and len(result["rationale"].split())<=80)
     status={"task":task,"view":view,"status":"SEALED_OUTPUT" if acceptable else "TECHNICAL_OR_OUT_OF_CONTRACT",
             "exit":rc,"usage":usage,"tool_event":invoked,"wall":monotonic()-start,"proposal":result,
-            "observed_event_types":[x.get("type") for x in items],"stderr_sha256":sha256(stderr).hexdigest(),
+            "observed_event_types":[x.get("type") for x in items],
+            "error_messages":[str(x.get("message",x.get("error","")))[:300] for x in items if x.get("type") in ("error","turn.failed")],"stderr_sha256":sha256(stderr).hexdigest(),
             "stderr_diagnostic":stderr.decode("utf8","replace")[:500] if not acceptable else "",
             "event_stream_sha256":sha256(raw).hexdigest(),"facts_sha256":sha256(encode(FACTS)).hexdigest(),
             "prompt_sha256":sha256(prompt.encode()).hexdigest()}
