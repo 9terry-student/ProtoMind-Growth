@@ -1,0 +1,83 @@
+{
+  "schema": "wdg01c5_functional_growth_dev_v1",
+  "source": "a069df9a56cafb90bb9384846bf35af66040b21d",
+  "prior": "2dbbfbc84f41ff0382d4aef354faa1f6f603e2a3",
+  "roots": [
+    {
+      "family": "W5_B",
+      "root": 1000027141011
+    },
+    {
+      "family": "W5_B",
+      "root": 1000027141093
+    },
+    {
+      "family": "W5_A",
+      "root": 1000027142021
+    },
+    {
+      "family": "W5_E",
+      "root": 1000027142037
+    },
+    {
+      "family": "W5_C",
+      "root": 1000027143019
+    },
+    {
+      "family": "W5_D",
+      "root": 1000027144019
+    }
+  ],
+  "budget": {
+    "source_A": 72,
+    "source_B": 60,
+    "target_C": 36,
+    "composed_probes": 0,
+    "menu": 6,
+    "holdout": 64,
+    "goal_count": 8,
+    "goal_horizon": 3
+  },
+  "stages": [
+    0,
+    12,
+    24,
+    36
+  ],
+  "primary_stage": 24,
+  "noise_variance": 0.001024,
+  "gate": {
+    "absolute": 0.00025,
+    "relative": 0.05,
+    "goal_success_noninferior": true,
+    "regret_max_excess": 0.05,
+    "noninferiority_a_mse": 0.025,
+    "min_qualified_shared_roots": 2,
+    "min_same_state_and_growth_block_passes": 2
+  },
+  "efficiency_target": 0.02,
+  "goal_arms": [
+    "GROWTH_FULL",
+    "GROWTH_BLOCK",
+    "SAME_STATE_REMOVE_NODE",
+    "TRANSFER_USE_BLOCK",
+    "FIXED_CAPACITY_MATCH",
+    "NONINTEGRATING",
+    "FRESH_CORE",
+    "PRETRAINED_NEURAL"
+  ],
+  "wall_seconds": 240,
+  "rss_kib": 1200000,
+  "continuation": {
+    "root": 1000027070011,
+    "archived_state": "wdg_c4/evidence/states/h007/primary/1000027070011/learner/state.pkl.gz",
+    "raw_sha256": "8daaabf143558fca580238a4a7c70327f43d47251f074a6cb1cf64c418928a8c",
+    "new_seed": 1000027148071,
+    "observations": 30,
+    "consistent_prefix": 6,
+    "memory_mse_max_excess": 0.025,
+    "changed_relative_gain": 0.05
+  },
+  "official_seeds": [],
+  "study_boundary": "Independent root is unit. Two W5_B roots sustain the only primary gate. Other native families and continuation are separate bounded contrasts; no population inference or official confirmation."
+}
