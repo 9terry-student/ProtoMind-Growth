@@ -71,7 +71,7 @@ def main():
     f=freeze()
     if a.freeze:
         print(json.dumps(f,indent=2));return
-    check(f==read(HERE/"frozen_supplement.json"),"native freeze drift")
+    check(f==read(HERE/"frozen_native_execution.json"),"native freeze drift")
     a.output.mkdir(parents=True,exist_ok=False)
     with TemporaryDirectory() as d:
         payload=Path(d)/"native"

@@ -9,7 +9,7 @@ import resource
 import sys
 from time import process_time
 
-sys.path[:0]=["/repo","/payload"]
+sys.path[:0]=["/repo","/payload","/runtime/venv/lib/python3.13/site-packages"]
 from wdg01a.common import check, encode
 from wdg_multicore.contract import audit_core_ingress
 from wdg_multicore.isolation import install_learner_import_guard
