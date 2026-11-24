@@ -33,10 +33,10 @@ class RelationPanel(Evaluator):
                                            "seed": t["reset"], "start_obs": t["start"],
                                            "invalid_actual_error": t.get("actual_wrong_error")})
         self.seal = digest([code_hash, spec_config, self.private_tasks, seed])
-        self.domains = ["native", "sensor", "action", "both"] if remap else ["native"]
+        self.domains = ["A", "native", "sensor", "action", "both"] if remap else ["A", "native"]
         self.scored, self.pre, self.public = set(), set(), {}
         self.oracle = {}
-        for name in self.domains:
+        for name in self.domains[1:]:
             sensors, actions = self.sensor_map(name), self.action_map(name)
             tasks = [{"start_obs": [t["start_obs"][i] for i in sensors],
                       "goal": t["goal"], "axis": sensors.index(t["axis"]), "horizon": t["horizon"]}
