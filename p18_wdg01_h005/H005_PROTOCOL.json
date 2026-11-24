@@ -1,0 +1,85 @@
+{
+  "id": "H-P18-H005-CROSS-WORLD-KNOWLEDGE-TRANSFER",
+  "program": "WDG-01",
+  "version": "h005-dev-v1",
+  "status": "DEVELOPMENT_ONLY / SCIENTIFIC_HOLD",
+  "roots": {
+    "W1": [
+      550101,
+      550102,
+      550103,
+      550104
+    ],
+    "W2": [
+      550201,
+      550202,
+      550203,
+      550204
+    ],
+    "W3": [
+      550301,
+      550302,
+      550303,
+      550304
+    ],
+    "W4": [
+      550401,
+      550402,
+      550403,
+      550404
+    ]
+  },
+  "tuning_roots": {
+    "W1": 550181,
+    "W2": 550281,
+    "W3": 550381,
+    "W4": 550481
+  },
+  "confirmation_roots": [],
+  "arms": [
+    "TRANSFER_FULL",
+    "TRANSFER_BLOCK",
+    "SCRATCH_C",
+    "RANDOM_SOURCE",
+    "SHUFFLED_KNOWLEDGE",
+    "NONINTEGRATING",
+    "GENERAL_NEURAL",
+    "QUERY_BLOCK"
+  ],
+  "force_arm_family": "W2",
+  "budget": {
+    "A": 72,
+    "B": 54,
+    "C": 18,
+    "menu": 6,
+    "validation_B": 15,
+    "holdout": 64,
+    "goal_count": 16,
+    "goal_horizon": 3
+  },
+  "C_stages": [
+    0,
+    9,
+    18
+  ],
+  "bounds": {
+    "temporary_routing_min_samples": 5,
+    "scope_mse": 0.115,
+    "challenge_residual": 0.46,
+    "challenge_streak": 2
+  },
+  "prior": {
+    "architecture": "HUMAN_SPECIFIED_PRIOR",
+    "experiment": "EXTERNAL_RESEARCH_AGENT",
+    "fitted_content_and_choice": "PROTOMIND_CORE_GENERATED",
+    "world": "EVALUATOR_ONLY"
+  },
+  "falsifiers": {
+    "A": "Full must beat matched selective block and restore must reproduce the full view",
+    "B": "Unrelated prior and scrambled dependencies must not reproduce the same gains",
+    "C": "Compare scratch and tuned compute-accounted neural at matched target exposure",
+    "D": "Force falsely shared knowledge in W2; safe router should abstain on more scopes",
+    "E": "Test changed channel rejection, unchanged channel routing, and exact A/B checkpoint retention",
+    "F": "Block only question selection and compare acquired observations, forecasts, and executed goals"
+  }
+}
