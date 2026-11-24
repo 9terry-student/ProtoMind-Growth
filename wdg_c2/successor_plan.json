@@ -1,0 +1,60 @@
+{
+  "schema": "wdg01c2_successor_native_interface_smoke_v1",
+  "p18": {
+    "commit": "2662389eafcde5c5d650474c12d366875dfa49a9",
+    "case_root": 1000026800017,
+    "family": "W1b",
+    "model_seed": 1000026801731,
+    "query_rng": 1000026804001,
+    "validation_B": 3,
+    "budget": {
+      "A": 9,
+      "B": 9,
+      "C": 8,
+      "menu": 3,
+      "holdout": 4,
+      "goal_count": 1,
+      "goal_horizon": 3
+    },
+    "learner_files": [
+      "p18_wdg01_h006/core.py",
+      "p18_open_concept_h004/wire.py"
+    ],
+    "evaluator_files": [
+      "p18_wdg01_h006/world.py"
+    ],
+    "prior": "p18_wdg01_h006/H006_PROTOCOL.json"
+  },
+  "tb": {
+    "commit": "5af23b4a2e346ddb6e0078d263c7c58363023d61",
+    "case_id": "wdg01c2-development-smoke-51",
+    "family": "mixed_noise",
+    "arm": "Q-GP",
+    "guided_steps_after_warmup": 4,
+    "learner_files": [
+      "inquiry_005/core_worker.py",
+      "world_discovery_b/core.py",
+      "inquiry_003/gate.py",
+      "inquiry_002/evidence.py"
+    ],
+    "evaluator_files": [
+      "inquiry_005/world.py",
+      "world_discovery_b/worlds.py"
+    ],
+    "prior": "inquiry_005/contract.json"
+  },
+  "gates": [
+    "role-separated fixed native code",
+    "direct/adapter state and forecasts exact",
+    "adapter checkpoint deterministic continuation",
+    "native question or probe provenance",
+    "pre-outcome registry",
+    "budget and resource receipts"
+  ],
+  "not_executed": [
+    "track-b E2 relation causal replication with Inquiry-005",
+    "H006 optimizer-reset factorial (native Ridge has no Adam)",
+    "remapping four-way science trial",
+    "official confirmation"
+  ]
+}
