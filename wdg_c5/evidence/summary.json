@@ -1,0 +1,2363 @@
+{
+  "diagnostic": {
+    "roots": {
+      "1000027149013": {
+        "status": "COMPLETED",
+        "family": "W5_B",
+        "stages_mse": {
+          "0": {
+            "GROWTH_BLOCK": 0.1416160019122282,
+            "GROWTH_FULL": 0.1416160019122282,
+            "SAME_STATE_REMOVE_NODE": 0.1416160019122282,
+            "SHAM": 0.1416160019122282,
+            "TRANSFER_USE_BLOCK": 0.1416160019122282
+          },
+          "12": {
+            "GROWTH_BLOCK": 0.007895485655688997,
+            "GROWTH_FULL": 0.007251083676258689,
+            "SAME_STATE_REMOVE_NODE": 0.007706103815136536,
+            "SHAM": 0.007251083676258689,
+            "TRANSFER_USE_BLOCK": 0.06637746385724028
+          },
+          "24": {
+            "GROWTH_BLOCK": 0.006787553462566841,
+            "GROWTH_FULL": 0.0063595655359814166,
+            "SAME_STATE_REMOVE_NODE": 0.006731862659947405,
+            "SHAM": 0.0063595655359814166,
+            "TRANSFER_USE_BLOCK": 0.03476728854696392
+          },
+          "36": {
+            "GROWTH_BLOCK": 0.007743864946378115,
+            "GROWTH_FULL": 0.0073390624433971735,
+            "SAME_STATE_REMOVE_NODE": 0.0076770000786137845,
+            "SHAM": 0.0073390624433971735,
+            "TRANSFER_USE_BLOCK": 0.021636506493855522
+          }
+        },
+        "goals": {},
+        "archive_delta_mse": {
+          "A": -0.002001686698740452,
+          "B": 0.0
+        },
+        "comparisons": {},
+        "qualifies": false,
+        "passes": false,
+        "first_measured_c_exposure_at_target": {
+          "GROWTH_BLOCK": 12,
+          "GROWTH_FULL": 12,
+          "SAME_STATE_REMOVE_NODE": 12,
+          "SHAM": 12,
+          "TRANSFER_USE_BLOCK": null
+        },
+        "parameter_counts": {
+          "GROWTH_BLOCK": 240,
+          "GROWTH_FULL": 483
+        },
+        "growth_trace": [
+          {
+            "base_verify_huber": 0.006876238964019028,
+            "base_verify_median_sq": 0.004877739075652351,
+            "base_verify_mse": 0.013788271654562827,
+            "cand_verify_huber": 0.004870419165767746,
+            "cand_verify_median_sq": 0.0015536376329350773,
+            "cand_verify_mse": 0.009740838331535492,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.4423763827443794,
+            "huber_gain": 0.0020058197982512817,
+            "node_id": "gate_1",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.2917026141355593,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_mse": 0.017690090708873722,
+            "cand_verify_mse": 0.01620232336902143,
+            "connected_outputs": [
+              0,
+              1,
+              3
+            ],
+            "decision": "APPROVED",
+            "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+            "max_obs_corr": 0.9741323584674153,
+            "max_sign_consistent_corr": 0.961177374069699,
+            "node_id": "shared_2",
+            "proposal": "SHARED_FACTOR",
+            "required_gain_with_complexity": 0.01,
+            "shared_var_explained_offmanifold": 0.846804799632843,
+            "shared_var_explained_verify": 0.8652524326105836,
+            "stage": "SOURCE",
+            "verify_gain": 0.001487767339852293
+          },
+          {
+            "base_verify_huber": 0.003430995343572988,
+            "base_verify_median_sq": 0.0015718447916309554,
+            "base_verify_mse": 0.006861990687145976,
+            "cand_verify_huber": 0.0018322850289767903,
+            "cand_verify_median_sq": 0.001208091445760091,
+            "cand_verify_mse": 0.0036645700579535805,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.45439614814125173,
+            "huber_gain": 0.0015987103145961975,
+            "node_id": "gate_3",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.4659597273991212,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_mse": 0.008112785497796232,
+            "cand_verify_mse": 0.00794344887461854,
+            "connected_outputs": [
+              0,
+              1,
+              3
+            ],
+            "decision": "APPROVED",
+            "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+            "max_obs_corr": 0.9767093848597261,
+            "max_sign_consistent_corr": 0.9686936220307799,
+            "node_id": "shared_4",
+            "proposal": "SHARED_FACTOR",
+            "required_gain_with_complexity": 0.01,
+            "shared_var_explained_offmanifold": 0.9309067052999352,
+            "shared_var_explained_verify": 0.923105015821267,
+            "stage": "SOURCE",
+            "verify_gain": 0.00016933662317769257
+          }
+        ],
+        "graph": {
+          "channel_abstain": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "channel_uncertainty": [
+            0.001403726828194576,
+            0.0026917942417102217,
+            0.0019027385871991606,
+            0.0028246689312963207
+          ],
+          "edges": [
+            {
+              "from": "shared_4",
+              "status": "APPROVED",
+              "to": "output:0"
+            },
+            {
+              "from": "shared_4",
+              "status": "APPROVED",
+              "to": "output:1"
+            },
+            {
+              "from": "shared_4",
+              "status": "APPROVED",
+              "to": "output:3"
+            }
+          ],
+          "nodes": [
+            {
+              "connected_outputs": [
+                0,
+                1,
+                3
+              ],
+              "kind": "SHARED_FACTOR",
+              "loadings": [
+                -0.45332626799689035,
+                0.6329331412093095,
+                0.0,
+                0.6276072926434398
+              ],
+              "node_id": "shared_4",
+              "param_count": 243,
+              "reason": "CROSS_OUTPUT_COVARIATION",
+              "status": "APPROVED"
+            }
+          ],
+          "param_count": 483,
+          "private_revised_at": {},
+          "revised_outputs": [],
+          "shared_node_revised_at": null,
+          "use_transferred_struct": true
+        },
+        "revision_events": [],
+        "matched_actual_observation_histories": true,
+        "training_observed_rows": 168,
+        "cost": {
+          "cpu": 4.700308074,
+          "rss": 267360
+        },
+        "wall": 15.008327333999999,
+        "sealed_pairs": 176
+      }
+    },
+    "primary_replay_match": {},
+    "hmac_authenticated_by_running_evaluator": true,
+    "archive_reauthentication": "HMAC key intentionally kept out of archive",
+    "archive_chain_checked": true
+  },
+  "main": {
+    "roots": {
+      "1000027141011": {
+        "status": "COMPLETED",
+        "family": "W5_B",
+        "stages_mse": {
+          "0": {
+            "FIXED_CAPACITY_MATCH": 0.19088240891073352,
+            "FRESH_CORE": 0.19088240891073352,
+            "GROWTH_BLOCK": 0.19088240891073352,
+            "GROWTH_FULL": 0.19088240891073352,
+            "NONINTEGRATING": 0.19088240891073352,
+            "PRETRAINED_NEURAL": 0.4065215318751602,
+            "SAME_STATE_REMOVE_NODE": 0.19088240891073352,
+            "SHAM": 0.19088240891073352,
+            "TRANSFER_USE_BLOCK": 0.19088240891073352
+          },
+          "12": {
+            "FIXED_CAPACITY_MATCH": 0.007059556833805249,
+            "FRESH_CORE": 0.12904562114692208,
+            "GROWTH_BLOCK": 0.04670407081491853,
+            "GROWTH_FULL": 0.04630114619212757,
+            "NONINTEGRATING": 0.12797605899573097,
+            "PRETRAINED_NEURAL": 0.12433674729018428,
+            "SAME_STATE_REMOVE_NODE": 0.046660696620165774,
+            "SHAM": 0.04630114619212757,
+            "TRANSFER_USE_BLOCK": 0.12797605899573097
+          },
+          "24": {
+            "FIXED_CAPACITY_MATCH": 0.006199636298972698,
+            "FRESH_CORE": 0.13279557442086373,
+            "GROWTH_BLOCK": 0.034830182780486565,
+            "GROWTH_FULL": 0.034473159138845154,
+            "NONINTEGRATING": 0.03807906141649158,
+            "PRETRAINED_NEURAL": 0.011750251858711971,
+            "SAME_STATE_REMOVE_NODE": 0.0347383546395327,
+            "SHAM": 0.034473159138845154,
+            "TRANSFER_USE_BLOCK": 0.03807906141649158
+          },
+          "36": {
+            "FIXED_CAPACITY_MATCH": 0.005265644189693407,
+            "FRESH_CORE": 0.03007308345110475,
+            "GROWTH_BLOCK": 0.013394314356553695,
+            "GROWTH_FULL": 0.013326716420285085,
+            "NONINTEGRATING": 0.03007308345110475,
+            "PRETRAINED_NEURAL": 0.031079744287114436,
+            "SAME_STATE_REMOVE_NODE": 0.01351383626958754,
+            "SHAM": 0.013326716420285085,
+            "TRANSFER_USE_BLOCK": 0.03007308345110475
+          }
+        },
+        "goals": {
+          "FIXED_CAPACITY_MATCH": {
+            "success": 1,
+            "regret": 0.06652685950659293,
+            "actions": 23
+          },
+          "FRESH_CORE": {
+            "success": 1,
+            "regret": 0.05714023913531993,
+            "actions": 23
+          },
+          "GROWTH_BLOCK": {
+            "success": 1,
+            "regret": 0.0568214357838247,
+            "actions": 23
+          },
+          "GROWTH_FULL": {
+            "success": 1,
+            "regret": 0.0568214357838247,
+            "actions": 23
+          },
+          "NONINTEGRATING": {
+            "success": 1,
+            "regret": 0.05714023913531993,
+            "actions": 23
+          },
+          "PRETRAINED_NEURAL": {
+            "success": 1,
+            "regret": 0.0836090100971386,
+            "actions": 23
+          },
+          "SAME_STATE_REMOVE_NODE": {
+            "success": 1,
+            "regret": 0.0568214357838247,
+            "actions": 23
+          },
+          "TRANSFER_USE_BLOCK": {
+            "success": 1,
+            "regret": 0.05714023913531993,
+            "actions": 23
+          }
+        },
+        "archive_delta_mse": {
+          "A": -0.0013106050125427026,
+          "B": 0.0
+        },
+        "comparisons": {
+          "GROWTH_BLOCK": {
+            "qualified": true,
+            "absolute_gain": 0.0003570236416414116,
+            "relative_gain": 0.010250409648766825,
+            "gain_pass": false,
+            "success_noninferior": true,
+            "excess_regret": 0.0
+          },
+          "SAME_STATE_REMOVE_NODE": {
+            "qualified": true,
+            "absolute_gain": 0.00026519550068754283,
+            "relative_gain": 0.007634083520632463,
+            "gain_pass": false,
+            "success_noninferior": true,
+            "excess_regret": 0.0
+          }
+        },
+        "qualifies": true,
+        "passes": false,
+        "first_measured_c_exposure_at_target": {
+          "FIXED_CAPACITY_MATCH": 12,
+          "FRESH_CORE": null,
+          "GROWTH_BLOCK": 36,
+          "GROWTH_FULL": 36,
+          "NONINTEGRATING": null,
+          "PRETRAINED_NEURAL": 24,
+          "SAME_STATE_REMOVE_NODE": 36,
+          "SHAM": 36,
+          "TRANSFER_USE_BLOCK": null
+        },
+        "parameter_counts": {
+          "FIXED_CAPACITY_MATCH": 528,
+          "FRESH_CORE": 240,
+          "GROWTH_BLOCK": 240,
+          "GROWTH_FULL": 483,
+          "NONINTEGRATING": 240,
+          "PRETRAINED_NEURAL": 1786
+        },
+        "growth_trace": [
+          {
+            "base_verify_huber": 0.004346347630444514,
+            "base_verify_median_sq": 0.0022513638902278772,
+            "base_verify_mse": 0.008692695260889028,
+            "cand_verify_huber": 0.003890121977890983,
+            "cand_verify_median_sq": 0.0018004642085678092,
+            "cand_verify_mse": 0.007780243955781966,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.5620331698097107,
+            "huber_gain": 0.00045622565255353095,
+            "node_id": "gate_1",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.10496735228547484,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_mse": 0.00833860052532647,
+            "cand_verify_mse": 0.007511836597147445,
+            "connected_outputs": [
+              0,
+              2,
+              3
+            ],
+            "decision": "APPROVED",
+            "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+            "max_obs_corr": 0.9848619179746348,
+            "max_sign_consistent_corr": 0.9657994310966254,
+            "node_id": "shared_2",
+            "proposal": "SHARED_FACTOR",
+            "required_gain_with_complexity": 0.01,
+            "shared_var_explained_offmanifold": 0.9752728226138997,
+            "shared_var_explained_verify": 0.9670878702653869,
+            "stage": "SOURCE",
+            "verify_gain": 0.0008267639281790244
+          },
+          {
+            "base_verify_huber": 0.002331018242778562,
+            "base_verify_median_sq": 0.002135507766789673,
+            "base_verify_mse": 0.004662036485557124,
+            "cand_verify_huber": 0.0022099627057624465,
+            "cand_verify_median_sq": 0.0015317210076744602,
+            "cand_verify_mse": 0.004419925411524893,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.5224072245355162,
+            "huber_gain": 0.00012105553701611529,
+            "node_id": "gate_3",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.0519322480931498,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_mse": 0.004592890467288262,
+            "cand_verify_mse": 0.004455297785952734,
+            "connected_outputs": [
+              0,
+              2,
+              3
+            ],
+            "decision": "APPROVED",
+            "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+            "max_obs_corr": 0.9908911997886922,
+            "max_sign_consistent_corr": 0.989651600039738,
+            "node_id": "shared_4",
+            "proposal": "SHARED_FACTOR",
+            "required_gain_with_complexity": 0.01,
+            "shared_var_explained_offmanifold": 0.9775156682021796,
+            "shared_var_explained_verify": 0.975580286140473,
+            "stage": "SOURCE",
+            "verify_gain": 0.00013759268133552854
+          }
+        ],
+        "graph": {
+          "channel_abstain": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "channel_uncertainty": [
+            0.007921868004079598,
+            0.011448828095952629,
+            0.01560233904086176,
+            0.040351116116660826
+          ],
+          "edges": [
+            {
+              "from": "shared_4",
+              "status": "APPROVED",
+              "to": "output:0"
+            },
+            {
+              "from": "shared_4",
+              "status": "APPROVED",
+              "to": "output:2"
+            },
+            {
+              "from": "shared_4",
+              "status": "APPROVED",
+              "to": "output:3"
+            }
+          ],
+          "nodes": [
+            {
+              "connected_outputs": [
+                0,
+                2,
+                3
+              ],
+              "kind": "SHARED_FACTOR",
+              "loadings": [
+                0.5084770854290628,
+                0.0,
+                0.6626207291950594,
+                -0.5498952654641428
+              ],
+              "node_id": "shared_4",
+              "param_count": 243,
+              "reason": "CROSS_OUTPUT_COVARIATION",
+              "status": "APPROVED"
+            }
+          ],
+          "param_count": 483,
+          "private_revised_at": {},
+          "revised_outputs": [],
+          "shared_node_revised_at": null,
+          "use_transferred_struct": true
+        },
+        "revision_events": [],
+        "matched_actual_observation_histories": true,
+        "training_observed_rows": 168,
+        "cost": {
+          "cpu": 10.639887192,
+          "rss": 346220
+        },
+        "wall": 68.15639801900001,
+        "sealed_pairs": 360
+      },
+      "1000027141093": {
+        "status": "COMPLETED",
+        "family": "W5_B",
+        "stages_mse": {
+          "0": {
+            "FIXED_CAPACITY_MATCH": 0.2503445095215507,
+            "FRESH_CORE": 0.2503445095215507,
+            "GROWTH_BLOCK": 0.2503445095215507,
+            "GROWTH_FULL": 0.2503445095215507,
+            "NONINTEGRATING": 0.2503445095215507,
+            "PRETRAINED_NEURAL": 0.5548116647728243,
+            "SAME_STATE_REMOVE_NODE": 0.2503445095215507,
+            "SHAM": 0.2503445095215507,
+            "TRANSFER_USE_BLOCK": 0.2503445095215507
+          },
+          "12": {
+            "FIXED_CAPACITY_MATCH": 0.00824423699807711,
+            "FRESH_CORE": 0.19135690044126408,
+            "GROWTH_BLOCK": 0.014719638050584202,
+            "GROWTH_FULL": 0.014294156020519993,
+            "NONINTEGRATING": 0.19135690044126408,
+            "PRETRAINED_NEURAL": 0.26390235145988433,
+            "SAME_STATE_REMOVE_NODE": 0.014731016792421453,
+            "SHAM": 0.014294156020519993,
+            "TRANSFER_USE_BLOCK": 0.19135690044126408
+          },
+          "24": {
+            "FIXED_CAPACITY_MATCH": 0.0069961583252449305,
+            "FRESH_CORE": 0.04527986316153096,
+            "GROWTH_BLOCK": 0.013646748971709482,
+            "GROWTH_FULL": 0.013768090400486502,
+            "NONINTEGRATING": 0.04527986316153096,
+            "PRETRAINED_NEURAL": 0.03324783183278927,
+            "SAME_STATE_REMOVE_NODE": 0.014127321209210383,
+            "SHAM": 0.013768090400486502,
+            "TRANSFER_USE_BLOCK": 0.04527986316153096
+          },
+          "36": {
+            "FIXED_CAPACITY_MATCH": 0.00866723999730225,
+            "FRESH_CORE": 0.038993994487215876,
+            "GROWTH_BLOCK": 0.013683759222402704,
+            "GROWTH_FULL": 0.013179811375721223,
+            "NONINTEGRATING": 0.038993994487215876,
+            "PRETRAINED_NEURAL": 0.021270802438811482,
+            "SAME_STATE_REMOVE_NODE": 0.01354281026272218,
+            "SHAM": 0.013179811375721223,
+            "TRANSFER_USE_BLOCK": 0.038993994487215876
+          }
+        },
+        "goals": {
+          "FIXED_CAPACITY_MATCH": {
+            "success": 5,
+            "regret": 0.24509484273262405,
+            "actions": 20
+          },
+          "FRESH_CORE": {
+            "success": 5,
+            "regret": 0.31587384344436703,
+            "actions": 20
+          },
+          "GROWTH_BLOCK": {
+            "success": 6,
+            "regret": 0.09776593861299418,
+            "actions": 20
+          },
+          "GROWTH_FULL": {
+            "success": 6,
+            "regret": 0.09776593861299418,
+            "actions": 20
+          },
+          "NONINTEGRATING": {
+            "success": 5,
+            "regret": 0.31587384344436703,
+            "actions": 20
+          },
+          "PRETRAINED_NEURAL": {
+            "success": 6,
+            "regret": 0.09776593861299418,
+            "actions": 20
+          },
+          "SAME_STATE_REMOVE_NODE": {
+            "success": 6,
+            "regret": 0.09776593861299418,
+            "actions": 20
+          },
+          "TRANSFER_USE_BLOCK": {
+            "success": 5,
+            "regret": 0.31587384344436703,
+            "actions": 20
+          }
+        },
+        "archive_delta_mse": {
+          "A": -0.00993989905028666,
+          "B": 0.0
+        },
+        "comparisons": {
+          "GROWTH_BLOCK": {
+            "qualified": true,
+            "absolute_gain": -0.0001213414287770196,
+            "relative_gain": -0.008891599679056715,
+            "gain_pass": false,
+            "success_noninferior": true,
+            "excess_regret": 0.0
+          },
+          "SAME_STATE_REMOVE_NODE": {
+            "qualified": true,
+            "absolute_gain": 0.0003592308087238816,
+            "relative_gain": 0.025428090959642023,
+            "gain_pass": false,
+            "success_noninferior": true,
+            "excess_regret": 0.0
+          }
+        },
+        "qualifies": true,
+        "passes": false,
+        "first_measured_c_exposure_at_target": {
+          "FIXED_CAPACITY_MATCH": 12,
+          "FRESH_CORE": null,
+          "GROWTH_BLOCK": 12,
+          "GROWTH_FULL": 12,
+          "NONINTEGRATING": null,
+          "PRETRAINED_NEURAL": null,
+          "SAME_STATE_REMOVE_NODE": 12,
+          "SHAM": 12,
+          "TRANSFER_USE_BLOCK": null
+        },
+        "parameter_counts": {
+          "FIXED_CAPACITY_MATCH": 528,
+          "FRESH_CORE": 240,
+          "GROWTH_BLOCK": 240,
+          "GROWTH_FULL": 483,
+          "NONINTEGRATING": 240,
+          "PRETRAINED_NEURAL": 1786
+        },
+        "growth_trace": [
+          {
+            "base_verify_huber": 0.009572447267385369,
+            "base_verify_median_sq": 0.006400920715118582,
+            "base_verify_mse": 0.01931708550273901,
+            "cand_verify_huber": 0.006584880840994244,
+            "cand_verify_median_sq": 0.006140021365212432,
+            "cand_verify_mse": 0.013205953583623552,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.4998933831509958,
+            "huber_gain": 0.0029875664263911243,
+            "node_id": "gate_1",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.31210026254911155,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_mse": 0.02701130189691743,
+            "cand_verify_mse": 0.025002610442699507,
+            "connected_outputs": [
+              0,
+              1,
+              2
+            ],
+            "decision": "APPROVED",
+            "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+            "max_obs_corr": 0.980984249143185,
+            "max_sign_consistent_corr": 0.9796141774040781,
+            "node_id": "shared_2",
+            "proposal": "SHARED_FACTOR",
+            "required_gain_with_complexity": 0.01,
+            "shared_var_explained_offmanifold": 0.8832074720827936,
+            "shared_var_explained_verify": 0.908043234195039,
+            "stage": "SOURCE",
+            "verify_gain": 0.0020086914542179236
+          },
+          {
+            "base_verify_huber": 0.007170460193295384,
+            "base_verify_median_sq": 0.004376556011962959,
+            "base_verify_mse": 0.014611647287749507,
+            "cand_verify_huber": 0.004367495645014278,
+            "cand_verify_median_sq": 0.002241577261751509,
+            "cand_verify_mse": 0.008749097849138344,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.4332221091570163,
+            "huber_gain": 0.002802964548281106,
+            "node_id": "gate_3",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.3909038700003197,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_mse": 0.020291086694342424,
+            "cand_verify_mse": 0.020120699844135496,
+            "connected_outputs": [
+              0,
+              1,
+              2
+            ],
+            "decision": "APPROVED",
+            "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+            "max_obs_corr": 0.9818829725241072,
+            "max_sign_consistent_corr": 0.9750692561457172,
+            "node_id": "shared_4",
+            "proposal": "SHARED_FACTOR",
+            "required_gain_with_complexity": 0.01,
+            "shared_var_explained_offmanifold": 0.8638855117515618,
+            "shared_var_explained_verify": 0.918201319606689,
+            "stage": "SOURCE",
+            "verify_gain": 0.00017038685020692723
+          }
+        ],
+        "graph": {
+          "channel_abstain": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "channel_uncertainty": [
+            0.017720572536207013,
+            0.014011410528632553,
+            0.015328057868345376,
+            0.0021930625984307893
+          ],
+          "edges": [
+            {
+              "from": "shared_4",
+              "status": "APPROVED",
+              "to": "output:0"
+            },
+            {
+              "from": "shared_4",
+              "status": "APPROVED",
+              "to": "output:1"
+            },
+            {
+              "from": "shared_4",
+              "status": "APPROVED",
+              "to": "output:2"
+            }
+          ],
+          "nodes": [
+            {
+              "connected_outputs": [
+                0,
+                1,
+                2
+              ],
+              "kind": "SHARED_FACTOR",
+              "loadings": [
+                -0.5285131345822631,
+                -0.4970867716375104,
+                -0.6881704645135094,
+                0.0
+              ],
+              "node_id": "shared_4",
+              "param_count": 243,
+              "reason": "CROSS_OUTPUT_COVARIATION",
+              "status": "APPROVED"
+            }
+          ],
+          "param_count": 483,
+          "private_revised_at": {},
+          "revised_outputs": [],
+          "shared_node_revised_at": null,
+          "use_transferred_struct": true
+        },
+        "revision_events": [],
+        "matched_actual_observation_histories": true,
+        "training_observed_rows": 168,
+        "cost": {
+          "cpu": 9.745153404,
+          "rss": 348272
+        },
+        "wall": 60.709201392,
+        "sealed_pairs": 336
+      },
+      "1000027142021": {
+        "status": "COMPLETED",
+        "family": "W5_A",
+        "stages_mse": {
+          "0": {
+            "FIXED_CAPACITY_MATCH": 0.28846175385984857,
+            "FRESH_CORE": 0.28846175385984857,
+            "GROWTH_BLOCK": 0.28846175385984857,
+            "GROWTH_FULL": 0.28846175385984857,
+            "NONINTEGRATING": 0.28846175385984857,
+            "PRETRAINED_NEURAL": 0.3566791992228194,
+            "SAME_STATE_REMOVE_NODE": 0.28846175385984857,
+            "SHAM": 0.28846175385984857,
+            "TRANSFER_USE_BLOCK": 0.28846175385984857
+          },
+          "12": {
+            "FIXED_CAPACITY_MATCH": 0.06128286904679483,
+            "FRESH_CORE": 0.24233476881361452,
+            "GROWTH_BLOCK": 0.09317385337576467,
+            "GROWTH_FULL": 0.09147506191546163,
+            "NONINTEGRATING": 0.10395692754320862,
+            "PRETRAINED_NEURAL": 0.13759573514376075,
+            "SAME_STATE_REMOVE_NODE": 0.08236893470225944,
+            "SHAM": 0.09147506191546163,
+            "TRANSFER_USE_BLOCK": 0.10395692754320862
+          },
+          "24": {
+            "FIXED_CAPACITY_MATCH": 0.026192341616009873,
+            "FRESH_CORE": 0.13857997810647735,
+            "GROWTH_BLOCK": 0.05891741324947521,
+            "GROWTH_FULL": 0.07941843737963013,
+            "NONINTEGRATING": 0.10405874831060528,
+            "PRETRAINED_NEURAL": 0.14883983496458553,
+            "SAME_STATE_REMOVE_NODE": 0.07778542945007354,
+            "SHAM": 0.07941843737963013,
+            "TRANSFER_USE_BLOCK": 0.10934901273664215
+          },
+          "36": {
+            "FIXED_CAPACITY_MATCH": 0.026600116694493147,
+            "FRESH_CORE": 0.1775961866852056,
+            "GROWTH_BLOCK": 0.03903702809666779,
+            "GROWTH_FULL": 0.07085298827963882,
+            "NONINTEGRATING": 0.11343747071859552,
+            "PRETRAINED_NEURAL": 0.12732124029929878,
+            "SAME_STATE_REMOVE_NODE": 0.06901054261441851,
+            "SHAM": 0.07085298827963882,
+            "TRANSFER_USE_BLOCK": 0.11951457093936628
+          }
+        },
+        "goals": {
+          "FIXED_CAPACITY_MATCH": {
+            "success": 5,
+            "regret": 0.38109858799419666,
+            "actions": 21
+          },
+          "FRESH_CORE": {
+            "success": 3,
+            "regret": 0.6094999551602722,
+            "actions": 22
+          },
+          "GROWTH_BLOCK": {
+            "success": 6,
+            "regret": 0.3117367508533315,
+            "actions": 20
+          },
+          "GROWTH_FULL": {
+            "success": 5,
+            "regret": 0.4890415779357913,
+            "actions": 21
+          },
+          "NONINTEGRATING": {
+            "success": 3,
+            "regret": 0.6094999551602722,
+            "actions": 22
+          },
+          "PRETRAINED_NEURAL": {
+            "success": 3,
+            "regret": 0.6233243338207928,
+            "actions": 21
+          },
+          "SAME_STATE_REMOVE_NODE": {
+            "success": 5,
+            "regret": 0.4720448972515941,
+            "actions": 21
+          },
+          "TRANSFER_USE_BLOCK": {
+            "success": 3,
+            "regret": 0.6094999551602722,
+            "actions": 22
+          }
+        },
+        "archive_delta_mse": {
+          "A": -0.01217810024461033,
+          "B": 0.0
+        },
+        "comparisons": {
+          "GROWTH_BLOCK": {
+            "qualified": true,
+            "absolute_gain": -0.020501024130154914,
+            "relative_gain": -0.3479620539915255,
+            "gain_pass": false,
+            "success_noninferior": false,
+            "excess_regret": 0.17730482708245976
+          },
+          "SAME_STATE_REMOVE_NODE": {
+            "qualified": true,
+            "absolute_gain": -0.0016330079295565902,
+            "relative_gain": -0.02099375090041425,
+            "gain_pass": false,
+            "success_noninferior": true,
+            "excess_regret": 0.016996680684197185
+          }
+        },
+        "qualifies": true,
+        "passes": false,
+        "first_measured_c_exposure_at_target": {
+          "FIXED_CAPACITY_MATCH": null,
+          "FRESH_CORE": null,
+          "GROWTH_BLOCK": null,
+          "GROWTH_FULL": null,
+          "NONINTEGRATING": null,
+          "PRETRAINED_NEURAL": null,
+          "SAME_STATE_REMOVE_NODE": null,
+          "SHAM": null,
+          "TRANSFER_USE_BLOCK": null
+        },
+        "parameter_counts": {
+          "FIXED_CAPACITY_MATCH": 528,
+          "FRESH_CORE": 240,
+          "GROWTH_BLOCK": 240,
+          "GROWTH_FULL": 422,
+          "NONINTEGRATING": 240,
+          "PRETRAINED_NEURAL": 1786
+        },
+        "growth_trace": [
+          {
+            "base_verify_huber": 0.020183522767927307,
+            "base_verify_median_sq": 0.013987193929191158,
+            "base_verify_mse": 0.04531137902974664,
+            "cand_verify_huber": 0.015584476781025515,
+            "cand_verify_median_sq": 0.006400929944765564,
+            "cand_verify_mse": 0.0387375569040902,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.5231577654063924,
+            "huber_gain": 0.0045990459869017924,
+            "node_id": "gate_1",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.22786129860328105,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_mse": 0.054589838369802725,
+            "cand_verify_mse": 0.05384201017077963,
+            "connected_outputs": [
+              0,
+              1
+            ],
+            "decision": "APPROVED",
+            "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+            "max_obs_corr": 0.7493786571011293,
+            "max_sign_consistent_corr": 0.7285534587168562,
+            "node_id": "shared_2",
+            "proposal": "SHARED_FACTOR",
+            "required_gain_with_complexity": 0.01,
+            "shared_var_explained_offmanifold": 0.7771656276775692,
+            "shared_var_explained_verify": 0.8437656766907957,
+            "stage": "SOURCE",
+            "verify_gain": 0.0007478281990230956
+          },
+          {
+            "base_verify_huber": 0.020172667371348412,
+            "base_verify_median_sq": 0.01153565136678037,
+            "base_verify_mse": 0.05087271368431986,
+            "cand_verify_huber": 0.012364675640720154,
+            "cand_verify_median_sq": 0.006343083134898037,
+            "cand_verify_mse": 0.027081885359952318,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.4736909624846073,
+            "huber_gain": 0.007807991730628258,
+            "node_id": "gate_3",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.3870577805263508,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "decision": "REJECTED_NO_INTERVENTIONAL_COVARIATION",
+            "max_obs_corr": 0.7175757533195413,
+            "max_sign_consistent_corr": 0.6851716582066615,
+            "proposal": "SHARED_FACTOR",
+            "stage": "SOURCE"
+          }
+        ],
+        "graph": {
+          "channel_abstain": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "channel_uncertainty": [
+            0.015228482480430794,
+            0.11545731925881159,
+            0.07673263392094508,
+            0.029687536302164367
+          ],
+          "edges": [
+            {
+              "from": "shared_2",
+              "status": "APPROVED",
+              "to": "output:0"
+            },
+            {
+              "from": "shared_2",
+              "status": "APPROVED",
+              "to": "output:1"
+            }
+          ],
+          "nodes": [
+            {
+              "connected_outputs": [
+                0,
+                1
+              ],
+              "kind": "SHARED_FACTOR",
+              "loadings": [
+                0.8780363154919619,
+                -0.4785939916956674,
+                0.0,
+                0.0
+              ],
+              "node_id": "shared_2",
+              "param_count": 182,
+              "reason": "CROSS_OUTPUT_COVARIATION",
+              "status": "APPROVED"
+            }
+          ],
+          "param_count": 422,
+          "private_revised_at": {},
+          "revised_outputs": [],
+          "shared_node_revised_at": 14,
+          "use_transferred_struct": true
+        },
+        "revision_events": [
+          {
+            "affected_outputs": [
+              0,
+              1
+            ],
+            "node_id": "shared_2",
+            "preserved_outputs": [
+              2,
+              3
+            ],
+            "spiked_trimmed_mse": {
+              "0": 0.4204004044633982
+            },
+            "step": 14,
+            "type": "REVISE_SHARED_FACTOR_NODE"
+          }
+        ],
+        "matched_actual_observation_histories": true,
+        "training_observed_rows": 168,
+        "cost": {
+          "cpu": 11.254145127,
+          "rss": 348120
+        },
+        "wall": 65.32951912500002,
+        "sealed_pairs": 346
+      },
+      "1000027142037": {
+        "status": "COMPLETED",
+        "family": "W5_E",
+        "stages_mse": {
+          "0": {
+            "FIXED_CAPACITY_MATCH": 0.18809410700038773,
+            "FRESH_CORE": 0.18809410700038773,
+            "GROWTH_BLOCK": 0.18809410700038773,
+            "GROWTH_FULL": 0.18809410700038773,
+            "NONINTEGRATING": 0.18809410700038773,
+            "PRETRAINED_NEURAL": 0.27659934728553387,
+            "SAME_STATE_REMOVE_NODE": 0.18809410700038773,
+            "SHAM": 0.18809410700038773,
+            "TRANSFER_USE_BLOCK": 0.18809410700038773
+          },
+          "12": {
+            "FIXED_CAPACITY_MATCH": 0.0087211937814037,
+            "FRESH_CORE": 0.11174485439861696,
+            "GROWTH_BLOCK": 0.009024430878716393,
+            "GROWTH_FULL": 0.00896268515399489,
+            "NONINTEGRATING": 0.08852679618148766,
+            "PRETRAINED_NEURAL": 0.34742583204294525,
+            "SAME_STATE_REMOVE_NODE": 0.009289547716025545,
+            "SHAM": 0.00896268515399489,
+            "TRANSFER_USE_BLOCK": 0.08852679618148766
+          },
+          "24": {
+            "FIXED_CAPACITY_MATCH": 0.5045210269702484,
+            "FRESH_CORE": 0.44503828803703377,
+            "GROWTH_BLOCK": 0.4887350944476389,
+            "GROWTH_FULL": 0.1378279200685952,
+            "NONINTEGRATING": 0.4263904155240041,
+            "PRETRAINED_NEURAL": 0.4609423977489184,
+            "SAME_STATE_REMOVE_NODE": 0.3875596438865537,
+            "SHAM": 0.1378279200685952,
+            "TRANSFER_USE_BLOCK": 0.16119002701004007
+          },
+          "36": {
+            "FIXED_CAPACITY_MATCH": 0.2863392609490067,
+            "FRESH_CORE": 0.422978965146003,
+            "GROWTH_BLOCK": 0.28613389267232175,
+            "GROWTH_FULL": 0.10078866833462025,
+            "NONINTEGRATING": 0.40967932621907915,
+            "PRETRAINED_NEURAL": 0.3240775832746509,
+            "SAME_STATE_REMOVE_NODE": 0.3064335721963296,
+            "SHAM": 0.10078866833462025,
+            "TRANSFER_USE_BLOCK": 0.12528354664172767
+          }
+        },
+        "goals": {
+          "FIXED_CAPACITY_MATCH": {
+            "success": 0,
+            "regret": 0.9283454401730749,
+            "actions": 24
+          },
+          "FRESH_CORE": {
+            "success": 0,
+            "regret": 0.935618584600117,
+            "actions": 24
+          },
+          "GROWTH_BLOCK": {
+            "success": 0,
+            "regret": 0.9086982382962867,
+            "actions": 24
+          },
+          "GROWTH_FULL": {
+            "success": 1,
+            "regret": 0.27502746482383816,
+            "actions": 23
+          },
+          "NONINTEGRATING": {
+            "success": 0,
+            "regret": 0.935618584600117,
+            "actions": 24
+          },
+          "PRETRAINED_NEURAL": {
+            "success": 0,
+            "regret": 0.8693347916716493,
+            "actions": 24
+          },
+          "SAME_STATE_REMOVE_NODE": {
+            "success": 0,
+            "regret": 0.8896002564523575,
+            "actions": 24
+          },
+          "TRANSFER_USE_BLOCK": {
+            "success": 1,
+            "regret": 0.2735901492071783,
+            "actions": 23
+          }
+        },
+        "archive_delta_mse": {
+          "A": -0.001683453001156355,
+          "B": 0.0
+        },
+        "comparisons": {
+          "GROWTH_BLOCK": {
+            "qualified": true,
+            "absolute_gain": 0.35090717437904373,
+            "relative_gain": 0.717990539999248,
+            "gain_pass": true,
+            "success_noninferior": true,
+            "excess_regret": -0.6336707734724485
+          },
+          "SAME_STATE_REMOVE_NODE": {
+            "qualified": true,
+            "absolute_gain": 0.24973172381795847,
+            "relative_gain": 0.6443697834830807,
+            "gain_pass": true,
+            "success_noninferior": true,
+            "excess_regret": -0.6145727916285193
+          }
+        },
+        "qualifies": true,
+        "passes": true,
+        "first_measured_c_exposure_at_target": {
+          "FIXED_CAPACITY_MATCH": 12,
+          "FRESH_CORE": null,
+          "GROWTH_BLOCK": 12,
+          "GROWTH_FULL": 12,
+          "NONINTEGRATING": null,
+          "PRETRAINED_NEURAL": null,
+          "SAME_STATE_REMOVE_NODE": 12,
+          "SHAM": 12,
+          "TRANSFER_USE_BLOCK": null
+        },
+        "parameter_counts": {
+          "FIXED_CAPACITY_MATCH": 528,
+          "FRESH_CORE": 240,
+          "GROWTH_BLOCK": 240,
+          "GROWTH_FULL": 483,
+          "NONINTEGRATING": 240,
+          "PRETRAINED_NEURAL": 1786
+        },
+        "growth_trace": [
+          {
+            "base_verify_huber": 0.009371934353144354,
+            "base_verify_median_sq": 0.0071792112606863375,
+            "base_verify_mse": 0.019637440236096395,
+            "cand_verify_huber": 0.007252324686317905,
+            "cand_verify_median_sq": 0.007690158433556051,
+            "cand_verify_mse": 0.014510097712099585,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.41337752211787393,
+            "huber_gain": 0.002119609666826449,
+            "node_id": "gate_1",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.22616541316907252,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_mse": 0.02637331160696645,
+            "cand_verify_mse": 0.026192916910354844,
+            "connected_outputs": [
+              0,
+              1,
+              3
+            ],
+            "decision": "APPROVED",
+            "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+            "max_obs_corr": 0.9831016475347049,
+            "max_sign_consistent_corr": 0.9813690316220824,
+            "node_id": "shared_2",
+            "proposal": "SHARED_FACTOR",
+            "required_gain_with_complexity": 0.01,
+            "shared_var_explained_offmanifold": 0.7877651296515831,
+            "shared_var_explained_verify": 0.8444727094670486,
+            "stage": "SOURCE",
+            "verify_gain": 0.0001803946966116056
+          },
+          {
+            "base_verify_huber": 0.005712687966808919,
+            "base_verify_median_sq": 0.00449531340608615,
+            "base_verify_mse": 0.01156687028627939,
+            "cand_verify_huber": 0.003290926249491507,
+            "cand_verify_median_sq": 0.0025193092083770612,
+            "cand_verify_mse": 0.006581852498983014,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.4726434443554981,
+            "huber_gain": 0.0024217617173174118,
+            "node_id": "gate_3",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.4239260908572407,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_mse": 0.01595847378788432,
+            "cand_verify_mse": 0.015688420686153257,
+            "connected_outputs": [
+              0,
+              1,
+              3
+            ],
+            "decision": "APPROVED",
+            "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+            "max_obs_corr": 0.9849034370751161,
+            "max_sign_consistent_corr": 0.9839990109060414,
+            "node_id": "shared_4",
+            "proposal": "SHARED_FACTOR",
+            "required_gain_with_complexity": 0.01,
+            "shared_var_explained_offmanifold": 0.859740378186843,
+            "shared_var_explained_verify": 0.9022902786000927,
+            "stage": "SOURCE",
+            "verify_gain": 0.0002700531017310638
+          }
+        ],
+        "graph": {
+          "channel_abstain": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "channel_uncertainty": [
+            0.05728663074532066,
+            0.10939832017975805,
+            0.0019311663311715307,
+            0.06641897899133457
+          ],
+          "edges": [
+            {
+              "from": "shared_4",
+              "status": "APPROVED",
+              "to": "output:0"
+            },
+            {
+              "from": "shared_4",
+              "status": "APPROVED",
+              "to": "output:1"
+            },
+            {
+              "from": "shared_4",
+              "status": "APPROVED",
+              "to": "output:3"
+            }
+          ],
+          "nodes": [
+            {
+              "connected_outputs": [
+                0,
+                1,
+                3
+              ],
+              "kind": "SHARED_FACTOR",
+              "loadings": [
+                -0.5533374886189442,
+                -0.6525073641029855,
+                0.0,
+                0.5177371376226264
+              ],
+              "node_id": "shared_4",
+              "param_count": 243,
+              "reason": "CROSS_OUTPUT_COVARIATION",
+              "status": "APPROVED"
+            }
+          ],
+          "param_count": 483,
+          "private_revised_at": {},
+          "revised_outputs": [],
+          "shared_node_revised_at": 22,
+          "use_transferred_struct": true
+        },
+        "revision_events": [
+          {
+            "affected_outputs": [
+              0,
+              1,
+              3
+            ],
+            "node_id": "shared_4",
+            "preserved_outputs": [
+              2
+            ],
+            "spiked_trimmed_mse": {
+              "0": 0.18863207806095753,
+              "1": 0.21512224455470652,
+              "3": 0.22718885773874187
+            },
+            "step": 22,
+            "type": "REVISE_SHARED_FACTOR_NODE"
+          }
+        ],
+        "matched_actual_observation_histories": true,
+        "training_observed_rows": 168,
+        "cost": {
+          "cpu": 9.501426513,
+          "rss": 348360
+        },
+        "wall": 68.826554501,
+        "sealed_pairs": 366
+      },
+      "1000027143019": {
+        "status": "COMPLETED",
+        "family": "W5_C",
+        "stages_mse": {
+          "0": {
+            "FIXED_CAPACITY_MATCH": 0.1993602542930563,
+            "FRESH_CORE": 0.1993602542930563,
+            "GROWTH_BLOCK": 0.1993602542930563,
+            "GROWTH_FULL": 0.1993602542930563,
+            "NONINTEGRATING": 0.1993602542930563,
+            "PRETRAINED_NEURAL": 0.37738201237994007,
+            "SAME_STATE_REMOVE_NODE": 0.1993602542930563,
+            "SHAM": 0.1993602542930563,
+            "TRANSFER_USE_BLOCK": 0.1993602542930563
+          },
+          "12": {
+            "FIXED_CAPACITY_MATCH": 0.035433222934593674,
+            "FRESH_CORE": 0.17307006614061304,
+            "GROWTH_BLOCK": 0.03930114296548048,
+            "GROWTH_FULL": 0.03930114296548048,
+            "NONINTEGRATING": 0.1712652422735977,
+            "PRETRAINED_NEURAL": 0.15316866890733138,
+            "SAME_STATE_REMOVE_NODE": 0.03930114296548048,
+            "SHAM": 0.03930114296548048,
+            "TRANSFER_USE_BLOCK": 0.1712652422735977
+          },
+          "24": {
+            "FIXED_CAPACITY_MATCH": 0.03379465399909209,
+            "FRESH_CORE": 0.0908185605588066,
+            "GROWTH_BLOCK": 0.03711488039946959,
+            "GROWTH_FULL": 0.03711488039946959,
+            "NONINTEGRATING": 0.0819334916846317,
+            "PRETRAINED_NEURAL": 0.09211756518835999,
+            "SAME_STATE_REMOVE_NODE": 0.03711488039946959,
+            "SHAM": 0.03711488039946959,
+            "TRANSFER_USE_BLOCK": 0.0819334916846317
+          },
+          "36": {
+            "FIXED_CAPACITY_MATCH": 0.0285455672296596,
+            "FRESH_CORE": 0.09251971163361798,
+            "GROWTH_BLOCK": 0.03150738993551888,
+            "GROWTH_FULL": 0.03150738993551888,
+            "NONINTEGRATING": 0.04979153750561325,
+            "PRETRAINED_NEURAL": 0.061912201254622684,
+            "SAME_STATE_REMOVE_NODE": 0.03150738993551888,
+            "SHAM": 0.03150738993551888,
+            "TRANSFER_USE_BLOCK": 0.04979153750561325
+          }
+        },
+        "goals": {
+          "FIXED_CAPACITY_MATCH": {
+            "success": 5,
+            "regret": 0.13236251671573374,
+            "actions": 20
+          },
+          "FRESH_CORE": {
+            "success": 4,
+            "regret": 0.23254842456209773,
+            "actions": 21
+          },
+          "GROWTH_BLOCK": {
+            "success": 4,
+            "regret": 0.1077593287485829,
+            "actions": 21
+          },
+          "GROWTH_FULL": {
+            "success": 4,
+            "regret": 0.1077593287485829,
+            "actions": 21
+          },
+          "NONINTEGRATING": {
+            "success": 4,
+            "regret": 0.23254842456209773,
+            "actions": 21
+          },
+          "PRETRAINED_NEURAL": {
+            "success": 4,
+            "regret": 0.24280981300975538,
+            "actions": 23
+          },
+          "SAME_STATE_REMOVE_NODE": {
+            "success": 4,
+            "regret": 0.1077593287485829,
+            "actions": 21
+          },
+          "TRANSFER_USE_BLOCK": {
+            "success": 4,
+            "regret": 0.23254842456209773,
+            "actions": 21
+          }
+        },
+        "archive_delta_mse": {
+          "A": -0.009527553071301514,
+          "B": 0.0
+        },
+        "comparisons": {
+          "GROWTH_BLOCK": {
+            "qualified": true,
+            "absolute_gain": 0.0,
+            "relative_gain": 0.0,
+            "gain_pass": false,
+            "success_noninferior": true,
+            "excess_regret": 0.0
+          },
+          "SAME_STATE_REMOVE_NODE": {
+            "qualified": true,
+            "absolute_gain": 0.0,
+            "relative_gain": 0.0,
+            "gain_pass": false,
+            "success_noninferior": true,
+            "excess_regret": 0.0
+          }
+        },
+        "qualifies": true,
+        "passes": false,
+        "first_measured_c_exposure_at_target": {
+          "FIXED_CAPACITY_MATCH": null,
+          "FRESH_CORE": null,
+          "GROWTH_BLOCK": null,
+          "GROWTH_FULL": null,
+          "NONINTEGRATING": null,
+          "PRETRAINED_NEURAL": null,
+          "SAME_STATE_REMOVE_NODE": null,
+          "SHAM": null,
+          "TRANSFER_USE_BLOCK": null
+        },
+        "parameter_counts": {
+          "FIXED_CAPACITY_MATCH": 528,
+          "FRESH_CORE": 240,
+          "GROWTH_BLOCK": 240,
+          "GROWTH_FULL": 240,
+          "NONINTEGRATING": 240,
+          "PRETRAINED_NEURAL": 1786
+        },
+        "growth_trace": [
+          {
+            "base_verify_huber": 0.0042506710443095674,
+            "base_verify_median_sq": 0.0020666663506101824,
+            "base_verify_mse": 0.008740177072349697,
+            "cand_verify_huber": 0.006305151104710655,
+            "cand_verify_median_sq": 0.001588545035049969,
+            "cand_verify_mse": 0.013046016622868722,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.5290593871352393,
+            "huber_gain": -0.002054480060401088,
+            "node_id": "gate_1",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": -0.4833296215323995,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "decision": "REJECTED_NO_INTERVENTIONAL_COVARIATION",
+            "max_obs_corr": 0.7588027063740361,
+            "max_sign_consistent_corr": 0.5769205676796845,
+            "proposal": "SHARED_FACTOR",
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_huber": 0.0021539300688714824,
+            "base_verify_median_sq": 0.0010216356467095808,
+            "base_verify_mse": 0.004307860137742965,
+            "cand_verify_huber": 0.0027163937900240645,
+            "cand_verify_median_sq": 0.0011744932921672604,
+            "cand_verify_mse": 0.005433726208079521,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.5914944292038303,
+            "huber_gain": -0.0005624637211525821,
+            "node_id": "gate_3",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": -0.2611324842697572,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "decision": "REJECTED_NO_INTERVENTIONAL_COVARIATION",
+            "max_obs_corr": 0.7704883891435521,
+            "max_sign_consistent_corr": 0.5920668340646031,
+            "proposal": "SHARED_FACTOR",
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_huber": 0.086099652815929,
+            "base_verify_median_sq": 0.006528892089610038,
+            "base_verify_mse": 0.3257484750394715,
+            "cand_verify_huber": 0.08425811588221384,
+            "cand_verify_median_sq": 0.0059886733533966174,
+            "cand_verify_mse": 0.2981395875425564,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.4893197026130885,
+            "huber_gain": 0.0018415369337151655,
+            "node_id": "local_gate_5",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.021388433746275592,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "C_24"
+          },
+          {
+            "decision": "REJECTED_NO_INTERVENTIONAL_COVARIATION",
+            "max_obs_corr": 0.6550068216432884,
+            "max_sign_consistent_corr": 0.5701361139339346,
+            "proposal": "SHARED_FACTOR",
+            "stage": "C_24"
+          },
+          {
+            "base_verify_huber": 0.03886286700253811,
+            "base_verify_median_sq": 0.023660795025137772,
+            "base_verify_mse": 0.10884530485307597,
+            "cand_verify_huber": 0.04803921065027446,
+            "cand_verify_median_sq": 0.036020385551352244,
+            "cand_verify_mse": 0.143474743691753,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.23058083779576227,
+            "huber_gain": -0.009176343647736347,
+            "node_id": "local_gate_7",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": -0.23612105833381933,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "C_36"
+          },
+          {
+            "decision": "REJECTED_NO_INTERVENTIONAL_COVARIATION",
+            "max_obs_corr": 0.7329537396366512,
+            "max_sign_consistent_corr": 0.4538396284684334,
+            "proposal": "SHARED_FACTOR",
+            "stage": "C_36"
+          }
+        ],
+        "graph": {
+          "channel_abstain": [
+            false,
+            false,
+            false,
+            false
+          ],
+          "channel_uncertainty": [
+            0.018479722974126145,
+            0.014434524942224901,
+            0.0015336116790806266,
+            0.014810874138792934
+          ],
+          "edges": [],
+          "nodes": [],
+          "param_count": 240,
+          "private_revised_at": {},
+          "revised_outputs": [],
+          "shared_node_revised_at": null,
+          "use_transferred_struct": true
+        },
+        "revision_events": [],
+        "matched_actual_observation_histories": true,
+        "training_observed_rows": 168,
+        "cost": {
+          "cpu": 9.603957856,
+          "rss": 348224
+        },
+        "wall": 62.88624565800001,
+        "sealed_pairs": 345
+      },
+      "1000027144019": {
+        "status": "COMPLETED",
+        "family": "W5_D",
+        "stages_mse": {
+          "0": {
+            "FIXED_CAPACITY_MATCH": 0.2005648854118344,
+            "FRESH_CORE": 0.2005648854118344,
+            "GROWTH_BLOCK": 0.2005648854118344,
+            "GROWTH_FULL": 0.2005648854118344,
+            "NONINTEGRATING": 0.2005648854118344,
+            "PRETRAINED_NEURAL": 0.3180707713875519,
+            "SAME_STATE_REMOVE_NODE": 0.2005648854118344,
+            "SHAM": 0.2005648854118344,
+            "TRANSFER_USE_BLOCK": 0.2005648854118344
+          },
+          "12": {
+            "FIXED_CAPACITY_MATCH": 0.178964160624571,
+            "FRESH_CORE": 0.25513279809833395,
+            "GROWTH_BLOCK": 0.224430226643765,
+            "GROWTH_FULL": 0.224430226643765,
+            "NONINTEGRATING": 0.25513279809833395,
+            "PRETRAINED_NEURAL": 0.25028322674526976,
+            "SAME_STATE_REMOVE_NODE": 0.224430226643765,
+            "SHAM": 0.224430226643765,
+            "TRANSFER_USE_BLOCK": 0.25513279809833395
+          },
+          "24": {
+            "FIXED_CAPACITY_MATCH": 0.1571723319746403,
+            "FRESH_CORE": 0.2736955895767542,
+            "GROWTH_BLOCK": 0.23078540013744134,
+            "GROWTH_FULL": 0.23078540013744134,
+            "NONINTEGRATING": 0.29563384764648215,
+            "PRETRAINED_NEURAL": 0.19487304758034266,
+            "SAME_STATE_REMOVE_NODE": 0.23078540013744134,
+            "SHAM": 0.23078540013744134,
+            "TRANSFER_USE_BLOCK": 0.29563384764648215
+          },
+          "36": {
+            "FIXED_CAPACITY_MATCH": 0.16850487108572057,
+            "FRESH_CORE": 0.22325358386200567,
+            "GROWTH_BLOCK": 0.22257241304410766,
+            "GROWTH_FULL": 0.22257241304410766,
+            "NONINTEGRATING": 0.22325358386200567,
+            "PRETRAINED_NEURAL": 0.18451862565173038,
+            "SAME_STATE_REMOVE_NODE": 0.22257241304410766,
+            "SHAM": 0.22257241304410766,
+            "TRANSFER_USE_BLOCK": 0.22325358386200567
+          }
+        },
+        "goals": {
+          "FIXED_CAPACITY_MATCH": {
+            "success": 5,
+            "regret": 0.7013181436750655,
+            "actions": 22
+          },
+          "FRESH_CORE": {
+            "success": 3,
+            "regret": 0.626814810913461,
+            "actions": 23
+          },
+          "GROWTH_BLOCK": {
+            "success": 3,
+            "regret": 0.626814810913461,
+            "actions": 23
+          },
+          "GROWTH_FULL": {
+            "success": 3,
+            "regret": 0.626814810913461,
+            "actions": 23
+          },
+          "NONINTEGRATING": {
+            "success": 3,
+            "regret": 0.626814810913461,
+            "actions": 23
+          },
+          "PRETRAINED_NEURAL": {
+            "success": 2,
+            "regret": 1.3370993674001475,
+            "actions": 23
+          },
+          "SAME_STATE_REMOVE_NODE": {
+            "success": 3,
+            "regret": 0.626814810913461,
+            "actions": 23
+          },
+          "TRANSFER_USE_BLOCK": {
+            "success": 3,
+            "regret": 0.626814810913461,
+            "actions": 23
+          }
+        },
+        "archive_delta_mse": {
+          "A": -0.003793924606880703,
+          "B": 0.0
+        },
+        "comparisons": {
+          "GROWTH_BLOCK": {
+            "qualified": true,
+            "absolute_gain": 0.0,
+            "relative_gain": 0.0,
+            "gain_pass": false,
+            "success_noninferior": true,
+            "excess_regret": 0.0
+          },
+          "SAME_STATE_REMOVE_NODE": {
+            "qualified": true,
+            "absolute_gain": 0.0,
+            "relative_gain": 0.0,
+            "gain_pass": false,
+            "success_noninferior": true,
+            "excess_regret": 0.0
+          }
+        },
+        "qualifies": true,
+        "passes": false,
+        "first_measured_c_exposure_at_target": {
+          "FIXED_CAPACITY_MATCH": null,
+          "FRESH_CORE": null,
+          "GROWTH_BLOCK": null,
+          "GROWTH_FULL": null,
+          "NONINTEGRATING": null,
+          "PRETRAINED_NEURAL": null,
+          "SAME_STATE_REMOVE_NODE": null,
+          "SHAM": null,
+          "TRANSFER_USE_BLOCK": null
+        },
+        "parameter_counts": {
+          "FIXED_CAPACITY_MATCH": 528,
+          "FRESH_CORE": 240,
+          "GROWTH_BLOCK": 240,
+          "GROWTH_FULL": 240,
+          "NONINTEGRATING": 240,
+          "PRETRAINED_NEURAL": 1786
+        },
+        "growth_trace": [
+          {
+            "base_verify_huber": 0.004790614129576789,
+            "base_verify_median_sq": 0.0016454941939687447,
+            "base_verify_mse": 0.010284495976604635,
+            "cand_verify_huber": 0.004541214696253023,
+            "cand_verify_median_sq": 0.0016914383592554457,
+            "cand_verify_mse": 0.009175556327113537,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.4438066894297722,
+            "huber_gain": 0.00024939943332376573,
+            "node_id": "gate_1",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.05205990421665539,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "decision": "REJECTED_NO_INTERVENTIONAL_COVARIATION",
+            "max_obs_corr": 0.42730888816783547,
+            "max_sign_consistent_corr": 0.26835053116571495,
+            "proposal": "SHARED_FACTOR",
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_huber": 0.002124558137356315,
+            "base_verify_median_sq": 0.0007296671544555961,
+            "base_verify_mse": 0.00424911627471263,
+            "cand_verify_huber": 0.002169654386700589,
+            "cand_verify_median_sq": 0.0012098593351734005,
+            "cand_verify_mse": 0.004342895707620045,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.5196546215964127,
+            "huber_gain": -4.509624934427407e-05,
+            "node_id": "gate_3",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": -0.02122607816211964,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "SOURCE"
+          },
+          {
+            "decision": "REJECTED_NO_INTERVENTIONAL_COVARIATION",
+            "max_obs_corr": 0.39772643760837706,
+            "max_sign_consistent_corr": 0.2521588423944755,
+            "proposal": "SHARED_FACTOR",
+            "stage": "SOURCE"
+          },
+          {
+            "base_verify_huber": 0.05456643171217206,
+            "base_verify_median_sq": 0.012286094737199505,
+            "base_verify_mse": 0.22320204642623484,
+            "cand_verify_huber": 0.051967133295973765,
+            "cand_verify_median_sq": 0.028991450520362394,
+            "cand_verify_mse": 0.18962960793736106,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.5223641989842387,
+            "huber_gain": 0.002599298416198298,
+            "node_id": "local_gate_5",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": 0.04763547584629246,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "C_24"
+          },
+          {
+            "decision": "REJECTED_NO_INTERVENTIONAL_COVARIATION",
+            "max_obs_corr": 0.4431714006592212,
+            "max_sign_consistent_corr": 0.4431714006592212,
+            "proposal": "SHARED_FACTOR",
+            "stage": "C_24"
+          },
+          {
+            "base_verify_huber": 0.04361584536576316,
+            "base_verify_median_sq": 0.004830243149333169,
+            "base_verify_mse": 0.1438394129760396,
+            "cand_verify_huber": 0.046361924962064975,
+            "cand_verify_median_sq": 0.008691970123222984,
+            "cand_verify_mse": 0.16190904893274785,
+            "complexity_delta_params": 250,
+            "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+            "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+            "gate_verify_mass": 0.7460154964738117,
+            "huber_gain": -0.002746079596301812,
+            "node_id": "local_gate_7",
+            "proposal": "REGIME_GATE",
+            "relative_huber_gain": -0.06296058103809155,
+            "required_gain_with_complexity": 0.012,
+            "required_relative_gain": 0.25,
+            "stage": "C_36"
+          },
+          {
+            "decision": "REJECTED_NO_INTERVENTIONAL_COVARIATION",
+            "max_obs_corr": 0.3152396731726269,
+            "max_sign_consistent_corr": 0.3152396731726269,
+            "proposal": "SHARED_FACTOR",
+            "stage": "C_36"
+          }
+        ],
+        "graph": {
+          "channel_abstain": [
+            false,
+            false,
+            true,
+            true
+          ],
+          "channel_uncertainty": [
+            0.002226598234579248,
+            0.0006837537060442299,
+            0.1276563510794903,
+            0.18459719645631234
+          ],
+          "edges": [],
+          "nodes": [],
+          "param_count": 240,
+          "private_revised_at": {},
+          "revised_outputs": [],
+          "shared_node_revised_at": null,
+          "use_transferred_struct": true
+        },
+        "revision_events": [],
+        "matched_actual_observation_histories": true,
+        "training_observed_rows": 168,
+        "cost": {
+          "cpu": 11.124165851,
+          "rss": 348108
+        },
+        "wall": 69.70854492399997,
+        "sealed_pairs": 359
+      }
+    },
+    "primary_replay_match": {
+      "1000027141011": true,
+      "1000027141093": true,
+      "1000027142021": true,
+      "1000027142037": true,
+      "1000027143019": true,
+      "1000027144019": true
+    },
+    "hmac_authenticated_by_running_evaluator": true,
+    "archive_reauthentication": "HMAC key intentionally kept out of archive",
+    "archive_chain_checked": true
+  },
+  "continuation": {
+    "roots": {
+      "1000027148071": {
+        "same_next_updates": 6,
+        "frozen_forecasts_match": true,
+        "branches": {
+          "counterexample": {
+            "before": {
+              "changed": 0.4906293158933876,
+              "legacy": 0.0046702709855242,
+              "new_sensor": 0.41751400298052355
+            },
+            "after": {
+              "changed": 0.022362356725775415,
+              "legacy": 0.426782054489993,
+              "new_sensor": 0.09873955288935514
+            },
+            "initial_graph": {
+              "channel_abstain": [
+                false,
+                false,
+                false,
+                false
+              ],
+              "channel_uncertainty": [
+                0.005644334523221877,
+                0.0022786635339698135,
+                0.007834132456812793,
+                0.008485835922463216
+              ],
+              "edges": [
+                {
+                  "from": "shared_4",
+                  "status": "APPROVED",
+                  "to": "output:0"
+                },
+                {
+                  "from": "shared_4",
+                  "status": "APPROVED",
+                  "to": "output:2"
+                },
+                {
+                  "from": "shared_4",
+                  "status": "APPROVED",
+                  "to": "output:3"
+                }
+              ],
+              "nodes": [
+                {
+                  "connected_outputs": [
+                    0,
+                    2,
+                    3
+                  ],
+                  "kind": "SHARED_FACTOR",
+                  "loadings": [
+                    0.5827313692842337,
+                    0.0,
+                    0.6320475502166099,
+                    0.5108228907495692
+                  ],
+                  "node_id": "shared_4",
+                  "param_count": 243,
+                  "reason": "CROSS_OUTPUT_COVARIATION",
+                  "status": "APPROVED"
+                }
+              ],
+              "param_count": 483,
+              "private_revised_at": {},
+              "revised_outputs": [],
+              "shared_node_revised_at": null,
+              "use_transferred_struct": true
+            },
+            "final_graph": {
+              "channel_abstain": [
+                false,
+                false,
+                false,
+                false
+              ],
+              "channel_uncertainty": [
+                0.005644334523221877,
+                0.0022786635339698135,
+                0.007834132456812793,
+                0.008485835922463216
+              ],
+              "edges": [
+                {
+                  "from": "shared_4",
+                  "status": "APPROVED",
+                  "to": "output:0"
+                },
+                {
+                  "from": "shared_4",
+                  "status": "APPROVED",
+                  "to": "output:2"
+                },
+                {
+                  "from": "shared_4",
+                  "status": "APPROVED",
+                  "to": "output:3"
+                }
+              ],
+              "nodes": [
+                {
+                  "connected_outputs": [
+                    0,
+                    2,
+                    3
+                  ],
+                  "kind": "SHARED_FACTOR",
+                  "loadings": [
+                    0.5827313692842337,
+                    0.0,
+                    0.6320475502166099,
+                    0.5108228907495692
+                  ],
+                  "node_id": "shared_4",
+                  "param_count": 243,
+                  "reason": "CROSS_OUTPUT_COVARIATION",
+                  "status": "APPROVED"
+                }
+              ],
+              "param_count": 483,
+              "private_revised_at": {},
+              "revised_outputs": [],
+              "shared_node_revised_at": 45,
+              "use_transferred_struct": true
+            },
+            "growth_trace": [
+              {
+                "base_verify_huber": 0.013268466147492403,
+                "base_verify_median_sq": 0.004663172926440803,
+                "base_verify_mse": 0.028812246295859496,
+                "cand_verify_huber": 0.010141118430712722,
+                "cand_verify_median_sq": 0.0041012623294373884,
+                "cand_verify_mse": 0.021026137670931352,
+                "complexity_delta_params": 250,
+                "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+                "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+                "gate_verify_mass": 0.570146758026389,
+                "huber_gain": 0.0031273477167796816,
+                "node_id": "gate_1",
+                "proposal": "REGIME_GATE",
+                "relative_huber_gain": 0.2356975798890603,
+                "required_gain_with_complexity": 0.012,
+                "required_relative_gain": 0.25,
+                "stage": "SOURCE"
+              },
+              {
+                "base_verify_mse": 0.03240990963564677,
+                "cand_verify_mse": 0.03187266774035142,
+                "connected_outputs": [
+                  0,
+                  2,
+                  3
+                ],
+                "decision": "APPROVED",
+                "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+                "max_obs_corr": 0.9829252087309394,
+                "max_sign_consistent_corr": 0.9781043320426516,
+                "node_id": "shared_2",
+                "proposal": "SHARED_FACTOR",
+                "required_gain_with_complexity": 0.01,
+                "shared_var_explained_offmanifold": 0.8497136955704929,
+                "shared_var_explained_verify": 0.6972120004829174,
+                "stage": "SOURCE",
+                "verify_gain": 0.0005372418952953525
+              },
+              {
+                "base_verify_huber": 0.007564348977120636,
+                "base_verify_median_sq": 0.0014414620514352932,
+                "base_verify_mse": 0.016302128151061922,
+                "cand_verify_huber": 0.004469135309798775,
+                "cand_verify_median_sq": 0.0014114141485418756,
+                "cand_verify_mse": 0.009104032690162968,
+                "complexity_delta_params": 250,
+                "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+                "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+                "gate_verify_mass": 0.6214982135895442,
+                "huber_gain": 0.0030952136673218613,
+                "node_id": "gate_3",
+                "proposal": "REGIME_GATE",
+                "relative_huber_gain": 0.4091838682806736,
+                "required_gain_with_complexity": 0.012,
+                "required_relative_gain": 0.25,
+                "stage": "SOURCE"
+              },
+              {
+                "base_verify_mse": 0.021598846952940277,
+                "cand_verify_mse": 0.021771626564062667,
+                "connected_outputs": [
+                  0,
+                  2,
+                  3
+                ],
+                "decision": "APPROVED",
+                "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+                "max_obs_corr": 0.9818216286791136,
+                "max_sign_consistent_corr": 0.9792167000955735,
+                "node_id": "shared_4",
+                "proposal": "SHARED_FACTOR",
+                "required_gain_with_complexity": 0.01,
+                "shared_var_explained_offmanifold": 0.8317403687675435,
+                "shared_var_explained_verify": 0.8391946990091407,
+                "stage": "SOURCE",
+                "verify_gain": -0.00017277961112239018
+              }
+            ],
+            "new_revision_events": [
+              {
+                "affected_outputs": [
+                  0,
+                  2,
+                  3
+                ],
+                "node_id": "shared_4",
+                "preserved_outputs": [
+                  1
+                ],
+                "spiked_trimmed_mse": {
+                  "2": 0.1877318984255622
+                },
+                "step": 45,
+                "type": "REVISE_SHARED_FACTOR_NODE"
+              }
+            ],
+            "cost": {
+              "cpu": 1.4042068,
+              "rss": 266108
+            },
+            "sealed_pairs": 36
+          },
+          "unchanged": {
+            "before": {
+              "changed": 0.4906293158933876,
+              "legacy": 0.0046702709855242,
+              "new_sensor": 0.41751400298052355
+            },
+            "after": {
+              "changed": 0.5063449356407742,
+              "legacy": 0.004214323950827739,
+              "new_sensor": 0.4308850330607523
+            },
+            "initial_graph": {
+              "channel_abstain": [
+                false,
+                false,
+                false,
+                false
+              ],
+              "channel_uncertainty": [
+                0.005644334523221877,
+                0.0022786635339698135,
+                0.007834132456812793,
+                0.008485835922463216
+              ],
+              "edges": [
+                {
+                  "from": "shared_4",
+                  "status": "APPROVED",
+                  "to": "output:0"
+                },
+                {
+                  "from": "shared_4",
+                  "status": "APPROVED",
+                  "to": "output:2"
+                },
+                {
+                  "from": "shared_4",
+                  "status": "APPROVED",
+                  "to": "output:3"
+                }
+              ],
+              "nodes": [
+                {
+                  "connected_outputs": [
+                    0,
+                    2,
+                    3
+                  ],
+                  "kind": "SHARED_FACTOR",
+                  "loadings": [
+                    0.5827313692842337,
+                    0.0,
+                    0.6320475502166099,
+                    0.5108228907495692
+                  ],
+                  "node_id": "shared_4",
+                  "param_count": 243,
+                  "reason": "CROSS_OUTPUT_COVARIATION",
+                  "status": "APPROVED"
+                }
+              ],
+              "param_count": 483,
+              "private_revised_at": {},
+              "revised_outputs": [],
+              "shared_node_revised_at": null,
+              "use_transferred_struct": true
+            },
+            "final_graph": {
+              "channel_abstain": [
+                false,
+                false,
+                false,
+                false
+              ],
+              "channel_uncertainty": [
+                0.005644334523221877,
+                0.0022786635339698135,
+                0.007834132456812793,
+                0.008485835922463216
+              ],
+              "edges": [
+                {
+                  "from": "shared_4",
+                  "status": "APPROVED",
+                  "to": "output:0"
+                },
+                {
+                  "from": "shared_4",
+                  "status": "APPROVED",
+                  "to": "output:2"
+                },
+                {
+                  "from": "shared_4",
+                  "status": "APPROVED",
+                  "to": "output:3"
+                }
+              ],
+              "nodes": [
+                {
+                  "connected_outputs": [
+                    0,
+                    2,
+                    3
+                  ],
+                  "kind": "SHARED_FACTOR",
+                  "loadings": [
+                    0.5827313692842337,
+                    0.0,
+                    0.6320475502166099,
+                    0.5108228907495692
+                  ],
+                  "node_id": "shared_4",
+                  "param_count": 243,
+                  "reason": "CROSS_OUTPUT_COVARIATION",
+                  "status": "APPROVED"
+                }
+              ],
+              "param_count": 483,
+              "private_revised_at": {},
+              "revised_outputs": [],
+              "shared_node_revised_at": null,
+              "use_transferred_struct": true
+            },
+            "growth_trace": [
+              {
+                "base_verify_huber": 0.013268466147492403,
+                "base_verify_median_sq": 0.004663172926440803,
+                "base_verify_mse": 0.028812246295859496,
+                "cand_verify_huber": 0.010141118430712722,
+                "cand_verify_median_sq": 0.0041012623294373884,
+                "cand_verify_mse": 0.021026137670931352,
+                "complexity_delta_params": 250,
+                "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+                "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+                "gate_verify_mass": 0.570146758026389,
+                "huber_gain": 0.0031273477167796816,
+                "node_id": "gate_1",
+                "proposal": "REGIME_GATE",
+                "relative_huber_gain": 0.2356975798890603,
+                "required_gain_with_complexity": 0.012,
+                "required_relative_gain": 0.25,
+                "stage": "SOURCE"
+              },
+              {
+                "base_verify_mse": 0.03240990963564677,
+                "cand_verify_mse": 0.03187266774035142,
+                "connected_outputs": [
+                  0,
+                  2,
+                  3
+                ],
+                "decision": "APPROVED",
+                "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+                "max_obs_corr": 0.9829252087309394,
+                "max_sign_consistent_corr": 0.9781043320426516,
+                "node_id": "shared_2",
+                "proposal": "SHARED_FACTOR",
+                "required_gain_with_complexity": 0.01,
+                "shared_var_explained_offmanifold": 0.8497136955704929,
+                "shared_var_explained_verify": 0.6972120004829174,
+                "stage": "SOURCE",
+                "verify_gain": 0.0005372418952953525
+              },
+              {
+                "base_verify_huber": 0.007564348977120636,
+                "base_verify_median_sq": 0.0014414620514352932,
+                "base_verify_mse": 0.016302128151061922,
+                "cand_verify_huber": 0.004469135309798775,
+                "cand_verify_median_sq": 0.0014114141485418756,
+                "cand_verify_mse": 0.009104032690162968,
+                "complexity_delta_params": 250,
+                "decision": "REJECTED_INSUFFICIENT_VERIFY_GAIN",
+                "falsifier": "huber_gain > 0.0120 AND rel_huber_gain >= 0.25 AND median_sq non-worsening",
+                "gate_verify_mass": 0.6214982135895442,
+                "huber_gain": 0.0030952136673218613,
+                "node_id": "gate_3",
+                "proposal": "REGIME_GATE",
+                "relative_huber_gain": 0.4091838682806736,
+                "required_gain_with_complexity": 0.012,
+                "required_relative_gain": 0.25,
+                "stage": "SOURCE"
+              },
+              {
+                "base_verify_mse": 0.021598846952940277,
+                "cand_verify_mse": 0.021771626564062667,
+                "connected_outputs": [
+                  0,
+                  2,
+                  3
+                ],
+                "decision": "APPROVED",
+                "falsifier": "interventional_verify_gain > 0.0100 OR (min_shared_var_explained >= 0.65 AND non-degrading MSE)",
+                "max_obs_corr": 0.9818216286791136,
+                "max_sign_consistent_corr": 0.9792167000955735,
+                "node_id": "shared_4",
+                "proposal": "SHARED_FACTOR",
+                "required_gain_with_complexity": 0.01,
+                "shared_var_explained_offmanifold": 0.8317403687675435,
+                "shared_var_explained_verify": 0.8391946990091407,
+                "stage": "SOURCE",
+                "verify_gain": -0.00017277961112239018
+              }
+            ],
+            "new_revision_events": [],
+            "cost": {
+              "cpu": 1.616642408,
+              "rss": 264104
+            },
+            "sealed_pairs": 36
+          }
+        },
+        "legacy_excess_mse_vs_unchanged": 0.4225677305391653,
+        "changed_relative_gain": 0.9558357255070082,
+        "joint_gate": false
+      }
+    },
+    "primary_replay_match": {
+      "1000027148071": true
+    },
+    "hmac_authenticated_by_running_evaluator": true,
+    "archive_reauthentication": "HMAC key intentionally kept out of archive",
+    "archive_chain_checked": true
+  },
+  "primary_gate": {
+    "qualified": 2,
+    "passes": 0,
+    "denominator": 2,
+    "status": "FALSIFIED_DEV"
+  }
+}
