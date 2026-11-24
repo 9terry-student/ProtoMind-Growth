@@ -17,7 +17,7 @@ from wdg_c4.runtime import ROOT,RUNTIME,SCIPY,validate_export
 
 HERE=Path(__file__).resolve().parent
 NATIVE=["p18_wdg02_h007/core.py","p18_wdg01_h006/core.py","p18_open_concept_h004/wire.py"]
-WORLD=["p18_wdg02_h007/world.py","p18_wdg02_h007/H007_PROTOCOL.json"]
+WORLD=["p18_wdg01_h006/world.py","p18_wdg02_h007/world.py","p18_wdg02_h007/H007_PROTOCOL.json"]
 
 def freeze():
     p=json.loads((HERE/"plan.json").read_bytes())
