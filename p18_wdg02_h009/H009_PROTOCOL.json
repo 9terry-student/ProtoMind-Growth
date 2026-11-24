@@ -1,0 +1,137 @@
+{
+  "research_id": "H-P18-H009-COMPOSITIONAL-CONCEPT-DISCOVERY",
+  "program_id": "WDG-02 / World Discovery (Development Only)",
+  "scientific_status": "DEVELOPMENT_ONLY / SCIENTIFIC_HOLD",
+  "verification_status": "NOT_INDEPENDENTLY_VERIFIED",
+  "base_h008_head": "9cc08291b98f639517d3bccc79e781389b389146",
+  "protected_heads": {
+    "H005": "ad380f25d538ad70d794422c704ad75c1a99b83d",
+    "H006": "2662389eafcde5c5d650474c12d366875dfa49a9",
+    "H007": "a069df9a56cafb90bb9384846bf35af66040b21d",
+    "H008": "9cc08291b98f639517d3bccc79e781389b389146"
+  },
+  "hypotheses": ["H9-A", "H9-B", "H9-C", "H9-D", "H9-E", "H9-F"],
+  "verdict_taxonomy": [
+    "SUPPORTED_IN_DEVELOPMENT",
+    "COUNTEREXAMPLE_OBSERVED",
+    "EQUIVALENCE_SUPPORTED",
+    "INCONCLUSIVE"
+  ],
+  "equivalence_margin_mse": 0.015,
+  "bootstrap_samples": 4000,
+  "alpha": 0.05,
+  "compute_policy": {
+    "max_workers": 8,
+    "torch_num_threads": 1,
+    "deterministic_torch": true,
+    "max_phase_wall_seconds": 600
+  },
+  "phases": {
+    "phase1": {
+      "name": "Compositional Concept Formation & Causal Interventions (H9-B / H9-D / H9-E / H9-F)",
+      "families": {
+        "H9_COMP_ABC": [921101, 921102, 921103, 921104, 921105, 921106, 921107, 921108, 921109, 921110],
+        "H9_EASY_CONTROL": [921201, 921202, 921203, 921204, 921205, 921206],
+        "H9_FALSE_COMP_TRAP": [921301, 921302, 921303, 921304, 921305, 921306],
+        "H9_UNIDENT_SCOPE": [921401, 921402, 921403, 921404, 921405, 921406]
+      },
+      "arms": [
+        "COMPOSITION_FULL",
+        "COMPOSITION_BLOCK",
+        "STATIC_WITH_REVISION",
+        "FIXED_COMPOSITION",
+        "RANDOM_COMPOSITION",
+        "CONTENT_SWAP",
+        "REPLAY_NEURAL_WITH_REVISION",
+        "MODULAR_NEURAL",
+        "ORACLE_STRUCTURE"
+      ],
+      "post_discovery_interventions": [
+        "INF_BLOCK_RELEVANT",
+        "INF_BLOCK_UNRELATED",
+        "INF_CONTENT_SWAP",
+        "INF_PERTURB_CONCEPT",
+        "INF_RESTORE_ORIGINAL"
+      ],
+      "stage_budgets": {
+        "A_steps": 48,
+        "B_steps": 48,
+        "C_steps": 32,
+        "goal_horizon": 3,
+        "n_goals": 8,
+        "holdout_n": 160
+      }
+    },
+    "phase2": {
+      "name": "High-Fanout / Few-Shot Shared Factor Utility Boundary (H9-A / H9-D / H9-E)",
+      "families": {
+        "H9A_SHARED_CLEAN": [922101, 922102, 922103, 922104, 922105, 922106],
+        "H9A_SHARED_CORR_NOISE": [922201, 922202, 922203, 922204, 922205, 922206],
+        "H9A_PRIVATE_SHIFT_ONLY": [922301, 922302, 922303, 922304, 922305, 922306],
+        "H9A_MISSPECIFIED_SHARING": [922401, 922402, 922403, 922404, 922405, 922406]
+      },
+      "K_grid": [4, 12, 24],
+      "n_post_grid": [1, 3, 6, 12, 24],
+      "n_pre_steps": 42,
+      "holdout_n": 120,
+      "arms": [
+        "CORE_SHARED_REVISION",
+        "INDEP_RIDGE_REV",
+        "MULTI_OUTPUT_RIDGE",
+        "FIXED_LOWRANK_REV",
+        "HIERARCHICAL_SHRINKAGE",
+        "MULTITASK_NEURAL_REV"
+      ]
+    },
+    "phase3": {
+      "name": "Hypothesis-Re-Executing Failure Memory Content (H9-C / H9-E)",
+      "families": {
+        "H9C_FM_MULTI_DIR": [923101, 923102, 923103, 923104, 923105, 923106, 923107, 923108],
+        "H9C_FM_REVALID": [923201, 923202, 923203, 923204, 923205, 923206, 923207, 923208],
+        "H9C_FM_MISAPPLIED_TRAP": [923301, 923302, 923303, 923304, 923305, 923306]
+      },
+      "arms": [
+        "FAILURE_CONTENT_FULL",
+        "FAILURE_CONTENT_BLOCK",
+        "FAILURE_CONTENT_SHUFFLED",
+        "FAILURE_EXISTS_ONLY",
+        "GLOBAL_LEVERAGE",
+        "RANDOM_QUERY",
+        "PERMANENT_REJECTION",
+        "EXPERIENCE_REPLAY"
+      ],
+      "stage_budgets": {
+        "A_steps": 36,
+        "C_steps": 36,
+        "D_menu_queries": 8,
+        "D_menu_size": 24,
+        "holdout_n": 140
+      }
+    },
+    "phase4": {
+      "name": "Continuous Cumulative Discovery A->B->C->D & Upstream Refutation Propagation (H9-B / H9-F / H9-E / H9-D)",
+      "families": {
+        "H9D_UPSTREAM_REFUTED": [924101, 924102, 924103, 924104, 924105, 924106, 924107, 924108],
+        "H9D_UNSEEN_COMBO": [924201, 924202, 924203, 924204, 924205, 924206, 924207, 924208]
+      },
+      "arms": [
+        "CUMULATIVE_FULL",
+        "PRE_DISCOVERY_BLOCK_C1",
+        "POST_DISCOVERY_BLOCK_C1",
+        "RESTORE_C1_PRE_C",
+        "STATIC_WITH_REVISION",
+        "REPLAY_NEURAL_WITH_REVISION",
+        "MODULAR_NEURAL"
+      ],
+      "stage_budgets": {
+        "A_steps": 48,
+        "B_steps": 48,
+        "C_steps": 36,
+        "D_steps": 24,
+        "goal_horizon": 3,
+        "n_goals": 8,
+        "holdout_n": 160
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+============================= test session starts =============================
+platform win32 -- Python 3.13.2, pytest-9.1.1, pluggy-1.6.0
+rootdir: C:\pm-ag-p18-h009
+plugins: anyio-4.14.0
+collected 25 items
+
+p18_wdg02_h009\test_h009.py .F...                                        [ 20%]
+p18_wdg01_h005\test_h005.py .....                                        [ 40%]
+p18_wdg01_h006\test_h006.py .....                                        [ 60%]
+p18_wdg02_h007\test_h007.py .....                                        [ 80%]
+p18_wdg02_h008\test_h008.py .....                                        [100%]
+
+================================== FAILURES ===================================
+_____________________ test_h009_seed_audit_zero_overlaps ______________________
+
+    def test_h009_seed_audit_zero_overlaps():
+        """Verify all 90 H009 seeds have zero overlap with all prior seeds + quarantined 771105."""
+        proto = _load_protocol()
+        audit = audit_h009_seeds(proto)
+>       assert audit["total_h009_seeds"] == 90
+E       assert 140 == 90
+
+p18_wdg02_h009\test_h009.py:47: AssertionError
+-- generated xml file: C:\pm-h009-codex-evidence\CODEX_FINAL_REGRESSION.xml ---
+=========================== short test summary info ===========================
+FAILED p18_wdg02_h009/test_h009.py::test_h009_seed_audit_zero_overlaps - asse...
+================== 1 failed, 24 passed in 103.52s (0:01:43) ===================
