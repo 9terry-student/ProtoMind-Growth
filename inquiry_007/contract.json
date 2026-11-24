@@ -1,0 +1,128 @@
+{
+  "hypothesis": "H-B-INQUIRY-007",
+  "title": "Structural Inquiry in Combinatorial Worlds",
+  "stage": "DEVELOPMENT_ONLY",
+  "parent": "2de18f4124b4db809d4a9f93e3d1b0c8ab4ee412",
+  "confirmation": "HOLD_SEPARATE_FROZEN_CONTRACT_AND_RESOURCES_REQUIRED",
+  "arms": [
+    "Q-STRUCT",
+    "A-STRUCT",
+    "Q-PLACEBO",
+    "R-STRUCT",
+    "Q-FIXED",
+    "A-FIXED"
+  ],
+  "regimes": {
+    "S16_B240": {
+      "n_sensors": 2,
+      "n_actions": 4,
+      "n_cells": 16,
+      "warmup_probes": 16,
+      "max_actions": 240,
+      "epoch_slots": 16,
+      "role": "backward_compatibility_full_coverage"
+    },
+    "S64_B192": {
+      "n_sensors": 4,
+      "n_actions": 4,
+      "n_cells": 64,
+      "warmup_probes": 16,
+      "max_actions": 192,
+      "epoch_slots": 16,
+      "role": "sub_coverage_combinatorial"
+    },
+    "S64_B448": {
+      "n_sensors": 4,
+      "n_actions": 4,
+      "n_cells": 64,
+      "warmup_probes": 16,
+      "max_actions": 448,
+      "epoch_slots": 16,
+      "role": "medium_coverage_budget_cross"
+    },
+    "S256_B400": {
+      "n_sensors": 6,
+      "n_actions": 4,
+      "n_cells": 256,
+      "warmup_probes": 16,
+      "max_actions": 400,
+      "epoch_slots": 16,
+      "role": "under_observed_combinatorial"
+    },
+    "S1024_B576": {
+      "n_sensors": 8,
+      "n_actions": 4,
+      "n_cells": 1024,
+      "warmup_probes": 16,
+      "max_actions": 576,
+      "epoch_slots": 16,
+      "role": "ultra_sparse_combinatorial"
+    }
+  },
+  "families": [
+    "sparse_causal",
+    "competing_aliased",
+    "conditional_regime",
+    "compositional_multi",
+    "unstructured_random",
+    "iid_null"
+  ],
+  "worlds_per_cell": 2,
+  "checkpoint_fractions": [0.25, 0.5, 0.75, 1.0],
+  "holdout_draws": 16,
+  "alpha": 0.05,
+  "looks": [8, 12, 16],
+  "max_scopes_per_world": 8,
+  "learner": {
+    "max_subset_order": 3,
+    "include_full_cell": true,
+    "occam_penalty_per_sensor": 0.7,
+    "full_cell_penalty_extra": 1.2,
+    "beta_prior": 0.5,
+    "evidence_temp": 0.5
+  },
+  "question": {
+    "min_weight": 0.04,
+    "target_min_gap": 0.22,
+    "min_mask_support": 1,
+    "scope_max_slots": 12
+  },
+  "stopping": {
+    "planning_horizon_slots": 48,
+    "marginal_slot_cost": 0.00025,
+    "min_residual_brier_total": 0.012,
+    "min_active_probes_before_stop": 16,
+    "min_reach_mean": 0.08
+  },
+  "gate": {
+    "min_pairs": 4,
+    "empirical_gap": 0.375,
+    "model_gap": 0.18,
+    "fit": 0.05,
+    "margin": 1.3862943611198906,
+    "reject": 0.0125
+  },
+  "efficiency": {
+    "equal_brier_tolerance": 0.005,
+    "discovered_excess_brier_max": 0.05,
+    "high_dim_regimes": ["S256_B400", "S1024_B576"],
+    "structured_families": [
+      "sparse_causal",
+      "competing_aliased",
+      "conditional_regime",
+      "compositional_multi"
+    ]
+  },
+  "auxiliary_long_horizon": {
+    "horizon_slots": 48,
+    "calibration_multiplier": 1.0,
+    "audit_regimes": ["S16_B240", "S64_B448", "S256_B400"]
+  },
+  "limits": {
+    "worker_wall_seconds": 60,
+    "worker_cpu_seconds": 30,
+    "worker_peak_rss_bytes": 268435456,
+    "max_response_bytes": 524288,
+    "total_cpu_seconds": 1800
+  }
+}
