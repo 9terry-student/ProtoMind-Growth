@@ -139,7 +139,7 @@ class Learner:
         d=self.active
         p=self.before_selection(obs)
         y=np.asarray(ys)
-        actual={k:float(rules_loss(np.asarray(v),y).mean()) for k,v in p.items()}
+        actual={k:float(rules_loss(np.asarray(p[k]),y).mean()) for k in ("reuse","fresh","repair")}
         for k,l in actual.items():
             feats=d["stats"][k]
             self.meta.append([feats,l-feats[1]])
