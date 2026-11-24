@@ -205,7 +205,7 @@ def tb_experiment(plan, run, ev, prior):
     restored = {}
     def design(step):
         if step == prior["warmup"]:
-            return verify_restore(run, None, restored, "intent", {})
+            return verify_restore(run, restored, "intent", {})
         return native("intent")
     active = 0
     setup_count = 0
