@@ -148,6 +148,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--smoke",action="store_true")
+    p.add_argument("--recover-root",type=int)
     a=p.parse_args()
     design,stamp=verified()
     cfg=design["tb"]
@@ -157,7 +158,9 @@ def main():
         (a.output/"smoke.json").write_bytes(encode(x))
         print(x["status"])
         return
-    for root in cfg["roots"]:
+    if a.recover_root is not None:
+        check(a.recover_root in cfg["roots"],"unregistered recovery root")
+    for root in cfg["roots"] if a.recover_root is None else [a.recover_root]:
         child=a.output/str(root)
         child.mkdir()
         try:

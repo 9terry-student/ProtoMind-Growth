@@ -31,6 +31,7 @@ class ScopeLearner(PanelLearner):
     def restore(self, sha, external=False):
         path=Path("/incoming/state.bin" if external else "/export/base.pt")
         check(sha256(path.read_bytes()).hexdigest()==sha,"checkpoint SHA mismatch")
+        self.adapter=self.build()
         self.adapter.load_checkpoint(path)
         self.slots=sorted(self.adapter.learner.discovered)
         self.lineage=[self.knowledge()]
