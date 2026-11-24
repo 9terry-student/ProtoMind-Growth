@@ -1,0 +1,100 @@
+{
+  "schema": "WDG01C6-v1",
+  "roots": [
+    {
+      "root": 1000027161301,
+      "condition": "separable",
+      "family": "linear"
+    },
+    {
+      "root": 1000027161339,
+      "condition": "separable",
+      "family": "interaction"
+    },
+    {
+      "root": 1000027161377,
+      "condition": "separable",
+      "family": "linear"
+    },
+    {
+      "root": 1000027161415,
+      "condition": "separable",
+      "family": "interaction"
+    },
+    {
+      "root": 1000027161453,
+      "condition": "overlap",
+      "family": "linear"
+    },
+    {
+      "root": 1000027161491,
+      "condition": "overlap",
+      "family": "interaction"
+    },
+    {
+      "root": 1000027161529,
+      "condition": "alias",
+      "family": "linear"
+    },
+    {
+      "root": 1000027161567,
+      "condition": "alias",
+      "family": "interaction"
+    },
+    {
+      "root": 1000027161605,
+      "condition": "same",
+      "family": "linear"
+    },
+    {
+      "root": 1000027161643,
+      "condition": "same",
+      "family": "interaction"
+    },
+    {
+      "root": 1000027161681,
+      "condition": "null",
+      "family": "linear"
+    },
+    {
+      "root": 1000027161719,
+      "condition": "null",
+      "family": "interaction"
+    }
+  ],
+  "training_rows": 72,
+  "checkpoints": [
+    24,
+    48,
+    72
+  ],
+  "restore_root": 1000027161301,
+  "per_root_wall_seconds": 120,
+  "rss_kib": 250000,
+  "science_gate": {
+    "minimum_pass_separable_roots": 3,
+    "regret_improvement_against_overwrite": 0.15,
+    "mse_relative_against_route_block": 0.2,
+    "max_legacy_mse_increase": 0.05,
+    "max_regret_excess_vs_rff": 0.1,
+    "max_null_false_promotions": 0
+  },
+  "method": {
+    "budget": [
+      2,
+      4,
+      8
+    ],
+    "queries": [
+      "wm-interference",
+      "planning",
+      "fixed-capacity",
+      "selective-reuse"
+    ],
+    "trials": 12,
+    "candidate_budget": 1,
+    "model": "DETERMINISTIC_SINGLE_POLICY",
+    "llm_tokens": 0
+  },
+  "official_seeds": []
+}
