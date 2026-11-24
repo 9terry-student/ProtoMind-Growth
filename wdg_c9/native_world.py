@@ -34,7 +34,7 @@ def t_world(root,index):
     rng=np.random.default_rng(root)
     mask=rng.permutation(6)
     polarity=rng.integers(0,2,6)
-    table=[[((x>>i)&1)^int(polarity[k]) for k,i in enumerate(mask)] for x in range(64)]
+    table=[[((x>>int(i))&1)^int(polarity[k]) for k,i in enumerate(mask)] for x in range(64)]
     hidden=[[a^b,c^d,e] for a,b,c,d,e,_ in table]
     sources=[]
     for j in (0,1):

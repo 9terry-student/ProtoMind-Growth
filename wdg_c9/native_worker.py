@@ -21,6 +21,8 @@ state=None
 
 def h_api():
     import numpy as np
+    os.environ.setdefault('USER','wdg')
+    os.environ.setdefault('LOGNAME','wdg')
     import torch
     from p18_adaptive_core_h012.core import Core, inputs
     return np,torch,Core,inputs
