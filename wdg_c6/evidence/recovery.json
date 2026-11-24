@@ -1,0 +1,86 @@
+{
+  "inspection": {
+    "attempt-1/remote-primary": {
+      "version": 1,
+      "kernel_ref": "terryterry9/pm-ag-cpu-d0ed78d6846d74c2bb3cc6b0",
+      "script_and_metadata_verified": true,
+      "bindings": {
+        "input_sha256": "40c763451a217f185a0fcfe24ed0b652c03a48a35916a9ec77db61bc625f88f5",
+        "source_sha256": "997f369b50f842144f9d1c1c75017bf68f31e6afb9ea3fdeced176f65dbdcdaf",
+        "harness_sha256": "583f89a925f80dc585cbde5801a2c8c2849067d0ffb72624d5834fcf002df447",
+        "runtime_sha256": "acba5d153cf66c6e4591654b40ad658a8c4d1b5f264da5b9ac9b9e6994b7a210"
+      },
+      "status": "HOLD_VERIFIED_FAILURE_ENVELOPE",
+      "classification": null,
+      "verified_child": false,
+      "release_authorized": false,
+      "watchdog_check": {
+        "package_compute_budget_seconds": 45.0,
+        "pinned_runner_sha256": "6cb6d0c904abaa938e958923dbb0aad646084552227309628c0ea4085264d607",
+        "diagnostic_exact_match": false,
+        "watchdog": "UNVERIFIED",
+        "method": "Compare the hash of the pinned runner's exact combined deadline message with an empty stderr tail."
+      }
+    },
+    "attempt-2/remote-primary": {
+      "version": 1,
+      "kernel_ref": "terryterry9/pm-ag-cpu-e41cc4b258452bbe7d732e0c",
+      "script_and_metadata_verified": true,
+      "bindings": {
+        "input_sha256": "40c763451a217f185a0fcfe24ed0b652c03a48a35916a9ec77db61bc625f88f5",
+        "source_sha256": "997f369b50f842144f9d1c1c75017bf68f31e6afb9ea3fdeced176f65dbdcdaf",
+        "harness_sha256": "9d247669fa57d2a26f1b8fcc62536d49448c66233fd3830fd76ffdf511cabb1c",
+        "runtime_sha256": "a7fb3a92b032564ed92bc39556a85495b88f8422f899cf95df1a781a7cf01bac"
+      },
+      "status": "EXISTING_CHILD_VERIFIED_AWAITING_REPLAY_PARITY",
+      "verified_child": true,
+      "returncode": 0,
+      "scientific_payload_sha256": "dd99da36f22c68833df796d28dbca4e6f68c441e8065f9934e3e081255d9f007",
+      "release_authorized": false,
+      "watchdog_check": {
+        "package_compute_budget_seconds": 45.0,
+        "pinned_runner_sha256": "6b78083c98c9866bd49db6848d5d69b5198fc8b8b48653090021369ef33d42e9",
+        "diagnostic_exact_match": false,
+        "watchdog": "UNVERIFIED",
+        "method": "Compare the hash of the pinned runner's exact combined deadline message with an empty stderr tail."
+      }
+    },
+    "attempt-2/remote-replay": {
+      "version": 1,
+      "kernel_ref": "terryterry9/pm-ag-cpu-cddb29211bad387f5dd5beea",
+      "script_and_metadata_verified": true,
+      "bindings": {
+        "input_sha256": "40c763451a217f185a0fcfe24ed0b652c03a48a35916a9ec77db61bc625f88f5",
+        "source_sha256": "997f369b50f842144f9d1c1c75017bf68f31e6afb9ea3fdeced176f65dbdcdaf",
+        "harness_sha256": "9d247669fa57d2a26f1b8fcc62536d49448c66233fd3830fd76ffdf511cabb1c",
+        "runtime_sha256": "a7fb3a92b032564ed92bc39556a85495b88f8422f899cf95df1a781a7cf01bac"
+      },
+      "status": "HOLD_VERIFIED_FAILURE_ENVELOPE",
+      "classification": "time_budget",
+      "verified_child": false,
+      "release_authorized": false,
+      "watchdog_check": {
+        "package_compute_budget_seconds": 33.328,
+        "pinned_runner_sha256": "6b78083c98c9866bd49db6848d5d69b5198fc8b8b48653090021369ef33d42e9",
+        "diagnostic_exact_match": true,
+        "watchdog": "COMBINED_WALL_DEADLINE",
+        "method": "Compare the hash of the pinned runner's exact combined deadline message with an empty stderr tail."
+      }
+    }
+  },
+  "primary_replay_same_input_source_harness_runtime": true,
+  "existing_verified_replay": "UNAVAILABLE_IN_V1_CACHE",
+  "status": "BLOCKED_NO_VERIFIED_REPLAY",
+  "operational_writes": 0,
+  "submissions": 0,
+  "tests": {
+    "recovery_probe_unittest": 3,
+    "synthetic_categories": [
+      "unit timeout",
+      "stall",
+      "spin",
+      "combined wall"
+    ],
+    "exact_pinned_message_match": true
+  }
+}

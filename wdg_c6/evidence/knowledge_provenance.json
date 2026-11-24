@@ -1,0 +1,85 @@
+{
+  "records": [
+    {
+      "id": "P18-H004-H006",
+      "path": "wdg_c4/evidence/p18_primary.json.gz",
+      "commit": "2dbbfbc84f41ff0382d4aef354faa1f6f603e2a3",
+      "sha256": "4a5935b5c61e49b339f14095a0de2ac79debd9bbf4bda659181f66ab225a3003",
+      "relations": [
+        "wm-interference"
+      ]
+    },
+    {
+      "id": "P18-H007-SHARED",
+      "path": "wdg_c5/evidence/main_primary-v1.json.gz",
+      "commit": "a8a065ecc7f5da233d3c54ac9635b110592dd0cf",
+      "sha256": "16a0748fd03463b031c9aa8cb02403bd710d227dfabd897552bb86844bb4bdfe",
+      "relations": [
+        "TB-GATE",
+        "P18-H007-REGIME"
+      ]
+    },
+    {
+      "id": "P18-H007-REGIME",
+      "path": "wdg_c5/evidence/continuation_primary-v1.json.gz",
+      "commit": "a8a065ecc7f5da233d3c54ac9635b110592dd0cf",
+      "sha256": "426a2f6b03fd5af19beab899a3ed3ac276fc77073f3247acefde3d1d1e05260a",
+      "relations": [
+        "TB-HARM",
+        "TB-GATE"
+      ]
+    },
+    {
+      "id": "TB-NECESSARY",
+      "path": "wdg_c3/evidence/tb_primary.json.gz",
+      "commit": "386e58aa2416fae92705a2a2a30e4f52c21530b6",
+      "sha256": "62468344c45a7cfdbd3655cf1822373ca52237112d6c5bfca021c92769b082ee",
+      "relations": [
+        "TB-HARM",
+        "TB-GATE"
+      ]
+    },
+    {
+      "id": "TB-HARM",
+      "path": "wdg_c3/evidence/tb_primary.json.gz",
+      "commit": "386e58aa2416fae92705a2a2a30e4f52c21530b6",
+      "sha256": "62468344c45a7cfdbd3655cf1822373ca52237112d6c5bfca021c92769b082ee",
+      "relations": [
+        "P18-H007-REGIME",
+        "TB-GATE"
+      ]
+    },
+    {
+      "id": "TB-GATE",
+      "path": "wdg_c4/evidence/tb_primary.json.gz",
+      "commit": "2dbbfbc84f41ff0382d4aef354faa1f6f603e2a3",
+      "sha256": "4209e906de2a844b08473b8a40b165f7d43ea8a334334d59323c21496559800a",
+      "relations": [
+        "TB-NECESSARY",
+        "P18-H007-SHARED"
+      ]
+    },
+    {
+      "id": "TB-INQUIRY",
+      "path": "wdg_c5/evidence/handoff_audit.json",
+      "commit": "a8a065ecc7f5da233d3c54ac9635b110592dd0cf",
+      "sha256": "7137b95304940b646593025e5a12e5d1caf87412011c3db466e655d25300d958",
+      "relations": [
+        "P18-H007-SHARED"
+      ]
+    },
+    {
+      "id": "P18-H007-SHIFT",
+      "path": "wdg_c5/evidence/main_primary-v1.json.gz",
+      "commit": "a8a065ecc7f5da233d3c54ac9635b110592dd0cf",
+      "sha256": "16a0748fd03463b031c9aa8cb02403bd710d227dfabd897552bb86844bb4bdfe",
+      "relations": [
+        "P18-H007-REGIME"
+      ]
+    }
+  ],
+  "learning_origin": "EXTERNAL_RESEARCH_AGENT",
+  "upstream_inquiry_fixed": "968c993545a4a1676822751edb4f189261b08c6f",
+  "upstream_inquiry_result": "7ca598399b1be4b22449325747715f07009b26ad",
+  "operating_research_memory_modified": false
+}
