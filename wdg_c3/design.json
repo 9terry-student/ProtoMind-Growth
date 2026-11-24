@@ -1,0 +1,71 @@
+{
+  "schema": "wdg01c3_core_causal_development_v1",
+  "official_seeds": [],
+  "tb": {
+    "core": "e21fa5bb02816df5dd2ea6eb4d9927078783ddac",
+    "physics_path": "wdg_c2/evidence/physics_primary.json",
+    "physics_digest": "ada6b7c30c702abe0155e9843cb162263ffe4868ed01233519494bda86e5ef32",
+    "root_order": "all 13 eligible in physics order",
+    "remap_root_indices": [
+      0,
+      1
+    ],
+    "episodes": 32,
+    "steps": 12,
+    "seed": 9232011,
+    "relation_gap": 0.24,
+    "goal_tolerance": 0.12,
+    "minimum_effect_roots": 2,
+    "wall_each_seconds": 180,
+    "rss_limit_kib": 900000
+  },
+  "p18": {
+    "core": "2662389eafcde5c5d650474c12d366875dfa49a9",
+    "roots": [
+      1000026940103,
+      1000026940539
+    ],
+    "prior_source": "p18_wdg01_h006/H006_PROTOCOL.json",
+    "budget": {
+      "A": 72,
+      "B": 54,
+      "C": 24,
+      "menu": 6,
+      "holdout": 40,
+      "goal_count": 8,
+      "goal_horizon": 3
+    },
+    "validation_B": 15,
+    "seed_offset": 7012,
+    "views": [
+      "NATIVE",
+      "SENSOR_ONLY",
+      "ACTION_ONLY",
+      "SENSOR_AND_ACTION",
+      "PARTIAL",
+      "NO_SHARE",
+      "ALIASED"
+    ],
+    "arms": [
+      "H006_NATIVE",
+      "H006_REUSE_BLOCKED",
+      "H006_ALIGNMENT_BLOCKED",
+      "H006_GATE_DISABLED",
+      "FRESH_CORE",
+      "SEPARATE_MODELS",
+      "STRONG_GENERAL_LEARNER"
+    ],
+    "neural_recipe": [
+      32,
+      0.015,
+      0.08,
+      5
+    ],
+    "max_a_delta": 0.025,
+    "min_b_gain": 0.005,
+    "wall_each_seconds": 360,
+    "rss_limit_kib": 1250000,
+    "matched_warmup_rows": 3,
+    "strong_mode": "ADAPT"
+  }
+}
