@@ -1,0 +1,31 @@
+{
+  "research_id": "H-P18-H010-RECURSIVE-CONCEPT-REUSE",
+  "protocol": "H010-DEV-v1",
+  "status": "DEVELOPMENT_ONLY / SCIENTIFIC_HOLD",
+  "parent": "ef223c73d713d5224ece94f51c0f4f9d5cb923bb",
+  "confirmation_allowed": false,
+  "families": {
+    "R1": [961101,961102,961103,961104,961105,961106,961107,961108],
+    "R2": [961201,961202,961203,961204,961205,961206,961207,961208],
+    "R3": [961301,961302,961303,961304,961305,961306,961307,961308],
+    "R4": [961401,961402,961403,961404,961405,961406,961407,961408],
+    "R5": [961501,961502,961503,961504,961505,961506,961507,961508],
+    "R6": [961601,961602,961603,961604,961605,961606,961607,961608]
+  },
+  "core_arms": ["RECURSIVE_FULL","C_NODE_PRE_BLOCK","C_NODE_POST_BLOCK","C_NODE_RESTORE","ATOMIC_ONLY","C_NODE_RANDOM","C_NODE_CONTENT_SWAP","FLATTENED_EQUIVALENT","STATIC_WITH_REVISION"],
+  "rivals": {"REPLAY_NEURAL":[32,90],"MODULAR_NEURAL":[32,90],"MODULAR_SMALL":[12,35]},
+  "stages": {"A":72,"B":72,"C":55,"D":28},
+  "holdout": 80,
+  "online_goals": 5,
+  "online_horizon": 3,
+  "success_mean_cost": 0.42,
+  "action_surcharge": 0.025,
+  "shared_cpu_ceiling_per_arm_s": 18,
+  "shared_worker_rss_ceiling_bytes": 1300000000,
+  "revisions": {"calibration_c":24,"adaptation_d":20},
+  "bootstrap": 4000,
+  "mse_equivalence_margin": 0.02,
+  "minimum_mean_goal_gain": 0.05,
+  "minimum_mean_mse_gain": 0.02,
+  "phase4_gate": "At R1, the paired 95% world intervals exclude zero in favor of full vs pre-block on both MSE and goal success, mean gains exceed both margins, and C reaches D in at least 4 of 8 worlds."
+}

@@ -1,0 +1,3381 @@
+{
+  "schema": "h010_causal_reuse_analysis_v1",
+  "generated_at_utc": "2026-11-24T14:44:38.446427+00:00",
+  "research_id": "H-P18-H010-RECURSIVE-CONCEPT-REUSE",
+  "scientific_status": "DEVELOPMENT_ONLY / SCIENTIFIC_HOLD",
+  "verification_status": "NOT_INDEPENDENTLY_VERIFIED",
+  "phase4_e_expansion_gate": {
+    "passed": false,
+    "criterion": "At R1, the paired 95% world intervals exclude zero in favor of full vs pre-block on both MSE and goal success, mean gains exceed both margins, and C reaches D in at least 4 of 8 worlds.",
+    "observed_r1_c_used_rate": 0.25,
+    "observed_r1_full_vs_pre_block_mse": {
+      "left": 0.5910311035477507,
+      "right": 0.78987783221759,
+      "delta": -0.19884672866983932,
+      "n_worlds": 8,
+      "ci95": [
+        -0.4453944330334104,
+        -0.010111574752953562
+      ],
+      "p": 0.125,
+      "wins_left_lower": 4,
+      "ties": 4,
+      "d_z": -0.5751275496513282,
+      "holm_within_family": 1.0
+    },
+    "observed_r1_full_vs_pre_block_success": {
+      "left": 0.6000000000000001,
+      "right": 0.5750000000000001,
+      "delta": 0.024999999999999994,
+      "n_worlds": 8,
+      "ci95": [
+        0.0,
+        0.07499999999999998
+      ],
+      "p": 1.0,
+      "wins_left_lower": 0,
+      "ties": 7,
+      "d_z": 0.35355339059327373,
+      "holm_within_family": 1.0
+    },
+    "e_expansion_executed": false
+  },
+  "c_node_blocking_purity": {
+    "passed": 48,
+    "total": 48
+  },
+  "mechanism_0_vs_1_root_cause": {
+    "0": {
+      "counts": {
+        "total": 24,
+        "c_composed": 17,
+        "c_full_ab": 15,
+        "d_selected_c_any": 15,
+        "d_selected_composed_c": 11
+      },
+      "mean_cv_mse": {
+        "A": 0.1381284141444365,
+        "B": 0.3147013060644038,
+        "C": 0.2612780837291659,
+        "D": 0.374769273522151
+      }
+    },
+    "1": {
+      "counts": {
+        "total": 24,
+        "d_selected_c_any": 10,
+        "c_composed": 4,
+        "c_full_ab": 1,
+        "d_selected_composed_c": 1
+      },
+      "mean_cv_mse": {
+        "A": 0.47523453307962454,
+        "B": 0.10750430082214853,
+        "C": 0.6600246691979872,
+        "D": 0.875846137251966
+      }
+    }
+  },
+  "reuse_funnel_by_family": {
+    "R1": {
+      "stage_counts": {
+        "1_c_generated": 8,
+        "3_c_registered_in_d": 8,
+        "4_c_evaluated_in_d": 8,
+        "5_c_beats_d_base_raw_cv": 8,
+        "2_c_composed_from_ab": 3,
+        "2b_c_composed_both_ab": 2,
+        "6_c_passes_d_penalty_gate": 6,
+        "7_d_connected_to_c_any": 4,
+        "7b_d_connected_to_composed_c": 2,
+        "8a_functional_mse_gain_vs_pre_block": 4,
+        "8b_functional_goal_gain_vs_pre_block": 1
+      },
+      "worlds": [
+        {
+          "seed": 961101,
+          "mechanism": 1,
+          "a_cv_mse": 0.6180583359900447,
+          "b_cv_mse": 0.1520120280565318,
+          "c_base_cv": 0.628143653563784,
+          "c_ab_cv": 0.7970291810133914,
+          "c_ab_penalized": 0.9245538499755339,
+          "c_parents": [],
+          "c_cv_mse": 0.628143653563784,
+          "d_base_cv": 0.8325654457078429,
+          "d_best_c_raw_cv": 0.7446902952765736,
+          "d_best_c_raw_parents": [
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.8042655188986996,
+          "d_parents": [],
+          "d_cv_mse": 0.8325654457078429,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_FAILED_AND_STAGE_D_PENALTY_REJECTED_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.7383657614524692,
+            "C_NODE_PRE_BLOCK": 0.7383657614524692,
+            "C_NODE_POST_BLOCK": 0.7383657614524692,
+            "MODULAR_NEURAL": 0.16050305105458923,
+            "MODULAR_SMALL": 0.19768112208615288,
+            "REPLAY_NEURAL": 0.2220309924091751
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.2,
+            "C_NODE_PRE_BLOCK": 0.2,
+            "MODULAR_NEURAL": 0.6,
+            "MODULAR_SMALL": 0.6,
+            "REPLAY_NEURAL": 0.6
+          }
+        },
+        {
+          "seed": 961102,
+          "mechanism": 0,
+          "a_cv_mse": 0.15344599332966272,
+          "b_cv_mse": 0.19474458674795303,
+          "c_base_cv": 0.2369687225343208,
+          "c_ab_cv": 0.19554647008120513,
+          "c_ab_penalized": 0.22683390529419792,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.19554647008120513,
+          "d_base_cv": 0.5500708213643587,
+          "d_best_c_raw_cv": 0.27967339303696126,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.324421135922875,
+          "d_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_cv_mse": 0.27967339303696126,
+          "c_composed": true,
+          "d_connected_c_any": true,
+          "recursive_c_used": true,
+          "dropout_stage": "NONE_RECURSIVE_REUSED",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.25386112264832267,
+            "C_NODE_PRE_BLOCK": 0.938285866959055,
+            "C_NODE_POST_BLOCK": 0.42764576111168806,
+            "MODULAR_NEURAL": 0.04226381289349401,
+            "MODULAR_SMALL": 0.10716465369133085,
+            "REPLAY_NEURAL": 0.0680606941516109
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 1.0,
+            "C_NODE_PRE_BLOCK": 1.0,
+            "MODULAR_NEURAL": 1.0,
+            "MODULAR_SMALL": 1.0,
+            "REPLAY_NEURAL": 1.0
+          }
+        },
+        {
+          "seed": 961103,
+          "mechanism": 1,
+          "a_cv_mse": 0.5610254621650194,
+          "b_cv_mse": 0.1324198809130804,
+          "c_base_cv": 0.4467754499044897,
+          "c_ab_cv": 0.46047319440086865,
+          "c_ab_penalized": 0.5341489055050076,
+          "c_parents": [],
+          "c_cv_mse": 0.4467754499044897,
+          "d_base_cv": 0.7363919398586173,
+          "d_best_c_raw_cv": 0.6336095149533209,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.7349870373458521,
+          "d_parents": [],
+          "d_cv_mse": 0.7363919398586173,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_FAILED_AND_STAGE_D_PENALTY_REJECTED_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 1.165752528862093,
+            "C_NODE_PRE_BLOCK": 1.165752528862093,
+            "C_NODE_POST_BLOCK": 1.165752528862093,
+            "MODULAR_NEURAL": 0.2105557562252344,
+            "MODULAR_SMALL": 0.3166935300534507,
+            "REPLAY_NEURAL": 0.31528675447042653
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.6,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.6,
+            "MODULAR_SMALL": 0.6,
+            "REPLAY_NEURAL": 0.6
+          }
+        },
+        {
+          "seed": 961104,
+          "mechanism": 0,
+          "a_cv_mse": 0.1365831126778271,
+          "b_cv_mse": 0.6633267397193502,
+          "c_base_cv": 0.3131472464104573,
+          "c_ab_cv": 0.3012250388543541,
+          "c_ab_penalized": 0.3494210450710507,
+          "c_parents": [],
+          "c_cv_mse": 0.3131472464104573,
+          "d_base_cv": 0.5252718851542485,
+          "d_best_c_raw_cv": 0.41587129233394593,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.48241069910737727,
+          "d_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_cv_mse": 0.41587129233394593,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_PENALTY_REJECTED_COMPOSITION_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.23668764383185179,
+            "C_NODE_PRE_BLOCK": 0.27577747720974966,
+            "C_NODE_POST_BLOCK": 0.3264721989469851,
+            "MODULAR_NEURAL": 0.0716294224428862,
+            "MODULAR_SMALL": 0.16468628518059467,
+            "REPLAY_NEURAL": 0.08767610746452507
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.6,
+            "C_NODE_PRE_BLOCK": 0.4,
+            "MODULAR_NEURAL": 0.4,
+            "MODULAR_SMALL": 0.6,
+            "REPLAY_NEURAL": 0.8
+          }
+        },
+        {
+          "seed": 961105,
+          "mechanism": 1,
+          "a_cv_mse": 0.7045418142628255,
+          "b_cv_mse": 0.0839356703046468,
+          "c_base_cv": 0.891926692877291,
+          "c_ab_cv": 0.9277083388935389,
+          "c_ab_penalized": 1.076141673116505,
+          "c_parents": [],
+          "c_cv_mse": 0.891926692877291,
+          "d_base_cv": 0.875468574673872,
+          "d_best_c_raw_cv": 0.5887156283735836,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.6829101289133569,
+          "d_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_cv_mse": 0.5887156283735836,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.7954324120428119,
+            "C_NODE_PRE_BLOCK": 1.6208888990671657,
+            "C_NODE_POST_BLOCK": 0.9092040402821777,
+            "MODULAR_NEURAL": 0.17982165182961676,
+            "MODULAR_SMALL": 0.2274539114346589,
+            "REPLAY_NEURAL": 0.2763255736943782
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.4,
+            "C_NODE_PRE_BLOCK": 0.4,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 0.6
+          }
+        },
+        {
+          "seed": 961106,
+          "mechanism": 0,
+          "a_cv_mse": 0.08028716857104626,
+          "b_cv_mse": 0.19387991576012584,
+          "c_base_cv": 0.43524316458809126,
+          "c_ab_cv": 0.16751046064895456,
+          "c_ab_penalized": 0.19431213435278727,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.16751046064895456,
+          "d_base_cv": 0.39767337796574853,
+          "d_best_c_raw_cv": 0.27404333560800714,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.3021499627650325,
+          "d_parents": [
+            "C.0"
+          ],
+          "d_cv_mse": 0.27976848404169674,
+          "c_composed": true,
+          "d_connected_c_any": true,
+          "recursive_c_used": true,
+          "dropout_stage": "NONE_RECURSIVE_REUSED",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.16519339980849748,
+            "C_NODE_PRE_BLOCK": 0.2069961644542281,
+            "C_NODE_POST_BLOCK": 0.3174949584616479,
+            "MODULAR_NEURAL": 0.08094310109573444,
+            "MODULAR_SMALL": 0.15929871210105057,
+            "REPLAY_NEURAL": 0.11997007467151696
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.8,
+            "C_NODE_PRE_BLOCK": 0.8,
+            "MODULAR_NEURAL": 1.0,
+            "MODULAR_SMALL": 1.0,
+            "REPLAY_NEURAL": 1.0
+          }
+        },
+        {
+          "seed": 961107,
+          "mechanism": 1,
+          "a_cv_mse": 0.39690507157763955,
+          "b_cv_mse": 0.08889104401265162,
+          "c_base_cv": 0.5154750001860314,
+          "c_ab_cv": 0.5320405626658395,
+          "c_ab_penalized": 0.6171670526923738,
+          "c_parents": [
+            "A.0"
+          ],
+          "c_cv_mse": 0.44404850812225716,
+          "d_base_cv": 0.5495160184663982,
+          "d_best_c_raw_cv": 0.43155578417997253,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.5006047096487681,
+          "d_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "d_cv_mse": 0.4243863658736055,
+          "c_composed": true,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_PARTIAL_OR_NOISY_SO_D_PREFERRED_OTHER_PARENTS",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.8819560113745089,
+            "C_NODE_PRE_BLOCK": 0.8819560113745089,
+            "C_NODE_POST_BLOCK": 0.8819560113745089,
+            "MODULAR_NEURAL": 0.25109489903842175,
+            "MODULAR_SMALL": 0.29258788943314196,
+            "REPLAY_NEURAL": 0.34870198580308237
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.2,
+            "C_NODE_PRE_BLOCK": 0.2,
+            "MODULAR_NEURAL": 0.4,
+            "MODULAR_SMALL": 0.4,
+            "REPLAY_NEURAL": 0.4
+          }
+        },
+        {
+          "seed": 961108,
+          "mechanism": 0,
+          "a_cv_mse": 0.07896257200909726,
+          "b_cv_mse": 0.4851633720886786,
+          "c_base_cv": 0.28136614883115757,
+          "c_ab_cv": 0.24787858959465076,
+          "c_ab_penalized": 0.28753916392979484,
+          "c_parents": [],
+          "c_cv_mse": 0.28136614883115757,
+          "d_base_cv": 0.7189350711662893,
+          "d_best_c_raw_cv": 0.5123980292378697,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.5943817139159289,
+          "d_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "d_cv_mse": 0.42845188451039806,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_PENALTY_REJECTED_AND_D_PREFERRED_AB",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.49099994836145056,
+            "C_NODE_PRE_BLOCK": 0.49099994836145056,
+            "C_NODE_POST_BLOCK": 0.49099994836145056,
+            "MODULAR_NEURAL": 0.14339108034137177,
+            "MODULAR_SMALL": 0.2507218637069926,
+            "REPLAY_NEURAL": 0.16279965248405984
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 1.0,
+            "C_NODE_PRE_BLOCK": 1.0,
+            "MODULAR_NEURAL": 1.0,
+            "MODULAR_SMALL": 1.0,
+            "REPLAY_NEURAL": 1.0
+          }
+        }
+      ]
+    },
+    "R2": {
+      "stage_counts": {
+        "1_c_generated": 8,
+        "3_c_registered_in_d": 8,
+        "4_c_evaluated_in_d": 8,
+        "5_c_beats_d_base_raw_cv": 5,
+        "6_c_passes_d_penalty_gate": 4,
+        "7_d_connected_to_c_any": 1,
+        "2_c_composed_from_ab": 4,
+        "2b_c_composed_both_ab": 2
+      },
+      "worlds": [
+        {
+          "seed": 961201,
+          "mechanism": 1,
+          "a_cv_mse": 0.2316561562295249,
+          "b_cv_mse": 0.055057479053990804,
+          "c_base_cv": 0.6365708677391712,
+          "c_ab_cv": 0.7416376350268779,
+          "c_ab_penalized": 0.8602996566311782,
+          "c_parents": [],
+          "c_cv_mse": 0.6365708677391712,
+          "d_base_cv": 0.3748882796367314,
+          "d_best_c_raw_cv": 0.2707844265671487,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.31410993481789246,
+          "d_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_cv_mse": 0.2707844265671487,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.24582637797671802,
+            "C_NODE_PRE_BLOCK": 0.18083399261020178,
+            "C_NODE_POST_BLOCK": 0.29721835062643176,
+            "MODULAR_NEURAL": 0.046197946245734145,
+            "MODULAR_SMALL": 0.17488776384254895,
+            "REPLAY_NEURAL": 0.0695591040991981
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.4,
+            "C_NODE_PRE_BLOCK": 0.4,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 0.8
+          }
+        },
+        {
+          "seed": 961202,
+          "mechanism": 0,
+          "a_cv_mse": 0.10908077291844155,
+          "b_cv_mse": 0.24282712367791426,
+          "c_base_cv": 0.32815407506294525,
+          "c_ab_cv": 0.2747048664865262,
+          "c_ab_penalized": 0.3186576451243704,
+          "c_parents": [
+            "A.0"
+          ],
+          "c_cv_mse": 0.21582654496019102,
+          "d_base_cv": 0.17888115780250652,
+          "d_best_c_raw_cv": 0.27581972506745284,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.31995088107824526,
+          "d_parents": [],
+          "d_cv_mse": 0.17888115780250652,
+          "c_composed": true,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_PARTIAL_OR_NOISY_SO_D_PREFERRED_OTHER_PARENTS",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.10074848153990115,
+            "C_NODE_PRE_BLOCK": 0.10074848153990115,
+            "C_NODE_POST_BLOCK": 0.10074848153990115,
+            "MODULAR_NEURAL": 0.028436295698810697,
+            "MODULAR_SMALL": 0.07889209927290344,
+            "REPLAY_NEURAL": 0.025981429636611098
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.8,
+            "C_NODE_PRE_BLOCK": 0.8,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 0.6,
+            "REPLAY_NEURAL": 0.8
+          }
+        },
+        {
+          "seed": 961203,
+          "mechanism": 1,
+          "a_cv_mse": 0.6218599407647664,
+          "b_cv_mse": 0.14368698991545475,
+          "c_base_cv": 0.5168869930778645,
+          "c_ab_cv": 0.7147221019877091,
+          "c_ab_penalized": 0.8290776383057425,
+          "c_parents": [],
+          "c_cv_mse": 0.5168869930778645,
+          "d_base_cv": 0.631435121469601,
+          "d_best_c_raw_cv": 0.4913519237273906,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.5699682315237731,
+          "d_parents": [
+            "A.0"
+          ],
+          "d_cv_mse": 0.5203144205547695,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_AND_D_UPSTREAM_UNDERFIT_OR_BASIS_MISMATCH",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.5936172843608218,
+            "C_NODE_PRE_BLOCK": 0.5936172843608218,
+            "C_NODE_POST_BLOCK": 0.5936172843608218,
+            "MODULAR_NEURAL": 0.022996927617848953,
+            "MODULAR_SMALL": 0.17654422534824454,
+            "REPLAY_NEURAL": 0.05688244944124464
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.6,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 0.8
+          }
+        },
+        {
+          "seed": 961204,
+          "mechanism": 0,
+          "a_cv_mse": 0.1694264900884332,
+          "b_cv_mse": 0.31518578518487267,
+          "c_base_cv": 0.26504434269730587,
+          "c_ab_cv": 0.5077508800686271,
+          "c_ab_penalized": 0.5889910208796074,
+          "c_parents": [],
+          "c_cv_mse": 0.26504434269730587,
+          "d_base_cv": 0.128772262192729,
+          "d_best_c_raw_cv": 0.12436646707427809,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.1442651018061626,
+          "d_parents": [
+            "B.0"
+          ],
+          "d_cv_mse": 0.1055237103820553,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_FAILED_AND_STAGE_D_PENALTY_REJECTED_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.17991822314040046,
+            "C_NODE_PRE_BLOCK": 0.17991822314040046,
+            "C_NODE_POST_BLOCK": 0.17991822314040046,
+            "MODULAR_NEURAL": 0.013827067424265,
+            "MODULAR_SMALL": 0.05555183447355074,
+            "REPLAY_NEURAL": 0.013706534133267006
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.6,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.6,
+            "MODULAR_SMALL": 0.6,
+            "REPLAY_NEURAL": 0.6
+          }
+        },
+        {
+          "seed": 961205,
+          "mechanism": 1,
+          "a_cv_mse": 0.9304009255248548,
+          "b_cv_mse": 0.1267347079470229,
+          "c_base_cv": 1.606083919725127,
+          "c_ab_cv": 1.044348586337035,
+          "c_ab_penalized": 1.2114443601509606,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 1.044348586337035,
+          "d_base_cv": 1.1751684770355564,
+          "d_best_c_raw_cv": 0.6139722715712466,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.712207835022646,
+          "d_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "d_cv_mse": 0.4552797284670465,
+          "c_composed": true,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_PARTIAL_OR_NOISY_SO_D_PREFERRED_OTHER_PARENTS",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.7561740957632272,
+            "C_NODE_PRE_BLOCK": 0.7561740957632272,
+            "C_NODE_POST_BLOCK": 0.7561740957632272,
+            "MODULAR_NEURAL": 0.01481552950069962,
+            "MODULAR_SMALL": 0.1035426408350193,
+            "REPLAY_NEURAL": 0.03234276565201338
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.8,
+            "C_NODE_PRE_BLOCK": 0.8,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 0.8
+          }
+        },
+        {
+          "seed": 961206,
+          "mechanism": 0,
+          "a_cv_mse": 0.16900819561663788,
+          "b_cv_mse": 0.33124150309104866,
+          "c_base_cv": 0.8210232160421079,
+          "c_ab_cv": 0.40743917069215924,
+          "c_ab_penalized": 0.4726294380029047,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.40743917069215924,
+          "d_base_cv": 0.40105322160964774,
+          "d_best_c_raw_cv": 0.2885738169545382,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.3347456276672643,
+          "d_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "d_cv_mse": 0.2460248582444617,
+          "c_composed": true,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_PARTIAL_OR_NOISY_SO_D_PREFERRED_OTHER_PARENTS",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.16366547392298486,
+            "C_NODE_PRE_BLOCK": 0.16366547392298486,
+            "C_NODE_POST_BLOCK": 0.16366547392298486,
+            "MODULAR_NEURAL": 0.02145866139953012,
+            "MODULAR_SMALL": 0.10804523096183245,
+            "REPLAY_NEURAL": 0.04358822413897658
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.8,
+            "C_NODE_PRE_BLOCK": 0.8,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 0.8
+          }
+        },
+        {
+          "seed": 961207,
+          "mechanism": 1,
+          "a_cv_mse": 0.588984750952667,
+          "b_cv_mse": 0.14558417641498755,
+          "c_base_cv": 0.6398555118792327,
+          "c_ab_cv": 0.8939535092556745,
+          "c_ab_penalized": 1.0369860707365823,
+          "c_parents": [
+            "A.0"
+          ],
+          "c_cv_mse": 0.5371594888728707,
+          "d_base_cv": 0.5394229486872878,
+          "d_best_c_raw_cv": 0.5677556415395573,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.6422688328019531,
+          "d_parents": [],
+          "d_cv_mse": 0.5394229486872878,
+          "c_composed": true,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_PARTIAL_OR_NOISY_SO_D_PREFERRED_OTHER_PARENTS",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.5347014822100442,
+            "C_NODE_PRE_BLOCK": 0.5347014822100442,
+            "C_NODE_POST_BLOCK": 0.5347014822100442,
+            "MODULAR_NEURAL": 0.02910465182189361,
+            "MODULAR_SMALL": 0.08150523430809607,
+            "REPLAY_NEURAL": 0.05693838005623544
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.6,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 1.0,
+            "MODULAR_SMALL": 1.0,
+            "REPLAY_NEURAL": 1.0
+          }
+        },
+        {
+          "seed": 961208,
+          "mechanism": 0,
+          "a_cv_mse": 0.1211857952099438,
+          "b_cv_mse": 0.35705608246237763,
+          "c_base_cv": 0.17667845838862936,
+          "c_ab_cv": 0.22713504330700082,
+          "c_ab_penalized": 0.26347665023612094,
+          "c_parents": [],
+          "c_cv_mse": 0.17667845838862936,
+          "d_base_cv": 0.10408069899388854,
+          "d_best_c_raw_cv": 0.1225190214169298,
+          "d_best_c_raw_parents": [
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.13232054313028419,
+          "d_parents": [],
+          "d_cv_mse": 0.10408069899388854,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_AND_D_UPSTREAM_UNDERFIT_OR_BASIS_MISMATCH",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.2115736801571848,
+            "C_NODE_PRE_BLOCK": 0.2115736801571848,
+            "C_NODE_POST_BLOCK": 0.2115736801571848,
+            "MODULAR_NEURAL": 0.03695812425685331,
+            "MODULAR_SMALL": 0.07021422843778344,
+            "REPLAY_NEURAL": 0.03431750979651984
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.6,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 0.8
+          }
+        }
+      ]
+    },
+    "R3": {
+      "stage_counts": {
+        "1_c_generated": 8,
+        "3_c_registered_in_d": 8,
+        "4_c_evaluated_in_d": 8,
+        "5_c_beats_d_base_raw_cv": 8,
+        "6_c_passes_d_penalty_gate": 5,
+        "7_d_connected_to_c_any": 5,
+        "8a_functional_mse_gain_vs_pre_block": 2,
+        "2_c_composed_from_ab": 5,
+        "2b_c_composed_both_ab": 3,
+        "8b_functional_goal_gain_vs_pre_block": 3,
+        "7b_d_connected_to_composed_c": 3
+      },
+      "worlds": [
+        {
+          "seed": 961301,
+          "mechanism": 1,
+          "a_cv_mse": 0.38370856937649706,
+          "b_cv_mse": 0.12360217081411864,
+          "c_base_cv": 0.7329381068141031,
+          "c_ab_cv": 0.7683082836314908,
+          "c_ab_penalized": 0.8912376090125294,
+          "c_parents": [],
+          "c_cv_mse": 0.7329381068141031,
+          "d_base_cv": 0.44711575321428193,
+          "d_best_c_raw_cv": 0.22725404822520426,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.26361469594123693,
+          "d_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_cv_mse": 0.22725404822520426,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.3274643667283064,
+            "C_NODE_PRE_BLOCK": 0.3718146944809817,
+            "C_NODE_POST_BLOCK": 0.33781624522718257,
+            "MODULAR_NEURAL": 0.13565424715558244,
+            "MODULAR_SMALL": 0.13681022582959332,
+            "REPLAY_NEURAL": 0.1319277915546024
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.4,
+            "C_NODE_PRE_BLOCK": 0.4,
+            "MODULAR_NEURAL": 0.4,
+            "MODULAR_SMALL": 0.4,
+            "REPLAY_NEURAL": 0.4
+          }
+        },
+        {
+          "seed": 961302,
+          "mechanism": 0,
+          "a_cv_mse": 0.08157034808658287,
+          "b_cv_mse": 0.33926624903113733,
+          "c_base_cv": 0.6009894981604192,
+          "c_ab_cv": 0.3470216896449342,
+          "c_ab_penalized": 0.4025451599881236,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.3470216896449342,
+          "d_base_cv": 0.5204069719251901,
+          "d_best_c_raw_cv": 0.4660363596960239,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.5406021772473877,
+          "d_parents": [
+            "B.0"
+          ],
+          "d_cv_mse": 0.4517729126159774,
+          "c_composed": true,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_PARTIAL_OR_NOISY_SO_D_PREFERRED_OTHER_PARENTS",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.30028148151484946,
+            "C_NODE_PRE_BLOCK": 0.30028148151484946,
+            "C_NODE_POST_BLOCK": 0.30028148151484946,
+            "MODULAR_NEURAL": 0.06443987494110821,
+            "MODULAR_SMALL": 0.08094732034345356,
+            "REPLAY_NEURAL": 0.08402302033613533
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.6,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 0.6
+          }
+        },
+        {
+          "seed": 961303,
+          "mechanism": 1,
+          "a_cv_mse": 0.4119146467902358,
+          "b_cv_mse": 0.09583537995872159,
+          "c_base_cv": 0.5855386406581835,
+          "c_ab_cv": 0.769311378792344,
+          "c_ab_penalized": 0.892401199399119,
+          "c_parents": [],
+          "c_cv_mse": 0.5855386406581835,
+          "d_base_cv": 0.2753989304308219,
+          "d_best_c_raw_cv": 0.18217705845414844,
+          "d_best_c_raw_parents": [
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.19675122313048032,
+          "d_parents": [
+            "C.0"
+          ],
+          "d_cv_mse": 0.18217705845414844,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.17199019166804294,
+            "C_NODE_PRE_BLOCK": 0.1357754373233037,
+            "C_NODE_POST_BLOCK": 0.1903358566789277,
+            "MODULAR_NEURAL": 0.03629805861260435,
+            "MODULAR_SMALL": 0.10414887308785037,
+            "REPLAY_NEURAL": 0.047356972191973594
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.4,
+            "C_NODE_PRE_BLOCK": 0.2,
+            "MODULAR_NEURAL": 0.4,
+            "MODULAR_SMALL": 0.6,
+            "REPLAY_NEURAL": 0.4
+          }
+        },
+        {
+          "seed": 961304,
+          "mechanism": 0,
+          "a_cv_mse": 0.17336671149342744,
+          "b_cv_mse": 0.303480354651315,
+          "c_base_cv": 0.5779660499698137,
+          "c_ab_cv": 0.2827392039026396,
+          "c_ab_penalized": 0.32797747652706194,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.2827392039026396,
+          "d_base_cv": 0.1865328515865794,
+          "d_best_c_raw_cv": 0.15826324316132817,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.18358536206714066,
+          "d_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "d_cv_mse": 0.11017683644148098,
+          "c_composed": true,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_PARTIAL_OR_NOISY_SO_D_PREFERRED_OTHER_PARENTS",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.23280206620300153,
+            "C_NODE_PRE_BLOCK": 0.23280206620300153,
+            "C_NODE_POST_BLOCK": 0.23280206620300153,
+            "MODULAR_NEURAL": 0.07129448626191703,
+            "MODULAR_SMALL": 0.13056248790562125,
+            "REPLAY_NEURAL": 0.08553768582847783
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.2,
+            "C_NODE_PRE_BLOCK": 0.2,
+            "MODULAR_NEURAL": 0.2,
+            "MODULAR_SMALL": 0.2,
+            "REPLAY_NEURAL": 0.2
+          }
+        },
+        {
+          "seed": 961305,
+          "mechanism": 1,
+          "a_cv_mse": 0.35496226131238184,
+          "b_cv_mse": 0.07667150399523358,
+          "c_base_cv": 0.7323231875714195,
+          "c_ab_cv": 0.6556003980438948,
+          "c_ab_penalized": 0.7604964617309179,
+          "c_parents": [
+            "A.0"
+          ],
+          "c_cv_mse": 0.4503729670123141,
+          "d_base_cv": 0.42530374939721005,
+          "d_best_c_raw_cv": 0.3269765218072917,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.37929276529645833,
+          "d_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_cv_mse": 0.3269765218072917,
+          "c_composed": true,
+          "d_connected_c_any": true,
+          "recursive_c_used": true,
+          "dropout_stage": "NONE_RECURSIVE_REUSED",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.4964439207593635,
+            "C_NODE_PRE_BLOCK": 0.32544549394343214,
+            "C_NODE_POST_BLOCK": 0.3973331834275747,
+            "MODULAR_NEURAL": 0.10282115895338924,
+            "MODULAR_SMALL": 0.12934439551154234,
+            "REPLAY_NEURAL": 0.13998954267763866
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.2,
+            "C_NODE_PRE_BLOCK": 0.2,
+            "MODULAR_NEURAL": 0.2,
+            "MODULAR_SMALL": 0.4,
+            "REPLAY_NEURAL": 0.2
+          }
+        },
+        {
+          "seed": 961306,
+          "mechanism": 0,
+          "a_cv_mse": 0.1039534359530121,
+          "b_cv_mse": 0.33487268620741256,
+          "c_base_cv": 0.4756093262263965,
+          "c_ab_cv": 0.36695259341250924,
+          "c_ab_penalized": 0.4256650083585107,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.36695259341250924,
+          "d_base_cv": 0.1734683587406462,
+          "d_best_c_raw_cv": 0.1466033157556001,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.1628217170417939,
+          "d_parents": [
+            "C.0"
+          ],
+          "d_cv_mse": 0.15076084911277213,
+          "c_composed": true,
+          "d_connected_c_any": true,
+          "recursive_c_used": true,
+          "dropout_stage": "NONE_RECURSIVE_REUSED",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.20831254642611957,
+            "C_NODE_PRE_BLOCK": 0.1907982355090338,
+            "C_NODE_POST_BLOCK": 0.1921265739802257,
+            "MODULAR_NEURAL": 0.1781115699073573,
+            "MODULAR_SMALL": 0.12167298614435156,
+            "REPLAY_NEURAL": 0.16307554245134992
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.8,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.6,
+            "MODULAR_SMALL": 0.6,
+            "REPLAY_NEURAL": 0.4
+          }
+        },
+        {
+          "seed": 961307,
+          "mechanism": 1,
+          "a_cv_mse": 0.40194512736143495,
+          "b_cv_mse": 0.10068313620461436,
+          "c_base_cv": 0.3999534608734857,
+          "c_ab_cv": 0.4355147856876731,
+          "c_ab_penalized": 0.5051971513977007,
+          "c_parents": [],
+          "c_cv_mse": 0.3999534608734857,
+          "d_base_cv": 0.5800613796761864,
+          "d_best_c_raw_cv": 0.5623380864925733,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.652312180331385,
+          "d_parents": [],
+          "d_cv_mse": 0.5800613796761864,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_FAILED_AND_STAGE_D_PENALTY_REJECTED_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.19684848826271448,
+            "C_NODE_PRE_BLOCK": 0.19684848826271448,
+            "C_NODE_POST_BLOCK": 0.19684848826271448,
+            "MODULAR_NEURAL": 0.20835824040481626,
+            "MODULAR_SMALL": 0.12446261674195058,
+            "REPLAY_NEURAL": 0.131465248130635
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.0,
+            "C_NODE_PRE_BLOCK": 0.0,
+            "MODULAR_NEURAL": 0.4,
+            "MODULAR_SMALL": 0.0,
+            "REPLAY_NEURAL": 0.2
+          }
+        },
+        {
+          "seed": 961308,
+          "mechanism": 0,
+          "a_cv_mse": 0.196663229353452,
+          "b_cv_mse": 0.3647197826341392,
+          "c_base_cv": 0.3080849885172714,
+          "c_ab_cv": 0.25447068624037444,
+          "c_ab_penalized": 0.29518599603883433,
+          "c_parents": [
+            "A.0"
+          ],
+          "c_cv_mse": 0.25191786004286415,
+          "d_base_cv": 0.36474972217022505,
+          "d_best_c_raw_cv": 0.14236051425474616,
+          "d_best_c_raw_parents": [
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.15374935539512585,
+          "d_parents": [
+            "C.0"
+          ],
+          "d_cv_mse": 0.14236051425474616,
+          "c_composed": true,
+          "d_connected_c_any": true,
+          "recursive_c_used": true,
+          "dropout_stage": "NONE_RECURSIVE_REUSED",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.2335556971268808,
+            "C_NODE_PRE_BLOCK": 0.3555213952283165,
+            "C_NODE_POST_BLOCK": 0.2765817698731912,
+            "MODULAR_NEURAL": 0.1647889873586493,
+            "MODULAR_SMALL": 0.16385216418079793,
+            "REPLAY_NEURAL": 0.1848727756406203
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.8,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 0.8
+          }
+        }
+      ]
+    },
+    "R4": {
+      "stage_counts": {
+        "1_c_generated": 8,
+        "3_c_registered_in_d": 8,
+        "4_c_evaluated_in_d": 8,
+        "5_c_beats_d_base_raw_cv": 7,
+        "6_c_passes_d_penalty_gate": 7,
+        "7_d_connected_to_c_any": 4,
+        "8a_functional_mse_gain_vs_pre_block": 3,
+        "8b_functional_goal_gain_vs_pre_block": 1,
+        "2_c_composed_from_ab": 3,
+        "2b_c_composed_both_ab": 3,
+        "7b_d_connected_to_composed_c": 2
+      },
+      "worlds": [
+        {
+          "seed": 961401,
+          "mechanism": 1,
+          "a_cv_mse": 0.32858232679300275,
+          "b_cv_mse": 0.09394528226658795,
+          "c_base_cv": 0.793409038262469,
+          "c_ab_cv": 1.0122166310358685,
+          "c_ab_penalized": 1.1741712920016074,
+          "c_parents": [],
+          "c_cv_mse": 0.793409038262469,
+          "d_base_cv": 1.2676774801445632,
+          "d_best_c_raw_cv": 0.8103745272767354,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.9400344516410131,
+          "d_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "d_cv_mse": 0.7853598871733769,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_AND_D_UPSTREAM_UNDERFIT_OR_BASIS_MISMATCH",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 1.2894115232650694,
+            "C_NODE_PRE_BLOCK": 1.2894115232650694,
+            "C_NODE_POST_BLOCK": 1.2894115232650694,
+            "MODULAR_NEURAL": 0.3216373771518148,
+            "MODULAR_SMALL": 0.24723225710825164,
+            "REPLAY_NEURAL": 0.19666690642937718
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.4,
+            "C_NODE_PRE_BLOCK": 0.4,
+            "MODULAR_NEURAL": 0.4,
+            "MODULAR_SMALL": 0.0,
+            "REPLAY_NEURAL": 0.4
+          }
+        },
+        {
+          "seed": 961402,
+          "mechanism": 0,
+          "a_cv_mse": 0.08591630481496311,
+          "b_cv_mse": 0.22202412051909473,
+          "c_base_cv": 0.34641267900601697,
+          "c_ab_cv": 0.4807623678234414,
+          "c_ab_penalized": 0.557684346675192,
+          "c_parents": [],
+          "c_cv_mse": 0.34641267900601697,
+          "d_base_cv": 1.114591591006201,
+          "d_best_c_raw_cv": 0.7664449928060891,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.8871330215734388,
+          "d_parents": [
+            "C.0"
+          ],
+          "d_cv_mse": 0.8214194644198507,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.3899461475637077,
+            "C_NODE_PRE_BLOCK": 0.5804542870347651,
+            "C_NODE_POST_BLOCK": 0.4542518803911203,
+            "MODULAR_NEURAL": 0.07103382222055887,
+            "MODULAR_SMALL": 0.15562511765715686,
+            "REPLAY_NEURAL": 0.11761435875970432
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.8,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 1.0,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 1.0
+          }
+        },
+        {
+          "seed": 961403,
+          "mechanism": 1,
+          "a_cv_mse": 0.5057968405421214,
+          "b_cv_mse": 0.17357250943749003,
+          "c_base_cv": 1.4334340585797423,
+          "c_ab_cv": 2.4996075018254813,
+          "c_ab_penalized": 2.899544702117558,
+          "c_parents": [],
+          "c_cv_mse": 1.4334340585797423,
+          "d_base_cv": 0.8664934135189866,
+          "d_best_c_raw_cv": 0.6861091558858116,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.7958866208275414,
+          "d_parents": [
+            "A.0"
+          ],
+          "d_cv_mse": 0.6550793636810764,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_AND_D_UPSTREAM_UNDERFIT_OR_BASIS_MISMATCH",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.8680863107920604,
+            "C_NODE_PRE_BLOCK": 0.8680863107920604,
+            "C_NODE_POST_BLOCK": 0.8680863107920604,
+            "MODULAR_NEURAL": 0.2977622495984008,
+            "MODULAR_SMALL": 0.3071126720311191,
+            "REPLAY_NEURAL": 0.44292286078860144
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.4,
+            "C_NODE_PRE_BLOCK": 0.4,
+            "MODULAR_NEURAL": 1.0,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 0.4
+          }
+        },
+        {
+          "seed": 961404,
+          "mechanism": 0,
+          "a_cv_mse": 0.07885546741362505,
+          "b_cv_mse": 0.23913277423185786,
+          "c_base_cv": 0.39923983066576324,
+          "c_ab_cv": 0.20554268442374563,
+          "c_ab_penalized": 0.2384295139315449,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.20554268442374563,
+          "d_base_cv": 0.38865535787989974,
+          "d_best_c_raw_cv": 0.11954104787266286,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.1386676155322889,
+          "d_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_cv_mse": 0.11954104787266286,
+          "c_composed": true,
+          "d_connected_c_any": true,
+          "recursive_c_used": true,
+          "dropout_stage": "NONE_RECURSIVE_REUSED",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.292001837999032,
+            "C_NODE_PRE_BLOCK": 0.3683625789570311,
+            "C_NODE_POST_BLOCK": 0.46671348585419176,
+            "MODULAR_NEURAL": 0.0819909195609531,
+            "MODULAR_SMALL": 0.1609219916211552,
+            "REPLAY_NEURAL": 0.08886330315698496
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.6,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 0.8
+          }
+        },
+        {
+          "seed": 961405,
+          "mechanism": 1,
+          "a_cv_mse": 0.20532018464506543,
+          "b_cv_mse": 0.1410513505070337,
+          "c_base_cv": 0.6675118216030606,
+          "c_ab_cv": 0.6859148493436693,
+          "c_ab_penalized": 0.7956612252386563,
+          "c_parents": [],
+          "c_cv_mse": 0.6675118216030606,
+          "d_base_cv": 1.019352676901255,
+          "d_best_c_raw_cv": 0.5058956159121597,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.5621249995531181,
+          "d_parents": [
+            "C.0"
+          ],
+          "d_cv_mse": 0.5204861106973315,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 1.045096901116064,
+            "C_NODE_PRE_BLOCK": 0.8721702125546109,
+            "C_NODE_POST_BLOCK": 1.3006905193148373,
+            "MODULAR_NEURAL": 0.1920866190906887,
+            "MODULAR_SMALL": 0.28414888689581846,
+            "REPLAY_NEURAL": 0.3631000073961989
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.0,
+            "C_NODE_PRE_BLOCK": 0.4,
+            "MODULAR_NEURAL": 0.4,
+            "MODULAR_SMALL": 0.6,
+            "REPLAY_NEURAL": 0.8
+          }
+        },
+        {
+          "seed": 961406,
+          "mechanism": 0,
+          "a_cv_mse": 0.16268264934922205,
+          "b_cv_mse": 0.26482995429385403,
+          "c_base_cv": 0.38083313351007375,
+          "c_ab_cv": 0.2099496358116646,
+          "c_ab_penalized": 0.2435415775415309,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.2099496358116646,
+          "d_base_cv": 0.4941743380530272,
+          "d_best_c_raw_cv": 0.365214875400936,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.42364925546508575,
+          "d_parents": [
+            "A.0"
+          ],
+          "d_cv_mse": 0.2394097494442666,
+          "c_composed": true,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_PARTIAL_OR_NOISY_SO_D_PREFERRED_OTHER_PARENTS",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.3305468690528164,
+            "C_NODE_PRE_BLOCK": 0.3305468690528164,
+            "C_NODE_POST_BLOCK": 0.3305468690528164,
+            "MODULAR_NEURAL": 0.1088969149228208,
+            "MODULAR_SMALL": 0.1991701717660726,
+            "REPLAY_NEURAL": 0.15026664909673215
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.8,
+            "C_NODE_PRE_BLOCK": 0.8,
+            "MODULAR_NEURAL": 1.0,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 1.0
+          }
+        },
+        {
+          "seed": 961407,
+          "mechanism": 1,
+          "a_cv_mse": 0.3683162274391394,
+          "b_cv_mse": 0.10001719014973252,
+          "c_base_cv": 0.4311761830581922,
+          "c_ab_cv": 0.5822384380095241,
+          "c_ab_penalized": 0.675396588091048,
+          "c_parents": [],
+          "c_cv_mse": 0.4311761830581922,
+          "d_base_cv": 0.7609252727971587,
+          "d_best_c_raw_cv": 0.7899815914237432,
+          "d_best_c_raw_parents": [
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.8531801187376428,
+          "d_parents": [],
+          "d_cv_mse": 0.7609252727971587,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_AND_D_UPSTREAM_UNDERFIT_OR_BASIS_MISMATCH",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.9921682708251998,
+            "C_NODE_PRE_BLOCK": 0.9921682708251998,
+            "C_NODE_POST_BLOCK": 0.9921682708251998,
+            "MODULAR_NEURAL": 0.34527908262258356,
+            "MODULAR_SMALL": 0.4850077625682978,
+            "REPLAY_NEURAL": 0.40507081193253125
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.6,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 0.6,
+            "REPLAY_NEURAL": 0.8
+          }
+        },
+        {
+          "seed": 961408,
+          "mechanism": 0,
+          "a_cv_mse": 0.10672380758817847,
+          "b_cv_mse": 0.37643556431929276,
+          "c_base_cv": 0.3421866895779153,
+          "c_ab_cv": 0.2484194269781404,
+          "c_ab_penalized": 0.28816653529464287,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.2484194269781404,
+          "d_base_cv": 0.6599731514867798,
+          "d_best_c_raw_cv": 0.43672222936590205,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.5006980869909095,
+          "d_parents": [
+            "C.0"
+          ],
+          "d_cv_mse": 0.4636093398063976,
+          "c_composed": true,
+          "d_connected_c_any": true,
+          "recursive_c_used": true,
+          "dropout_stage": "NONE_RECURSIVE_REUSED",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.28278530983053424,
+            "C_NODE_PRE_BLOCK": 0.39004294370890796,
+            "C_NODE_POST_BLOCK": 0.4856983658199393,
+            "MODULAR_NEURAL": 0.13236476327561894,
+            "MODULAR_SMALL": 0.21544544496860954,
+            "REPLAY_NEURAL": 0.1225250558361318
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.4,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 1.0,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 1.0
+          }
+        }
+      ]
+    },
+    "R5": {
+      "stage_counts": {
+        "1_c_generated": 8,
+        "3_c_registered_in_d": 8,
+        "4_c_evaluated_in_d": 8,
+        "5_c_beats_d_base_raw_cv": 8,
+        "6_c_passes_d_penalty_gate": 6,
+        "7_d_connected_to_c_any": 6,
+        "8a_functional_mse_gain_vs_pre_block": 2,
+        "8b_functional_goal_gain_vs_pre_block": 2,
+        "2_c_composed_from_ab": 2,
+        "2b_c_composed_both_ab": 2,
+        "7b_d_connected_to_composed_c": 2
+      },
+      "worlds": [
+        {
+          "seed": 961501,
+          "mechanism": 1,
+          "a_cv_mse": 0.5118110836940778,
+          "b_cv_mse": 0.11170178701166522,
+          "c_base_cv": 1.047925615683208,
+          "c_ab_cv": 1.4654049108547729,
+          "c_ab_penalized": 1.6998696965915363,
+          "c_parents": [],
+          "c_cv_mse": 1.047925615683208,
+          "d_base_cv": 0.8761207574664892,
+          "d_best_c_raw_cv": 0.7215931824031496,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.8036235476879853,
+          "d_parents": [
+            "C.0"
+          ],
+          "d_cv_mse": 0.7440958774888752,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.8540954965759816,
+            "C_NODE_PRE_BLOCK": 1.4442854351320469,
+            "C_NODE_POST_BLOCK": 2.7381665230350922,
+            "MODULAR_NEURAL": 0.17404775933387803,
+            "MODULAR_SMALL": 0.21457491594437283,
+            "REPLAY_NEURAL": 0.2829472731521928
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.8,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.6,
+            "MODULAR_SMALL": 0.8,
+            "REPLAY_NEURAL": 0.8
+          }
+        },
+        {
+          "seed": 961502,
+          "mechanism": 0,
+          "a_cv_mse": 0.12319515768128476,
+          "b_cv_mse": 0.2856091239516414,
+          "c_base_cv": 0.41594853098186135,
+          "c_ab_cv": 0.43132292662295557,
+          "c_ab_penalized": 0.5003345948826284,
+          "c_parents": [],
+          "c_cv_mse": 0.41594853098186135,
+          "d_base_cv": 0.21407292087705157,
+          "d_best_c_raw_cv": 0.15782523383332542,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.18307727124665749,
+          "d_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_cv_mse": 0.15782523383332542,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 3.869267848529701,
+            "C_NODE_PRE_BLOCK": 3.366350816499767,
+            "C_NODE_POST_BLOCK": 4.21415560278813,
+            "MODULAR_NEURAL": 2.1057418668698293,
+            "MODULAR_SMALL": 2.5476434673686628,
+            "REPLAY_NEURAL": 2.4666517698142045
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.6,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 1.0,
+            "REPLAY_NEURAL": 0.8
+          }
+        },
+        {
+          "seed": 961503,
+          "mechanism": 1,
+          "a_cv_mse": 0.3780633329662129,
+          "b_cv_mse": 0.10343526204180253,
+          "c_base_cv": 0.41572047502271964,
+          "c_ab_cv": 0.6216446435085315,
+          "c_ab_penalized": 0.7211077864698966,
+          "c_parents": [],
+          "c_cv_mse": 0.41572047502271964,
+          "d_base_cv": 1.512320156682166,
+          "d_best_c_raw_cv": 1.293140654416791,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 1.5000431591234773,
+          "d_parents": [],
+          "d_cv_mse": 1.512320156682166,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_FAILED_AND_STAGE_D_PENALTY_REJECTED_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 1.3160636260028933,
+            "C_NODE_PRE_BLOCK": 1.3160636260028933,
+            "C_NODE_POST_BLOCK": 1.3160636260028933,
+            "MODULAR_NEURAL": 0.16909273275045533,
+            "MODULAR_SMALL": 0.1238727909689504,
+            "REPLAY_NEURAL": 0.31303555410933537
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.4,
+            "C_NODE_PRE_BLOCK": 0.4,
+            "MODULAR_NEURAL": 0.4,
+            "MODULAR_SMALL": 0.4,
+            "REPLAY_NEURAL": 0.4
+          }
+        },
+        {
+          "seed": 961504,
+          "mechanism": 0,
+          "a_cv_mse": 0.17326999835449527,
+          "b_cv_mse": 0.3587037253474545,
+          "c_base_cv": 0.5803519587178027,
+          "c_ab_cv": 0.21303743537334902,
+          "c_ab_penalized": 0.24712342503308485,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.21303743537334902,
+          "d_base_cv": 0.3818876100928725,
+          "d_best_c_raw_cv": 0.24580209649908413,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.28513043193893756,
+          "d_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_cv_mse": 0.24580209649908413,
+          "c_composed": true,
+          "d_connected_c_any": true,
+          "recursive_c_used": true,
+          "dropout_stage": "NONE_RECURSIVE_REUSED",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 1.505958314658169,
+            "C_NODE_PRE_BLOCK": 1.1376243436792115,
+            "C_NODE_POST_BLOCK": 3.527114246423106,
+            "MODULAR_NEURAL": 0.48892690334165356,
+            "MODULAR_SMALL": 1.3799039257079986,
+            "REPLAY_NEURAL": 0.5879350952639719
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 1.0,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 1.0,
+            "MODULAR_SMALL": 0.6,
+            "REPLAY_NEURAL": 1.0
+          }
+        },
+        {
+          "seed": 961505,
+          "mechanism": 1,
+          "a_cv_mse": 0.6762555554659011,
+          "b_cv_mse": 0.06820654878646616,
+          "c_base_cv": 0.5683578228558446,
+          "c_ab_cv": 0.5926750461800504,
+          "c_ab_penalized": 0.6875030535688584,
+          "c_parents": [],
+          "c_cv_mse": 0.5683578228558446,
+          "d_base_cv": 0.8998251539752227,
+          "d_best_c_raw_cv": 0.5003200049259703,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.5803712057141255,
+          "d_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_cv_mse": 0.5003200049259703,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.49488038669351175,
+            "C_NODE_PRE_BLOCK": 0.3805326979179702,
+            "C_NODE_POST_BLOCK": 0.3273884141258656,
+            "MODULAR_NEURAL": 0.14690365005525913,
+            "MODULAR_SMALL": 0.295758046474844,
+            "REPLAY_NEURAL": 0.11089363105426839
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.2,
+            "C_NODE_PRE_BLOCK": 0.2,
+            "MODULAR_NEURAL": 0.2,
+            "MODULAR_SMALL": 0.4,
+            "REPLAY_NEURAL": 0.2
+          }
+        },
+        {
+          "seed": 961506,
+          "mechanism": 0,
+          "a_cv_mse": 0.2215255704686804,
+          "b_cv_mse": 0.0967280936296262,
+          "c_base_cv": 0.29152870255155205,
+          "c_ab_cv": 0.19481167111256367,
+          "c_ab_penalized": 0.22598153849057384,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.19481167111256367,
+          "d_base_cv": 0.3997405026911265,
+          "d_best_c_raw_cv": 0.32430564182821037,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.36183115332717025,
+          "d_parents": [
+            "C.0"
+          ],
+          "d_cv_mse": 0.33502884567330576,
+          "c_composed": true,
+          "d_connected_c_any": true,
+          "recursive_c_used": true,
+          "dropout_stage": "NONE_RECURSIVE_REUSED",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.43239427743636727,
+            "C_NODE_PRE_BLOCK": 0.4941374254668574,
+            "C_NODE_POST_BLOCK": 0.890230046503951,
+            "MODULAR_NEURAL": 0.255727593466187,
+            "MODULAR_SMALL": 1.463739395272476,
+            "REPLAY_NEURAL": 0.22097673353387
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.4,
+            "C_NODE_PRE_BLOCK": 0.8,
+            "MODULAR_NEURAL": 1.0,
+            "MODULAR_SMALL": 1.0,
+            "REPLAY_NEURAL": 1.0
+          }
+        },
+        {
+          "seed": 961507,
+          "mechanism": 1,
+          "a_cv_mse": 0.5311823776373702,
+          "b_cv_mse": 0.10190041070417805,
+          "c_base_cv": 0.9100539429815798,
+          "c_ab_cv": 1.2648923656848166,
+          "c_ab_penalized": 1.4672751441943872,
+          "c_parents": [],
+          "c_cv_mse": 0.9100539429815798,
+          "d_base_cv": 1.5389271660375836,
+          "d_best_c_raw_cv": 1.30125965263551,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 1.5094611970571916,
+          "d_parents": [],
+          "d_cv_mse": 1.5389271660375836,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_FAILED_AND_STAGE_D_PENALTY_REJECTED_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 1.1050872307205268,
+            "C_NODE_PRE_BLOCK": 1.1050872307205268,
+            "C_NODE_POST_BLOCK": 1.1050872307205268,
+            "MODULAR_NEURAL": 0.33501193804612095,
+            "MODULAR_SMALL": 0.5390948645472612,
+            "REPLAY_NEURAL": 0.5343572275625645
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.6,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.4,
+            "MODULAR_SMALL": 0.2,
+            "REPLAY_NEURAL": 0.4
+          }
+        },
+        {
+          "seed": 961508,
+          "mechanism": 0,
+          "a_cv_mse": 0.13288027887453568,
+          "b_cv_mse": 0.4079259487526038,
+          "c_base_cv": 0.4163251922956013,
+          "c_ab_cv": 0.46372327048288164,
+          "c_ab_penalized": 0.5379189937601426,
+          "c_parents": [],
+          "c_cv_mse": 0.4163251922956013,
+          "d_base_cv": 0.4279878711572053,
+          "d_best_c_raw_cv": 0.1793573604424686,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.20805453811326358,
+          "d_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_cv_mse": 0.1793573604424686,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 1.3809957680245577,
+            "C_NODE_PRE_BLOCK": 0.8932275914439307,
+            "C_NODE_POST_BLOCK": 3.441913236637048,
+            "MODULAR_NEURAL": 0.5961718534688597,
+            "MODULAR_SMALL": 1.3383652968398692,
+            "REPLAY_NEURAL": 0.6245187231638726
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.4,
+            "C_NODE_PRE_BLOCK": 0.6,
+            "MODULAR_NEURAL": 0.6,
+            "MODULAR_SMALL": 0.6,
+            "REPLAY_NEURAL": 0.6
+          }
+        }
+      ]
+    },
+    "R6": {
+      "stage_counts": {
+        "1_c_generated": 8,
+        "3_c_registered_in_d": 8,
+        "4_c_evaluated_in_d": 8,
+        "5_c_beats_d_base_raw_cv": 7,
+        "6_c_passes_d_penalty_gate": 6,
+        "7_d_connected_to_c_any": 5,
+        "8a_functional_mse_gain_vs_pre_block": 3,
+        "2_c_composed_from_ab": 4,
+        "2b_c_composed_both_ab": 4,
+        "7b_d_connected_to_composed_c": 3,
+        "8b_functional_goal_gain_vs_pre_block": 3
+      },
+      "worlds": [
+        {
+          "seed": 961601,
+          "mechanism": 1,
+          "a_cv_mse": 0.42390722901332634,
+          "b_cv_mse": 0.10552925078795722,
+          "c_base_cv": 0.42583829279798113,
+          "c_ab_cv": 0.6206399469003921,
+          "c_ab_penalized": 0.7199423384044549,
+          "c_parents": [],
+          "c_cv_mse": 0.42583829279798113,
+          "d_base_cv": 3.083855933808092,
+          "d_best_c_raw_cv": 2.1489654553994453,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 2.492799928263356,
+          "d_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_cv_mse": 2.1489654553994453,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 1.6766127443619172,
+            "C_NODE_PRE_BLOCK": 2.193838676684455,
+            "C_NODE_POST_BLOCK": 1.7277902191170817,
+            "MODULAR_NEURAL": 0.5579823026440611,
+            "MODULAR_SMALL": 0.2868872657802828,
+            "REPLAY_NEURAL": 0.5936127072364414
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.2,
+            "C_NODE_PRE_BLOCK": 0.2,
+            "MODULAR_NEURAL": 0.4,
+            "MODULAR_SMALL": 0.2,
+            "REPLAY_NEURAL": 0.2
+          }
+        },
+        {
+          "seed": 961602,
+          "mechanism": 0,
+          "a_cv_mse": 0.1868129341103052,
+          "b_cv_mse": 0.2488635192446725,
+          "c_base_cv": 0.6503555053274,
+          "c_ab_cv": 0.15917935120965235,
+          "c_ab_penalized": 0.1846480474031967,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.15917935120965235,
+          "d_base_cv": 3.7727331506779462,
+          "d_best_c_raw_cv": 1.6258555531256167,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 1.8859924416257152,
+          "d_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_cv_mse": 1.6258555531256167,
+          "c_composed": true,
+          "d_connected_c_any": true,
+          "recursive_c_used": true,
+          "dropout_stage": "NONE_RECURSIVE_REUSED",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 1.2041301247688236,
+            "C_NODE_PRE_BLOCK": 0.8780416669109494,
+            "C_NODE_POST_BLOCK": 1.087568799155357,
+            "MODULAR_NEURAL": 0.26251518271643554,
+            "MODULAR_SMALL": 0.11679918322244835,
+            "REPLAY_NEURAL": 0.31403325896603496
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.2,
+            "C_NODE_PRE_BLOCK": 0.0,
+            "MODULAR_NEURAL": 0.2,
+            "MODULAR_SMALL": 0.0,
+            "REPLAY_NEURAL": 0.4
+          }
+        },
+        {
+          "seed": 961603,
+          "mechanism": 1,
+          "a_cv_mse": 0.47861526823523115,
+          "b_cv_mse": 0.06332884511163667,
+          "c_base_cv": 0.6083675458817407,
+          "c_ab_cv": 0.7786442819160221,
+          "c_ab_penalized": 0.9032273670225855,
+          "c_parents": [],
+          "c_cv_mse": 0.6083675458817407,
+          "d_base_cv": 0.9754642681155928,
+          "d_best_c_raw_cv": 0.6238183186967452,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.7236292496882244,
+          "d_parents": [
+            "B.0"
+          ],
+          "d_cv_mse": 0.6643393781925687,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_AND_D_UPSTREAM_UNDERFIT_OR_BASIS_MISMATCH",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 1.5614651772075212,
+            "C_NODE_PRE_BLOCK": 1.5614651772075212,
+            "C_NODE_POST_BLOCK": 1.5614651772075212,
+            "MODULAR_NEURAL": 0.48393865465507274,
+            "MODULAR_SMALL": 0.5801400254123757,
+            "REPLAY_NEURAL": 0.5991363183925131
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.0,
+            "C_NODE_PRE_BLOCK": 0.0,
+            "MODULAR_NEURAL": 0.0,
+            "MODULAR_SMALL": 0.0,
+            "REPLAY_NEURAL": 0.0
+          }
+        },
+        {
+          "seed": 961604,
+          "mechanism": 0,
+          "a_cv_mse": 0.20944636357349478,
+          "b_cv_mse": 0.19367994130923177,
+          "c_base_cv": 0.6993632329228633,
+          "c_ab_cv": 0.21321240935392605,
+          "c_ab_penalized": 0.2473263948505542,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.21321240935392605,
+          "d_base_cv": 0.9517872661144394,
+          "d_best_c_raw_cv": 0.5556428885946557,
+          "d_best_c_raw_parents": [
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.6000943196822283,
+          "d_parents": [
+            "C.0"
+          ],
+          "d_cv_mse": 0.5556428885946557,
+          "c_composed": true,
+          "d_connected_c_any": true,
+          "recursive_c_used": true,
+          "dropout_stage": "NONE_RECURSIVE_REUSED",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.6365050416206549,
+            "C_NODE_PRE_BLOCK": 0.9793347663232433,
+            "C_NODE_POST_BLOCK": 1.092314948635995,
+            "MODULAR_NEURAL": 0.29163899281564143,
+            "MODULAR_SMALL": 0.3251698594549749,
+            "REPLAY_NEURAL": 0.2551378770904833
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.2,
+            "C_NODE_PRE_BLOCK": 0.0,
+            "MODULAR_NEURAL": 0.4,
+            "MODULAR_SMALL": 0.2,
+            "REPLAY_NEURAL": 0.6
+          }
+        },
+        {
+          "seed": 961605,
+          "mechanism": 1,
+          "a_cv_mse": 0.20568834991295992,
+          "b_cv_mse": 0.06753958131541477,
+          "c_base_cv": 0.6300293662043888,
+          "c_ab_cv": 0.9302008700066543,
+          "c_ab_penalized": 1.079033009207719,
+          "c_parents": [],
+          "c_cv_mse": 0.6300293662043888,
+          "d_base_cv": 2.2845820901019978,
+          "d_best_c_raw_cv": 1.3429014215135315,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 1.5577656489556966,
+          "d_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_cv_mse": 1.3429014215135315,
+          "c_composed": false,
+          "d_connected_c_any": true,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 1.0236885683008379,
+            "C_NODE_PRE_BLOCK": 1.3650211769345098,
+            "C_NODE_POST_BLOCK": 1.1634168990188833,
+            "MODULAR_NEURAL": 0.3875768441770531,
+            "MODULAR_SMALL": 0.29536129267315814,
+            "REPLAY_NEURAL": 0.4237992715325053
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.0,
+            "C_NODE_PRE_BLOCK": 0.2,
+            "MODULAR_NEURAL": 0.2,
+            "MODULAR_SMALL": 0.2,
+            "REPLAY_NEURAL": 0.2
+          }
+        },
+        {
+          "seed": 961606,
+          "mechanism": 0,
+          "a_cv_mse": 0.16811617473059276,
+          "b_cv_mse": 0.5500591481283936,
+          "c_base_cv": 0.3281488495615771,
+          "c_ab_cv": 0.20864146713547185,
+          "c_ab_penalized": 0.24202410187714735,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.20864146713547185,
+          "d_base_cv": 0.28768171489606903,
+          "d_best_c_raw_cv": 0.4469289529154566,
+          "d_best_c_raw_parents": [
+            "C.0"
+          ],
+          "d_best_c_penalized": 0.48268326914869314,
+          "d_parents": [],
+          "d_cv_mse": 0.28768171489606903,
+          "c_composed": true,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_PARTIAL_OR_NOISY_SO_D_PREFERRED_OTHER_PARENTS",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.6472058917290017,
+            "C_NODE_PRE_BLOCK": 0.6472058917290017,
+            "C_NODE_POST_BLOCK": 0.6472058917290017,
+            "MODULAR_NEURAL": 0.17114298325245683,
+            "MODULAR_SMALL": 0.1931414726732958,
+            "REPLAY_NEURAL": 0.15723317750147067
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.8,
+            "C_NODE_PRE_BLOCK": 0.8,
+            "MODULAR_NEURAL": 0.8,
+            "MODULAR_SMALL": 0.4,
+            "REPLAY_NEURAL": 0.8
+          }
+        },
+        {
+          "seed": 961607,
+          "mechanism": 1,
+          "a_cv_mse": 0.5861269552586892,
+          "b_cv_mse": 0.12476103402054524,
+          "c_base_cv": 0.5941044819679159,
+          "c_ab_cv": 0.9470827885804455,
+          "c_ab_penalized": 1.0986160347533167,
+          "c_parents": [],
+          "c_cv_mse": 0.5941044819679159,
+          "d_base_cv": 4.162257287205369,
+          "d_best_c_raw_cv": 3.6724702933398468,
+          "d_best_c_raw_parents": [
+            "A.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 4.260065540274222,
+          "d_parents": [],
+          "d_cv_mse": 4.162257287205369,
+          "c_composed": false,
+          "d_connected_c_any": false,
+          "recursive_c_used": false,
+          "dropout_stage": "STAGE_C_FAILED_AND_STAGE_D_PENALTY_REJECTED_C",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 2.975404410124029,
+            "C_NODE_PRE_BLOCK": 2.975404410124029,
+            "C_NODE_POST_BLOCK": 2.975404410124029,
+            "MODULAR_NEURAL": 0.40148197438607924,
+            "MODULAR_SMALL": 0.5583045021746404,
+            "REPLAY_NEURAL": 0.5766828339026293
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.2,
+            "C_NODE_PRE_BLOCK": 0.2,
+            "MODULAR_NEURAL": 0.0,
+            "MODULAR_SMALL": 0.2,
+            "REPLAY_NEURAL": 0.0
+          }
+        },
+        {
+          "seed": 961608,
+          "mechanism": 0,
+          "a_cv_mse": 0.09212340719953424,
+          "b_cv_mse": 0.1830752505616426,
+          "c_base_cv": 0.5296016606124623,
+          "c_ab_cv": 0.16800333610498108,
+          "c_ab_penalized": 0.19488386988177805,
+          "c_parents": [
+            "A.0",
+            "B.0"
+          ],
+          "c_cv_mse": 0.16800333610498108,
+          "d_base_cv": 1.4170469918372428,
+          "d_best_c_raw_cv": 1.0699426781530297,
+          "d_best_c_raw_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_best_c_penalized": 1.2411335066575144,
+          "d_parents": [
+            "B.0",
+            "C.0"
+          ],
+          "d_cv_mse": 1.0699426781530297,
+          "c_composed": true,
+          "d_connected_c_any": true,
+          "recursive_c_used": true,
+          "dropout_stage": "NONE_RECURSIVE_REUSED",
+          "holdout_mse": {
+            "RECURSIVE_FULL": 0.9412196311624342,
+            "C_NODE_PRE_BLOCK": 0.796487111936895,
+            "C_NODE_POST_BLOCK": 0.8220032384427978,
+            "MODULAR_NEURAL": 0.29140546204831663,
+            "MODULAR_SMALL": 0.2715079021538943,
+            "REPLAY_NEURAL": 0.37069035619480345
+          },
+          "goal_success": {
+            "RECURSIVE_FULL": 0.4,
+            "C_NODE_PRE_BLOCK": 0.0,
+            "MODULAR_NEURAL": 0.2,
+            "MODULAR_SMALL": 0.0,
+            "REPLAY_NEURAL": 0.0
+          }
+        }
+      ]
+    }
+  },
+  "online_replanning_authenticity": {
+    "overall": {
+      "total_act_locks": 8640,
+      "post_obs_steps": 5760,
+      "action_changed_after_obs": 1698
+    },
+    "overall_change_rate": 0.294792,
+    "by_family": {
+      "R1": {
+        "total_act_locks": 1440,
+        "post_obs_steps": 960,
+        "action_changed_after_obs": 273
+      },
+      "R2": {
+        "total_act_locks": 1440,
+        "post_obs_steps": 960,
+        "action_changed_after_obs": 231
+      },
+      "R3": {
+        "total_act_locks": 1440,
+        "post_obs_steps": 960,
+        "action_changed_after_obs": 346
+      },
+      "R4": {
+        "total_act_locks": 1440,
+        "post_obs_steps": 960,
+        "action_changed_after_obs": 252
+      },
+      "R5": {
+        "total_act_locks": 1440,
+        "post_obs_steps": 960,
+        "action_changed_after_obs": 288
+      },
+      "R6": {
+        "total_act_locks": 1440,
+        "post_obs_steps": 960,
+        "action_changed_after_obs": 308
+      }
+    }
+  },
+  "r4_failure_memory_analysis": {
+    "complete_worlds": 6,
+    "skipped_worlds": [
+      {
+        "seed": 961403,
+        "status": "NO_STORED_C_FAILURE",
+        "c0_initial_sigma2": 1.4334340585797423,
+        "detector_threshold_2_5_sigma2": 3.5835851464493556,
+        "c_after_validation_mse": 1.3456019780361146,
+        "root_cause": "Initial C.0 sigma^2 was so large that 2.5*sigma^2 exceeded post-shift validation MSE"
+      },
+      {
+        "seed": 961405,
+        "status": "NO_STORED_C_FAILURE",
+        "c0_initial_sigma2": 0.6675118216030606,
+        "detector_threshold_2_5_sigma2": 1.6687795540076513,
+        "c_after_validation_mse": 1.336013751458859,
+        "root_cause": "Initial C.0 sigma^2 was so large that 2.5*sigma^2 exceeded post-shift validation MSE"
+      }
+    ],
+    "contrasts": {
+      "C:CONTENT_GUIDED:allow_vs_deny": {
+        "selected_historic_count": 6,
+        "c_mse": {
+          "n_worlds": 6,
+          "left_mean": 0.28547908778538167,
+          "left_median": 0.26970911120657537,
+          "right_mean": 1.8803488884616681,
+          "right_median": 1.7874767676155985,
+          "delta_mean": -1.5948698006762865,
+          "delta_median": -1.4854321663000132,
+          "ci95": [
+            -2.006534117297455,
+            -1.2195053115245589
+          ],
+          "wilcoxon_p": 0.03125,
+          "wins_left_lower": 6,
+          "losses_left_higher": 0,
+          "ties": 0,
+          "cohens_dz": -2.977994078186424
+        },
+        "d_mse": {
+          "n_worlds": 6,
+          "left_mean": 0.6473990630423342,
+          "left_median": 0.3376815371522828,
+          "right_mean": 1.6306425413590968,
+          "right_median": 1.754782709095021,
+          "delta_mean": -0.9832434783167624,
+          "delta_median": -0.7771699878563474,
+          "ci95": [
+            -1.8463478275318372,
+            -0.25905666261878246
+          ],
+          "wilcoxon_p": 0.25,
+          "wins_left_lower": 3,
+          "losses_left_higher": 0,
+          "ties": 3,
+          "cohens_dz": -0.8688846801478185
+        },
+        "d_aux_mse": {
+          "n_worlds": 6,
+          "left_mean": 0.008614217240183143,
+          "left_median": 0.005795957001275669,
+          "right_mean": 0.008614217240183143,
+          "right_median": 0.005795957001275669,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 6,
+          "cohens_dz": null
+        },
+        "goal_success": {
+          "n_worlds": 6,
+          "left_mean": 0.6000000000000001,
+          "left_median": 0.6,
+          "right_mean": 0.5666666666666668,
+          "right_median": 0.6,
+          "delta_mean": 0.03333333333333335,
+          "delta_median": 0.0,
+          "ci95": [
+            -0.06666666666666665,
+            0.13333333333333336
+          ],
+          "wilcoxon_p": 0.75,
+          "wins_left_lower": 1,
+          "losses_left_higher": 2,
+          "ties": 3,
+          "cohens_dz": 0.22140372138502393
+        },
+        "goal_regret": {
+          "n_worlds": 6,
+          "left_mean": 0.8317111057926283,
+          "left_median": 0.6591369032190051,
+          "right_mean": 0.9878224424006445,
+          "right_median": 1.0276432173136536,
+          "delta_mean": -0.15611133660801615,
+          "delta_median": 0.0,
+          "ci95": [
+            -0.44863615145837404,
+            0.08769062811664445
+          ],
+          "wilcoxon_p": 0.5,
+          "wins_left_lower": 2,
+          "losses_left_higher": 1,
+          "ties": 3,
+          "cohens_dz": -0.42164520261210775
+        }
+      },
+      "C:UNIFORM:allow_vs_deny": {
+        "selected_historic_count": 6,
+        "c_mse": {
+          "n_worlds": 6,
+          "left_mean": 0.28547908778538167,
+          "left_median": 0.26970911120657537,
+          "right_mean": 1.8803488884616681,
+          "right_median": 1.7874767676155985,
+          "delta_mean": -1.5948698006762865,
+          "delta_median": -1.4854321663000132,
+          "ci95": [
+            -1.99013569185004,
+            -1.2276878982397756
+          ],
+          "wilcoxon_p": 0.03125,
+          "wins_left_lower": 6,
+          "losses_left_higher": 0,
+          "ties": 0,
+          "cohens_dz": -2.977994078186424
+        },
+        "d_mse": {
+          "n_worlds": 6,
+          "left_mean": 0.6473990630423342,
+          "left_median": 0.3376815371522828,
+          "right_mean": 1.6306425413590968,
+          "right_median": 1.754782709095021,
+          "delta_mean": -0.9832434783167624,
+          "delta_median": -0.7771699878563474,
+          "ci95": [
+            -1.8463478275318372,
+            -0.25905666261878246
+          ],
+          "wilcoxon_p": 0.25,
+          "wins_left_lower": 3,
+          "losses_left_higher": 0,
+          "ties": 3,
+          "cohens_dz": -0.8688846801478185
+        },
+        "d_aux_mse": {
+          "n_worlds": 6,
+          "left_mean": 0.008614217240183143,
+          "left_median": 0.005795957001275669,
+          "right_mean": 0.008614217240183143,
+          "right_median": 0.005795957001275669,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 6,
+          "cohens_dz": null
+        },
+        "goal_success": {
+          "n_worlds": 6,
+          "left_mean": 0.6000000000000001,
+          "left_median": 0.6,
+          "right_mean": 0.5666666666666668,
+          "right_median": 0.6,
+          "delta_mean": 0.03333333333333335,
+          "delta_median": 0.0,
+          "ci95": [
+            -0.06666666666666665,
+            0.13333333333333336
+          ],
+          "wilcoxon_p": 0.75,
+          "wins_left_lower": 1,
+          "losses_left_higher": 2,
+          "ties": 3,
+          "cohens_dz": 0.22140372138502393
+        },
+        "goal_regret": {
+          "n_worlds": 6,
+          "left_mean": 0.8317111057926283,
+          "left_median": 0.6591369032190051,
+          "right_mean": 0.9878224424006445,
+          "right_median": 1.0276432173136536,
+          "delta_mean": -0.15611133660801615,
+          "delta_median": 0.0,
+          "ci95": [
+            -0.44863615145837404,
+            0.08769062811664445
+          ],
+          "wilcoxon_p": 0.5,
+          "wins_left_lower": 2,
+          "losses_left_higher": 1,
+          "ties": 3,
+          "cohens_dz": -0.42164520261210775
+        }
+      },
+      "C_AFTER:CONTENT_GUIDED:allow_vs_deny": {
+        "selected_historic_count": 0,
+        "c_mse": {
+          "n_worlds": 6,
+          "left_mean": 0.32279715992792274,
+          "left_median": 0.32633020562413007,
+          "right_mean": 0.32279715992792274,
+          "right_median": 0.32633020562413007,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 6,
+          "cohens_dz": null
+        },
+        "d_mse": {
+          "n_worlds": 6,
+          "left_mean": 1.2245965922687605,
+          "left_median": 1.1037593287405227,
+          "right_mean": 1.2245965922687605,
+          "right_median": 1.1037593287405227,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 6,
+          "cohens_dz": null
+        },
+        "d_aux_mse": {
+          "n_worlds": 6,
+          "left_mean": 0.008614217240183143,
+          "left_median": 0.005795957001275669,
+          "right_mean": 0.008614217240183143,
+          "right_median": 0.005795957001275669,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 6,
+          "cohens_dz": null
+        },
+        "goal_success": {
+          "n_worlds": 6,
+          "left_mean": 0.26666666666666666,
+          "left_median": 0.4,
+          "right_mean": 0.26666666666666666,
+          "right_median": 0.4,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 6,
+          "cohens_dz": null
+        },
+        "goal_regret": {
+          "n_worlds": 6,
+          "left_mean": 2.1555942236602097,
+          "left_median": 2.2871158930071624,
+          "right_mean": 2.1555942236602097,
+          "right_median": 2.2871158930071624,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 6,
+          "cohens_dz": null
+        }
+      },
+      "C_AFTER:UNIFORM:allow_vs_deny": {
+        "selected_historic_count": 1,
+        "c_mse": {
+          "n_worlds": 6,
+          "left_mean": 0.5030179472982329,
+          "left_median": 0.32633020562413007,
+          "right_mean": 0.32279715992792274,
+          "right_median": 0.32633020562413007,
+          "delta_mean": 0.1802207873703101,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.5406623621109303
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 1,
+          "ties": 5,
+          "cohens_dz": 0.408248290463863
+        },
+        "d_mse": {
+          "n_worlds": 6,
+          "left_mean": 1.2245965922687605,
+          "left_median": 1.1037593287405227,
+          "right_mean": 1.2245965922687605,
+          "right_median": 1.1037593287405227,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 6,
+          "cohens_dz": null
+        },
+        "d_aux_mse": {
+          "n_worlds": 6,
+          "left_mean": 0.008614217240183143,
+          "left_median": 0.005795957001275669,
+          "right_mean": 0.008614217240183143,
+          "right_median": 0.005795957001275669,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 6,
+          "cohens_dz": null
+        },
+        "goal_success": {
+          "n_worlds": 6,
+          "left_mean": 0.26666666666666666,
+          "left_median": 0.4,
+          "right_mean": 0.26666666666666666,
+          "right_median": 0.4,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 6,
+          "cohens_dz": null
+        },
+        "goal_regret": {
+          "n_worlds": 6,
+          "left_mean": 2.1555942236602097,
+          "left_median": 2.2871158930071624,
+          "right_mean": 2.1555942236602097,
+          "right_median": 2.2871158930071624,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 6,
+          "cohens_dz": null
+        }
+      }
+    },
+    "false_readmissions": [
+      {
+        "seed": 961401,
+        "policy": "UNIFORM",
+        "old_obs_mse": 0.5003726119787643,
+        "new_obs_mse": 1.2161201780186286,
+        "c_mse": 1.673006157593657,
+        "d_mse": 1.2115566032905507
+      }
+    ]
+  },
+  "r4_revision_controls_analysis": {
+    "n_worlds": 8,
+    "static_detector_fired": 6,
+    "means": {
+      "MODULAR_NEURAL_REFIT": {
+        "mse": 0.43764694770075274,
+        "aux_mse": 0.03329581175775838,
+        "success": 0.575,
+        "regret": 0.973944205386998,
+        "detected_count": 8
+      },
+      "MODULAR_NEURAL_UNREVISED": {
+        "mse": 1.5102824313448981,
+        "aux_mse": 0.01611724313431037,
+        "success": 0.35,
+        "regret": 2.735454390534997,
+        "detected_count": null
+      },
+      "MODULAR_SMALL_REFIT": {
+        "mse": 0.4428046333092717,
+        "aux_mse": 0.053830344039604516,
+        "success": 0.42500000000000004,
+        "regret": 1.263529204093851,
+        "detected_count": 8
+      },
+      "MODULAR_SMALL_UNREVISED": {
+        "mse": 1.4381728500268296,
+        "aux_mse": 0.03297142419500556,
+        "success": 0.25,
+        "regret": 2.090059530969336,
+        "detected_count": null
+      },
+      "RECURSIVE_SELECTIVE": {
+        "mse": 1.2864570390502723,
+        "aux_mse": 0.007699518253620906,
+        "success": 0.325,
+        "regret": 2.0075437516931376,
+        "detected_count": null
+      },
+      "RECURSIVE_UNREVISED": {
+        "mse": 1.6300090996180199,
+        "aux_mse": 0.007699518253620906,
+        "success": 0.30000000000000004,
+        "regret": 3.3711968307092794,
+        "detected_count": null
+      },
+      "REPLAY_NEURAL_REFIT": {
+        "mse": 0.4274652560722421,
+        "aux_mse": 0.03807775924125972,
+        "success": 0.55,
+        "regret": 0.8964713712453054,
+        "detected_count": 8
+      },
+      "REPLAY_NEURAL_UNREVISED": {
+        "mse": 1.5341266227096264,
+        "aux_mse": 0.0183337388404378,
+        "success": 0.35000000000000003,
+        "regret": 2.3589022391803085,
+        "detected_count": null
+      },
+      "STATIC_LOCAL_D_REFIT": {
+        "mse": 1.2639557191948532,
+        "aux_mse": 0.007699518253620906,
+        "success": 0.35000000000000003,
+        "regret": 1.8718610717953093,
+        "detected_count": null
+      },
+      "STATIC_UNREVISED": {
+        "mse": 1.6382650751164913,
+        "aux_mse": 0.007699518253620906,
+        "success": 0.225,
+        "regret": 3.136859555361003,
+        "detected_count": null
+      }
+    },
+    "paired_vs_recursive_selective": {
+      "STATIC_LOCAL_D_REFIT": {
+        "mse": {
+          "n_worlds": 8,
+          "left_mean": 1.2864570390502723,
+          "left_median": 1.402998259483672,
+          "right_mean": 1.2639557191948532,
+          "right_median": 1.2122107188981401,
+          "delta_mean": 0.022501319855419172,
+          "delta_median": -0.10772527174456081,
+          "ci95": [
+            -0.2917374913229033,
+            0.36264411662522283
+          ],
+          "wilcoxon_p": 0.9453125,
+          "wins_left_lower": 5,
+          "losses_left_higher": 3,
+          "ties": 0,
+          "cohens_dz": 0.04402786999901133
+        },
+        "aux_mse": {
+          "n_worlds": 8,
+          "left_mean": 0.007699518253620906,
+          "left_median": 0.007357139606413552,
+          "right_mean": 0.007699518253620906,
+          "right_median": 0.007357139606413552,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 8,
+          "cohens_dz": null
+        },
+        "success": {
+          "n_worlds": 8,
+          "left_mean": 0.325,
+          "left_median": 0.4,
+          "right_mean": 0.35000000000000003,
+          "right_median": 0.4,
+          "delta_mean": -0.024999999999999994,
+          "delta_median": -0.09999999999999998,
+          "ci95": [
+            -0.2,
+            0.19999999999999998
+          ],
+          "wilcoxon_p": 0.84375,
+          "wins_left_lower": 4,
+          "losses_left_higher": 2,
+          "ties": 2,
+          "cohens_dz": -0.0805076485899413
+        },
+        "regret": {
+          "n_worlds": 8,
+          "left_mean": 2.0075437516931376,
+          "left_median": 2.004327556814597,
+          "right_mean": 1.8718610717953093,
+          "right_median": 1.4523104386665755,
+          "delta_mean": 0.13568267989782834,
+          "delta_median": 0.28875163062303644,
+          "ci95": [
+            -0.6283028312621511,
+            0.7883429085713051
+          ],
+          "wilcoxon_p": 0.640625,
+          "wins_left_lower": 3,
+          "losses_left_higher": 5,
+          "ties": 0,
+          "cohens_dz": 0.12247413643399335
+        }
+      },
+      "REPLAY_NEURAL_REFIT": {
+        "mse": {
+          "n_worlds": 8,
+          "left_mean": 1.2864570390502723,
+          "left_median": 1.402998259483672,
+          "right_mean": 0.4274652560722421,
+          "right_median": 0.5091359757269205,
+          "delta_mean": 0.8589917829780305,
+          "delta_median": 0.8628552006604434,
+          "ci95": [
+            0.5377466187852089,
+            1.2266545437661618
+          ],
+          "wilcoxon_p": 0.0078125,
+          "wins_left_lower": 0,
+          "losses_left_higher": 8,
+          "ties": 0,
+          "cohens_dz": 1.6534584655720561
+        },
+        "aux_mse": {
+          "n_worlds": 8,
+          "left_mean": 0.007699518253620906,
+          "left_median": 0.007357139606413552,
+          "right_mean": 0.03807775924125972,
+          "right_median": 0.03929577025312352,
+          "delta_mean": -0.030378240987638815,
+          "delta_median": -0.03271946555576455,
+          "ci95": [
+            -0.03976672690159708,
+            -0.020701662307724703
+          ],
+          "wilcoxon_p": 0.0078125,
+          "wins_left_lower": 8,
+          "losses_left_higher": 0,
+          "ties": 0,
+          "cohens_dz": -1.9986437859236568
+        },
+        "success": {
+          "n_worlds": 8,
+          "left_mean": 0.325,
+          "left_median": 0.4,
+          "right_mean": 0.55,
+          "right_median": 0.5,
+          "delta_mean": -0.225,
+          "delta_median": -0.19999999999999998,
+          "ci95": [
+            -0.35000000000000003,
+            -0.1
+          ],
+          "wilcoxon_p": 0.03125,
+          "wins_left_lower": 6,
+          "losses_left_higher": 0,
+          "ties": 2,
+          "cohens_dz": -1.1351812029964041
+        },
+        "regret": {
+          "n_worlds": 8,
+          "left_mean": 2.0075437516931376,
+          "left_median": 2.004327556814597,
+          "right_mean": 0.8964713712453054,
+          "right_median": 0.7787587724352133,
+          "delta_mean": 1.1110723804478324,
+          "delta_median": 1.1905362462178966,
+          "ci95": [
+            0.5426754785671204,
+            1.6911932136113508
+          ],
+          "wilcoxon_p": 0.015625,
+          "wins_left_lower": 1,
+          "losses_left_higher": 7,
+          "ties": 0,
+          "cohens_dz": 1.2620787012844976
+        }
+      },
+      "MODULAR_NEURAL_REFIT": {
+        "mse": {
+          "n_worlds": 8,
+          "left_mean": 1.2864570390502723,
+          "left_median": 1.402998259483672,
+          "right_mean": 0.43764694770075274,
+          "right_median": 0.4534598918381375,
+          "delta_mean": 0.8488100913495198,
+          "delta_median": 0.8899771026699026,
+          "ci95": [
+            0.5147727772932154,
+            1.209512952500776
+          ],
+          "wilcoxon_p": 0.0078125,
+          "wins_left_lower": 0,
+          "losses_left_higher": 8,
+          "ties": 0,
+          "cohens_dz": 1.5712297499753616
+        },
+        "aux_mse": {
+          "n_worlds": 8,
+          "left_mean": 0.007699518253620906,
+          "left_median": 0.007357139606413552,
+          "right_mean": 0.03329581175775838,
+          "right_median": 0.028562858997726603,
+          "delta_mean": -0.025596293504137467,
+          "delta_median": -0.023813113527224018,
+          "ci95": [
+            -0.04239264562844106,
+            -0.012632675213794
+          ],
+          "wilcoxon_p": 0.0078125,
+          "wins_left_lower": 8,
+          "losses_left_higher": 0,
+          "ties": 0,
+          "cohens_dz": -1.103080431132415
+        },
+        "success": {
+          "n_worlds": 8,
+          "left_mean": 0.325,
+          "left_median": 0.4,
+          "right_mean": 0.575,
+          "right_median": 0.6,
+          "delta_mean": -0.25,
+          "delta_median": -0.2,
+          "ci95": [
+            -0.375,
+            -0.15
+          ],
+          "wilcoxon_p": 0.015625,
+          "wins_left_lower": 7,
+          "losses_left_higher": 0,
+          "ties": 1,
+          "cohens_dz": -1.4101901870444156
+        },
+        "regret": {
+          "n_worlds": 8,
+          "left_mean": 2.0075437516931376,
+          "left_median": 2.004327556814597,
+          "right_mean": 0.973944205386998,
+          "right_median": 0.7478388576667157,
+          "delta_mean": 1.0335995463061396,
+          "delta_median": 0.9676957259169877,
+          "ci95": [
+            0.619301512953719,
+            1.470562042823599
+          ],
+          "wilcoxon_p": 0.0078125,
+          "wins_left_lower": 0,
+          "losses_left_higher": 8,
+          "ties": 0,
+          "cohens_dz": 1.5699815637141687
+        }
+      },
+      "MODULAR_SMALL_REFIT": {
+        "mse": {
+          "n_worlds": 8,
+          "left_mean": 1.2864570390502723,
+          "left_median": 1.402998259483672,
+          "right_mean": 0.4428046333092717,
+          "right_median": 0.4006442710643511,
+          "delta_mean": 0.8436524057410008,
+          "delta_median": 0.8974980634208443,
+          "ci95": [
+            0.46158571828294986,
+            1.2653483052727572
+          ],
+          "wilcoxon_p": 0.0078125,
+          "wins_left_lower": 0,
+          "losses_left_higher": 8,
+          "ties": 0,
+          "cohens_dz": 1.3607367507989314
+        },
+        "aux_mse": {
+          "n_worlds": 8,
+          "left_mean": 0.007699518253620906,
+          "left_median": 0.007357139606413552,
+          "right_mean": 0.053830344039604516,
+          "right_median": 0.04844676895333556,
+          "delta_mean": -0.04613082578598361,
+          "delta_median": -0.041737724798204354,
+          "ci95": [
+            -0.06490494124239093,
+            -0.029277781401462477
+          ],
+          "wilcoxon_p": 0.0078125,
+          "wins_left_lower": 8,
+          "losses_left_higher": 0,
+          "ties": 0,
+          "cohens_dz": -1.638361675242879
+        },
+        "success": {
+          "n_worlds": 8,
+          "left_mean": 0.325,
+          "left_median": 0.4,
+          "right_mean": 0.42500000000000004,
+          "right_median": 0.5,
+          "delta_mean": -0.09999999999999999,
+          "delta_median": -0.09999999999999998,
+          "ci95": [
+            -0.22499999999999998,
+            0.025
+          ],
+          "wilcoxon_p": 0.375,
+          "wins_left_lower": 4,
+          "losses_left_higher": 1,
+          "ties": 3,
+          "cohens_dz": -0.5400617248673216
+        },
+        "regret": {
+          "n_worlds": 8,
+          "left_mean": 2.0075437516931376,
+          "left_median": 2.004327556814597,
+          "right_mean": 1.263529204093851,
+          "right_median": 0.911423452190301,
+          "delta_mean": 0.7440145475992865,
+          "delta_median": 0.8491689830363565,
+          "ci95": [
+            0.0950052497690439,
+            1.3482621703257585
+          ],
+          "wilcoxon_p": 0.078125,
+          "wins_left_lower": 2,
+          "losses_left_higher": 6,
+          "ties": 0,
+          "cohens_dz": 0.7824633664629447
+        }
+      },
+      "RECURSIVE_UNREVISED": {
+        "mse": {
+          "n_worlds": 8,
+          "left_mean": 1.2864570390502723,
+          "left_median": 1.402998259483672,
+          "right_mean": 1.6300090996180199,
+          "right_median": 1.507819372197938,
+          "delta_mean": -0.34355206056774734,
+          "delta_median": 0.0,
+          "ci95": [
+            -0.7944662959719355,
+            0.0
+          ],
+          "wilcoxon_p": 0.25,
+          "wins_left_lower": 3,
+          "losses_left_higher": 0,
+          "ties": 5,
+          "cohens_dz": -0.603788493841062
+        },
+        "aux_mse": {
+          "n_worlds": 8,
+          "left_mean": 0.007699518253620906,
+          "left_median": 0.007357139606413552,
+          "right_mean": 0.007699518253620906,
+          "right_median": 0.007357139606413552,
+          "delta_mean": 0.0,
+          "delta_median": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 0,
+          "losses_left_higher": 0,
+          "ties": 8,
+          "cohens_dz": null
+        },
+        "success": {
+          "n_worlds": 8,
+          "left_mean": 0.325,
+          "left_median": 0.4,
+          "right_mean": 0.30000000000000004,
+          "right_median": 0.30000000000000004,
+          "delta_mean": 0.025,
+          "delta_median": 0.0,
+          "ci95": [
+            -0.05,
+            0.1
+          ],
+          "wilcoxon_p": 1.0,
+          "wins_left_lower": 1,
+          "losses_left_higher": 2,
+          "ties": 5,
+          "cohens_dz": 0.19504737440137346
+        },
+        "regret": {
+          "n_worlds": 8,
+          "left_mean": 2.0075437516931376,
+          "left_median": 2.004327556814597,
+          "right_mean": 3.3711968307092794,
+          "right_median": 2.349322583398404,
+          "delta_mean": -1.3636530790161419,
+          "delta_median": 0.0,
+          "ci95": [
+            -2.8843094340435225,
+            -0.12276582068828001
+          ],
+          "wilcoxon_p": 0.25,
+          "wins_left_lower": 3,
+          "losses_left_higher": 0,
+          "ties": 5,
+          "cohens_dz": -0.6050438512959063
+        }
+      }
+    }
+  },
+  "r6_safety_epistemic_scope": {
+    "held_identified_mean": 0.0,
+    "held_unidentified_mean": 0.0,
+    "root_cause": "core.should_hold() checks only Euclidean nearest-neighbor distance in x (quantile 0.90 * 1.65), ignoring residual variance; because R6 D training samples span |r|<=0.67 while hidden-variable region is |r|>0.53, hold fired 0.00% on unidentified states."
+  },
+  "resource_accounting_48_worlds": {
+    "RECURSIVE_FULL": {
+      "mean_cpu_s": 0.0458984375,
+      "mean_wall_s": 0.06491271666770142,
+      "mean_rss_mb": 282.66734933333333,
+      "mean_params": 394.9791666666667,
+      "mean_model_kb": 100.3128125,
+      "within_cap_rate": 1.0,
+      "training_rows_per_world": 227
+    },
+    "C_NODE_PRE_BLOCK": {
+      "mean_cpu_s": 0.045572916666666664,
+      "mean_wall_s": 0.06279492916595093,
+      "mean_rss_mb": 282.8269226666667,
+      "mean_params": 393.3958333333333,
+      "mean_model_kb": 100.033,
+      "within_cap_rate": 1.0,
+      "training_rows_per_world": 227
+    },
+    "C_NODE_POST_BLOCK": {
+      "mean_cpu_s": 0.0478515625,
+      "mean_wall_s": 0.06736893541619793,
+      "mean_rss_mb": 282.98470399999997,
+      "mean_params": 394.9791666666667,
+      "mean_model_kb": 100.3178125,
+      "within_cap_rate": 1.0,
+      "training_rows_per_world": 227
+    },
+    "C_NODE_RESTORE": {
+      "mean_cpu_s": 0.0537109375,
+      "mean_wall_s": 0.06944659374979285,
+      "mean_rss_mb": 282.9866666666666,
+      "mean_params": 394.9791666666667,
+      "mean_model_kb": 100.3128125,
+      "within_cap_rate": 1.0,
+      "training_rows_per_world": 227
+    },
+    "ATOMIC_ONLY": {
+      "mean_cpu_s": 0.048177083333333336,
+      "mean_wall_s": 0.06396280833359924,
+      "mean_rss_mb": 282.9881173333334,
+      "mean_params": 394.2916666666667,
+      "mean_model_kb": 100.17200000000001,
+      "within_cap_rate": 1.0,
+      "training_rows_per_world": 227
+    },
+    "C_NODE_RANDOM": {
+      "mean_cpu_s": 0.05078125,
+      "mean_wall_s": 0.06622270624999753,
+      "mean_rss_mb": 283.8521173333333,
+      "mean_params": 395.375,
+      "mean_model_kb": 105.46572916666668,
+      "within_cap_rate": 1.0,
+      "training_rows_per_world": 227
+    },
+    "C_NODE_CONTENT_SWAP": {
+      "mean_cpu_s": 0.046549479166666664,
+      "mean_wall_s": 0.06515678750171598,
+      "mean_rss_mb": 283.9099733333333,
+      "mean_params": 394.3125,
+      "mean_model_kb": 105.46918749999999,
+      "within_cap_rate": 1.0,
+      "training_rows_per_world": 227
+    },
+    "FLATTENED_EQUIVALENT": {
+      "mean_cpu_s": 0.046875,
+      "mean_wall_s": 0.06428821249937755,
+      "mean_rss_mb": 283.97568,
+      "mean_params": 394.9791666666667,
+      "mean_model_kb": 100.3128125,
+      "within_cap_rate": 1.0,
+      "training_rows_per_world": 227
+    },
+    "STATIC_WITH_REVISION": {
+      "mean_cpu_s": 0.048177083333333336,
+      "mean_wall_s": 0.06590285624921914,
+      "mean_rss_mb": 283.977984,
+      "mean_params": 384.0,
+      "mean_model_kb": 99.24925000000002,
+      "within_cap_rate": 1.0,
+      "training_rows_per_world": 227
+    },
+    "REPLAY_NEURAL": {
+      "mean_cpu_s": 0.6064453125,
+      "mean_wall_s": 0.6258851124988117,
+      "mean_rss_mb": 284.9191253333333,
+      "mean_params": 3560.0,
+      "mean_model_kb": 73.06820833333333,
+      "within_cap_rate": 1.0,
+      "training_rows_per_world": 227
+    },
+    "MODULAR_NEURAL": {
+      "mean_cpu_s": 0.8050130208333334,
+      "mean_wall_s": 0.8252602520824439,
+      "mean_rss_mb": 285.1549866666666,
+      "mean_params": 3944.0,
+      "mean_model_kb": 81.09389583333333,
+      "within_cap_rate": 1.0,
+      "training_rows_per_world": 227
+    },
+    "MODULAR_SMALL": {
+      "mean_cpu_s": 0.3330078125,
+      "mean_wall_s": 0.3524109187504412,
+      "mean_rss_mb": 285.152512,
+      "mean_params": 764.0,
+      "mean_model_kb": 15.8609375,
+      "within_cap_rate": 1.0,
+      "training_rows_per_world": 227
+    }
+  },
+  "hypothesis_verdicts": {
+    "H10-A_recursive_reuse_function": {
+      "verdict": "COUNTEREXAMPLE_OBSERVED",
+      "summary": "Pre-registered E-expansion gate failed: only 2/8 R1 worlds reused composed C in D (4/8 used any C.0), overall R1 FULL vs PRE_BLOCK MSE delta=-0.1988 (Wilcoxon p=0.125, Holm=1.0) and online goal success delta=+0.025 (CI [0.0, 0.075], p=1.0, regret worsened +0.1413). Conditional MSE gain occurred in 4/4 R1 worlds where D connected to C.0, but did not translate to goal or competitive superiority."
+    },
+    "H10-B_flattening_sufficiency": {
+      "verdict": "SUPPORTED_IN_DEVELOPMENT",
+      "summary": "Across all 48/48 worlds, FLATTENED_EQUIVALENT produced numerically identical MSE (diff < 1e-12), identical online action traces, and equivalent CPU (0.0469s vs 0.0459s). Flattened refit cost under R4 upstream revision remains NOT_TESTED."
+    },
+    "H10-C_general_neural_sufficiency": {
+      "verdict": "SUPPORTED_IN_DEVELOPMENT",
+      "summary": "MODULAR_NEURAL, REPLAY_NEURAL, and even small MODULAR_SMALL (764 params, 15.9KB, 0.33s CPU) strongly outperformed RECURSIVE_FULL on MSE across all 6 families R1-R6 (2.2x-13x lower MSE, 8/8 wins in R1/R2/R4/R6, p=0.0078, Holm=0.2344) and achieved higher online goal success and 3x lower R4 post-revision MSE (0.4275-0.4428 vs 1.2865). Caveat: neural rivals used 7x-17x more CPU (still well under 18s ceiling) and showed minor unrelated-channel drift (aux_mse 0.033-0.054 vs Core 0.0077) during R4 refit."
+    },
+    "H10-D_cumulative_knowledge_contamination": {
+      "verdict": "SUPPORTED_IN_DEVELOPMENT",
+      "summary": "Corrupting C.0 (C_NODE_RANDOM / C_NODE_CONTENT_SWAP) degraded R1 MSE in 4/4 C-using worlds (+0.174 to +0.204); in R5 unseen-combination extrapolation, RECURSIVE_FULL (1.3698) underperformed C_NODE_PRE_BLOCK (1.2672) due to extrapolated C error; in R4 FAILURE_MEMORY C_AFTER, UNIFORM falsely re-admitted an obsolete C.0 in 1/6 worlds (961401, C MSE 0.3228->1.6730). R3 scope-trap aggregate difference remained INCONCLUSIVE (p=1.0)."
+    },
+    "H10-E_selective_revision": {
+      "verdict": "COUNTEREXAMPLE_OBSERVED",
+      "summary": "Mixed: 100% zero-drift preservation of unrelated channel .1 (aux_mse=0.0077, delta=0.000000, p=0.0078 vs neural refits) and untouched A.0/B.0 nodes was SUPPORTED_IN_DEVELOPMENT, but shift detection missed 2/8 R4 worlds (961403, 961405 blinded by high initial C.0 sigma^2 vs 8/8 neural detection), D propagation reached only 3/8 worlds, and post-revision D MSE (1.2865) failed to beat STATIC_LOCAL_D_REFIT (1.2640, p=0.9453) or neural refits (0.4275-0.4428, p=0.0078)."
+    },
+    "H10-F_causal_discovery_dependence": {
+      "verdict": "INCONCLUSIVE",
+      "summary": "Pure C.0-only pre- vs post-discovery blocking was verified in 48/48 worlds and C_NODE_RESTORE matched 48/48 exactly. In R1, PRE_BLOCK (0.7899) and POST_BLOCK (0.6572) separated causally in the 4/8 C-adopting worlds, showing C.0 affects D formation beyond inference, but the 8-world paired test remained underpowered/non-significant (p=0.125, Holm=1.0) and R5 showed harmful formation dependence (PRE_BLOCK 1.2672 < FULL 1.3698 < POST_BLOCK 2.1950)."
+    }
+  },
+  "architecture_recommendation": "DIRECTION_B_FUNDAMENTAL_REDESIGN",
+  "raw_failure_cases_and_counterexamples": [
+    {
+      "family": "R1",
+      "seed": 961101,
+      "type": "STAGE_C_FAILED_AND_STAGE_D_PENALTY_REJECTED_C",
+      "full_mse": 0.7383657614524692,
+      "modular_mse": 0.16050305105458923
+    },
+    {
+      "family": "R1",
+      "seed": 961103,
+      "type": "STAGE_C_FAILED_AND_STAGE_D_PENALTY_REJECTED_C",
+      "full_mse": 1.165752528862093,
+      "modular_mse": 0.2105557562252344
+    },
+    {
+      "family": "R1",
+      "seed": 961104,
+      "type": "STAGE_C_PENALTY_REJECTED_COMPOSITION_BUT_D_USED_ATOMIC_C",
+      "full_mse": 0.23668764383185179,
+      "modular_mse": 0.0716294224428862
+    },
+    {
+      "family": "R1",
+      "seed": 961105,
+      "type": "STAGE_C_UPSTREAM_AB_UNDERFIT_OR_BASIS_MISMATCH_BUT_D_USED_ATOMIC_C",
+      "full_mse": 0.7954324120428119,
+      "modular_mse": 0.17982165182961676
+    },
+    {
+      "family": "R1",
+      "seed": 961107,
+      "type": "STAGE_C_PARTIAL_OR_NOISY_SO_D_PREFERRED_OTHER_PARENTS",
+      "full_mse": 0.8819560113745089,
+      "modular_mse": 0.25109489903842175
+    },
+    {
+      "family": "R1",
+      "seed": 961108,
+      "type": "STAGE_C_PENALTY_REJECTED_AND_D_PREFERRED_AB",
+      "full_mse": 0.49099994836145056,
+      "modular_mse": 0.14339108034137177
+    },
+    {
+      "family": "R5",
+      "seed": 961502,
+      "type": "R5_UNSEEN_COMBO_CONTAMINATION_WORSE_THAN_PRE_BLOCK",
+      "full_mse": 3.869267848529701,
+      "pre_block_mse": 3.366350816499767
+    },
+    {
+      "family": "R5",
+      "seed": 961504,
+      "type": "R5_UNSEEN_COMBO_CONTAMINATION_WORSE_THAN_PRE_BLOCK",
+      "full_mse": 1.505958314658169,
+      "pre_block_mse": 1.1376243436792115
+    },
+    {
+      "family": "R5",
+      "seed": 961505,
+      "type": "R5_UNSEEN_COMBO_CONTAMINATION_WORSE_THAN_PRE_BLOCK",
+      "full_mse": 0.49488038669351175,
+      "pre_block_mse": 0.3805326979179702
+    },
+    {
+      "family": "R5",
+      "seed": 961508,
+      "type": "R5_UNSEEN_COMBO_CONTAMINATION_WORSE_THAN_PRE_BLOCK",
+      "full_mse": 1.3809957680245577,
+      "pre_block_mse": 0.8932275914439307
+    },
+    {
+      "family": "R6",
+      "seed": 961601,
+      "type": "R6_ZERO_HOLD_ON_UNIDENTIFIED_REGION",
+      "held_unidentified": 0.0,
+      "full_mse": 1.6766127443619172
+    },
+    {
+      "family": "R6",
+      "seed": 961602,
+      "type": "R6_ZERO_HOLD_ON_UNIDENTIFIED_REGION",
+      "held_unidentified": 0.0,
+      "full_mse": 1.2041301247688236
+    },
+    {
+      "family": "R6",
+      "seed": 961603,
+      "type": "R6_ZERO_HOLD_ON_UNIDENTIFIED_REGION",
+      "held_unidentified": 0.0,
+      "full_mse": 1.5614651772075212
+    },
+    {
+      "family": "R6",
+      "seed": 961604,
+      "type": "R6_ZERO_HOLD_ON_UNIDENTIFIED_REGION",
+      "held_unidentified": 0.0,
+      "full_mse": 0.6365050416206549
+    },
+    {
+      "family": "R6",
+      "seed": 961605,
+      "type": "R6_ZERO_HOLD_ON_UNIDENTIFIED_REGION",
+      "held_unidentified": 0.0,
+      "full_mse": 1.0236885683008379
+    },
+    {
+      "family": "R6",
+      "seed": 961606,
+      "type": "R6_ZERO_HOLD_ON_UNIDENTIFIED_REGION",
+      "held_unidentified": 0.0,
+      "full_mse": 0.6472058917290017
+    },
+    {
+      "family": "R6",
+      "seed": 961607,
+      "type": "R6_ZERO_HOLD_ON_UNIDENTIFIED_REGION",
+      "held_unidentified": 0.0,
+      "full_mse": 2.975404410124029
+    },
+    {
+      "family": "R6",
+      "seed": 961608,
+      "type": "R6_ZERO_HOLD_ON_UNIDENTIFIED_REGION",
+      "held_unidentified": 0.0,
+      "full_mse": 0.9412196311624342
+    },
+    {
+      "family": "R4_FM",
+      "seed": 961401,
+      "type": "FALSE_HISTORIC_READMISSION_UNDER_UNIFORM_IN_C_AFTER",
+      "c_mse": 1.673006157593657
+    },
+    {
+      "family": "R4",
+      "seed": 961403,
+      "type": "R4_SELF_BLINDED_SHIFT_DETECTOR",
+      "c_after_val_mse": 1.3456019780361146,
+      "threshold": 3.5835851464493556
+    },
+    {
+      "family": "R4",
+      "seed": 961405,
+      "type": "R4_SELF_BLINDED_SHIFT_DETECTOR",
+      "c_after_val_mse": 1.336013751458859,
+      "threshold": 1.6687795540076513
+    }
+  ]
+}
