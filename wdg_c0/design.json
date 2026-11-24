@@ -1,5 +1,5 @@
 {
-  "schema": "wdg_01c0_native_preregister_v1",
+  "schema": "wdg_01c0_native_preregister_v2",
   "tracks": [
     "p18",
     "tb"
@@ -55,7 +55,6 @@
   "masks": "P18 subtracts A parameter delta only inside a prediction/goal probe, retaining optimizer and history. Track B suppresses learned-at-A relation blocks only inside a prediction/goal probe; shared base/coupling and state retained.",
   "baseline": "Fresh B uses identical initialization and B input; separate models share that B execution and use frozen A predictions by construction.",
   "distinction": "No native alignment or refusal given. Negative control removes tested law while retaining nuisance structure.",
-  "beta": "preB chosen predictions before all B training outcomes; postB before post-training scorer. A retention measured under the original fixed held-out cases.",
   "resources": {
     "wall_seconds": 240,
     "role_rss_mib": 850
@@ -76,5 +75,7 @@
       1,
       3
     ]
-  }
+  },
+  "v2_change": "Strong general learner receives the same A and B training stream as reuse. Track B dense baseline composes normal single-step prediction instead of sparse-only rollout. Prior outputs preserved.",
+  "seal_order": "preB chosen predictions before all B training outcomes; postB before post-training scorer. A retention measured under the original fixed held-out cases."
 }

@@ -129,21 +129,36 @@ class LearnerRole:
                 for p,v in saved:
                     p.copy_(v)
 
+    def neural_rollout(self, start, sequences):
+        # The v0.10.10 sparse chain path accepts a routing matrix. The native dense
+        # predictor instead accepts integer actions, so compose its normal one-step API.
+        from track_b_origin.representation import initial, advance
+        hist = np.repeat(initial(np.asarray(start,dtype=np.float32))[None],len(sequences),axis=0)
+        source = [-1]*len(sequences)
+        for actions in np.asarray(sequences,dtype=np.int64).T:
+            result = self.adapter.predict_before_observation({"mode":"single_step",
+                "histories":hist.tolist(),"actions":actions.tolist(),"source":source})
+            prediction = np.asarray(result["predictions"],dtype=np.float32)
+            source = result["targets"]
+            hist = advance(hist, actions, prediction)
+        return prediction.tolist()
+
     def forecast(self, public, blocked):
         audit_core_ingress(public)
         with self.mask(blocked):
             if self.track == "p18":
                 r = self.adapter.predict_before_observation(public)
                 return {"point":r["predictions"],"plans":r["goal_plans"]}
-            points = [self.adapter.predict_before_observation({
-                "start_obs":case["start"],"sequences":[case["sequence"]]
-            })["predictions"][0] for case in public["cases"]]
+            strong = self.arm == "STRONG_GENERAL_LEARNER"
+            points = [self.neural_rollout(case["start"],[case["sequence"]])[0] if strong else
+                      self.adapter.predict_before_observation({"start_obs":case["start"],
+                          "sequences":[case["sequence"]]})["predictions"][0] for case in public["cases"]]
             plans = []
             for task in public["tasks"]:
                 if self.arm == "STRONG_GENERAL_LEARNER":
                     from itertools import product
                     seq = list(product(range(5),repeat=task["horizon"]))
-                    pred = self.adapter.predict_before_observation({"start_obs":task["start_obs"],"sequences":seq})["predictions"]
+                    pred = self.neural_rollout(task["start_obs"],seq)
                     best = min(range(len(seq)),key=lambda j: abs(pred[j][task["axis"]]-task["goal"]))
                     plans.append({"sequence":list(seq[best]),"first":seq[best][0],"slots":[]})
                 else:

@@ -153,6 +153,7 @@ def experiment(dest,design,stamp,track,scenario,verify_negative):
                 break
         for row in samples["A"]:
             reused("observe",payload=row)
+            learners[STRONG]("observe",payload=row)
         a=reused("checkpoint")
         check(not a["vault_marker_present"],"private marker in checkpoint")
         proof=reused("probe_restore", public=opened["public"]["A"])
