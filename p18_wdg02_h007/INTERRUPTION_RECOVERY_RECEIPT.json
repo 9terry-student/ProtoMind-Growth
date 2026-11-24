@@ -1,0 +1,111 @@
+{
+  "study_id": "H-P18-H007-AUTONOMOUS-RELATIONAL-STRUCTURE-GROWTH",
+  "scientific_status": "DEVELOPMENT_ONLY / SCIENTIFIC_HOLD",
+  "independent_verification_status": "NOT_INDEPENDENTLY_VERIFIED",
+  "interruption_cause": "Antigravity Individual quota reached error during session after Phase 1-3 background tasks were launched",
+  "recovered_workspace": "C:\\pm-ag-p18-h007",
+  "recovery_audit_timestamp_local": "2026-11-24T14:30:02+09:00",
+  "git_state_at_recovery": {
+    "branch": "research/ag-p18-h007-structural-growth",
+    "head_sha": "2662389eafcde5c5d650474c12d366875dfa49a9",
+    "head_matches_h006_baseline": true,
+    "protected_h005_head": "ad380f25d538ad70d794422c704ad75c1a99b83d",
+    "untracked_dirs_at_recovery": [
+      "_runs/",
+      "p18_wdg02_h007/"
+    ],
+    "modified_tracked_files_at_recovery": []
+  },
+  "active_processes_at_recovery": [],
+  "active_tasks_immediately_before_interruption": [
+    "task-325: study.py _runs/phase1_v1 --phase 1 --workers 8 (completed with exit code 0 before recovery)",
+    "task-336: study.py _runs/phase2_v1 --phase 2 --workers 8 (completed with exit code 0 before recovery)",
+    "task-348: study.py _runs/phase3_v1 --phase 3 --workers 8 (completed with exit code 0 before recovery)",
+    "task-342: repository-wide seed overlap audit (completed with exit code 0, detected W5_A_771105 collision in results/v07_seed_registry.json)"
+  ],
+  "completed_before_recovery": [
+    {
+      "run_dir": "_runs/phase1_v1",
+      "phase": "Phase 1 (W5_A, W5_F)",
+      "status": "COMPLETE_WITH_1_SEED_COLLISION",
+      "worlds": 12,
+      "valid_zero_overlap_worlds": 11,
+      "quarantined_world": "W5_A_771105 (preserved intact, not deleted; collided with results/v07_seed_registry.json confirmation[17].planning_env_seeds)",
+      "result_json_count": 128,
+      "prediction_lock_count": 640,
+      "failed_json_exists": false
+    },
+    {
+      "run_dir": "_runs/phase2_v1",
+      "phase": "Phase 2 (W5_B, W5_C)",
+      "status": "COMPLETE",
+      "worlds": 12,
+      "valid_zero_overlap_worlds": 12,
+      "result_json_count": 128,
+      "prediction_lock_count": 640,
+      "failed_json_exists": false
+    },
+    {
+      "run_dir": "_runs/phase3_v1",
+      "phase": "Phase 3-4 (W5_D, W5_E)",
+      "status": "COMPLETE",
+      "worlds": 12,
+      "valid_zero_overlap_worlds": 12,
+      "result_json_count": 108,
+      "prediction_lock_count": 540,
+      "failed_json_exists": false
+    }
+  ],
+  "additional_runs_after_recovery": [
+    {
+      "run_dir": "_runs/phase1_seedfix_v1",
+      "phase": "Phase 1 single-world seed replacement (W5_A_771108)",
+      "reason": "Replace quarantined W5_A_771105 with same-subtype (bilinear_interaction_gate) zero-overlap seed 771108 using identical frozen learner/world/evaluator code",
+      "worlds": 1,
+      "result_json_count": 9,
+      "prediction_lock_count": 45,
+      "failed_json_exists": false
+    }
+  ],
+  "duplicate_execution_prevention": {
+    "reexecuted_valid_worlds": 0,
+    "preserved_valid_worlds_from_pre_interruption": 35,
+    "preserved_quarantined_world_raw_evidence": "_runs/phase1_v1/W5_A_771105",
+    "only_new_world_executed": "W5_A_771108"
+  },
+  "code_and_protocol_lineage": {
+    "pre_panel_diagnostic_edits": [
+      {
+        "stage": "Pre-panel pilot/diagnostics (before phase1_v1)",
+        "files_modified": ["core.py", "world.py", "H007_PROTOCOL.json", "test_h007.py"],
+        "trigger": "Initial pytest failure (3/4 pass) and W5_A..W5_F single-root diagnostics revealed: (1) i%3==2 split excluded action 2 from fit_rows when collect_source_data cycled t%3; (2) EM collapse in RegimeGateNode due to in-sample interpolation; (3) abs(corr) masked sign flip in W5_C and hardcoded |x0-x1| broke under signed permutations; (4) _base_private channels were accidentally collinear across all 4 outputs; (5) in-sample base_C evaluated on val_rows masked W5_D unidentifiability.",
+        "resolution": "Replaced with action-stratified 25% verify split, variable-projection hat-matrix LOO gate search, coordinate-invariant PCA minor-PC sign-consistent correlation + Mahalanobis leverage, genuinely independent per-channel private projections, and out-of-sample local verify error. Re-ran 15/15 pytest (H007+H006+H005) BEFORE launching Phase 1."
+      }
+    ],
+    "frozen_panel_code_hashes_across_phase1_2_3_and_seedfix": {
+      "core.py": "49b0021f7d6e3b5e9d729b295914f9d501c6ac7a1786bb4a2fb11b868bcc2e4c",
+      "world.py": "1e93cc87810d4fd574ee7c5884bb3ff3ab2ddf84d33560a305dc22acaee22ad5",
+      "evaluator.py": "02c1f4dba7c0f86ebaeb6a2019c9defd444be9f1225e009e6c3676c7f957923a",
+      "rivals.py": "2cad3569939756150a7469cab899d1a721d49ddd1c412f8d3b6f112f25cf0817",
+      "study.py": "e543ff6eeeadc608b94a51fb1ac1d04f8e3981cfcbb36618fcadadd99388c067",
+      "identical_across_all_4_run_dirs": true
+    },
+    "protocol_hash_phase1_2_3": "eaec2b23652b103e1a2df167ae1947fde4a6b09a0e538ab480fb2bc40115dd21",
+    "protocol_change_for_seedfix": "Only dev_roots.W5_A[4] updated from 771105 to 771108 with quarantined_overlap_roots metadata added; zero hyperparameter, budget, threshold, or code changes.",
+    "analyze_py_post_recovery_update": "Added active dev_roots filtering and transparent quarantined_worlds reporting in H007_SUMMARY_AND_CONTRASTS.json without altering any metric definitions."
+  },
+  "failures_and_unverified_items": [
+    "Independent Codex verification has NOT been executed yet (status remains NOT_INDEPENDENTLY_VERIFIED).",
+    "Cloud Google Drive API/CLI (rclone, gdrive, Google Drive plugin) is NOT installed or authenticated in this environment; ZIP archive is written and SHA-256 readback-verified on local Google Drive Desktop mount G:\\내 드라이브\\ProtoMind-Archive\\p18_wdg02_h007_20261124\\ only. Cloud File ID, sharing link, and cloud re-download SHA-256 are explicitly marked NOT_AVAILABLE_LOCAL_DRIVE_MOUNT_ONLY.",
+    "Observed scientific limitations/counterexamples preserved transparently: W5_A bilinear MSE trail vs FIXED_CAPACITY_MATCH/REPLAY_NEURAL, W5_A Q_STRUCT_GUIDED_Q MSE > Q_RANDOM_Q, W5_D 3/6 spurious SHARED_FACTOR and 3/12 missed unidentifiable-channel abstentions, W5_F 1/6 false local gate (771604)."
+  ],
+  "protected_assets_modified": false,
+  "protected_assets_checked": {
+    "p18_wdg01_h005_unchanged": true,
+    "p18_wdg01_h006_unchanged": true,
+    "official_e0_ag_1acbffce20092ea8_unchanged": true,
+    "continuous_cpu_wait_resource_unchanged": true,
+    "director_intent_unchanged": true,
+    "confirmation_seeds_untouched_in_primary_panel": true
+  }
+}
