@@ -1,0 +1,93 @@
+{
+  "hypothesis": "H-B-INQUIRY-014",
+  "title": "Scope-Rescuing Concept Revision & Competing-Explanation Compositional Growth",
+  "parent": "fa709ca7656f69dc6e26838072b5b68670ea5f9a",
+  "stage": "DEVELOPMENT_ONLY",
+  "confirmation": "HOLD",
+  "families": {
+    "scope_exception": [
+      "di14-s01",
+      "di14-s02",
+      "di14-s03",
+      "di14-s04"
+    ],
+    "compositional_extrapolation": [
+      "di14-c01",
+      "di14-c02",
+      "di14-c03",
+      "di14-c04"
+    ],
+    "shift_transfer": [
+      "di14-t01",
+      "di14-t02",
+      "di14-t03",
+      "di14-t04"
+    ],
+    "true_iid_null": [
+      "di14-n01",
+      "di14-n02",
+      "di14-n03",
+      "di14-n04"
+    ]
+  },
+  "replay_policies": [
+    "COMPETING_FULL",
+    "NO_SCOPE",
+    "NO_FACTOR",
+    "NO_NULL",
+    "SHUFFLED_CONCEPT",
+    "RAW_LOGISTIC",
+    "GATE_013_BEST",
+    "NULL_ONLY"
+  ],
+  "online_policies": [
+    "COMPETING_ONLINE"
+  ],
+  "nsealed": 20,
+  "draws": 16,
+  "source_train": 48,
+  "source_verify": 24,
+  "target_train": 48,
+  "target_verify": 24,
+  "adapt_batches": 4,
+  "adapt_batch_size": 8,
+  "online_disagreement_quota": 6,
+  "online_coverage_quota": 2,
+  "gate013_screen": 8,
+  "gate013_verify": 24,
+  "gate013_screen_margin": 0.02,
+  "gate013_verify_margin": 0.03,
+  "gate013_competitor_margin": 0.03,
+  "source_gates": {
+    "source_log_margin": 2.995732273553991,
+    "source_effect": 0.3,
+    "target_log_gain": 0.02,
+    "rewrite_tolerance": 0.005
+  },
+  "priors": {
+    "NULL": 0.0,
+    "ARCHIVE": -0.5,
+    "REMAP": -0.5,
+    "RAW_REFIT": -1.5,
+    "COMP_TABLE": -1.5,
+    "COMP_FACTOR": -1.5,
+    "SCOPE_RESCUE": -3.0
+  },
+  "logistic_l2": 1.0,
+  "raw_logistic_l2": 2.0,
+  "criteria": {
+    "structural_min_log_gain_vs_baselines": 0.05,
+    "scope_min_log_gain_vs_no_scope": 0.03,
+    "extrap_min_log_gain_vs_controls": 0.04,
+    "null_min_log_gain_vs_013_and_no_null": 0.2,
+    "null_max_excess_over_null_only": 0.03,
+    "null_max_false_structural_dominance": 1
+  },
+  "limits": {
+    "worker_wall_seconds": 30,
+    "worker_cpu_seconds": 15,
+    "worker_peak_rss_bytes": 134217728,
+    "max_response_bytes": 524288,
+    "total_cpu_seconds": 90
+  }
+}
