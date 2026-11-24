@@ -30,6 +30,7 @@ def launch(role, key, physics):
     files.update({ROOT/p: "/repo/"+p for p in extra})
     args = command(files)[:-3] + [
         "--setenv","OPENBLAS_NUM_THREADS","1","--setenv","OMP_NUM_THREADS","1",
+        "--setenv","USER","wdg","--setenv","LOGNAME","wdg","--setenv","HOME","/tmp",
         "--setenv","MKL_NUM_THREADS","1",
         "/runtime/portable/bin/python3.13","-IBu","/repo/wdg_c3/tb_worker.py",role]
     with TemporaryFile() as err, subprocess.Popen(args, stdin=subprocess.PIPE,

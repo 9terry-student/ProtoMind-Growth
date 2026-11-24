@@ -28,6 +28,7 @@ def launch(sources, prior):
     binds={RUNTIME:"/runtime",SCIPY:"/deps",sources:"/payload",prior:"/config/learner_prior.json"}
     binds.update({ROOT/x:"/code/"+x for x in includes})
     args=command(binds)[:-3]+["--setenv","OPENBLAS_NUM_THREADS","1","--setenv","OMP_NUM_THREADS","1",
+        "--setenv","USER","wdg","--setenv","LOGNAME","wdg","--setenv","HOME","/tmp",
                               "/runtime/portable/bin/python3.13","-IBu","/code/wdg_c3/p18_worker.py"]
     with TemporaryFile() as err, subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=err) as child:
         session=Session(child,err)
