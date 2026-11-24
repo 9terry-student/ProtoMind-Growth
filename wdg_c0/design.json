@@ -1,0 +1,80 @@
+{
+  "schema": "wdg_01c0_native_preregister_v1",
+  "tracks": [
+    "p18",
+    "tb"
+  ],
+  "variants": [
+    "shared",
+    "remapped",
+    "negative"
+  ],
+  "evaluation_level": "LEVEL_1_NATIVE",
+  "official_confirmation_seeds": [],
+  "p18_a_seed": 9123401,
+  "p18_b_seed": 9123402,
+  "tb_spec_seed": 880201,
+  "tb_a_reset_seed": 881201,
+  "tb_b_reset_seed": 9124401,
+  "learner_seed": 9123001,
+  "p18": {
+    "calibration_contexts": 16,
+    "menus": 8,
+    "candidates": 8,
+    "holdout": 16,
+    "goal_count": 8,
+    "repeats": 2,
+    "route_contexts": 4,
+    "budget": 80
+  },
+  "tb": {
+    "a_episodes": 24,
+    "b_episodes": 8,
+    "length": 12,
+    "holdout": 8,
+    "goal_count": 6,
+    "horizon": 3,
+    "regime": "E2"
+  },
+  "arms": [
+    "SAME_CORE_REUSE",
+    "SAME_CORE_REUSE_BLOCKED",
+    "FRESH_CORE",
+    "SEPARATE_MODELS",
+    "STRONG_GENERAL_LEARNER"
+  ],
+  "falsifier": {
+    "p18_min_mse_gain_over_block_and_fresh": 0.005,
+    "tb_min_goal_gain_over_block_and_fresh": 0.16666666666666666,
+    "p18_max_a_loss_increase": 0.025,
+    "tb_max_a_loss_increase": 0.01,
+    "goal_harm_negative_min_cases": 1
+  },
+  "statistical_unit": "fixed development law pair, not goal, episode, replay, alias or sensor view",
+  "route": "matched passive training, with native hypothetical plans executed in sealed evaluator holdouts; no plan outcomes are used for training",
+  "masks": "P18 subtracts A parameter delta only inside a prediction/goal probe, retaining optimizer and history. Track B suppresses learned-at-A relation blocks only inside a prediction/goal probe; shared base/coupling and state retained.",
+  "baseline": "Fresh B uses identical initialization and B input; separate models share that B execution and use frozen A predictions by construction.",
+  "distinction": "No native alignment or refusal given. Negative control removes tested law while retaining nuisance structure.",
+  "beta": "preB chosen predictions before all B training outcomes; postB before post-training scorer. A retention measured under the original fixed held-out cases.",
+  "resources": {
+    "wall_seconds": 240,
+    "role_rss_mib": 850
+  },
+  "transform": {
+    "tb_sensor": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      0
+    ],
+    "tb_actions": [
+      2,
+      0,
+      4,
+      1,
+      3
+    ]
+  }
+}
