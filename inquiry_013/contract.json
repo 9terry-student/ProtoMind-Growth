@@ -1,0 +1,67 @@
+{
+  "hypothesis": "H-B-INQUIRY-013",
+  "title": "Coverage and Evidence Weighting in Concept Revision",
+  "parent": "25b8033608bd27a1a159497dd050011e9fd2fb20",
+  "stage": "DEVELOPMENT_ONLY",
+  "confirmation": "HOLD",
+  "families": {
+    "target_follows": [
+      "di13-f01",
+      "di13-f02",
+      "di13-f03",
+      "di13-f04"
+    ],
+    "target_retains": [
+      "di13-r01",
+      "di13-r02",
+      "di13-r03",
+      "di13-r04"
+    ],
+    "iid_shift": [
+      "di13-n01",
+      "di13-n02",
+      "di13-n03",
+      "di13-n04"
+    ]
+  },
+  "samplers": [
+    "RANDOM",
+    "TOP_GAP",
+    "STRATIFIED"
+  ],
+  "nsealed": 20,
+  "draws": 16,
+  "source_train": 48,
+  "source_verify": 24,
+  "target_train": 40,
+  "target_verify": 24,
+  "screen": 8,
+  "verify": 16,
+  "strata_quotas": {
+    "screen": [
+      6,
+      2
+    ],
+    "verify": [
+      12,
+      4
+    ]
+  },
+  "screen_margin": 0.02,
+  "verify_margin": 0.03,
+  "competitor_margin": 0.03,
+  "primary_min_log_gain": 0.005,
+  "source_gates": {
+    "source_log_margin": 2.995732273553991,
+    "source_effect": 0.3,
+    "target_log_gain": 0.02,
+    "rewrite_tolerance": 0.005
+  },
+  "limits": {
+    "worker_wall_seconds": 15,
+    "worker_cpu_seconds": 8,
+    "worker_peak_rss_bytes": 134217728,
+    "max_response_bytes": 524288,
+    "total_cpu_seconds": 50
+  }
+}
