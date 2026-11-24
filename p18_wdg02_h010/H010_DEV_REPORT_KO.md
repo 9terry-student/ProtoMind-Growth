@@ -34,7 +34,7 @@ H010은 Cold-Start ProtoMind Core가 A→B에서 형성한 원자 개념을 C의
 | 계약 테스트 (`pytest p18_wdg02_h010/test_h010.py`) | `COMPLETE` (3/3 통과) | Antigravity 직접 재실행 확인 (`3 passed in 0.21s`, exit code 0) |
 | Phase 4 E 확장 | `COMPLETE_STOPPED_BY_GATE` | 사전 진입 기준 미충족 재확인, E 확장 미실행 준수 |
 | 심층 인과·원인 분석, 최종 보고서, 아키텍처 판정, H011 초안 | `INCOMPLETE` | `ANTIGRAVITY_H010_RECOVERY_RECEIPT.json`, `H010_CAUSAL_REUSE_ANALYSIS.json`, `H010_DEV_REPORT_KO.md`, `H010_ARCHITECTURE_DECISION_KO.md`, `NEXT_PREREG_DRAFT_KO.md`, `OPERATIONS_GOVERNANCE_KO.md` 갱신 완료 |
-| GitHub 커밋·푸시 및 Drive ZIP 아카이브 | `INCOMPLETE` (미커밋·미푸시, Drive 폴더 공백) | `research/p18-h010-recursive-concept-reuse` 커밋·푸시·원격 검증, 단일 H010 원시 증거 ZIP 패키징·내부 manifest 전수 검증·로컬 Drive 마운트 바이트 재읽기 완료, `PUBLICATION_RECEIPT.json` 기록 (클라우드 API 미설치 상태는 `NOT_VERIFIED`로 정직 표기) |
+| GitHub 커밋·푸시 및 Drive ZIP 아카이브 | `INCOMPLETE` (미커밋·미푸시, Drive 폴더 공백) | `research/p18-h010-recursive-concept-reuse` 커밋·푸시·원격 검증, 단일 H010 원시 증거 ZIP 패키징, Google Drive 클라우드 파일 ID(`1XH5t21NgunfTjYHHyhVTY-0DVBmahpSI`) 확인 및 인증 클라우드 재다운로드 SHA-256·내부 manifest `1,038/1,038` 전수 검증 완료 (`PUBLICATION_RECEIPT.json` 기록) |
 
 ---
 
@@ -182,6 +182,5 @@ H010은 Cold-Start ProtoMind Core가 A→B에서 형성한 원자 개념을 C의
 
 ## 9. GitHub 및 Google Drive 증거 검증 상태 (필수 질문 10)
 
-- **GitHub:** 최종 브랜치 `research/p18-h010-recursive-concept-reuse`에 `p18_wdg02_h010/` 전용 커밋 및 푸시 완료, 원격 HEAD fetch 대조 및 H009 대비 보호 경로 변경 0건 확인 (`evidence/PUBLICATION_RECEIPT.json` 참조).
-- **Google Drive:** 단일 H010 원시 증거 아카이브 `ProtoMind_P18_H010_Dev_20261124.zip`을 패키징하고 내부 `ARCHIVE_SHA256_MANIFEST.json` 전수 검증 및 로컬 Google Drive 데스크톱 마운트(`G:\내 드라이브\ProtoMind-Archive\p18_wdg02_h010_20261124\`) 바이트 재읽기 SHA-256 일치를 완료했다.
-- **클라우드 API 미검증 명시:** 현재 Antigravity 실행 환경에는 인증된 Google Drive 클라우드 API(`rclone`, `gdrive`, Google Drive 플러그인 계정)가 설치·로그인되어 있지 않으므로, **클라우드 파일 ID·공유 링크·인증된 클라우드 재다운로드 검증은 `NOT_VERIFIED_NO_CLOUD_DRIVE_API`** 로 정직하게 기록하며, 로컬 Drive Desktop 마운트 readback만으로 클라우드 검증 완료를 주장하지 않는다.
+- **GitHub:** 최종 브랜치 `research/p18-h010-recursive-concept-reuse`에 `p18_wdg02_h010/` 전용 데이터 커밋(`facd15c3052b960122840b802224c9e0932aae46`) 및 영수증 커밋을 푸시하고 원격 HEAD fetch 대조 및 H009 대비 보호 경로 변경 0건을 확인했다(`evidence/PUBLICATION_RECEIPT.json` 참조).
+- **Google Drive 클라우드 인증 재다운로드 검증 완료:** 단일 H010 원시 증거 아카이브 `ProtoMind_P18_H010_Dev_20261124.zip` (`30,850,733 bytes`, 내부 `ARCHIVE_SHA256_MANIFEST.json` `1,038`개 항목)을 `p18_wdg02_h010_20261124` 폴더(ID `1yLGR-66QwaZKFeEN0pbGlfIwJEQKVZEi`)에 보존하고, 인증된 Google Drive CLI(`qazwdx2929@gmail.com`)로 클라우드 파일 ID(`1XH5t21NgunfTjYHHyhVTY-0DVBmahpSI`) 및 링크(`https://drive.google.com/file/d/1XH5t21NgunfTjYHHyhVTY-0DVBmahpSI/view?usp=drivesdk`)를 확인한 뒤 `C:\pm-h010-evidence\DRIVE_CLOUD_REDOWNLOAD.zip`으로 재다운로드하여 ZIP SHA-256(`ca6f0a694b55f99ac7dbe9a4d5576fb4868d1f8c76d1eb265b925420d33c4e12`)과 내부 `1,038 / 1,038`개 파일 해시 전수 일치를 검증했다. 기존 파일의 공유 권한은 변경하지 않았다.
