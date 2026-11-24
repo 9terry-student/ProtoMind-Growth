@@ -1,0 +1,64 @@
+{
+  "hypothesis": "H-B-INQUIRY-018",
+  "title": "Autonomous Shared-Invariant Formation & Evidence-Bounded Unification",
+  "parent": "e503724a30fd7cba57a837a46eba23da537724d1",
+  "stage": "DEVELOPMENT_ONLY",
+  "confirmation": "HOLD",
+  "families": {
+    "shared_structure": ["di18-s01", "di18-s02"],
+    "partial_shared": ["di18-p01", "di18-p02"],
+    "structural_extrapolation": ["di18-x01", "di18-x02"],
+    "surface_similarity_trap": ["di18-t01", "di18-t02"],
+    "spurious_unification_trap": ["di18-f01", "di18-f02"],
+    "principle_revision": ["di18-r01", "di18-r02"],
+    "non_unifiable": ["di18-u01", "di18-u02"],
+    "iid_null": ["di18-n01", "di18-n02"]
+  },
+  "policies": [
+    "INVARIANT_FULL",
+    "CONTINUAL_017",
+    "COMPRESSED_NO_INVARIANT",
+    "INVARIANT_NO_TRANSFER",
+    "INVARIANT_ABLATE",
+    "SHUFFLED_ALIGNMENT",
+    "ALWAYS_UNIFY",
+    "SEPARATE_MODELS",
+    "STRONG_HIERARCHICAL_BASELINE"
+  ],
+  "nsealed": 20,
+  "draws": 16,
+  "source_train": 48,
+  "source_verify": 24,
+  "discover_target_probes": 40,
+  "transfer_batches": [4, 4, 8, 16],
+  "recall_probes": 24,
+  "source_gates": {
+    "source_log_margin": 2.995732273553991,
+    "source_effect": 0.3,
+    "target_log_gain": 0.02,
+    "rewrite_tolerance": 0.005
+  },
+  "invariant_js_threshold": 0.12,
+  "invariant_min_effect": 0.4,
+  "invariant_verify_min_log_gain": 1.5,
+  "logistic_l2": 1.0,
+  "criteria": {
+    "u1_min_compression_ratio": 0.5,
+    "u1_max_lossless_abs_diff": 1e-5,
+    "u2_min_gain_vs_controls": 0.04,
+    "u2_min_ablate_degradation": 0.03,
+    "u2_min_extrap_gain": 0.08,
+    "u4_min_gain_vs_always_unify": 0.12,
+    "u4_non_unif_max_regression_vs_sep": 0.02,
+    "u4_null_max_excess_over_05": 0.025,
+    "u4_null_max_verified_invariants": 0,
+    "u4_null_max_struct_dom": 1
+  },
+  "limits": {
+    "worker_wall_seconds": 60,
+    "worker_cpu_seconds": 45,
+    "worker_peak_rss_bytes": 134217728,
+    "max_response_bytes": 1048576,
+    "total_cpu_seconds": 360
+  }
+}
