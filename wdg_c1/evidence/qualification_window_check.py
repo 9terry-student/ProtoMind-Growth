@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys
 
-from .worlds import find_tasks
+from wdg_c1.worlds import find_tasks
 
 sys.path.insert(0, str(Path("wdg_multicore/vendor/track_b_v1010_eval").resolve()))
 design = json.loads(Path("wdg_c1/design.json").read_bytes())
