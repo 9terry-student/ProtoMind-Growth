@@ -1,0 +1,61 @@
+{
+  "hypothesis": "H-B-INQUIRY-016",
+  "title": "Counterexample-Driven Multi-Scope Revision & Productive Failure Reuse",
+  "parent": "f9b9b044d41d19eae7588c4458e5b9a0f93482d9",
+  "stage": "DEVELOPMENT_ONLY",
+  "confirmation": "HOLD",
+  "families": {
+    "conjunctive_exception": ["di16-j01", "di16-j02", "di16-j03"],
+    "new_concept_exception": ["di16-e01", "di16-e02", "di16-e03"],
+    "failed_subrelation_rescue": ["di16-f01", "di16-f02", "di16-f03"],
+    "clean_global_comp": ["di16-g01", "di16-g02", "di16-g03"],
+    "clean_shift_transfer": ["di16-t01", "di16-t02", "di16-t03"],
+    "true_iid_null": ["di16-n01", "di16-n02", "di16-n03"]
+  },
+  "replay_policies": [
+    "MULTI_SCOPE_FULL",
+    "NO_2BIT_CONJ",
+    "NO_NEW_BASE_SCOPE",
+    "DISCARD_FAILED",
+    "ADAPTIVE_015",
+    "STRONG_RAW",
+    "UNIFORM_0.5",
+    "NULL_ONLY"
+  ],
+  "nsealed": 20,
+  "draws": 16,
+  "source_train": 48,
+  "source_verify": 24,
+  "target_train": 48,
+  "target_verify": 24,
+  "adapt_batches": 5,
+  "adapt_batch_size": 8,
+  "source_gates": {
+    "source_log_margin": 2.995732273553991,
+    "source_effect": 0.3,
+    "target_log_gain": 0.02,
+    "rewrite_tolerance": 0.005
+  },
+  "logistic_l2": 1.0,
+  "raw_logistic_l2": 2.0,
+  "criteria": {
+    "m1_min_log_gain_vs_015": 0.03,
+    "m1_min_log_gain_vs_strong_raw": 0.05,
+    "m2_conj_min_gain_vs_no_2bit": 0.02,
+    "m2_new_min_gain_vs_no_new_base": 0.02,
+    "m2_rescue_min_gain_vs_discard": 0.02,
+    "m3_clean_max_regression_vs_015": 0.015,
+    "m3_extrap_max_regression_vs_015": 0.02,
+    "m4_null_max_excess_over_uniform": 0.025,
+    "m4_null_max_excess_over_null_only": 0.025,
+    "m4_null_max_false_struct_dom": 1,
+    "m4_null_max_2bit_dom": 0
+  },
+  "limits": {
+    "worker_wall_seconds": 40,
+    "worker_cpu_seconds": 25,
+    "worker_peak_rss_bytes": 134217728,
+    "max_response_bytes": 524288,
+    "total_cpu_seconds": 180
+  }
+}
