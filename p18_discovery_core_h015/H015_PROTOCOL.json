@@ -1,0 +1,54 @@
+{
+  "research_id": "H-P18-H015-LATENT-STATE-AND-TEMPORAL-DISCOVERY",
+  "version": "H015-DEV-v1",
+  "parent_h014_head": "7c0d616cc36bdcbbe6ddbec6d530653aa7a74054",
+  "parent_h014_data_commit": "68f85ff0266ff2735d7e4c49381389112e9c5e33",
+  "status": "DEVELOPMENT_ONLY / SCIENTIFIC_HOLD",
+  "independent_verification": "NOT_INDEPENDENTLY_VERIFIED",
+  "tuning": {
+    "T2_DELAYED_EFFECT": [995011],
+    "T1_MARKOV_NULL": [995012]
+  },
+  "temporal_families": {
+    "T1_MARKOV_NULL": [995101, 995102, 995103, 995104, 995115],
+    "T2_DELAYED_EFFECT": [995201, 995202, 995203, 995204, 995215],
+    "T3_HYSTERESIS_PATH": [995301, 995302, 995303, 995304, 995305],
+    "T4_PARTIAL_OBS_DYN": [995401, 995402, 995403, 995404, 995405],
+    "T5_SWITCHING_OSCILLATOR": [995501, 995502, 995503, 995504, 995505],
+    "T6_UNIDENTIFIABLE_LATENT": [995601, 995602, 995603, 995604, 995605]
+  },
+  "cross_world_t7": {
+    "SHARED_FULL": [995701, 995702, 995703, 995704],
+    "SHARED_PARTIAL": [995705, 995706, 995707, 995708],
+    "SHIFTED_INTERFACE": [995709, 995710, 995711, 995712],
+    "UNRELATED_NO_SHARE": [995713, 995714, 995715, 995716]
+  },
+  "aux_boundary_scope": {
+    "AUX_SCOPE_SHIFT": [995801, 995802, 995803, 995804, 995805, 995806]
+  },
+  "episode_length": 16,
+  "train_episodes": 18,
+  "holdout_episodes": 12,
+  "phase2_init_episodes": 6,
+  "phase2_explore_episodes": 10,
+  "phase2_action_cost_per_ep": 0.004,
+  "phase2_goals": 4,
+  "phase2_goal_horizon": 4,
+  "phase3_world_a_episodes": 18,
+  "phase3_world_b_episodes": 8,
+  "latent_dim": 8,
+  "history_window": 4,
+  "train_epochs": 55,
+  "arm_cpu_cap_s": 6.0,
+  "matched_cpu_cap_s": 0.50,
+  "min_mse_gain_temporal": 0.025,
+  "min_mse_gain_phase2_explore": 0.012,
+  "min_mse_gain_phase3_reuse": 0.015,
+  "bootstrap_draws": 6000,
+  "phase4_gate": {
+    "description": "Enter optional Phase 4 extension ONLY if (1) on temporal worlds T2-T5 (n=20), DISCOVERY_CORE beats MARKOV_CURRENT_ONLY by >=0.025 (95% CI upper < 0) AND is non-inferior to SMALL_GRU within 0.010 while beating SMALL_GRU on T1_MARKOV_NULL excess-memory MSE, AND (2) in Phase 2 (T2-T5), FAILURE_RIVAL_TEMPORAL_SEQ beats BOTH RANDOM_SEQ and UNIFORM_COVERAGE_SEQ by >=0.012 (95% CI upper < 0).",
+    "model_integration_authorized": false,
+    "confirmation_authorized": false
+  },
+  "rng_contract": "SeedSequence(root, stream, episode, step); zero derived-root offset arithmetic"
+}
