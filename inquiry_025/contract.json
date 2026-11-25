@@ -1,0 +1,48 @@
+{
+  "hypothesis": "H-B-INQUIRY-025",
+  "title": "Action-Coverage Matched Validation of Latent Models",
+  "parent_commit": "000033f88ac6138703d9c80d9ad2669f4b77eaff",
+  "stage": "DEVELOPMENT_ONLY",
+  "confirmation": "HOLD",
+  "official_confirmation_seeds_allowed": 0,
+  "families": {
+    "partial_obs_sensory_aliasing": [
+      "di25-pa01",
+      "di25-pa02",
+      "di25-pa03"
+    ],
+    "action_conditional_dynamics": [
+      "di25-ac01",
+      "di25-ac02",
+      "di25-ac03"
+    ],
+    "unidentifiable_hidden": [
+      "di25-ui01",
+      "di25-ui02",
+      "di25-ui03"
+    ],
+    "iid_null": [
+      "di25-nu01",
+      "di25-nu02",
+      "di25-nu03"
+    ]
+  },
+  "positive": [
+    "partial_obs_sensory_aliasing",
+    "action_conditional_dynamics"
+  ],
+  "warmup": 16,
+  "deployment_steps": 24,
+  "criteria": {
+    "min_positive_ll_gain": 0.02,
+    "max_negative_ll_regret": 0.02,
+    "max_negative_adoption_increase": 0
+  },
+  "limits": {
+    "total_cpu_seconds": 250,
+    "worker_cpu_seconds": 45,
+    "worker_wall_seconds": 100,
+    "worker_peak_rss_bytes": 268435456,
+    "max_response_bytes": 4194304
+  }
+}
