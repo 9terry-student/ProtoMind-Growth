@@ -4,6 +4,7 @@ for H-B-INQUIRY-023 (Autonomous Latent-State Formation & Recurrent Operator Disc
 True hidden state `z_t` is NEVER passed to the worker; it exists ONLY in the host/evaluator.
 """
 import math
+from collections import deque
 
 from world_discovery_b.worlds import stream
 
@@ -135,7 +136,7 @@ class DynamicalWorld23:
             return P_HI if bit else P_LO
 
         if f == "regression_t02_021":
-            # Exact 021/022 t02 regression: y_t = (o0_t ^ o0_{t-1}) ^ z_t, z_{t+1} = z_t ^ a0_t
+            # Mechanistic 021/022 t02 regression under 023 sensors and streams: y_t = (o0_t ^ o0_{t-1}) ^ z_t, z_{t+1} = z_t ^ a0_t
             o_p1 = hist_oa[-1][0] if (hist_oa and len(hist_oa) >= 1) else 0
             bit = (o0 ^ (o_p1 & 1)) ^ z0
             return P_HI if bit else P_LO
@@ -262,40 +263,8 @@ class DynamicalWorld23:
         """Simulate trajectory with unknown random initial state z_0.
         Returns list of dicts `{t, o, a, y, true_z, true_p_full}` (true_z NEVER sent to worker!).
         """
-        rng_z0 = stream(self.ident, f"di23-z0/{tag}")
-        rng_o = stream(self.ident, f"di23-o/{tag}")
-        rng_a = stream(self.ident, f"di23-a/{tag}")
-        rng_y = stream(self.ident, f"di23-y/{tag}")
-        rng_tr = stream(self.ident, f"di23-tr/{tag}")
-
-        z = rng_z0.randrange(self.n_states)
-        hist_oa = []
-        traj = []
-        for t in range(n_steps):
-            o = rng_o.randrange(4)
-            a = self.sample_action(rng_a, mode=action_mode, step_idx=t)
-            p_full = self.emit_prob(z, o, a, hist_oa)
-            y = int(rng_y.random() < p_full)
-            traj.append({
-                "t": t,
-                "o": int(o),
-                "a": int(a),
-                "y": int(y),
-                "true_z": int(z),
-                "true_p_full": float(p_full),
-            })
-            hist_oa.append((o, a))
-            tp = self.trans_probs(z, o, a)
-            u = rng_tr.random()
-            acc = 0.0
-            zn = self.n_states - 1
-            for k, pk in enumerate(tp):
-                acc += pk
-                if u < acc:
-                    zn = k
-                    break
-            z = zn
-        return traj
+        chain = LiveChain(self, tag)
+        return [chain.step(chain.action(action_mode, t)) for t in range(n_steps)]
 
     def limited_info_oracle_predictions(self, traj, open_loop_start=None):
         """Exact LIMITED-INFO-ORACLE (Evaluator Only!):
@@ -331,3 +300,44 @@ class DynamicalWorld23:
             b = [v / s2 for v in b_next] if s2 > 1e-15 else [1.0 / Z] * Z
             hist_oa.append((o, a))
         return preds, entropies
+
+
+class LiveChain:
+    """Host-only state, stepped after prediction locks and kept across policy actions."""
+    def __init__(self, world, tag):
+        self.world = world
+        self.z = stream(world.ident, f"di23-z0/{tag}").randrange(world.n_states)
+        self.o_rng = stream(world.ident, f"di23-o/{tag}")
+        self.a_rng = stream(world.ident, f"di23-a/{tag}")
+        self.y_rng = stream(world.ident, f"di23-y/{tag}")
+        self.t_rng = stream(world.ident, f"di23-tr/{tag}")
+        self.history = deque(maxlen=2)
+        self.time = 0
+        self.observation = self.o_rng.randrange(4)
+
+    def action(self, mode="train", index=0):
+        return self.world.sample_action(self.a_rng, mode, index)
+
+    def path(self, actions):
+        # The sensor stream is exogenous and therefore safe to announce in an open-loop task.
+        from copy import copy
+        rng = copy(self.o_rng)
+        obs = [self.observation, *(rng.randrange(4) for _ in range(len(actions)-1))]
+        return [{"o": o, "a": a} for o, a in zip(obs, actions)]
+
+    def step(self, action):
+        o = self.observation
+        p = self.world.emit_prob(self.z, o, action, self.history)
+        result = {"t": self.time, "o": o, "a": action, "y": int(self.y_rng.random() < p),
+                  "true_z": self.z, "true_p_full": p}
+        kernel = self.world.trans_probs(self.z, o, action)
+        u = self.t_rng.random()
+        for z, prob in enumerate(kernel):
+            u -= prob
+            if u < 0:
+                self.z = z
+                break
+        self.history.append((o, action))
+        self.time += 1
+        self.observation = self.o_rng.randrange(4)
+        return result

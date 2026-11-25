@@ -74,6 +74,8 @@ class WindowTreeModel:
         self.tree = None
         self.base_p = 0.5
         self.nodes = 1
+        self.val_obj = None
+        self.val_open_ll = None
 
     def _eval_split(self, fvec, spec):
         kind = spec[0]
@@ -122,7 +124,7 @@ class WindowTreeModel:
             return 1
         return 1 + self._count_nodes(node["left"]) + self._count_nodes(node["right"])
 
-    def fit(self, fit_seq, val_seq=None, counter=None):
+    def fit(self, fit_seq, val_seq=None, counter=None, max_splits=220):
         all_seq = fit_seq + (val_seq or [])
         n_f = 4 + 5 * self.W
         rows_fit = [extract_window_features(fit_seq, t, self.W) for t in range(len(fit_seq))]
@@ -139,21 +141,33 @@ class WindowTreeModel:
                 if self.W <= 2:
                     cand_specs.append(("and", i, j))
 
+        cand_specs = cand_specs[:max_splits]
+        if counter is not None:
+            counter["split_descriptors"] += len(cand_specs)
+
         # Compete depths 0..max_depth on val_seq (prevents overfitting W=6 on null/memoryless worlds!)
         if val_seq:
             rows_val = [extract_window_features(all_seq, len(fit_seq) + t, self.W) for t in range(len(val_seq))]
-            best_tree = None
             best_val_ll = 1e9
             best_d = 0
             for d in range(0, self.max_depth + 1):
                 tr = self._fit_node(rows_fit, ys_fit, cand_specs, self.max_depth - d, counter)
                 preds_v = [self._pred_one(tr, fv) for fv in rows_val]
-                vll = traj_log_loss(preds_v, val_seq) + 0.004 * self._count_nodes(tr)
+                # The online validation stream is different from predictions consuming its outcomes.
+                predictions = [0.5] * len(fit_seq)
+                for idx in range(len(fit_seq), len(all_seq)):
+                    features = extract_window_features(all_seq, idx, self.W, len(fit_seq), predictions)
+                    predictions.append(self._pred_one(tr, features))
+                if counter is not None:
+                    counter["rollout_steps"] += 2 * len(rows_val)
+                ll_f = traj_log_loss(preds_v, val_seq)
+                ll_o = traj_log_loss(predictions[len(fit_seq):], val_seq)
+                vll = .65 * ll_f + .35 * ll_o + .004 * self._count_nodes(tr)
                 if vll < best_val_ll:
                     best_val_ll = vll
-                    best_tree = tr
                     best_d = d
-            self.val_ll = best_val_ll
+                    self.val_ll, self.val_open_ll = ll_f, ll_o
+            self.val_obj = best_val_ll
             # Refit chosen depth on full sequence
             rows_all = [extract_window_features(all_seq, t, self.W) for t in range(len(all_seq))]
             ys_all = [st["y"] for st in all_seq]
@@ -189,19 +203,24 @@ class ActionConditionalIOHMM:
     """STRONG-RECURRENT-SSM-BASELINE (Section 7):
     Genuine Multi-Restart Baum-Welch EM Action-Conditional Input-Output HMM!
     Models continuous transition matrices A[a][z][z'] (and action+obs A_ao[oa][z][z'] for K=2)
-    and emission probabilities B[z][o], selecting K in {2, 4} and restart strictly on `val_seq`!
+    and emission tables indexed by observation or joint input, selecting K and restart on val_seq.
     """
 
-    def __init__(self, K, use_oa_trans=False):
+    def __init__(self, K, use_oa_trans=False, use_oa_emit=False):
         self.K = K
         self.use_oa_trans = use_oa_trans
         self.n_cond = 16 if use_oa_trans else 4
+        self.use_oa_emit = use_oa_emit
+        self.n_emit = 16 if use_oa_emit else 4
         self.A = None   # [n_cond][K][K]
         self.B = None   # [K][4] (emission P(y=1 | z, o))
         self.val_ll = 1e9
 
     def _cond_idx(self, o, a):
         return ((o << 2) | a) if self.use_oa_trans else a
+
+    def _emit_idx(self, o, a):
+        return ((o << 2) | a) if self.use_oa_emit else o
 
     def _fit_single_em(self, traj, seed, n_iters=18, counter=None):
         rng = random.Random(seed)
@@ -218,15 +237,16 @@ class ActionConditionalIOHMM:
                 s = sum(row)
                 mat.append([v / s for v in row])
             A.append(mat)
-        B = [[clamp(0.15 + 0.70 * rng.random()) for _ in range(4)] for _ in range(K)]
+        B = [[clamp(0.15 + 0.70 * rng.random()) for _ in range(self.n_emit)] for _ in range(K)]
 
         c_idx = [self._cond_idx(st["o"], st["a"]) for st in traj]
-        os_ = [st["o"] for st in traj]
+        os_ = [self._emit_idx(st["o"], st["a"]) for st in traj]
         ys = [st["y"] for st in traj]
 
         for _ in range(n_iters):
             if counter is not None:
                 counter["em_iters"] = counter.get("em_iters", 0) + 1
+                counter["em_sequence_steps"] += 3 * T - 1
             # Forward pass
             alphas = []
             b = [1.0 / K] * K
@@ -260,8 +280,8 @@ class ActionConditionalIOHMM:
 
             # M-step with Dirichlet smoothing
             A_cnt = [[[0.15 for _ in range(K)] for _ in range(K)] for _ in range(nc)]
-            B_n = [[1.5 for _ in range(4)] for _ in range(K)]
-            B_y = [[0.75 for _ in range(4)] for _ in range(K)]
+            B_n = [[1.5 for _ in range(self.n_emit)] for _ in range(K)]
+            B_y = [[0.75 for _ in range(self.n_emit)] for _ in range(K)]
 
             for t in range(T):
                 g = [alphas[t][z] * betas[t][z] for z in range(K)]
@@ -297,7 +317,7 @@ class ActionConditionalIOHMM:
                     rs = sum(A_cnt[ci][z])
                     A[ci][z] = [v / rs for v in A_cnt[ci][z]]
             for z in range(K):
-                for o_i in range(4):
+                for o_i in range(self.n_emit):
                     B[z][o_i] = clamp(B_y[z][o_i] / B_n[z][o_i])
 
         return A, B
@@ -309,13 +329,14 @@ class ActionConditionalIOHMM:
         ents = []
         for idx, st in enumerate(traj):
             o, a, y = st["o"], st["a"], st.get("y")
+            e = self._emit_idx(o, a)
             if counter is not None:
                 counter["rollout_steps"] = counter.get("rollout_steps", 0) + 1
-            p_hat = clamp(sum(b[z] * self.B[z][o] for z in range(K)))
+            p_hat = clamp(sum(b[z] * self.B[z][e] for z in range(K)))
             preds.append(p_hat)
             ents.append(-sum(bz * math.log(max(bz, 1e-12)) for bz in b))
             if (open_loop_start is None or idx < open_loop_start) and (y is not None):
-                post = [b[z] * (self.B[z][o] if y else (1.0 - self.B[z][o])) for z in range(K)]
+                post = [b[z] * (self.B[z][e] if y else (1.0 - self.B[z][e])) for z in range(K)]
                 s = sum(post)
                 b = [v / s for v in post] if s > 1e-15 else [1.0 / K] * K
             mat = self.A[self._cond_idx(o, a)]
@@ -330,7 +351,7 @@ class ActionConditionalIOHMM:
         return preds, ents, b
 
     def storage_bytes(self):
-        return 8 * (self.n_cond * self.K * self.K + self.K * 4)
+        return 8 * (self.n_cond * self.K * self.K + self.K * self.n_emit)
 
 
 def fit_strong_ssm_baseline(fit_seq, val_seq, seed_key, restarts=4, n_iters=18, counter=None):
@@ -339,20 +360,21 @@ def fit_strong_ssm_baseline(fit_seq, val_seq, seed_key, restarts=4, n_iters=18, 
     best_model = None
     best_obj = 1e9
 
-    for K, use_oa in ((1, False), (2, False), (2, True), (4, False)):
+    for K, use_oa, emit_oa in ((1, False, False), (2, False, False), (2, True, False),
+                                (2, False, True), (4, False, False), (4, False, True)):
         n_rep = 1 if K == 1 else restarts
         for r in range(n_rep):
             if counter is not None:
                 counter["loss_evals"] = counter.get("loss_evals", 0) + 1
             m = ActionConditionalIOHMM(K, use_oa_trans=use_oa)
-            A, B = m._fit_single_em(fit_seq, base_seed + K * 100 + r * 17 + int(use_oa) * 7, n_iters=n_iters, counter=counter)
+            A, B = m._fit_single_em(fit_seq, base_seed + K * 100 + r * 17 + int(use_oa) * 7 + int(emit_oa) * 11, n_iters=n_iters, counter=counter)
             m.A, m.B = A, B
             _, _, b_end = m.rollout(fit_seq, counter=counter)
             pv_f, _, _ = m.rollout(val_seq, init_belief=b_end, open_loop_start=None, counter=counter)
             pv_o, _, _ = m.rollout(val_seq, init_belief=b_end, open_loop_start=0, counter=counter)
             ll_f = traj_log_loss(pv_f, val_seq)
             ll_o = traj_log_loss(pv_o, val_seq)
-            n_params = (m.n_cond * K * (K - 1)) + K * 4
+            n_params = (m.n_cond * K * (K - 1)) + K * m.n_emit
             obj = 0.65 * ll_f + 0.35 * ll_o + 0.0015 * n_params
             if obj < best_obj:
                 best_obj = obj
@@ -363,10 +385,10 @@ def fit_strong_ssm_baseline(fit_seq, val_seq, seed_key, restarts=4, n_iters=18, 
     full_seq = fit_seq + val_seq
     A2, B2 = best_model._fit_single_em(full_seq, base_seed + 999, n_iters=n_iters + 6, counter=counter)
     # Keep whichever has better fit on full_seq (guards against random restart variance)
-    cand_full = ActionConditionalIOHMM(best_model.K, best_model.use_oa_trans)
+    cand_full = ActionConditionalIOHMM(best_model.K, best_model.use_oa_trans, best_model.use_oa_emit)
     cand_full.A, cand_full.B = A2, B2
-    p_old, _, _ = best_model.rollout(full_seq)
-    p_new, _, _ = cand_full.rollout(full_seq)
+    p_old, _, _ = best_model.rollout(full_seq, counter=counter)
+    p_new, _, _ = cand_full.rollout(full_seq, counter=counter)
     if traj_log_loss(p_new, full_seq) <= traj_log_loss(p_old, full_seq):
         best_model.A, best_model.B = A2, B2
     return best_model

@@ -19,7 +19,12 @@
     "max_trans_cands_k2": 90,
     "max_trans_cands_k4": 60,
     "ssm_em_restarts": 4,
-    "ssm_em_iters": 18
+    "ssm_em_iters": 18,
+    "k2_slip_grid": [
+      0.0,
+      0.125,
+      0.25
+    ]
   },
   "policies": [
     "EXPERIENCE-STATE-DISCOVERY",
@@ -30,19 +35,60 @@
     "STRONG-RECURRENT-SSM-BASELINE",
     "ABLATE-NO-STATE-GROWTH",
     "ABLATE-NO-UNCERTAINTY",
-    "RANDOM-RECURRENT-OP"
+    "RANDOM-RECURRENT-OP",
+    "ADAPTIVE-NULL"
   ],
   "families": {
-    "memoryless_nonlinear": ["di23-ml01", "di23-ml02", "di23-ml03"],
-    "finite_delay_window": ["di23-fd01", "di23-fd02", "di23-fd03"],
-    "long_horizon_latch_reset": ["di23-lr01", "di23-lr02", "di23-lr03"],
-    "action_conditional_dynamics": ["di23-ac01", "di23-ac02", "di23-ac03"],
-    "multistate_4state_dynamics": ["di23-ms01", "di23-ms02", "di23-ms03"],
-    "stochastic_transition_dynamics": ["di23-st01", "di23-st02", "di23-st03"],
-    "partial_obs_sensory_aliasing": ["di23-pa01", "di23-pa02", "di23-pa03"],
-    "unidentifiable_hidden": ["di23-ui01", "di23-ui02", "di23-ui03"],
-    "iid_null": ["di23-nu01", "di23-nu02", "di23-nu03"],
-    "regression_t02_021": ["di23-t01", "di23-t02", "di23-t03"]
+    "memoryless_nonlinear": [
+      "di23-ml01",
+      "di23-ml02",
+      "di23-ml03"
+    ],
+    "finite_delay_window": [
+      "di23-fd01",
+      "di23-fd02",
+      "di23-fd03"
+    ],
+    "long_horizon_latch_reset": [
+      "di23-lr01",
+      "di23-lr02",
+      "di23-lr03"
+    ],
+    "action_conditional_dynamics": [
+      "di23-ac01",
+      "di23-ac02",
+      "di23-ac03"
+    ],
+    "multistate_4state_dynamics": [
+      "di23-ms01",
+      "di23-ms02",
+      "di23-ms03"
+    ],
+    "stochastic_transition_dynamics": [
+      "di23-st01",
+      "di23-st02",
+      "di23-st03"
+    ],
+    "partial_obs_sensory_aliasing": [
+      "di23-pa01",
+      "di23-pa02",
+      "di23-pa03"
+    ],
+    "unidentifiable_hidden": [
+      "di23-ui01",
+      "di23-ui02",
+      "di23-ui03"
+    ],
+    "iid_null": [
+      "di23-nu01",
+      "di23-nu02",
+      "di23-nu03"
+    ],
+    "regression_t02_021": [
+      "di23-t01",
+      "di23-t02",
+      "di23-t03"
+    ]
   },
   "exp_c_families": [
     "long_horizon_latch_reset",
@@ -61,7 +107,7 @@
     "pa_max_mem_need_fpr_neg12": 0.17,
     "pa_min_1step_gain_vs_memoryless": 0.12,
     "pa_min_1step_gain_vs_window_long": 0.06,
-    "pa_min_1step_gain_vs_random_rec": 0.10,
+    "pa_min_1step_gain_vs_random_rec": 0.1,
     "pa_min_4state_gain_vs_fixed_k2": 0.04,
     "pa_max_gap_vs_strong_ssm_pos15": 0.03,
     "pb_min_openloop_long_gain_vs_memoryless": 0.12,
@@ -72,7 +118,7 @@
     "pb_min_iv_block_state_degradation": 0.08,
     "pb_min_iv_nonequiv_trans_degradation": 0.08,
     "pb_min_iv_state_perturb_shift": 0.08,
-    "pb_max_iv_restore_or_sham_err": 1e-6,
+    "pb_max_iv_restore_or_sham_err": 1e-06,
     "pc_min_active_ig_gain_vs_passive": 0.03,
     "pc_max_active_ig_reg_vs_balanced": 0.02,
     "ps_max_memoryless_reg_vs_static": 0.02,
@@ -80,5 +126,18 @@
     "ps_max_unidentifiable_excess_over_limited_oracle": 0.025,
     "ps_max_null_excess_over_adapt": 0.015,
     "ps_max_null_false_state_rate": 0.0
-  }
+  },
+  "train_fit_steps": 56,
+  "window_selection_margin": 0.012,
+  "latent_gate_cost": {
+    "2": 0.02,
+    "4": 0.045
+  },
+  "iv_min_point_shift": 0.08,
+  "iv_min_changed_steps": 4,
+  "shift_families": [
+    "partial_obs_sensory_aliasing",
+    "action_conditional_dynamics"
+  ],
+  "shift_target": "stochastic_transition_dynamics"
 }

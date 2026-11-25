@@ -10,10 +10,7 @@ PROTOMIND_CORE_GENERATED:
   - Experience-discovered transition ASTs F(z_prev, o_t, a_t), emission programs G(z_prev, o_t, a_t),
     memory-need decisions, capacity growth decisions, and posterior hypothesis ensembles.
 """
-from copy import deepcopy
-import hashlib
 import itertools
-import json
 import math
 import random
 
@@ -118,194 +115,119 @@ def compile_transition_table(trans_asts, K, slip_eta=0.0, counter=None):
     return table
 
 
-def _canonical_k2_sig(trans_ast):
+def _canonical_k2_sig(trans_ast, counter=None):
     """Canonical signature of a 1-bit transition AST up to z <-> not(z) relabeling symmetry."""
     sig1 = []
     sig2 = []
     for oa in range(16):
         o, a = (oa >> 2) & 3, oa & 3
-        f0 = eval_rec_ast(trans_ast, 0, o, a)
-        f1 = eval_rec_ast(trans_ast, 1, o, a)
+        f0 = eval_rec_ast(trans_ast, 0, o, a, counter)
+        f1 = eval_rec_ast(trans_ast, 1, o, a, counter)
         sig1.append((f0, f1))
         # Conjugate relabeling z -> 1-z
         sig2.append((1 - f1, 1 - f0))
     return min(tuple(sig1), tuple(sig2))
 
 
-def _is_memoryful_k2(trans_ast):
-    """Reject trivial transitions that completely ignore z (i.e., f(0,o,a) == f(1,o,a) for ALL o,a)!"""
-    for oa in range(16):
-        o, a = (oa >> 2) & 3, oa & 3
-        if eval_rec_ast(trans_ast, 0, o, a) != eval_rec_ast(trans_ast, 1, o, a):
-            return True
-    return False
+def generate_transition_candidates_k2(max_cands=90, counter=None):
+    """Enumerate bounded expressions uniformly over public observation/action bits."""
+    state = ("z", 0)
+    arguments = [("o", i) for i in range(2)] + [("a", i) for i in range(2)]
+    constants = [("const", i) for i in range(2)]
+    terminals = [state, ("not", state), *constants, *arguments]
+    conditions = arguments + [("and", x, y) for x, y in itertools.combinations(arguments, 2)]
+    proposals = [state, ("not", state)]
+    for cond in conditions:
+        for lhs, rhs in itertools.permutations(terminals, 2):
+            if state in (lhs, rhs) or ("not", state) in (lhs, rhs):
+                proposals.append(("if", cond, lhs, rhs))
+    for outer, inner in itertools.permutations(arguments, 2):
+        for lhs, rhs in itertools.permutations(terminals[1:4], 2):
+            proposals.append(("if", outer, lhs, ("if", inner, rhs, state)))
+
+    shortest = {}
+    for expr in proposals:
+        sig = _canonical_k2_sig(expr, counter)
+        retains = sum(f0 != f1 for f0, f1 in sig)
+        if retains == 0:
+            continue
+        if sig not in shortest or (ast_nodes(expr), expr) < (ast_nodes(shortest[sig]), shortest[sig]):
+            shortest[sig] = expr
+    groups = {}
+    for sig, expr in shortest.items():
+        # Keep a mix of how often a transition preserves or forgets previous state.
+        profile = (sum(a != b for a, b in sig), sum(a > b for a, b in sig))
+        groups.setdefault(profile, []).append(expr)
+    for group in groups.values():
+        group.sort(key=lambda expr: (ast_nodes(expr), expr))
+    if counter is not None:
+        counter["syntax_proposals"] += len(proposals)
+    ordered = sorted(groups)
+    candidates = []
+    for depth in range(max(map(len, groups.values()))):
+        for key in ordered:
+            if depth < len(groups[key]):
+                candidates.append(groups[key][depth])
+                if len(candidates) == max_cands:
+                    return candidates
+    return candidates
 
 
-def generate_transition_candidates_k2(max_cands=90):
-    """Purely compositional bottom-up candidate generator from minimal {z0, o, a, const, not, and, if} primitives!
-    NO pre-installed toggle/latch/counter names or domain library!
-    """
-    z0 = ("z", 0)
-    nz0 = ("not", z0)
-    c0, c1 = ("const", 0), ("const", 1)
-    inputs = [("a", 0), ("a", 1), ("o", 0), ("o", 1)]
-    conds_1 = list(inputs) + [
-        ("and", ("a", 0), ("o", 0)),
-        ("and", ("a", 1), ("o", 1)),
-        ("and", ("a", 0), ("a", 1)),
-        ("and", ("a", 0), ("not", ("a", 1))),
-        ("and", ("not", ("a", 0)), ("a", 1)),
-    ]
-    leaves = [z0, nz0, c0, c1, ("o", 0), ("o", 1), ("a", 0), ("a", 1)]
-
-    seen = {}
-    def _add(ast):
-        if len(seen) >= max_cands:
-            return
-        if not _is_memoryful_k2(ast):
-            return
-        sig = _canonical_k2_sig(ast)
-        n = ast_nodes(ast)
-        if sig not in seen or n < ast_nodes(seen[sig]):
-            seen[sig] = ast
-
-    # Depth 0: identity hold (still memoryful: preserves z_0 forever)
-    _add(z0)
-
-    # Depth 1: general conditional `if(c, t, f)` where at least one branch uses z0/nz0
-    for c in conds_1:
-        for t in (nz0, c1, c0, ("o", 0), ("o", 1), ("a", 0)):
-            _add(("if", c, t, z0))
-        for f in (nz0, c1, c0, ("o", 0)):
-            _add(("if", c, z0, f))
-
-    # Depth 2: general nested conditional `if(c1, t1, if(c2, t2, z0))` (naturally generates latch/set-reset & dual-mode!)
-    for c1_e in [("a", 0), ("a", 1), ("and", ("a", 0), ("o", 0)), ("o", 0)]:
-        for c2_e in [("a", 1), ("a", 0), ("and", ("a", 1), ("o", 1)), ("o", 1)]:
-            if c1_e == c2_e:
-                continue
-            for t1 in (c1, c0, nz0, ("a", 0), ("o", 0)):
-                for t2 in (c0, c1, nz0, ("o", 0)):
-                    if len(seen) >= max_cands:
-                        break
-                    _add(("if", c1_e, t1, ("if", c2_e, t2, z0)))
-                    _add(("if", c1_e, ("if", c2_e, t1, t2), z0))
-
-    # Also pure `and(z0, not(c))` / `if(a0, if(a1, nz0, z0), and(z0, not(a1)))`
-    for c in inputs:
-        _add(("and", z0, ("not", c)))
-        _add(("if", ("a", 0), ("if", ("a", 1), nz0, z0), ("and", z0, ("not", ("a", 1)))))
-        _add(("if", ("a", 1), ("if", ("a", 0), ("o", 0), nz0), z0))
-
-    cands = sorted(seen.values(), key=lambda a: (ast_nodes(a), str(a)))
-    return cands[:max_cands]
+def _replace_state(ast, index):
+    if ast[0] == "z":
+        return ("z", index)
+    return tuple(_replace_state(t, index) if isinstance(t, tuple) else t for t in ast)
 
 
-def _canonical_k4_sig(ast0, ast1):
-    """Canonical signature for 2-bit (K=4) transition pair (F0, F1) checking genuine 4-state usage."""
-    sig = []
-    used = set()
-    for oa in range(16):
-        o, a = (oa >> 2) & 3, oa & 3
-        row = []
-        for z in range(4):
-            zn = eval_rec_ast(ast0, z, o, a) | (eval_rec_ast(ast1, z, o, a) << 1)
-            row.append(zn)
-            used.add(zn)
-        sig.append(tuple(row))
-    return tuple(sig), len(used)
-
-
-def generate_transition_candidates_k4(top_k2_asts, max_cands=60):
-    """Purely compositional 2-register (K=4) transition AST generator combining top 1-bit transitions
-    and coupled inter-register transitions `(F0(z0,z1,o,a), F1(z0,z1,o,a))`!
-    """
+def generate_transition_candidates_k4(top_k2_asts, max_cands=60, counter=None):
+    """Compose prior learned bit updates with generic registers and conditionals."""
     z0, z1 = ("z", 0), ("z", 1)
-    nz0, nz1 = ("not", z0), ("not", z1)
-    c0, c1 = ("const", 0), ("const", 1)
-
-    def _lift_to_z1(ast):
-        op = ast[0]
-        if op == "z":
-            return ("z", 1)
-        if op in ("o", "a", "const"):
-            return ast
-        if op == "not":
-            return ("not", _lift_to_z1(ast[1]))
-        if op == "and":
-            return ("and", _lift_to_z1(ast[1]), _lift_to_z1(ast[2]))
-        if op == "if":
-            return ("if", _lift_to_z1(ast[1]), _lift_to_z1(ast[2]), _lift_to_z1(ast[3]))
-        return ast
-
-    seen = {}
-    def _add(f0, f1):
-        if len(seen) >= max_cands:
-            return
-        sig, n_used = _canonical_k4_sig(f0, f1)
-        if n_used < 4:
-            return
-        # Ensure BOTH z0 and z1 influence future states (no degenerate K=2 embedded in K=4!)
-        dep0 = any(sig[oa][0] != sig[oa][1] or sig[oa][2] != sig[oa][3] for oa in range(16))
-        dep1 = any(sig[oa][0] != sig[oa][2] or sig[oa][1] != sig[oa][3] for oa in range(16))
-        if not (dep0 and dep1):
-            return
-        n = ast_nodes(f0) + ast_nodes(f1)
-        if sig not in seen or n < (ast_nodes(seen[sig][0]) + ast_nodes(seen[sig][1])):
-            seen[sig] = (f0, f1)
-
-    # 1) Coupled register compositions (general minimal grammar: ripple carry, shift, coupled reset!)
-    for inc_c in (("a", 0), ("a", 1), ("o", 0)):
-        for rst_c in (("a", 1), ("a", 0), ("o", 1)):
-            if inc_c == rst_c:
+    learned = list(dict.fromkeys(top_k2_asts))
+    base = list(dict.fromkeys([z0, ("not", z0), *learned]))
+    second = [_replace_state(expr, 1) for expr in base]
+    groups = [
+        list(itertools.product(base, second)),
+        [(f, _replace_state(g, 0)) for f, g in itertools.product(base, second)],
+        [(_replace_state(f, 1), g) for f, g in itertools.product(base, second)],
+        [(("if", z1, f, z0), ("if", z0, g, z1)) for f, g in itertools.product(base, second)],
+        [(("if", z1, z0, f), ("if", z0, g, z1)) for f, g in itertools.product(base, second)],
+    ]
+    rng = random.Random(2304)
+    for group in groups:
+        rng.shuffle(group)
+    seen = set()
+    candidates = []
+    for rows in itertools.zip_longest(*groups):
+        for pair in rows:
+            if pair is None:
                 continue
-            # Resettable coupled flip (e.g., mod-4 counter emerges from general if/and/not!)
-            f0 = ("if", rst_c, c0, ("if", inc_c, nz0, z0))
-            f1 = ("if", rst_c, c0, ("if", ("and", inc_c, z0), nz1, z1))
-            _add(f0, f1)
-            # Non-reset coupled flip
-            _add(("if", inc_c, nz0, z0), ("if", ("and", inc_c, z0), nz1, z1))
-            # Coupled shift register: if(inc_c, (rst_c, z0), (z0, z1))
-            _add(("if", inc_c, rst_c, z0), ("if", inc_c, z0, z1))
-
-    # 2) Independent / dual-register compositions from top learned K=2 transitions!
-    base_list = list(top_k2_asts[:8])
-    for i, a_f0 in enumerate(base_list):
-        for j, a_f1_raw in enumerate(base_list):
-            if len(seen) >= max_cands:
+            kernel = tuple(eval_rec_ast(pair[0], z, o, a, counter) |
+                           eval_rec_ast(pair[1], z, o, a, counter) << 1
+                           for o in range(4) for a in range(4) for z in range(4))
+            if kernel in seen or all(len(set(kernel[i:i+4])) == 1 for i in range(0, 64, 4)):
+                continue
+            seen.add(kernel)
+            candidates.append(pair)
+            if len(candidates) == max_cands:
                 break
-            _add(a_f0, _lift_to_z1(a_f1_raw))
-
-    # 3) Explicit latch + toggle dual combinations from minimal grammar
-    latch_cands = [
-        ("if", ("a", 0), c1, ("if", ("o", 1), c0, z0)),
-        ("if", ("a", 0), c1, ("if", ("a", 1), c0, z0)),
-        ("if", ("a", 1), c1, ("if", ("o", 0), c0, z0)),
-    ]
-    tog_cands_z1 = [
-        ("if", ("a", 1), nz1, z1),
-        ("if", ("a", 0), nz1, z1),
-        ("if", ("o", 0), nz1, z1),
-    ]
-    for lf in latch_cands:
-        for tf in tog_cands_z1:
-            _add(lf, tf)
-
-    cands = sorted(seen.values(), key=lambda p: (ast_nodes(p[0]) + ast_nodes(p[1]), str(p)))
-    return cands[:max_cands]
+        if len(candidates) == max_cands:
+            break
+    if counter is not None:
+        counter["syntax_proposals"] += sum(map(len, groups))
+    return candidates
 
 
-# ---- Compact Emission Feature Maps phi(o, a) for G(z, o, a) ----
+# These are sensor partitions for fitting probabilities, supplied as a generic prior.
+# No output relationship or numerical coefficient is preset.
 EMIT_FEATURES = (
     ("none", 1, lambda o, a: 0),
     ("o0", 2, lambda o, a: o & 1),
     ("o1", 2, lambda o, a: (o >> 1) & 1),
     ("a0", 2, lambda o, a: a & 1),
     ("a1", 2, lambda o, a: (a >> 1) & 1),
-    ("o0_and_o1", 2, lambda o, a: (o & 1) & ((o >> 1) & 1)),
-    ("o0_or_a1", 2, lambda o, a: (o & 1) | ((a >> 1) & 1)),
-    ("o0_xor_o1", 2, lambda o, a: (o & 1) ^ ((o >> 1) & 1)),
-    ("o0_o1_pair", 4, lambda o, a: o & 3),
+    ("observation", 4, lambda o, a: o),
+    ("action", 4, lambda o, a: a),
+    ("observation_action", 16, lambda o, a: (o << 2) | a),
 )
 EMIT_FEAT_MAP = {name: (nf, fn) for name, nf, fn in EMIT_FEATURES}
 
@@ -320,19 +242,15 @@ def _forward_backward_fit_emission(traj, trans_table, K, feat_name, n_iters=4, a
     oas = [(st["o"] << 2) | st["a"] for st in traj]
     ys = [st["y"] for st in traj]
 
-    # Deterministic symmetry-breaking initialization across states z=0..K-1
-    emit = [[0.25 + 0.50 * (((z + f) & 1)) for f in range(n_f)] for z in range(K)]
-    if K == 4:
-        # Distinct initial signature per state (0..3) so EM cleanly separates 4 states
-        for z in range(4):
-            for f in range(n_f):
-                emit[z][f] = 0.80 if (((z >> 1) ^ (f & 1)) == 1) else 0.20
-                if z in (1, 2) and n_f == 1:
-                    emit[z][f] = 0.80 if ((z & 1) ^ (z >> 1)) else 0.20
+    # Exchangeable symmetry breaking, independent of world and outcome.
+    rng = random.Random(23031 + 31*K + n_f)
+    emit = [[0.2 + 0.6*rng.random() for _ in range(n_f)] for _ in range(K)]
 
     for _ in range(n_iters):
         if counter is not None:
             counter["em_iters"] = counter.get("em_iters", 0) + 1
+        if counter is not None:
+            counter["em_sequence_steps"] += 3 * T - 1
         # Forward pass
         alphas = []
         b = [1.0 / K] * K
@@ -462,6 +380,8 @@ def traj_log_loss(preds, traj):
     if not traj:
         return 0.0
     s = 0.0
+    if len(preds) != len(traj):
+        raise ValueError('prediction length must equal outcome length')
     for p, st in zip(preds, traj):
         p = clamp(p)
         y = st["y"]
@@ -469,14 +389,13 @@ def traj_log_loss(preds, traj):
     return s / len(traj)
 
 
-def fit_best_latent_models(fit_seq, val_seq, K, trans_cands, slip_grid=(0.0, 0.14), counter=None):
+def fit_best_latent_models(fit_seq, val_seq, K, trans_cands, slip_grid=(0.0, 0.125, 0.25), counter=None, retained=None):
     """Fit candidate executable transition ASTs + emission features strictly on `fit_seq`,
     then evaluate strictly out-of-sample on `val_seq` (both 1-step filtered AND open-loop!).
     Returns top-5 models sorted by out-of-sample `val_seq` score.
     """
     results = []
-    # For K=4, focus on the cleanest emission features to stay blazing fast
-    feat_names = ("none", "o0", "o1", "a0", "a1", "o0_and_o1", "o0_or_a1", "o0_o1_pair") if K == 2 else ("none", "o0", "o1", "a0")
+    feat_names = tuple(EMIT_FEAT_MAP) if K == 2 else ("none", "o0", "o1", "a0", "a1", "observation", "action")
     slips = slip_grid if K == 2 else (0.0,)
 
     for cand in trans_cands:
@@ -484,7 +403,7 @@ def fit_best_latent_models(fit_seq, val_seq, K, trans_cands, slip_grid=(0.0, 0.1
         t_nodes = sum(ast_nodes(a) for a in trans_asts)
         for eta in slips:
             tt = compile_transition_table(trans_asts, K, slip_eta=eta, counter=counter)
-            # Screen features quickly with 2 EM iters, then refine best 2 features with 4 EM iters!
+            # Fit each partition on the fit segment; rank against the chronological validation segment.
             best_f = None
             for fname in feat_names:
                 if counter is not None:
@@ -518,6 +437,8 @@ def fit_best_latent_models(fit_seq, val_seq, K, trans_cands, slip_grid=(0.0, 0.1
                 results.append(best_f)
 
     results.sort(key=lambda m: m["val_obj"])
+    if retained is not None:
+        retained.extend(results)
     # Refit final emission parameters of top-4 models on full `fit_seq + val_seq` for test deployment!
     top = []
     full_seq = fit_seq + val_seq
@@ -527,52 +448,6 @@ def fit_best_latent_models(fit_seq, val_seq, K, trans_cands, slip_grid=(0.0, 0.1
         m2["emit"] = emit_full
         top.append(m2)
     return top
-
-
-def build_non_equiv_transition_replacement(model, eval_traj, init_belief, min_rollout_diff=4):
-    """Section 12: Replace learned executable transition AST with a PROVABLY functionally non-equivalent AST
-    (explicitly rejecting state-label permutations/conjugates!), verified via multi-step open-loop rollout divergence!
-    """
-    K = model["K"]
-    orig_preds, _, _ = rollout_latent_model(model, eval_traj, init_belief=init_belief, open_loop_start=0, force_recompile=True)
-    orig_asts = model["trans_asts"]
-
-    if K == 2:
-        orig_sig = _canonical_k2_sig(orig_asts[0])
-        pool = [
-            ("z", 0),
-            ("if", ("a", 0), ("not", ("z", 0)), ("z", 0)),
-            ("if", ("a", 1), ("not", ("z", 0)), ("z", 0)),
-            ("if", ("o", 0), ("not", ("z", 0)), ("z", 0)),
-            ("if", ("a", 0), ("const", 1), ("if", ("a", 1), ("const", 0), ("z", 0))),
-            ("if", ("a", 1), ("const", 1), ("if", ("a", 0), ("const", 0), ("z", 0))),
-            ("if", ("o", 1), ("const", 0), ("not", ("z", 0))),
-            ("const", 0),
-        ]
-        cands = [(a,) for a in pool if _canonical_k2_sig(a) != orig_sig]
-    else:
-        orig_sig, _ = _canonical_k4_sig(orig_asts[0], orig_asts[1])
-        z0, z1 = ("z", 0), ("z", 1)
-        cands = [
-            (z0, z1),
-            (("if", ("a", 1), ("not", z0), z0), ("if", ("a", 0), ("not", z1), z1)),
-            (("if", ("o", 0), ("not", z0), z0), ("if", ("o", 1), ("not", z1), z1)),
-            (("const", 0), ("const", 0)),
-        ]
-        cands = [p for p in cands if _canonical_k4_sig(p[0], p[1])[0] != orig_sig]
-
-    best = None
-    for cand_asts in cands:
-        m_sub = {k: v for k, v in model.items() if k != "trans_table"}
-        m_sub["trans_asts"] = cand_asts
-        sub_preds, _, _ = rollout_latent_model(m_sub, eval_traj, init_belief=init_belief, open_loop_start=0, force_recompile=True)
-        diff_cnt = sum(1 for p1, p2 in zip(orig_preds, sub_preds) if abs(p1 - p2) >= 0.08)
-        mean_shift = sum(abs(p1 - p2) for p1, p2 in zip(orig_preds, sub_preds)) / max(1, len(orig_preds))
-        if best is None or (diff_cnt, mean_shift) > (best[1], best[2]):
-            best = (cand_asts, diff_cnt, mean_shift)
-        if diff_cnt >= min_rollout_diff:
-            return cand_asts, int(diff_cnt), True
-    return best[0], int(best[1]), bool(best[1] >= min_rollout_diff)
 
 
 def apply_sham_transition_transform(model):
