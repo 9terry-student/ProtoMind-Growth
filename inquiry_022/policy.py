@@ -187,7 +187,16 @@ class Session22:
         for p in config["policies"]:
             self.cost_w1w2[p] = new_cost_ledger()
             self.cost_w3[p] = new_cost_ledger()
-            self.preq[p] = {"null_oos_ll_sum": 0.0, "local_oos_ll_sum": 0.0, "prog_oos_ll_sum": 0.0, "n_oos": 0}
+            self.preq[p] = {
+                "null_oos_ll_sum": 0.0,
+                "local_oos_ll_sum": 0.0,
+                "prog_oos_ll_sum": 0.0,
+                "n_oos": 0,
+                "last_batch_null_ll_sum": 0.0,
+                "last_batch_local_ll_sum": 0.0,
+                "last_batch_prog_ll_sum": 0.0,
+                "last_batch_n": 0,
+            }
         return {"ok": True}
 
     def _split_train_val(self, obs):
@@ -221,15 +230,18 @@ class Session22:
                 self.prov, min_intra_val_gain=min_intra, obs_train=tr,
             )
 
-        # Save W1 pinned program (for Exp C W1 pinned retention vs autonomous recall)
+        # Save W1 pinned program (apples-to-apples pinned predictor for Exp C W1 pinned retention!)
         grid_w1 = None
         if world_idx == 1 and res_ver["best"] is not None:
-            g1, m1 = predict_from_synth_calibrated(res_ver, obs_t, lib=self.lib_verified)
-            grid_w1 = g1
+            p1_pins = self.lib_verified.current_version_pins()
+            p1_ast = res_ver["best"]["ast"]
+            p1_probs = res_ver["best"]["probs"]
+            sm1 = eval_mask64(p1_ast, self.lib_verified, version_pins=p1_pins)
+            grid_w1 = mask64_predictive_grid(sm1, p1_probs[0], p1_probs[1])
             self.w1_pinned_prog = {
-                "ast": res_ver["best"]["ast"],
-                "version_pins": self.lib_verified.current_version_pins(),
-                "probs": res_ver["best"]["probs"],
+                "ast": p1_ast,
+                "version_pins": p1_pins,
+                "probs": p1_probs,
                 "lib_snapshot": self.lib_verified.copy(),
             }
 
@@ -311,10 +323,17 @@ class Session22:
             return []
         for pname, st in self.prev_batch_state.items():
             pq = self.preq[pname]
-            pq["null_oos_ll_sum"] += -eval_grid_log_loss(st["null_grid"], new_batch) * len(new_batch)
-            pq["local_oos_ll_sum"] += -eval_grid_log_loss(st["local_grid"], new_batch) * len(new_batch)
-            pq["prog_oos_ll_sum"] += -eval_grid_log_loss(st["prog_grid"], new_batch) * len(new_batch)
+            b_null = -eval_grid_log_loss(st["null_grid"], new_batch) * len(new_batch)
+            b_loc = -eval_grid_log_loss(st["local_grid"], new_batch) * len(new_batch)
+            b_prog = -eval_grid_log_loss(st["prog_grid"], new_batch) * len(new_batch)
+            pq["null_oos_ll_sum"] += b_null
+            pq["local_oos_ll_sum"] += b_loc
+            pq["prog_oos_ll_sum"] += b_prog
             pq["n_oos"] += len(new_batch)
+            pq["last_batch_null_ll_sum"] = b_null
+            pq["last_batch_local_ll_sum"] = b_loc
+            pq["last_batch_prog_ll_sum"] = b_prog
+            pq["last_batch_n"] = len(new_batch)
 
         # Independent cross-world operator verification for LIBRARY-VERIFIED & LIBRARY-NO-RESIDUAL-TEMPLATE!
         promoted = []

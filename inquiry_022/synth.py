@@ -197,7 +197,7 @@ def _fit_local_regional_expert(obs, alpha=2.0):
                 idx = (((x >> a) & 1) << 1) | ((x >> b) & 1)
                 cnts[idx][0] += 1
                 cnts[idx][1] += y
-            mll = sum(_beta_binom_mll(n, o, alpha=alpha) for n, o in cnts if n > 0) - math.log(15.0)
+            mll = sum(_beta_binom_mll(n, o, alpha=alpha) for n, o in cnts if n > 0) - math.log(15.0) - 2.2
             if best is None or mll > best[0]:
                 best = (mll, (a, b), cnts)
     a, b = best[1]
@@ -252,9 +252,9 @@ def synthesize_programs(
             "allocation_trace": {"mode": allocation_mode, "prim_evals": 0, "lib_evals": 0},
         }
 
-    # For adaptive allocation, split obs chronologically into inner train (70%) + val (30%) for channel arbitration
-    if allocation_mode == "adaptive" and use_lib_ops and lib is not None and len(obs) >= 12:
-        split_k = max(8, int(len(obs) * 0.70))
+    # For adaptive allocation, split obs chronologically into inner train (75%) + val (25%) for channel arbitration
+    if allocation_mode == "adaptive" and use_lib_ops and lib is not None and len(obs) >= 16:
+        split_k = max(12, int(len(obs) * 0.75))
         probe_tr, probe_val = obs[:split_k], obs[split_k:]
     else:
         probe_tr, probe_val = obs, []
@@ -355,13 +355,15 @@ def synthesize_programs(
             pool = beam + neg_asts
 
             # 1) General conditional-split synthesis: if(c, best_T, best_F) — ZERO XOR template bias!
+            wide_strong = (eff_mode == "primitive_only" and max_evals >= 800)
             split_cands = [("x", i) for i in range(6)]
             if depth >= 2:
-                split_cands += [a for a in beam[:4] if a[0] != "x" and ast_nodes(a) <= 4]
+                split_cands += [a for a in beam[:(12 if wide_strong else 4)] if a[0] != "x" and ast_nodes(a) <= (6 if wide_strong else 4)]
             branch_pool = [("const", 0), ("const", 1)] + [("x", i) for i in range(6)] + [("not", ("x", i)) for i in range(6)]
-            branch_pool += [a for a in beam[:6] if ast_nodes(a) <= 5 and a not in branch_pool]
+            branch_pool += [a for a in beam[:(14 if wide_strong else 6)] if ast_nodes(a) <= (6 if wide_strong else 5) and a not in branch_pool]
             branch_masks = [(ba, eval_mask64(ba, lib, counter=ledger)) for ba in branch_pool]
 
+            top_b = 3 if wide_strong else 2
             for c_ast in split_cands:
                 if evals_used >= cap_evals:
                     break
@@ -370,7 +372,6 @@ def synthesize_programs(
                 obs_f = [(x, y) for x, y in step_obs if not ((cm >> x) & 1)]
                 if len(obs_t) < 2 or len(obs_f) < 2:
                     continue
-                # Score branch_pool independently on obs_t and obs_f (pure data-driven branch selection!)
                 best_t = []
                 best_f = []
                 for ba, bm in branch_masks:
@@ -379,13 +380,12 @@ def synthesize_programs(
                     ledger["residual_evals"] += 2
                     mt = sum(1 for x, y in obs_t if ((bm >> x) & 1) == y)
                     mf = sum(1 for x, y in obs_f if ((bm >> x) & 1) == y)
-                    # Regularize by node size
                     best_t.append((mt / len(obs_t) - 0.02 * ast_nodes(ba), ba))
                     best_f.append((mf / len(obs_f) - 0.02 * ast_nodes(ba), ba))
                 best_t.sort(key=lambda z: -z[0])
                 best_f.sort(key=lambda z: -z[0])
-                for _, bt in best_t[:2]:
-                    for _, bf in best_f[:2]:
+                for _, bt in best_t[:top_b]:
+                    for _, bf in best_f[:top_b]:
                         if evals_used >= cap_evals:
                             break
                         if bt == bf:
@@ -413,6 +413,15 @@ def synthesize_programs(
                         cap_evals,
                         score_obs=step_obs,
                     )
+            # For high-budget FIXED-STRONG, also try negated ANDs (`not(and(a, b))` / OR-like) to use full compute!
+            if wide_strong and evals_used < cap_evals:
+                for i in range(min(len(pool), 14)):
+                    if evals_used >= cap_evals:
+                        break
+                    for j in range(i + 1, min(len(pool), 14)):
+                        if evals_used >= cap_evals:
+                            break
+                        _try_add(("not", ("and", pool[i], pool[j])), "primitive_bottom_up", "prim", cap_evals, score_obs=step_obs)
 
     def _run_library_step(depth_limit, cap_evals, step_obs=obs):
         if not active_ops:
@@ -481,6 +490,7 @@ def synthesize_programs(
                                     _try_add(("call", oid, (ca, var_only[i], var_only[j])), gpath, "lib", cap_evals, score_obs=step_obs)
                                     if not sym and evals_used < cap_evals:
                                         _try_add(("call", oid, (var_only[i], ca, var_only[j])), gpath, "lib", cap_evals, score_obs=step_obs)
+                                        _try_add(("call", oid, (var_only[i], var_only[j], ca)), gpath, "lib", cap_evals, score_obs=step_obs)
                     else:
                         for i in range(6):
                             for j in range(i + 1, 6):
@@ -489,35 +499,40 @@ def synthesize_programs(
                                         break
                                     _try_add(("call", oid, (var_only[i], var_only[j], var_only[k])), gpath, "lib", cap_evals, score_obs=step_obs)
                                     if not sym and evals_used < cap_evals:
+                                        _try_add(("call", oid, (var_only[i], var_only[k], var_only[j])), gpath, "lib", cap_evals, score_obs=step_obs)
                                         _try_add(("call", oid, (var_only[j], var_only[i], var_only[k])), gpath, "lib", cap_evals, score_obs=step_obs)
+                                        _try_add(("call", oid, (var_only[j], var_only[k], var_only[i])), gpath, "lib", cap_evals, score_obs=step_obs)
                                         _try_add(("call", oid, (var_only[k], var_only[i], var_only[j])), gpath, "lib", cap_evals, score_obs=step_obs)
+                                        _try_add(("call", oid, (var_only[k], var_only[j], var_only[i])), gpath, "lib", cap_evals, score_obs=step_obs)
 
-            # Also allow combining top library calls with raw/negated literals via primitive AND and general IF!
-            lib_top = [z["ast"] for z in ranked if z["ast"][0] == "call"][:10]
-            lit_pool = [("x", i) for i in range(6)] + [("not", ("x", i)) for i in range(6)]
-            for la in lib_top:
-                for lb in lit_pool:
+            # Combine top library calls with raw/negated literals ONLY at depth >= 2 (so depth-2 call compositions aren't starved!)
+            if depth >= 2 or depth == depth_limit:
+                ranked_now = sorted(seen_canon.values(), key=lambda z: -z["score"])
+                lib_top = [z["ast"] for z in ranked_now if z["ast"][0] == "call"][:8]
+                lit_pool = [("x", i) for i in range(6)] + [("not", ("x", i)) for i in range(6)]
+                for i in range(len(lib_top)):
+                    for j in range(i + 1, len(lib_top)):
+                        if evals_used >= cap_evals:
+                            break
+                        _try_add(("and", lib_top[i], lib_top[j]), "multilayer_op_composition", "lib", cap_evals, score_obs=step_obs)
+                for la in lib_top[:6]:
+                    for lb in lit_pool:
+                        if evals_used >= cap_evals:
+                            break
+                        _try_add(("and", la, lb), "multilayer_op_composition", "lib", cap_evals, score_obs=step_obs)
+                # General IF using library call as selector or branch!
+                for la in lib_top[:4]:
                     if evals_used >= cap_evals:
                         break
-                    _try_add(("and", la, lb), "multilayer_op_composition", "lib", cap_evals, score_obs=step_obs)
-            for i in range(len(lib_top)):
-                for j in range(i + 1, len(lib_top)):
-                    if evals_used >= cap_evals:
-                        break
-                    _try_add(("and", lib_top[i], lib_top[j]), "multilayer_op_composition", "lib", cap_evals, score_obs=step_obs)
-            # General IF using library call as selector or branch!
-            for la in lib_top[:4]:
-                if evals_used >= cap_evals:
-                    break
-                lm = eval_mask64(la, lib, counter=ledger)
-                obs_t = [(x, y) for x, y in step_obs if ((lm >> x) & 1)]
-                obs_f = [(x, y) for x, y in step_obs if not ((lm >> x) & 1)]
-                if len(obs_t) >= 2 and len(obs_f) >= 2:
-                    bpool = [("const", 0), ("const", 1)] + [("x", i) for i in range(6)] + [("not", ("x", i)) for i in range(6)]
-                    bt = max(bpool, key=lambda b: sum(1 for x, y in obs_t if ((eval_mask64(b, lib, counter=ledger) >> x) & 1) == y) / len(obs_t) - 0.02 * ast_nodes(b))
-                    bf = max(bpool, key=lambda b: sum(1 for x, y in obs_f if ((eval_mask64(b, lib, counter=ledger) >> x) & 1) == y) / len(obs_f) - 0.02 * ast_nodes(b))
-                    if bt != bf:
-                        _try_add(("if", la, bt, bf), "multilayer_op_composition", "lib", cap_evals, score_obs=step_obs)
+                    lm = eval_mask64(la, lib, counter=ledger)
+                    obs_t = [(x, y) for x, y in step_obs if ((lm >> x) & 1)]
+                    obs_f = [(x, y) for x, y in step_obs if not ((lm >> x) & 1)]
+                    if len(obs_t) >= 2 and len(obs_f) >= 2:
+                        bpool = [("const", 0), ("const", 1)] + [("x", i) for i in range(6)] + [("not", ("x", i)) for i in range(6)]
+                        bt = max(bpool, key=lambda b: sum(1 for x, y in obs_t if ((eval_mask64(b, lib, counter=ledger) >> x) & 1) == y) / len(obs_t) - 0.02 * ast_nodes(b))
+                        bf = max(bpool, key=lambda b: sum(1 for x, y in obs_f if ((eval_mask64(b, lib, counter=ledger) >> x) & 1) == y) / len(obs_f) - 0.02 * ast_nodes(b))
+                        if bt != bf:
+                            _try_add(("if", la, bt, bf), "multilayer_op_composition", "lib", cap_evals, score_obs=step_obs)
 
     def _run_external_residual_template(cap_evals, step_obs=obs):
         if not allow_residual_template or evals_used >= cap_evals:
@@ -573,8 +588,8 @@ def synthesize_programs(
         _run_library_step(max_depth, int(max_evals * 0.90))
         _run_external_residual_template(max_evals)
     elif eff_mode == "adaptive":
-        # Phase 1: Equal probe (30% prim + 30% lib) scored on inner chronological train split!
-        p1_prim_cap = int(max_evals * 0.30)
+        # Phase 1: Fair probe (25% prim + 35% lib, covering depth-2 library compositions!) scored on inner train split!
+        p1_prim_cap = int(max_evals * 0.25)
         p1_lib_cap = int(max_evals * 0.60)
         _run_primitive_step(min(2, max_depth), p1_prim_cap, step_obs=probe_tr)
         _run_library_step(min(2, max_depth), p1_lib_cap, step_obs=probe_tr)
@@ -592,16 +607,16 @@ def synthesize_programs(
             rem = max_evals - evals_used
             if l_val_ll + 0.02 <= p_val_ll:
                 alloc_trace["adaptive_winner"] = "lib"
-                _run_library_step(max_depth, evals_used + int(rem * 0.72), step_obs=obs)
-                _run_primitive_step(max_depth, evals_used + int(rem * 0.16), step_obs=obs)
+                _run_library_step(max_depth, evals_used + int(rem * 0.78), step_obs=obs)
+                _run_primitive_step(max_depth, evals_used + int(rem * 0.14), step_obs=obs)
             elif p_val_ll + 0.02 <= l_val_ll:
                 alloc_trace["adaptive_winner"] = "prim"
-                _run_primitive_step(max_depth, evals_used + int(rem * 0.72), step_obs=obs)
-                _run_library_step(max_depth, evals_used + int(rem * 0.16), step_obs=obs)
+                _run_primitive_step(max_depth, evals_used + int(rem * 0.78), step_obs=obs)
+                _run_library_step(max_depth, evals_used + int(rem * 0.14), step_obs=obs)
             else:
                 alloc_trace["adaptive_winner"] = "tie"
-                _run_library_step(max_depth, evals_used + int(rem * 0.45), step_obs=obs)
-                _run_primitive_step(max_depth, evals_used + int(rem * 0.40), step_obs=obs)
+                _run_library_step(max_depth, evals_used + int(rem * 0.50), step_obs=obs)
+                _run_primitive_step(max_depth, evals_used + int(rem * 0.38), step_obs=obs)
         else:
             alloc_trace["adaptive_winner"] = "balanced_fallback"
             _run_library_step(max_depth, int(max_evals * 0.85), step_obs=obs)
@@ -732,16 +747,20 @@ def predict_from_synth_calibrated(
         for x in range(64):
             prog_grid[x] += w * g[x]
 
-    # Combine structural marginal evidence with leak-free prequential OOS log-evidence when available!
-    if prequential_ev is not None and prequential_ev.get("n_oos", 0) >= 6:
-        # True leak-free OOS cumulative log-likelihood directly governs expert mixture!
-        ev_null = prequential_ev["null_oos_ll_sum"] + 0.25 * null_ev
-        ev_loc = prequential_ev["local_oos_ll_sum"] + 0.25 * loc_ev
-        ev_prog = prequential_ev["prog_oos_ll_sum"] + 0.25 * prog_ev_prior
-    else:
-        ev_null = null_ev
-        ev_loc = loc_ev
-        ev_prog = prog_ev_prior
+    # Combine full multiplicity-corrected current marginal log-evidence with a leak-free OOS overfit damper!
+    # Crucially, do NOT discard 75% of current n=40 evidence because of stale n=12 errors from an earlier AST;
+    # instead apply multiplicity correction `-log(n_searched)` on current evidence plus an OOS penalty ONLY
+    # when the policy's most recent out-of-sample batch underperformed NULL (guards against overfit without killing newly discovered laws!).
+    ev_null = null_ev
+    ev_loc = loc_ev
+    ev_prog = prog_ev_prior
+    if prequential_ev is not None and prequential_ev.get("last_batch_n", 0) >= 6:
+        oos_delta = prequential_ev["last_batch_prog_ll_sum"] - prequential_ev["last_batch_null_ll_sum"]
+        if oos_delta < 0.0:
+            ev_prog += 0.5 * oos_delta
+        loc_delta = prequential_ev["last_batch_local_ll_sum"] - prequential_ev["last_batch_null_ll_sum"]
+        if loc_delta < 0.0:
+            ev_loc += 0.5 * loc_delta
 
     exps = [("NULL", ev_null, null_grid), ("LOCAL", ev_loc, loc_grid), ("PROGRAM", ev_prog, prog_grid)]
     s_ws = softmax_list([e[1] for e in exps])

@@ -235,8 +235,8 @@ def compete_revision_strategies(locked_prog, w3_obs_all, lib, budget, provenance
             s_recomb["genuine_non_equiv"] = True
 
     # Compete all valid candidates strictly by held-out validation LL + small complexity regularizer
-    # Require a meaningful validation margin (+0.03 nats/obs) over `keep_existing` to avoid revising on spurious noise!
-    competitors = [c for c in (s_keep, s_full, s_patch, s_remap, s_oprev, s_recomb) if c is not None]
+    # Order structured local/op-body revisions before blind full_resynthesis on exact objective ties
+    competitors = [c for c in (s_keep, s_oprev, s_patch, s_remap, s_recomb, s_full) if c is not None]
     keep_obj = s_keep["val_ll"] + 0.004 * s_keep["nodes"]
 
     def _obj(c):
@@ -309,7 +309,11 @@ def run_w4_with_revision_ablations(w4_obs, lib_pre_rev, lib_post_rev, revised_pr
         if abs_res is not None:
             body, arity, _, _ = abs_res
             ev = provenance.next_event("revised_structure_register", 3, 0, 0)
-            lib_with_rev.register(body, arity, generator_path="revised_structure_register", world_idx=3, event_id=ev["event_id"], status="REVISED_OP")
+            oid_r, st_r = lib_with_rev.register(body, arity, generator_path="revised_structure_register", world_idx=3, event_id=ev["event_id"], status="REVISED_OP")
+            if oid_r is not None and oid_r in lib_with_rev.order:
+                # Prioritize the newly revised structure in active search order without dropping v1 ops
+                lib_with_rev.order.remove(oid_r)
+                lib_with_rev.order.insert(0, oid_r)
 
     s_full = synthesize_programs(w4_obs, lib_with_rev, budget, world_idx=4, provenance=provenance, use_lib_ops=True, allow_residual_template=True, allocation_mode="adaptive")
     g_full, m_full = predict_from_synth_calibrated(s_full, w4_obs, lib=lib_with_rev)
