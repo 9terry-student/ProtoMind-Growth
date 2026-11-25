@@ -596,6 +596,9 @@ def run_inference_policy(
     }
 
 
+_TD_COMPAT_CACHE = {}
+
+
 def _select_exp_b_source_probe(pname, tracker, other_tracker, w3_target_obs, inv_bundle, live_xs, shared_rand_x, config):
     """Select direct source probe x in live_xs using ONLY tracker.train_obs (NEVER verify_obs!)."""
     seen = {}
@@ -658,15 +661,23 @@ def _select_exp_b_source_probe(pname, tracker, other_tracker, w3_target_obs, inv
     other_vec = other_tracker.approved_vec if other_tracker.approved_vec is not None else other_tracker.vecs[other_tracker.map_idx]
     top_m = sorted(range(len(tracker.ws)), key=lambda i: -tracker.ws[i])[:6]
     td_logs = []
+    obs_key = tuple(w3_target_obs)
+    other_key = tuple(other_vec)
+    inv_key = tuple(inv["iid"] for inv in invs)
     for mi in top_m:
-        cvecs = {"W3_C0": other_vec, "W3_C1": tracker.vecs[mi]} if tracker.src_a == 1 else {"W3_C0": tracker.vecs[mi], "W3_C1": other_vec}
-        bds, _ = build_normalized_bindings(
-            invs, [(1.0, cvecs, True)],
-            shrinkage_grid=(0.5, 1.0), max_bindings_cap=300,
-            use_coherent_weights=True, preserve_equiv_mass=True,
-        )
-        ev = evaluate_coherent_bindings(bds, w3_target_obs, top_k_pred=None) if bds else None
-        t_ev = ev["marg_log_ev"] if ev is not None else 0.0
+        cand_key = tuple(tracker.vecs[mi])
+        ck = (inv_key, tracker.src_a, other_key, cand_key, obs_key)
+        t_ev = _TD_COMPAT_CACHE.get(ck)
+        if t_ev is None:
+            cvecs = {"W3_C0": other_vec, "W3_C1": tracker.vecs[mi]} if tracker.src_a == 1 else {"W3_C0": tracker.vecs[mi], "W3_C1": other_vec}
+            bds, _ = build_normalized_bindings(
+                invs, [(1.0, cvecs, True)],
+                shrinkage_grid=(0.5, 1.0), max_bindings_cap=300,
+                use_coherent_weights=True, preserve_equiv_mass=True,
+            )
+            ev = evaluate_coherent_bindings(bds, w3_target_obs, top_k_pred=None) if bds else None
+            t_ev = ev["marg_log_ev"] if ev is not None else 0.0
+            _TD_COMPAT_CACHE[ck] = t_ev
         td_logs.append(math.log(max(tracker.ws[mi], 1e-9)) + 0.65 * t_ev)
 
     q_sub = softmax_list(td_logs)

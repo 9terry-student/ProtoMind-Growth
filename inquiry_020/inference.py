@@ -76,12 +76,19 @@ def binary_entropy(p):
     return -(p * math.log(p) + (1.0 - p) * math.log(1.0 - p))
 
 
+_CELL_IG_CACHE = {}
+
+
 def cell_epistemic_ig(n, o, alpha=0.5):
     """Exact Beta-Bernoulli cell-level epistemic info gain: H(E[theta]) - E_{Beta(o+a, f+a)}[H(theta)].
 
     Distinguishes learnable epistemic parameter uncertainty (large when n is small) from
     irreducible outcome entropy (approaches 0 as n grows even if theta = 0.5!).
     """
+    ck = (n, o, alpha)
+    cached = _CELL_IG_CACHE.get(ck)
+    if cached is not None:
+        return cached
     a = o + alpha
     b = (n - o) + alpha
     p_bar = a / (a + b)
@@ -103,7 +110,9 @@ def cell_epistemic_ig(n, o, alpha=0.5):
         e_h /= w_sum
     else:
         e_h = h_pred
-    return max(0.0, h_pred - e_h)
+    val = max(0.0, h_pred - e_h)
+    _CELL_IG_CACHE[ck] = val
+    return val
 
 
 def project_counts_drop_slot(counts, k, drop_slot):
@@ -292,6 +301,45 @@ def discover_coherent_invariants(relations, min_marg_bf=1.0, min_effect=0.4, all
     return multi_invs, single_provs
 
 
+_ORBIT_MASS_CACHE = {}
+
+
+def _get_orbit_mass_items(inv, use_coherent_weights):
+    """Bit-exact cache for symmetry-orbit merged count tables (depends only on inv and weight flag)."""
+    k = inv["arity"]
+    als = inv["alignments"]
+    cache_key = (
+        k,
+        bool(use_coherent_weights),
+        tuple(
+            (
+                round(float(al["weight"]), 8) if use_coherent_weights else 0.0,
+                tuple((n, o) for n, o in al["pooled_counts"]),
+            )
+            for al in als
+        ),
+    )
+    cached = _ORBIT_MASS_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    syms = get_symmetry_group(k)
+    g_prior = 1.0 / len(syms)
+    orbit_mass = {}
+    for al in als:
+        al_w = float(al["weight"]) if use_coherent_weights else (1.0 / len(als))
+        for perm, in_flips, out_flip in syms:
+            tc = transform_counts(al["pooled_counts"], k, perm, in_flips, out_flip)
+            sig = tuple((n, o) for n, o in tc)
+            m_add = al_w * g_prior
+            if sig in orbit_mass:
+                orbit_mass[sig][0] += m_add
+            else:
+                orbit_mass[sig] = [m_add, tc]
+    items = [(sig, v[0], v[1]) for sig, v in orbit_mass.items()]
+    _ORBIT_MASS_CACHE[cache_key] = items
+    return items
+
+
 def build_normalized_bindings(
     invariants,
     concept_pools,
@@ -334,21 +382,7 @@ def build_normalized_bindings(
 
     for inv, inv_p in inv_iter:
         k = inv["arity"]
-        syms = get_symmetry_group(k)
-        g_prior = 1.0 / len(syms)
-        # Pre-merge symmetry orbits for each alignment (exact mass conservation!)
-        orbit_mass = {}  # counts_sig -> [mass, tc]
-        for al in inv["alignments"]:
-            al_w = float(al["weight"]) if use_coherent_weights else (1.0 / len(inv["alignments"]))
-            for perm, in_flips, out_flip in syms:
-                tc = transform_counts(al["pooled_counts"], k, perm, in_flips, out_flip)
-                sig = tuple((n, o) for n, o in tc)
-                m_add = al_w * g_prior
-                if sig in orbit_mass:
-                    orbit_mass[sig][0] += m_add
-                else:
-                    orbit_mass[sig] = [m_add, tc]
-        orbit_items = list(orbit_mass.items())
+        orbit_items = _get_orbit_mass_items(inv, use_coherent_weights)
         if reverse_order:
             orbit_items = list(reversed(orbit_items))
 
@@ -377,7 +411,7 @@ def build_normalized_bindings(
                     sum((int(vecs[j][x]) << (k - 1 - j)) for j in range(k))
                     for x in range(64)
                 )
-                for sig, (orb_p, tc) in orbit_items:
+                for sig, orb_p, tc in orbit_items:
                     for lam in lam_list:
                         mass = inv_p * pool_p * combo_p * orb_p * lam_prior
                         # Exact equivalence key: identical cell mapping AND identical prior counts AND identical lambda
