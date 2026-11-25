@@ -15,7 +15,11 @@
 - [x] 실험 완료: `diagnostic`(2), `phase1`(30 + 0.50s CPU cap + 10 causal interventions), `phase2`(30 × 6 real trajectory policies), `phase3`(16 paired `T7` worlds), `aux_scope`(6 worlds × 8 conditions)
 - [x] 분석 & 게이트 판정: `LATENT_STATE_CAUSAL_RESULTS.json`, `TEMPORAL_INTERVENTION_RESULTS.json`, `CROSS_WORLD_STATE_REUSE_RESULTS.json`, `AUX_BOUNDARY_SCOPE_RESULTS.json`, `WORLD_METRICS.csv`, `evidence/VALIDATION.json`, `evidence/PHASE4_GATE_RECEIPT.json` (`gate_passed: false` → Phase 4 `NOT_TESTED`)
 - [x] 보고서 & 초안: `H015_DEV_REPORT_KO.md`, `NEXT_PREREG_DRAFT_KO.md`
-- [ ] GitHub 푸시 + Google Drive 단일 아카이브 업로드 + 인증 클라우드 재다운로드 검증 + `evidence/PUBLICATION_RECEIPT.json` 커밋 (최종 게시 단계 진행 중)
+- [x] GitHub 푸시 + Google Drive 단일 아카이브 업로드 + 인증 클라우드 재다운로드 검증 + `evidence/PUBLICATION_RECEIPT.json` 커밋 완료
+  - Data Commit HEAD: `1e1a07b3e4e6af52470f1460e8589099e7fe72d1`
+  - Drive Folder: `p18_discovery_core_h015_20261125` (`169925rPKL4jRqnwqW-qU136Fz24J9VV4`)
+  - Drive Archive ZIP: `ProtoMind_P18_H015_Dev_20261125.zip` (`1dquZlltp_vQ4_kR0RGOe6lzv7pLSWX9F`, `6,502,899` bytes)
+  - SHA-256 (로컬 == 클라우드 재다운로드 == G: 마운트): `bfb4fdba38a3bdc606ed25327a41ee51b62a4b671513394d892e5f2ad895bd43` (매니페스트 248/248, GitHub 공통 파일 27/27 일치)
 
 ## 가설 최종 판정 요약
 - `H15-A`: `SUPPORTED_IN_DEVELOPMENT` (`CORE` `0.0626` vs `MARKOV` `0.2019`, Holm `0.000134`, 10종 인과 개입 입증)
