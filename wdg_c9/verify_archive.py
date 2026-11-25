@@ -3,6 +3,7 @@ import argparse
 import gzip
 from hashlib import sha256
 import json
+import subprocess
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -52,9 +53,10 @@ def inspect(path):
 
 
 def write_manifest():
-    values={p.relative_to(ROOT.parent).as_posix():checksum(p.read_bytes())
-            for p in sorted(ROOT.rglob("*")) if p.is_file() and p.relative_to(ROOT.parent).as_posix()!=MANIFEST
-            and "__pycache__" not in p.parts}
+    names=subprocess.check_output(["git","ls-files","-z","--","wdg_c9"],cwd=ROOT.parent)
+    files=sorted(n.decode() for n in names.split(b"\0") if n)
+    values={name:checksum(subprocess.check_output(["git","show",":"+name],cwd=ROOT.parent))
+            for name in files if name!=MANIFEST}
     (ROOT.parent/MANIFEST).write_text(json.dumps({"sha256":values},indent=2)+"\n",encoding="utf-8",newline="\n")
 
 
