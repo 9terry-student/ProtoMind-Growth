@@ -13,7 +13,7 @@ from wdg_c7.run import launch
 from wdg_c9.native import PINS,FILES,ROOTS,loss,read
 
 HERE=Path(__file__).resolve().parents[1]/"wdg_c9"
-WORKER="wdg_c9/diagnostic_worker.py"
+WORKER="wdg_c10/diagnostic_worker.py"
 
 
 def test(role,work,payload):
