@@ -15,7 +15,7 @@ from wdg_c10.run import seal,h
 
 HERE=Path(__file__).resolve().parent
 PIN="66e92acf281a8a27d6ff4a8bf0766e36c38920de"
-FILES=("inquiry_019/invariant.py","inquiry_014/policy.py")
+FILES=("inquiry_019/invariant.py","inquiry_014/policy.py","inquiry_010/core.py")
 WORKER="wdg_c10/native_worker.py"
 ROOTS=[1000281018507+193*i for i in range(12)]
 
