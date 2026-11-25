@@ -1,0 +1,57 @@
+{
+  "hypothesis": "H-B-INQUIRY-024",
+  "title": "Prospective Evidence-Gated Latent-State Consolidation",
+  "parent_commit": "a827eaccbd0a4a4d474da0c1bda573c71e127127",
+  "stage": "DEVELOPMENT_ONLY",
+  "confirmation": "HOLD",
+  "official_confirmation_seeds_allowed": 0,
+  "families": {
+    "partial_obs_sensory_aliasing": [
+      "di24-pa01",
+      "di24-pa02",
+      "di24-pa03"
+    ],
+    "action_conditional_dynamics": [
+      "di24-ac01",
+      "di24-ac02",
+      "di24-ac03"
+    ],
+    "unidentifiable_hidden": [
+      "di24-ui01",
+      "di24-ui02",
+      "di24-ui03"
+    ],
+    "iid_null": [
+      "di24-nu01",
+      "di24-nu02",
+      "di24-nu03"
+    ]
+  },
+  "positive": [
+    "partial_obs_sensory_aliasing",
+    "action_conditional_dynamics"
+  ],
+  "verify_steps": 24,
+  "action_only_steps": 16,
+  "filter_steps": 32,
+  "warmup": 16,
+  "min_guard_mean_gain": 0.025,
+  "log_iid_evidence_min": 2.0794415416798357,
+  "null_fallback_margin": 0.03,
+  "criteria": {
+    "max_negative_recurrent": 1,
+    "max_iid_recurrent": 0,
+    "min_positive_recurrent": 2,
+    "min_positive_retention_fraction": 0.5,
+    "max_positive_ll_regret": 0.025,
+    "max_positive_brier_regret": 0.015,
+    "min_negative_ll_improvement": 0.025
+  },
+  "limits": {
+    "total_cpu_seconds": 250,
+    "worker_cpu_seconds": 45,
+    "worker_wall_seconds": 90,
+    "worker_peak_rss_bytes": 268435456,
+    "max_response_bytes": 4194304
+  }
+}
