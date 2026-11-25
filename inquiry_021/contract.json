@@ -1,0 +1,81 @@
+{
+  "hypothesis": "H-B-INQUIRY-021",
+  "title": "Experience-Driven Operator Invention, Compositional Program Synthesis & Theory Genealogy",
+  "parent": "0f722169b4e0311df8686b8a29e87d97531c04d9",
+  "stage": "DEVELOPMENT_ONLY",
+  "confirmation": "HOLD",
+  "static_families": {
+    "repeated_subexpr": ["di21-r01", "di21-r02", "di21-r03"],
+    "deep_multilayer_comp": ["di21-d01", "di21-d02", "di21-d03"],
+    "surface_similar_diff_comp": ["di21-s01", "di21-s02", "di21-s03"],
+    "hard_beyond_shallow": ["di21-h01", "di21-h02", "di21-h03"],
+    "partial_and_revision": ["di21-p01", "di21-p02", "di21-p03"],
+    "no_common_structure": ["di21-u01", "di21-u02", "di21-u03"],
+    "iid_null": ["di21-n01", "di21-n02", "di21-n03"]
+  },
+  "temporal_families": {
+    "stateful_delayed_temporal": ["di21-t01", "di21-t02", "di21-t03"]
+  },
+  "policies": [
+    "FIXED-BASE",
+    "FIXED-LARGE",
+    "LIBRARY-GROWTH",
+    "COMPRESSION-ONLY",
+    "INLINE-EQUIVALENT",
+    "NO-OPERATOR-REUSE",
+    "RANDOM-MACRO",
+    "STRONG-PROGRAM-SYNTHESIS",
+    "STRONG-HIERARCHICAL"
+  ],
+  "nsealed": 20,
+  "draws": 16,
+  "w1_probes": 44,
+  "w2_probes": 44,
+  "w3_batches": [8, 12, 20],
+  "w4_probes": 24,
+  "temporal_train_steps": 48,
+  "temporal_eval_steps": 32,
+  "synth_budget_base": {
+    "max_evals": 320,
+    "max_depth": 2,
+    "max_nodes": 7,
+    "beam_width": 14
+  },
+  "synth_budget_large": {
+    "max_evals": 960,
+    "max_depth": 4,
+    "max_nodes": 13,
+    "beam_width": 28
+  },
+  "op_promotion_min_reuse_worlds": 2,
+  "op_promotion_min_log_gain": 2.0,
+  "op_min_non_equiv_hamming": 12,
+  "criteria": {
+    "pa_min_gain_vs_fixed_base": 0.06,
+    "pa_min_gain_vs_no_reuse": 0.05,
+    "pa_min_gain_vs_compression_only": 0.05,
+    "pa_min_gain_vs_random_macro": 0.04,
+    "pa_min_block_degradation": 0.04,
+    "pa_min_nonequiv_sub_degradation": 0.05,
+    "pa_max_restore_or_sham_err": 1e-6,
+    "pb_min_gain_vs_fixed_large_deep": 0.05,
+    "pb_min_gain_vs_strong_synth_deep": 0.02,
+    "pb_min_gain_vs_strong_hier_deep": 0.04,
+    "pb_min_level2_op_rate_deep": 0.33,
+    "pb_min_extrap_gain_vs_fixed_base": 0.1,
+    "pc_min_revision_gain_vs_unrevised": 0.04,
+    "pc_max_w1_retention_regression": 0.001,
+    "pc_min_w4_reuse_gain_vs_fixed_base": 0.03,
+    "ps_max_no_common_regression_vs_fixed_base": 0.02,
+    "ps_max_null_excess_over_adapt": 0.01,
+    "ps_max_null_verified_ops": 0,
+    "ps_max_null_struct_dom": 0
+  },
+  "limits": {
+    "worker_wall_seconds": 90,
+    "worker_cpu_seconds": 60,
+    "worker_peak_rss_bytes": 201326592,
+    "max_response_bytes": 4194304,
+    "total_cpu_seconds": 600
+  }
+}
