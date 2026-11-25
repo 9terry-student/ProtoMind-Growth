@@ -202,8 +202,9 @@ class Learner:
         archive=json.loads(raw)
         obj=cls(archive["seed"])
         obj.rng.bit_generator.state=archive["rng"]
-        for key in ("bank","history","heads","trace"):
+        for key in ("bank","history","heads"):
             setattr(obj,key,archive[key])
+        obj.side=archive["trace"]
         check(obj.state()==archive,"checkpoint structure")
         for node in obj.bank:
             check(digest({k:v for k,v in node.items() if k!="node_sha"})==node["node_sha"],"node checksum")
