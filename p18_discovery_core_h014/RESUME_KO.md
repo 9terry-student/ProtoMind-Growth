@@ -1,0 +1,21 @@
+# P18 H014 최종 인계 문서 (`RESUME_KO`)
+
+- **연구 ID**: `H-P18-H014-EXPERIENCE-DRIVEN-HYPOTHESIS-FORMATION`
+- **과학적 상태**: `DEVELOPMENT_ONLY / SCIENTIFIC_HOLD`
+- **독립 검증 상태**: `NOT_INDEPENDENTLY_VERIFIED`
+- **작업 공간 / 격리 브랜치**: `C:/pm-ag-p18-h014` / `research/ag-p18-h014-hypothesis-formation`
+- **보호 기준 H013**: HEAD `2a27039733e415ebbc71de6a956988fc26607595`, 데이터 `6333249df351569d20da2d81f3dc9cf983259458` (`p18_discovery_core_h014/` 외 변경 **0건**)
+- **핵심 커밋**:
+  - H014 데이터 커밋: `68f85ff0266ff2735d7e4c49381389112e9c5e33` (31개 파일)
+  - 최종 영수증 커밋: `evidence/PUBLICATION_RECEIPT.json` 참조
+- **완료 실행 요약**:
+  - 시드 감사(`evidence/SEED_AUDIT.json`): 50개 신규 뿌리(진단 2 + 평가 48, `994011..994806`) 중복 **0건**.
+  - 계약 테스트(`evidence/TESTS.xml`): `pytest p18_discovery_core_h014/test_h014.py p18_discovery_core_h013/test_h013.py` **9/9 PASS** (`3.56s`).
+  - 이전 개발 진단 보존: `C:/pm-h014-evidence/dev-v1/`, `dev-v2/` 원형 보존 (`FAILURE_AND_COUNTEREXAMPLES.json` 문서화).
+  - 동결 `H014-DEV-v3` (`78d8782d845300b0...`): 평가 48세계 Phases 1~4 완료, **9,510건** SHA-256 `EXCHANGE.jsonl` 잠금 전수 검증.
+  - Phase 5 진입 관문(`evidence/PHASE5_GATE_RECEIPT.json`): **탈락(`gate_passed=false`)** — Phase 5, 메뉴 밖 원시 행동 조합, H015, 공식 확증 미착수(`NOT_TESTED`).
+- **Google Drive 클라우드 아카이브**:
+  - 폴더: `p18_discovery_core_h014_20261125` (ID: `1zI4wR97j_j2Z6BWCjlALo3FKZAm_u5AK`, 중복 0건)
+  - 파일: `ProtoMind_P18_H014_Dev_20261125.zip` (ID: `1bj7O3ZMhKCFx14t3eQAzejJ9vG9zGAXa`, `43,414,861 bytes`, SHA-256 `aeefa7432ba69360279bb871948625a94bc7753771f7ca6abf86f35ca3867bf5`)
+  - 검증: 인증 클라우드 재다운로드 SHA-256 일치, 내부 `2,986/2,986` 매니페스트 항목 전수 검증, GitHub 공통 `31/31` 파일 해시 일치, Drive 마운트 SHA-256 일치, 공유 권한 변경 없음.
+- **다음 연구 후보**: `NEXT_PREREG_DRAFT_KO.md` 참조 (별도 승인 전 착수 금지). 공식 E0(`SCIENTIFIC_HOLD`), Continuous CPU(`WAIT_RESOURCE`, `leases.RELEASED=325`), 보호 시드, AI-Edison 및 Track B 무침범 유지.
