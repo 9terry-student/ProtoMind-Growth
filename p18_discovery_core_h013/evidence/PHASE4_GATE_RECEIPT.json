@@ -1,0 +1,87 @@
+{
+  "research_id": "H-P18-H013-CAUSAL-EVIDENCE-AND-SEQUENTIAL-DISCOVERY",
+  "gate_name": "H013_PHASE4_ENTRY_GATE",
+  "scientific_status": "DEVELOPMENT_ONLY / SCIENTIFIC_HOLD",
+  "recomputed_utc": "2026-11-25T02:25:42.140918+00:00",
+  "precommitted_gate_definition": "In BRANCH worlds, FULL sequential has paired mean MSE gains >=0.02 and 95% upper paired interval below zero against both BATCH_FULL and SEQUENTIAL_GENERIC_ACTIVE, and its online success is no lower than both; at least one of the two primary crossover contrasts also improves by >=0.02 with an interval below zero. All conditions required.",
+  "min_mse_gain_threshold": 0.02,
+  "overall_gate_passed": false,
+  "phase4_executed": false,
+  "h014_executed": false,
+  "conditions": {
+    "cond_1_branch_seq_full_vs_batch_full": {
+      "n_branch_worlds": 6,
+      "paired_mean_delta_mse": -0.018388088742227558,
+      "ci95_mean": [
+        -0.031421820338623556,
+        -0.004027005424677189
+      ],
+      "wilcoxon_p": 0.09375,
+      "wins_losses_ties": [
+        5,
+        1,
+        0
+      ],
+      "online_success_diff": 0.041666666666666664,
+      "threshold_delta_le_neg002": false,
+      "threshold_ci95_upper_lt_0": true,
+      "threshold_success_ge_0": true,
+      "condition_passed": false,
+      "failure_detail": "Mean delta -0.01839 missed the -0.02000 practical threshold by 0.00161 (even though 95% CI upper bound -0.00403 < 0 and success +0.0417 >= 0)."
+    },
+    "cond_2_branch_seq_full_vs_generic_active": {
+      "n_branch_worlds": 6,
+      "paired_mean_delta_mse": -0.02432781337298527,
+      "ci95_mean": [
+        -0.04111752996686243,
+        -0.007538096779108113
+      ],
+      "wilcoxon_p": 0.09375,
+      "wins_losses_ties": [
+        5,
+        1,
+        0
+      ],
+      "online_success_diff": 0.08333333333333333,
+      "threshold_delta_le_neg002": true,
+      "threshold_ci95_upper_lt_0": true,
+      "threshold_success_ge_0": true,
+      "condition_passed": true
+    },
+    "cond_3_primary_crossover_at_least_one_ge_002": {
+      "A_acquisition_core_vs_general": {
+        "delta": -0.005626417541864549,
+        "ci95": [
+          -0.01576401417934701,
+          0.003626007999221626
+        ],
+        "holm_p": 1.0,
+        "passed": false
+      },
+      "B_same_evidence_core_vs_general": {
+        "delta": -0.00951903142941739,
+        "ci95": [
+          -0.013576002244142736,
+          -0.00574275209092918
+        ],
+        "holm_p": 0.0006056441777222569,
+        "passed": false
+      },
+      "condition_passed": false,
+      "failure_detail": "Neither primary crossover contrast reached >= 0.02 (acquisition main effect -0.00563 with CI crossing 0; same-evidence reviser main effect -0.00952 < 0.02)."
+    }
+  },
+  "root_cause_diagnosis": {
+    "sample_size_factor": "n=6 in BRANCH limits statistical power (Wilcoxon min two-sided p=0.03125; observed 0.09375 for 5/6 wins), so the -0.01839 vs -0.02000 miss in BRANCH could partially reflect small-sample variance.",
+    "real_effect_size_factor": "PRIMARY CAUSE: Across all n=54 evaluation worlds, the acquisition main effect (-0.00563, CI [-0.0158, +0.0036], and -0.00158 on GENERAL_REVISION) and same-evidence reviser effect (-0.00952, CI [-0.0134, -0.0058]) are genuinely smaller than 0.02, proving failure is NOT merely small n.",
+    "implementation_bottleneck": "Acquisition policy scores dispersion over 6 human-specified templates without expected value-of-information (EVOI) or stopping rules; archived Stage-A snapshot lacks x[0]>0.44 and a==2 coverage, causing misleading query bias in RETURN and over-querying in NONIDENT."
+  },
+  "not_tested_capabilities": [
+    "Primitive-action intervention composition outside fixed 45-condition menu (Phase 4)",
+    "Cross-world physical principle transfer between independently parameterized physical worlds",
+    "Autonomous creation of new structural operators or theories beyond the 6 hardcoded HYPOTHESES templates",
+    "Autonomous query-purchase abstention / early stopping in NULL and NONIDENT worlds",
+    "Compute-matched full sequential vs batch acquisition loop (acquisition CPU matched exactly)",
+    "Independent external evaluator blind confirmation"
+  ]
+}
