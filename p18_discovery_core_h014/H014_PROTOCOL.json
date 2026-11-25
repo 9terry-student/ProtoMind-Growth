@@ -1,0 +1,51 @@
+{
+  "research_id": "H-P18-H014-EXPERIENCE-DRIVEN-HYPOTHESIS-FORMATION",
+  "version": "H014-DEV-v3",
+  "parent_h013_head": "2a27039733e415ebbc71de6a956988fc26607595",
+  "parent_h013_data_commit": "6333249df351569d20da2d81f3dc9cf983259458",
+  "status": "DEVELOPMENT_ONLY / SCIENTIFIC_HOLD",
+  "independent_verification": "NOT_INDEPENDENTLY_VERIFIED",
+  "tuning": {
+    "W14_B_NEW_REL": [994011],
+    "W14_G_STRUCT_NONIDENT": [994012]
+  },
+  "families": {
+    "W14_A_SUFFICIENT": [994101, 994102, 994103, 994104, 994105, 994106],
+    "W14_B_NEW_REL": [994201, 994202, 994203, 994204, 994205, 994206],
+    "W14_C_NOISE_TRAP": [994301, 994302, 994303, 994304, 994305, 994306],
+    "W14_D_LOCAL_COUNTEREX": [994401, 994402, 994403, 994404, 994405, 994406],
+    "W14_E_COEXIST": [994501, 994502, 994503, 994504, 994505, 994506],
+    "W14_F_INTERV_IDENT": [994601, 994602, 994603, 994604, 994605, 994606],
+    "W14_G_STRUCT_NONIDENT": [994701, 994702, 994703, 994704, 994705, 994706],
+    "W14_H_FALSE_REUSE": [994801, 994802, 994803, 994804, 994805, 994806]
+  },
+  "warm_rows_per_stage": [56, 52, 44],
+  "calibration_conditions": 9,
+  "calibration_repeats": 4,
+  "d_initial_probe_rows": 6,
+  "query_budget": 8,
+  "small_query_budget": 3,
+  "holdout_rows": 108,
+  "menu_conditions": 45,
+  "goals": 4,
+  "horizon": 3,
+  "success_cost_per_step": 0.28,
+  "action_surcharge": 0.02,
+  "matched_candidate_cap_k": 4,
+  "matched_online_weight_cap": 40,
+  "adaptive_neural_steps": 24,
+  "warm_training_steps": 64,
+  "arm_cpu_cap_s": 5.0,
+  "matched_cpu_cap_s": 0.12,
+  "query_cost_equiv_mse": 0.0015,
+  "harmful_mse_threshold": 0.015,
+  "min_mse_gain": 0.015,
+  "h013_regression_min_mse_gain": 0.02,
+  "bootstrap_draws": 6000,
+  "phase5_gate": {
+    "description": "Enter small-scale Phase 5 end-to-end discovery + goal evaluation only if (a) Phase 1 dynamic formation improves MSE by >=0.015 with 95% CI upper < 0 over BOTH DYNAMIC_FORMATION_BLOCK and RANDOM_STRUCTURE_MATCHED, OR (b) Phase 2 EVOI improves MSE by >=0.010 (95% CI upper < 0) over ENSEMBLE_DISAGREEMENT on dynamic or general receiver AND Phase 3 EVOI_STOP reduces harmful inquiry rate vs FIXED_8 while retaining >=70% of FIXED_8 MSE gain on identifiable worlds (W14_B, W14_D, W14_F).",
+    "primitive_action_synthesis_authorized": false
+  },
+  "confirmation_authorized": false,
+  "rng_contract": "SeedSequence(root, stream, candidate, repeat); no other world roots generated"
+}

@@ -1,0 +1,118 @@
+{
+  "research_id": "H-P18-H014-EXPERIENCE-DRIVEN-HYPOTHESIS-FORMATION",
+  "preserved_prior_dev_versions": {
+    "dev_v1_diagnostic": {
+      "path": "C:\\pm-h014-evidence\\dev-v1\\diagnostic",
+      "fingerprint": "01f5c4c65423c98d",
+      "failure_cause": "Fixed leverage variance scale 0.020 underestimated epistemic variance on high-residual W14_B_NEW_REL 994011 (gross EVOI 0.00203 vs realized gain 0.01122), causing EVOI_STOP to buy 0 queries."
+    },
+    "dev_v2_diagnostic": {
+      "path": "C:\\pm-h014-evidence\\dev-v2\\diagnostic",
+      "fingerprint": "6985b2d539eaf91c",
+      "failure_cause": "Empirical epistemic scale increased W14_B gross EVOI to 0.00244 (3.7x W14_G 0.00066), still below query_cost=0.004; pre-freeze query_cost calibrated to 0.0015 in dev-v3 on the 2 tuning seeds only."
+    }
+  },
+  "major_scientific_counterexamples_in_frozen_dev_v3": [
+    {
+      "hypothesis": "H14-A / H14-B",
+      "finding": "Under matched K=4 capacity (<=40 online weights), DYNAMIC_HYPOTHESIS_FULL (0.0479, 0.390s CPU) failed to beat FIXED_TEMPLATE_MATCHED (0.0478, 0.019s CPU, p=0.572) and trailed SYMBOLIC_REGRESSION_MATCHED (0.0470, 0.021s CPU). On same-evidence crossover, FIXED_TEMPLATE_MATCHED beat DYNAMIC_HYPOTHESIS_FULL (+0.00331, p=0.0198, 31-17)."
+    },
+    {
+      "hypothesis": "H14-C",
+      "finding": "EVOI showed zero MSE advantage over ENSEMBLE_DISAGREEMENT on dynamic core (+0.00002, p=0.559, 22-26) and on general receivers (FIXED +0.00013, GENERIC_ENSEMBLE +0.00096) despite 10.5x virtual-learning CPU (0.264s vs 0.025s). Step-0 expected-vs-realized Spearman correlation was near zero (0.0572, capturing only 14.1% of oracle 1-step gain) due to model misspecification."
+    },
+    {
+      "hypothesis": "H14-D",
+      "finding": "EVOI_STOP stopped prematurely on W14_F_INTERV_IDENT (0.0 queries, missing all intervention gains) and W14_D_LOCAL_COUNTEREX (0.5 queries), losing to simple UNCERTAINTY_THRESHOLD_STOP on raw MSE (0.0542 vs 0.0480), utility (0.0571 vs 0.0559), harmful count (2/48 vs 0/48), and identifiable gain (0.0048 vs 0.0093)."
+    },
+    {
+      "hypothesis": "H14-E",
+      "finding": "Over-conservative scope counterexample confirmed in W14_E_COEXIST generalized extension region (0.44 < x[0] <= 0.65): SCOPE_AWARE_REUSE got 0.2687 vs GLOBAL_REUSE 0.1914 and EXPERIENCE_REPLAY 0.1172, even while cutting Stage-C region error by 83% (0.0344 vs 0.2032)."
+    },
+    {
+      "hypothesis": "H14-F / H14-G",
+      "finding": "Blocking the lowest-support dynamic hypothesis (IRRELEVANT_HYP_BLOCK) significantly IMPROVED MSE (-0.00032, Holm p=0.0018, 33/48 wins). On W14_C_NOISE_TRAP and W14_G_STRUCT_NONIDENT, all adaptive learners degraded vs DYNAMIC_FORMATION_BLOCK (0.0066/0.0105 vs DYN 0.0099/0.0209, OMP 0.0381/0.0633, NN 0.0443/0.0651)."
+    },
+    {
+      "hypothesis": "PHASE5_GATE",
+      "finding": "Pre-committed Phase 5 entry gate FAILED (gate_passed=false); Phase 5 end-to-end goal execution and primitive-action synthesis were NOT executed (NOT_TESTED)."
+    }
+  ],
+  "harmful_worlds_fixed8_vs_no_query": [
+    {
+      "seed": 994401,
+      "family": "W14_D_LOCAL_COUNTEREX",
+      "no_query_mse": 0.05301072390703473,
+      "fixed8_mse": 0.08742472414584099,
+      "delta": 0.03441400023880626
+    },
+    {
+      "seed": 994503,
+      "family": "W14_E_COEXIST",
+      "no_query_mse": 0.09726264238713887,
+      "fixed8_mse": 0.1160397757671519,
+      "delta": 0.018777133380013022
+    }
+  ],
+  "harmful_worlds_evoi_stop_vs_no_query": [
+    {
+      "seed": 994501,
+      "family": "W14_E_COEXIST",
+      "no_query_mse": 0.23053258560756637,
+      "evoi_stop_mse": 0.2506522086180628,
+      "n_queries": 1,
+      "delta": 0.02011962301049644
+    },
+    {
+      "seed": 994506,
+      "family": "W14_E_COEXIST",
+      "no_query_mse": 0.09035563811207038,
+      "evoi_stop_mse": 0.11202705621338392,
+      "n_queries": 4,
+      "delta": 0.02167141810131354
+    }
+  ],
+  "worlds_dynamic_worse_than_fixed_by_001": [
+    {
+      "seed": 994201,
+      "family": "W14_B_NEW_REL",
+      "dyn_mse": 0.11297671797309126,
+      "fixed_mse": 0.0924637728347849,
+      "symreg_mse": 0.0956557353663109,
+      "delta_vs_fixed": 0.02051294513830637
+    },
+    {
+      "seed": 994206,
+      "family": "W14_B_NEW_REL",
+      "dyn_mse": 0.09773384625104851,
+      "fixed_mse": 0.07762503452850673,
+      "symreg_mse": 0.09247470067788016,
+      "delta_vs_fixed": 0.02010881172254178
+    },
+    {
+      "seed": 994401,
+      "family": "W14_D_LOCAL_COUNTEREX",
+      "dyn_mse": 0.08742472414584099,
+      "fixed_mse": 0.07600172251784992,
+      "symreg_mse": 0.07809348417179807,
+      "delta_vs_fixed": 0.011423001627991064
+    },
+    {
+      "seed": 994501,
+      "family": "W14_E_COEXIST",
+      "dyn_mse": 0.11686795457850273,
+      "fixed_mse": 0.08704138350505267,
+      "symreg_mse": 0.08629034757269742,
+      "delta_vs_fixed": 0.02982657107345006
+    },
+    {
+      "seed": 994802,
+      "family": "W14_H_FALSE_REUSE",
+      "dyn_mse": 0.07136018069977891,
+      "fixed_mse": 0.05829170295012086,
+      "symreg_mse": 0.04958230907345335,
+      "delta_vs_fixed": 0.013068477749658053
+    }
+  ],
+  "phase5_gate_passed": false
+}
