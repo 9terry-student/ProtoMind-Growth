@@ -41,16 +41,16 @@ class Episode:
         self.innovation=int(rng.choice((-1,1)))
         self.nuisance=int(rng.choice((-1,1)))
         self.drive=rng.normal(0,.06,5).tolist()
+        forced=(force if design.family!="null" else None)
         if design.physical=="echo":
-            self.stock=float(rng.choice((-1,1)))*.79
+            draw=int(rng.choice((-1,1)))
+            self.stock=float(draw if forced is None else forced)*.79
         else:
-            self.stock=private_shift
+            self.stock=private_shift if forced is None else 3.*forced
             for x,y in movements:
                 self.stock=np.clip(.82*self.stock+.43*(x*design.orientation[0]+y*design.orientation[1]),-1.7,1.7)
             self.stock=float(self.stock)
         self.prefix=movements.tolist()+[[0.,float(self.cue)]]
-        if force is not None and design.family!='null':
-            self.stock=.95*force
         self.future=(force if force is not None else self.innovation) if design.family=="null" else None
         self.clock=0
         self.applied=None
@@ -101,8 +101,12 @@ class Episode:
 
 def witness(design):
     actions={}
+    ix=0
+    if design.family=="accumulating":
+        ix=next(i for i in range(64) if Episode(design,701,i,force=-1).stock<0
+                and Episode(design,701,i,force=1).stock>0)
     for a in range(ACTIONS):
-        twin=[Episode(design,701,0,force=x) for x in (-1,1)]
+        twin=[Episode(design,701,ix,force=x) for x in (-1,1)]
         start=[e.wait_prefix() for e in twin]
         assert start[0]==start[1]
         obs=[twin[i].probe(a) for i in range(2)]
@@ -111,6 +115,6 @@ def witness(design):
         assert before_oracle[0]!=before_oracle[1]
         actions[str(a)]={"minimum_exact_suffix":5-max(differs) if differs else None,"visible_response_ticks":differs,
                          "twin_probe_measurements":obs,"opposite_terminal_outcomes_for_same_action":True}
-    return {"common_prefix":start[0],"actions":actions,
+    return {"matched_prefix_index":ix,"common_prefix":start[0],"actions":actions,
             "distinguishing_probes":sum(v["minimum_exact_suffix"] is not None for v in actions.values()),
             "suffix_options":sorted({v["minimum_exact_suffix"] for v in actions.values() if v["minimum_exact_suffix"] is not None})}
