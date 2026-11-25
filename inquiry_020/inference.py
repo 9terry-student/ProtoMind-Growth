@@ -374,8 +374,8 @@ def build_normalized_bindings(
     lam_list = list(shrinkage_grid)
     lam_prior = 1.0 / len(lam_list)
 
-    # Accumulate exact probability mass per functional+update equivalence class
-    merged = {}  # key -> binding dict with accumulated exact prior_prob
+    # Accumulate exact probability mass per functional+update equivalence class using compact [mass, iid, is_prov] lists
+    merged = {}  # (idx64, sig, lam, origin_type) -> [mass, iid, arity, is_prov]
     inv_iter = list(zip(invariants, inv_priors))
     if reverse_order:
         inv_iter = list(reversed(inv_iter))
@@ -385,6 +385,8 @@ def build_normalized_bindings(
         orbit_items = _get_orbit_mass_items(inv, use_coherent_weights)
         if reverse_order:
             orbit_items = list(reversed(orbit_items))
+        inv_iid = inv["iid"]
+        inv_orig = inv["origin_type"]
 
         for pool_p, cvecs, is_prov in norm_pools:
             cids = sorted(cvecs.keys())
@@ -411,52 +413,50 @@ def build_normalized_bindings(
                     sum((int(vecs[j][x]) << (k - 1 - j)) for j in range(k))
                     for x in range(64)
                 )
-                for sig, orb_p, tc in orbit_items:
+                base_p = inv_p * pool_p * combo_p * lam_prior
+                for sig, orb_p, _ in orbit_items:
+                    m_val = base_p * orb_p
                     for lam in lam_list:
-                        mass = inv_p * pool_p * combo_p * orb_p * lam_prior
-                        # Exact equivalence key: identical cell mapping AND identical prior counts AND identical lambda
-                        eq_key = (idx64, sig, lam, inv["origin_type"])
-                        if preserve_equiv_mass and eq_key in merged:
-                            merged[eq_key]["prior_prob"] += mass
-                            merged[eq_key]["from_provisional"] = merged[eq_key]["from_provisional"] and is_prov
-                        elif not preserve_equiv_mass and eq_key in merged:
-                            continue
+                        eq_key = (idx64, sig, lam, inv_orig)
+                        prev = merged.get(eq_key)
+                        if prev is not None:
+                            if preserve_equiv_mass:
+                                prev[0] += m_val
+                                prev[3] = prev[3] and is_prov
                         else:
-                            merged[eq_key] = {
-                                "iid": inv["iid"],
-                                "origin_type": inv["origin_type"],
-                                "arity": k,
-                                "inputs": inp,
-                                "idx64": idx64,
-                                "cell_counts": tc,
-                                "lam": lam,
-                                "prior_prob": mass,
-                                "from_provisional": is_prov,
-                            }
+                            merged[eq_key] = [m_val, inv_iid, k, is_prov]
 
-    all_bds = list(merged.values())
-    total_cands = len(all_bds)
-    if not all_bds:
+    total_cands = len(merged)
+    if not total_cands:
         return [], {"total_candidates": 0, "kept_candidates": 0, "dropped_prior_mass": 0.0}
 
-    # Normalize before optional truncation
-    tot_p = sum(b["prior_prob"] for b in all_bds) or 1.0
-    for b in all_bds:
-        b["prior_prob"] /= tot_p
+    tot_p = sum(v[0] for v in merged.values()) or 1.0
+    items = [(v[0] / tot_p, k_eq, v) for k_eq, v in merged.items()]
+    del merged
 
-    # If truncation is needed, sort deterministically by prior_prob DESC (order-invariant!) and track dropped mass!
     dropped_mass = 0.0
     if total_cands > max_bindings_cap:
-        all_bds.sort(key=lambda b: (-b["prior_prob"], b["idx64"], b["lam"]))
-        kept = all_bds[:max_bindings_cap]
-        dropped_mass = sum(b["prior_prob"] for b in all_bds[max_bindings_cap:])
-        rem = sum(b["prior_prob"] for b in kept) or 1.0
-        for b in kept:
-            b["prior_prob"] /= rem
-        all_bds = kept
+        items.sort(key=lambda z: (-z[0], z[1][0], z[1][2]))
+        dropped_mass = sum(z[0] for z in items[max_bindings_cap:])
+        items = items[:max_bindings_cap]
+        rem = sum(z[0] for z in items) or 1.0
+        items = [(z[0] / rem, z[1], z[2]) for z in items]
 
-    for b in all_bds:
-        b["log_prior"] = math.log(max(b["prior_prob"], 1e-15))
+    all_bds = [
+        {
+            "iid": v[1],
+            "origin_type": k_eq[3],
+            "arity": v[2],
+            "idx64": k_eq[0],
+            "cell_counts": k_eq[1],
+            "lam": k_eq[2],
+            "prior_prob": p_val,
+            "log_prior": math.log(max(p_val, 1e-15)),
+            "from_provisional": v[3],
+        }
+        for p_val, k_eq, v in items
+    ]
+    del items
 
     diag = {
         "total_candidates": total_cands,
