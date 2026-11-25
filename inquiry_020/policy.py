@@ -897,17 +897,18 @@ class Session20:
         choices = {}
         for pname, st in self.exp_c_state.items():
             t0, t1 = st["src"][0], st["src"][1]
+            pools = build_concept_pools(t0, t1, allow_soft_bind=True)
+            inf_pol = "HIERARCHICAL-FULL" if pname != "ITER-NO-UPPER-GUIDANCE" else "NO-INVARIANT"
+            g_cur, _ = run_inference_policy(
+                inf_pol, st["tgt_obs"], pools, self.inv_bundle, self.discovery_rels, self.c,
+            )
+            st["round_grid"] = g_cur
             if pname == "ITER-FIXED-SCHEDULE":
                 mode = "PROBE_SOURCE" if (round_idx == 0 and t1.status != "APPROVED_CONCEPT") else "PROBE_TARGET"
                 u_src, u_tgt = 0.0, 0.0
             else:
                 # Autonomous comparison of lower-concept epistemic IG vs target predictive uncertainty
                 u_src = t1.max_epistemic_uncertainty(live_xs) if t1.status != "APPROVED_CONCEPT" else 0.0
-                pools = build_concept_pools(t0, t1, allow_soft_bind=True)
-                g_cur, _ = run_inference_policy(
-                    "HIERARCHICAL-FULL", st["tgt_obs"], pools, self.inv_bundle, self.discovery_rels, self.c,
-                )
-                # Epistemic target uncertainty proxy: average predictive entropy on unvisited live_xs scaled by 1/(1+n/16)
                 seen_t = {x for x, _ in st["tgt_obs"]}
                 unseen_live = [x for x in live_xs if x not in seen_t] or live_xs
                 u_tgt = (sum(binary_entropy(g_cur[x]) for x in unseen_live) / len(unseen_live)) * (0.35 / (1.0 + len(st["tgt_obs"]) / 16.0))
@@ -925,13 +926,11 @@ class Session20:
                 sub_pol, t1, t0, st["tgt_obs"], self.inv_bundle, live_xs, shared_rand_x, self.c,
             )
             return {"x": int(x)}
-        # PROBE_TARGET: pick live x with highest predictive entropy / unvisited coverage
+        # PROBE_TARGET: pick live x with highest round-model predictive entropy / unvisited coverage
         seen_t = {}
         for x, _ in st["tgt_obs"]:
             seen_t[x] = seen_t.get(x, 0) + 1
-        pools = build_concept_pools(t0, t1, allow_soft_bind=True)
-        inf_pol = "HIERARCHICAL-FULL" if pname != "ITER-NO-UPPER-GUIDANCE" else "NO-INVARIANT"
-        g_cur, _ = run_inference_policy(inf_pol, st["tgt_obs"], pools, self.inv_bundle, self.discovery_rels, self.c)
+        g_cur = st["round_grid"]
         best = max(((binary_entropy(g_cur[x]) / (1.0 + 0.8 * seen_t.get(x, 0)), x) for x in live_xs), key=lambda z: z[0])
         return {"x": int(best[1])}
 

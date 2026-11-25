@@ -219,7 +219,7 @@ def discover_coherent_invariants(relations, min_marg_bf=1.0, min_effect=0.4, all
 
             if r1["arity"] == r2["arity"] and r1["arity"] in (2, 3, 4):
                 k = r1["arity"]
-                marg_bf, alignments, drop_m = _exact_marginal_alignment_bf(c1, c2, k, top_m=6)
+                marg_bf, alignments, drop_m = _exact_marginal_alignment_bf(c1, c2, k, top_m=(2 if k == 4 else 4))
                 if marg_bf >= min_marg_bf:
                     p_sh = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, marg_bf))))
                     multi_invs.append({
