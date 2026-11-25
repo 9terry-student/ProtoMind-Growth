@@ -1,4 +1,5 @@
 """Independent pinned Inquiry-019 sufficient-statistic assay."""
+import argparse
 import gzip
 import json
 from math import log
@@ -56,19 +57,29 @@ def case(out,payload,idx,root):
 
 
 def main():
+    cli=argparse.ArgumentParser()
+    cli.add_argument("--receipt-dir",type=Path,required=True)
+    output=cli.parse_args().receipt_dir
+    output.mkdir(parents=True,exist_ok=False)
     rows={}
     with TemporaryDirectory(prefix="wdg-c10-inquiry-019-") as d:
         base=Path(d)
         payload=base/"source"
         extract(PIN,FILES,payload)
         for side in ("primary","replay"):
-            folder=base/side
+            folder=output/side
             folder.mkdir()
-            rows[side]=[case(folder/str(root),payload,i,root) for i,root in enumerate(ROOTS)]
+            rows[side]=[]
+            for i,root in enumerate(ROOTS):
+                row=case(folder/str(root),payload,i,root)
+                (folder/str(root)/"result.json").write_bytes(encode(row)+b"\n")
+                rows[side].append(row)
+            with (HERE/f"evidence/inquiry019_{side}.json.gz").open("xb") as f:
+                f.write(gzip.compress(encode(rows[side]),mtime=0))
     def science(x):
         return {k:v for k,v in x.items() if k not in ("cost","journal")},normalize_journal(x["journal"])
     parity=sum(science(a)==science(b) for a,b in zip(rows["primary"],rows["replay"],strict=True))
-    avg=lambda xs:float(np.mean(xs))
+    avg=lambda xs:float(np.mean(list(xs)))
     means={c:{a:avg(r["loss"][a] for r in rows["primary"] if r["matched"]==same)
               for a in rows["primary"][0]["loss"]} for c,same in (("same",True),("different",False))}
     s,t=means["same"],means["different"]
@@ -80,9 +91,6 @@ def main():
           "parity":parity,"roots":len(ROOTS),"means":means,"criteria":criteria,
           "status":("SUPPORTED_DEV" if all(criteria.values()) else "FALSIFIED_DEV") if parity==len(ROOTS) else "INCONCLUSIVE",
           "verified_non_equivalent":sum(r["model"]["distance"] is not None for r in rows["primary"])}
-    for side,reports in rows.items():
-        with (HERE/f"evidence/inquiry019_{side}.json.gz").open("xb") as f:
-            f.write(gzip.compress(encode(reports),mtime=0))
     with (HERE/"evidence/inquiry019_summary.json").open("xb") as f:
         f.write(encode(meta)+b"\n")
     print(json.dumps(meta))
