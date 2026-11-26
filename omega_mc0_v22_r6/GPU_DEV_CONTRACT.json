@@ -1,0 +1,218 @@
+{
+  "contract_id": "PM-OMEGA-MC0-V22-GPU-DEV-001",
+  "version": "OMEGA-MC-0 v2.2",
+  "scope": "GPU_DEV_DEVELOPMENT_NOT_CONFIRMATION",
+  "frozen_baseline_preserved": {
+    "v2_1_dir": "omega_mc0/",
+    "MC_001P_full_gpu_status": "NOT_EXECUTED_PRESERVED_FOR_HISTORICAL_COMPARISON"
+  },
+  "target_hardware": "Kaggle T4x2 (2 independent GPU worker subprocesses via CUDA_VISIBLE_DEVICES=0,1)",
+  "common_experience_budget": {
+    "n_blocks": 64,
+    "A_len": 16,
+    "B_len": 16,
+    "steps_per_block": 32,
+    "total_env_steps_per_lifetime": 2048,
+    "episode_len": 128,
+    "episodes_per_lifetime": 16,
+    "K_inner": 3,
+    "alpha_inner": 0.003,
+    "mu_inner": 0.9,
+    "inner_grad_scale_max": 5.0
+  },
+  "evaluation_isolation_contract": {
+    "D_eval_stream_start": 501,
+    "eval_episodes": 2,
+    "eval_steps": 64,
+    "eval_every": 16,
+    "ckpt_every": 16,
+    "p17_probe_stream": 801,
+    "p17_probe_blocks": 2,
+    "strict_rules": [
+      "Core receives ONLY scalar o_t and scalar a_t; zero oracle/hidden-state/counterfactual-fork leakage.",
+      "D_eval and P17 interventions execute strictly read-only or on isolated temporary checkpoint clones.",
+      "Every run logs NLL, open-loop h1/h2/h4 NLL, MSE, variance calibration, signed action error, zero-contrast baseline, improvement ratio, normalized error, Action-Jacobian, action-blocked/shuffled deltas, and slot knockouts."
+    ]
+  },
+  "families": [
+    "cont_hidden",
+    "coupled_e1",
+    "coupled_e3",
+    "null"
+  ],
+  "extended_families_optional": [
+    "mc_hidden",
+    "coupled_e2",
+    "nuisance_coupled"
+  ],
+  "roots": [
+    51001,
+    51002,
+    51003
+  ],
+  "n_blocks": 64,
+  "eval_every": 16,
+  "ckpt_every": 16,
+  "eval_episodes": 2,
+  "eval_steps": 64,
+  "exact_parameter_counts_1D_cont": {
+    "theta_base": 8914,
+    "theta_single_slot": 2954,
+    "theta_slots_all_6": 17724,
+    "eta_full_42k": 42275,
+    "eta_compact_21k": 21507,
+    "eta_gcmp_head_extra": 1185,
+    "zeta_total": 386,
+    "grand_total_full_42k": 69299,
+    "grand_total_compact_21k": 48531
+  },
+  "effect_separation_design": {
+    "meta_target_effect": "A2_AnchoredFree_NoMem vs A1_Fixed_JEPA & A0_NLL_Only",
+    "memory_readout_effect": "A3_AnchoredFree_Mep vs A2_AnchoredFree_NoMem (plus P17 meta_mem_blocked)",
+    "legacy_operator_formation": "M1_OMEGA_v21_Baseline vs A3_AnchoredFree_Mep",
+    "improved_filter_and_hybrid_basis": "M2_OMEGA_v22_ObsDefl_Hybrid vs M1_OMEGA_v21_Baseline",
+    "multistep_jaric_interference": "M3_OMEGA_v22_JARIC_Multistep vs M2_OMEGA_v22_ObsDefl_Hybrid",
+    "sequential_avpe_validity": "M4_OMEGA_v22_JARIC_AVPE vs M3_OMEGA_v22_JARIC_Multistep",
+    "meta_network_capacity": "M5_OMEGA_v22_Compact21k vs M3_OMEGA_v22_JARIC_Multistep",
+    "explicit_gcmp_plasticity": "M6_OMEGA_v22_ExplicitGCMP vs M3_OMEGA_v22_JARIC_Multistep",
+    "operator_content_vs_capacity": "P17 post-hoc normal vs basis_blocked vs basis_sham + individual/joint Live knockouts"
+  },
+  "arms": {
+    "A0_NLL_Only": {
+      "lam_lat": 0.0,
+      "fixed_target_only": true,
+      "enable_memory": false,
+      "enable_shadow_policy": false,
+      "update_eta": false,
+      "use_C2_replay": false
+    },
+    "A1_Fixed_JEPA": {
+      "lam_lat": 1.0,
+      "fixed_target_only": true,
+      "enable_memory": false,
+      "enable_shadow_policy": false,
+      "update_eta": false,
+      "use_C2_replay": false
+    },
+    "A2_AnchoredFree_NoMem": {
+      "lam_lat": 1.0,
+      "fixed_target_only": false,
+      "enable_memory": false,
+      "enable_shadow_policy": false,
+      "update_eta": true,
+      "use_C2_replay": true,
+      "meta_profile": "full_42k"
+    },
+    "A3_AnchoredFree_Mep": {
+      "lam_lat": 1.0,
+      "fixed_target_only": false,
+      "enable_memory": true,
+      "enable_shadow_policy": false,
+      "update_eta": true,
+      "use_C2_replay": true,
+      "meta_profile": "full_42k"
+    },
+    "M1_OMEGA_v21_Baseline": {
+      "lam_lat": 1.0,
+      "fixed_target_only": false,
+      "enable_memory": true,
+      "enable_shadow_policy": true,
+      "update_eta": true,
+      "use_C2_replay": true,
+      "meta_profile": "full_42k",
+      "spawn_filter_mode": "v21_residual",
+      "init_basis_mode": "residual_svd",
+      "promo_rule": "heuristic_3block",
+      "warmup_blocks": 4,
+      "N_mature": 3,
+      "H_struct": 4
+    },
+    "M2_OMEGA_v22_ObsDefl_Hybrid": {
+      "lam_lat": 1.0,
+      "fixed_target_only": false,
+      "enable_memory": true,
+      "enable_shadow_policy": true,
+      "update_eta": true,
+      "use_C2_replay": true,
+      "meta_profile": "full_42k",
+      "spawn_filter_mode": "obs_plus_deflation",
+      "init_basis_mode": "hybrid_grad_res_basis",
+      "promo_rule": "heuristic_3block",
+      "warmup_blocks": 4,
+      "N_mature": 3,
+      "H_struct": 4
+    },
+    "M3_OMEGA_v22_JARIC_Multistep": {
+      "lam_lat": 1.0,
+      "fixed_target_only": false,
+      "enable_memory": true,
+      "enable_shadow_policy": true,
+      "update_eta": true,
+      "use_C2_replay": true,
+      "meta_profile": "full_42k",
+      "spawn_filter_mode": "jaric_multistep",
+      "init_basis_mode": "hybrid_grad_res_basis",
+      "promo_rule": "heuristic_3block",
+      "warmup_blocks": 4,
+      "N_mature": 3,
+      "H_struct": 4
+    },
+    "M4_OMEGA_v22_JARIC_AVPE": {
+      "lam_lat": 1.0,
+      "fixed_target_only": false,
+      "enable_memory": true,
+      "enable_shadow_policy": true,
+      "update_eta": true,
+      "use_C2_replay": true,
+      "meta_profile": "full_42k",
+      "spawn_filter_mode": "jaric_multistep",
+      "init_basis_mode": "hybrid_grad_res_basis",
+      "promo_rule": "bounded_avpe",
+      "avpe_clip_c": 0.03,
+      "avpe_alpha": 0.05,
+      "warmup_blocks": 4,
+      "N_mature": 3,
+      "H_struct": 4
+    },
+    "M5_OMEGA_v22_Compact21k": {
+      "lam_lat": 1.0,
+      "fixed_target_only": false,
+      "enable_memory": true,
+      "enable_shadow_policy": true,
+      "update_eta": true,
+      "use_C2_replay": true,
+      "meta_profile": "compact_21k",
+      "spawn_filter_mode": "jaric_multistep",
+      "init_basis_mode": "hybrid_grad_res_basis",
+      "promo_rule": "heuristic_3block",
+      "warmup_blocks": 4,
+      "N_mature": 3,
+      "H_struct": 4
+    },
+    "M6_OMEGA_v22_ExplicitGCMP": {
+      "lam_lat": 1.0,
+      "fixed_target_only": false,
+      "enable_memory": true,
+      "enable_shadow_policy": true,
+      "update_eta": true,
+      "use_C2_replay": true,
+      "meta_profile": "full_42k",
+      "spawn_filter_mode": "jaric_multistep",
+      "init_basis_mode": "hybrid_grad_res_basis",
+      "promo_rule": "heuristic_3block",
+      "gcmp_mode": "learned_gcmp",
+      "warmup_blocks": 4,
+      "N_mature": 3,
+      "H_struct": 4
+    }
+  },
+  "runner_revision": "r1_integrity_only",
+  "interpretation_notes": {
+    "A0_NLL_Only": "Observation NLL plus shared representation regularization (lam_reg=0.1), not pure NLL. Legacy arm ID retained.",
+    "M1_OMEGA_v21_Baseline": "v2.1-style settings within v2.2 engine, not literal frozen v2.1.",
+    "M4_OMEGA_v22_JARIC_AVPE": "Exploratory bounded-score promotion. Per-candidate supermartingale requires conditional clipped-gain null. Adaptive candidate-count threshold does not guarantee lifetime-wide 0.05 FWER.",
+    "P17": "Fixed exogenous experience, cloned acquisition intervention only on direct meta read/basis; inference knockout evaluated separately.",
+    "GPU": "CUDA canary and CUDA smoke must pass before full DEV. No CPU fallback.",
+    "scientific_scope": "No claim of superiority or recursive knowledge growth until independent confirmation."
+  }
+}

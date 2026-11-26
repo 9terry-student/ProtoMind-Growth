@@ -1,0 +1,168 @@
+{
+  "version": "OMEGA-MC-0 v2.2",
+  "torch_version": "2.12.1+cpu",
+  "total_seconds": 30.57,
+  "PART_I_MECHANICAL_STATUS": "MECHANICAL_PASS",
+  "PART_I_MECHANICAL_GATES": {
+    "M1_ctvr_dci_10_cases": {
+      "status": "PASS",
+      "true_energy_dci": 0.975502,
+      "gauge_dci_abs_diff": 1.1102230246251565e-16
+    },
+    "M2_anchored_grads_and_meta_profiles": {
+      "status": "PASS",
+      "modes": {
+        "micro": {
+          "b0_W_free": 0.01820478328939122,
+          "b0_traj_fwd": 8.147821569336934e-05,
+          "b1_traj_fwd": 0.0004927811795907797,
+          "b0_q_ep_is_None": true,
+          "b1_q_ep_norm": 1.337099280443314e-06,
+          "b0_grad_scale_factor": 0.73537
+        },
+        "zero": {
+          "b0_W_free": 0.016503787908016435,
+          "b0_traj_fwd": 0.0,
+          "b1_traj_fwd": 0.00035821442244509186,
+          "b0_q_ep_is_None": true,
+          "b1_q_ep_norm": 8.541589726498001e-07,
+          "b0_grad_scale_factor": 0.73544
+        },
+        "unanchored": {
+          "b0_W_free": 0.017077738373732422,
+          "b0_traj_fwd": 0.007743853220422454,
+          "b1_traj_fwd": 0.02827811675165775,
+          "b0_q_ep_is_None": true,
+          "b1_q_ep_norm": 5.119402921411484e-05,
+          "b0_grad_scale_factor": 0.71194
+        }
+      },
+      "params_full_42k": {
+        "meta_profile": "full_42k",
+        "theta_base": 8914,
+        "theta_single_slot": 2954,
+        "theta_slots_all_6": 17724,
+        "theta_active_now": 8914,
+        "eta_total": 42275,
+        "eta_hyper_H": 3418,
+        "eta_scratchpad": 5520,
+        "eta_gcmp": 0,
+        "zeta_total": 386,
+        "grand_total_upper_bound": 69299
+      },
+      "params_compact_21k": {
+        "meta_profile": "compact_21k",
+        "theta_base": 8914,
+        "theta_single_slot": 2954,
+        "theta_slots_all_6": 17724,
+        "theta_active_now": 8914,
+        "eta_total": 21507,
+        "eta_hyper_H": 1906,
+        "eta_scratchpad": 3984,
+        "eta_gcmp": 0,
+        "zeta_total": 386,
+        "grand_total_upper_bound": 48531
+      }
+    },
+    "M3_M4_fp64_fd_hyper_ckpt_parity": {
+      "status": "PASS",
+      "M3a_total_abs_err": 3.4435509999042324e-12,
+      "M3b_hyper_abs_err": 3.6017170149116318e-12,
+      "M4_FP64_B_parity": 1.3877787807814457e-16,
+      "ckpt_materialize_diff": 0.0
+    },
+    "M5_continuity_and_epistemic_tags": {
+      "status": "PASS",
+      "promo_max_abs_diff": 0.0,
+      "epistemic_tags_verified": [
+        "MECHANICAL_FORCED_UNVERIFIED",
+        "L1_EMPIRICAL_PREDICTIVE",
+        "L1_5_PROSPECTIVE_AVPE",
+        "L2_EMPIRICAL_CAUSAL"
+      ]
+    },
+    "M6_recursive_3gen_inverted_slots": {
+      "status": "PASS",
+      "recursive_dK3_dK1_via_K2_grad_norm": 30.90599589804048
+    },
+    "M7_scratchpad_order_swap_and_blockade": {
+      "status": "PASS",
+      "scope_note": "Mechanical sensitivity & non-commutativity only (NOT scientific claim of learning superiority).",
+      "M7b_explicit_Ob_o_Oa_vs_Oa_o_Ob_max_diff": 0.12126153864882103,
+      "target_diff_normal_vs_blocked": 0.07694519856970167,
+      "target_diff_normal_vs_sham": 0.1599413051985567,
+      "acquisition_restore_exact": true
+    },
+    "M8_antibypass_witness_and_unseen_retention": {
+      "status": "PASS",
+      "distinct_a_prev_vs_a_w_witnesses": "8/8",
+      "masks_after_gd_all_one": true,
+      "mask0_after_real_ce": 0.0625,
+      "witness_loss_with_gauge": 5e-06,
+      "witness_loss_no_gauge": 0.000672,
+      "unseen_indomain_drift_with_gauge": 5e-06,
+      "unseen_indomain_drift_no_gauge": 0.000708
+    },
+    "M9_unified_shadow_keep_identity_and_ckpt": {
+      "status": "PASS",
+      "M9b_keep_vs_keep_max_bloss_diff": 0.0,
+      "M9b_keep_vs_keep_max_theta_diff": 0.0,
+      "M9a_mid_cooldown_ckpt_exact": true,
+      "M9a_post_reset_ckpt_exact": true,
+      "M9a_shadow_reward_real_costs": {
+        "action": "SPAWN",
+        "mean_gain": -0.0034,
+        "delta_param_ratio": 0.331389,
+        "delta_flops_ratio": 0.321561,
+        "witness_drop": 0.0,
+        "R_struct": -0.005701
+      },
+      "M9a_zeta_grad_norm": 0.01189797930419445
+    },
+    "M10_forced_chain_and_mep_provenance": {
+      "status": "PASS",
+      "scope": "MECHANICAL_FORCED_PATH_ONLY",
+      "mep_records_audited": 80,
+      "lineage_creation_ids": {
+        "K1": 0,
+        "K2": 1,
+        "K3": 2
+      },
+      "epistemic_tags": {
+        "K1": "MECHANICAL_FORCED_UNVERIFIED",
+        "K2": "MECHANICAL_FORCED_UNVERIFIED",
+        "K3": "UNVERIFIED_CANDIDATE"
+      },
+      "block4_parity_B": 1.4901161193847656e-07,
+      "eval_no_mutation_pass": true
+    },
+    "M11_slot_recycling_actions_and_eval": {
+      "status": "PASS",
+      "recycled_slot_id": 1,
+      "old_cid": 1,
+      "new_cid": 2,
+      "implemented_actions": [
+        "KEEP",
+        "SPAWN",
+        "PROMOTE",
+        "REVISE",
+        "RETIRE_HOLD"
+      ],
+      "unimplemented_actions_masked": [
+        "MERGE"
+      ],
+      "eval_keys_verified": 16
+    },
+    "M12_priority2_gcmp_fd_and_bounded_avpe": {
+      "status": "PASS",
+      "M12a_gcmp_isolated_AD": 0.002609691222911878,
+      "M12a_gcmp_isolated_FD": 0.002609691196475694,
+      "M12a_gcmp_abs_err": 2.6436183971079164e-11,
+      "M12a_total_eta_abs_err": 5.3531221122504746e-11,
+      "M12b_delapena_counterexample_E": 1.088662,
+      "M12b_bounded_avpe_null_fpr_2000": 0.01,
+      "M12b_bounded_avpe_alpha": 0.05,
+      "M12b_note": "Bounded-betting e-process guarantees supermartingale under clipped bounded null E[clip(d_t/c,-1,1)|F_{t-1}]<=0 (explicitly distinct from unbounded mean gain)."
+    }
+  }
+}

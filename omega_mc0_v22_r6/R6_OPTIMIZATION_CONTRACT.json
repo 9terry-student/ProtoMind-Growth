@@ -1,0 +1,48 @@
+{
+  "contract_id": "PM-OMEGA-MC0-V22-R6-OPT-001",
+  "engine_id": "omega_v22_r6_optimized_batched_engine",
+  "baseline_engine_id": "omega_v22_r5_batched_tensor_engine",
+  "baseline_git_branch": "research/protomind-next",
+  "baseline_git_commit": "eef2c55a8c11110cfa8f55550d908e91d746896c",
+  "baseline_r5_manifest_sha256_verified": true,
+  "scientific_invariants_preserved": [
+    "Independent per-lifetime theta, eta, zeta, optimizer moments, recurrent states, environments, and RNG.",
+    "Exact K=3 higher-order differentiable inner unroll (create_graph=True) with Anchored Free Meta-target.",
+    "Original immutable Fast Memory snapshots in Episodic Memory (M_ep).",
+    "JARIC multi-step filter, Hybrid Gradient-Residual Basis, Explicit-Update GCMP, Bounded-Betting AVPE.",
+    "LIVE/HOLD lifecycle, recursive Operator DAG (depth <= 4), Gauge Witness & counterexample masking.",
+    "Shadow Keep matched-experience counterfactual structural credit with real param/FLOPs/witness costs.",
+    "Exact None-gradient vs Explicit Zero-gradient freeze semantics per lifetime and per slot.",
+    "Read-only independent D_eval and isolated P17 content-specific interventions.",
+    "Official GPU DEV contract: 10 arms x 4 families x 3 roots = 120 lifetimes x 64 blocks x 32 transitions (2048 steps/lifetime).",
+    "Strict FP32 (TF32 disabled, deterministic algorithms enabled on CUDA); zero unverified precision lowering."
+  ],
+  "r6_optimizations": [
+    "P1: Full Batched P17 post-hoc engine (p17_batched.py) packing (lifetime x intervention mode) into unified GPU batches via in-memory zero-disk fork with per-element basis/memory intervention masks.",
+    "P2: Persistent Compact GPU-Resident Shadow Pool eliminating per-block _concat_batched_states / _slice_batched_state repack & clone overhead.",
+    "P3: Cached BatchedSlotMeta with generation dirty-flag invalidation + Cached GPU Witness Pack + shared K/V memory projection reuse in gauge loss.",
+    "P4: Fused 5-in-1 operator input GEMM (phi1/V/W/A/mlp1), hoisted q_ep & mem.ih recurrent projections, fused bidirectional trajectory GRU (2*B), skipped unused k>1/tau_t transition extras, algebraic momentum norms & active-key autograd.",
+    "P5: Cost-aware homogeneous bucketing + balanced batch splitting (B_cap up to 32 on T4) + dynamic shared work queue across dual GPUs eliminating GPU 1 idle starvation.",
+    "P6: Batched multi-condition D_eval (normal/blocked/shuffled in 3*B pass), batched SVD effective rank, and O(1) GPU Ring Buffer BatchedMepBuffer with vectorized scatter appends.",
+    "P7: Real-time per-block progress & <=30s heartbeat telemetry (zero extra CUDA syncs), persistent JSONL event log, stall detection, and immediate worker traceback capture.",
+    "P8: Per-lifetime transactional checkpoint manager (explicit state machine INITIALIZED..RESULT_COMMITTED, dual-generation atomic commits, SHA-256 verification, fail-closed corruption handling, uneven-progress & mid-P17 resume, fast tensor-native single checkpoint).",
+    "P9: R5->R6 lossless checkpoint migration & equivalence verifier, explicit Device Placement Contract fixing Canary CPU/CUDA mixed-device bug, validation cache, and multi-mode self-contained Kaggle notebook with R5 recovery export."
+  ],
+  "predeclared_verification_tolerances": {
+    "fp64_parity": 1e-12,
+    "fp64_fd": 1e-8,
+    "fp64_grad_diff": 1e-11,
+    "fp64_seq_vs_batch": 1e-11,
+    "fp64_r5_vs_r6": 1e-11,
+    "fp64_shadow_identity": 1e-12,
+    "fp64_continuity": 1e-12,
+    "fp32_parity": 3e-5,
+    "fp32_b_loss": 1e-4,
+    "fp32_eval_loss": 1e-4,
+    "fp32_theta": 2e-3,
+    "fp32_eta": 2e-4,
+    "fp32_p17_diff": 1e-4,
+    "fp32_perm_invariance": 1e-5,
+    "leakage_exact_zero": 0.0
+  }
+}
