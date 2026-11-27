@@ -1,0 +1,49 @@
+{
+  "id": "OMEGA-V27-NEON-DEV-001",
+  "hypotheses": ["H-OMEGA-v2.7-MI-OrthoDAG", "H27-Time", "H27-ParentLearning", "H27-Combine", "H27-Inquiry", "H27-Witness"],
+  "date_kst": "2026-11-27",
+  "baseline_commit": "8545ec1b1865b11ec37a339afad40a0ed9e0c55c",
+  "legacy_dev": [91001, 91002, 91003, 91004],
+  "new_dev": [93101, 93102, 93103, 93104, 93105, 93106, 93107, 93108],
+  "sealed_confirm_range_inclusive": [94101, 94112],
+  "sealed_confirm_worlds": ["V27_interleaved_confirm", "K1_chain_confirm", "K2_closed_loop_confirm"],
+  "legacy_seals_inherited": true,
+  "execution": "CPU only, paired within root, fixed legacy hold/promotion/certification thresholds, no confirmation",
+  "timing": {
+    "endpoint": "ITT paired change in incidence of natural certified depth >=2, plus time to first event with right censor at arm horizon",
+    "practical_effect": ">=0.25 absolute incidence gain in new DEV; useful chain requires child-vs-removed and direct-call-vs-blocked each >=0.030 nats on fixed matched target",
+    "worlds": ["K1_recursive_chain_matched", "V27_interleaved_dev"],
+    "arms": {"single36":36, "single108":108, "parallel36":36, "parallel108":108, "parallel_budget108":108, "nocomp108":108, "mono108":108},
+    "parallel_budget": "Same 5 HOLD optimizer steps total per block cap as single, shared 3+2 rotating when two occupy HOLD; actual compute differs and must be reported",
+    "checkpoint_blocks": [0, 36, 108],
+    "checkpoint_probe": "Same fixed observation/action batches per root/family and checkpoint, with adaptation branches Normal and Knowledge_Blocked when available. Report warm-start gap separately and inherited global probe as distinct from exact lineage intervention."
+  },
+  "parent_learning": {
+    "endpoint": "Difference in b0-centered mean NLL improvement over blocks 1..8, Real-trained minus Blocked-trained with common Real evaluation, identical child init, backbone, data and update count",
+    "practical_nats": 0.03,
+    "secondary": "Common blocked evaluation, direct gain, OOD, sham, row-misaligned bus, full-depth direct/ancestor/edge/child removal and exact restoration",
+    "tau": "Fixed base NLL minus 0.15, first observation within 8 blocks, right censored at 8",
+    "audit": "Legacy four roots in exact dev2 K1 without re-running the suite. Conditional on real parents, but retain all root records and unknown status when absent."
+  },
+  "combine": {
+    "endpoint": "Paired common-probe NLL against dev2 auxiliary control after 36 identical K1 blocks, threshold 0.03 nats",
+    "arms": ["direct36", "single36", "orthogonal36", "convex36", "mono36"],
+    "secondary": "Base alone, knowledge alone anchored by persistence, joint and removal, same-target adaptation, previous context retention, dense/chaotic/null controls",
+    "decision": "Positive joint knockout alone is insufficient. Require noninferior adaptation (within 0.03 nats), retained useful direct effect, and report compute/storage."
+  },
+  "inquiry": {
+    "endpoint": "Fixed post-training held-out NLL versus candidate-budget random; practical improvement 0.03 nats and decoy rate <=0.25 in E7 and K2",
+    "families": {"E7_action_disambig":28, "K2_closed_loop_inquiry_revision":32, "E5_null_noise":20},
+    "arms": ["raw", "z", "ratio", "question", "random", "schedule", "mono", "no_competing", "no_question", "random_question", "yoked_mono", "yoked_nocomp"],
+    "secondary": "NMSE, R2, calibration, paired common-state interventional prediction, transitions and revision question traces. Same candidate count, observed steps and validation; account for actual extra forwards.",
+    "null_decision": "Zero certified revisions in E5 for positive specificity evidence"
+  },
+  "witness": {
+    "endpoint": "E3 intended-scope pre-update frozen-witness harm and branch detection, unchanged control compared with witness candidate",
+    "practical_effect": ">=0.25 branch incidence gain, unchanged-scope degradation <=0.03 nats",
+    "note": "Any harmful old exact identity remains available to dependent revisions. No aggregation across overlapping ancestor/direct removal."
+  },
+  "analysis": "Keep all results and no-knowledge roots. Report paired root values, means, bootstrap 95% intervals, win counts and exact unadjusted sign-flip p values. Holm within each multi-contrast primary family. Development support requires practical effect and agreement in >=6/8 new roots when endpoint available; treat conditional comparisons as descriptive. No negative-NLL relative ratios.",
+  "budget": "Legacy 4x32 training and 3x32 validation per block, 6 joint epochs, 8 workers maximum, fixed held-out streams, archive/active/max parameters, steps, HOLD updates, wall seconds and inherited separate FLOP proxies. Inquiry uses 12 candidates. No inferred equality from proxy or budget cap.",
+  "staging": "Timing and legacy audit first. Combination, inquiry and witness are separate comparisons. A separately identified follow-up may address a measured bottleneck. Theory compressed-model testing is optional and requires independent predictive evidence."
+}
