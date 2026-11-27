@@ -1,0 +1,83 @@
+{
+  "engine_id": "omega_v26_krc_v2",
+  "verdict": "MECHANICAL_PASS",
+  "passed": "10/10",
+  "wall_seconds": 8.51,
+  "provenance": {
+    "exp_run_id": "invariants_v26",
+    "core_sha256": "c7f65e2f9be45fd3ca565c081cc1b806e672370376b7fc8c6f0521d7b9bcfa06",
+    "envs_sha256": "9a22b94700d1371a5e9d2ae3f912e092553f85c1cc659c7209022345ff9338ef",
+    "interventions_sha256": "7bde245aa372e83caa0ac0296b1438835d2dd9f1b8aa468a02e9210582e0886f",
+    "contract_sha256": "35c9fa571d42a0b597f166fb92f7fb1d607fe01ca4235fef7da2da72562b6d7a",
+    "torch_version": "2.12.1+cpu",
+    "python_version": "3.13.2",
+    "device": "cpu",
+    "timestamp_utc": "2026-11-27T12:35:37+00:00",
+    "combined_provenance_sha256": "dfa62c7bd9a3072d61bac81570768147be4591b3653c9f8019795cbb4eeffb5b"
+  },
+  "checks": {
+    "I1_zero_parent_exact_noop": {
+      "pass": true,
+      "diff_nb": 0.0,
+      "diff_ns": 0.0,
+      "hash_eq": true
+    },
+    "I2_actual_parent_call_and_child_grad": {
+      "pass": true,
+      "parent_functional_effect_max": 0.348688,
+      "child_parent_branch_grad_max": 0.11731
+    },
+    "I3_recursive_depth1_witness_zero_drift_after_parent_branch": {
+      "pass": true,
+      "max_witness_drift": 0.0
+    },
+    "I4_non_copy_novelty_gate": {
+      "pass": true,
+      "linear_copy_novelty": 0.0,
+      "nonlinear_new_novelty": 0.928204
+    },
+    "I5_constnorm_sham_and_corrupted_parent_isolation": {
+      "pass": true,
+      "sham_norm_corr_with_ctx": 0.0,
+      "corrupted_parent_diff": 0.076318
+    },
+    "I6_dag_acyclicity_and_depth_bound": {
+      "pass": true,
+      "selected_parents": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "resulting_depth": 2
+    },
+    "I7_train_eval_separation_and_restored_parity": {
+      "pass": true,
+      "b0_diff_blk": 0.0,
+      "restored_half1_max_diff": 0.0
+    },
+    "I8_endogenous_inquiry_zero_schedule_and_anti_noisy_tv": {
+      "pass": true,
+      "zero_block_schedule_in_endogenous_branch": true,
+      "decoy_rate": 0.2396,
+      "probe_rate": 0.8542,
+      "dominant_goal": "ENDO_COMP",
+      "cand_eval_mflops": 57.897
+    },
+    "I9_null_zero_cert_and_cold_start_boundary": {
+      "pass": true,
+      "n_certified_archive_total": 0
+    },
+    "I10_fail_closed_provenance_and_4gen_confirm_guards": {
+      "pass": true
+    }
+  }
+}

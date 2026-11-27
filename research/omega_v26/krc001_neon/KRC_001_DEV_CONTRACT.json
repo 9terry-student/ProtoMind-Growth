@@ -1,0 +1,102 @@
+{
+  "contract_id": "KRC_001_V26_DEV_CONTRACT",
+  "hypothesis_id": "H-OMEGA-KRC-001",
+  "created_date_kst": "2026-11-27",
+  "author": "Neon",
+  "execution_mode": "CPU_ONLY_SCIENTIFIC_DEV_NO_GPU_PACKAGING",
+  "status": "PRE_REGISTERED_BEFORE_EXECUTION",
+  "roots": {
+    "dev_roots": [91001, 91002, 91003, 91004],
+    "locked_v23_confirm_roots": [62001, 62002, 62003, 62004, 62005, 62006, 62007, 62008, 62009, 62010, 62011, 62012],
+    "locked_v24_confirm_roots": [72001, 72002, 72003, 72004, 72005, 72006, 72007, 72008, 72009, 72010, 72011, 72012],
+    "locked_v25_confirm_roots": [82001, 82002, 82003, 82004, 82005, 82006, 82007, 82008, 82009, 82010, 82011, 82012],
+    "locked_v26_confirm_roots": [92001, 92002, 92003, 92004, 92005, 92006, 92007, 92008, 92009, 92010, 92011, 92012],
+    "locked_confirm_worlds": [
+      "novel_coupled_probe_B_confirm",
+      "compositional_probe_B_confirm",
+      "action_disambig_confirm",
+      "V2_chain_confirm",
+      "E7_disambig_confirm",
+      "K1_chain_confirm",
+      "K2_closed_loop_confirm"
+    ]
+  },
+  "statistical_protocol": {
+    "primary_endpoint": "absolute_paired_delta_nats = NLL_control - NLL_target (positive = target better)",
+    "secondary_endpoints": ["paired_cohens_dz", "N_tau_censored_blocks", "non_copy_novelty_score", "eval_r2", "pareto_efficiency_nats_per_gflop"],
+    "forbidden_metric": "relative_improvement_divided_by_negative_NLL",
+    "itt_policy": "All DEV roots and zero-knowledge lifetimes strictly included.",
+    "multiple_comparisons": "Separate pre-registered capability families; report per-root deltas and win counts without pooling distinct runs.",
+    "provenance_policy": "FAIL_CLOSED_ON_ANY_HASH_MISMATCH"
+  },
+  "mandatory_pareto_resources": [
+    "max_params",
+    "active_params",
+    "memory_bytes_est",
+    "env_steps_train",
+    "env_steps_probe",
+    "train_flops_est",
+    "parent_call_flops_est",
+    "cand_eval_flops_est",
+    "eval_flops_est",
+    "wall_seconds"
+  ],
+  "arms": {
+    "Monolithic_SameWidth": "D=60 GRU+MLP + Replay (exact same backbone width as KRC_Unified)",
+    "Monolithic_ActiveMatched": "D=68 GRU+MLP + Replay (matched to KRC_Unified realized active params & train FLOPs)",
+    "Monolithic_MaxMatched": "D=84 GRU+MLP + Replay (matched to KRC_Unified upper-bound max params)",
+    "RKI_v25_Baseline": "v2.5 immutable revisions without lifetime functional parent calls & without anti-offloading",
+    "KRC_Unified": "v2.6-KRC: D=60 anti-offloading backbone + acyclic functional parent-calling DAG (depth<=2) + non-copy novelty gate + zero-influence bank",
+    "KRC_NoComposition": "Identical KRC_Unified with functional parent calls inside child revisions disabled (depth=0 only)",
+    "KRC_Internalize": "Competing B5 variant: distills certified revisions into shared backbone"
+  },
+  "staged_cpu_dev_plan": {
+    "F1_PhaseA_Offloading_Audit": "Completed independently (forensic/v25_phase_a_additional_audit.json).",
+    "F2_Direct_Child_Creation_Causal_Test": {
+      "world": "K1_recursive_chain_matched",
+      "interventions": ["Real_Parents", "Parents_Blocked_During_Learning", "Irrelevant_Parents", "ConstNorm_Sham_Parents", "Corrupted_Parents", "Post_Creation_Parent_Ablation"]
+    },
+    "F3_Matched_Difficulty_Recursive_Chain": {
+      "environments": [
+        {"id": "K1_recursive_chain_matched", "n_blocks": 36, "identical_difficulty_probe": "K1_target_matched_C1234", "eval_stages": [0, 12, 24, 36], "unseen_comp_probe": "K1_probe_unseen_C13_C24"},
+        {"id": "E1_dense_monolithic", "n_blocks": 32, "probe": "E1_dense_probe"},
+        {"id": "E3_counterexample_local", "n_blocks": 36},
+        {"id": "V3_chaotic_unlearnable", "n_blocks": 28},
+        {"id": "E5_null_noise", "n_blocks": 24}
+      ]
+    },
+    "F4_Closed_Loop_Endogenous_Inquiry": {
+      "environments": [
+        {"id": "K2_closed_loop_inquiry_revision", "n_blocks": 32},
+        {"id": "E7_action_disambig", "n_blocks": 28},
+        {"id": "E5_null_noise", "n_blocks": 20}
+      ],
+      "policies": [
+        "Passive",
+        "Random_BudgetMatched",
+        "SKD_Active_UncertOnly",
+        "RKI_Schedule_Active",
+        "KRC_Endogenous_Inquiry",
+        "KRC_NoGoal_Ablation",
+        "KRC_NoCompetingHead_Ablation",
+        "Active_Monolithic",
+        "Yoked_KRC_to_Monolithic",
+        "Yoked_KRC_to_NoComp"
+      ]
+    }
+  },
+  "preregistered_practical_thresholds": {
+    "child_creation_vs_blocked_nats": 0.030,
+    "child_creation_vs_irrelevant_nats": 0.025,
+    "child_creation_vs_constnorm_sham_nats": 0.030,
+    "child_non_copy_novelty_min": 0.15,
+    "matched_recursive_growth_b36_vs_b0_and_b12_nats": 0.030,
+    "beat_mono_same_width_nats": 0.020,
+    "beat_mono_active_matched_nats": 0.015,
+    "endogenous_inquiry_vs_passive_nats": 0.050,
+    "endogenous_inquiry_vs_random_nats": 0.030,
+    "endogenous_inquiry_vs_no_goal_nats": 0.020,
+    "max_decoy_rate": 0.25,
+    "null_max_certified": 0
+  }
+}

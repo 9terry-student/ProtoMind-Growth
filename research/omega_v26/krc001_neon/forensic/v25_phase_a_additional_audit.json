@@ -1,0 +1,215 @@
+{
+  "audit_time_local": "2026-11-27T21:14:50",
+  "wall_seconds": 148.82,
+  "A1_json_verification": {
+    "E2_vs_blocked": 0.150865,
+    "E2_vs_constnorm_sham": 0.164521,
+    "E2_med_off_common_eval": -0.235544,
+    "E2_med_off_wins": "0/4",
+    "V2_b48_vs_blocked": 0.169688,
+    "V2_b48_vs_constnorm_sham": 0.191789,
+    "V2_b12_med_off": -0.025082,
+    "V2_b24_med_off": -0.372498,
+    "V2_b48_med_off": -0.297673,
+    "verified_exact_match_with_chatgpt_audit": true
+  },
+  "A2_parent_calls_code_audit": {
+    "forward_rev_signature": "(self, x_in: 'torch.Tensor') -> 'Tuple[torch.Tensor, torch.Tensor, torch.Tensor]'",
+    "forward_rev_calls_parent_revs": false,
+    "reparam_bank_only_active_when_probe_mode_active": true,
+    "verdict": "CONFIRMED_METADATA_ONLY_PARENT_REVS_NO_LIFETIME_FUNCTIONAL_COMPOSITION",
+    "source_refs": [
+      {
+        "line": 163,
+        "text": "self.parent_revs: List[Tuple[int, int]] = []"
+      },
+      {
+        "line": 313,
+        "text": "self.reparam_bank = StructuralReparamBank(self.bus_dim, D, OBS_DIM, bank_dim=cfg.bank_dim)"
+      },
+      {
+        "line": 315,
+        "text": "self.reparam_bank = None"
+      },
+      {
+        "line": 429,
+        "text": "if self.reparam_bank is not None and self.probe_mode_active:"
+      },
+      {
+        "line": 433,
+        "text": "z_eff, delta_comp = self.reparam_bank(z_base, m_bank)"
+      },
+      {
+        "line": 494,
+        "text": "bank_p = sum(p.numel() for p in self.reparam_bank.parameters()) if self.reparam_bank is not None else 0"
+      },
+      {
+        "line": 629,
+        "text": "parent_revs: List[Tuple[int, int]],"
+      },
+      {
+        "line": 637,
+        "text": "r.parent_revs = list(parent_revs)"
+      },
+      {
+        "line": 651,
+        "text": "self._log_event('SPAWN_REVISION', slot=slot_idx, concept_id=concept_id, rev_num=rev_num, reason=branch_reason, parents=parent_revs)"
+      }
+    ]
+  },
+  "A3_width_and_offloading_summary": {
+    "Mono_D52_SameWidth": {
+      "mean_e2_full_nll": -1.034156,
+      "mean_e2_backbone_only_nll": -1.034156,
+      "mean_probe_normal_auc": -0.347027,
+      "mean_probe_blocked_auc": -0.347027,
+      "mean_probe_sham_auc": -0.347027,
+      "mean_active_params": 18629,
+      "total_cert": 0,
+      "per_root_probe_normal": [
+        -0.233691,
+        -0.50786,
+        -0.206584,
+        -0.439971
+      ]
+    },
+    "RKI_D52_Original": {
+      "mean_e2_full_nll": -0.943972,
+      "mean_e2_backbone_only_nll": 0.082176,
+      "mean_probe_normal_auc": -0.417168,
+      "mean_probe_blocked_auc": -0.272776,
+      "mean_probe_sham_auc": -0.25846,
+      "mean_active_params": 22862.8,
+      "total_cert": 11,
+      "per_root_probe_normal": [
+        -0.368939,
+        -0.4902,
+        -0.290872,
+        -0.518659
+      ]
+    },
+    "Mono_D74_ActiveMatched": {
+      "mean_e2_full_nll": -1.084833,
+      "mean_e2_backbone_only_nll": -1.084833,
+      "mean_probe_normal_auc": -0.503056,
+      "mean_probe_blocked_auc": -0.503056,
+      "mean_probe_sham_auc": -0.503056,
+      "mean_active_params": 37833,
+      "total_cert": 0,
+      "per_root_probe_normal": [
+        -0.388653,
+        -0.602465,
+        -0.388144,
+        -0.632963
+      ]
+    },
+    "RKI_D74_SameWideBackbone": {
+      "mean_e2_full_nll": -1.078987,
+      "mean_e2_backbone_only_nll": -0.817348,
+      "mean_probe_normal_auc": -0.52108,
+      "mean_probe_blocked_auc": -0.460842,
+      "mean_probe_sham_auc": -0.445869,
+      "mean_active_params": 41502.2,
+      "total_cert": 6,
+      "per_root_probe_normal": [
+        -0.39602,
+        -0.639234,
+        -0.412702,
+        -0.636362
+      ]
+    }
+  },
+  "A3_width_and_offloading_comparisons": {
+    "OFFLOADING_D52_RKI_BackboneOnly_vs_Mono_D52": {
+      "mean_delta_nats": 1.116332,
+      "std_delta_nats": 0.966905,
+      "paired_dz": 1.1545,
+      "wins": "3/4",
+      "per_root": [
+        -0.00562,
+        2.306349,
+        1.334772,
+        0.829826
+      ]
+    },
+    "OFFLOADING_D74_RKI_BackboneOnly_vs_Mono_D74": {
+      "mean_delta_nats": 0.267485,
+      "std_delta_nats": 0.076582,
+      "paired_dz": 3.4928,
+      "wins": "4/4",
+      "per_root": [
+        0.352332,
+        0.291594,
+        0.257046,
+        0.168969
+      ]
+    },
+    "PROBE_SAME_WIDTH_D52_RKI_Normal_vs_Mono_D52": {
+      "mean_delta_nats": 0.070141,
+      "std_delta_nats": 0.063826,
+      "paired_dz": 1.0989,
+      "wins": "3/4",
+      "per_root": [
+        0.135248,
+        -0.01766,
+        0.084288,
+        0.078688
+      ]
+    },
+    "PROBE_SAME_WIDTH_D74_RKI_Normal_vs_Mono_D74": {
+      "mean_delta_nats": 0.018023,
+      "std_delta_nats": 0.015508,
+      "paired_dz": 1.1622,
+      "wins": "4/4",
+      "per_root": [
+        0.007367,
+        0.036769,
+        0.024558,
+        0.003399
+      ]
+    },
+    "PROBE_WIDTH_EFFECT_Mono_D74_vs_Mono_D52": {
+      "mean_delta_nats": 0.15603,
+      "std_delta_nats": 0.04394,
+      "paired_dz": 3.551,
+      "wins": "4/4",
+      "per_root": [
+        0.154962,
+        0.094605,
+        0.18156,
+        0.192992
+      ]
+    },
+    "PROBE_D74_RKI_Normal_vs_Blocked": {
+      "mean_delta_nats": 0.060238,
+      "std_delta_nats": 0.032192,
+      "paired_dz": 1.8712,
+      "wins": "4/4",
+      "per_root": [
+        0.039693,
+        0.037478,
+        0.106702,
+        0.057079
+      ]
+    },
+    "PROBE_D74_RKI_Normal_vs_Sham": {
+      "mean_delta_nats": 0.075211,
+      "std_delta_nats": 0.043343,
+      "paired_dz": 1.7352,
+      "wins": "4/4",
+      "per_root": [
+        0.041731,
+        0.049254,
+        0.137138,
+        0.07272
+      ]
+    }
+  },
+  "A4_probe_comparability_flaw": {
+    "v2_b12_probe_family": "V2_probe_C12",
+    "v2_b24_b48_probe_family": "V2_probe_C123",
+    "comparable_across_b12_vs_b24_b48": false,
+    "v26_fix": "Evaluate identical-difficulty held-out probe suite at b0, b12, b24, b36."
+  },
+  "A5_witness_scope_clarification": "Witness drift == 0.0 proves I/O invariance on the 32 recorded witness points ONLY; it does NOT automatically prove global context utility, OOD intervention generalization, scientific validity, or correct counterexample handling."
+}
