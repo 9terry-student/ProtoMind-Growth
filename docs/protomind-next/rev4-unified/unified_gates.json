@@ -1,0 +1,431 @@
+{
+  "status": "CPU_REFERENCE_ONLY",
+  "device": "cpu",
+  "torch": "2.12.1+cpu",
+  "inputs": {
+    "stage_b": "2715106696d77f25246e8e01e6225c45a8612ffc7382962fa1da8835dd2782a4",
+    "old_w2": "8dc86e556c09ebe439960f5a3e985a39fc1f7c1a2757766a69b4190681b2c480"
+  },
+  "K1Only": {
+    "rng": true,
+    "init": true,
+    "loss": true,
+    "seven_tensor_bundles": true,
+    "grads": true,
+    "clip_norm": true,
+    "updated_theta": true,
+    "optimizer": true,
+    "seal_sizes": {
+      "w_state_sealed": [
+        2,
+        6
+      ],
+      "w_inline": [
+        2,
+        20
+      ],
+      "s_rms": [
+        2
+      ],
+      "Sigma_sealed": [
+        2,
+        26,
+        26
+      ],
+      "sigma2_sealed": [
+        2
+      ],
+      "dw_c": [
+        2,
+        20
+      ],
+      "db_c": [
+        2,
+        20
+      ]
+    },
+    "predict": true
+  },
+  "enumeration": {
+    "LL": 0.0,
+    "xi": 1.1102230246251565e-16,
+    "one_step_grad": 2.220446049250313e-16,
+    "two_step_grad": -0.8053691275167785
+  },
+  "parameter_count": 1847,
+  "model_imports_from": [
+    "dataclasses",
+    "torch",
+    "torch.nn.functional",
+    "pm_astra_next.baselines",
+    "pm_astra_next.core"
+  ],
+  "training_loss": [
+    -0.06589824041715535,
+    -0.615053443617452,
+    -0.3064151039760559
+  ],
+  "factual_transitions": 288,
+  "validation_only_transitions": {
+    "K1Only_parity_two_arms": 192,
+    "clone_resume_two_arms": 192
+  },
+  "checkpoint_sha256": "2ddf53a62ab0a217fa7462abf9966443e3547210e6ca8f7ea77ccb362b7c8a77",
+  "clone_resume_exact": true,
+  "synthetic_trained": [
+    {
+      "gen": 1,
+      "chain": 0.0,
+      "null_effect": 0.0,
+      "null_history": 0.0,
+      "null_mass": [
+        0.3456166854739158,
+        0.010159904296731392
+      ],
+      "transition_only_effect": 0.005945471290281015,
+      "k1_compile_rank": [
+        1.8263471589939493,
+        1.8191170033730664
+      ],
+      "k1_virtual_mse": [
+        7.509737134903659e-06,
+        2.081386545313276e-06
+      ],
+      "k2_compile_rank": 6.4785391337360885,
+      "k2_virtual_mse": [
+        [
+          0.0,
+          0.0,
+          3.733671952489777e-11
+        ],
+        [
+          0.0,
+          0.0,
+          3.028793266048754e-10
+        ]
+      ],
+      "k2_heldout_signal_mse": {
+        "null": 0.0,
+        "transition": 0.0,
+        "base": 1.0560007810803128e-09
+      },
+      "open_loop_difference": 0.09135138283231811
+    },
+    {
+      "gen": 2,
+      "chain": 0.0,
+      "null_effect": 0.0,
+      "null_history": 0.0,
+      "null_mass": [
+        0.0033372456843874113,
+        0.0009891413356127605
+      ],
+      "transition_only_effect": 0.004038040274600065,
+      "k1_compile_rank": [
+        1.8194104137918838,
+        1.8190975993921175
+      ],
+      "k1_virtual_mse": [
+        3.937772773449774e-07,
+        2.3953894353962623e-07
+      ],
+      "k2_compile_rank": 6.4785391337360885,
+      "k2_virtual_mse": [
+        [
+          0.0,
+          0.0,
+          2.953244170307655e-10
+        ],
+        [
+          0.0,
+          0.0,
+          1.3812104826051957e-10
+        ]
+      ],
+      "k2_heldout_signal_mse": {
+        "null": 0.0,
+        "transition": 0.0,
+        "base": 9.862953758984764e-11
+      },
+      "open_loop_difference": 0.0010209256549449097,
+      "gauge_effect": {
+        "-2.5": 2.3869795029440866e-15,
+        "0.125": 0.0,
+        "4.0": 0.0,
+        "-7.0": 1.4710455076283324e-15,
+        "k1_only": 2.3869795029440866e-15,
+        "k2_only": 0.0
+      },
+      "gauge_logp": {
+        "-2.5": 3.83026943495679e-15,
+        "0.125": 0.0,
+        "4.0": 0.0,
+        "-7.0": 2.9976021664879227e-15,
+        "k1_only": 3.83026943495679e-15,
+        "k2_only": 0.0
+      },
+      "zero_effect": 1.2490009027033011e-15,
+      "zero_logp": 1.1102230246251565e-15,
+      "restore": 0.0,
+      "isolated": 0.0,
+      "erased_parent": 0.0,
+      "same_latent_models": true,
+      "promoted_parent_nonzero": 0,
+      "short_support_gauge": 0.0
+    },
+    {
+      "gen": 3,
+      "chain": 2.220446049250313e-16,
+      "null_effect": 0.0,
+      "null_history": 0.0,
+      "null_mass": [
+        0.07926299740355361,
+        0.0012833410521602055
+      ],
+      "transition_only_effect": 0.0047929032676019,
+      "k1_compile_rank": [
+        1.825276321479441,
+        1.821608523188405
+      ],
+      "k1_virtual_mse": [
+        4.484386019287939e-06,
+        6.55659375857352e-06
+      ],
+      "k2_compile_rank": 6.4785391337360885,
+      "k2_virtual_mse": [
+        [
+          0.0,
+          0.0,
+          6.050933897053382e-10,
+          1.5237841179607166e-06,
+          2.592474588421871e-05
+        ],
+        [
+          0.0,
+          0.0,
+          1.4135162534123907e-09,
+          1.6174184033635249e-12,
+          1.8423185655176848e-09
+        ]
+      ],
+      "k2_heldout_signal_mse": {
+        "null": 0.0,
+        "transition": 0.0,
+        "base": 2.6069385350990204e-12,
+        "operator": 2.2486467163059047e-06,
+        "joint": 3.305876652955997e-05
+      },
+      "open_loop_difference": 0.024620127403483405,
+      "gauge_effect": {
+        "-2.5": 1.27675647831893e-15,
+        "0.125": 0.0,
+        "4.0": 0.0,
+        "-7.0": 9.992007221626409e-16,
+        "k1_only": 1.27675647831893e-15,
+        "k2_only": 0.0
+      },
+      "gauge_logp": {
+        "-2.5": 1.554312234475219e-14,
+        "0.125": 0.0,
+        "4.0": 0.0,
+        "-7.0": 2.220446049250313e-14,
+        "k1_only": 1.554312234475219e-14,
+        "k2_only": 0.0
+      },
+      "zero_effect": 9.992007221626409e-16,
+      "zero_logp": 4.440892098500626e-15,
+      "restore": 0.0,
+      "isolated": 0.0,
+      "erased_parent": 0.0,
+      "same_latent_models": true,
+      "promoted_parent_nonzero": 1,
+      "short_support_gauge": 0.0
+    }
+  ],
+  "archived_K1_plus_synthetic_K2": [
+    {
+      "gen": 1,
+      "chain": 0.0,
+      "null_effect": 0.0,
+      "null_history": 0.0,
+      "null_mass": [
+        0.002721654719317429,
+        0.03171099064679676
+      ],
+      "transition_only_effect": 0.0034247421907875747,
+      "k1_compile_rank": [
+        1.8483028455205324,
+        1.8524510232788796
+      ],
+      "k1_virtual_mse": [
+        4.532915143831612e-05,
+        5.4382858294606654e-08
+      ],
+      "k2_compile_rank": 6.4785391337360885,
+      "k2_virtual_mse": [
+        [
+          0.0,
+          0.0,
+          1.5105392324088733e-11
+        ],
+        [
+          0.0,
+          0.0,
+          2.3104995278764437e-10
+        ]
+      ],
+      "k2_heldout_signal_mse": {
+        "null": 0.0,
+        "transition": 0.0,
+        "base": 8.356036817190663e-10
+      },
+      "open_loop_difference": 0.07387468338315842
+    },
+    {
+      "gen": 2,
+      "chain": 8.881784197001252e-16,
+      "null_effect": 0.0,
+      "null_history": 0.0,
+      "null_mass": [
+        0.0005697497272253068,
+        0.05287427815744225
+      ],
+      "transition_only_effect": 0.003589347905995327,
+      "k1_compile_rank": [
+        1.8469409092925526,
+        1.848907711348576
+      ],
+      "k1_virtual_mse": [
+        4.1015412675166767e-07,
+        1.3155847101807358e-06
+      ],
+      "k2_compile_rank": 6.4785391337360885,
+      "k2_virtual_mse": [
+        [
+          0.0,
+          0.0,
+          2.95671682444687e-09,
+          7.006715795836706e-06,
+          9.568527120302265e-06
+        ],
+        [
+          0.0,
+          0.0,
+          1.1459476117990776e-09,
+          0.000231329903543037,
+          2.5419462973931844e-05
+        ]
+      ],
+      "k2_heldout_signal_mse": {
+        "null": 0.0,
+        "transition": 0.0,
+        "base": 7.918155134106864e-09,
+        "operator": 0.0007147736816072671,
+        "joint": 1.755802444351639e-05
+      },
+      "open_loop_difference": 0.04253632645878209,
+      "gauge_effect": {
+        "-2.5": 1.734723475976807e-18,
+        "0.125": 0.0,
+        "4.0": 0.0,
+        "-7.0": 1.734723475976807e-18,
+        "k1_only": 1.734723475976807e-18,
+        "k2_only": 0.0
+      },
+      "gauge_logp": {
+        "-2.5": 0.0,
+        "0.125": 0.0,
+        "4.0": 0.0,
+        "-7.0": 0.0,
+        "k1_only": 0.0,
+        "k2_only": 0.0
+      },
+      "zero_effect": 5.594483210025203e-17,
+      "zero_logp": 2.220446049250313e-16,
+      "restore": 0.0,
+      "isolated": 0.0,
+      "erased_parent": 0.0,
+      "same_latent_models": true,
+      "promoted_parent_nonzero": 2,
+      "short_support_gauge": 0.0
+    },
+    {
+      "gen": 3,
+      "chain": 4.440892098500626e-16,
+      "null_effect": 0.0,
+      "null_history": 0.0,
+      "null_mass": [
+        0.00041881321451741753,
+        7.509298021109432e-06
+      ],
+      "transition_only_effect": 0.003571757658906785,
+      "k1_compile_rank": [
+        1.8501408863522602,
+        1.8498735761084373
+      ],
+      "k1_virtual_mse": [
+        3.826871406735951e-05,
+        2.6161651742286146e-05
+      ],
+      "k2_compile_rank": 6.4785391337360885,
+      "k2_virtual_mse": [
+        [
+          0.0,
+          0.0,
+          4.866778908342768e-09,
+          7.466361557403113e-05,
+          0.0001060187753255643
+        ],
+        [
+          0.0,
+          0.0,
+          5.330200731852089e-10,
+          0.0004701214593953062,
+          0.018384564294962505
+        ]
+      ],
+      "k2_heldout_signal_mse": {
+        "null": 0.0,
+        "transition": 0.0,
+        "base": 1.769610982676519e-08,
+        "operator": 0.0004041717952326906,
+        "joint": 0.004286259083273507
+      },
+      "open_loop_difference": 0.102045742150108,
+      "gauge_effect": {
+        "-2.5": 6.938893903907228e-17,
+        "0.125": 0.0,
+        "4.0": 0.0,
+        "-7.0": 1.3877787807814457e-17,
+        "k1_only": 6.938893903907228e-17,
+        "k2_only": 0.0
+      },
+      "gauge_logp": {
+        "-2.5": 2.220446049250313e-16,
+        "0.125": 0.0,
+        "4.0": 0.0,
+        "-7.0": 2.220446049250313e-16,
+        "k1_only": 2.220446049250313e-16,
+        "k2_only": 0.0
+      },
+      "zero_effect": 1.3877787807814457e-16,
+      "zero_logp": 4.440892098500626e-16,
+      "restore": 0.0,
+      "isolated": 0.0,
+      "erased_parent": 0.0,
+      "same_latent_models": true,
+      "promoted_parent_nonzero": 2,
+      "short_support_gauge": 0.0
+    }
+  ],
+  "archived_evaluator_grid": {
+    "probes": 48,
+    "rms": 4.428717545775732e-11,
+    "max": 2.978720881063879e-10,
+    "archive_max": 1.1102230246251565e-16
+  },
+  "K2Only": {
+    "finite": true,
+    "no_smooth_effect_difference": 0.03516348579333779
+  }
+}

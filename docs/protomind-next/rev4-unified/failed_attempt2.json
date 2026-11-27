@@ -1,0 +1,63 @@
+{
+  "status": "FAILED",
+  "device": "cpu",
+  "torch": "2.12.1+cpu",
+  "inputs": {
+    "stage_b": "2715106696d77f25246e8e01e6225c45a8612ffc7382962fa1da8835dd2782a4",
+    "old_w2": "8dc86e556c09ebe439960f5a3e985a39fc1f7c1a2757766a69b4190681b2c480"
+  },
+  "K1Only": {
+    "rng": true,
+    "init": true,
+    "loss": true,
+    "seven_tensor_bundles": true,
+    "grads": true,
+    "clip_norm": true,
+    "updated_theta": true,
+    "optimizer": true,
+    "seal_sizes": {
+      "w_state_sealed": [
+        2,
+        6
+      ],
+      "w_inline": [
+        2,
+        20
+      ],
+      "s_rms": [
+        2
+      ],
+      "Sigma_sealed": [
+        2,
+        26,
+        26
+      ],
+      "sigma2_sealed": [
+        2
+      ],
+      "dw_c": [
+        2,
+        20
+      ],
+      "db_c": [
+        2,
+        20
+      ]
+    },
+    "predict": true
+  },
+  "enumeration": {
+    "LL": 0.0,
+    "xi": 1.1102230246251565e-16,
+    "one_step_grad": 2.220446049250313e-16,
+    "two_step_grad": -0.8053691275167785
+  },
+  "parameter_count": 1847,
+  "training_loss": [
+    -0.06589824041715535,
+    -0.615053443617452,
+    -0.3064151039760559
+  ],
+  "factual_transitions": 288,
+  "error": "AssertionError(('synthetic', 2, 0.0, nan))"
+}
