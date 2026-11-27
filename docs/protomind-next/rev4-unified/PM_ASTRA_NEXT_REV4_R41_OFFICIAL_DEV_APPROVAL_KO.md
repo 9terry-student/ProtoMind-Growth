@@ -1,0 +1,15 @@
+# Unified Rev4 — R4-1 official DEV approval and release
+2026-11-28 KST. APPROVAL_ISSUED_R41_DEV_READY_NOT_EXECUTED / R42_HOLD / CONFIRM_NOT_EXECUTED.
+Explicit user authorization: "동결된 계약에 따라 Unified Rev 4의 공식 R4-1 144-job DEV 실험 실행을 승인한다. R4-2 및 독립 확증은 보류한다."
+Qualification audit a3425c76cb3ef4de923f9b8057a571eb25e9d303. Design 824a4a67ddae1a53f115e74a47186599454d4ff9, numerical repair 858ed77e35c91d9034e1597c4316edee640c65a3. All historical successes/failures and other HOLD statuses unchanged. No model or scientific threshold changes.
+## Exact authorized scope
+W1/W2 x8 DEV roots 276001..276008 x9 arms =144 jobs; 80 windows B4, 46080 factual transitions/job, 6635520 total, Pair0, milestones0/20/40/80, CPU FP64, 4 workers. No R42/confirmation execution path.
+Runner approval JSON exact object: decision APPROVE_R41_DEV_ONLY, source_manifest_sha256 daadbf95f41461db572c0342a0a3fcaa9e4f2827c46430e8b9935d350542a873, environment_sha256 1b8411e0222c4d441b2c954f27f816ba433749612b6164bd55fdfdefa98f6090, roots [276001,276002,276003,276004,276005,276006,276007,276008], jobs144, confirmation false.
+Frozen source ZIP SHA256 248f1bff7833bf3d8aef86d7968c07c360f9ce1d94e108dd9f146ff5d237e0da; 29 entries independently verified. Qualification archive SHA256 6cebd9f9179388c22ed34129a98489b291ae98244f749a88eadd26516fc4e553; archived environment hash regenerated, 18/18 and gates/parity pass.
+## Release
+Self-contained notebook with embedded exact source and approval, no input/internet required, no repeated B4 training, canary plan only then strict environment check, synthetic verdict test, approved DEV plan, frozen runner, progress and raw ZIP retention. Notebook four cells AST/nbformat pass, embedded extraction and approval writing executed locally. Actual mismatch guard tested on local runtime: denied before DEV output creation, diagnostic archive created. Matching Kaggle DEV not executed; no new DEV world generated in ChatGPT. No bypass if environment changes; requalification and fresh matching authorization necessary. Existing HOLD stops rerun, failed or incomplete result must be returned for audit. Frozen runner handles checkpoint transactions and raw packaging. Notebook wrapper not a new model or new evaluation contract.
+## Drive release readback
+- Notebook SHA256 73818cf273575b6b0bc255b5e6c3e5193b70b06e3846f59d05798dacce0adc97 https://drive.google.com/file/d/1zSOeSOXS5oKUHLR-HarEEF6HeEHyAOFz/view
+- Approval SHA256 1b85f9fd19d7cda038d0104f882261da61d8e17c04f545abcc5788bfc0d2d3ee https://drive.google.com/file/d/15Yiknpb32jTCOA7S8LC7MQQxukXAE5u9/view
+- Release manifest SHA256 63251668fdcc201cd5e06dc155dab0d35061fc17cf5d87460d00f1616f9b1c89 https://drive.google.com/file/d/1rGLiBklb33IhBMTtU_uwR4NZymzCFEQX/view
+All3 files redownload SHA256 exact. Return /kaggle/working/PM_ASTRA_NEXT_REV4_R41_DEV_RESULTS.zip even if failure; on environment drift return PM_ASTRA_NEXT_REV4_R41_PREFLIGHT_HOLD_*.zip. R42 and confirmation remain HOLD regardless of candidate verdict pending independent audit and separate authorization. FKC remains highest research purpose.
