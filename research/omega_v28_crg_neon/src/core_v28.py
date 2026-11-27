@@ -38,6 +38,9 @@ class CRGRevision(FunctionalRevision):
     def forward_rev(self, trace, parent_bus=None):
         edge = self.edge
         if edge is not None and edge.mode != "real" and parent_bus is not None:
+            if edge.mode == "block_all":
+                self.intervened_rows += parent_bus.numel() // parent_bus.shape[-1]
+                return super().forward_rev(trace, torch.zeros_like(parent_bus))
             section = slice(edge.slot * self.parent_feat_dim, (edge.slot + 1) * self.parent_feat_dim)
             effective = parent_bus.clone()
             real = effective[..., section]
