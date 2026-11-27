@@ -365,3 +365,18 @@ Track B의 구체적인 환경·손실·통제군·실패 판정은 [별도 프�
   - **차기(v2.5) 필수 전환**: (1) `CERTIFIED` 단위의 **불변 Revision 동결(P10)**로 반례 시 이산 강등·분기 강제, (2) 신규 프로브에서 동결 부모 출력을 강제 가산하지 않는 **읽기 전용 표현 뱅크 / 제로-게이트 선택 재사용**으로 상쇄 교란 원천 제거, (3) 리플레이 용량을 초과하는 **다중 메커니즘·장기 지평 + 능동 탐구 결합 벤치마크** 검증.
   - **CUDA 검증·GPU DEV·확증 집합(`62001..62012`, `72001..72012`)은 `NOT_EXECUTED`** 상태다.
 
+---
+
+## 15. 연구 진행 원장 보완 — OMEGA v2.5-RKI (`H-OMEGA-RKI-001`, 2026-11-27 KST)
+
+- **작성일 및 변경 이유**: 2026-11-27 (Asia/Seoul). v2.4 교란 직접 인과 감사(Phase A) 및 OMEGA v2.5-RKI(`H-OMEGA-RKI-001`) 100-작업 CPU DEV 결과([`neon_rki001_v25_20261127.md`](../research/omega_v25/neon_rki001_v25_20261127.md))를 장기 연구 계보에 반영한다.
+- **Phase A 교란 감사 확증**: v2.4 내부 격차의 **`76.3%`**가 `Frozen-Parent Cancellation Confound`였음을 2×2+Sham 개입으로 실측 입증했으나, 부모 강제 출력을 제거한 후에도 **`+0.0366 nats` (`4/4`)** 순수 매개 이득이 생존함을 확인했다. 동시에 공유 GRU 업데이트 시 동결 단위 **`35.2%` 출력 드리프트**와 v2.4 스텝별 노름 Sham의 **`r=0.893` 문맥 누출**을 적발했다.
+- **OMEGA v2.5-RKI 검증 성과 (`MECHANICAL_PASS` 11/11, `rki001_dev1` 100/100 완료)**:
+  - **기능적 불변성 달성 (`DEV_SUPPORTED`)**: 인코더-불변 감각운동 궤적 $\Psi(\tilde{x}_t)$ + 불변 `CERTIFIED` Revision + 32-표본 기능 Witness로 **전 환경 Witness 드리프트 `0.000000`**(vs `SKD_v24` `0.61~1.32`), `E2`/`V2` 양수 Joint KO (`+0.758` / `+0.422`), `E5_null_noise` **0 오인증** 달성.
+  - **비편향 선택 재사용 및 내부 인과 매개 (`DEV_SUPPORTED` / `DEV_PARTIALLY_SUPPORTED`)**: `ParentOut_OFF` + 비대칭 0-초기화 FiLM/쌍선형 뱅크 + 상수-RMS Sham(`corr=0.0`, MLP $R^2=-0.392$) + 동일 지속 Adam 하에서 `E2 (+0.151/+0.165, 4/4)` 및 `V2 (+0.170/+0.192, 4/4)`의 순수 인과 매개 이득을 확인.
+  - **능동 탐구 및 비언어적 탐구 목표 (`DEV_SUPPORTED` / `DEV_PARTIALLY_SUPPORTED`)**: `E7_action_disambig`에서 `RKI_Active_InquiryGoal (0.1661, R²=0.737)`이 `Passive (+19.87)`, `Random (+0.127, 4/4)`, `SKD_Active (+0.140, 3/4)`, **`NoGoal_Ablation (+0.101, 4/4)`**, **`Active_Monolithic (+0.036, 3/4, 2.6× 저FLOPs)`**을 모두 상회. 단 Yoked 분해(`Yoked_to_Monolithic = 0.0678`)로 이득의 주체가 고정보 경험 선택임을 확증.
+- **미해결 한계 및 차기 방향**:
+  - **절대 AUC 및 재귀 효율 (`DEV_FALSIFIED`)**: 기저 분담(Backbone Offloading) 및 2배 작은 백본 폭(`23.7k / 4.76 GF` vs `37.8k~52.7k / 8.37~11.66 GF`) 때문에 `E2`/`V2` 절대 Probe AUC는 여전히 `Monolithic`에 `0/4~1/4` 열세이며, **이론 형성은 `INCONCLUSIVE / NOT_SUPPORTED`** 상태다.
+  - **CUDA 검증·GPU DEV·잠금 확증 집합(`62001..62012`, `72001..72012`, `82001..82012`)은 `NOT_EXECUTED`**.
+  - 차기(v2.6/v3.0)에서는 동일 백본 폭 유지 + 생애 내 계층 합성 $K_2(x, K_1(x))$ + EIG 기반 능동-Revision 폐루프 결합으로 진정한 절대 효율 추월과 원리 형성을 시험한다.
+

@@ -1,0 +1,88 @@
+{
+  "engine_id": "omega_v25_rki_v1",
+  "verdict": "MECHANICAL_PASS",
+  "passed": "11/11",
+  "wall_seconds": 8.84,
+  "provenance": {
+    "exp_run_id": "mech_verify_v25",
+    "core_sha256": "41ab8c06abcfb9c46cbf766bf05f9a6f483db97797f2106f39ec8d0ae28c7bd8",
+    "envs_sha256": "e9c318ebc7936dc18e561253ff734e97e997e6bb4be4f681eace078235162bf4",
+    "interventions_sha256": "4fa8e7dd71827d91da79631d053216f2d009dbc3bbf414bb580d7eb3463dc853",
+    "contract_sha256": "963cbee5d4b17f45f72bf8466c458e892f9249fe7f693b9d08a7da3d8ba6e12b",
+    "torch_version": "2.12.1+cpu",
+    "python_version": "3.13.2",
+    "device": "cpu",
+    "cuda_available": false,
+    "timestamp_utc": "2026-11-27T09:50:16+00:00",
+    "combined_provenance_sha256": "8ffc59438c1b122c8ea2c43281085779ae7a805def19e7a921d3235dd2cadb9b"
+  },
+  "checks": {
+    "M1_resource_budget_fairness": {
+      "pass": true,
+      "rki_max": 44461,
+      "mono_max": 52733,
+      "rki_4active_plus_bank": 39945,
+      "mono_active_matched": 37833
+    },
+    "M2_encoder_invariant_witness_zero_drift": {
+      "pass": true,
+      "witness_drift": 0.0
+    },
+    "M3_zero_influence_no_gradient_starvation": {
+      "pass": true,
+      "b0_perturbation": 0.0,
+      "step1_outer_grad_max": 0.025935,
+      "step2_inner_selector_grad_max": 0.001237
+    },
+    "M4_zero_parent_exact_noop": {
+      "pass": true,
+      "diff_nb": 0.0,
+      "diff_ns": 0.0,
+      "hash_eq": true
+    },
+    "M5_active_parent_isolation_and_restored_parity": {
+      "pass": true,
+      "b0_diff_blk": 0.0,
+      "b0_diff_shm": 0.0,
+      "restored_half1_max_diff": 0.0,
+      "max_bank_grad_blocked": 0.0
+    },
+    "M6_4way_constnorm_sham_destruction": {
+      "pass": true,
+      "max_rms_norm_diff": 0.0,
+      "max_sham_norm_corr_with_ctx_gate": 0.0,
+      "real_linear_r2": 0.908273,
+      "sham_linear_r2": -0.285491,
+      "real_nonlinear_mlp_r2": 0.914347,
+      "sham_nonlinear_mlp_r2": -0.39241,
+      "real_dcor": 0.859756,
+      "sham_dcor": 0.382762
+    },
+    "M7_immutable_revision_branching_and_preservation": {
+      "pass": true,
+      "k1_demoted_at_block": 1,
+      "k1_rev2_child_branched": true,
+      "k1_immutable_witness_drift": 0.0,
+      "k2_out_of_ctx_status": "CERTIFIED",
+      "k2_preserved_blocks": 4
+    },
+    "M8_null_noise_zero_certification": {
+      "pass": true,
+      "n_certified": 0,
+      "n_provisional": 1
+    },
+    "M9_inquiry_goal_anti_noisy_tv_and_cost_accounting": {
+      "pass": true,
+      "decoy_rate": 0.1667,
+      "probe_rate": 0.7396,
+      "goal_selected": "DISAMBIGUATE_HYPOTHESES",
+      "cand_eval_mflops": 45.522
+    },
+    "M10_fail_closed_provenance_guard": {
+      "pass": true
+    },
+    "M11_locked_confirmation_guards": {
+      "pass": true
+    }
+  }
+}

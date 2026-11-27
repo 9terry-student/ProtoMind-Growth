@@ -1,0 +1,96 @@
+{
+  "contract_id": "RKI_001_V25_DEV_CONTRACT",
+  "hypothesis_id": "H-OMEGA-RKI-001",
+  "created_date_kst": "2026-11-27",
+  "author": "Neon",
+  "status": "PRE_REGISTERED_BEFORE_EXECUTION",
+  "roots": {
+    "dev_roots": [81001, 81002, 81003, 81004],
+    "locked_v23_confirm_roots": [62001, 62002, 62003, 62004, 62005, 62006, 62007, 62008, 62009, 62010, 62011, 62012],
+    "locked_v24_confirm_roots": [72001, 72002, 72003, 72004, 72005, 72006, 72007, 72008, 72009, 72010, 72011, 72012],
+    "locked_v25_confirm_roots": [82001, 82002, 82003, 82004, 82005, 82006, 82007, 82008, 82009, 82010, 82011, 82012],
+    "locked_confirm_worlds": [
+      "novel_coupled_probe_B_confirm",
+      "compositional_probe_B_confirm",
+      "action_disambig_confirm",
+      "V2_chain_confirm",
+      "E7_disambig_confirm"
+    ]
+  },
+  "primary_metrics": {
+    "primary": "absolute_paired_delta_nats = NLL_control - NLL_target (positive = target better)",
+    "standardized": "paired_cohens_dz",
+    "efficiency": "N_tau_censored_blocks_to_target (with explicit right-censoring indicator)",
+    "dimensionless": ["eval_r2", "eval_nmse", "win_rate"],
+    "forbidden": "relative_improvement_divided_by_negative_NLL",
+    "include_all_lifetimes": "No exclusion of failed or zero-knowledge lifetimes (strict ITT)."
+  },
+  "mandatory_cost_accounting": [
+    "max_params",
+    "active_params",
+    "env_steps_train",
+    "env_steps_probe",
+    "cand_eval_flops_est",
+    "train_flops_est",
+    "eval_flops_est",
+    "wall_seconds"
+  ],
+  "mandatory_provenance_binding": {
+    "fields": ["core_sha256", "envs_sha256", "interventions_sha256", "contract_sha256", "torch_version", "device", "exp_run_id"],
+    "reuse_policy": "FAIL_CLOSED_ON_ANY_HASH_MISMATCH"
+  },
+  "arms": {
+    "Monolithic_MaxMatched_StdReplay": "GRU+MLP matched to RKI max params + standard replay (cap=48)",
+    "Monolithic_MaxMatched_LargeReplay": "GRU+MLP matched to RKI max params + expanded large replay (cap=160)",
+    "Monolithic_ActiveMatched": "GRU+MLP matched to RKI realized active params + standard replay (cap=48)",
+    "SKD_v24_Baseline": "v2.4-style mutable encoder-dependent subspace + forced parent output baseline",
+    "RKI_Unified": "OMEGA v2.5-RKI: encoder-invariant immutable revisions + witness + zero-influence FiLM/bilinear bank + persistent Adam",
+    "RKI_NoMediation": "Identical RKI_Unified with Read-Only Bank mediation permanently disabled"
+  },
+  "staged_dev_plan": {
+    "F1_PhaseA_Confound_Audit": "Completed independently on v2.4 (forensic/v24_phase_a_confound_audit.json).",
+    "F2_F3_F5_Architecture_Revision_And_Chain": {
+      "environments": [
+        {"id": "V1_dense_entangled_long", "bias": "Monolithic-favorable dense 6-DOF PO world", "n_blocks": 36, "probe": "V1_dense_probe", "probe_blocks": 8},
+        {"id": "V2_k1_k2_k3_chain_long", "bias": "6-mechanism long-horizon + K1->K2->K3 chain + local M2 counterexample + M1 re-emergence", "n_blocks": 48, "stage_probes": {"after_12": "V2_probe_C12", "after_24": "V2_probe_C123", "after_48": "V2_probe_C123"}, "probe_blocks": 8},
+        {"id": "E2_compositional_reemerge", "bias": "v2.4 regression continuity + E2_comp_probe_A", "n_blocks": 48, "probe": "E2_comp_probe_A", "probe_blocks": 8},
+        {"id": "E3_counterexample_local", "bias": "v2.4 regression local counterexample (immutable revision branching test)", "n_blocks": 36, "probe": null},
+        {"id": "V3_chaotic_unlearnable", "bias": "Both-can-fail chaotic drifting PO world", "n_blocks": 32, "probe": null},
+        {"id": "E5_null_noise", "bias": "Unlearnable heteroscedastic pure noise null control", "n_blocks": 24, "probe": null}
+      ],
+      "causal_interventions": ["Normal", "Knowledge_Blocked", "ConstNorm_Sham", "Restored_Knowledge"],
+      "train_eval_cross_check": true
+    },
+    "F4_Active_Inquiry_And_Goals": {
+      "environments": [
+        {"id": "E7_action_disambig", "n_blocks": 28},
+        {"id": "E5_null_noise", "n_blocks": 20}
+      ],
+      "policies": [
+        "Passive",
+        "Random_BudgetMatched",
+        "SKD_Active_UncertOnly",
+        "RKI_Active_InquiryGoal",
+        "RKI_Active_NoGoal_Ablation",
+        "Active_Monolithic",
+        "Yoked_RKI_Data_to_Monolithic",
+        "Yoked_RKI_Data_to_NoMed"
+      ]
+    }
+  },
+  "preregistered_practical_thresholds": {
+    "functional_invariance_max_witness_drift": 1e-6,
+    "counterexample_revision_branch_within_blocks": 4,
+    "counterexample_m2_max_degradation_nats": 0.050,
+    "zero_parent_bias_b0_max_diff": 1e-6,
+    "causal_mediation_min_delta_vs_blocked_nats": 0.030,
+    "causal_mediation_min_delta_vs_constnorm_sham_nats": 0.030,
+    "causal_mediation_min_wins": "3/4",
+    "beat_monolithic_active_min_nats": 0.020,
+    "recursive_efficiency_growth_b48_vs_b12_min_nats": 0.020,
+    "active_inquiry_vs_passive_min_nats": 0.050,
+    "active_inquiry_vs_random_min_nats": 0.030,
+    "active_inquiry_max_decoy_rate": 0.25,
+    "null_max_certified_revisions": 0
+  }
+}
