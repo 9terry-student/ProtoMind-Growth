@@ -1,0 +1,76 @@
+--- a/unified.py
++++ b/unified.py
+@@ -3,6 +3,7 @@
+ import math
+ import torch
+ from torch import nn
++from stable_k1 import make_unified_k1
+ from torch.nn.functional import logsigmoid
+ from pm_astra_next.baselines import make as old_make
+ from pm_astra_next.core import encode, nll
+@@ -225,7 +226,7 @@
+ class Unified(nn.Module):
+     def __init__(self, has_k1=True):
+         super().__init__()
+-        self.k1 = old_make(K1,torch.float64) if has_k1 else None
++        self.k1 = make_unified_k1() if has_k1 else None
+         self.k2 = LC()
+ 
+     def adapt(self, s, parent=None, no_smooth=False):
+--- a/eval_r41.py
++++ b/eval_r41.py
+@@ -1,7 +1,7 @@
+ """R4-1 evaluation adapter derived from audited R4-0; model unchanged.
+ Exact mixture log density; no training entrypoint.
+ """
+-import argparse, hashlib, json, math, os, pathlib, resource, sys, time, traceback, io
++import argparse, hashlib, json, math, os, pathlib, sys, time, traceback, io
+ from dataclasses import replace
+ from pathlib import Path
+ import numpy as np, torch
+--- a/run_r41.py
++++ b/run_r41.py
+@@ -2,9 +2,13 @@
+ Canary mode ONLY uses historical engineering root 270001, W1/W2, 4 windows B4.
+ CPU FP64; preserve original model and evaluator. No R4-2/confirm execution path.
+ """
+-import argparse, hashlib, json, os, pathlib, platform, resource, subprocess, sys, time, traceback, zipfile, shutil
++import argparse, hashlib, json, os, pathlib, platform, subprocess, sys, time, traceback, zipfile, shutil
+ from pathlib import Path
+ import numpy as np, scipy, torch
++try:
++ import resource
++except ImportError:
++ resource=None  # Optional accounting on platforms without getrusage.
+ import unified as u
+ from pm_astra_next import worlds, evaluation as ev
+ from eval_r41 import sha, js, save, tree, assess
+@@ -12,7 +16,7 @@
+ from verdict_r41 import ARMS,U,O,K1,R,gate_report,group_check,scientific
+ HERE=Path(__file__).resolve().parent
+ DEV=tuple(range(276001,276009)); FAMS=('W1','W2'); CANARY=(270001,)
+-MODEL_SHA='417ee1b47ffe167ef9c39be76b5835b76055fa896beca606f7bc038418ce0cc3'
++MODEL_SHA='5f22c16a58bd0b195605fc9e13350d987877572fa3e70a016055f4a2fbb0c3a2'
+ 
+ def env():
+  return dict(python=sys.version,torch=str(torch.__version__),numpy=np.__version__,scipy=scipy.__version__,platform=platform.platform(),machine=platform.machine(),cpu=platform.processor(),torch_config=torch.__config__.show(),threads=torch.get_num_threads(),interop=torch.get_num_interop_threads(),deterministic=torch.are_deterministic_algorithms_enabled(),device='cpu',dtype='float64',default_dtype=str(torch.get_default_dtype()),omp=os.environ.get('OMP_NUM_THREADS'),mkl=os.environ.get('MKL_NUM_THREADS'),openblas=os.environ.get('OPENBLAS_NUM_THREADS'))
+@@ -102,7 +106,7 @@
+   ts=time.monotonic();logs.append(step(m,opt,f,r,arm,i,B));train_seconds+=time.monotonic()-ts;ck(i+1)
+   if i+1 in cfg['milestones']:ensure_eval(i+1)
+   if stop_after is not None and i+1>=stop_after and i+1<N:return 'PAUSED'
+- c=dict(identity=ident,records=logs,transitions=sum(x['transitions'] for x in logs),privileged_extra=sum(x['privileged_extra'] for x in logs),params=sum(x.numel() for x in m.parameters()),train_seconds=train_seconds,elapsed_seconds_this_process=time.monotonic()-t,peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,hashes={x.name:sha(x) for x in p.iterdir() if x.is_file() and x.name!='complete.json'})
++ c=dict(identity=ident,records=logs,transitions=sum(x['transitions'] for x in logs),privileged_extra=sum(x['privileged_extra'] for x in logs),params=sum(x.numel() for x in m.parameters()),train_seconds=train_seconds,elapsed_seconds_this_process=time.monotonic()-t,peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss if resource is not None else None,hashes={x.name:sha(x) for x in p.iterdir() if x.is_file() and x.name!='complete.json'})
+  verify_complete(p,c,ident);js(meta,c);return 'COMPLETE'
+ 
+ def collect(out,cfg,jobs):
+@@ -171,7 +175,9 @@
+   for i in range(a.workers):
+    cmd=[sys.executable,str(HERE/'run_r41.py'),'--mode',a.mode,'--out',str(out),'--action','worker','--worker',str(i),'--workers',str(a.workers)];cmd+=['--approval',str(a.approval.resolve())] if a.approval else []
+    log=open(out/f'worker{i}_{time.time_ns()}.log','w');procs.append((subprocess.Popen(cmd,stdout=log,stderr=subprocess.STDOUT),log))
+-  exits=[p.wait() for p,l in procs];[l.close() for p,l in procs];js(out/'worker_exits.json',exits);collect(out,cfg,jobs)
++  exits=[p.wait() for p,l in procs];[l.close() for p,l in procs];js(out/'worker_exits.json',exits);result=collect(out,cfg,jobs)
++  if any(exits) or result['status'] not in ('CANARY_COMPLETE_NO_SCIENCE','R41_JOINT_PASS_READY_FOR_R42'):
++   raise SystemExit(2)
+  except Exception:
+   (out/f'launcher_failure_{time.time_ns()}.txt').write_text(traceback.format_exc());raise
+  finally:print(package(out),flush=True)
