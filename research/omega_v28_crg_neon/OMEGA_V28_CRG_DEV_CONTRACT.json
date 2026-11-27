@@ -1,0 +1,41 @@
+{
+  "id": "H-OMEGA-CRG-001",
+  "revision": "DEV001",
+  "date_kst": "2026-11-28",
+  "baseline": "92b818346d9f0fe6413cd6ba8d62d9b00959fe89",
+  "legacy_dev": [93101,93102,93103,93104],
+  "new_dev": [95101,95102,95103,95104,95105,95106,95107,95108,95109,95110,95111,95112],
+  "sealed_confirm_ranges": [[62001,62012],[72001,72012],[82001,82012],[92001,92012],[94101,94112],[96101,96116]],
+  "confirm_worlds": ["V28_switchback_confirm","V27_interleaved_confirm","K1_chain_confirm","K2_closed_loop_confirm"],
+  "life": {"blocks":120,"trigger_cutoff":88,"restricted_window":32,"restore_before_update":5,"steps":32,"tr_episodes":4,"val_episodes":3,"workers":8},
+  "primary_world": "K1_recursive_chain_matched",
+  "external_world": "V28_switchback_dev",
+  "H28-EdgeLearning": {
+    "eligibility": "First native compositional birth with a depth-1 parent, proposal before update <=88. Choose first depth-1 edge in the existing bus order. Include every eligible birth even if it retires.",
+    "arms": ["Normal","EdgeBlocked","EdgeRestored","FlatMatched","ShamMatched"],
+    "primary": "Control minus Normal mean held-out fixed-variance Gaussian NLL over updates 1..8, common real-edge evaluation, evaluated with focal candidate even during HOLD and zero contribution after retirement. Baseline b0 shown separately.",
+    "practical_nats":0.03,
+    "secondary":"Native prediction, focal improvement over background, actual certification in 32 blocks and to 120, common blocked evaluation, restore difference after update 4, exact lineage, intervention MSE"
+  },
+  "H28-Birth": {
+    "eligibility":"First native depth-1 certification <=88, with fork before next parent selection",
+    "arms":["KeepEligible","HideParentFromSelection"],
+    "primary":"ITT difference in first new certified depth>=2 incidence within next 32 blocks across all roots, absence gives no event in both arms. Conditional effect given pre-treatment readiness is also reported.",
+    "practical_incidence":0.20,
+    "secondary":"Any depth>=2 proposal, exact-parent descendant and all-depth revision incidence, right-censored cost, full-life follow-through"
+  },
+  "H28-RecursiveEfficiency": {
+    "arms":["CRG","V27","NoComposition","MonoSame","MonoActive","MonoMax","MonoReplay","FlatBank"],
+    "checkpoints":[0,36,72,120],
+    "probe_updates":12,
+    "problem_instances_per_root":2,
+    "target_fixed_variance_nll":0.82,
+    "fixed_variance":0.20,
+    "primary":"Difference of mean restricted experience cost from 36 to 120 vs MonoActive and FlatBank. Demand >=128 transitions saved relative to each, improvement in absolute endpoint, and a favorable 36->72 and 72->120 direction without an adverse acute edge.",
+    "secondary":"b0, learned and fixed variance NLL, NMSE, calibration, paired latent-state action effects, direct parent inference, common update count, process CPU seconds and restricted time/step tails"
+  },
+  "H28-Generalization": {"primary":"Replicate EdgeLearning and Birth in independent new switchback dynamics; report exposure and censoring; seasonal state/action labels stay in evaluator","practical":"Same predeclared scales as K1","external_efficiency_arms":["CRG","NoComposition","MonoActive","FlatBank"]},
+  "H28-Integration": {"primary":"Orthogonal versus additive CRG paired fixed-variance final NLL in native fixed test; require >=0.03 nats improvement and no loss of useful later certifications","secondary":"model NLL, NMSE, residual/call gradients and bottleneck events","arms":["CRG","Orthogonal"]},
+  "analysis":"Pair by root, never pool old and new or treat repeated problems as independent roots. Bootstrap root pairs; exact two-sided sign flip and Holm for specified primary comparisons. DEV support requires practical threshold and favorable >=2/3 of new roots for efficiency, >=2/3 of eligible pairs with >=6 eligible for edge, and for incidence at least three favorable discordant roots with positive net practical incidence. Sparse eligibility is inconclusive unless contradicted specifically. Include full lifetime failures and administrative censoring.",
+  "scope":"CPU only. Preserve previous thresholds and single HOLD. CRG permits depth 3 to give a depth-2 child a subsequent parent opportunity. V27 comparator retains depth 2. No new active policy or general-theory experiment in DEV001. Fixed-shape controls equalize dimensions; separate actual process time from inherited nominal FLOPs."
+}
