@@ -1,0 +1,108 @@
+{
+  "contract_id": "SKD_001_V24_DEV_CONTRACT",
+  "hypothesis_id": "H-OMEGA-SKD-001",
+  "created_date_kst": "2026-11-27",
+  "author": "Neon",
+  "status": "PRE_REGISTERED_BEFORE_EXECUTION",
+  "roots": {
+    "dev_roots": [71001, 71002, 71003, 71004],
+    "locked_v23_confirm_roots": [62001, 62002, 62003, 62004, 62005, 62006, 62007, 62008, 62009, 62010, 62011, 62012],
+    "locked_v24_confirm_roots": [72001, 72002, 72003, 72004, 72005, 72006, 72007, 72008, 72009, 72010, 72011, 72012],
+    "locked_confirm_worlds": [
+      "novel_coupled_probe_B_confirm",
+      "compositional_probe_B_confirm",
+      "action_disambig_confirm"
+    ]
+  },
+  "primary_metrics": {
+    "nll_comparison": "absolute_paired_delta_nats = NLL_control - NLL_target (positive = target better)",
+    "standardized_effect": "paired_cohens_dz",
+    "secondary_dimensionless": ["normalized_mse", "r2_score", "win_rate"],
+    "forbidden_metric": "relative_improvement_divided_by_negative_NLL"
+  },
+  "mandatory_resource_accounting": [
+    "max_params",
+    "active_params",
+    "train_flops_est",
+    "eval_flops_est",
+    "env_steps_train",
+    "env_steps_probe",
+    "wall_seconds"
+  ],
+  "mandatory_provenance_binding": {
+    "required_fields": ["core_sha256", "envs_sha256", "interventions_sha256", "contract_sha256", "torch_version", "device", "exp_run_id"],
+    "reuse_policy": "FAIL_CLOSED_ON_ANY_HASH_MISMATCH"
+  },
+  "arms": {
+    "Monolithic_MaxMatched": "Shared GRU+MLP world model matched to SKD upper-bound max params + anchor replay",
+    "Monolithic_ActiveMatched": "Shared GRU+MLP world model matched to SKD realized active params + anchor replay",
+    "Legacy_RPC_Additive": "Same GRU belief encoder + external additive residual slots (v2.3-RPC lineage control)",
+    "SKD_Unified": "OMEGA v2.4-SKD: shared-latent reversible functional subspaces + context-localized preservation + compositional mediation bus",
+    "SKD_NoMediation": "Identical SKD_Unified with prior-to-new-learning mediation bus permanently disabled"
+  },
+  "staged_dev_plan": {
+    "Stage_S1_Architecture_And_Causal_Mediation_Passive": {
+      "description": "Strict passive exogenous actions to evaluate architecture differentiation, context preservation, counterexample revision, and causal knowledge-mediated new learning without active-exploration confounding.",
+      "environments": [
+        {"id": "E1_monolithic_dense", "expected_bias": "Monolithic-favorable dense entangled 6-DOF PO world", "n_blocks": 36, "probe": "E1_dense_novel_probe", "probe_blocks": 8},
+        {"id": "E2_compositional_reemerge", "expected_bias": "SKD-favorable 3-stage multi-mechanism + Stage-1 re-emergence + unseen compositional Probe A", "n_blocks": 48, "probe": "E2_comp_probe_A", "probe_blocks": 8, "stage_probes_at": [16, 32]},
+        {"id": "E3_counterexample_local", "expected_bias": "Localized counterexample in M1 context while M2 stays valid", "n_blocks": 36, "probe": null},
+        {"id": "E4_hard_chaotic_drift", "expected_bias": "Both-can-fail rapidly drifting chaotic non-repeating PO world", "n_blocks": 36, "probe": null},
+        {"id": "E5_null_noise", "expected_bias": "Unlearnable heteroscedastic pure noise null control", "n_blocks": 24, "probe": null},
+        {"id": "E6_reg_coupled_e3", "expected_bias": "v2.2/v2.3 regression continuity (coupled_e3 adapted to 4D PO interface)", "n_blocks": 36, "probe": null}
+      ],
+      "causal_interventions": ["Normal", "Knowledge_Blocked", "Nonlinear_Sham", "Restored_Knowledge"]
+    },
+    "Stage_S2_Active_Inquiry_And_Yoked_Swap": {
+      "description": "Independently test knowledge-driven active inquiry vs passive/random exploration AND separate data-selection value from learning dynamics via yoked experience-swap.",
+      "environments": [
+        {"id": "E7_action_disambig", "expected_bias": "Action-disambiguated competing latent hypotheses + noisy TV decoy channel", "n_blocks": 28},
+        {"id": "E5_null_noise", "expected_bias": "Null noise control for active inquiry (must NOT invent false knowledge or chase noise)", "n_blocks": 20}
+      ],
+      "policies": [
+        "Passive_Exogenous",
+        "Random_BudgetMatched",
+        "Active_SKD_Inquiry",
+        "Yoked_ActiveData_to_PassiveSKD",
+        "Yoked_ActiveData_to_Monolithic"
+      ]
+    }
+  },
+  "preregistered_capability_thresholds": {
+    "C1_natural_useful_knowledge": {
+      "min_promoted_units_E2": 1,
+      "min_local_knockout_nats": 0.020,
+      "max_certified_on_E5_null": 0
+    },
+    "C2_context_preservation_and_reuse": {
+      "max_out_of_context_demotions_stage2": 0,
+      "min_reemerge_gain_vs_mono_active_nats": 0.025
+    },
+    "C3_causal_knowledge_mediated_learning": {
+      "min_delta_vs_blocked_nats": 0.030,
+      "min_delta_vs_nonlinear_sham_nats": 0.030,
+      "min_root_wins": "3/4",
+      "max_b0_inference_diff": 1e-6
+    },
+    "C4_compositional_superiority": {
+      "beat_legacy_rpc_nats": 0.020,
+      "beat_mono_active_nats": 0.020,
+      "report_honest_vs_mono_max": true
+    },
+    "C5_recursive_efficiency_growth": {
+      "causal_delta_b48_gt_b16_wins": "3/4",
+      "min_delta_growth_nats": 0.015
+    },
+    "C6_active_inquiry_info_value": {
+      "min_delta_vs_passive_nats": 0.040,
+      "min_delta_vs_random_nats": 0.030,
+      "min_root_wins": "3/4",
+      "max_noisy_decoy_action_rate": 0.35
+    },
+    "C7_local_counterexample_revision": {
+      "demote_or_revise_M1_within_blocks": 4,
+      "min_root_wins": "3/4",
+      "max_M2_degradation_nats": 0.050
+    }
+  }
+}

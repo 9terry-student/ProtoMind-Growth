@@ -1,0 +1,119 @@
+{
+  "engine_id": "omega_v24_skd_v1",
+  "verdict": "MECHANICAL_PASS",
+  "passed": "10/10",
+  "wall_seconds": 8.92,
+  "provenance": {
+    "exp_run_id": "mech_verify_v24",
+    "core_sha256": "b5aeceefed5949e3c291897c21986db2bd5b1471810fb07f035966ce6f50becb",
+    "envs_sha256": "28737d834d552e024b509ef62c1e562422eaa37907ae27da6c02a2532b90d87c",
+    "interventions_sha256": "9eafb210eef39069303d59324eeffcaabadf9d326f2c791e6c4b4bc2577f525c",
+    "contract_sha256": "4c4da5318ad736cd6d3b41427f61935e9805ee15b01d3cd77002abb5933b6db3",
+    "torch_version": "2.12.1+cpu",
+    "python_version": "3.13.2",
+    "device": "cpu",
+    "cuda_available": false,
+    "timestamp_utc": "2026-11-27T09:24:13+00:00",
+    "combined_provenance_sha256": "45e1c8019cf2ca0e1976fa81aee77dfd3e6ac1f53fa1fb67d567f0c5dcb7b8c8"
+  },
+  "checks": {
+    "V1_resource_budget_fairness": {
+      "pass": true,
+      "skd_max_params": 40992,
+      "mono_max_params": 41521,
+      "skd_3active_plus_adapter_params": 33717,
+      "mono_active_matched_params": 32579,
+      "all_arm_budgets": {
+        "Monolithic_MaxMatched": {
+          "base": 41521,
+          "per_unit": 0,
+          "adapter": 0,
+          "active_0": 41521,
+          "max": 41521
+        },
+        "Monolithic_ActiveMatched": {
+          "base": 32579,
+          "per_unit": 0,
+          "adapter": 0,
+          "active_0": 32579,
+          "max": 32579
+        },
+        "Legacy_RPC_Additive": {
+          "base": 16081,
+          "per_unit": 1749,
+          "adapter": 4517,
+          "active_0": 16081,
+          "max": 31092
+        },
+        "SKD_Unified": {
+          "base": 16293,
+          "per_unit": 2425,
+          "adapter": 10149,
+          "active_0": 16293,
+          "max": 40992
+        },
+        "SKD_NoMediation": {
+          "base": 16293,
+          "per_unit": 2425,
+          "adapter": 10149,
+          "active_0": 16293,
+          "max": 40992
+        }
+      }
+    },
+    "V2_shadow_hold_zero_amputation": {
+      "pass": true,
+      "amputation_shock": 0.0
+    },
+    "V3_zero_parent_exact_noop": {
+      "pass": true,
+      "diff_normal_vs_blocked": 0.0,
+      "diff_normal_vs_sham": 0.0,
+      "param_hashes_identical": true
+    },
+    "V4_active_parent_causal_isolation": {
+      "pass": true,
+      "n_active_parents": 2,
+      "b0_diff_normal_vs_blocked": 0.0,
+      "b0_diff_normal_vs_sham": 0.0,
+      "restored_vs_blocked_half1_max_diff": 0.0,
+      "max_prior_bus_grad_under_blocked": 0.0
+    },
+    "V5_nonlinear_sham_info_destruction": {
+      "pass": true,
+      "max_norm_diff": 2.384e-07,
+      "real_linear_r2": 0.96188,
+      "sham_linear_r2": -0.269283,
+      "real_nonlinear_mlp_r2": 0.946807,
+      "sham_nonlinear_mlp_r2": -0.302964,
+      "real_dcor": 0.752031,
+      "sham_dcor": 0.306764
+    },
+    "V6_context_preservation_vs_local_demotion": {
+      "pass": true,
+      "in_context_harmful_unit0_demoted_at_block": 1,
+      "out_of_context_unit1_status": "CERTIFIED",
+      "out_of_context_unit1_preserved_blocks": 4
+    },
+    "V7_null_noise_zero_certification": {
+      "pass": true,
+      "n_certified": 0,
+      "n_provisional": 0,
+      "n_shadow_hold": 0
+    },
+    "V8_active_inquiry_anti_noisy_tv_and_yoked_id": {
+      "pass": true,
+      "active_decoy_rate": 0.0104,
+      "active_probe_rate": 0.6979,
+      "yoked_sha_match": true
+    },
+    "V9_fail_closed_provenance_reuse_guard": {
+      "pass": true,
+      "matching_hash_reused": true,
+      "mismatched_hash_refused": true
+    },
+    "V10_locked_confirmation_guard": {
+      "pass": true
+    }
+  }
+}

@@ -350,3 +350,18 @@ Track B의 구체적인 환경·손실·통제군·실패 판정은 [별도 프�
   3. 예측 오차 기반 수동 잔차 보정이 아닌 **인과적 개입·능동 행동 탐색(P08, 단계 O2/O3)**과 결합된 스킬/메커니즘 발견.
   4. 단일망이 본질적으로 얽힘(interference)을 피할 수 없는 **조합적·다과제·장기 전이 벤치마크**에서의 공정 경쟁 검증.
 
+---
+
+## 14. 연구 진행 원장 보완 — OMEGA v2.4 (`H-OMEGA-SKD-001`, 2026-11-27 KST)
+
+- **작성일 및 변경 이유**: 2026-11-27 (Asia/Seoul). RKG-002 제한 계보 감사 결과(`MIXED_PROVENANCE_CONFIRMED`, `C0` 대 `L_Legacy_B3 1/4`·`RPC 0/4` 승수 정정, 음수 NLL 상대율 폐기)와 신규 OMEGA v2.4-SKD(`H-OMEGA-SKD-001`) 184-작업(`skd001_dev1` + `skd001_dev2`) CPU DEV 결과([`neon_skd001_v24_20261127.md`](../research/omega_v24/neon_skd001_v24_20261127.md))를 반영한다.
+- **신규 입증 및 진전 (CPU DEV, `MECHANICAL_PASS` 10/10)**:
+  - **Fail-Closed 해시 바인딩·자원 회계·비선형 Sham 확립**: 모든 결과 JSON에 소스·환경·개입·계약 SHA-256과 `max_params`/`active_params`/`train_flops_est`/`eval_flops_est`/`env_steps`를 기록하고, 비선형 2층 MLP($R^2=-0.303$) 및 거리상관(dCor) 기반 Sham 정보 파괴를 검증했다.
+  - **문맥 외 비활성 보존(Phase A2)**: `E2_compositional_reemerge` Stage 2에서 문맥 외 오강등 `0건`, 누적 비활성 보존 `434`단위-블록, `E5_null_noise` 오인증 `0건`을 달성했다.
+  - **능동 탐구 돌파구(Phase A4, `C6 DEV_SUPPORTED`)**: Boltzmann 인식-불일치 + Anti-Noisy-TV 능동 탐구가 `E7_action_disambig`에서 `Passive (+11.38 nats, 4/4)` 및 `Random_BudgetMatched (+0.0609 nats, 4/4)`를 모두 상회하며 잡음 미끼율을 `4.98%`(vs `Random 37.12%`)로 억제했다. Yoked 경험 교환 대조군으로 이 이득이 **자기 선택 경험 궤적의 높은 정보 가치**에서 기인함을 분리 입증했다.
+- **핵심 반증 및 방법론적 발견 (v2.5 필수 해법)**:
+  - **동결 부모 상쇄 교란(Frozen-Parent Cancellation Confound) 발견**: `E2_comp_probe_A`에서 `SKD_Unified`는 내부 개입으로 `+0.1222 vs Blocked (4/4)` · `+0.1424 vs Sham (4/4)` 및 `b16→b48` 성장을 보였으나, 절대 성능(`-0.3831`)이 `Monolithic_ActiveMatched (-0.4653, 0/4)`·`Monolithic_MaxMatched (-0.4557, 0/4)`·`0-단위 dev1 (-0.4114)`에 모두 열세였고 `joint_ko = -0.1183`이었다. 이는 동결된 공적응 부모의 잔차 편향을 Prior Bus가 역상쇄하며 만드는 허위 내부 가속임을 규명했다(**`C3/C5 DEV_CONFOUNDED`, `C4 DEV_FALSIFIED`**).
+  - **온라인 반례 덮어쓰기**: `E3`에서 학습 단계 Adam이 문맥 내부 단위를 즉시 재적응시켜 이산 강등 `0/4`(`C7 DEV_NOT_SUPPORTED`)에 그쳤다.
+  - **차기(v2.5) 필수 전환**: (1) `CERTIFIED` 단위의 **불변 Revision 동결(P10)**로 반례 시 이산 강등·분기 강제, (2) 신규 프로브에서 동결 부모 출력을 강제 가산하지 않는 **읽기 전용 표현 뱅크 / 제로-게이트 선택 재사용**으로 상쇄 교란 원천 제거, (3) 리플레이 용량을 초과하는 **다중 메커니즘·장기 지평 + 능동 탐구 결합 벤치마크** 검증.
+  - **CUDA 검증·GPU DEV·확증 집합(`62001..62012`, `72001..72012`)은 `NOT_EXECUTED`** 상태다.
+
