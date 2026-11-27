@@ -9,6 +9,7 @@ import os
 import platform
 import time
 import traceback
+from contextlib import nullcontext
 from pathlib import Path
 
 for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
@@ -56,7 +57,7 @@ def metrics(model, batch):
     return model.evaluate_batch(batch["obs"], batch["act"])
 
 
-def run_passive(root, family, arm):
+def run_passive(root, family, arm, *, isolate_probe_rng=False):
     blocks, slots, cap, base, mechanism = ARMS[arm]
     model = OmegaV27(root, base, hold_slots=slots, hold_cap=cap, mechanism=mechanism, witness=arm == "witness36")
     fixed = {"native": collect(family, root, 501, 0, n_episodes=8)}
@@ -85,9 +86,10 @@ def run_passive(root, family, arm):
             curves.append({"block": block, "evaluations": {k: metrics(model, v) for k, v in fixed.items()}})
         if family == K1 and block in (0, 36, blocks):
             modes = ("Normal", "Knowledge_Blocked") if model.cfg.enable_mediation else ("Normal",)
-            checkpoints[str(block)] = run_krc_probe_intervention(
-                model, K1_MATCHED, root, n_probe_blocks=8, probe_stream=801, eval_stream=851, modes=modes,
-            )
+            with torch.random.fork_rng(devices=[]) if isolate_probe_rng else nullcontext():
+                checkpoints[str(block)] = run_krc_probe_intervention(
+                    model, K1_MATCHED, root, n_probe_blocks=8, probe_stream=801, eval_stream=851, modes=modes,
+                )
         if block == blocks:
             break
         train = collect(family, root, 101, block)
@@ -113,6 +115,8 @@ def jobs_for(stage, contract):
     roots = contract["new_dev"]
     if stage == "single":
         return [(f, a, r) for f in (K1, INTERLEAVED) for a in ("single36", "single108") for r in roots]
+    if stage == "rng":
+        return [(K1, "single108", r) for r in roots]
     if stage == "timing":
         return [(f, a, r) for f in (K1, INTERLEAVED)
                 for a in ("parallel36", "parallel108", "parallel_budget108", "nocomp108", "mono108") for r in roots]
@@ -143,7 +147,7 @@ def work(spec):
             from inquiry_v27 import run_inquiry
             result.update(run_inquiry(family, root))
         else:
-            result.update(run_passive(root, family, arm))
+            result.update(run_passive(root, family, arm, isolate_probe_rng=stage == "rng"))
     except Exception:
         result["error"] = traceback.format_exc()
     result["wall_seconds"] = time.perf_counter() - start
@@ -153,7 +157,7 @@ def work(spec):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("single", "timing", "combine", "regression", "witness", "audit", "inquiry"))
+    parser.add_argument("stage", choices=("single", "timing", "combine", "regression", "witness", "audit", "inquiry", "rng"))
     parser.add_argument("run_id")
     parser.add_argument("--workers", type=int, choices=range(1, 9), default=8)
     args = parser.parse_args()
@@ -169,6 +173,8 @@ def main():
     if args.stage == "inquiry":
         inputs.append("inquiry_v27.py")
     files = [HERE / name for name in inputs] + sorted(LEGACY_SRC.glob("*.py")) + [CONTRACT_PATH]
+    if args.stage == "rng":
+        files.append(HERE.parent / "OMEGA_V27_RNG_FOLLOWUP_CONTRACT.json")
     hashes = {p.name: sha256_file(p) for p in files}
     joined = json.dumps(hashes, sort_keys=True).encode()
     provenance = {"run_id": args.run_id, "device": "cpu", "torch": str(torch.__version__), "numpy": np.__version__,

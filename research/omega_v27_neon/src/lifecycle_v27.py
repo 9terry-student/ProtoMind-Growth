@@ -183,4 +183,3 @@ def update_revisions(
             self._spawn_revision(slot, cid, prev_r + 1, prev_pars, prev_d, 'COUNTEREXAMPLE_REVISION')
 
     return {'n_certified_archive': len(self.certified_archive)}
-

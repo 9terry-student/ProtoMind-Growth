@@ -7,7 +7,7 @@ from omega_v26_krc_core import (
     FunctionalRevision, OmegaV26KRCModel, compute_non_copy_novelty, compute_ridge_relevance_r2, make_arm_config,
 )
 from envs_v26_krc import trajectory_sha256
-from krc_interventions_v26 import run_child_creation_causal_test
+from krc_interventions_v26 import run_child_creation_causal_test, run_krc_probe_intervention
 from world_v27 import K1, K1_MATCHED, K1_UNSEEN, collect
 
 
@@ -18,7 +18,8 @@ def raw_relevance(model, keys, trace, cache, target):
     }
 
 
-def train_crossed(model, initial_child, keys, train, valid, ood, *, epochs=8, alternatives=()):
+def train_crossed(model, initial_child, keys, train, valid, ood, *, epochs=8, alternatives=(),
+                  alternative_label="disjoint_matched"):
     """All learners get the same target, initial weights and common evaluation conditions."""
     def prepare(batch):
         with torch.no_grad():
@@ -34,7 +35,13 @@ def train_crossed(model, initial_child, keys, train, valid, ood, *, epochs=8, al
     external = prepare(ood)
     modes = ["real", "blocked", "sham", "misaligned"]
     if alternatives:
-        modes.append("disjoint_matched")
+        modes.append(alternative_label)
+
+    def evaluation_buses(data):
+        buses = {"real": data[4], "blocked": None}
+        if alternatives:
+            buses[alternative_label] = model._assemble_parent_bus(data[0], alternatives, data[-1])
+        return buses
 
     def score(child, data, bus):
         x, base, lv, target, _, _ = data
@@ -51,11 +58,11 @@ def train_crossed(model, initial_child, keys, train, valid, ood, *, epochs=8, al
         child = copy.deepcopy(initial_child)
         child.requires_grad_(True)
         opt = torch.optim.Adam(child.parameters(), lr=8e-3)
-        curves = {"real": [], "blocked": []}
+        curves = {name: [] for name in evaluation_buses(validation)}
         for block in range(len(training) + 1):
             with torch.no_grad():
-                curves["real"].append(float(score(child, validation, validation[4])))
-                curves["blocked"].append(float(score(child, validation, None)))
+                for name, bus in evaluation_buses(validation).items():
+                    curves[name].append(float(score(child, validation, bus)))
             if block == len(training):
                 break
             data = training[block]
@@ -69,7 +76,7 @@ def train_crossed(model, initial_child, keys, train, valid, ood, *, epochs=8, al
                 generator = torch.Generator().manual_seed(model.root_seed * 101 + 37 * block)
                 rows = bus.flatten(0, 1)
                 bus = rows[torch.randperm(len(rows), generator=generator)].reshape_as(bus)
-            elif mode == "disjoint_matched":
+            elif mode == alternative_label:
                 bus = model._assemble_parent_bus(data[0], alternatives, data[-1])
             for _ in range(epochs):
                 opt.zero_grad()
@@ -81,7 +88,7 @@ def train_crossed(model, initial_child, keys, train, valid, ood, *, epochs=8, al
             context, _, effect = child.forward_rev(x, real_bus)
             contribution = context * effect
             parent_outputs = [archive[k][0] * archive[k][2] for k in keys]
-            end = {name: float(score(child, external, bus)) for name, bus in (("real", external[4]), ("blocked", None))}
+            end = {name: float(score(child, external, bus)) for name, bus in evaluation_buses(external).items()}
             hit = next((i for i, nll in enumerate(curves["real"][1:], 1) if nll <= tau), None)
             results[mode] = {
                 "curves": curves, "ood": end, "tau_time": hit if hit is not None else len(training), "tau_censored": hit is None,
@@ -93,9 +100,12 @@ def train_crossed(model, initial_child, keys, train, valid, ood, *, epochs=8, al
     return {"results": results, "tau": tau, "base_nll": base_score}
 
 
-def run_audit(root):
+def run_audit(root, *, faithful=False):
     model = OmegaV26KRCModel(make_arm_config("KRC_Unified"), root_seed=root)
     for block in range(36):
+        if faithful and block in (0, 12, 24):
+            # The inherited probe changes the global PyTorch RNG used by later revision initialization.
+            run_krc_probe_intervention(model, K1_MATCHED, root, n_probe_blocks=8)
         tr = collect(K1, root, 101, block)
         va = collect(K1, root, 151, block, n_episodes=3)
         model.train_lifetime_block(tr["obs"], tr["act"], va["obs"], va["act"])
@@ -126,7 +136,8 @@ def run_audit(root):
     torch.manual_seed((root * 13331 + 42) % (2**31 - 1))
     child = FunctionalRevision(rank=model.cfg.rev_rank, ctx_hidden=model.cfg.ctx_hidden)
     crossed = train_crossed(model, child, keys, train, valid, external, alternatives=alternatives)
-    return {"legacy_f2": legacy, "legacy_overlap": sorted(set(keys).intersection(old_alt)),
+    return {"legacy_f2": legacy, "faithful_legacy_probe_schedule": faithful,
+            "legacy_overlap": sorted(set(keys).intersection(old_alt)),
             "legacy_count_matched": len(old_alt) == len(keys), "low_relevance_same_depth": alternatives,
             "conditional_eligible": bool(keys), "seed_relevance": relevance, "crossed": crossed,
             "trajectory_sha256": trajectory_sha256(train + [valid, external]), "natural_events": model.event_log}
