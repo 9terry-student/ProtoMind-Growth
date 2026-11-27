@@ -331,3 +331,22 @@ Track B의 구체적인 환경·손실·통제군·실패 판정은 [별도 프�
 - **외부 참고문헌**: AlphaZero, MuZero, Dreamer, DIAYN, 자기지도·세계 모델·open-ended RL 등과 내부 아이디어를 구분. 선행 연구의 성과를 ProtoMind의 성과로 오인하지 않음.
 
 **마지막 확인:** 이 문서가 제시하는 미래 지능의 완성은 선언이 아니라 탐구 목표다. 중요한 것은 '만들고 있다고 주장하는 모델'이 아니라 '독립적으로 검증되는 성장 능력'을 축적하는 것이다.
+
+---
+
+## 13. 연구 진행 원장 보완 — OMEGA v2.3 RKG-001/RKG-002 (2026-11-27 KST)
+
+- **작성일 및 변경 이유**: 2026-11-27 (Asia/Seoul). OMEGA v2.3 RKG-001 인계 감사(ChatGPT 원장 [`chatgpt_continuation_20261127.md`](../research/omega_v23/chatgpt_continuation_20261127.md)) 및 후속 OMEGA v2.3-RPC RKG-002 100-생애 CPU DEV 실험 결과([`neon_rkg002_followup_20261127.md`](../research/omega_v23/neon_rkg002_followup_20261127.md))를 장기 연구 계보에 반영한다. 기존 1~12장의 철학·원칙(P01~P17)은 변경하지 않았다.
+- **검증된 사실 (CPU DEV, `MECHANICAL_PASS` 15/15)**:
+  - Phase A 인과 개입 결함(`A1` 무부모 Blocked 부작용, `A2` `s_aug` 누수, `A3` 고정 직교 회전 Sham 정보 잔존 `R^2=1.0 → -0.026`, `A4` Restored/Digest 불일치)을 분리 설계(`Self 33D` vs `Prior Knowledge Bus 48D`)와 Shadow HOLD + 3단계 가역 생명주기(`HOLD → PROVISIONAL → CERTIFIED`)로 기계적 교정 완료.
+  - RKG-002 100/100 CPU DEV에서 `M_Unified_RPC`는 Run 1의 HOLD 절단 결손(`C2` 대비 열세)을 해소하고(`-0.2771` vs `C2 -0.2490`), `coupled_e3`에서 자연 `CERTIFIED` 형성(`joint_ko=+0.5451`), 5개 군 중 최고 망각 억제(`r51002 Δ=+0.0840 ≤ 0.10`), 강제 오지식 3/4 3블록 이내 강등, `null`/`episode_random`/`nuisance_coupled` 0 오승격을 달성했다 (**Level 1: `DEV_PARTIALLY_SUPPORTED`**).
+- **반증된 가설 및 이전 해석과의 차이**:
+  - 동등 Replay가 복원된 **`C0_Replay_Monolithic` (`-0.4645`)**이 모든 모듈형 군(`-0.275..-0.302`)을 4/4 root에서 `-0.162..-0.187` NLL 격차로 압도했다.
+  - 수정된 인과 대조군에서 지식 매개 신규 학습 촉진(**Level 2**)과 다단계 재귀 가속(**Level 3**)은 **모두 `DEV_FALSIFIED`** 판정되었다. 기존 "가산형 소수 잔차 슬롯 + 저차원 Prior Bus가 신규 동역학 학습을 강하게 가속한다"는 가설은 현재 환경·구조에서 반증되었다.
+  - **CUDA 검증·GPU DEV·독립 Confirmation (`62001..62012`)은 `NOT_EXECUTED`** 상태다.
+- **차기(v2.4/v3.0) 연구 전환 방향**:
+  1. 가산 잔차 슬롯 대신 **공유 잠재 상태/표현 공간의 모듈 분화**(단일망 `C0`의 표현력을 유지하면서 가역적 분화).
+  2. 비정상 다단계 환경에서 `PROVISIONAL/CERTIFIED`를 소거하지 않는 **문맥-조건부 영구 기억 및 상태 의존 게이팅**.
+  3. 예측 오차 기반 수동 잔차 보정이 아닌 **인과적 개입·능동 행동 탐색(P08, 단계 O2/O3)**과 결합된 스킬/메커니즘 발견.
+  4. 단일망이 본질적으로 얽힘(interference)을 피할 수 없는 **조합적·다과제·장기 전이 벤치마크**에서의 공정 경쟁 검증.
+

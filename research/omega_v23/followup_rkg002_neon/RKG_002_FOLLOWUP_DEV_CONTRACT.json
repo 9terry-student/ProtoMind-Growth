@@ -1,0 +1,102 @@
+{
+  "contract_id": "PM-OMEGA-V23-RKG-002-FOLLOWUP-NEON",
+  "supersedes_for_followup": "PM-OMEGA-V23-RKG-001-REV2-NEON (preserved untouched; Run 1 verdicts unchanged!)",
+  "preregistration_status": "PRE_REGISTERED_BEFORE_ANY_FOLLOWUP_EXECUTION",
+  "date_kst": "2026-11-27",
+  "author": "Neon",
+  "hypothesis_id": "H-OMEGA-RKG-002",
+  "hypothesis_statement": "Decoupling shadow candidate formation (w=0 HOLD), reversible provisional knowledge utilization (PROVISIONAL with dynamic causal binding & CUSUM demotion), and sample-split post-provisional statistical certification (CERTIFIED undiscounted e-process) over an isolated, polynomial-free Prior Knowledge Bus resolves the Run 1 utility-vs-rejection tradeoff without HOLD-amputation damage and produces causally verified knowledge-mediated learning acceleration.",
+  "locked_protections": {
+    "untouched_directories": [
+      "omega_v23_rkg",
+      "omega_v23_rkg_neon",
+      "omega_mc0_v22_r6"
+    ],
+    "DEV_roots_ONLY": [51001, 51002, 51003, 51004],
+    "CONFIRMATION_roots_LOCKED": [62001, 62002, 62003, 62004, 62005, 62006, 62007, 62008, 62009, 62010, 62011, 62012],
+    "DEV_probe_ONLY": "novel_coupled_probe_A",
+    "CONFIRMATION_probe_LOCKED": "novel_coupled_probe_B_confirm"
+  },
+  "phase_a_causal_invariants_required_before_dev": [
+    "A1: Exact 0.0 parameter/output difference between Normal, Acq_Blocked, and InfoDestroyed_Sham when active parent count == 0.",
+    "A2: Exact 0.0 gradient/output sensitivity of HOLD self-pathway (phi_k, W_self) to parent states under Acq_Blocked, while existing parent inference remains bit-exact intact (b0 diff == 0.0).",
+    "A3: InfoDestroyed_Sham matches active params, rank, L2 norm, and FLOPs while reducing linear predictability R^2 of current parent state from ~1.0 to < 0.15.",
+    "A4a: Restored_Knowledge matches Acq_Blocked bit-for-bit across blocks 1..4 before reconnecting the Prior Knowledge Bus at block 4.",
+    "A4b: P17-RKG experience digest hashes the FULL Phase A + Phase B raw trajectory (all steps' obs_vecs, obs_ints, acts, clock, episode).",
+    "A4c: Parent attribution uses immutable creation_id provenance and auto-zeroes downstream bus signals on parent demotion.",
+    "A4d: Unbiased multi-stage curriculum evaluation reports Stage 1, Stage 2, Stage 3, and balanced mean separately."
+  ],
+  "comparative_arms": {
+    "C2_Replay_Only": "Base Core + M_ep + L_inner stratified anchor replay, 0 operator slots (strong non-modular reference; beat legacy C3 in Run 1).",
+    "C0_Replay_Monolithic": "Equal-budget widened monolithic base (~20k active params) WITH the exact same L_inner stratified anchor replay (0 operator slots; fixes Run 1 C0 replay confound).",
+    "L_Legacy_B3_RKOA": "Legacy heuristic 3-block promotion + full Prior Knowledge Bus, NO EBRD credibility/CUSUM demotion (evaluated on corrected causal harness).",
+    "L_Legacy_C3_CKP_EBRD": "Legacy direct HOLD->LIVE e-process without provisional stage (evaluated on corrected causal harness).",
+    "A_Provisional_Only": "Shadow HOLD (w=0) -> PROVISIONAL reversible utilization + Prior Knowledge Bus, WITHOUT post-provisional CERTIFIED e-process and WITHOUT CUSUM/credibility demotion.",
+    "B_CertDemote_Only": "Shadow HOLD (w=0) -> direct CERTIFIED undiscounted e-process + fast CUSUM/credibility demotion, WITHOUT pre-certification PROVISIONAL utilization.",
+    "M_Unified_RPC": "Full Neon OMEGA v2.3-RPC: Shadow HOLD (w=0) -> PROVISIONAL (reversible utilization + dynamic bus + CUSUM demotion) -> CERTIFIED (sample-split post-provisional undiscounted e-process).",
+    "M_Unified_NoKML": "100% identical to M_Unified_RPC (same Shadow HOLD -> PROVISIONAL -> CERTIFIED lifecycle, same replay, same slots/params/demotion), with Prior Knowledge Bus permanently disabled from block 0."
+  },
+  "focused_cpu_dev_experiments": {
+    "ExpA_RKG_Curriculum_Primary": {
+      "family": "rkg_3stage_curriculum",
+      "n_blocks": 64,
+      "roots": [51001, 51002, 51003, 51004],
+      "arms": [
+        "C2_Replay_Only",
+        "C0_Replay_Monolithic",
+        "L_Legacy_B3_RKOA",
+        "L_Legacy_C3_CKP_EBRD",
+        "A_Provisional_Only",
+        "B_CertDemote_Only",
+        "M_Unified_RPC",
+        "M_Unified_NoKML"
+      ],
+      "probe_family": "novel_coupled_probe_A",
+      "probe_blocks": 8,
+      "stage_probes_at_blocks": [20, 40],
+      "p17_modes": ["Normal", "Acq_Blocked", "InfoDestroyed_Sham", "Corrupted_Knowledge", "Restored_Knowledge"]
+    },
+    "ExpB_Stage3_ColdStart_Control": {
+      "family": "stage3_coldstart",
+      "n_blocks": 24,
+      "roots": [51001, 51002, 51003, 51004],
+      "arms": ["C2_Replay_Only", "M_Unified_RPC", "M_Unified_NoKML"],
+      "probe_family": "novel_coupled_probe_A",
+      "probe_blocks": 8
+    },
+    "ExpC_E3_Retention_And_Counterexample": {
+      "family": "coupled_e3",
+      "n_blocks": 64,
+      "roots": [51001, 51002, 51003, 51004],
+      "arms": ["C2_Replay_Only", "C0_Replay_Monolithic", "L_Legacy_B3_RKOA", "M_Unified_RPC", "M_Unified_NoKML"]
+    },
+    "ExpD_Negative_And_FalseKnowledge_Controls": {
+      "families": ["null", "nuisance_coupled", "episode_random"],
+      "n_blocks": 64,
+      "roots": [51001, 51002, 51003, 51004],
+      "arms": ["L_Legacy_B3_RKOA", "A_Provisional_Only", "M_Unified_RPC"]
+    }
+  },
+  "three_level_independent_verdict_criteria": {
+    "Level_1_Natural_Useful_Knowledge": {
+      "criteria": "Natural PROVISIONAL/CERTIFIED formation on structured worlds (0 CERTIFIED on null; 0 nuisance-dominated CERTIFIED on nuisance_coupled; episode_random rejected or demoted from CERTIFIED), joint knockout ko_delta > 0 in >= 75% of knowledge-bearing lifetimes, AND in-domain retention + out-of-regime abstention.",
+      "anti_inflation_rule": "PROVISIONAL and CERTIFIED counts reported strictly separately; forced mechanical slots never counted."
+    },
+    "Level_2_Causal_Knowledge_Facilitated_New_Learning": {
+      "primary_endpoint": "P17-RKG AUC_learn on novel_coupled_probe_A (blocks 1..8, ITT including 0-knowledge lifetimes as delta=0).",
+      "criteria": "M_Unified_RPC Normal beats Acq_Blocked AND InfoDestroyed_Sham AND M_Unified_NoKML AND C2_Replay_Only AND C0_Replay_Monolithic with >= 10% relative reduction OR >= 0.030 NLL paired median gain over BOTH Blocked and Sham, PLUS Restored recovers over Blocked in blocks 5..8, PLUS Corrupted demoted <= 3 blocks in >= 75% of roots.",
+      "power_note": "N=4 DEV cannot claim formal Wilcoxon p<0.05 (min two-sided p=0.125); DEV evaluates directional consistency, effect size, and falsification triage only."
+    },
+    "Level_3_Cumulative_Recursive_Learning_Growth": {
+      "criteria": "Monotone improvement in novel_coupled_probe_A learning efficiency across cumulative knowledge stages (after Stage 3 b64 < after Stage 2 b40 < after Stage 1 b20) WITH increasing Normal-vs-Blocked/Sham causal gap (not mere base-weight/replay warm-start, verified against M_Unified_NoKML and stage3_coldstart!), AND verified causal parent composition links."
+    }
+  },
+  "verdict_taxonomy": [
+    "MECHANICAL_PASS",
+    "DEV_SUPPORTED",
+    "DEV_PARTIALLY_SUPPORTED",
+    "DEV_FALSIFIED",
+    "INCONCLUSIVE",
+    "NOT_EXECUTED"
+  ]
+}

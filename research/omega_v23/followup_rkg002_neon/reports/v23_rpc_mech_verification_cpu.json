@@ -1,0 +1,127 @@
+{
+  "engine_id": "omega_v23_rpc_batched_v2",
+  "device": "cpu",
+  "verdict": "MECHANICAL_PASS",
+  "scope_warning": "Mechanical & Phase A causal invariant verification ONLY; NOT evidence of natural scientific discovery.",
+  "elapsed_seconds": 31.84,
+  "n_checks": 15,
+  "n_passed": 15,
+  "checks": {
+    "M1_shadow_hold_phi_k_grad": {
+      "status": "PASS",
+      "grad_phi1_max": 0.00770891,
+      "grad_phi2_max": 0.00623486,
+      "phi1_move_4blks": 0.001518
+    },
+    "M2_zero_hold_amputation_shock": {
+      "status": "PASS",
+      "nll_before_retire": -0.252827,
+      "nll_after_retire": -0.252827,
+      "amputation_shock_abs": 0.0
+    },
+    "M3_A1_zero_parent_exact_noop": {
+      "status": "PASS",
+      "max_normal_minus_blocked_0parents": 0.0,
+      "max_normal_minus_sham_0parents": 0.0
+    },
+    "M4_A2_self_isolation_and_bus_grads": {
+      "status": "PASS",
+      "normal_grads": {
+        "op.phi1.weight": 0.00980316,
+        "op.W_self.weight": 0.01850195,
+        "op.W_bridge.weight": 0.01231092,
+        "op.comp1.weight": 0.00133716,
+        "op.shift.weight": 9.59e-05,
+        "op.beta_call": 0.00032785
+      },
+      "blocked_grads": {
+        "op.phi1.weight": 0.00977745,
+        "op.W_self.weight": 0.01820609,
+        "op.W_bridge.weight": 0.0,
+        "op.comp1.weight": 0.0,
+        "op.shift.weight": 0.0,
+        "op.beta_call": 0.0
+      },
+      "sham_grads": {
+        "op.phi1.weight": 0.00978611,
+        "op.W_self.weight": 0.01842701,
+        "op.W_bridge.weight": 0.00832096,
+        "op.comp1.weight": 0.00135809,
+        "op.shift.weight": 1.229e-05,
+        "op.beta_call": 9.569e-05
+      },
+      "blocked_parent_leakage_exact": 0.0
+    },
+    "M5_A3_info_destroyed_sham": {
+      "status": "PASS",
+      "norm_sum_diff": 0.0,
+      "linear_test_R2_normal": 1.0,
+      "linear_test_R2_info_destroyed_sham": -0.026
+    },
+    "M6_3tier_reversible_lifecycle_and_autozero": {
+      "status": "PASS",
+      "downstream_parent_auto_zero": true,
+      "provisional_to_certified_ok": true,
+      "demoted_to_dormant_at_block": 2,
+      "dormant_retired_to_empty": true,
+      "reactivated_at_block": 2
+    },
+    "M7_A4_restored_parity_and_full_ab_digest": {
+      "status": "PASS",
+      "parent_immutable": true,
+      "full_ab_paired_verified": true,
+      "b0_diff_normal_vs_blocked": 0.0,
+      "b0_diff_normal_vs_sham": 0.0,
+      "restored_vs_blocked_b0_to_half_max_diff": 0.0
+    },
+    "M12_corrupted_harm_and_fast_demotion": {
+      "status": "PASS",
+      "corrupted_b0_harm_delta": 0.518453,
+      "corrupted_demoted_at_block": 3,
+      "corrupted_final_cred_p": 0.3784
+    },
+    "M8_null_suppression": {
+      "status": "PASS",
+      "null_total_spawns": 0,
+      "null_active_knowledge_promotions": 0
+    },
+    "M9_temporal_boundary_and_parity": {
+      "status": "PASS",
+      "max_parity_A": 5.960464477539063e-08,
+      "max_parity_B": 5.960464477539063e-08,
+      "mep_sha_ok": true
+    },
+    "M10_calibrated_domain_kernel": {
+      "status": "PASS",
+      "nu_in_domain_mean": 1.0,
+      "nu_ood_mean": 0.0,
+      "ood_abstain_frac": 1.0
+    },
+    "M11_bilinear_bridge_and_depth1_lie": {
+      "status": "PASS",
+      "depth1_parent_delta_max": 0.012892,
+      "real_spawn_bilinear_ridge_r2": 0.0553
+    },
+    "M13_arm_distinctness_and_budget": {
+      "status": "PASS",
+      "n_arms": 8,
+      "n_unique_configs": 8,
+      "C0_params": 18452,
+      "M_Unified_upper_params": 17344,
+      "M_Unified_active_now_params": 11768,
+      "C0_to_M_upper_ratio": 1.0639
+    },
+    "M14_batch_independence": {
+      "status": "PASS",
+      "max_B4_vs_B1_diff": 0.0,
+      "max_cross_lifetime_grad": 0.0
+    },
+    "M15_ckpt_stageprobe_unequal_resume_zip": {
+      "status": "PASS",
+      "stage_probes_persisted": true,
+      "unequal_progress_separated_cleanly": true,
+      "recovered_gen1_on_gen2_corrupt": true,
+      "fail_closed_on_all_corrupt": true
+    }
+  }
+}
