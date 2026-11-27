@@ -3,9 +3,17 @@
 Integrates ALL R6 infrastructure components:
   - `omega_mc0_v22_r6`: Optimized Batched Engine (ring-buffer M_ep, persistent Shadow Pool, fused ops).
   - `p17_batched`: Unified Batched P17 post-hoc engine (zero-disk in-memory fork, resumable per mode).
-  - `checkpoint_manager`: Per-lifetime explicit state machine, dual-generation atomic commits, SHA-256, fail-closed corruption.
+  - `checkpoint_manager`: Per-lifetime explicit state machine, immutable-generation checkpoints +
+    atomic commit pointer, generation-bound P17 progress, SHA-256, fail-closed corruption.
   - `scheduler_r6`: Cost-aware homogeneous bucketing, balanced splitting, LPT dynamic shared work queue across GPUs.
   - `telemetry_r6`: Real-time per-block progress, <=30s heartbeat, persistent JSONL event log, stall warnings.
+  - Hardened Export & Completion Gate:
+      * Single-pass streaming ZIP + SHA-256 (eliminates TOCTOU race between hashing and zipping).
+      * Partial/checkpoint ZIPs preserve ALL retained generations (`commit_pointer.json`, `ckpt_gen_*.pt`,
+        `p17_progress_gen_*.json`, plus legacy `state_meta.json`, `ckpt_current.pt`, `ckpt_prev.pt`).
+      * Strict `run_plan.json` job-set & identity verification: NEVER declares completion unless
+        100% of planned jobs (e.g. 120/120) pass exact job_id + identity + completed_blocks +
+        checkpoint SHA-256 verification.
 """
 from __future__ import annotations
 import argparse
@@ -36,6 +44,7 @@ from checkpoint_manager import (
     STATE_RESULT_COMMITTED,
     STATE_TRAINING,
     STATE_TRAINING_COMPLETE,
+    atomic_bytes,
     atomic_json,
     sha256_file,
 )
@@ -125,6 +134,9 @@ def run_batch_spec(
     telemetries: List[Dict[str, Any]] = []
     provenances: List[str] = []
     existing_p17_modes: Dict[int, Dict[str, Dict[str, Any]]] = {}
+    active_generations: List[Optional[int]] = [None] * B
+    active_ckpt_files: List[Optional[str]] = [None] * B
+    active_ckpt_shas: List[Optional[str]] = [None] * B
 
     if resume and all(s['status'] != STATE_INITIALIZED for s in statuses):
         # Load verified per-lifetime checkpoints independently and pack!
@@ -134,15 +146,18 @@ def run_batch_spec(
         for b, (job, st_info) in enumerate(zip(jobs, statuses)):
             meta = st_info['meta']
             ck_p = st_info['ckpt_path']
-            exp_sha = meta['prev_ckpt_sha256'] if st_info.get('recovered_from_prev') else meta['current_ckpt_sha256']
+            exp_sha = st_info['ckpt_sha256']
             bundle = mgr.load_verified_checkpoint(ck_p, exp_sha)
             payloads.append(bundle['state_payload'])
             eval_curves.append(bundle['eval_curve'])
             funnels.append(bundle['funnel'])
             telemetries.append(bundle['telemetry'])
-            provenances.append(meta.get('provenance_tag', 'R6_NATIVE'))
-            if meta.get('p17_modes'):
-                existing_p17_modes[b] = dict(meta['p17_modes'])
+            provenances.append(meta.get('provenance_tag', 'R6_NATIVE') if meta else 'R6_NATIVE')
+            active_generations[b] = int(st_info['generation'])
+            active_ckpt_files[b] = st_info['ckpt_file']
+            active_ckpt_shas[b] = exp_sha
+            if st_info.get('p17_modes'):
+                existing_p17_modes[b] = dict(st_info['p17_modes'])
             last_rng = bundle.get('torch_rng')
             last_cuda_rng = bundle.get('cuda_rng')
         bst = r6.pack_compact_single_payloads(payloads, device=device, dtype=torch.float32)
@@ -268,12 +283,15 @@ def run_batch_spec(
             for b, job in enumerate(jobs):
                 telemetries[b]['elapsed_seconds'] = float(telemetries[b]['elapsed_seconds']) + seg_dt / B
                 payload_b = r6.export_compact_single_payload(bst, b)
-                mgr.commit_lifetime_checkpoint(
+                cm_meta = mgr.commit_lifetime_checkpoint(
                     job=job, identity={'job': job, 'runtime': rt_id},
                     compact_payload=payload_b, eval_curve=eval_curves[b],
                     funnel=funnels[b], telemetry=telemetries[b],
                     status=new_status, provenance_tag=provenances[b],
                 )
+                active_generations[b] = int(cm_meta['generation'])
+                active_ckpt_files[b] = cm_meta['current_ckpt_file']
+                active_ckpt_shas[b] = cm_meta['current_ckpt_sha256']
             tracker.record_ckpt(time.perf_counter() - tc0, block_cur=cur_j)
 
     # If resumed from TRAINING_COMPLETE (eval not yet complete at n_blocks), run final eval once!
@@ -295,19 +313,30 @@ def run_batch_spec(
             else:
                 eval_curves[b].append({'block': n_blocks, **ev_list[b]})
             payload_b = r6.export_compact_single_payload(bst, b)
-            mgr.commit_lifetime_checkpoint(
+            cm_meta = mgr.commit_lifetime_checkpoint(
                 job=job, identity={'job': job, 'runtime': rt_id},
                 compact_payload=payload_b, eval_curve=eval_curves[b],
                 funnel=funnels[b], telemetry=telemetries[b],
                 status=STATE_INDEPENDENT_EVAL_COMPLETE, provenance_tag=provenances[b],
             )
+            active_generations[b] = int(cm_meta['generation'])
+            active_ckpt_files[b] = cm_meta['current_ckpt_file']
+            active_ckpt_shas[b] = cm_meta['current_ckpt_sha256']
+            # New checkpoint generation invalidates any prior P17 modes
+            existing_p17_modes.pop(b, None)
 
-    # UNIFIED BATCHED P17 POST-HOC INTERVENTION (resumable per mode!)
+    # UNIFIED BATCHED P17 POST-HOC INTERVENTION (resumable per mode, generation-bound!)
     tracker.set_phase('P17')
     tp0 = time.perf_counter()
 
     def _on_mode(b_idx: int, label: str, mode_entry: Dict[str, Any]):
-        mgr.update_p17_mode_progress(jobs[b_idx]['job_id'], label, mode_entry)
+        mgr.update_p17_mode_progress(
+            jobs[b_idx]['job_id'],
+            label,
+            mode_entry,
+            expected_generation=active_generations[b_idx],
+            expected_ckpt_sha256=active_ckpt_shas[b_idx],
+        )
 
     p17_list = p17_batched.run_p17_posthoc_batched(
         bst,
@@ -333,7 +362,9 @@ def run_batch_spec(
     for b, job in enumerate(jobs):
         jid = job['job_id']
         meta = mgr.read_meta(jid)
-        ck_sha = meta['current_ckpt_sha256'] if meta else sha256_file(mgr.current_ckpt_path(jid))
+        ck_sha = active_ckpt_shas[b] or (meta['current_ckpt_sha256'] if meta else sha256_file(mgr.current_ckpt_path(jid)))
+        ck_file = active_ckpt_files[b] or (meta.get('current_ckpt_file') if meta else mgr.current_ckpt_path(jid).name)
+        ck_gen = active_generations[b] if active_generations[b] is not None else (int(meta.get('generation', 0)) if meta else 0)
         tel = telemetries[b]
         fun = funnels[b]
         slot_summary = [
@@ -353,6 +384,8 @@ def run_batch_spec(
             'batch_size_actual': B,
             'identity': {'job': job, 'runtime': rt_id},
             'completed_blocks': bst['j'][b],
+            'checkpoint_file': ck_file,
+            'checkpoint_generation': ck_gen,
             'checkpoint_sha256': ck_sha,
             'telemetry_inner_steps': len(tel['grad_scales']),
             'arm': job['arm'],
@@ -463,22 +496,180 @@ def build_jobs_from_contract(
     return jobs
 
 
+def verify_run_plan_completion(
+    out_dir: Path,
+    expected_jobs: Optional[List[Dict[str, Any]]] = None,
+    expected_rt_id: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Strictly verifies on-disk results against the exact `run_plan.json` job set & identity.
+
+    A job is counted as verified complete ONLY if:
+      - its `job_id` is in `run_plan.json`,
+      - `jobs/<job_id>/result.json` exists and parses cleanly,
+      - `res['job_id'] == job['job_id']`,
+      - `res['identity'] == {'job': job, 'runtime': expected_rt_id}`,
+      - `res['completed_blocks'] == job['n_blocks']`,
+      - the referenced checkpoint file exists and matches `res['checkpoint_sha256']`.
+    """
+    plan_path = out_dir / 'run_plan.json'
+    plan_obj: Optional[Dict[str, Any]] = None
+    if plan_path.exists():
+        plan_obj = json.loads(plan_path.read_text(encoding='utf-8'))
+
+    if expected_jobs is None:
+        if plan_obj is None:
+            return {
+                'has_run_plan': False,
+                'is_complete': False,
+                'n_planned': 0,
+                'n_verified': 0,
+                'verified_results': [],
+                'verified_job_ids': [],
+                'missing_job_ids': [],
+                'invalid_jobs': {'__run_plan__': 'Missing run_plan.json'},
+                'unexpected_result_job_ids': [],
+            }
+        expected_jobs = list(plan_obj.get('jobs', []))
+    if expected_rt_id is None and plan_obj is not None:
+        expected_rt_id = plan_obj.get('runtime_identity')
+
+    mgr = LifetimeCheckpointManager(out_dir)
+    planned_ids = [j['job_id'] for j in expected_jobs]
+    planned_set = set(planned_ids)
+    verified_results: List[Dict[str, Any]] = []
+    verified_ids: List[str] = []
+    missing_ids: List[str] = []
+    invalid_jobs: Dict[str, str] = {}
+
+    for job in expected_jobs:
+        jid = job['job_id']
+        res_p = mgr.result_path(jid)
+        if not res_p.exists():
+            missing_ids.append(jid)
+            continue
+        if expected_rt_id is None:
+            invalid_jobs[jid] = 'Missing runtime_identity in run_plan.json'
+            continue
+        try:
+            st_info = mgr.inspect_job_status(job, {'job': job, 'runtime': expected_rt_id})
+            if st_info['status'] == STATE_RESULT_COMMITTED and st_info.get('result') is not None:
+                res = st_info['result']
+                if res.get('job_id') != jid:
+                    invalid_jobs[jid] = f"job_id mismatch inside result.json: {res.get('job_id')}"
+                else:
+                    verified_results.append(res)
+                    verified_ids.append(jid)
+            else:
+                invalid_jobs[jid] = f"Expected RESULT_COMMITTED, got {st_info['status']}"
+        except CheckpointCorruptionError as exc:
+            invalid_jobs[jid] = str(exc)
+        except Exception as exc:
+            invalid_jobs[jid] = f"Verification error: {exc}"
+
+    unexpected_ids: List[str] = []
+    jobs_root = out_dir / 'jobs'
+    if jobs_root.exists():
+        for rp in sorted(jobs_root.glob('*/result.json')):
+            if rp.parent.name not in planned_set:
+                unexpected_ids.append(rp.parent.name)
+
+    is_complete = (
+        len(expected_jobs) > 0
+        and len(planned_set) == len(expected_jobs)
+        and len(verified_ids) == len(expected_jobs)
+        and len(missing_ids) == 0
+        and len(invalid_jobs) == 0
+    )
+    return {
+        'has_run_plan': plan_path.exists(),
+        'is_complete': is_complete,
+        'n_planned': len(expected_jobs),
+        'n_verified': len(verified_ids),
+        'verified_results': verified_results,
+        'verified_job_ids': sorted(verified_ids),
+        'missing_job_ids': sorted(missing_ids),
+        'invalid_jobs': invalid_jobs,
+        'unexpected_result_job_ids': sorted(unexpected_ids),
+    }
+
+
+def _stream_file_into_zip_with_sha256(
+    zf: zipfile.ZipFile,
+    src: Path,
+    arcname: str,
+) -> Optional[Dict[str, Any]]:
+    """Streams `src` ONCE directly into `zf` while computing SHA-256 and byte length on the EXACT
+    bytes written to the archive — eliminating any TOCTOU race between hashing and zipping."""
+    try:
+        with src.open('rb') as fin:
+            zinfo = zipfile.ZipInfo.from_file(src, arcname=arcname)
+            zinfo.compress_type = zipfile.ZIP_DEFLATED
+            h = hashlib.sha256()
+            nbytes = 0
+            with zf.open(zinfo, 'w') as fout:
+                while True:
+                    chunk = fin.read(65536)
+                    if not chunk:
+                        break
+                    fout.write(chunk)
+                    h.update(chunk)
+                    nbytes += len(chunk)
+        return {'bytes': nbytes, 'sha256': h.hexdigest()}
+    except FileNotFoundError:
+        return None
+
+
+def _collect_job_archive_files(jdir: Path, include_checkpoints: bool) -> List[Path]:
+    """Collects all committed/recovery files for a single job dir, including ALL retained generations
+    (`ckpt_gen_*.pt`, `p17_progress_gen_*.json`, `commit_pointer.json`) and legacy `ckpt_current.pt`
+    + `ckpt_prev.pt` + `state_meta.json`, while excluding `.tmp` files."""
+    out: List[Path] = []
+    if not jdir.is_dir():
+        return out
+    for name in ('result.json', 'commit_pointer.json', 'state_meta.json'):
+        p = jdir / name
+        if p.is_file():
+            out.append(p)
+    if include_checkpoints:
+        for p in sorted(jdir.iterdir()):
+            if not p.is_file():
+                continue
+            if '.tmp.' in p.name or p.name.endswith('.tmp'):
+                continue
+            if (
+                p.name in ('ckpt_current.pt', 'ckpt_prev.pt', 'ckpt_latest.pt')
+                or (p.name.startswith('ckpt_gen_') and p.name.endswith('.pt'))
+                or (p.name.startswith('p17_progress_gen_') and p.name.endswith('.json'))
+            ):
+                out.append(p)
+    return out
+
+
 def export_results_zip(
     out_dir: Path,
     contract: Optional[Dict[str, Any]] = None,
     partial: bool = False,
     include_checkpoints: bool = True,
     zip_path: Optional[Path] = None,
+    expected_jobs: Optional[List[Dict[str, Any]]] = None,
+    expected_rt_id: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Exports completed or partial R6 results + telemetry logs into a SHA-256 verified ZIP archive."""
-    jobs_root = out_dir / 'jobs'
-    results: List[Dict[str, Any]] = []
-    if jobs_root.exists():
-        for p in sorted(jobs_root.glob('*/result.json')):
-            try:
-                results.append(json.loads(p.read_text(encoding='utf-8')))
-            except Exception:
-                continue
+    """Exports verified R6 results + all retained checkpoint generations + telemetry logs into a
+    race-free SHA-256 verified ZIP archive.
+
+    Guarantees:
+      1. Zero TOCTOU race: every file's SHA-256 is computed on the exact byte stream written into the ZIP.
+      2. Partial/recovery archives include ALL retained generations (`ckpt_gen_*.pt`, `commit_pointer.json`,
+         `p17_progress_gen_*.json`, and legacy `ckpt_current.pt` + `ckpt_prev.pt`).
+      3. Strictly verifies completed results against `run_plan.json` job set & identity. If `partial=False`
+         is requested without 100% verified completion, exports a clearly marked PARTIAL archive with
+         `is_complete=False` instead of claiming final completion.
+    """
+    comp = verify_run_plan_completion(out_dir, expected_jobs=expected_jobs, expected_rt_id=expected_rt_id)
+    results: List[Dict[str, Any]] = comp['verified_results']
+    n_planned = comp['n_planned']
+    is_complete = comp['is_complete']
+    is_partial_actual = bool(partial or (not is_complete))
 
     by_group: Dict[str, List[Dict[str, Any]]] = {}
     for r in results:
@@ -503,68 +694,105 @@ def export_results_zip(
         }
 
     plan_path = out_dir / 'run_plan.json'
-    n_planned = len(json.loads(plan_path.read_text(encoding='utf-8'))['jobs']) if plan_path.exists() else len(results)
     ts_utc = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
     summary = {
         'engine_id': ENGINE_ID,
         'contract_id': (contract or {}).get('contract_id', 'PM-OMEGA-MC0-V22-GPU-DEV-001'),
         'exported_utc': ts_utc,
-        'is_partial': bool(partial or len(results) < n_planned),
+        'is_partial': is_partial_actual,
+        'is_complete': is_complete,
         'n_jobs_planned': n_planned,
-        'n_jobs_completed': len(results),
+        'n_jobs_verified': comp['n_verified'],
+        'n_jobs_completed': comp['n_verified'],
+        'completion_verification': {
+            'has_run_plan': comp['has_run_plan'],
+            'is_complete': is_complete,
+            'missing_count': len(comp['missing_job_ids']),
+            'invalid_count': len(comp['invalid_jobs']),
+            'unexpected_result_count': len(comp['unexpected_result_job_ids']),
+            'missing_job_ids': comp['missing_job_ids'],
+            'invalid_jobs': comp['invalid_jobs'],
+            'unexpected_result_job_ids': comp['unexpected_result_job_ids'],
+        },
         'torch_version': str(torch.__version__),
         'cuda_available': torch.cuda.is_available(),
         'cuda_device_count': torch.cuda.device_count() if torch.cuda.is_available() else 0,
-        'job_ids': sorted(r['job_id'] for r in results),
+        'job_ids': comp['verified_job_ids'],
         'group_summary': summary_rows,
     }
-    sum_name = f'summary_partial_{ts_utc}.json' if partial else 'summary_gpu_dev_r6.json'
+    sum_name = f'summary_partial_{ts_utc}.json' if is_partial_actual else 'summary_gpu_dev_r6.json'
     sum_path = out_dir / sum_name
     atomic_json(sum_path, summary)
 
     files_to_pack: List[Path] = [sum_path]
-    if plan_path.exists():
-        files_to_pack.append(plan_path)
-    for tlog in sorted(out_dir.glob('telemetry*.jsonl')):
-        files_to_pack.append(tlog)
-    for r in sorted(results, key=lambda x: x['job_id']):
-        jdir = out_dir / 'jobs' / r['job_id']
-        files_to_pack.append(jdir / 'result.json')
-        if (jdir / 'state_meta.json').exists():
-            files_to_pack.append(jdir / 'state_meta.json')
-        if include_checkpoints and (jdir / 'ckpt_current.pt').exists():
-            files_to_pack.append(jdir / 'ckpt_current.pt')
+    seen: set = {sum_path.resolve()}
 
-    if partial and include_checkpoints and jobs_root.exists():
-        seen = {p.resolve() for p in files_to_pack}
-        for p in sorted(jobs_root.glob('*/state_meta.json')) + sorted(jobs_root.glob('*/ckpt_current.pt')):
-            if p.resolve() not in seen:
+    def _add_file(p: Path):
+        if p.is_file():
+            rp = p.resolve()
+            if rp not in seen:
+                seen.add(rp)
                 files_to_pack.append(p)
-                seen.add(p.resolve())
 
-    manifest = {'engine_id': ENGINE_ID, 'exported_utc': ts_utc, 'is_partial': summary['is_partial'], 'files': {}}
-    for p in files_to_pack:
-        rel = str(p.relative_to(out_dir)).replace('\\', '/')
-        manifest['files'][rel] = {'bytes': p.stat().st_size, 'sha256': sha256_file(p)}
-    man_name = f'SHA256_MANIFEST_PARTIAL_{ts_utc}.json' if partial else 'SHA256_MANIFEST.json'
+    if plan_path.exists():
+        _add_file(plan_path)
+    for tlog in sorted(out_dir.glob('telemetry*.jsonl')):
+        _add_file(tlog)
+
+    jobs_root = out_dir / 'jobs'
+    if is_partial_actual:
+        if jobs_root.exists():
+            for jdir in sorted(jobs_root.iterdir()):
+                for p in _collect_job_archive_files(jdir, include_checkpoints=include_checkpoints):
+                    _add_file(p)
+    else:
+        for r in sorted(results, key=lambda x: x['job_id']):
+            jdir = jobs_root / r['job_id']
+            for p in _collect_job_archive_files(jdir, include_checkpoints=include_checkpoints):
+                _add_file(p)
+
+    man_name = f'SHA256_MANIFEST_PARTIAL_{ts_utc}.json' if is_partial_actual else 'SHA256_MANIFEST.json'
     man_path = out_dir / man_name
-    atomic_json(man_path, manifest)
-
     if zip_path is None:
-        zname = f'PM_OMEGA_MC0_V22_R6_PARTIAL_{ts_utc}.zip' if partial else 'PM_OMEGA_MC0_V22_R6_RESULTS.zip'
+        zname = f'PM_OMEGA_MC0_V22_R6_PARTIAL_{ts_utc}.zip' if is_partial_actual else 'PM_OMEGA_MC0_V22_R6_RESULTS.zip'
         zip_path = out_dir / zname
-    tmp_zip = zip_path.with_suffix('.zip.tmp')
+    tmp_zip = zip_path.with_name(zip_path.name + f'.tmp.{os.getpid()}')
+
+    manifest = {
+        'engine_id': ENGINE_ID,
+        'exported_utc': ts_utc,
+        'is_partial': is_partial_actual,
+        'is_complete': is_complete,
+        'n_jobs_planned': n_planned,
+        'n_jobs_verified': comp['n_verified'],
+        'files': {},
+    }
+
+    # Single-pass streaming write + SHA-256 calculation (ZERO TOCTOU race!)
     with zipfile.ZipFile(tmp_zip, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
-        for p in files_to_pack + [man_path]:
-            zf.write(p, arcname=str(p.relative_to(out_dir)).replace('\\', '/'))
+        for p in files_to_pack:
+            rel = str(p.relative_to(out_dir)).replace('\\', '/')
+            meta_entry = _stream_file_into_zip_with_sha256(zf, p, arcname=rel)
+            if meta_entry is not None:
+                manifest['files'][rel] = meta_entry
+        man_bytes = json.dumps(manifest, indent=2, allow_nan=False).encode('utf-8')
+        zf.writestr(man_name, man_bytes)
+
+    atomic_bytes(man_path, man_bytes)
     os.replace(tmp_zip, zip_path)
     return {
         'zip_path': str(zip_path),
         'zip_sha256': sha256_file(zip_path),
         'manifest_path': str(man_path),
         'summary_path': str(sum_path),
-        'n_jobs_completed': len(results),
+        'is_partial': is_partial_actual,
+        'is_complete': is_complete,
+        'n_jobs_verified': comp['n_verified'],
+        'n_jobs_completed': comp['n_verified'],
         'n_jobs_planned': n_planned,
+        'missing_count': len(comp['missing_job_ids']),
+        'invalid_count': len(comp['invalid_jobs']),
+        'unexpected_result_count': len(comp['unexpected_result_job_ids']),
     }
 
 
@@ -742,8 +970,15 @@ def main():
     )
 
     if not batches:
-        pkg = export_results_zip(out_dir, contract=contract, partial=False)
-        print(f"[OMEGA-v2.2 R6] ALL {pkg['n_jobs_completed']}/{pkg['n_jobs_planned']} JOBS ALREADY COMPLETE -> {pkg['zip_path']}", flush=True)
+        pkg = export_results_zip(out_dir, contract=contract, partial=False, expected_jobs=jobs, expected_rt_id=rt_id)
+        if not pkg['is_complete'] or pkg['n_jobs_verified'] != len(jobs):
+            print(
+                f"[OMEGA-v2.2 R6 INCOMPLETE] Verified {pkg['n_jobs_verified']}/{pkg['n_jobs_planned']} "
+                f"(missing={pkg['missing_count']}, invalid={pkg['invalid_count']}) -> {pkg['zip_path']}",
+                flush=True,
+            )
+            raise RuntimeError(f"Run plan completion verification failed: {pkg['n_jobs_verified']}/{pkg['n_jobs_planned']}")
+        print(f"[OMEGA-v2.2 R6] VERIFIED COMPLETE {pkg['n_jobs_verified']}/{pkg['n_jobs_planned']} JOBS ALREADY DONE -> {pkg['zip_path']}", flush=True)
         return
 
     queue_dir = out_dir / 'work_queue'
@@ -784,11 +1019,11 @@ def main():
                 children.append(subprocess.Popen(cmd, env=env))
             while any(p.poll() is None for p in children):
                 if any(p.poll() not in (None, 0) for p in children):
-                    pkg_p = export_results_zip(out_dir, contract=contract, partial=True)
+                    pkg_p = export_results_zip(out_dir, contract=contract, partial=True, expected_jobs=jobs, expected_rt_id=rt_id)
                     raise RuntimeError(f"Worker failed; partial results exported to {pkg_p['zip_path']}")
                 time.sleep(0.5)
             if any(p.returncode != 0 for p in children):
-                pkg_p = export_results_zip(out_dir, contract=contract, partial=True)
+                pkg_p = export_results_zip(out_dir, contract=contract, partial=True, expected_jobs=jobs, expected_rt_id=rt_id)
                 raise RuntimeError(f"Worker failed; partial results exported to {pkg_p['zip_path']}")
         finally:
             for p in children:
@@ -802,8 +1037,24 @@ def main():
                         p.kill()
                         p.wait()
 
-    pkg = export_results_zip(out_dir, contract=contract, partial=False)
-    print(f"[OMEGA-v2.2 R6] ALL {pkg['n_jobs_completed']}/{pkg['n_jobs_planned']} JOBS DONE in {time.perf_counter()-t_all:.1f}s -> {pkg['zip_path']}", flush=True)
+    # Final strict run_plan verification: NEVER print complete unless 100% of planned jobs verify!
+    pkg = export_results_zip(out_dir, contract=contract, partial=False, expected_jobs=jobs, expected_rt_id=rt_id)
+    if (not pkg['is_complete']) or (pkg['n_jobs_verified'] != len(jobs)):
+        print(
+            f"[OMEGA-v2.2 R6 INCOMPLETE] Verified {pkg['n_jobs_verified']}/{pkg['n_jobs_planned']} "
+            f"(missing={pkg['missing_count']}, invalid={pkg['invalid_count']}, unexpected={pkg['unexpected_result_count']}) "
+            f"in {time.perf_counter()-t_all:.1f}s -> {pkg['zip_path']}",
+            flush=True,
+        )
+        raise RuntimeError(
+            f"Refusing to mark run complete: verified {pkg['n_jobs_verified']}/{pkg['n_jobs_planned']} "
+            f"(missing={pkg['missing_count']}, invalid={pkg['invalid_count']})"
+        )
+    print(
+        f"[OMEGA-v2.2 R6] VERIFIED COMPLETE {pkg['n_jobs_verified']}/{pkg['n_jobs_planned']} JOBS DONE "
+        f"in {time.perf_counter()-t_all:.1f}s -> {pkg['zip_path']}",
+        flush=True,
+    )
 
 
 if __name__ == '__main__':

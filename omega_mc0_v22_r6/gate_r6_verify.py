@@ -1,8 +1,10 @@
-"""ProtoMind-OMEGA v2.2 R6 — Comprehensive 22-Point Verification & Regression Contract (V1..V22 + Base M1..M12).
+"""ProtoMind-OMEGA v2.2 R6 — Comprehensive 24-Point Verification & Regression Contract (V1..V24 + Base M1..M12).
 
-Covers ALL Section 15 verification requirements with pre-declared tolerances (never post-hoc adjusted):
+Covers ALL Section 15 verification requirements + pre-launch integrity hardening with pre-declared tolerances:
   V1:  R5/R4 vs R6 B=1 forward & eval equivalence (A0, A2, M3, M6, coupled_e3)
-  V2:  R6 B=2, 4, 8, 16 vs sequential R4 & R5 equivalence
+  V2:  R6 B=2, 4, 8, 16, 32 vs sequential R4 equivalence (matching T4 default B=32)
+  V2b: Mature B=32 (LIVE + HOLD + active Shadow Keep + Explicit-Update GCMP + M_ep) vs sequential R4
+       AND Batched P17 cap=64 multi-chunk execution & equivalence audit
   V3:  Core (theta) & Meta (eta) gradient comparison in FP64
   V4/V5: FP64 directional finite difference (< 1e-8) for total eta, Hypernetwork H_eta, & Explicit-Update GCMP
   V6:  Heterogeneous operator topology batch ([0/0, 0/1, 1/1, 2/1] LIVE/HOLD) in FP64
@@ -22,6 +24,8 @@ Covers ALL Section 15 verification requirements with pre-declared tolerances (ne
   V20: Read-only D_eval immutability & RNG isolation
   V21: Corrupted checkpoint handling (prev-gen recovery + fail-closed dual-corruption rejection)
   V22: Mature Ring-Buffer wrap-around (past M_cap) long-continuation equivalence vs R5 FIFO + SVD subspace stability audit
+  V23: Transactional checkpoint fault injection at EVERY write/replace boundary + prev-recovery re-save chain + P17 generation consistency
+  V24: Partial ZIP multi-generation retention (incl. prev), zero-TOCTOU streaming SHA-256 race test, & strict run_plan completion gate
 """
 from __future__ import annotations
 import argparse
@@ -133,7 +137,7 @@ def test_v2_batch_sizes_vs_sequential(device: str) -> Dict[str, Any]:
     cfg = OmegaConfig(**contract['arms']['M3_OMEGA_v22_JARIC_Multistep'])
     fams_pool = ['cont_hidden', 'coupled_e1', 'null']
     summary = {}
-    for B in (2, 4, 8, 16):
+    for B in (2, 4, 8, 16, 32):
         fams = [fams_pool[i % len(fams_pool)] for i in range(B)]
         roots = [52001 + i for i in range(B)]
         n_blocks = 4 if B <= 8 else 2
@@ -157,6 +161,186 @@ def test_v2_batch_sizes_vs_sequential(device: str) -> Dict[str, Any]:
         assert topo_ok and max_bl < TOLERANCES['fp32_b_loss'] and max_th < TOLERANCES['fp32_theta'] and max_et < TOLERANCES['fp32_eta']
         summary[f'B={B}'] = {'blocks': n_blocks, 'max_B_loss_diff': max_bl, 'max_theta_diff': max_th, 'max_eta_diff': max_et}
     return {'status': 'PASS', 'batches': summary}
+
+
+def test_v2b_mature_b32_and_p17_cap64(device: str) -> Dict[str, Any]:
+    """Verifies T4 default production scale:
+      1. Mature B=32 batch with heterogeneous LIVE (0/1/2), HOLD (0/1), active Shadow Keep,
+         Explicit-Update GCMP (`M6_OMEGA_v22_ExplicitGCMP`), and populated M_ep vs 32 sequential R4 runs.
+      2. Batched P17 with `max_p17_batch_size=64` across all 32 mature lifetimes (>64 total branches,
+         exercising full cap=64 chunk + multi-chunk accumulation), verified for:
+           - exact chunking (`max_chunk == 64`, `n_chunks >= 2`),
+           - zero parent mutation & RNG preservation,
+           - exact cap=64 vs cap=16 invariance across all 32 lifetimes,
+           - direct equivalence vs R5 sequential `run_p17_posthoc_single` across stratified chunk-0,
+             chunk-boundary, and chunk-1 lifetimes."""
+    contract = _load_contract()
+    B = 32
+    fams_pool = ['cont_hidden', 'coupled_e1', 'null']
+    cfg = OmegaConfig(**contract['arms']['M6_OMEGA_v22_ExplicitGCMP'])
+    cfg.warmup_blocks = 100
+    cfg.H_struct = 3
+    fams = [fams_pool[i % len(fams_pool)] for i in range(B)]
+    roots = [54001 + i for i in range(B)]
+
+    bst = r6.batched_state_init(fams, roots, cfgs=[cfg] * B, device=device, dtype=torch.float32)
+    for _ in range(2):
+        r6.omega_block_batched(bst, diagnostics=False)
+
+    # Construct rich heterogeneous mature B=32 topologies:
+    #   i % 4 == 0: 0 LIVE + 1 HOLD (M_ep populated, 2 P17 modes)
+    #   i % 4 == 1: 1 LIVE + 0 HOLD + active Shadow (4 P17 modes)
+    #   i % 4 == 2: 1 LIVE + 1 HOLD + active Shadow (4 P17 modes)
+    #   i % 4 == 3: 2 LIVE + 1 HOLD + active Shadow (4 P17 modes)
+    # Total P17 branches = 8*2 + 24*4 = 112 branches -> chunks [64, 48] at cap=64!
+    first_holds = {}
+    for i in range(B):
+        sl, _ = r6.spawn_hold_from_mep_batched_one(bst, i, force_spawn=True)
+        assert sl is not None
+        first_holds[i] = sl
+    r6.omega_block_batched(bst, diagnostics=False)
+    for i in range(B):
+        if i % 4 >= 1:
+            r6.promote_hold_to_live_batched_one(bst, i, first_holds[i], g_final=0.35, promo_source='FORCED_MECHANICAL')
+    second_holds = {}
+    for i in range(B):
+        if i % 4 in (2, 3):
+            sl2, _ = r6.spawn_hold_from_mep_batched_one(bst, i, force_spawn=True)
+            assert sl2 is not None
+            second_holds[i] = sl2
+    r6.omega_block_batched(bst, diagnostics=False)
+    # Snapshot into 32 singles to attach active Shadow Keep identically for BOTH sequential refs & batched state!
+    refs = [r6.unpack_single_state(bst, i) for i in range(B)]
+    for i in range(B):
+        if i % 4 == 3:
+            r6.promote_hold_to_live_batched_one(bst, i, second_holds[i], g_final=0.28, promo_source='FORCED_MECHANICAL')
+            # Sync refs[i] from promoted bst[i], then spawn an additional HOLD + attach active Shadow Keep
+            refs[i] = r6.unpack_single_state(bst, i)
+            pre = om._clone_for_shadow(refs[i])
+            sl3, _ = om.spawn_hold_from_mep(refs[i], refs[i]['cfg'], force_spawn=True)
+            assert sl3 is not None
+            m, _, _ = om._valid_struct_mask(refs[i], cfg)
+            refs[i].update(
+                shadow=pre, shadow_remaining=3, shadow_live_losses=[], shadow_keep_losses=[],
+                shadow_action_meta={
+                    'summary': om._epistemic_summary_vec(refs[i], refs[i]['logs'][-1]['B_loss']).cpu(),
+                    'action_idx': 1, 'action_name': 'SPAWN', 'mask': m.cpu(),
+                },
+            )
+        elif i % 4 in (1, 2):
+            pre = om._clone_for_shadow(refs[i])
+            m, _, _ = om._valid_struct_mask(refs[i], cfg)
+            refs[i].update(
+                shadow=pre, shadow_remaining=2, shadow_live_losses=[], shadow_keep_losses=[],
+                shadow_action_meta={
+                    'summary': om._epistemic_summary_vec(refs[i], refs[i]['logs'][-1]['B_loss']).cpu(),
+                    'action_idx': 0, 'action_name': 'KEEP', 'mask': m.cpu(),
+                },
+            )
+
+    # Pack exact same 32 mature singles into R6 B=32 (with 24 active shadows in Persistent Shadow Pool!)
+    bst = r6.pack_single_states(refs, device=device, dtype=torch.float32)
+    assert r6.active_shadow_count(bst) == 24
+
+    max_bl, max_th, max_et, max_ze = 0.0, 0.0, 0.0, 0.0
+    topo_ok = True
+    for _ in range(2):
+        rb_list = r6.omega_block_batched(bst, diagnostics=False)
+        rr_list = [om.omega_block(refs[i], diagnostics=False) for i in range(B)]
+        for i in range(B):
+            max_bl = max(max_bl, abs(rr_list[i]['B_loss'] - rb_list[i]['B_loss']))
+            if (rr_list[i]['struct_event']['action'], rr_list[i]['n_live'], rr_list[i]['n_hold']) != (
+                rb_list[i]['struct_event']['action'], rb_list[i]['n_live'], rb_list[i]['n_hold']
+            ):
+                topo_ok = False
+    for i in range(B):
+        d = _compare_single_vs_batched_slice(refs[i], bst, i)
+        max_th = max(max_th, d['theta'])
+        max_et = max(max_et, d['eta'])
+        max_ze = max(max_ze, d['zeta'])
+
+    # Independent eval parity on stratified mature indices across B=32
+    eval_idxs = [0, 1, 2, 3, 15, 16, 30, 31]
+    ev_bat = r6.evaluate_independent_batched(bst, stream=501, episodes=1, eval_steps=32, compute_slot_knockouts=True)
+    max_ev_d = 0.0
+    for i in eval_idxs:
+        ev_seq = om.evaluate_independent(refs[i], stream=501, episodes=1, eval_steps=32, compute_slot_knockouts=True)
+        max_ev_d = max(
+            max_ev_d,
+            *(abs(ev_seq[k] - ev_bat[i][k]) for k in ('eval_loss', 'signed_action_err', 'action_blocked_nll', 'action_shuffled_nll')),
+        )
+
+    assert topo_ok, "Mature B=32 topology mismatch vs sequential R4"
+    assert max_bl < TOLERANCES['fp32_b_loss'], f"Mature B=32 B_loss diff={max_bl}"
+    assert max_th < TOLERANCES['fp32_theta'], f"Mature B=32 theta diff={max_th}"
+    assert max_et < TOLERANCES['fp32_eta'], f"Mature B=32 eta diff={max_et}"
+    assert max_ev_d < TOLERANCES['fp32_eval_loss'], f"Mature B=32 eval diff={max_ev_d}"
+
+    # Part 2: Batched P17 with max_p17_batch_size=64 on ALL 32 mature lifetimes (112 branches -> [64, 48])!
+    th_before = r6.batched_param_hashes(bst['theta'], B, is_theta=True)
+    et_before = r6.batched_param_hashes(bst['eta'], B, is_theta=False)
+    clocks_before = [w.clock for w in bst['worlds']]
+    rng_before = torch.get_rng_state().clone()
+
+    chunk_progress: List[int] = []
+    def _on_prog(done_i: int, tot_i: int, _dt: float):
+        chunk_progress.append(done_i)
+
+    p17_cap64 = p17_batched.run_p17_posthoc_batched(
+        bst, n_probe_blocks=1, stream=801, episodes=1, eval_steps=32,
+        max_p17_batch_size=64, on_progress=_on_prog,
+    )
+    assert r6.batched_param_hashes(bst['theta'], B, is_theta=True) == th_before
+    assert r6.batched_param_hashes(bst['eta'], B, is_theta=False) == et_before
+    assert [w.clock for w in bst['worlds']] == clocks_before
+    assert torch.equal(torch.get_rng_state(), rng_before)
+
+    chunk_sizes = [chunk_progress[0]] + [chunk_progress[k] - chunk_progress[k - 1] for k in range(1, len(chunk_progress))]
+    assert len(chunk_sizes) >= 2 and chunk_sizes[0] == 64 and sum(chunk_sizes) == 112, f"Unexpected P17 cap64 chunks: {chunk_sizes}"
+
+    # Verify cap=64 vs cap=16 invariance across ALL 32 lifetimes!
+    p17_cap16 = p17_batched.run_p17_posthoc_batched(
+        bst, n_probe_blocks=1, stream=801, episodes=1, eval_steps=32,
+        max_p17_batch_size=16,
+    )
+    max_cap_bl_d, max_cap_nll_d = 0.0, 0.0
+    for b in range(B):
+        assert p17_cap64[b]['paired_external_experience_verified'] is True
+        assert set(p17_cap64[b]['modes'].keys()) == set(p17_cap16[b]['modes'].keys())
+        for ml in p17_cap64[b]['modes']:
+            assert p17_cap64[b]['modes'][ml]['external_experience_sha256'] == p17_cap16[b]['modes'][ml]['external_experience_sha256']
+            max_cap_bl_d = max(max_cap_bl_d, abs(p17_cap64[b]['modes'][ml]['mean_probe_B_loss'] - p17_cap16[b]['modes'][ml]['mean_probe_B_loss']))
+            max_cap_nll_d = max(max_cap_nll_d, abs(p17_cap64[b]['modes'][ml]['post_probe_eval_nll'] - p17_cap16[b]['modes'][ml]['post_probe_eval_nll']))
+    assert max_cap_bl_d < TOLERANCES['fp32_p17_diff'] and max_cap_nll_d < TOLERANCES['fp32_p17_diff']
+
+    # Direct equivalence vs R5 sequential P17 across stratified lifetimes spanning chunk 0, split boundary (b=17/18), and chunk 1!
+    p17_seq_idxs = [0, 3, 17, 18, 19, 31]
+    max_seq_bl_d, max_seq_nll_d = 0.0, 0.0
+    for b in p17_seq_idxs:
+        st_s = r6.unpack_single_state(bst, b)
+        p17_seq = runner_r5.run_p17_posthoc_single(st_s, n_probe_blocks=1, stream=801, episodes=1, eval_steps=32)
+        assert set(p17_cap64[b]['modes'].keys()) == set(p17_seq['modes'].keys())
+        for ml in p17_seq['modes']:
+            assert p17_cap64[b]['modes'][ml]['external_experience_sha256'] == p17_seq['modes'][ml]['external_experience_sha256']
+            max_seq_bl_d = max(max_seq_bl_d, abs(p17_cap64[b]['modes'][ml]['mean_probe_B_loss'] - p17_seq['modes'][ml]['mean_probe_B_loss']))
+            max_seq_nll_d = max(max_seq_nll_d, abs(p17_cap64[b]['modes'][ml]['post_probe_eval_nll'] - p17_seq['modes'][ml]['post_probe_eval_nll']))
+    assert max_seq_bl_d < TOLERANCES['fp32_p17_diff'] and max_seq_nll_d < TOLERANCES['fp32_p17_diff']
+
+    return {
+        'status': 'PASS',
+        'mature_B32_max_B_loss_diff': max_bl,
+        'mature_B32_max_theta_diff': max_th,
+        'mature_B32_max_eta_diff': max_et,
+        'mature_B32_max_zeta_diff': max_ze,
+        'mature_B32_eval_diff': max_ev_d,
+        'p17_cap64_chunk_sizes': chunk_sizes,
+        'p17_cap64_vs_cap16_B_loss_diff': max_cap_bl_d,
+        'p17_cap64_vs_cap16_nll_diff': max_cap_nll_d,
+        'p17_cap64_vs_seq_R5_B_loss_diff': max_seq_bl_d,
+        'p17_cap64_vs_seq_R5_nll_diff': max_seq_nll_d,
+        'parent_immutable': True,
+        'rng_isolated': True,
+    }
 
 
 def test_v3_core_and_meta_gradients(device: str) -> Dict[str, Any]:
@@ -923,7 +1107,308 @@ def test_v22_ring_buffer_wraparound_and_long_continuation(device: str) -> Dict[s
     }
 
 
-def run_all_r6_verifications(device: str = 'cpu', run_base_m1_m12: bool = True) -> Dict[str, Any]:
+def test_v23_checkpoint_fault_injection_and_p17_gen_consistency(device: str) -> Dict[str, Any]:
+    """Exhaustively fault-injects EVERY write/replace boundary in `checkpoint_manager.py`, verifies:
+      1. Crash at ANY boundary (`after_ckpt_tmp_write`, `after_ckpt_replace`, `after_p17_tmp_write`,
+         `after_p17_replace`, `after_pointer_tmp_write`, `after_pointer_replace`, `after_gc`) leaves
+         a 100% verifiable committed generation on disk with zero false `FAILED_CORRUPT`.
+      2. Recovery from `prev` after corrupting `current`, followed by advancing and re-saving,
+         correctly chains `prev` to the verified recovered generation (NOT the corrupt file) and
+         survives a subsequent corruption of the new generation.
+      3. P17 mode progress is strictly bound to `(job_id, generation, ckpt_file, ckpt_sha256)`:
+         - fault injection during `update_p17_mode_progress` preserves consistency,
+         - falling back to an older generation discards stale P17 modes from the corrupt generation,
+         - tampered generation/SHA in `p17_progress_gen_*.json` or mismatched `expected_generation`
+           is rejected fail-closed with `CheckpointCorruptionError`."""
+
+    class _InjectedCrash(RuntimeError):
+        pass
+
+    contract = _load_contract()
+    job = runner_r6.build_jobs_from_contract(
+        contract, smoke=True, filter_arms=['M3_OMEGA_v22_JARIC_Multistep'], filter_families=['cont_hidden']
+    )[0]
+    rt_id = runner_r6.runtime_identity(device, 16, 32)
+    ident = {'job': job, 'runtime': rt_id}
+    cfg = OmegaConfig(**job['cfg_kwargs'])
+
+    tested_stages: List[str] = []
+    # Part A: Fault injection at EVERY commit_lifetime_checkpoint boundary (starting from 2 committed gens!)
+    all_stages = [
+        'after_ckpt_tmp_write',
+        'after_ckpt_replace',
+        'after_p17_tmp_write',
+        'after_p17_replace',
+        'after_pointer_tmp_write',
+        'after_pointer_replace',
+        'after_gc',
+    ]
+    for stage in all_stages:
+        with tempfile.TemporaryDirectory() as td:
+            mgr = cm.LifetimeCheckpointManager(Path(td))
+            bs = r6.batched_state_init([job['family']], [job['root']], cfgs=[cfg], device=device)
+            # Commit gen 1 (block 1) and gen 2 (block 2) cleanly first
+            r6.omega_block_batched(bs, diagnostics=False)
+            m1 = mgr.commit_lifetime_checkpoint(job, ident, r6.export_compact_single_payload(bs, 0), [], {}, {}, cm.STATE_TRAINING)
+            r6.omega_block_batched(bs, diagnostics=False)
+            m2 = mgr.commit_lifetime_checkpoint(job, ident, r6.export_compact_single_payload(bs, 0), [], {}, {}, cm.STATE_TRAINING)
+            assert m1['generation'] == 1 and m2['generation'] == 2
+
+            # Advance to block 4 (with eval_complete + p17_modes so p17 stages fire!)
+            r6.omega_block_batched(bs, diagnostics=False)
+            r6.omega_block_batched(bs, diagnostics=False)
+            p17_stub = {'normal': {'external_experience_sha256': 'a' * 64, 'mean_probe_B_loss': 0.5, 'post_probe_eval_nll': 0.5, 'post_probe_signed_action_err': 0.1, 'post_probe_theta_hash': '0' * 16}}
+
+            def _hook(s: str, target: str = stage):
+                if s == target:
+                    raise _InjectedCrash(f"Simulated kill -9 at {s}")
+
+            crashed = False
+            try:
+                mgr.commit_lifetime_checkpoint(
+                    job, ident, r6.export_compact_single_payload(bs, 0),
+                    [], {}, {}, cm.STATE_P17_IN_PROGRESS, p17_modes=p17_stub, fault_hook=_hook,
+                )
+            except _InjectedCrash:
+                crashed = True
+            assert crashed, f"Fault hook did not fire for stage={stage}"
+
+            # Inspect & load after crash — MUST NEVER be FAILED_CORRUPT!
+            rec = mgr.inspect_job_status(job, ident)
+            bundle = mgr.load_verified_checkpoint(rec['ckpt_path'], rec['ckpt_sha256'])
+            if stage in ('after_pointer_replace', 'after_gc'):
+                # Atomic commit pointer already flipped -> gen 3 (block 4) is active and verified!
+                assert rec['generation'] == 3 and rec['completed_blocks'] == 4 and bundle['generation'] == 3
+                assert 'normal' in rec['p17_modes']
+            else:
+                # Crash before atomic pointer flip -> gen 2 (block 2) MUST be intact and active!
+                assert rec['generation'] == 2 and rec['completed_blocks'] == 2 and bundle['generation'] == 2
+                assert rec.get('recovered_from_prev') is False
+                assert rec['p17_modes'] == {}
+                # Next commit after recovery MUST allocate monotonic non-colliding gen (> on-disk orphan gen 3 if written)!
+                m_next = mgr.commit_lifetime_checkpoint(job, ident, r6.export_compact_single_payload(bs, 0), [], {}, {}, cm.STATE_INDEPENDENT_EVAL_COMPLETE)
+                assert m_next['generation'] >= 3
+                assert m_next['prev_generation'] == 2
+                rec2 = mgr.inspect_job_status(job, ident)
+                assert rec2['generation'] == m_next['generation'] and rec2['completed_blocks'] == 4
+            tested_stages.append(stage)
+
+    # Part B: Recover from `prev` after corrupting `current`, then re-save and verify chain + P17 generation consistency!
+    with tempfile.TemporaryDirectory() as td:
+        mgr = cm.LifetimeCheckpointManager(Path(td))
+        bs = r6.batched_state_init([job['family']], [job['root']], cfgs=[cfg], device=device)
+        r6.omega_block_batched(bs, diagnostics=False)
+        m1 = mgr.commit_lifetime_checkpoint(job, ident, r6.export_compact_single_payload(bs, 0), [], {}, {}, cm.STATE_TRAINING)
+        for _ in range(3):
+            r6.omega_block_batched(bs, diagnostics=False)
+        m2 = mgr.commit_lifetime_checkpoint(job, ident, r6.export_compact_single_payload(bs, 0), [], {}, {}, cm.STATE_INDEPENDENT_EVAL_COMPLETE)
+
+        mode_a = {'external_experience_sha256': 'b' * 64, 'mean_probe_B_loss': 0.4, 'post_probe_eval_nll': 0.4, 'post_probe_signed_action_err': 0.05, 'post_probe_theta_hash': '1' * 16}
+        mode_b = {'external_experience_sha256': 'b' * 64, 'mean_probe_B_loss': 0.5, 'post_probe_eval_nll': 0.5, 'post_probe_signed_action_err': 0.06, 'post_probe_theta_hash': '2' * 16}
+
+        # Fault-inject P17 mode progress right after p17 sidecar replace (before commit_pointer update)
+        try:
+            mgr.update_p17_mode_progress(
+                job['job_id'], 'normal', mode_a,
+                expected_generation=m2['generation'], expected_ckpt_sha256=m2['current_ckpt_sha256'],
+                fault_hook=lambda s: (_ for _ in ()).throw(_InjectedCrash(s)) if s == 'after_p17_replace' else None,
+            )
+            raise AssertionError("Expected crash at after_p17_replace")
+        except _InjectedCrash:
+            pass
+        # Inspect MUST recover verified 'normal' mode from generation-bound sidecar!
+        st_after_p17_crash = mgr.inspect_job_status(job, ident)
+        assert st_after_p17_crash['generation'] == 2 and 'normal' in st_after_p17_crash['p17_modes']
+        assert st_after_p17_crash['status'] == cm.STATE_P17_IN_PROGRESS
+
+        # Wrong expected_generation MUST fail-closed!
+        rejected_wrong_gen = False
+        try:
+            mgr.update_p17_mode_progress(job['job_id'], 'basis_blocked', mode_b, expected_generation=999)
+        except cm.CheckpointCorruptionError:
+            rejected_wrong_gen = True
+        assert rejected_wrong_gen
+
+        # Now corrupt gen 2 checkpoint -> inspect MUST fall back to gen 1 (block 1) AND discard gen 2's P17 modes!
+        mgr.gen_ckpt_path(job['job_id'], 2).write_bytes(b'CORRUPTED_GEN_2')
+        rec_prev = mgr.inspect_job_status(job, ident)
+        assert rec_prev['recovered_from_prev'] is True and rec_prev['generation'] == 1 and rec_prev['completed_blocks'] == 1
+        assert rec_prev['p17_modes'] == {}, "Stale P17 modes from corrupt gen 2 leaked onto recovered gen 1!"
+
+        # Re-save after recovering from prev -> new gen 3 MUST chain prev -> gen 1 (verified), NOT corrupt gen 2!
+        m3 = mgr.commit_lifetime_checkpoint(job, ident, r6.export_compact_single_payload(bs, 0), [], {}, {}, cm.STATE_INDEPENDENT_EVAL_COMPLETE)
+        assert m3['generation'] == 3 and m3['prev_generation'] == 1 and m3['prev_ckpt_sha256'] == m1['current_ckpt_sha256']
+        assert not mgr.gen_ckpt_path(job['job_id'], 2).exists(), "Corrupt gen 2 should be pruned after gen 3 commits"
+        assert mgr.gen_ckpt_path(job['job_id'], 1).exists() and mgr.gen_ckpt_path(job['job_id'], 3).exists()
+
+        # Corrupt gen 3 too -> MUST still recover cleanly from verified gen 1!
+        mgr.gen_ckpt_path(job['job_id'], 3).write_bytes(b'CORRUPTED_GEN_3')
+        rec_prev2 = mgr.inspect_job_status(job, ident)
+        assert rec_prev2['recovered_from_prev'] is True and rec_prev2['generation'] == 1 and rec_prev2['completed_blocks'] == 1
+
+        # Tamper with generation-bound P17 file SHA -> MUST fail-closed with CheckpointCorruptionError!
+        bad_p17 = {
+            'schema': cm.P17_PROGRESS_SCHEMA, 'job_id': job['job_id'], 'generation': 1,
+            'ckpt_file': m1['current_ckpt_file'], 'ckpt_sha256': 'f' * 64,
+            'completed_blocks': 1, 'modes': {'normal': mode_a},
+        }
+        mgr.gen_p17_path(job['job_id'], 1).write_text(json.dumps(bad_p17), encoding='utf-8')
+        rejected_tampered_p17 = False
+        try:
+            mgr.inspect_job_status(job, ident)
+        except cm.CheckpointCorruptionError:
+            rejected_tampered_p17 = True
+        assert rejected_tampered_p17
+
+    return {
+        'status': 'PASS',
+        'fault_injected_stages': tested_stages,
+        'prev_recovery_resave_chain_verified': True,
+        'p17_generation_binding_verified': True,
+        'p17_tamper_fail_closed': True,
+    }
+
+
+def test_v24_runner_zip_race_and_completion_gate(device: str) -> Dict[str, Any]:
+    """Verifies Requirement 3:
+      1. Partial ZIP preserves ALL retained checkpoint generations (incl. prev & legacy `ckpt_prev.pt`
+         + `commit_pointer.json` + `p17_progress_gen_*.json`).
+      2. Zero TOCTOU race between SHA-256 computation and ZIP writing under concurrent file mutation.
+      3. Strict `run_plan.json` job-set & identity verification: refuses to report completion when
+         any planned job is missing, even if stray/unexpected `result.json` files exist or when an
+         identity is mismatched; passes ONLY when 100% of planned jobs verify cleanly."""
+    import hashlib
+    import zipfile
+
+    contract = _load_contract()
+    jobs = runner_r6.build_jobs_from_contract(
+        contract, smoke=True,
+        filter_arms=['A0_NLL_Only', 'M3_OMEGA_v22_JARIC_Multistep'],
+        filter_families=['cont_hidden', 'coupled_e1'],
+    )[:3]
+    rt_id = runner_r6.runtime_identity(device, 16, 32)
+
+    with tempfile.TemporaryDirectory() as td:
+        out_dir = Path(td)
+        mgr = cm.LifetimeCheckpointManager(out_dir)
+        cm.atomic_json(out_dir / 'run_plan.json', {
+            'engine_id': r6.ENGINE_ID,
+            'batch_policy': {'batch_size_cap': 16, 'p17_batch_cap': 32},
+            'runtime_identity': rt_id,
+            'n_jobs_total': len(jobs),
+            'jobs': jobs,
+        })
+
+        # Create 2 completed jobs + 1 in-progress job (with 2 retained generations + P17 sidecar + legacy ckpt_prev.pt)
+        from telemetry_r6 import TelemetryTracker
+        tr = TelemetryTracker(out_dir / 'telemetry_worker_0.jsonl', 'TEST', device, 3, 2, heartbeat_seconds=60.0)
+        for idx in (0, 1):
+            sp = {'batch_id': f'b{idx}', 'batch_idx': idx, 'stage': 'TRAIN', 'jobs': [jobs[idx]]}
+            runner_r6.run_batch_spec(sp, out_dir, device, rt_id, 32, tr, resume=False)
+
+        # Job 2 in-progress with gen 1 + gen 2 + legacy ckpt_prev.pt sentinel
+        j2 = jobs[2]
+        bs2 = r6.batched_state_init([j2['family']], [j2['root']], cfgs=[OmegaConfig(**j2['cfg_kwargs'])], device=device)
+        ev2_0 = r6.evaluate_independent_batched(bs2, stream=j2['eval_stream'], episodes=1, eval_steps=16)[0]
+        ec2 = [{'block': 0, **ev2_0}]
+        fun2 = {'spawn_policy_attempts': 0, 'hold_spawns': 0, 'matured_cids': [], 'promo_eval_cids': [], 'promo_elig_cids': [], 'actual_live_promotions': 0, 'hold_retirements': 0, 'revise_events': 0}
+        tel2 = {'params_start': r6._count_params_single(bs2, 0), 'grad_scales': [], 'raw_grads': [], 'eff_grads': [], 'step_norms': [], 'meta_steps': [], 'alpha_ancs': [], 'parity_max_A': 0.0, 'parity_max_B': 0.0, 'elapsed_seconds': 0.1}
+        r6.omega_block_batched(bs2, diagnostics=False)
+        mgr.commit_lifetime_checkpoint(j2, {'job': j2, 'runtime': rt_id}, r6.export_compact_single_payload(bs2, 0), ec2, fun2, tel2, cm.STATE_TRAINING)
+        r6.omega_block_batched(bs2, diagnostics=False)
+        mgr.commit_lifetime_checkpoint(j2, {'job': j2, 'runtime': rt_id}, r6.export_compact_single_payload(bs2, 0), ec2, fun2, tel2, cm.STATE_TRAINING)
+        # Also drop a legacy `ckpt_prev.pt` in job 2 dir to verify legacy prev inclusion too!
+        (mgr.job_dir(j2['job_id']) / 'ckpt_prev.pt').write_bytes(b'LEGACY_PREV_BYTES')
+
+        # Inject a STRAY 3rd result.json NOT in run_plan.json (naive count would see 3/3!)
+        stray_dir = out_dir / 'jobs' / 'r6__smoke__STRAY__fake__r999__deadbeef'
+        stray_dir.mkdir(parents=True, exist_ok=True)
+        (stray_dir / 'result.json').write_text(
+            (mgr.result_path(jobs[0]['job_id'])).read_text(encoding='utf-8'), encoding='utf-8'
+        )
+
+        # Check strict run_plan verification: MUST see 2/3 verified, 1 missing, 1 unexpected, is_complete=False!
+        comp = runner_r6.verify_run_plan_completion(out_dir, expected_jobs=jobs, expected_rt_id=rt_id)
+        assert comp['is_complete'] is False
+        assert comp['n_verified'] == 2 and comp['n_planned'] == 3
+        assert len(comp['missing_job_ids']) == 1 and len(comp['unexpected_result_job_ids']) == 1
+
+        # Requesting partial=False when incomplete MUST refuse final name & return is_complete=False, is_partial=True!
+        pkg_inc = runner_r6.export_results_zip(out_dir, contract=contract, partial=False, expected_jobs=jobs, expected_rt_id=rt_id)
+        assert pkg_inc['is_complete'] is False and pkg_inc['is_partial'] is True
+        assert 'PARTIAL' in Path(pkg_inc['zip_path']).name
+
+        # Verify partial ZIP contains BOTH retained generations (gen 1 & gen 2), commit_pointer.json, AND legacy ckpt_prev.pt!
+        with zipfile.ZipFile(pkg_inc['zip_path']) as zf:
+            names = set(zf.namelist())
+            p2_pref = f"jobs/{j2['job_id']}"
+            assert f'{p2_pref}/commit_pointer.json' in names
+            assert f'{p2_pref}/ckpt_gen_000001.pt' in names
+            assert f'{p2_pref}/ckpt_gen_000002.pt' in names
+            assert f'{p2_pref}/ckpt_prev.pt' in names
+
+        # Zero-TOCTOU Race Test: continuously mutate telemetry_worker_0.jsonl while exporting 5 partial ZIPs!
+        tlog = out_dir / 'telemetry_worker_0.jsonl'
+        tlog.write_text('{"init": true}\n', encoding='utf-8')
+        stop_ev = threading.Event()
+        def _mutator():
+            n = 0
+            while not stop_ev.is_set():
+                with tlog.open('ab') as f:
+                    f.write(f'{{"tick": {n}, "pad": "{"x" * 2048}"}}\n'.encode('utf-8'))
+                n += 1
+                time.sleep(0.001)
+        mt = threading.Thread(target=_mutator, daemon=True)
+        mt.start()
+        try:
+            for k in range(5):
+                zp = out_dir / f'race_test_{k}.zip'
+                pkg_r = runner_r6.export_results_zip(out_dir, contract=contract, partial=True, zip_path=zp)
+                with zipfile.ZipFile(pkg_r['zip_path']) as zf:
+                    assert zf.testzip() is None
+                    mnames = [n for n in zf.namelist() if n.startswith('SHA256_MANIFEST')]
+                    man = json.loads(zf.read(mnames[0]))
+                    for rel, meta in man['files'].items():
+                        b = zf.read(rel)
+                        assert len(b) == meta['bytes'] and hashlib.sha256(b).hexdigest() == meta['sha256'], f"TOCTOU SHA mismatch on {rel}"
+        finally:
+            stop_ev.set()
+            mt.join(timeout=5)
+
+        # Complete job 2, then tamper with its identity -> MUST still be is_complete=False (invalid_count=1)!
+        (mgr.job_dir(j2['job_id']) / 'ckpt_prev.pt').unlink(missing_ok=True)
+        sp2 = {'batch_id': 'b2', 'batch_idx': 2, 'stage': 'TRAIN', 'jobs': [j2]}
+        runner_r6.run_batch_spec(sp2, out_dir, device, rt_id, 32, tr, resume=True)
+        res2_p = mgr.result_path(j2['job_id'])
+        orig_res2 = res2_p.read_text(encoding='utf-8')
+        bad_res2 = json.loads(orig_res2)
+        bad_res2['identity']['runtime']['batch_size_cap'] = 999
+        res2_p.write_text(json.dumps(bad_res2), encoding='utf-8')
+        comp_bad = runner_r6.verify_run_plan_completion(out_dir, expected_jobs=jobs, expected_rt_id=rt_id)
+        assert comp_bad['is_complete'] is False and len(comp_bad['invalid_jobs']) == 1
+
+        # Restore valid result.json -> NOW 3/3 exact planned jobs verify complete!
+        res2_p.write_text(orig_res2, encoding='utf-8')
+        pkg_ok = runner_r6.export_results_zip(out_dir, contract=contract, partial=False, expected_jobs=jobs, expected_rt_id=rt_id)
+        assert pkg_ok['is_complete'] is True and pkg_ok['is_partial'] is False
+        assert pkg_ok['n_jobs_verified'] == 3 and pkg_ok['n_jobs_planned'] == 3
+        assert Path(pkg_ok['zip_path']).name == 'PM_OMEGA_MC0_V22_R6_RESULTS.zip'
+
+    return {
+        'status': 'PASS',
+        'partial_zip_multi_gen_and_prev_included': True,
+        'toctou_race_5x_clean': True,
+        'stray_job_rejected': True,
+        'identity_mismatch_rejected': True,
+        'exact_plan_complete_verified': True,
+    }
+
+
+def run_all_r6_verifications(
+    device: str = 'cpu',
+    run_base_m1_m12: bool = True,
+    only_checks: List[str] | None = None,
+) -> Dict[str, Any]:
     torch.set_num_threads(1)
     if device.startswith('cuda'):
         torch.use_deterministic_algorithms(True)
@@ -936,12 +1421,14 @@ def run_all_r6_verifications(device: str = 'cpu', run_base_m1_m12: bool = True) 
         'device_name': torch.cuda.get_device_name(device) if device.startswith('cuda') else 'cpu',
         'torch_version': str(torch.__version__),
         'tolerances_predeclared': TOLERANCES,
+        'only_checks': only_checks,
         'checks': {},
     }
 
     checks = [
         ('V1_b1_equivalence', lambda: test_v1_b1_equivalence(device)),
-        ('V2_batch_2_4_8_16_vs_seq', lambda: test_v2_batch_sizes_vs_sequential(device)),
+        ('V2_batch_2_4_8_16_32_vs_seq', lambda: test_v2_batch_sizes_vs_sequential(device)),
+        ('V2b_mature_B32_and_P17_cap64', lambda: test_v2b_mature_b32_and_p17_cap64(device)),
         ('V3_core_and_meta_grads', lambda: test_v3_core_and_meta_gradients(device)),
         ('V4_V5_fp64_fd_hyper_gcmp', lambda: test_v4_v5_fp64_fd_hyper_gcmp(device)),
         ('V6_heterogeneous_topology', lambda: test_v6_heterogeneous_topology(device)),
@@ -958,15 +1445,20 @@ def run_all_r6_verifications(device: str = 'cpu', run_base_m1_m12: bool = True) 
         ('V19_two_gpu_sched_queue', lambda: test_v19_two_gpu_scheduling_and_queue()),
         ('V20_readonly_eval_rng', lambda: test_v20_readonly_eval_and_rng_isolation(device)),
         ('V22_ring_wrap_svd_audit', lambda: test_v22_ring_buffer_wraparound_and_long_continuation(device)),
+        ('V23_ckpt_fault_inj_p17_gen', lambda: test_v23_checkpoint_fault_injection_and_p17_gen_consistency(device)),
+        ('V24_zip_race_completion_gate', lambda: test_v24_runner_zip_race_and_completion_gate(device)),
     ]
+    selected = set(only_checks) if only_checks else None
     for name, fn in checks:
+        if selected is not None and name not in selected:
+            continue
         ts = time.perf_counter()
         res = fn()
         res['seconds'] = round(time.perf_counter() - ts, 3)
         results['checks'][name] = res
         print(f"  [PASS] {name:30s} ({res['seconds']:.2f}s)", flush=True)
 
-    if run_base_m1_m12:
+    if run_base_m1_m12 and (selected is None or 'V11_base_M1_to_M12' in selected):
         import gate_v22_mech
         ts = time.perf_counter()
         m_rep = gate_v22_mech.run_mechanical_gates()
@@ -986,9 +1478,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--device', default='cpu')
     ap.add_argument('--skip-base-m12', action='store_true')
+    ap.add_argument('--only', default='', help='Comma-separated check names to run selectively')
     ap.add_argument('--out', default=str(Path(__file__).parent / 'r6_verification_report.json'))
     args = ap.parse_args()
-    rep = run_all_r6_verifications(device=args.device, run_base_m1_m12=(not args.skip_base_m12))
+    only = [x.strip() for x in args.only.split(',') if x.strip()] or None
+    rep = run_all_r6_verifications(device=args.device, run_base_m1_m12=(not args.skip_base_m12), only_checks=only)
     Path(args.out).write_text(json.dumps(rep, indent=2, allow_nan=False), encoding='utf-8')
     print(f"\nR6 VERIFICATION COMPLETE: {rep['R6_VERIFICATION_STATUS']} in {rep['total_seconds']}s -> {args.out}", flush=True)
 

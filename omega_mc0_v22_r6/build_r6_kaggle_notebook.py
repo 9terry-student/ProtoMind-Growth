@@ -1,17 +1,18 @@
 """Builds self-contained executable Kaggle T4x2 notebook for ProtoMind-OMEGA v2.2 R6.
 
 Follows Research Constitution Section 10 (code cells only, 0 markdown cells, self-contained
-SHA-256 verified bundle, optional rclone Drive upload via Kaggle Secret RCLONE_CONF_B64 with
-zero hardcoded tokens/secrets).
+SHA-256 verified bundle, optional rclone Drive upload/restore via Kaggle Secret RCLONE_CONF_B64
+with zero hardcoded tokens/secrets).
 
 Supported EXECUTION_MODE switches (Cell 0):
-  - 'QUICK_START'          : Setup -> Integrity -> Cached/Necessary Verify -> Dual-GPU Canary -> Smoke -> Full GPU DEV -> Export
+  - 'QUICK_START'          : Setup -> Cross-Session Restore -> Integrity -> Cached/Necessary CUDA Verify
+                             -> Dual-GPU Canary -> Smoke -> Full 120-Job GPU DEV -> Verified Export
   - 'RECOVERY_EXPORT'      : Preserve existing R5 (/kaggle/working/omega_v22_r5_batched/) assets + SHA-256 archive + Drive upload
-  - 'FULL_VERIFICATION'    : Force complete V1..V22 + Base M1..M12 CUDA verification + Dual-GPU Canary (updates validation cache)
+  - 'FULL_VERIFICATION'    : Force complete V1..V24 + Base M1..M12 CUDA verification + Dual-GPU Canary (updates & exports validation cache)
   - 'PERFORMANCE_PROFILE'  : Optional R5 vs R6 CUDA profiler & throughput benchmark (OFF by default in QUICK_START!)
   - 'GPU_DEV'              : Run Full 120-job DEV directly (after Integrity + Cached Verify + Canary)
-  - 'RESUME'               : Resume interrupted 120-job DEV from transactional per-lifetime checkpoints
-  - 'EXPORT_PARTIAL'       : Immediate partial/mid-run results + checkpoints + telemetry ZIP export
+  - 'RESUME'               : Cross-session restore of validation cache & latest partial ZIP -> Resume interrupted 120-job DEV
+  - 'EXPORT_PARTIAL'       : Immediate race-free partial/mid-run results + ALL checkpoint generations + cache ZIP export
 """
 from __future__ import annotations
 import base64
@@ -60,7 +61,7 @@ def build_notebook(src_dir: Path, out_ipynb: Path):
     zip_sha = hashlib.sha256(raw_zip).hexdigest()
     b64 = base64.b64encode(raw_zip).decode('ascii')
 
-    cell0 = f"""# Cell 0: ProtoMind-OMEGA v2.2 R6 — Setup, Configuration & SHA-256 Verified Bundle Unpack
+    cell0 = f"""# Cell 0: ProtoMind-OMEGA v2.2 R6 — Setup, Configuration, SHA-256 Unpack & Cross-Session Restore Helpers
 import os, sys, hashlib, base64, io, zipfile, json, subprocess, time, shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -72,21 +73,24 @@ for k in ('OMP_NUM_THREADS', 'MKL_NUM_THREADS', 'OPENBLAS_NUM_THREADS'):
 # =============================================================================
 # EXECUTION MODE SWITCH (Choose ONE):
 #   'RECOVERY_EXPORT'     -> Safely archive & preserve existing R5 Kaggle session assets first!
-#   'QUICK_START'         -> Setup -> Integrity -> Necessary Verify -> Canary -> Smoke -> Full DEV -> Export
-#   'FULL_VERIFICATION'   -> Force full V1..V22 + M1..M12 CUDA verification + Dual-GPU Canary
+#   'QUICK_START'         -> Setup -> Cross-Session Cache Restore -> Necessary CUDA Verify -> Canary -> Smoke -> Full DEV -> Export
+#   'FULL_VERIFICATION'   -> Force full V1..V24 + M1..M12 CUDA verification + Dual-GPU Canary (updates & exports cache!)
 #   'PERFORMANCE_PROFILE' -> Run optional R5 vs R6 CUDA profiler & throughput benchmark
 #   'GPU_DEV'             -> Run Full 120-job DEV (skips Smoke; uses validation cache if valid)
-#   'RESUME'              -> Resume interrupted Full 120-job DEV from per-lifetime checkpoints
-#   'EXPORT_PARTIAL'      -> Export partial results & checkpoints immediately
+#   'RESUME'              -> Restore partial ZIP + validation cache from /kaggle/input or Drive -> Resume interrupted DEV
+#   'EXPORT_PARTIAL'      -> Export race-free partial results + ALL checkpoint generations + cache immediately
 # =============================================================================
 EXECUTION_MODE = 'QUICK_START'
-BATCH_SIZE = 'auto'             # 'auto' selects B=32 on T4 (15GB), B=16 on 8GB GPU
-P17_BATCH_SIZE = 64             # Unified Batched P17 chunk size across (lifetime x mode)
-HEARTBEAT_SEC = 30.0            # Guaranteed <=30s live progress heartbeat
-RUN_SMOKE_IN_QUICKSTART = True  # Short 4-block isolated smoke before Full DEV
-RUN_FULL_IN_QUICKSTART = True   # Set False if you only want Verify + Canary + Smoke first
-FORCE_REVERIFY = False          # Set True to bypass R6 validation cache
-UPLOAD_TO_DRIVE = True          # Uses Kaggle Secret RCLONE_CONF_B64 if configured (zero secrets in code!)
+BATCH_SIZE = 'auto'                # 'auto' selects B=32 on T4 (15GB), B=16 on 8GB GPU
+P17_BATCH_SIZE = 64                # Unified Batched P17 chunk size across (lifetime x mode)
+HEARTBEAT_SEC = 30.0               # Guaranteed <=30s live progress heartbeat
+RUN_SMOKE_IN_QUICKSTART = True     # Short 4-block isolated smoke before Full DEV
+RUN_FULL_IN_QUICKSTART = True      # Set False if you only want Verify + Canary + Smoke first
+FORCE_REVERIFY = False             # Set True to bypass R6 validation cache
+RESTORE_FROM_KAGGLE_INPUT = True   # Auto-discover previous session cache & partial ZIP under /kaggle/input/
+RESTORE_FROM_DRIVE = True          # Pull previous validation cache (and latest partial ZIP in RESUME) via RCLONE_CONF_B64 if missing locally
+RESUME_ARCHIVE_PATH = ''           # Optional explicit path to PM_OMEGA_MC0_V22_R6_PARTIAL_*.zip for cross-session resume
+UPLOAD_TO_DRIVE = True             # Uses Kaggle Secret RCLONE_CONF_B64 if configured (zero secrets in code!)
 DRIVE_REMOTE_DIR = 'gdrive:ProtoMind-Archive/omega_mc0_v22_r6/kaggle_runs'
 
 import torch
@@ -98,6 +102,7 @@ if EXECUTION_MODE not in ('RECOVERY_EXPORT', 'EXPORT_PARTIAL'):
     assert torch.cuda.is_available(), 'Select GPU accelerator (Tesla T4 x2 recommended)'
 
 ROOT = Path('/kaggle/working') if Path('/kaggle/working').exists() else Path.cwd()
+KAGGLE_INPUT_ROOT = Path('/kaggle/input') if Path('/kaggle/input').exists() else None
 WORK = ROOT / 'omega_v22_r6_engine'
 R5_LEGACY_DIR = ROOT / 'omega_v22_r5_batched'
 REPORTS_DIR = WORK / 'r6_reports'
@@ -127,36 +132,205 @@ if str(WORK) not in sys.path:
     sys.path.insert(0, str(WORK))
 print(f'[OK] Verified {{len(INPUT_MANIFEST["files"])}} R6 files in {{WORK}} | mode={{EXECUTION_MODE}} | bundle_sha={{EXPECTED_ZIP_SHA256[:16]}}...')
 
-def upload_file_via_rclone(local_path: Path, remote_subdir: str = ''):
-    if not UPLOAD_TO_DRIVE:
-        print('[Drive] UPLOAD_TO_DRIVE=False; skipping upload for', local_path.name)
-        return False
+def _get_rclone_conf_path():
     try:
         from kaggle_secrets import UserSecretsClient
         conf_b64 = UserSecretsClient().get_secret('RCLONE_CONF_B64')
-    except Exception as exc:
-        print(f'[Drive] Kaggle Secret RCLONE_CONF_B64 unavailable ({{exc}}); file preserved locally at {{local_path}}')
-        return False
+    except Exception:
+        return None
+    if not conf_b64:
+        return None
     conf_p = Path('/tmp/rclone_pm_r6.conf')
     conf_p.write_bytes(base64.b64decode(conf_b64))
     os.chmod(conf_p, 0o600)
     if shutil.which('rclone') is None:
         subprocess.run(['apt-get', '-qq', 'update'], check=False)
         subprocess.run(['apt-get', '-qq', 'install', '-y', 'rclone'], check=False)
-    dst = DRIVE_REMOTE_DIR + (f'/{{remote_subdir}}' if remote_subdir else '')
-    subprocess.run(['rclone', '--config', str(conf_p), 'mkdir', dst], check=True)
-    subprocess.run(['rclone', '--config', str(conf_p), 'copy', str(local_path), dst, '--checksum', '-v'], check=True)
-    # Readback size/hash verification
-    out = subprocess.check_output(['rclone', '--config', str(conf_p), 'lsjson', f'{{dst}}/{{local_path.name}}'], text=True)
-    info = json.loads(out)
-    assert info and int(info[0]['Size']) == local_path.stat().st_size, 'Drive upload size verification failed!'
-    conf_p.unlink(missing_ok=True)
-    print(f'[Drive] VERIFIED UPLOAD: {{local_path.name}} ({{local_path.stat().st_size}} B) -> {{dst}}')
-    return True
+    return conf_p if shutil.which('rclone') is not None else None
+
+def upload_file_via_rclone(local_path: Path, remote_subdir: str = ''):
+    if not UPLOAD_TO_DRIVE:
+        print('[Drive] UPLOAD_TO_DRIVE=False; skipping upload for', local_path.name)
+        return False
+    conf_p = _get_rclone_conf_path()
+    if conf_p is None:
+        print(f'[Drive] Kaggle Secret RCLONE_CONF_B64 or rclone unavailable; file preserved locally at {{local_path}}')
+        return False
+    try:
+        dst = DRIVE_REMOTE_DIR + (f'/{{remote_subdir}}' if remote_subdir else '')
+        subprocess.run(['rclone', '--config', str(conf_p), 'mkdir', dst], check=True)
+        subprocess.run(['rclone', '--config', str(conf_p), 'copy', str(local_path), dst, '--checksum', '-v'], check=True)
+        out = subprocess.check_output(['rclone', '--config', str(conf_p), 'lsjson', f'{{dst}}/{{local_path.name}}'], text=True)
+        info = json.loads(out)
+        assert info and int(info[0]['Size']) == local_path.stat().st_size, 'Drive upload size verification failed!'
+        print(f'[Drive] VERIFIED UPLOAD: {{local_path.name}} ({{local_path.stat().st_size}} B) -> {{dst}}')
+        return True
+    finally:
+        conf_p.unlink(missing_ok=True)
+
+def download_latest_from_drive(remote_subdir: str, filename_prefix: str, dst_dir: Path):
+    if not RESTORE_FROM_DRIVE:
+        return None
+    conf_p = _get_rclone_conf_path()
+    if conf_p is None:
+        return None
+    try:
+        src_dir = DRIVE_REMOTE_DIR + (f'/{{remote_subdir}}' if remote_subdir else '')
+        res = subprocess.run(['rclone', '--config', str(conf_p), 'lsjson', src_dir], capture_output=True, text=True)
+        if res.returncode != 0 or not res.stdout.strip():
+            return None
+        items = [x for x in json.loads(res.stdout) if (not x.get('IsDir')) and x.get('Name', '').startswith(filename_prefix) and x.get('Name', '').endswith('.zip')]
+        if not items:
+            return None
+        items.sort(key=lambda x: x.get('ModTime', ''), reverse=True)
+        chosen = items[0]['Name']
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        local_dst = dst_dir / chosen
+        subprocess.run(['rclone', '--config', str(conf_p), 'copy', f'{{src_dir}}/{{chosen}}', str(dst_dir), '--checksum'], check=True)
+        if local_dst.exists() and local_dst.stat().st_size == int(items[0]['Size']):
+            print(f'[Drive Restore] Pulled {{chosen}} ({{local_dst.stat().st_size}} B) from {{src_dir}}')
+            return local_dst
+        return None
+    finally:
+        conf_p.unlink(missing_ok=True)
+
+def package_reports_and_cache_zip():
+    \"\"\"Packages BOTH r6_reports/ and r6_validation_cache/ with a SHA-256 manifest so a new Kaggle
+    session can restore verified CUDA cache without re-running full verification!\"\"\"
+    items = []
+    for base_tag, d in (('r6_reports', REPORTS_DIR), ('r6_validation_cache', CACHE_DIR)):
+        if d.exists():
+            for p in sorted(d.glob('*')):
+                if p.is_file() and not p.name.endswith('.tmp'):
+                    items.append((f'{{base_tag}}/{{p.name}}', p))
+    if not items:
+        return None
+    rep_zip = ROOT / 'PM_OMEGA_MC0_V22_R6_VERIFY_AND_REPORTS.zip'
+    tmp_zip = rep_zip.with_name(rep_zip.name + '.tmp')
+    man = {{'schema': 'omega_v22_r6_reports_and_cache_v1', 'bundle_sha256': EXPECTED_ZIP_SHA256, 'files': {{}}}}
+    with zipfile.ZipFile(tmp_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for arc, p in items:
+            b = p.read_bytes()
+            man['files'][arc] = {{'bytes': len(b), 'sha256': hashlib.sha256(b).hexdigest()}}
+            zf.writestr(arc, b)
+        zf.writestr('SHA256_MANIFEST_REPORTS.json', json.dumps(man, indent=2).encode('utf-8'))
+    os.replace(tmp_zip, rep_zip)
+    # Mirror in WORK for convenience
+    work_copy = WORK / rep_zip.name
+    if work_copy.resolve() != rep_zip.resolve():
+        shutil.copy2(rep_zip, work_copy)
+    print(f'[Reports+Cache] Packaged {{len(items)}} files -> {{rep_zip}} (sha256={{hashlib.sha256(rep_zip.read_bytes()).hexdigest()[:16]}}...)')
+    return rep_zip
+
+def _extract_verified_reports_zip(zpath: Path) -> int:
+    restored = 0
+    with zipfile.ZipFile(zpath) as zf:
+        if zf.testzip() is not None:
+            return 0
+        man = json.loads(zf.read('SHA256_MANIFEST_REPORTS.json')) if 'SHA256_MANIFEST_REPORTS.json' in zf.namelist() else None
+        for name in zf.namelist():
+            if name == 'SHA256_MANIFEST_REPORTS.json' or name.endswith('/'):
+                continue
+            b = zf.read(name)
+            if man and name in man.get('files', {{}}):
+                m = man['files'][name]
+                if len(b) != m['bytes'] or hashlib.sha256(b).hexdigest() != m['sha256']:
+                    raise RuntimeError(f'SHA-256 mismatch restoring {{name}} from {{zpath}}')
+            if name.startswith('r6_validation_cache/'):
+                dst = CACHE_DIR / Path(name).name
+            elif name.startswith('r6_reports/'):
+                dst = REPORTS_DIR / Path(name).name
+            else:
+                dst = REPORTS_DIR / Path(name).name
+            if not dst.exists():
+                dst.write_bytes(b)
+                restored += 1
+    return restored
+
+def restore_validation_cache_cross_session(extra_search_roots=()):
+    \"\"\"Restores previously verified CUDA cache & reports in a NEW Kaggle session from /kaggle/input
+    or Google Drive (only accepted later if cache_key matches current bundle + PyTorch + CUDA + GPU!).\"\"\"
+    search_roots = [Path(r) for r in extra_search_roots if r and Path(r).exists()]
+    if RESTORE_FROM_KAGGLE_INPUT and KAGGLE_INPUT_ROOT and KAGGLE_INPUT_ROOT.exists():
+        search_roots.append(KAGGLE_INPUT_ROOT)
+    restored = 0
+    for sroot in search_roots:
+        for zcand in sorted(sroot.rglob('PM_OMEGA_MC0_V22_R6_VERIFY_AND_REPORTS*.zip'), key=lambda p: p.stat().st_mtime, reverse=True):
+            restored += _extract_verified_reports_zip(zcand)
+            if restored > 0:
+                print(f'[Cross-Session Restore] Restored {{restored}} report/cache files from {{zcand}}')
+                return restored
+        for cfile in sorted(sroot.rglob('verify_cache_*.json')):
+            dst = CACHE_DIR / cfile.name
+            if not dst.exists():
+                shutil.copy2(cfile, dst)
+                restored += 1
+        for rfile in sorted(sroot.rglob('r6_verify_cuda.json')):
+            dst = REPORTS_DIR / rfile.name
+            if not dst.exists():
+                shutil.copy2(rfile, dst)
+                restored += 1
+    if restored == 0 and not list(CACHE_DIR.glob('verify_cache_*.json')):
+        pulled = download_latest_from_drive('reports', 'PM_OMEGA_MC0_V22_R6_VERIFY_AND_REPORTS', WORK / '_drive_restore_tmp')
+        if pulled is not None:
+            restored += _extract_verified_reports_zip(pulled)
+            print(f'[Cross-Session Restore] Restored {{restored}} report/cache files from Drive ({{pulled.name}})')
+    return restored
+
+def restore_partial_run_archive(archive_path: str = '', extra_search_roots=()):
+    \"\"\"Restores a SHA-256 verified R6 partial/checkpoint ZIP into the exact runner_r6 output dir
+    in a NEW Kaggle session, preserving all retained generations, commit pointers, P17 progress,
+    and completed results without overwriting newer local files.\"\"\"
+    import runner_r6
+    cand = Path(archive_path) if archive_path else None
+    if cand is None or not cand.exists():
+        search_roots = [Path(r) for r in extra_search_roots if r and Path(r).exists()]
+        if RESTORE_FROM_KAGGLE_INPUT and KAGGLE_INPUT_ROOT and KAGGLE_INPUT_ROOT.exists():
+            search_roots.append(KAGGLE_INPUT_ROOT)
+        cands = []
+        for sroot in search_roots:
+            cands.extend(sroot.rglob('PM_OMEGA_MC0_V22_R6_PARTIAL_*.zip'))
+        if cands:
+            cands.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+            cand = cands[0]
+    if cand is None or not cand.exists():
+        cand = download_latest_from_drive('results', 'PM_OMEGA_MC0_V22_R6_PARTIAL_', WORK / '_drive_restore_tmp')
+    if cand is None or not cand.exists():
+        print('[Cross-Session Resume] No external partial archive found; using local OUT_DIR if present.')
+        return None
+
+    with zipfile.ZipFile(cand) as zf:
+        assert zf.testzip() is None, f'Corrupt partial archive: {{cand}}'
+        man_names = [n for n in zf.namelist() if n.startswith('SHA256_MANIFEST')]
+        assert man_names, f'Missing SHA-256 manifest in {{cand}}'
+        man = json.loads(zf.read(man_names[0]))
+        assert 'run_plan.json' in zf.namelist(), f'Missing run_plan.json in {{cand}}'
+        plan = json.loads(zf.read('run_plan.json'))
+        jobs = plan['jobs']
+        mode = jobs[0]['mode'] if jobs else 'full'
+        b_cap = int(plan['batch_policy']['batch_size_cap'])
+        run_id = runner_r6.canonical_hash([j['job_id'] for j in jobs])[:12]
+        target_dir = OUT_DIR / mode / f'r6_B{{b_cap}}_{{run_id}}'
+        target_dir.mkdir(parents=True, exist_ok=True)
+        restored = 0
+        for rel, meta in man['files'].items():
+            # Prevent path traversal
+            rel_p = Path(rel)
+            assert not rel_p.is_absolute() and '..' not in rel_p.parts, f'Unsafe archive path: {{rel}}'
+            b = zf.read(rel)
+            assert len(b) == meta['bytes'] and hashlib.sha256(b).hexdigest() == meta['sha256'], f'SHA mismatch on restore: {{rel}}'
+            dst = target_dir / rel_p
+            if not dst.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(b)
+                restored += 1
+    print(f'[Cross-Session Resume] Verified & restored {{restored}} files from {{cand.name}} -> {{target_dir}}')
+    return target_dir
 """
 
-    cell1 = """# Cell 1: R5 Session Asset Preservation & Recovery Archive Export (READ-ONLY on R5 directory!)
-# Run when EXECUTION_MODE == 'RECOVERY_EXPORT' OR anytime you want to safely archive existing R5 assets!
+    cell1 = """# Cell 1: R5 Session Asset Preservation & Cross-Session State Restoration
+# 1) Read-only R5 preservation when EXECUTION_MODE == 'RECOVERY_EXPORT' (or unarchived R5 dir exists).
+# 2) Cross-session restoration of R6 validation cache (always) and partial checkpoints (when RESUME / RESUME_ARCHIVE_PATH).
 import hashlib, json, zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -176,7 +350,6 @@ def export_r5_recovery_archive(r5_dir: Path, dst_root: Path):
         'canary_patch_audit': {},
         'files': {},
     }
-    # Audit Canary modification vs embedded R6 reference if present
     r5_canary = r5_dir / 'cuda_canary.py'
     if r5_canary.exists():
         cb = r5_canary.read_bytes()
@@ -191,12 +364,16 @@ def export_r5_recovery_archive(r5_dir: Path, dst_root: Path):
     with zipfile.ZipFile(rec_zip, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
         for p in all_files:
             rel = str(p.relative_to(r5_dir)).replace('\\\\', '/')
+            zinfo = zipfile.ZipInfo.from_file(p, arcname=rel)
+            zinfo.compress_type = zipfile.ZIP_DEFLATED
             h = hashlib.sha256()
-            with p.open('rb') as f:
-                for chunk in iter(lambda: f.read(65536), b''):
+            nbytes = 0
+            with p.open('rb') as fin, zf.open(zinfo, 'w') as fout:
+                for chunk in iter(lambda: fin.read(65536), b''):
+                    fout.write(chunk)
                     h.update(chunk)
-            sha = h.hexdigest()
-            manifest['files'][rel] = {'bytes': p.stat().st_size, 'sha256': sha}
+                    nbytes += len(chunk)
+            manifest['files'][rel] = {'bytes': nbytes, 'sha256': h.hexdigest()}
             manifest['counts']['total_files'] += 1
             if p.name == 'result.json':
                 manifest['counts']['result_json'] += 1
@@ -206,7 +383,6 @@ def export_r5_recovery_archive(r5_dir: Path, dst_root: Path):
                 manifest['counts']['verification_reports'] += 1
             elif p.suffix in ('.py', '.json', '.md'):
                 manifest['counts']['sources'] += 1
-            zf.write(p, arcname=rel)
         zf.writestr('RECOVERY_SHA256_MANIFEST.json', json.dumps(manifest, indent=2).encode('utf-8'))
 
     zsha = hashlib.sha256(rec_zip.read_bytes()).hexdigest()
@@ -219,9 +395,15 @@ if EXECUTION_MODE == 'RECOVERY_EXPORT' or (R5_LEGACY_DIR.exists() and not list(R
     export_r5_recovery_archive(R5_LEGACY_DIR, ROOT)
 else:
     print('[Recovery] Skipped (no unarchived R5 legacy directory found, or EXECUTION_MODE != RECOVERY_EXPORT).')
+
+# Cross-session restore: validation cache (for all active modes) & partial checkpoints (for RESUME or explicit archive)
+if EXECUTION_MODE in ('QUICK_START', 'GPU_DEV', 'RESUME', 'PERFORMANCE_PROFILE'):
+    restore_validation_cache_cross_session()
+if EXECUTION_MODE == 'RESUME' or bool(RESUME_ARCHIVE_PATH):
+    restore_partial_run_archive(RESUME_ARCHIVE_PATH)
 """
 
-    cell2 = """# Cell 2: Validation-Cache-Aware R6 Verification (V1..V22 + Base M1..M12) & Dual-GPU CUDA Canaries
+    cell2 = """# Cell 2: Validation-Cache-Aware R6 CUDA Verification (V1..V24 + Base M1..M12) & Dual-GPU CUDA Canaries
 import hashlib, json, os, subprocess, sys
 from pathlib import Path
 
@@ -251,12 +433,12 @@ if EXECUTION_MODE in ('QUICK_START', 'FULL_VERIFICATION', 'GPU_DEV', 'RESUME', '
                     and rep_path.exists()
                     and hashlib.sha256(rep_path.read_bytes()).hexdigest() == cobj.get('report_sha256')):
                 cache_hit = True
-                print(f'[Validation Cache HIT] Reusing verified CUDA V1..V22 + M1..M12 PASS (key={cache_key[:16]}, orig_s={cobj.get("total_seconds")})')
+                print(f'[Validation Cache HIT] Reusing verified CUDA V1..V24 + M1..M12 PASS (key={cache_key[:16]}, orig_s={cobj.get("total_seconds")})')
         except Exception:
             cache_hit = False
 
     if not cache_hit:
-        print(f'[Verify] Running full R6 CUDA Verification Suite V1..V22 + Base M1..M12 (cache_key={cache_key[:16]})...', flush=True)
+        print(f'[Verify] Running full R6 CUDA Verification Suite V1..V24 + Base M1..M12 (cache_key={cache_key[:16]})...', flush=True)
         subprocess.run(
             [sys.executable, 'gate_r6_verify.py', '--device', 'cuda:0', '--out', str(rep_path)],
             cwd=WORK, check=True,
@@ -270,6 +452,10 @@ if EXECUTION_MODE in ('QUICK_START', 'FULL_VERIFICATION', 'GPU_DEV', 'RESUME', '
             'report_sha256': hashlib.sha256(rep_path.read_bytes()).hexdigest(),
         }, indent=2), encoding='utf-8')
         print(f'[Verify] R6 CUDA VERIFICATION ALL_PASS in {rep_cu["total_seconds"]}s (cached -> {cache_file.name})')
+        # Immediately preserve validation cache + verification report BEFORE Smoke/Full DEV!
+        rep_zip = package_reports_and_cache_zip()
+        if rep_zip is not None:
+            upload_file_via_rclone(rep_zip, remote_subdir='reports')
 
     # Always run fast Dual-GPU CUDA Canaries (~5-10s) to verify live device health & mixed-device contract!
     n_gpus = torch.cuda.device_count()
@@ -361,8 +547,8 @@ else:
     print(f'[Full DEV] Skipped in mode={EXECUTION_MODE}.')
 """
 
-    cell6 = """# Cell 6: Standalone Partial / Final Results Export, SHA-256 Verification & Google Drive Upload
-import hashlib, json, subprocess, sys, zipfile
+    cell6 = """# Cell 6: Standalone Partial / Final Results Export, Validation Cache Preservation, SHA-256 Verification & Drive Upload
+import hashlib, json, shutil, subprocess, sys, zipfile
 from pathlib import Path
 
 if EXECUTION_MODE == 'EXPORT_PARTIAL':
@@ -372,17 +558,12 @@ if EXECUTION_MODE == 'EXPORT_PARTIAL':
         '--export-partial',
     ], cwd=WORK, check=True)
 
-# Package verification & benchmark reports
-rep_zip = WORK / 'PM_OMEGA_MC0_V22_R6_VERIFY_AND_REPORTS.zip'
-rep_files = sorted(p for p in REPORTS_DIR.glob('*') if p.is_file())
-if rep_files:
-    with zipfile.ZipFile(rep_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
-        for p in rep_files:
-            zf.write(p, p.name)
-    print(f'[Reports] Packaged {len(rep_files)} files -> {rep_zip.name} (sha256={hashlib.sha256(rep_zip.read_bytes()).hexdigest()[:16]}...)')
+# Always package BOTH verification reports AND validation cache for seamless cross-session reuse!
+rep_zip = package_reports_and_cache_zip()
+if rep_zip is not None:
     upload_file_via_rclone(rep_zip, remote_subdir='reports')
 
-# Verify & upload all R6 result ZIPs
+# Verify & upload all R6 result/partial ZIPs (and mirror into ROOT so Kaggle Save Version preserves them!)
 for zpath in sorted(OUT_DIR.rglob('*.zip')):
     with zipfile.ZipFile(zpath) as zf:
         assert zf.testzip() is None, f'Corrupt zip: {zpath}'
@@ -392,7 +573,15 @@ for zpath in sorted(OUT_DIR.rglob('*.zip')):
         for rel, meta in man['files'].items():
             b = zf.read(rel)
             assert len(b) == meta['bytes'] and hashlib.sha256(b).hexdigest() == meta['sha256'], f'SHA mismatch: {rel}'
-        print(f'[VERIFIED OK] {zpath.name} ({len(man["files"])} files, partial={man.get("is_partial")}, sha256={hashlib.sha256(zpath.read_bytes()).hexdigest()[:16]}...)')
+        zsha = hashlib.sha256(zpath.read_bytes()).hexdigest()
+        print(
+            f'[VERIFIED OK] {zpath.name} ({len(man["files"])} files | '
+            f'verified={man.get("n_jobs_verified")}/{man.get("n_jobs_planned")} | '
+            f'complete={man.get("is_complete")} | partial={man.get("is_partial")} | sha256={zsha[:16]}...)'
+        )
+        root_mirror = ROOT / zpath.name
+        if root_mirror.resolve() != zpath.resolve():
+            shutil.copy2(zpath, root_mirror)
         upload_file_via_rclone(zpath, remote_subdir='results')
 """
 

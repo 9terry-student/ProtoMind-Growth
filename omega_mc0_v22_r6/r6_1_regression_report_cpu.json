@@ -1,0 +1,184 @@
+{
+  "engine_id": "omega_v22_r6_optimized_batched_engine",
+  "device": "cpu",
+  "device_name": "cpu",
+  "torch_version": "2.12.1+cpu",
+  "tolerances_predeclared": {
+    "fp64_parity": 1e-12,
+    "fp64_fd": 1e-08,
+    "fp64_grad_diff": 1e-11,
+    "fp64_seq_vs_batch": 1e-11,
+    "fp64_r5_vs_r6": 1e-11,
+    "fp64_shadow_identity": 1e-12,
+    "fp64_continuity": 1e-12,
+    "fp32_parity": 3e-05,
+    "fp32_b_loss": 0.0001,
+    "fp32_eval_loss": 0.0001,
+    "fp32_theta": 0.002,
+    "fp32_eta": 0.0002,
+    "fp32_p17_diff": 0.0001,
+    "fp32_perm_invariance": 1e-05,
+    "leakage_exact_zero": 0.0
+  },
+  "only_checks": [
+    "V2_batch_2_4_8_16_32_vs_seq",
+    "V2b_mature_B32_and_P17_cap64",
+    "V13_batched_p17_equiv",
+    "V14_r5_to_r6_migration",
+    "V15_16_21_resume_corrupt",
+    "V17_18_canary_mixed_dev",
+    "V23_ckpt_fault_inj_p17_gen",
+    "V24_zip_race_completion_gate"
+  ],
+  "checks": {
+    "V2_batch_2_4_8_16_32_vs_seq": {
+      "status": "PASS",
+      "batches": {
+        "B=2": {
+          "blocks": 4,
+          "max_B_loss_diff": 1.1920928955078125e-07,
+          "max_theta_diff": 0.00013363361358642578,
+          "max_eta_diff": 3.0547380447387695e-07
+        },
+        "B=4": {
+          "blocks": 4,
+          "max_B_loss_diff": 1.1920928955078125e-07,
+          "max_theta_diff": 0.00016236305236816406,
+          "max_eta_diff": 2.919696271419525e-07
+        },
+        "B=8": {
+          "blocks": 4,
+          "max_B_loss_diff": 2.384185791015625e-07,
+          "max_theta_diff": 0.00013363361358642578,
+          "max_eta_diff": 8.344650268554688e-07
+        },
+        "B=16": {
+          "blocks": 2,
+          "max_B_loss_diff": 2.384185791015625e-07,
+          "max_theta_diff": 5.960464477539063e-08,
+          "max_eta_diff": 4.0978193283081055e-07
+        },
+        "B=32": {
+          "blocks": 2,
+          "max_B_loss_diff": 4.76837158203125e-07,
+          "max_theta_diff": 5.960464477539063e-08,
+          "max_eta_diff": 1.8551945686340332e-06
+        }
+      },
+      "seconds": 42.476
+    },
+    "V2b_mature_B32_and_P17_cap64": {
+      "status": "PASS",
+      "mature_B32_max_B_loss_diff": 2.384185791015625e-07,
+      "mature_B32_max_theta_diff": 2.9802322387695312e-08,
+      "mature_B32_max_eta_diff": 7.408559667965164e-07,
+      "mature_B32_max_zeta_diff": 0.0017521806294098496,
+      "mature_B32_eval_diff": 2.384185791015625e-07,
+      "p17_cap64_chunk_sizes": [
+        64,
+        48
+      ],
+      "p17_cap64_vs_cap16_B_loss_diff": 1.0000000000287557e-06,
+      "p17_cap64_vs_cap16_nll_diff": 0.0,
+      "p17_cap64_vs_seq_R5_B_loss_diff": 1.000000000139778e-06,
+      "p17_cap64_vs_seq_R5_nll_diff": 0.0,
+      "parent_immutable": true,
+      "rng_isolated": true,
+      "seconds": 223.811
+    },
+    "V13_batched_p17_equiv": {
+      "status": "PASS",
+      "max_probe_B_loss_diff": 0.0,
+      "max_post_eval_nll_diff": 0.0,
+      "parent_immutable": true,
+      "rng_isolated": true,
+      "seconds": 12.084
+    },
+    "V14_r5_to_r6_migration": {
+      "status": "PASS",
+      "audit_13_components_exact": true,
+      "continuation": {
+        "status": "PASS",
+        "dtype": "torch.float32",
+        "device": "cpu",
+        "continuation_blocks": 3,
+        "max_B_loss_diff": 5.960464477539063e-08,
+        "max_theta_diff": 5.960464477539063e-08,
+        "max_eta_diff": 3.143923521520264e-08,
+        "eval_loss_diff": 0.0,
+        "topology_match": true,
+        "trajectory": [
+          {
+            "block": 4,
+            "r5_B_loss": 0.636838,
+            "r6_B_loss": 0.636838,
+            "abs_diff": 0.0,
+            "r5_action": "COOLDOWN",
+            "r6_action": "COOLDOWN",
+            "topo_match": true
+          },
+          {
+            "block": 5,
+            "r5_B_loss": 0.920001,
+            "r6_B_loss": 0.920001,
+            "abs_diff": 5.960464477539063e-08,
+            "r5_action": "KEEP",
+            "r6_action": "KEEP",
+            "topo_match": true
+          },
+          {
+            "block": 6,
+            "r5_B_loss": 0.559397,
+            "r6_B_loss": 0.559397,
+            "abs_diff": 0.0,
+            "r5_action": "KEEP",
+            "r6_action": "KEEP",
+            "topo_match": true
+          }
+        ]
+      },
+      "seconds": 6.806
+    },
+    "V15_16_21_resume_corrupt": {
+      "status": "PASS",
+      "V15_mid_p17_resume": true,
+      "V16_uneven_progress_split": true,
+      "V21_prev_gen_fallback": true,
+      "V21_dual_corrupt_fail_closed": true,
+      "seconds": 3.785
+    },
+    "V17_18_canary_mixed_dev": {
+      "status": "PASS",
+      "canary_seconds": 13.299,
+      "mixed_device_regression": "PASS",
+      "seconds": 13.301
+    },
+    "V23_ckpt_fault_inj_p17_gen": {
+      "status": "PASS",
+      "fault_injected_stages": [
+        "after_ckpt_tmp_write",
+        "after_ckpt_replace",
+        "after_p17_tmp_write",
+        "after_p17_replace",
+        "after_pointer_tmp_write",
+        "after_pointer_replace",
+        "after_gc"
+      ],
+      "prev_recovery_resave_chain_verified": true,
+      "p17_generation_binding_verified": true,
+      "p17_tamper_fail_closed": true,
+      "seconds": 6.605
+    },
+    "V24_zip_race_completion_gate": {
+      "status": "PASS",
+      "partial_zip_multi_gen_and_prev_included": true,
+      "toctou_race_5x_clean": true,
+      "stray_job_rejected": true,
+      "identity_mismatch_rejected": true,
+      "exact_plan_complete_verified": true,
+      "seconds": 3.092
+    }
+  },
+  "total_seconds": 311.96,
+  "R6_VERIFICATION_STATUS": "ALL_PASS"
+}
