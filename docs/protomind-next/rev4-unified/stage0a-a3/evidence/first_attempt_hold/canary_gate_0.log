@@ -1,0 +1,19 @@
+$ ['/home/home1/.venvs/pm-astra-r41-210/bin/python', '-B', '-m', 'stage0a.collect_meta', '--pred', '/mnt/c/Users/Home1/.codex/visualizations/2026/11/26/01a217d2-80b0-7461-8407-3ccc0b476651/stage0a-a3/local-canary/R006_STAGE0A_A3_mqac3nsm/pred', '--tgt', '/mnt/c/Users/Home1/.codex/visualizations/2026/11/26/01a217d2-80b0-7461-8407-3ccc0b476651/stage0a-a3/local-canary/R006_STAGE0A_A3_mqac3nsm/tgt', '--context', '/mnt/c/Users/Home1/.codex/visualizations/2026/11/26/01a217d2-80b0-7461-8407-3ccc0b476651/stage0a-a3/local-canary/R006_STAGE0A_A3_mqac3nsm/run_context.json', '--scope', 'canary', '--out', '/mnt/c/Users/Home1/.codex/visualizations/2026/11/26/01a217d2-80b0-7461-8407-3ccc0b476651/stage0a-a3/local-canary/R006_STAGE0A_A3_mqac3nsm/canary_meta.json']
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/mnt/c/Users/Home1/.codex/visualizations/2026/11/26/01a217d2-80b0-7461-8407-3ccc0b476651/stage0a-a3/repo/docs/protomind-next/rev4-unified/stage0a-a3/stage0a/collect_meta.py", line 104, in <module>
+    main()
+    ~~~~^^
+  File "/mnt/c/Users/Home1/.codex/visualizations/2026/11/26/01a217d2-80b0-7461-8407-3ccc0b476651/stage0a-a3/repo/docs/protomind-next/rev4-unified/stage0a-a3/stage0a/collect_meta.py", line 96, in main
+    result = collect(a.pred, a.tgt, a.context, a.scope)
+  File "/mnt/c/Users/Home1/.codex/visualizations/2026/11/26/01a217d2-80b0-7461-8407-3ccc0b476651/stage0a-a3/repo/docs/protomind-next/rev4-unified/stage0a-a3/stage0a/collect_meta.py", line 20, in collect
+    require(ver["passed"] is True and ver["raw_sha256"] == RAW_SHA256 and ver["raw_bytes"] == RAW_BYTES
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            and ver["source_manifest_sha256"] == SOURCE_MANIFEST_SHA256 and ver["source_files_verified"] == 29,
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            "invalid raw verification record")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/c/Users/Home1/.codex/visualizations/2026/11/26/01a217d2-80b0-7461-8407-3ccc0b476651/stage0a-a3/repo/docs/protomind-next/rev4-unified/stage0a-a3/stage0a/integrity.py", line 21, in require
+    raise ValueError(message)
+ValueError: invalid raw verification record
