@@ -56,12 +56,12 @@ def main():
             family = r["family"]
             a = r["arms"]
             delta = [x["common_real"]["nll"]-y["common_real"]["nll"] for x,y in
-                     zip(a["Blocked"]["curve"][1:9], a["PredictiveState"]["curve"][1:9])]
+                     zip(a["Blocked"]["curve"][:8], a["PredictiveState"]["curve"][:8])]
             effects.setdefault(family, {})[r["root"]] = {"effect":mean(delta),
                 "source":r["parents"]["predictive"]["source_transitions"],
                 "warm_source":r["parents"]["WarmGRU"]["source_transitions"],
                 "parent_cpu":a["PredictiveState"]["training_parent_call_cpu_seconds"],
-                "cached_bytes":a["PredictiveState"]["parent_feature_cache_bytes"]}
+                "cached_bytes":a["PredictiveState"]["parent_feature_cache_bytes"], "blocked_b0":a["Blocked"]["curve"][0]["common_real"]["nll"], "blocked_b7":a["Blocked"]["curve"][7]["common_real"]["nll"], "real_b7":a["PredictiveState"]["curve"][7]["common_real"]["nll"]}
         for r in load("sfkLatency002"):
             latency.setdefault(r["family"], {})[r["root"]] = {
                 a: {"actual_updates": row["candidate_updates"], "age": row["restricted_age"],
