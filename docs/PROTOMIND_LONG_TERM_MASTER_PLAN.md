@@ -419,3 +419,14 @@ Track B의 구체적인 환경·손실·통제군·실패 판정은 [별도 프�
 - 120블록에서 자연 depth-2를 인증한 신규 K1 5 root 모두 이후 부모 선택 이벤트가 없었다. 직교 결합은 K1에서 native 고정분산 손실과 depth-2 인증을 악화시켰다.
 - 사전 적응 목표는 한 업데이트에서 포화됐다. 엄격한 목표를 적용한 민감도 비교는 비모듈형 대비 재귀 성장 우위를 지지하지 않았다. 외부 switchback에서 자연 depth-2는 0/12였다. 기존 확증 자료 및 판정을 보호했다.
 - [전향적 연구 결과](../research/omega_v28_crg_neon/RESULTS_KO.md), [연구 원장](../research/omega_v28_crg_neon/RESEARCH_LEDGER_KO.md), [v2.7 독립 감사](../research/omega_v28_crg_neon/V27_AUDIT_KO.md)
+
+---
+
+## 19. 연구 진행 원장 보완 — OMEGA v2.9 KRO (2026-11-28 KST)
+
+- PyTorch를 설치할 수 없어 v2.6~v2.8 학습기를 NumPy로 이식했다(기계 검증 8/8). v2.9 수치는 v2.8 PyTorch 수치와 합산하지 않는다. CPU DEV 270작업, 24개 신규 root, 블록 48의 사전 지정 개방 4조건과 정상 대조를 썼다.
+- 후기 부모 선택 기회의 부재는 분산 대비 오차 게이트(통과 0.35%, 비율 중앙값 0.66~0.77)와 인증 지연이 원인이다. 같은 블록의 59~65%에서 프로브 모듈이 학습 가능한 구조를 찾았고 슬롯은 91% 비어 있었다. 새 문맥을 열면 parent-using 출생이 87.5% 대 0%로 돌아왔고 depth-3 인증이 처음 관측됐다.
+- 부모 정보의 신규 학습 효용은 개발 반증이다(+0.0011 nats, CI 상한 0.0026). 백본을 고정해도(+0.00006) 후보 학습량을 8배로 늘려도(+0.0096) 0.03에 미달했다. 관련성 기준은 실현 효용과 무상관이었다(ρ=+0.01).
+- 자기 생애 경험의 전이는 관련 문맥에서 −0.034 nats였으나 비모듈형도 같았다. 무관·무효화 문맥은 음의 전이였다. CRG는 비모듈형 대비 실질 우위가 없었다. 재조직과 일반 원리의 증거는 없었다. 무효화 반례의 강등은 0/24였다.
+- 다음 방향: 원입력에서 쉽게 재현되지 않는 기능을 담는 지식 모듈(H30-ModuleCapacity), 백본 앵커 일관성 검사(H30-Consistency), 효용 게이트 후보의 인증 지연(H30-CertificationLatency). 봉인 확증과 v2.9 예약 확증 98101–98116은 미실행이다.
+- [결과](../research/omega_v29_kro_neon/RESULTS_KO.md), [경쟁 가설](../research/omega_v29_kro_neon/HYPOTHESES_KO.md), [수학 명세](../research/omega_v29_kro_neon/MATH_KO.md), [연구 원장](../research/omega_v29_kro_neon/RESEARCH_LEDGER_KO.md)

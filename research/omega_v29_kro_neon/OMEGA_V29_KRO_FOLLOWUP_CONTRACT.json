@@ -1,0 +1,26 @@
+{
+ "id": "H-OMEGA-KRO-001",
+ "revision": "FOLLOWUP001",
+ "registered_after": "Interim inspection of 6/24 main CRG roots (forks and gate logs only; no efficiency arms, no Holm). Main DEV001 analyses and thresholds are unchanged.",
+ "motivation": "Interim forks showed candidate-level parent effects far below 0.03 nats in every condition, while the shared backbone keeps training on the same new-context data. Hypothesis: the backbone absorbs new structure before a candidate module can, which bounds any parent utility (an eligibility/design limit rather than evidence that parent information is useless).",
+ "H29-FU1-BackboneAbsorption": {
+  "design": "From each saved main birth checkpoint (CRG, K1X_related primary; K1X_unrelated secondary), fork with the shared backbone frozen from the birth onward (base Adam lr=0; replay, revisions and lifecycle unchanged). Arms: Normal, BusBlocked, NoParent, Sham, TrialSel, Reorg, Random, plus a free-backbone Normal for reference. Same eligibility and same parent sets as main.",
+  "primary": "Frozen: BusBlocked minus Normal focal fixed-variance NLL on new-context test, mean updates 1..8",
+  "practical_nats": 0.03,
+  "interpretation": "If the frozen-backbone effect reaches 0.03 while the free-backbone effect does not, the main null is attributed to backbone absorption. If both stay below 0.03, parent information has little learning value for these candidates even when they must carry the new knowledge.",
+  "secondary": "knowledge share: fraction of the new-context NLL improvement from birth to end that the revisions carry (joint knockout), free vs frozen; candidate certification; prequential 16 blocks"
+ },
+ "H29-FU2-UtilityGatedGeneration": {
+  "design": "Replace the residual spawn gate (mean excess, variance ratio, quantile ratio) by an audit gate: every 2 blocks a probe candidate is trained (10 HOLD updates) and a candidate is spawned only if the probe passes the inherited PROVISIONAL criteria on independent validation; parents are the probe's relevance parents. Everything else inherited. Run on the K1 control (stationary, no opening) and K1X_null from each CRG block-48 state, plus K1X_related.",
+  "primary": "Post-48 certified births per root in K1 control (stationary predictable world) vs inherited gate; false knowledge in K1X_null: certified births whose own end-of-life knockout gain on null new-context test is <= 0",
+  "secondary": "new-context and old-context fixed NLL at end vs inherited CRG; compute cost of audits (counted)"
+ },
+ "analysis": "Root unit, bootstrap and exact sign-flip as main. Follow-up results are reported separately from DEV001 primaries and are not used to modify DEV001 verdicts.",
+ "H29-FU3-CandidateBudget": {
+  "registered_after": "FU1 and FU2 results (FU1: frozen backbone parent effect +0.00006; Normal candidate improves only ~0.002 nats over 8 updates).",
+  "question": "Is the parent null caused by a weak candidate learner (5 HOLD updates per block) rather than by low marginal value of parent features, which are deterministic functions of the child's own trace input?",
+  "design": "Same birth checkpoints, K1X_related and K1X_unrelated, frozen backbone, HOLD updates per block raised from 5 to 40 (config hold_updates; default 5 reproduces DEV001 exactly). Arms Normal, BusBlocked, NoParent, Sham; 8 candidate updates.",
+  "primary": "BusBlocked minus Normal focal fixed-variance NLL u1..8, K1X_related, practical 0.03",
+  "interpretation": "Effect >= 0.03 only with the larger budget implicates learner budget; otherwise low marginal value of parent features for these candidates."
+ }
+}

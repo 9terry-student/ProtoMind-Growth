@@ -1,0 +1,66 @@
+{
+  "id": "H-OMEGA-KRO-001",
+  "revision": "DEV001",
+  "date_kst": "2026-11-28",
+  "inherits": {
+    "v28_research_commit": "b249731b6e053df7e55db78ecf3b63e85e2ff75d",
+    "v28_integration_snapshot": "ae6f95b8638825d9e5bb773b30c9ab21997643af",
+    "v28_contract_sha256": "3e5a44f149b5d674b357154681d715f5ece94d7a441e576ecacc3e66a8071247"
+  },
+  "execution_platform": {
+    "deviation": "PyTorch could not be installed (pypi.org and download.pytorch.org blocked by the execution egress allowlist; computer use cannot type into terminals). The v2.6 model, v2.7 lifecycle and v2.8 CRG are ported to NumPy float64 with a verified reverse-mode autodiff (src/ag.py). All v2.9 numbers come from this port; no v2.9 number is pooled with v2.8 PyTorch numbers. v2.8 results are only re-read from archived JSON.",
+    "port_checks": "src/verify_kro.py: central finite-difference gradient checks, deterministic lifetime, fork replication, non-causal audit, identity-seeded re-parenting, sealed guards"
+  },
+  "roots": {
+    "calibration_dev": [97201, 97202, 97203, 97204, 97205, 97206],
+    "main_dev": [97101, 97102, 97103, 97104, 97105, 97106, 97107, 97108, 97109, 97110, 97111, 97112,
+                 97113, 97114, 97115, 97116, 97117, 97118, 97119, 97120, 97121, 97122, 97123, 97124],
+    "v29_reserved_confirm_never_run": [[98101, 98116]],
+    "sealed_inherited_never_run": [[62001, 62012], [72001, 72012], [82001, 82012], [92001, 92012], [94101, 94112], [96101, 96116]]
+  },
+  "life": {"blocks": 96, "open_block": 48, "tr_episodes": 4, "val_episodes": 3, "steps": 32,
+           "pre_opening": "blocks 0..47 are K1 with one shared data stream for all conditions; each arm forks its own block-48 state into every condition",
+           "conditions": ["K1 (no opening, control)", "K1X_related", "K1X_unrelated", "K1X_invalid", "K1X_null"],
+           "opening_rule": "Fixed block 48 for every root, arm and condition. Never conditioned on model state or depth. Condition identity is never given to Core."},
+  "arms": {"lifetime": ["CRG", "NoComposition", "MonoActive", "MonoMax", "MonoReplay"],
+           "fresh": ["CRG_fresh", "MonoActive_fresh"],
+           "note": "Thresholds, single HOLD, certification rules inherited unchanged from v2.8. No threshold tuning in v2.9."},
+  "H29-Opportunity": {
+    "estimand": "ITT per root: opened condition minus K1 control (same block-48 state) in incidence of >=1 compositional (parent-using) birth in data blocks 48..71; secondary: any birth, parent-selection events, certified births, all four conditions",
+    "primary_condition": "K1X_related",
+    "support": "net incidence >= 0.20 and >= 2/3 of discordant roots favorable, exact sign-flip p reported",
+    "mechanism": "every block logs each gate component (mean excess, rel ratio, quantile ratio, HOLD occupancy, free slot, parent relevance); learnability audits every 2 blocks from block 36 train a fresh probe revision without and with relevance-selected parents (non-causal)"
+  },
+  "H29-ParentUtility": {
+    "eligibility": "first post-opening birth with >=1 parent, proposed in data blocks 48..83, CRG arm, per condition; all eligible births included even if retired",
+    "arms": ["Normal", "BusBlocked", "DeepBlocked", "Restored", "Sham", "Flat", "TrialSel", "Random", "Reorg", "NoParent"],
+    "primary": "BusBlocked minus Normal, as-trained focal fixed-variance (0.20) NLL of the candidate on the condition's new-context test, mean over candidate updates 1..8, K1X_related",
+    "practical_nats": 0.03,
+    "support": "mean >= 0.03, >= 2/3 eligible roots favorable, >= 6 eligible",
+    "falsify_dev": ">= 6 eligible and bootstrap 95% CI upper bound < 0.03",
+    "secondary": "DeepBlocked (deepest parent only; exact depth-2 call when the deepest parent is depth 2), Restored after update 4, Sham, Flat, v2.8-style common real-edge evaluation, certification within 32 blocks, whole-model prequential new-context NLL over 16 post-birth blocks, all conditions"
+  },
+  "H29-Selection": {
+    "criteria": ["relevance (inherited Ridge R^2)", "conditional increment over backbone features", "cross-fit trial learning utility (cost counted)"],
+    "validity": "Within each eligible root, Spearman correlation between each criterion and realized single-parent utility U_k (NoParent focal NLL minus [k]-parent focal NLL, updates 1..8). Report mean rho and sign counts.",
+    "primary": "Normal (relevance) minus TrialSel focal NLL updates 1..8, K1X_related; also vs Random",
+    "practical_nats": 0.03
+  },
+  "H29-Reorganization": {
+    "method": "Reorg arm: candidate bus replaced by the top-16 whitened principal components of all archived revision features computed on the agent's own replay buffer at birth (no human structure). Structure test at block 48: cross-validated redundancy R^2 of each revision output from the others vs time-shuffled null.",
+    "primary": "Normal minus Reorg focal NLL updates 1..8, K1X_related, practical 0.03",
+    "reject_test": "K1X_null: certified births after opening and their focal gain (false knowledge)"
+  },
+  "H29-RecursiveEfficiency": {
+    "primary": "Post-opening prequential fixed-variance NLL on new-region transitions (each block predicted before it is trained on), mean over data blocks 48..95; CRG vs best of MonoActive/MonoMax/MonoReplay and vs NoComposition; transfer: CRG vs CRG_fresh",
+    "targets": "Frozen from calibration roots before main runs: per learnable condition, tau_half = midpoint of median initial and median final new-context validation fixed NLL across calibration roots x lifetime arms; tau_strict = final + 0.25*(initial-final). Cost = post-opening blocks until two consecutive validation scores <= tau (right-censored at 48). Report reach rate, first-update saturation rate, censoring.",
+    "practical_nats": 0.03,
+    "support": "CRG better by >= 0.03 nats and >= 2/3 roots favorable vs each comparator"
+  },
+  "H29-Principle": {
+    "evidence_required": "Shared structure beyond null AND reorganized structure improves new learning AND not produced in null condition AND unseen paired-intervention prediction improves",
+    "status_if_missing": "not supported / not executed reported separately"
+  },
+  "analysis": "Root is the unit. Paired by root. Bootstrap 10000 root resamples, exact two-sided sign-flip, Holm across the five primary contrasts (Opportunity, ParentUtility, Selection, Reorganization, RecursiveEfficiency vs best monolith). Full-lifetime failures, retirements and censoring included. Eligibility fixed before each fork.",
+  "scope": "CPU only. No GPU work. No sealed or reserved confirmation execution. v2.8 artifacts read-only."
+}
