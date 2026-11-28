@@ -508,3 +508,15 @@ Track B의 구체적인 환경·손실·통제군·실패 판정은 [별도 프�
 - 같은 스트림에서 CPU를 재투자한 직접 학습기가 더 적은 CPU로 생애 내 손실을 0.025–0.040 낮췄다. 누적 효율 우위는 없다.
 - 다음 방향: H36-ContextBoundary(변화 감지·문맥 정의 병목), 재투자 직접 학습기를 생애 기준선으로 채택, 사전 밖 특징 표현 재검정, 오인증 상한 입증. 봉인 확증과 v3.5 예약 110901–110916은 미실행이다.
 - [결과](../research/omega_v35_sri_neon/RESULTS_KO.md), [수학 명세](../research/omega_v35_sri_neon/MATH_KO.md), [v3.4 감사](../research/omega_v35_sri_neon/V34_AUDIT_KO.md), [연구 원장](../research/omega_v35_sri_neon/RESEARCH_LEDGER_KO.md)
+
+---
+
+## 26. 연구 진행 원장 보완 — OMEGA v3.6 ACI (2026-11-29 KST)
+
+- v3.5 SRI 원본 패치를 SHA-256 대조 후 복원했다. v3.5 연구와 마스터플랜 통합 커밋을 구분했다. 원본 재생은 이미 처리된 관측을 다시 시작할 수 있었고, 종료 Library를 사용한 복귀 평가는 축출 이력 일부를 놓쳤다.
+- 신규 대응 root 16개에서 운영 경계/참 경계와 운영 검색/참 검색의 2×2를 비교했다. 경계 정보 사후 MSE 이득 +0.13029, 참 기억 검색 +0.01798이었다. 자율 혼합은 Hard 대비 +0.04526, 기능적 복귀율은 +6.86%p로 실질 기준에 미달했다.
+- 행동 조건부 감지는 두 우선 환경에서 40관측 검출률을 +30.35%p 높였다. 입력 분포 및 분산 변화에서 거짓 경계가 남았고 후속 독립 방향 확인의 추가 개선은 실패했다.
+- 탐구 정책의 유효 판정 및 경험 절감 기준은 실패했다. 별도 주기 갱신 감독은 단일 지속 전환에서 철회가 0/16→16/16이었다. 국소 적응을 다시 고정하는 개정 방식은 변경 후 독립 예측을 악화시켰다.
+- 독립 표현 재현은 combo에서만 성공했다. 같은 관측에서 SoftMemory가 기존 재투자 비교군을 이겼으나 강한 적응 Direct와는 성능·CPU 절충이었다. 반복 학습 비용 회수는 미입증이다.
+- 신규 CPU 기록 590개와 체크포인트 526개, 동결 함수 Witness 9,054개를 검증했다. 봉인 확증은 미실행이다.
+- [결과](../research/omega_v36_aci_neon/RESULTS_KO.md), [수학 명세](../research/omega_v36_aci_neon/MATH_KO.md), [SRI 감사](../research/omega_v36_aci_neon/V35_AUDIT_KO.md), [Drive 원본](https://drive.google.com/drive/folders/1q5OO5CC_En_MfNOcVLk9Bo-rYfBB8B8s)
