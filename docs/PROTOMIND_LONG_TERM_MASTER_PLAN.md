@@ -520,3 +520,14 @@ Track B의 구체적인 환경·손실·통제군·실패 판정은 [별도 프�
 - 독립 표현 재현은 combo에서만 성공했다. 같은 관측에서 SoftMemory가 기존 재투자 비교군을 이겼으나 강한 적응 Direct와는 성능·CPU 절충이었다. 반복 학습 비용 회수는 미입증이다.
 - 신규 CPU 기록 590개와 체크포인트 526개, 동결 함수 Witness 9,054개를 검증했다. 봉인 확증은 미실행이다.
 - [결과](../research/omega_v36_aci_neon/RESULTS_KO.md), [수학 명세](../research/omega_v36_aci_neon/MATH_KO.md), [SRI 감사](../research/omega_v36_aci_neon/V35_AUDIT_KO.md), [Drive 원본](https://drive.google.com/drive/folders/1q5OO5CC_En_MfNOcVLk9Bo-rYfBB8B8s)
+
+---
+
+## 27. 연구 진행 원장 보완 — OMEGA v3.7 MDI (2026-11-29 KST)
+
+- H-OMEGA-MDI-001의 CPU 독립 DEV 48 root에서 조건부 평균·분산 양성률은 둘 다 98.96%였다. 입력 이동 특이도는 43.75%로 등록 가설은 미통과했다. 독립 root 40개의 예정 순열 검정이 X 오경보를 39/40→2/40 줄였으나 민감도 65%로 공동 기준을 충족하지 못했다.
+- 재등장 기억의 현재 분산을 적응시키면 CRPS가 .01976 줄었고 올바른 기억 선택은 양쪽 99.48%였다. 동일 경보 상태의 MDI는 SoftMemory보다 초기 패널 MSE .01596을 개선했으나 WindowDirect 대비 .00046으로 실질 기준 미달이다.
+- 최초 동결 단일 블록 개정은 구조정보 순열을 앞섰지만 WindowDirect에 열세였다. 통제 부모를 계속 갱신한 후속은 Direct보다 변경 기능 MSE .02511을 줄였다. 같은 부모 중심의 전체 ridge 대비 추가 이득은 없었다. 정확한 기존 Witness와 자연 복귀는 다른 증거다.
+- 32행 갱신 감시는 후기 sustained에서 0/48→48/48로 재현됐다. bothWrong은 양쪽 0/48이다. 통합 질문과 순환 학습 비용 검정은 선행 진입 조건 미충족으로 미실행이다. 확증 예약과 이전 봉인 root는 사용하지 않았다.
+- 현 단계 연구 결정은 MDI 통합 채택 보류다. 후속의 좁은 가설은 올바른 부모를 운영에서 자율 검색·독립 검증하고, 부모의 지속 적응이 재사용 비용을 갚는지 구분하는 것이다.
+- [결과](../research/omega_v37_mdi_neon/RESULTS_KO.md) · [수학 명세](../research/omega_v37_mdi_neon/MATH_KO.md) · [v3.6 독립 감사](../research/omega_v37_mdi_neon/AUDIT_V36_KO.md) · [연구 원장](../research/omega_v37_mdi_neon/RESEARCH_LEDGER_KO.md)
