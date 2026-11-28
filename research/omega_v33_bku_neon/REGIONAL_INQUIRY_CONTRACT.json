@@ -1,0 +1,12 @@
+{
+ "id":"BKU-INQUIRY-DEV002","date_kst":"2026-11-28",
+ "motivation":"The preregistered inquiry design resolves broad shifts but not local shifts, with some relative decisions when both predictors have poor absolute risk. Prospectively test a region learned from observations and require absolute adequacy.",
+ "roots":[106601,106616],"sealed":"same main contract",
+ "worlds":["Local","Unchanged","BothWrong"],
+ "controller":"Learn initial champion from own source observations. From 96 randomized pilot episodes choose a visible action interval by champion's largest observed residual; fit local correction on that interval from pilot. Freeze both competing forecasts and uniform target q over the chosen interval before evidence. No hidden regime, true formula, or evaluator information.",
+ "policies":["Inquiry","Random","Fixed","Disagree","NoRival"],
+ "budgets":{"relative":512,"absolute":1024,"holdout":1024},
+ "relative":"Same target region across policies on each root. Positive probability over q support, bounded importance score / fixed 2.25 for mixture floor 0.5*q. Each direction threshold 80 (0.025 total type I for the relative task).",
+ "absolute":"1024 fresh randomized q observations after the 512 decision opportunities. For the candidate's fixed bounded risk require Hoeffding upper limit at one-sided alpha 0.025 < 0.06 before install. NoRival retains baseline and uses same observations. All branches keep their old immutable model. An explicit region keeps outside predictions exactly invariant; preservation in unobservably changed regimes is evaluated separately.",
+ "primary":"Local correct region and installed correction with >=0.010 reduction of physical MSE on independent regional outcomes and <=0.005 degradation out of region. Also report old-regime loss and paired action effects, false installs under unchanged or absolute BothWrong, censoring and paired resource cost. A strong policy win must exceed Random and Fixed by 0.125 correct installations; keep negative outcomes and don't pool roots with DEV001."
+}
