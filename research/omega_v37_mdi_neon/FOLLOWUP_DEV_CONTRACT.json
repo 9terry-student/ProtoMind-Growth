@@ -1,0 +1,64 @@
+{
+  "id": "mdiFollow001",
+  "registered_after": "mdiExp001 exploratory summaries, prior to any follow-up-root observations",
+  "root_range": [
+    113401,
+    113440
+  ],
+  "sealed": false,
+  "trigger": "Unadjusted 20-cell plug-in total variation has a positive finite-sample bias. A single frozen sparse patch can lag continued direct learning after a small training window.",
+  "design": "Retain existing worlds, panels, thresholds and root splits. Independent study of two changed estimands. Candidate scores frozen before evaluation. Report failure and all null/support branches.",
+  "conditional_X": {
+    "worlds": [
+      "000",
+      "001",
+      "010",
+      "011",
+      "100",
+      "101",
+      "110",
+      "111",
+      "noSupport",
+      "actionAlias"
+    ],
+    "methods": [
+      "registered TV rule",
+      "renewed exact-conditional Monte Carlo homogeneity test"
+    ],
+    "details": "Reference rows [272,464), recent up to 96 distinct rows beginning at 464, check prospectively every 32 observations through 784. Conditional on pooled cell counts, draw 511 multivariate hypergeometric allocations. Monte Carlo p=(1+at-least-as-extreme)/(512). Allocate .005 to each of 10 scheduled looks, only under the IID equal observed-cell distribution null. Exchangeability is per comparison; alarm persists only as a recorded event.",
+    "primary": "At +96, specificity >= .80, sensitivity >= .80, and root-paired balanced accuracy advantage >= .10 versus original TV. 000 any-life X alerts one-sided exact 95% upper < .20."
+  },
+  "selective_revision": {
+    "worlds": [
+      "partial",
+      "partialReturn",
+      "dense",
+      "gradual",
+      "noSupport",
+      "actionAlias",
+      "clipped",
+      "misspecified",
+      "relapse"
+    ],
+    "methods": [
+      "group-evidence adaptive residual",
+      "all-group anchored ridge",
+      "original frozen sparse",
+      "actual matched WindowDirect"
+    ],
+    "details": "Checkpoint at evaluator-controlled change and clone identical archive and postcheckpoint data. Parent is A except for partialReturn, whose B parent is supplied by diagnostic session, never production. Every packet from 24 rows, fit up to 96 postcheckpoint rows. Compute action-block marginal likelihood ratio for Gaussian linear delta with penalty .65, prior inclusion 1/4 and common plug-in variance. Use marginal mean, not hard threshold. Trace root losses and timings. No approval, future or truth label reaches candidate construction.",
+    "primary": "Changed panel MSE advantage >= .003 vs WindowDirect and vs all-group anchored ridge over [+32,+96); unchanged panel MSE harm <= .002 vs parent on partial/partialReturn. Report no-support and dense failures and resource tradeoffs.",
+    "secondary": "Reversibility of immutable parent, old and absent-action panels. Exact anchor selection and forced checkpoint are evaluator conditions. Integrated inquiry and reuse across future learning remain gated by primary research endpoints."
+  },
+  "analysis": {
+    "unit": "root",
+    "tests": [
+      "X balanced accuracy",
+      "adaptive revision vs Direct",
+      "adaptive revision vs all-group anchored"
+    ],
+    "multiplicity": "Holm across 3 one-sided sign-flip tests at .05",
+    "effect": "root bootstrap 95%",
+    "stage": "new unsealed DEV only"
+  }
+}
