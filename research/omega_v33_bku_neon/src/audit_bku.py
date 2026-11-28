@@ -21,7 +21,7 @@ def audit():
         else:
             by_file[k]="absent_in_recovered_patch"
     archives={}
-    for k,rows in m.get("archive_members",m.get("archives",{})).items():
+    for k,rows in m["zip_members"].items():
         if not (LUK/k).is_file():
             continue
         with ZipFile(LUK/k) as z:
