@@ -1,10 +1,12 @@
 """Verify and bundle frozen source, reports, and complete and invalid run data."""
 from collections import defaultdict
+import argparse
 import hashlib
 import json
 from pathlib import Path
 import re
 import subprocess
+from shutil import copyfile
 import zipfile
 
 from common_mdi import REPO, STUDY, np, sha, write_json
@@ -144,7 +146,15 @@ def frozen_mdi(output):
 
 
 def main():
-    output=STUDY/"delivery"/"archive002"
+    parser=argparse.ArgumentParser()
+    parser.add_argument("archive")
+    parser.add_argument("--reuse")
+    args=parser.parse_args()
+    if not re.fullmatch(r"archive[0-9]+",args.archive):
+        raise ValueError("Use a fresh numbered archive name")
+    if args.reuse and not re.fullmatch(r"archive[0-9]+",args.reuse):
+        raise ValueError("Reuse needs a numbered archive name")
+    output=STUDY/"delivery"/args.archive
     output.mkdir(exist_ok=False,parents=True)
     checks=verify_runs()
     write_json(output/"VERIFICATION.json",{"runs":checks,"factorial_readback":factorial_readback()})
@@ -167,7 +177,18 @@ def main():
         items["format_failures/archive001.json"]=early
     items.update(frozen_mdi(output))
     source_name="MDI_SOURCE_REPORTS.zip"
-    bundles={source_name:archive(output,source_name,items),**split(output,RUNS)}
+    bundles={source_name:archive(output,source_name,items)}
+    if args.reuse:
+        previous=output.parent/args.reuse
+        ranges=json.loads((previous/"SHA256_MANIFEST.json").read_bytes())["archives"]
+        for name,meta in ranges.items():
+            if not name.startswith("MDI_CPU_DEV_"):
+                continue
+            copyfile(previous/name,output/name)
+            assert describe(output/name)=={k:meta[k] for k in ("size","sha256")}
+            bundles[name]=meta
+    else:
+        bundles.update(split(output,RUNS))
     contents={m for k,b in bundles.items() if k!=source_name for m in b["members"]}
     original={p.relative_to(STUDY).as_posix() for r in RUNS for p in (STUDY/"runs"/r).iterdir()}
     assert contents==original
