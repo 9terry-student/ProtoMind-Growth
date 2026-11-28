@@ -1,0 +1,171 @@
+{
+  "study": "H-OMEGA-MDI-001",
+  "date_kst": "2026-11-29",
+  "base": "903387c0bc950fcaf488c793e8d9c8e93c73ddaf",
+  "v36": {
+    "research": "0e0c3dfa1e90d8bef62e371637d28742cb8e554e",
+    "integration": "f312a8f1cbb2f237edf29e9e873274b085edc11d",
+    "archive_sha256": "78090f247f94554ce7a0a6dfa3079a7cdbda61f22b3e8408594d772b37b19079b"
+  },
+  "roots": {
+    "calibration": [
+      113001,
+      113004
+    ],
+    "exploration": [
+      113101,
+      113108
+    ],
+    "replication": [
+      113201,
+      113248
+    ],
+    "sealed": [
+      113901,
+      113948
+    ]
+  },
+  "inherited_sealed": [
+    [
+      62001,
+      62012
+    ],
+    [
+      72001,
+      72012
+    ],
+    [
+      82001,
+      82012
+    ],
+    [
+      92001,
+      92012
+    ],
+    [
+      94101,
+      94112
+    ],
+    [
+      96101,
+      96116
+    ],
+    [
+      98101,
+      98116
+    ],
+    [
+      101101,
+      101116
+    ],
+    [
+      103101,
+      103116
+    ],
+    [
+      105901,
+      105916
+    ],
+    [
+      106901,
+      106916
+    ],
+    [
+      108901,
+      108916
+    ],
+    [
+      110901,
+      110916
+    ],
+    [
+      112901,
+      112916
+    ]
+  ],
+  "execution": {
+    "device": "CPU NumPy float64, single BLAS thread",
+    "stages": {
+      "calibration": "structural checks and 8 cells",
+      "exploration": "8 cells plus stress, inspect only",
+      "replication": "new roots, unchanged scoring and policies"
+    },
+    "stop": "No resplitting, no threshold retuning, fail closed on any unregistered stage. No sealed worlds or seeds. Integrated inquiry and cumulative experiment require successful response and selective revision."
+  },
+  "development": {
+    "n": 784,
+    "archive_length": 96,
+    "anchor_start": 192,
+    "anchor_train": 80,
+    "monitor_start": 464,
+    "change": 528,
+    "packet": 8,
+    "recent": 96,
+    "fit_revision": 24,
+    "alarm_horizon": 96,
+    "detection": {
+      "mean": 0.005,
+      "variance": 0.012,
+      "input_tv": 0.22,
+      "unsupported_mass": 0.23,
+      "min_action_rows": 4
+    },
+    "selection": {
+      "future_window": 24,
+      "minimum_gain": 0.003,
+      "revision_margin": 0.002,
+      "eval_window": 64
+    },
+    "memory_cap": 3,
+    "stress": [
+      "return",
+      "partialReturn",
+      "dense",
+      "gradual",
+      "noSupport",
+      "actionAlias",
+      "misspecified",
+      "clipped",
+      "relapse",
+      "partial"
+    ],
+    "aci_regression_roots": 8
+  },
+  "hypotheses": {
+    "H37-MechanismSeparation": {
+      "decision": "At change+96, average per-axis balanced accuracy >= .80, each sensitivity >= .70 and each specificity >= .80. No-M any-life false function alarm one-sided 95% Clopper-Pearson upper < .20 on the 000 cell, first mean alert recall by 96 no lower than AwareHard - .15 on M cells. Report all individual cells, pre-event alarms, and stress support separately.",
+      "test": "Root paired advantage >= .10 vs one-bit squared-residual comparator broadcast to all axes, sign flip and Holm."
+    },
+    "H37-ConditionalCalibration": {
+      "decision": "Exact return at +1..96, own adapted-scale scoring vs frozen-scale scoring: best-memory identity accuracy gain >= .10, Gaussian CRPS improvement >= .003 and absolute 90% coverage error nonincreasing. Compare shared and jointly adapted scoring separately.",
+      "test": "Root paired CRPS difference, sign flip and Holm."
+    },
+    "H37-AdaptiveResponse": {
+      "decision": "Intention-to-treat M-positive factorial, first 96 post-change observations, MDI advantage >= .004 MSE over both matched WindowDirect and actual SoftMemory on independently generated full-action panel. Non-M factorial harm <= .003 vs both in raw prequential MSE. Report response-only paired clone at common alarm, full risk and budget.",
+      "test": "Root paired MDI vs WindowDirect and vs SoftMemory, two tests in Holm family."
+    },
+    "H37-SelectiveRevision": {
+      "decision": "Controlled partial/new and partial return pooled per root, frozen 24-row candidates scored on future rows and separate panel. Selective gain >= .003 on changed-function panel relative to WindowDirect and >= .002 relative to permuted-information control. Unchanged-function harm <= .002 vs parent. Held-out action MSE, unchanged function equality, short vs live and relapse reported separately.",
+      "test": "Root paired changed-function contrasts, two tests in Holm family."
+    },
+    "H37-ContinuousAdequacy": {
+      "decision": "Standalone periodic monitor vs persistent, >= .25 late-withdrawal gain on sustained, premature harm <= .10 on stationary/noInfo, median observation cost reported, exact predictable budget. Measured at 96 observations.",
+      "test": "Root paired late withdrawal, sign flip and Holm."
+    },
+    "H37-DiscriminativeInquiry": {
+      "decision": "After response and revision gates, >= .10 fewer unique observations to reach identical valid independent decision, vs disagreement and random, with no >.05 loss of valid decision rate. If gated out, report unexecuted integrated inquiry."
+    },
+    "H37-CumulativeLearning": {
+      "decision": "After response and revision gates, >= .10 less end-to-end unique experience and measured CPU for fixed targets across at least two subsequent independent learning tasks, including cost of memory creation. If gated out, report unexecuted."
+    }
+  },
+  "analysis": {
+    "unit": "independent root; average cells within root first",
+    "bootstrap": 10000,
+    "sign_flip": 65536,
+    "alpha": 0.05,
+    "multiplicity": "Holm across seven directional tests in named hypotheses; decisive evidence requires adjusted p <= .05 where applicable plus practical margins, harm criteria, and untouched reproduction",
+    "event_censoring": "No-execution/abstain and failed births stay in denominators; delays without event are censored, pre-change alarms reported separately",
+    "power": "48 roots: practical paired delta .004 with SD .008 has ~.77 normal approximation power at one-sided .05/7. Exact one-sided .95 upper at 0/48=.061, at 4/48≈.181. For 20-cell common support at 96 rows expect 4.8 per cell under balance and 2.4 in low-mass X strata. Delay and support issue anticipated."
+  }
+}
