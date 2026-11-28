@@ -1,0 +1,8 @@
+# ChatGPT 독립 감사 인계
+
+1. 동결 SR_DEV_1_PREREGISTRATION_KO.md의 커밋 4ddaf318771d44cde665f77e4b5ab8d2cac7bd65와 SHA-256 9bdbe93a3e71dbe90ea8e6afeb168127a4d40cb366709920d78ae08dfb35f6fd를 먼저 대조한다. 공식 수준 진단 및 FM-C2 입력은 해당 Drive 출처, 원본 결과 ZIP은 분할 매니페스트에서 받는다.
+2. 분할된 파일을 번호 순서로 하나의 파일로 배열하고 SHA-256·바이트를 대조한다. 원본 53개 내부 파일을 검증하고 RAW_AUDIT.json의 42개 게이트, LEVEL 16개, EVAL 16개 및 exact 원시 재집계를 확인한다. STATUS의 canary_gates 껍데기는 job_gates 동일 dict의 최종 직렬화라 처음 2개 카나리를 구분하려면 사이드카를 사용한다. A3 비교 기준 1e-8은 11/16이며 이 상태를 PASS로 바꾸지 않는다.
+3. 연구 코드는 원본 수준 source ZIP의 r006lvl과 a3 경로를 PYTHONPATH에 등록한 뒤 실행한다. audit_level.py 인자는 LEVEL ZIP, A3 raw ZIP, FMC2 ZIP, 새 AUDIT.JSON 경로, 선택형 --r41 R41 ZIP이다. 마지막 옵션은 hash 검증 및 원본 Tensor 역직렬화에만 쓴다. run_selective_dev.py 인자는 LEVEL ZIP, 감사 JSON, 새 출력 폴더다. NumPy 2.1.3, SciPy 1.16.3, CPU 단일 BLAS 스레드로 실행했다. PyTorch가 필요한 경로는 CPU 읽기뿐이다.
+4. 평가 root의 두 family 전체가 fit에서 제외됐는지 확인한다. selector.py가 현재 평가 y, 환경/세대/law, evaluator 표적을 받지 않는지, 후보별 가중치가 같은 수준 대조 내에서 공통인지 확인한다. C의 두 fold는 본 동일 법칙에서 probe 각각의 교차 평가이며 chronology를 시사하지 않는다. 동일 query가 다섯 T에 반복되므로 T별 독립 표본수 해석을 배제한다.
+5. SR_DEV_RESULTS.json의 score / level 배열은 root × family × 효과 후보 × G에서 집계하며 세 split을 담는다. SR_DEV_ARRAYS.npz의 score·residual·baseline은 root × family × 효과 후보 × G × T × law × probe다. rank choices/truth/regret/correct에는 candidate 축이 없고 대신 세 번째 축에 2개 선택 fold가 있다(root × family × fold × G × law). rank pair_*의 마지막 3개 비교는 mix−k1, mix−k2, k1−k2다. 후보별 축은 mix, k1, k2다. pool 순서는 o_last, zero, BL1, K1, K2, Mix다. 신뢰도 상태와 승인 mask는 root × family × G × T × law × probe다. Oracle 배열의 접두어는 evaluator 전용이다.
+6. H1 경험별 유효성, H2 수준 위험, H3 유보, H4 점수·순위의 등록 판정과 불리한 대조를 모두 재계산한다. H3의 0/16은 관측값이며, 고정 K2와 Mix가 적어도 일부 효과 지표에서 문맥 결합보다 우수하다. FM2-H5 활성, E1, Stage 0b, 독립 확증 및 신규 시드 실행은 할 수 있는 작업으로 기록하지 않는다. 기존 A3 판정 및 Hold 상태 유지.
