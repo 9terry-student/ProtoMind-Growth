@@ -1,0 +1,10 @@
+{
+ "id": "SRI-PHASE-D-RECURSIVE", "date_kst": "2026-11-28", "parent": "OMEGA_V35_SRI_DEV_CONTRACT.json",
+ "families": ["linear", "nonlinear", "partial"],
+ "intervention": "Researcher-injected first structure set as the live frame at life start (labelled INJECTED, parent 'INJECTED'): orthogonal (complement of the evaluator-true subspace), random, half (one true direction + orthogonal). Natural lives (inject none) are analysed separately and never pooled with injected lives.",
+ "arms": "Unchanged v3.4 rules: Fixed = Core('First') (never replaces a live frame), Flat = raw segment fits, Recursive = fits regularised toward the live frame (assisted), Combined = equal average of raw and assisted fits; Direct reference.",
+ "truth": "Evaluator-only least-squares projection of the noise-free mechanisms on each dictionary, SVD rank 2 (linear) or 3 (others). Never used by a Core.",
+ "metrics": "Per commit and for the final live frame: truth captured, frame inside truth, wrong_retained = fraction of the injected directions inside the frame (0 if the final frame is of another dictionary; 1 if the injected frame is still live). Novel tasks 13-17 8-shot intervention MSE of the final live frame, its df-matched iso twin and direct learning; in-life intervention MSE.",
+ "primary": "Replication roots 110201-110216. Self-confirmation in injected lives (orthogonal and half pooled within root): final wrong_retained Recursive - Flat; no self-confirmation claimed only if the mean difference <= 0.05. Novel-task effect Recursive vs Flat in injected lives reported. Growth (H35-RecursiveCorrection) in natural lives requires 8-shot intervention MSE Fixed - Recursive >= 0.010 and Flat - Recursive >= 0.010 with Holm p<0.05 per family. Combined vs Recursive reported.",
+ "stages": "exploration 110101-110112 then replication 110201-110216."
+}

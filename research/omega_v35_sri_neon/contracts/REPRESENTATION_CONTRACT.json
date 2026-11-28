@@ -1,0 +1,19 @@
+{
+ "id": "SRI-PHASE-C-REPRESENTATION", "date_kst": "2026-11-28", "parent": "OMEGA_V35_SRI_DEV_CONTRACT.json",
+ "calibration_history": "sriReprCal001 (roots 110001-110004) mechanical; afterwards df-matched isotropic twins were added to every representation and to the dynamic diagnosis. Calibration is never pooled.",
+ "families": ["latent", "combo", "nonlinear", "partial", "dynamic"],
+ "source": "The anonymous life of each world is segmented by the unchanged v3.4 detector (Direct core); all inferred segments are kept. No task, regime or feature identity is given. The same inferred segments feed every representation and every direction.",
+ "representations": {
+   "fixed": "v3.4 nonlinear dictionary (37 columns; dynamic dictionary 50 for the dynamic world)",
+   "random": "same-width (36 tanh + constant = 37) random features, the exact initialisation of the learned representation",
+   "learned": "same architecture trained 300 Adam steps (lr 0.01) by multitask variable projection: per-segment ridge heads (0.25) solved in closed form, envelope gradient on the feature weights, weight decay 1e-3. Inputs: sensors+action (history inputs for the dynamic world).",
+   "unrelated": "same procedure on the anonymous life of an independent-law world of the same root",
+   "pooled": "non-modular continual learner: same architecture trained on all source data with one shared head"},
+ "directions": "Per representation one subspace from the SVD of segment ridge fits; rank in {1,2,4} by leave-one-segment-out 8-shot error. Prior precision 6(I-BB^T)+0.15BB^T. _full = ridge 0.25 in that representation; _iso = df-matched isotropic twin.",
+ "other_arms": "direct_ev (evidence over three dictionaries), krr (RBF kernel ridge on the novel task only), learned_bank (K<=2 subspaces in the learned representation with direct fallback, Phase B evidence).",
+ "assay": "Novel tasks 13-17 (combo: 13,14,17 unseen feature pairs; 15,16 seen pairs with new weights). v3.4 panels (fit 881+p, intervention 919+p, ordinary 1019+p); shots 4/8/16. Removal/restoration: the learned feature map rebuilt from the stored weights must reproduce predictions exactly.",
+ "primary_endpoint": "Root mean 8-shot intervention MSE on replication roots 110201-110216 in latent, combo, nonlinear. Support for H35-LearnedRepresentation needs fixed_dir - learned_dir >= 0.010 AND random_dir - learned_dir >= 0.010 with Holm p<0.05 (Holm over these 6 tests) in at least 2 of the 3 families, and random_full - learned_full > 0 (the representation itself, without direction) in the same families. Strong comparators (pooled_dir, unrelated_dir, direct_ev, krr) and CPU are reported; a learned representation that only beats weak comparators is not called superior.",
+ "combination": "combo novel pairs: fixed_dir - learned_dir >= 0.010 on tasks 13,14,17 (root means) is reported as functional combination evidence; seen pairs are the interpolation control.",
+ "dynamic_diagnosis": "Evaluator-only factorial on the dynamic world at 8 shots: inferred vs oracle segmentation (direction and its iso twin), v3.4 uniform panel vs stream-process panel, dictionary vs learned-with-history representation, evaluator-only true features as an upper bound. Descriptive with root-paired tests; no hypothesis pass/fail.",
+ "stages": "exploration 110101-110112 then replication 110201-110216."
+}
