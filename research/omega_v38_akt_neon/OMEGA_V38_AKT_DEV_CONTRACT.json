@@ -1,0 +1,31 @@
+{
+ "id": "H-OMEGA-AKT-001",
+ "name": "ProtoMind-OMEGA v3.8 AKT (Autonomous Knowledge Transfer)",
+ "date_kst": "2026-11-29",
+ "author": "Neon",
+ "basis": "Inherits v3.7 MDI research 10c454d / integration 427265c / release target 5d756a3. v3.7 sources restored byte-exact from MDI_SOURCE_REPORTS.zip (archive003); v3.6 ACI and v3.2-v3.5 sources from the same package. CPU NumPy float64 single BLAS thread. v3.7 ran on win32; v3.8 on linux: no number is pooled across platforms.",
+ "roots": {
+  "calibration": [114001, 114008],
+  "exploration": [114101, 114116],
+  "replication": [114201, 114248],
+  "audit_v37": [113401, 113440],
+  "reserved_confirmation_not_run": [114901, 114948]
+ },
+ "used_dev_not_for_replication": [[113001, 113004], [113101, 113108], [113201, 113248], [113401, 113440]],
+ "sealed": [[62001,62012],[72001,72012],[82001,82012],[92001,92012],[94101,94112],[96101,96116],[98101,98116],[101101,101116],[103101,103116],[105901,105916],[106901,106916],[108901,108916],[110901,110916],[112901,112916],[113901,113948]],
+ "information_boundary": "The operational Core sees sensors, its own actions and outcomes. It never receives the true change time, regime or family identity, which bank entry is the correct parent, the evaluator panel, or the true coefficients. Bank storage order is shuffled with a generator independent of world and learning randomness; bank entries carry only an opaque index and the time they became available. Evaluator-only quantities (true parent, true change, oracle choices, panel risk) are computed after operational decisions and never fed back.",
+ "representation": "Unless Phase E is run, knowledge lives in the v3.7 human-designed action direct-sum basis (5 actions x (1,s1,s2)). This is a given representation, not Core-discovered, and every conclusion is limited to it.",
+ "hypotheses": {
+  "H38-ParentCausality": "With identical new experience and learner (same window, same ridge penalty), the correct parent-centred estimator beats zero-centred, unrelated-parent and matched-random-parent estimators by >= 0.004 panel MSE (mean over budgets 16/32/64 new observations, related-parent problems), Holm over the three contrasts.",
+  "H38-AutonomousRetrieval": "Autonomous parent retrieval with an autonomous change estimate recovers >= 50% of the oracle-parent gain over no-parent learning (intention to treat, wrong and absent choices included, search cost counted), with harm <= 0.002 versus no-parent on problems without a related parent.",
+  "H38-LearningValue": "Selecting the parent by an estimate of future learning value beats selecting by current prediction value by >= 0.003 panel MSE on dissociation (decoy) problems and is not worse by more than 0.001 on the full battery.",
+  "H38-ContinuousTransfer": "In the operational life, autonomous parent-based continual learning beats v3.7 WindowDirect and a source-matched replay learner by >= 0.004 panel MSE over the post-change window (intention to treat).",
+  "H38-RecursiveAcquisition": "In natural knowledge chains, using the naturally learned child as parent for the next problem reduces experience-to-target by >= 20% and panel MSE by >= 0.004 versus fixed first knowledge and versus flat replay, on problems k>=3.",
+  "H38-CumulativeGrowth": "Including source, retrieval, verification, learning and maintenance, cumulative unique experience to operational targets is >= 10% lower than the strongest baseline while cumulative CPU is not higher; experience and CPU reported separately, never weighted together.",
+  "H38-RepresentationTransfer": "Gated: run only if ParentCausality and AutonomousRetrieval are supported; otherwise recorded as not run.",
+  "H38-InquiryValue": "Gated: run only if ParentCausality and AutonomousRetrieval are supported and passive retrieval leaves an identifiable gap; otherwise not run."
+ },
+ "statistics": "Independent root is the unit; problems within a root are averaged within root. Root-paired bootstrap and exact or Monte Carlo sign-flip tests, Holm within each registered family. Intention to treat: wrong, absent and censored outcomes retained. Practical thresholds fixed here before outcomes. Exploration roots inform nothing in the primary rules; any amendment is appended with a time receipt before replication.",
+ "cpu": "process_time_ns per operation category; linux timer resolution recorded; repeated-batch timing for small operations; operation counts (ridge solves) recorded as a CPU-independent axis. Evaluator panels and oracle searches excluded from operational CPU.",
+ "outputs": "omega_v38_akt_neon/: sources, contracts, raw runs, checkpoints, reports, ledger, master-plan section, SHA256 manifest; Drive copy and git patch when GitHub is unreachable."
+}
