@@ -1,0 +1,14 @@
+{
+  "id": "SFK-LIFE-DEV001",
+  "date_kst": "2026-11-28",
+  "roots": {"new_families":[100301,100302,100303,100304,100305,100306],"legacy_families":[100201,100202,100203,100204]},
+  "length_blocks": 42,
+  "observations": {"train":8,"selection":8,"new_certification":12,"independent_test":32},
+  "background": "Full history GRU. Train independently on the rolling stream; candidate learns residual relative to background and existing certified function. No policy learns from evaluation batches.",
+  "trigger": "First possible trial at block 3. Every 3 incoming blocks, if no candidate is active, at least 6 certification blocks remain, and known-action-weighted prequential MSE exceeds 0.045, allow one proposal. All timing is independent of the world identity.",
+  "trial": "Four identical updates on current data, evaluate on independent proposal selection stream and require gain >=0.004 MSE. Continue carries exact state/moments; Reset draws newly and starts from zero; NoTrial spends the same four gradients, makes no selection decision from the selection set. FunctionContinue is the stateless 18D residual alternative.",
+  "certification": "Blocks after birth only. At each block train three steps on observations, then measure known-action-weighted squared gain on unseen certification experience. Require three consecutive gains >=0.012, expire at age 6. Preserve failures and unchanged certification rules. This is a DEV heuristic.",
+  "counterexample": "At evaluator-only block 24, delay/integrator worlds switch one observation map locally. Certified frozen candidate and old backbone anchor are replayed, both current and anchor conditional increments are measured. Observable action masks are proposed only after repeated evidence; a possible correction is confined to the inferred sign mask and compared with still-frozen old knowledge. Assessment streams are independent and not supplied to the correction learner.",
+  "scope": "Standalone natural stateful residual candidate lifecycle and legacy regression, independent of the transfer experiments. Parent input is not forced. A multihop study requires additional causal support on frozen DEV001 replication endpoints. All null, no-proposal, no-certificate and no-repair histories retained.",
+  "primary": "Paired Continue minus Reset probability of at least one independently certified candidate and mean time to certificate (right-censored). Practical occurrence +0.20, no increase in strict-null certifications. Shape-matched NoTrial secondary accounts for time, gradient count and retention."
+}
