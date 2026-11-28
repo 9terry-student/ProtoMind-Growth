@@ -1,0 +1,9 @@
+{
+  "id":"aciConditional001","date_kst":"2026-11-29","trigger":"AciContextRep001 passed the incremental action-conditioned detection criterion, yet SoftMemory had 12/16 covariate and 11/16 noise-only lives with at least one alarm.",
+  "roots":[112501,112516],"earlier_roots_excluded":true,"same_frozen_core_except_detector":true,
+  "families":["activeNoisy","actionAlias","return","stationary","covariate","noise","alias","iid"],
+  "arms":["AwareHard","DirectionalAware"],
+  "detector":"On the identical causal candidate alarm, fit a local ridge on rows [t-40,t-16), compare squared losses against the frozen anchor on [t-16,t), requiring paired mean MSE gain >.012 and one standard error. Need at least 8 supported confirmations. Real alarm and cut behavior unchanged if accepted. Empirical prequential gate, not an anytime test.",
+  "endpoint":"Across negative worlds reduce mean false boundaries/1000 by at least 0.35, with 95% root bootstrap CI above zero. Across the three positive worlds lose at most .15 absolute detection within 40; post-change MSE harm at most .01. Joint decision. Paired root bootstrap, sign flip, no root exclusions.",
+  "userspace":"No change to primary run. The followup uses no world labels, windows never fit their own confirmation outcomes, and the same observations are supplied to both arms."
+}
