@@ -469,3 +469,16 @@ Track B의 구체적인 환경·손실·통제군·실패 판정은 [별도 프�
 - **질문.** 고정분산 우도비 질문은 Null 100% 오판정으로 반증됐다. betting e-process로 보정한 후속에서 불일치 기반 실험 선택이 Null 0/28로 더 많이 판정했다. 국소 후속 질문과 일반 원리는 미실증 또는 미실행이다.
 - **다음 방향.** H33-LearningCertification, H33-HarmfulState, H33-BackboneBottleneck, H33-CalibratedInquiry. 봉인 확증과 v3.2 예약 105901–105916은 미실행이다.
 - [결과](../research/omega_v32_luk_neon/RESULTS_KO.md), [수학 명세](../research/omega_v32_luk_neon/MATH_KO.md), [v3.1 감사](../research/omega_v32_luk_neon/V31_AUDIT_KO.md), [비용](../research/omega_v32_luk_neon/COST_BOTTLENECK_KO.md), [연구 원장](../research/omega_v32_luk_neon/RESEARCH_LEDGER_KO.md)
+
+
+---
+
+## 23. 연구 진행 원장 보완 — OMEGA v3.3 BKU (2026-11-28 KST)
+
+- v3.2 원본 패치, CPU raw 32개 및 checkpoint ZIP 254개 멤버를 검증해 계보를 복구했다. CPU Torch와 NumPy의 제한 대응을 새로 확인했다. 실행 결과는 LUK의 NumPy 백엔드 내에서 비교했다.
+- Window32에서 132블록 지식 추가 효과는 세 환경 모두 0.001 nats 미만이었다. 고유 경험을 정확히 대응한 직접 학습이 더 낮은 손실과 CPU를 기록했다. 통제한 integrator source에서 새 Window32 학습자에 실제 상태를 연결하면 차단 대비 0.0707 nats 개선됐다.
+- 자연 만료 표현 21개 중 하나가 등록한 독립 대조를 통과했다. 자연 생애의 학습 전용 인증은 0/21이고, 순차 규칙의 짧은 예산 검정력과 비용이 한계였다. ProbeChoose의 integrator 시험 감소는 18.1%이며 동일 후보 제한 대조도 같은 감소를 냈다. 누적 비용 회수는 미관측이다.
+- G002 clipping은 희귀 꼬리 평균 Null에서 852/1,024를 기각했다. 알려진 유계 검정은 해당 대조에서 0/1,024였다. 적응 선택의 확률과 고정 행동 목표를 분리했다. 새 국소 실험은 16/16에서 수정됐으나 같은 영역의 무작위 및 고정 행동도 16/16이었다. 공동 오설명에는 절대 적합성 검사로 설치를 막았다.
+- 독립 합성 원리 실험의 8관측 새 과제에서 관측으로 제안한 공유 부분공간이 입력 개입 MSE를 0.08173→0.01188로 줄였다. 공유가 없는 조건에서는 전체 차원을 선택했다. 운영 Core의 일반 이론 형성과 관측 불가 레짐 전환은 미결이다.
+- 44개 생애 root·환경을 포함한 CPU DEV, 38개 체크포인트, 58개 Witness 및 별도 탐구·원리 기록을 보존했다. 봉인 확증은 미실행이다.
+- [결과](../research/omega_v33_bku_neon/RESULTS_KO.md), [수학 명세](../research/omega_v33_bku_neon/MATH_KO.md), [v3.2 감사](../research/omega_v33_bku_neon/V32_AUDIT_KO.md), [연구 원장](../research/omega_v33_bku_neon/RESEARCH_LEDGER_KO.md)
