@@ -1,0 +1,14 @@
+{
+  "id": "RSL-RANK-DEV004",
+  "date_kst": "2026-11-28",
+  "trigger": "DEV001 selected no parent births, yet DEV003 forced at first opportunity showed practical paired conditional benefit in both inherited families. Test whether short ranking rejects useful available parents, without changing the certification rule.",
+  "root_range": [102701,102708],
+  "families": ["SFK_delay_dev","SFK_integrator_dev"],
+  "shared_plan": "Exact DEV001 schedule and Core lifecycle with matched train/selection/validation streams. Proposals with empty bank use the original four-step competition. Only proposals with an available parent use 12 total updates per trial: 4 current, 4 immediately previous observed train batch, 4 current, same Adams. Every trial, including no-parent and trace, consumes the same number of updates. No labels, latent variables or schedule signals to Core.",
+  "arms": {
+    "EarlyRankMatched": "Rank candidates using their 4-update selection gain minus the existing depth penalty. After all spend 12 updates, apply the existing 0.004 useful-gain admission criterion to the early winner using its 12-update score.",
+    "LateRank": "Rank and admit from the 12-update selection scores; architecture, same cost per proposal, same 0.004 admission threshold."
+  },
+  "certification": "Same 3 consecutive anchor gains >=0.012, last current gain >0, 12-block expiry and frozen exact Revision identity as DEV001. If present, first birth with chosen parent enables prospective same-init on-line edge shadow. Retain failures and all actual interactions and CPU.",
+  "primary": "Paired policy differences in accepted parent births and useful independently certified depth>=1. A practical ranking signal requires LateRank parent incidence +0.25 with at least two independently useful parented certificates; no conclusion of recursive transfer from depth-1 alone. Say explicitly if the threshold still prevents admissions or if rankings miss forecast benefit. This independent DEV is diagnostic and not pooled with DEV001."
+}
