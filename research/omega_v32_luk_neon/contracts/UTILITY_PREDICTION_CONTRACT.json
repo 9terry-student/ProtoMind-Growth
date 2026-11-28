@@ -1,0 +1,35 @@
+{
+ "id": "LUK-UTILITY-C001",
+ "hypotheses": [
+  "H32-UtilityPrediction",
+  "H32-EfficientSelection (offline stage)"
+ ],
+ "date_kst": "2026-11-28",
+ "calibration_data": "OracleRank replay (src/oracle_luk.py) of v3.1 LateRank natural lives on DEV roots 102701-102708, delay and integrator (16 lives). Natural events must equal the plain NumPy replay.",
+ "oracle": "Researcher-only. Each program at each parented proposal is continued from its 12-update trial state for 12 blocks x 9 updates on the natural future train batches against the frozen birth anchor. U = mean_{ages1..12} independent-stream (36 ep, birth block) anchor gain. Parent utility dU = U(state+parent) - U(state, no parent), same init seed. Also oracle4: continuation from the 4-update state.",
+ "predictors": {
+  "early1/early2/early4/early8/late12": "selection-batch gain after k trial updates (cost k updates)",
+  "extrap": "early4 + (early4 - early2)",
+  "probe_dR2": "weighted ridge R2 gain of [local,trace,1]+parent state vs without, fit on current train residual of the anchor, evaluated on selection (no gradient updates)",
+  "train_drop4": "in-sample loss drop after 4 updates",
+  "history": "fraction of the parent's previous admitted children that certified (Core-internal; 0.5 prior when none)"
+ },
+ "metrics": [
+  "within-proposal Spearman with U (proposals with >=3 programs)",
+  "top-1 agreement with oracle best",
+  "regret U(oracle best) - U(chosen)",
+  "useful-parent drop rate: parented programs with dU >= 0.012 scored <= the no-parent state program",
+  "useless continuation rate: chosen program with U < 0.012",
+  "trial updates per proposal"
+ ],
+ "offline_policies": {
+  "LateRank": "12 updates all programs, choose by late12 - 0.001 depth",
+  "EarlyCheap": "4 updates all, choose by early4, winner gets +8 (cost 4n+8)",
+  "SH_m": "4 updates all; keep the no-parent state program plus top-m others by early4; survivors get +8 (prev 4 + cur 4) and are chosen by late12 (cost 4n+8(m+1)), m in {1,2}",
+  "ProbeGate": "parents with probe_dR2 <= 0 skipped; remaining programs get LateRank treatment"
+ },
+ "admission": "Unchanged 0.004 on the chosen program's late or early score as each policy defines.",
+ "selection_rule_for_lifetime_test": "Advance the cheapest offline policy whose mean regret <= LateRank regret + 0.002 and useful-parent drop rate <= LateRank drop rate + 0.05, on calibration roots. If it also holds on the fresh validation replay (roots 105101-105108, same families), it is the lifetime candidate. Otherwise report failure and advance nothing new.",
+ "H32-UtilityPrediction_criterion": "A predictor costing <= 4 updates has within-proposal Spearman with U at least 0.10 higher than early4 (bootstrap over roots, lower CI > 0) or top-1 agreement at least 0.15 higher.",
+ "not_claimed": "Offline regret is not lifetime efficiency; H32-EfficientSelection requires the lifetime test (contracts/SELECTION_LIFETIME_CONTRACT.json, to be frozen before lifetimes)."
+}

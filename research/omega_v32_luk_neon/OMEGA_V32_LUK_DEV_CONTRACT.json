@@ -1,0 +1,116 @@
+{
+ "id": "H-OMEGA-LUK-001",
+ "study": "OMEGA v3.2 LUK (Learning-Utility Knowledge)",
+ "date_kst": "2026-11-28",
+ "researcher": "Neon",
+ "base_v31": {
+  "research_commit": "b0cd16bea4fcd8f0c234aa21264327fe852c7e1f",
+  "integration_snapshot": "9f25ceefe993ba8ee50146806d0a069d3cc19790",
+  "inputs_verified": "RSL_SOURCE_INPUTS.zip, RSL_CPU_DEV.zip, RSL_CHECKPOINTS_part1..3.zip staged from Drive omega_v31_rsl_neon"
+ },
+ "platform": {
+  "device": "cpu",
+  "framework": "NumPy 2.5.3 float32 port (PyTorch not installable: package egress blocked in cloud and device shells)",
+  "parity": "Torch-free checkpoint reader; bitwise world reproduction of all recorded v3.1 training hashes; forward gains max abs err 2.2e-8 vs 20 recorded revision gains; torch-identical init + 12-update Adam match edge checkpoints rel err <=2.4e-4; 43/44 replayed v3.1 lifetimes reproduce the identical natural event sequence (44th keeps all 6 certifications). CPU seconds are platform-specific; all v3.2 comparisons are within-platform and update counts are reported as platform-invariant cost.",
+  "pooling": "No v3.2 NumPy outcome is pooled with v3.1 torch outcomes. v3.1 receipts are used only as frozen inputs and for parity."
+ },
+ "roots": {
+  "v31_dev_receipts_audit": "existing DEV roots 102201-102204, 102301-102312, 102701-102708 (checkpoints only; no new lifetimes on these roots except parity/oracle replays)",
+  "calibration": [
+   105101,
+   105108
+  ],
+  "exploration": [
+   105201,
+   105212
+  ],
+  "replication": [
+   105301,
+   105316
+  ],
+  "null": [
+   105401,
+   105408
+  ],
+  "new_context": [
+   105501,
+   105508
+  ],
+  "reserved_confirmation_not_run": [
+   105901,
+   105916
+  ],
+  "sealed_never_run": [
+   [
+    62001,
+    62012
+   ],
+   [
+    72001,
+    72012
+   ],
+   [
+    82001,
+    82012
+   ],
+   [
+    92001,
+    92012
+   ],
+   [
+    94101,
+    94112
+   ],
+   [
+    96101,
+    96116
+   ],
+   [
+    98101,
+    98116
+   ],
+   [
+    101101,
+    101116
+   ],
+   [
+    103101,
+    103116
+   ]
+  ]
+ },
+ "hypotheses": {
+  "H32-DualUtility": "Existing knowledge has a future learning value V_L (fresh learner on unexperienced task, fixed budget, causal state-path intervention with learned-content controls) that is distinguishable from its current prediction value V_P.",
+  "H32-UtilityPrediction": "A low-cost internal estimator predicts realized parent learning utility (researcher long-trial oracle) better than short MSE gain / relevance.",
+  "H32-EfficientSelection": "A selection mechanism secures useful natural parent relations with fewer actual trial updates and CPU than v3.1 LateRank.",
+  "H32-SeparateValidation": "Separating prediction use from learning use (distinct evidence and permissions) improves preservation and reuse of useful function.",
+  "H32-CrossContext": "Knowledge harmful for current prediction can still facilitate learning in another context, while its predictive application is withheld.",
+  "H32-CumulativeEfficiency": "Whole-life performance including all acquisition, search, selection, certification, memory and call costs improves on exposure and CPU axes vs strong baselines.",
+  "H32-RecursiveTransfer": "Naturally formed knowledge causally facilitates acquisition of next knowledge, repeatedly.",
+  "H32-PrincipleInquiry": "Common function or disagreement among self-acquired knowledge leads to new explanation and discriminating experience selection."
+ },
+ "execution_order": [
+  "A: v3.1 checkpoint V_P/V_L decomposition (DUAL_UTILITY_CONTRACT)",
+  "E1: cost bottleneck decomposition",
+  "C: cheap utility estimators vs oracle (calibrate on v3.1 receipts, validate on new roots)",
+  "C3/D: selection & permission mechanisms, one at a time",
+  "E: same-exposure / same-CPU lifetimes vs baselines",
+  "F: new environments/contexts",
+  "G: limited inquiry if justified"
+ ],
+ "rules": [
+  "DEV only; no confirmation run",
+  "root is the statistical unit; repeated interventions within a root are not independent",
+  "lifetimes with no knowledge and ineligible cases retained (zeros reported separately)",
+  "no post-hoc selection on certification",
+  "time-to-target right-censored",
+  "no relative rates on negative NLL",
+  "phase contracts frozen (sha256 in ledger) before outcomes are read",
+  "exposure and CPU never combined by arbitrary weights; Pareto or registered constraint only"
+ ],
+ "practical_thresholds": {
+  "learning_value_nats": 0.01,
+  "practical_nats": 0.02,
+  "certification_mse_gain": 0.012
+ }
+}

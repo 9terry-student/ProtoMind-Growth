@@ -1,0 +1,122 @@
+{
+ "gradcheck_max_rel_err": {
+  "state": 4.216066579502018e-06,
+  "trace": 8.880502616602283e-08,
+  "window": 2.3727317535984293e-07,
+  "wide": 7.123126126991736e-06,
+  "wide_trace": 4.8822863863497315e-08
+ },
+ "adam_clip_rel_err": 6.599577008257691e-06,
+ "world_hash_vs_v31": {
+  "checked": 320,
+  "equal": 320
+ },
+ "forward_vs_v31_recorded_gains": "n 20 max abs err 2.2392284165784204e-08",
+ "init_train_vs_v31_edge_checkpoints": [
+  "SFK_delay_dev 102705 max rel weight err 2.43e-04 adam m err 7.69e-05 steps 12",
+  "SFK_integrator_dev 102701 max rel weight err 9.49e-06 adam m err 1.43e-05 steps 12",
+  "SFK_integrator_dev 102702 max rel weight err 2.16e-05 adam m err 1.62e-05 steps 12",
+  "SFK_integrator_dev 102703 max rel weight err 8.62e-06 adam m err 1.60e-05 steps 12",
+  "SFK_integrator_dev 102706 max rel weight err 1.11e-05 adam m err 1.72e-05 steps 12",
+  "SFK_integrator_dev 102707 max rel weight err 7.43e-05 adam m err 3.92e-05 steps 12",
+  "SFK_integrator_dev 102708 max rel weight err 5.30e-05 adam m err 4.99e-05 steps 12"
+ ],
+ "lifetime_replay_parity": {
+  "lives": 44,
+  "identical_event_sequence": 43,
+  "identical_certifications": 44,
+  "max_mean_nll_diff": 0.0005209035502694581
+ },
+ "oracle_natural_life_untouched": {
+  "C001": true,
+  "C002": true
+ },
+ "lineage_replay_max_rel_err": 0.00026121034170500934,
+ "learnuse_zero_column_function_preserving_max_abs": 0.0,
+ "roots": {
+  "roots_seen": 60,
+  "sealed_or_reserved_touched": [],
+  "min": 102202,
+  "max": 105408
+ },
+ "checkpoint_rerun": {
+  "lives": 252,
+  "events_equal": 252,
+  "nll_equal": 252,
+  "revisions_saved": 98
+ },
+ "freeze_order": [
+  {
+   "freeze": "runs/FREEZE_A.sha256",
+   "output": "runs/dualA001/dual.json",
+   "output_mtime": 1795848020.2604218,
+   "freeze_lines": 9
+  },
+  {
+   "freeze": "runs/FREEZE_A2_E1.sha256",
+   "output": "runs/lineageA002/lineage.json",
+   "output_mtime": 1795848112.500425,
+   "freeze_lines": 2
+  },
+  {
+   "freeze": "runs/FREEZE_A2_E1.sha256",
+   "output": "runs/costE001/cost.json",
+   "output_mtime": 1795848196.9644282,
+   "freeze_lines": 2
+  },
+  {
+   "freeze": "runs/FREEZE_C.sha256",
+   "output": "runs/oracleC001/oracle.json",
+   "output_mtime": 1795848676.7324452,
+   "freeze_lines": 7
+  },
+  {
+   "freeze": "runs/FREEZE_C.sha256",
+   "output": "runs/oracleC002_validation/oracle.json",
+   "output_mtime": 1795848823.3244505,
+   "freeze_lines": 7
+  },
+  {
+   "freeze": "runs/FREEZE_E.sha256",
+   "output": "runs/lifeE001/life.json",
+   "output_mtime": 1795849186.3404636,
+   "freeze_lines": 13
+  },
+  {
+   "freeze": "runs/FREEZE_E.sha256",
+   "output": "runs/nullE001/null.json",
+   "output_mtime": 1795849237.1364653,
+   "freeze_lines": 13
+  },
+  {
+   "freeze": "runs/FREEZE_E.sha256",
+   "output": "runs/repE002/rep.json",
+   "output_mtime": 1795849642.09248,
+   "freeze_lines": 13
+  },
+  {
+   "freeze": "runs/FREEZE_G.sha256",
+   "output": "runs/inquiryG001/inquiry.json",
+   "output_mtime": 1795849647.6975977,
+   "freeze_lines": 5
+  },
+  {
+   "freeze": "runs/FREEZE_G.sha256",
+   "output": "runs/inquiryG002/inquiry.json",
+   "output_mtime": 1795849719.9802558,
+   "freeze_lines": 5
+  }
+ ],
+ "pass": {
+  "gradcheck": true,
+  "adam": true,
+  "world": true,
+  "forward": true,
+  "lifetime_parity": true,
+  "oracle_untouched": true,
+  "lineage_replay": true,
+  "function_preserving": true,
+  "no_sealed_roots": true,
+  "checkpoint_determinism": true
+ }
+}

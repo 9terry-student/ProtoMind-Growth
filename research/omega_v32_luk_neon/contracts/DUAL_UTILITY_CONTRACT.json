@@ -1,0 +1,54 @@
+{
+ "id": "LUK-DUAL-A001",
+ "hypothesis": "H32-DualUtility (+ inputs to H32-CrossContext, H32-RecursiveTransfer)",
+ "date_kst": "2026-11-28",
+ "population": "Every certified Revision in v3.1 natural lifetimes with checkpoints: rslRank004 LateRank (16 roots), rslRep001 RSL (36 roots), rslExplore001 RSL (12 roots). 30 revisions, 16 roots with >=1 revision. No filtering by score, depth or outcome. EarlyRankMatched excluded from the primary (same roots as LateRank) and not used.",
+ "tasks": {
+  "Q1_birth": "birth phase, new stream (in-distribution; reported separately)",
+  "Q2_related_new": "first related phase not experienced before certification (all seen -> related1 base + 0.55 rad remix on channels 0,1)",
+  "Q3_unrelated": "unrelated domain",
+  "Q4_changed": "changed mechanism",
+  "Q5_novel": "unrotated target domain + 0.60 rad remix on channels 1,2 (never experienced in v3.1)",
+  "note": "Evaluator-generated from the same simulator with new registered stream ids 31xx0-31xx7; the learner receives numeric histories only. Q2-Q5 are unexperienced at certification time."
+ },
+ "assay": "Fresh state learner, torch-identical init seed('luk-learner',root,key,task,s), s in 0..2; 8 blocks x 9 Adam(0.009) updates, clip 2.0; train 8 episodes/block, validation 12, heldout 24 fixed. Arms A_base, A_P, A_S, A_PS, A_rand, A_shuf, A_anc (depth>=1), Z_base, Z_S, Z_rand, Z_shuf as documented in src/dual_luk.py.",
+ "estimands": {
+  "V_P_birth": "recorded v3.1 independent anchor gain (MSE) at birth context",
+  "V_P_task": "gain of d_K added to anchor and to final backbone on task heldout",
+  "V_L_S": "mean_{ages 1..8} heldout fixed NLL: A_base - A_S",
+  "V_L_content": "min(A_rand, A_shuf) - A_S",
+  "V_L_P": "A_base - A_P",
+  "state_beyond_prediction": "A_P - A_PS",
+  "V_L_scratch": "Z_base - Z_S (and vs min(Z_rand,Z_shuf))",
+  "secondary": "prequential loss, final age-8 NLL, blocks-to-target (target = A_base age-8 NLL; censored at 8), certification-rule streak by age, action-effect MSE, CPU incl. K execution"
+ },
+ "aggregation": "Per revision: mean over 3 learner seeds and the 4 unexperienced tasks Q2-Q5. Per root: mean over its revisions. Tests on roots (n=16): exact sign-flip; bootstrap CIs resampling roots. Holm over DU-1, DU-3, DU-Z.",
+ "criteria": {
+  "DU-1_learning_value": "root-mean V_L_content >= 0.01 nats and Holm p < 0.05",
+  "DU-2_distinct": "Spearman rho(V_P_birth, V_L_content) across revisions with root-cluster bootstrap 95% upper bound < 0.6, AND >=2 revisions with V_P_birth < 0.012 and V_L_content >= 0.02 (seed x task lower 95% CI > 0), AND >=2 revisions with V_P_birth >= 0.012 and V_L_content upper 95% CI < 0.01",
+  "DU-3_state_beyond_prediction": "root-mean (A_P - A_PS) >= 0.01 nats, Holm p < 0.05",
+  "DU-Z_scratch": "root-mean (min(Z_rand,Z_shuf) - Z_S) >= 0.01 nats, Holm p < 0.05",
+  "falsification": "V_L_content root mean <= 0, or rho lower bound >= 0.8 with no dissociation cell met",
+  "reporting": "Q1 (in-distribution) reported separately; per-task and per-kind (state vs trace) breakdown descriptive"
+ },
+ "A2_lineage": {
+  "population": "All certified depth>=1 revisions of rslRank004 LateRank (12 revisions, 4 integrator roots), plus each ancestor with independent anchor gain < 0.012 that has descendants.",
+  "procedure": "Re-acquire K from its natural birth with the exact torch-identical trial init seed('rsl-candidate',root,birth), the LateRank 12-update trial (4 cur, 4 previous, 4 cur) against the stored birth anchor, then live learning 9 updates/block on natural train batches for 12 blocks, validation anchor gain per block (v3.1 rule). Real arm must reproduce the natural certification block (replay check).",
+  "arms": {
+   "Real": "exact parent state",
+   "Blocked": "zero bus",
+   "Random": "untrained same-kind reservoir",
+   "Shuffled": "episode-permuted real parent state",
+   "ParentNoAncestor": "parent executed with its own parent edge blocked (depth>=2)",
+   "Grandparent": "grandparent state substituted for parent (depth>=2)"
+  },
+  "timing": {
+   "T_pre": "modification from trial initialization (acquisition incl. trial); also reports counterfactual late selection score vs natural winner",
+   "T_birth": "natural trial, modification from first live update (v3.1 edge estimand)",
+   "T_deploy": "natural weights (Real acquisition), modification only at evaluation"
+  },
+  "outcomes": "independent anchor gain (36-episode independent stream at birth block, v3.1 metric) at the natural certification age and at age 12; certification-rule streak attained by age 12; first-streak age.",
+  "criteria": "Ancestor learning contribution: (Real - Blocked) and (Real - Random) independent gain at natural cert age >= 0.012 in >= 2/3 of eligible children; for ancestors with V_P_birth < 0.012 report each child individually. Descriptive (n roots <= 4); no pooled significance claim."
+ },
+ "not_done": "No retraining of v3.1 lifetimes; no change to v3.1 verdicts."
+}

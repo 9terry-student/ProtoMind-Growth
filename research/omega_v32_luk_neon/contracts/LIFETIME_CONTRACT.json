@@ -1,0 +1,101 @@
+{
+ "id": "LUK-LIFE-E001",
+ "date_kst": "2026-11-28",
+ "hypotheses": [
+  "H32-EfficientSelection",
+  "H32-SeparateValidation",
+  "H32-CrossContext",
+  "H32-CumulativeEfficiency",
+  "H32-RecursiveTransfer (descriptive)"
+ ],
+ "roots": {
+  "exploration": [
+   105201,
+   105212
+  ],
+  "families": [
+   "SFK_delay_dev",
+   "SFK_integrator_dev",
+   "RSL_hybrid_dev"
+  ],
+  "null": {
+   "roots": [
+    105401,
+    105408
+   ],
+   "families": [
+    "SFK_strict_null_dev",
+    "SFK_mixed_dev"
+   ],
+   "arms": [
+    "LateRank",
+    "ProbeGate",
+    "LearnUse"
+   ]
+  },
+  "replication": "105301-105316 only for arms whose exploration primary criterion is met or partially met; frozen addendum before running"
+ },
+ "schedule": "v3.1 open-loop: 6 phases x 22 blocks (source, related1, related2, unrelated, changed, related3), same streams, episodes and Core interface; targets from WarmGRU on calibration roots 105101-105108 (v3.1 formula), frozen before exploration.",
+ "arms": {
+  "LateRank": "v3.1 RSL-RANK LateRank lifecycle (reference Core)",
+  "ProbeGate": "LateRank + zero-update conditional probe gating of parent programs (advanced by LUK-UTILITY-C001 rule; included only if the fresh-root validation replay also meets the rule)",
+  "LearnUse": "LateRank + learning-use permission: certified Revision state fed into backbone bus after a W=6 block shadow prequential test (mean paired improvement >= 0.002 weighted MSE and >= 2/3 favourable), function-preserving zero-initialized bus columns, revocation test every 18 blocks; parameters fixed a priori, not tuned",
+  "NoComposition": "v3.1 arm",
+  "WarmGRU": "v3.1 arm",
+  "Window32": "v3.1 arm",
+  "MonoReplay": "v3.1 arm",
+  "WideTrace": "v3.1 arm",
+  "Window32Exp": "experience-matched Window32: additionally trains 3 updates/block on the selection-stream batch (exposure 101,376 vs LateRank ~65k-125k)"
+ },
+ "costs": "Core-only process CPU (NumPy platform) by category, gradient updates by category (platform-invariant), unique new exposure (train+selection+validation transitions). Evaluator heldout/intervention/revision summary CPU excluded.",
+ "criteria": {
+  "H32-EfficientSelection": "ProbeGate vs LateRank, root-paired: trial updates per life lower by >= 15% (mean over roots, all families pooled and per family) AND useful natural parented certifications (depth>=1, independent anchor gain >= 0.012) per root not lower by more than 0.1 on average AND mean life NLL difference <= +0.005 nats. Report Core CPU.",
+  "H32-SeparateValidation": "LearnUse vs LateRank: mean life heldout NLL lower by >= 0.01 nats with exact sign-flip p < 0.05 over the 36 root-family units (Holm with H32-CrossContext); per family descriptive; permissions granted/refused/revoked counts.",
+  "H32-CrossContext": "In LearnUse lives with a granted permission, mean NLL over blocks after the first later phase boundary following the permitted Revision's birth phase lower than LateRank by >= 0.01 nats (root-paired), while the permitted Revision's predictive route use in those blocks is reported (expected rare).",
+  "H32-CumulativeEfficiency": "A Core arm is efficient vs a baseline only if its mean life NLL is lower AND its exposure and Core CPU are not higher (Pareto). Fixed-exposure and fixed-CPU comparisons from cumulative curves: NLL of each arm at the exposure (CPU) where the baseline ends. Target-cost per phase (censored) descriptive. Strongest baseline per family = lowest mean NLL among WarmGRU, Window32, Window32Exp, MonoReplay, WideTrace.",
+  "null": "Strict null: certifications and learning-use permissions per life reported with one-sided 95% binomial upper bounds; mixed reported descriptively."
+ },
+ "not_pooled": "v3.1 torch receipts are not pooled; LateRank here is the NumPy reference.",
+ "addendum_A": {
+  "time_kst": "2026-11-28 15:54",
+  "reason": "ProbeGate failed the fresh-root validation (useful-parent choice 0.79 vs LateRank 0.85 > 0.05 tolerance); by the registered rule no C001 policy advances. SH_2 met both but saves only 8.4% (< 15% lifetime criterion), not advanced.",
+  "exploratory_arm": "ProbeChoose (policies_luk.ProbeChooseCore): post hoc from C001 and C002 DEV offline data (regret 0.0019/0.0015 vs LateRank 0.0035/0.0037; useful-parent choice 1.00/0.875 vs 0.86/0.854; 12 vs 47/41 trial updates per parented proposal). Explicitly exploratory; tested prospectively on exploration roots with the same H32-EfficientSelection criterion; replication on 105301-105316 required before any 'development support' label.",
+  "arms_run": [
+   "LateRank",
+   "ProbeChoose",
+   "LearnUse",
+   "NoComposition",
+   "WarmGRU",
+   "Window32",
+   "Window32Exp",
+   "MonoReplay",
+   "WideTrace"
+  ]
+ },
+ "addendum_B": {
+  "time_kst": "2026-11-28 16:02",
+  "trigger": "Exploration (105201-105212): ProbeChoose met H32-EfficientSelection (-33.5% trial updates, useful parented -0.056/root, NLL +0.0005). LearnUse direction favourable (NLL -0.0022, cross-context -0.016 n=6) but criteria not met.",
+  "replication": {
+   "roots": [
+    105301,
+    105316
+   ],
+   "families": [
+    "SFK_delay_dev",
+    "SFK_integrator_dev",
+    "RSL_hybrid_dev"
+   ],
+   "arms": [
+    "LateRank",
+    "ProbeChoose",
+    "LearnUse",
+    "NoComposition",
+    "WarmGRU",
+    "Window32",
+    "Window32Exp",
+    "MonoReplay"
+   ]
+  },
+  "criteria": "Same registered criteria, applied to replication units alone (not pooled with exploration). ProbeChoose 'development support' requires the criterion met again. LearnUse remains exploratory; same criteria."
+ }
+}
