@@ -1,0 +1,9 @@
+{
+ "id": "EDI_STOP_CONTRACT",
+ "date_kst": "2026-11-29",
+ "parent": "OMEGA_V39_EDI_DEV_CONTRACT.json",
+ "design": "True boundary target-reaching: interaction starts at the change, the Core acts each step (default behaviour or a question), its prediction is issued before the outcome, the stop decision is taken after the outcome, interaction ends at the stop (or cap 192 rows) and the model refit on every observed row with the centre re-selected at stop is deployed and frozen. Centre re-selected by Probe at 16, 24, 32, 48, 64, 96, 128, 160 rows. Arms: PassiveOwn, PassiveEDIStop, EDIOwn, EDIStop (primary), UniformOwn, EDIStop_NoParent. Own rule: mean prequential squared error of the last 16 context rows <= 0.0045 after >= 16 rows (the Core's own context start). EDI rule: own rule AND R <= 0.004.",
+ "calibration_history": "ediStopCal001 (115001-115008) mechanical only with the frozen code: actual termination (environment interaction count equals experience), resume equivalence of the operational checkpoint at row 20 checked for EDIStop. No code or threshold change after calibration.",
+ "primary": "H39-ValidStopping as registered.",
+ "stages": "exploration 115101-115116 then replication 115201-115248"
+}

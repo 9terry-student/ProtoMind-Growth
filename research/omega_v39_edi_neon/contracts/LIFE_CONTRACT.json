@@ -1,0 +1,9 @@
+{
+ "id": "EDI_LIFE_CONTRACT",
+ "date_kst": "2026-11-29",
+ "parent": "OMEGA_V39_EDI_DEV_CONTRACT.json",
+ "design": "v3.8 life schedule (10 contexts x 160 rows, chain L1..L5 and unrelated U*, laws tag edi-laws-life). Packet of 8 rows: model, residual scale (RSS/(n-df_eff), floor .0025) and A^-1 refreshed at packet start; prediction issued before each outcome; Probe selection when the context first holds >= 16 and >= 24 rows. Questions (EDIA) only in context rows 17-24. Detector armed after 32 context rows, h = 25, increment r^2/(s^2 q) - 3 with q = 1 (plain, v3.8) or q = 1 + x'A^-1x (pv). On alarm: change estimate = last zero (>= context start + 24); questions in progress are abandoned; the finished context model becomes knowledge only if it holds >= 48 rows (F4); the Core restarts on rows since the estimate. True-boundary arms reset exactly at changes. Panel (evaluator) = mean of the first 64 rows of each true context, contexts 2-9.",
+ "calibration_history": "ediLifeCal001 (115001-115008) mechanical only. Before it (single-root smoke test, not preserved): per-packet selection flags replaced an ad hoc condition; missed-change count set to null under true boundaries; question-context straddle counter implemented. No threshold change.",
+ "primary": "H39-ContextIntegration as registered: Auto_EDI_PV vs Auto_Passive_Plain.",
+ "stages": "exploration 115101-115116 then replication 115201-115248"
+}

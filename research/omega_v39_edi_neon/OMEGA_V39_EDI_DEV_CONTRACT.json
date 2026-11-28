@@ -1,0 +1,154 @@
+{
+ "id": "OMEGA_V39_EDI_DEV_CONTRACT",
+ "name": "ProtoMind-OMEGA v3.9 EDI (Epistemic Deficit-driven Inquiry)",
+ "hypothesis": "H-OMEGA-EDI-001",
+ "date_kst": "2026-11-29 02:36",
+ "author": "Neon (Claude Opus 5.5)",
+ "basis": "Inherits v3.8 AKT (unpublished; patch sha256 2bf14a93c70292609b969d5cd84fa62ec40b346ab86176c997fd397c9bb17c07 on v3.7 427265c/5d756a3, master-plan blob aa1d976). v3.8 and v3.7 sources imported unchanged. CPU NumPy float64, single BLAS thread, linux. GITHUB_NOT_PUBLISHED for v3.8 and v3.9 unless GitHub becomes reachable.",
+ "roots": {
+  "calibration": [
+   115001,
+   115008
+  ],
+  "exploration": [
+   115101,
+   115116
+  ],
+  "replication": [
+   115201,
+   115248
+  ],
+  "reserved_confirmation_not_run": [
+   115901,
+   115948
+  ]
+ },
+ "sealed": [
+  [
+   62001,
+   62012
+  ],
+  [
+   72001,
+   72012
+  ],
+  [
+   82001,
+   82012
+  ],
+  [
+   92001,
+   92012
+  ],
+  [
+   94101,
+   94112
+  ],
+  [
+   96101,
+   96116
+  ],
+  [
+   98101,
+   98116
+  ],
+  [
+   101101,
+   101116
+  ],
+  [
+   103101,
+   103116
+  ],
+  [
+   105901,
+   105916
+  ],
+  [
+   106901,
+   106916
+  ],
+  [
+   108901,
+   108916
+  ],
+  [
+   110901,
+   110916
+  ],
+  [
+   112901,
+   112916
+  ],
+  [
+   113901,
+   113948
+  ],
+  [
+   114901,
+   114948
+  ]
+ ],
+ "used_dev_not_for_replication": [
+  [
+   113001,
+   113004
+  ],
+  [
+   113101,
+   113108
+  ],
+  [
+   113201,
+   113248
+  ],
+  [
+   113401,
+   113440
+  ],
+  [
+   114001,
+   114008
+  ],
+  [
+   114101,
+   114116
+  ],
+  [
+   114201,
+   114248
+  ]
+ ],
+ "information_boundary": "The operational Core sees: the sensors of the current step before acting, the action interface (list of available actions), its own past actions and outcomes, its stored knowledge (bank fits with opaque ids and availability times) and its own fitted models, residual scale and posterior. It never receives the evaluator panel (cells or values), true coefficients, true change time (except in the declared true-boundary diagnostic condition), true parent, role labels, future rows, or the generator. Use points for the Core's own risk functional are the interface actions crossed with the Core's own most recent observed sensor vectors (at most 16); this use distribution (uniform over interface actions) is a researcher-given objective, stated as such. Predicted outcomes are never trained on. Each step: sensors revealed -> Core issues prediction and chooses an action -> outcome observed -> Core updates.",
+ "default_behaviour": "Passive rows are the Core's default behaviour draw (action probabilities .30,.30,.25,.11,.04 over actions 0..4 unless a problem permutes or restricts them); an active question replaces that step's default action. Total observations are equal across arms at every budget.",
+ "world": "v3.8 battery generator (world_akt.Laws, laws tag edi-laws, new seeds edi-*). Primary problems = v3.8 six (recurrence, variantCommon, variantRare, decoy, noRelated, outOfScope), constructed by battery_akt.construct. Extension problems: decoyCommon (alias differs on common action 0: passive identifiable, questions unnecessary), twinWrong (two related entries share the same rare-action error), decoyPerm (behaviour policy permuted per root so the rare action is not action 4; alias on that action), unidentifiable (alias differs only on action 4, which is absent from the interface and from default behaviour; evaluation on accessible actions only).",
+ "learner": "Parent-centred ridge argmin ||y-Xw||^2 + 0.65||w-c||^2 on the Core's context rows; c = 0 for NoParent. Candidates: none + bank fits. Parent selection by v3.8 Probe (prequential centred-ridge error from row 2, none allowed) on the context rows available at the selection time S = 16 + Q (Q = number of question slots); for budget 16 every parent arm equals Probe16.",
+ "acquisition": {
+  "Passive": "default action",
+  "Random": "uniform random interface action (Core RNG)",
+  "Uniform": "round-robin over interface actions from a Core-random offset",
+  "Least": "interface action least frequent in the current context rows (Core RNG ties)",
+  "Info": "argmax x'A^-1 x at the current sensors (A = X'X + lambda I of context rows)",
+  "Disagree": "argmax |x'(w1 - w2)| at the current sensors, w1, w2 = adapted fits of the two most probable candidates by marginal likelihood",
+  "DisagreeFixed": "v3.8 InquiryProbe without the panel: top-2 Probe candidates on 16 rows, mean raw-coefficient disagreement over the Core's observed sensors per interface action, ask that action Q times if the gap > 0.05",
+  "EDI": "argmax of the expected reduction of the Core's own risk functional R = V + D at the current sensors. V = sigma^2 mean_u u'A^-1 u (rank-one update for the reduction), D = sum_j pi_j mean_u (u'(w_c - w_j))^2 over competitors j of the leading candidate c (pi = marginal-likelihood posterior incl. none); expected D reduction for candidate x = sum_j pi_j d_j (1 - exp(-(x'(w_c-w_j))^2 / (8 sigma^2 (1 + x'A^-1 x)))). sigma^2 = RSS/(n - df_eff) of the leading fit, floor 0.0005.",
+  "EDIA": "adaptive EDI: one question at a time, ask only if score(best) - score(default action) >= eta = 0.0002, at most Q = 8 slots (rows 17-24), otherwise take the default action",
+  "EDIPlan": "EDI score averaged over the Core's observed sensors computed once at row 17, that action asked Q times (non-adaptive plan)"
+ },
+ "arms": "True boundary: NoParent_P, Probe16_P, Probe20_P, Probe24_P, Oracle_P (evaluator hindsight best centre on passive rows, minimising the mean over budgets), Random4, Uniform4, Least4, Info4, Disagree4, DisagreeFixed4, EDI4, EDI8, EDIPlan8, EDIA (Q-slot arms use Probe selection at S), EDI4_Yoked0 and EDI4_Oracle (no-parent learner and evaluator oracle on the EDI4 transcript), Info4_NoParent (natural active no-parent learner). Autonomous boundary (v3.8 CUSUM on the pre-change context, held-out-third scale): NoParent_P_a, Probe16_P_a, Probe20_P_a, EDI4_a, EDIA_a, EDI4_Yoked0_a.",
+ "endpoint": "Panel MSE (evaluator only: interface actions x sensor cells, true mean) of the deployed model at 16, 32, 64 rows after the true change, averaged over budgets; root mean over the named problems. Root is the unit.",
+ "hypotheses": {
+  "H39-ActiveIdentifiability": "Six v3.8 problems, true boundary: decoy Probe20_P - EDI4 >= 0.003 with sign-flip p < 0.05, and six-problem mean EDI4 - Probe20_P <= 0.001.",
+  "H39-AutonomousRetrieval": "recovery = mean over six problems of (NoParent_P_a - EDI4_a) / mean of (NoParent_P - Oracle_P) >= 0.5 and noRelated EDI4_a - NoParent_P_a <= 0.002. Also reported: active-conditioned recovery (EDI4_Yoked0 - EDI4)/(EDI4_Yoked0 - EDI4_Oracle), parent-added gain over EDI4_Yoked0, full-policy gain, numerator and denominator.",
+  "H39-KnowledgeSpecificValue": "Same active transcript: six-problem mean EDI4_Yoked0 - EDI4 >= 0.002 with sign p < 0.05, and noRelated EDI4 - EDI4_Yoked0 <= 0.002.",
+  "H39-QuestionUtility": "For each of Random4, Uniform4, Least4, Info4, Disagree4: six-problem mean (X - EDI4) >= 0.001 with Holm p < 0.05 over the five, and decoy mean (X - EDI4) >= 0.002.",
+  "H39-AdaptiveInquiry": "All ten problems: EDIA - EDI8 <= 0.0005; mean EDIA questions <= 0.7 x 8; and ask fraction (slots used / 8) in question-unnecessary problems (recurrence, decoyCommon, unidentifiable) at least 0.3 lower than in decoy, decoyPerm, variantRare. EDI8 - EDIPlan8 (replanning value) reported.",
+  "H39-ValidStopping": "Separate target-reaching experiment with actual termination (stop_edi): primary EDIStop (EDIA acquisition, stop when own prequential error over the last 16 context rows <= 0.0045 AND R <= tau = 0.004) versus PassiveOwn (default behaviour, own-error stop, v3.8 rule with the Core's own context start). Supported iff fraction of stops whose deployed model has panel <= 0.004 rises by >= 0.15 (all ten problems, root mean, sign p < 0.05) and mean experience to stop <= 1.5 x PassiveOwn. Factorial (acquisition x stop rule), UniformOwn and NoParent EDIStop reported. Cap 192 rows; censored runs count as not met.",
+  "H39-ContextIntegration": "Continuous life (life_edi): under autonomous boundaries EDI acquisition with the predictive-variance-normalised detector beats passive acquisition with the v3.8 detector by >= 0.002 panel (contexts 2-9, first 64 rows) with sign p < 0.05, and false alarms per life are not higher by more than 0.5. 2x2 boundary x acquisition and detector ablation reported.",
+  "H39-RepresentationInquiry": "Not run in this DEV (priority steps 1-6; requires an independent learned-representation world). Recorded as not run.",
+  "H39-RecursiveGrowth": "Gated by the brief's non-expansion rule: run only if H39-KnowledgeSpecificValue and H39-AutonomousRetrieval are supported; otherwise not run."
+ },
+ "statistics": "Root-paired bootstrap 95% CI, sign-flip test (exact n<=16, Monte Carlo otherwise), Holm within a family. Fixed budgets, no adaptive sequential tests: questions are evaluated by fixed-budget learning outcomes. Thresholds fixed here before any v3.9 run; calibration roots are mechanical only; exploration informs nothing in the primary rules.",
+ "cpu": "process_time_ns per acquisition and selection decision; evaluator computations excluded.",
+ "checkpoint": "Operational Core state (bank, selected centre, context rows and sufficient statistics, question state, detector state, counters, Core RNG state, stop state) serialised separately from evaluator arrays; resume-equivalence verified."
+}
