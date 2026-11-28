@@ -1,0 +1,10 @@
+{
+  "id": "RSL-BOTTLENECK-DEV002",
+  "date_kst": "2026-11-28",
+  "motivation": "Exploration receipts contain sparse natural certificates despite independently selected candidates. Distinguish anchor drift, early update density, repeated samples and changing contexts. Preserve DEV001 exactly.",
+  "root_range": [102501,102508],
+  "worlds": ["SFK_delay_dev","SFK_integrator_dev","RSL_hybrid_dev"],
+  "eligibility": "First admitted trial on the unmodified RSL ecological schedule, whether or not it will certify. Maximum 12 subsequent blocks. Keep no-birth and end-of-life outcomes.",
+  "arms": {"Fixed9": "frozen birth anchor, nine current updates", "Fixed3": "frozen birth anchor, three current updates", "Moving9": "evolving backbone, nine current updates", "Moving3": "evolving backbone, three current updates", "Recent9": "frozen birth anchor, three current and six observed recent-batch updates"},
+  "outcomes": "Anchor and current held-out paired weighted MSE gains at each of 12 independent validations, then first streak of 3 >=0.012 plus current gain >0, and independent final weighted MSE against both fixed and current anchors. For moving arms also report native current-anchor streak. Training tracks keep running after shadow certification to equalize observed blocks. Three matched contrasts Fixed9-Fixed3, Fixed9-Moving9 and Fixed9-Recent9 on independent anchor gain. Full incidence with no birth, CPU, exact cloned Adam, source/validation data and context switches. Practical change 0.012 weighted MSE. This special diagnostic stops after first candidate horizon and does not replace the replication design."
+}
