@@ -1,0 +1,32 @@
+{
+  "study": "H-OMEGA-ACI-001",
+  "preregistered_kst": "2026-11-28",
+  "roots": {"calibration":[112001,112004],"exploration":[112101,112106],"replication":[112201,112216],"inquiry":[112401,112416],"sealed":[112901,112916]},
+  "inherited_sealed": [[62001,62012],[72001,72012],[82001,82012],[92001,92012],[94101,94112],[96101,96116],[98101,98116],[101101,101116],[103101,103116],[105901,105916],[106901,106916],[108901,108916],[110901,110916]],
+  "platform":"CPU NumPy float64, one BLAS thread; frozen SRI/CSI worlds, design, ridge, seed, and reinvestment baseline reused",
+  "context": {
+    "exploration_families":["activeClean","activeNoisy","return","covariate","actionAlias"],
+    "replication_families":["activeClean","activeNoisy","activeBothWrong","activeNoInfo","return","rapid","drift","partial","stationary","covariate","noise","actionAlias","alias","iid"],
+    "arms":["Direct","Reinvest","Long","Hard","HardBoundaryOracle","HardIdentityOracle","BothOracle","AwareHard","SoftNoMemory","MemoryOnly","SoftMemory"],
+    "exposure":"Identical action sequence within family/root, including predictable extreme-action bursts. No labels or hidden schedule in operational calls. Eight-row updates.",
+    "diagnostic_oracles":"Boundary only supplies elapsed true law change indices to the normal segment operation. Identity only chooses an old frozen entry matching evaluator majority label, when available and eligible, from the exact same library produced by the selected boundary mode. No extra labels, rows, or entries. Full identity benefits are conditional on occupied libraries.",
+    "detectors":"Same prior-fitted older predictor and size gate. Hard takes ordinary actions and unconditioned reference. Aware includes all actions with action-conditioned calibrated baseline and ignores action cells absent in reference. Rate is empirical, not anytime-valid.",
+    "endpoints":{"H36-ContextBoundary":"Factorial marginal post-change MSE first 40 observations; improvement >=0.010 separately for boundary and identity; joint oral gap and interaction secondary.",
+      "H36-LatentContext":"SoftMemory vs Hard post-change MSE improvement >=0.010 and no more than +0.005 stationary held MSE harm. Proper NLL (fixed expert predictive scales) and mass/entropy descriptive.",
+      "H36-ContextRecovery":"SoftMemory vs Hard increase >=0.15 in recurrence correct functional archive use by 40 rows with no >0.10 increase in wrong assignments. Catalogue label and frozen predictor intervention quality reported separately.",
+      "H36-ActionAwareDetection":"AwareHard vs Hard on noisy/actionAlias, +0.15 detection within 40 and <=1 added false alarm per 1000 observations on stationary/covariate/noise/alias/IID.",
+      "H36-CumulativeGrowth":"SoftMemory vs Reinvest mean intervention MSE improvement >=0.010 at common exposure, and no greater measured CPU. Wall time, unique rows, parameter/state bytes and measured host CPU reported separately."},
+    "time_to_event":"Post-change window truncates at next event; boundary/recovery censored at min(40, next phase, life end). Exact first predicted steps kept. False alarms matched one-to-one to forward 40-row windows; abrupt mechanism changes only. Drift scored by trajectory, not by artificial onset detection."
+  },
+  "inquiry": {
+    "arms":["Early","Late","Random","Fixed","Passive","NoQuestion","Disagreement","Persistent","StopOnWin","NoRevision"],
+    "worlds":["sustained","fast","noisy","noInfo","bothWrong","recurrence"],
+    "statistics":"Independent one-sided bounded processes using alpha_i=0.05/[i(i+1)] per test stream, with separate total budgets for question and adequacy or half alpha for a combined bound. Pair frozen before first observation; fixed surrogate convention; positive action support. Retain unresolved/open and nonquestion lives. True reversals only censor evaluator replay/analysis, never tell Core.",
+    "H36-InquirySurvival":"Early vs Late +0.15 valid decisions per eligible life and Early vs Random >=10% fewer actual inquiry observations at comparable valid decisions; Disagreement, Fixed, Passive and NoQuestion controls.",
+    "H36-ContinuousAdequacy":"Persistent vs StopOnWin +0.15 independently corroborated valid withdrawal in bothWrong, at most 0.10 added false withdrawals sustained; distinguish relative and absolute model adequacy.",
+    "H36-Revision":"Counterexample-triggered candidate vs NoRevision improves independent intervention MSE by >=0.010 on changed context without >0.005 old-witness loss increase. Assignment and withdrawal alone are not revision."
+  },
+  "H36-LearnedRepresentation":{"status":"optional separate fixed sample following context priority","design":"Only executable under a separate preregistration before its first observation, paired novel latent and combo against fixed/random/KRR/source-matched MTL."},
+  "statistics":"Independent unit=root; aggregate same root across related families before testing. Two-sided paired sign-flip under root sign exchangeability (or Monte Carlo above 16), root bootstrap CI, Holm across planned comparisons within context or inquiry. Censored stays included. A directional development pass requires both effect threshold and Holm p<=.05. An opposite result with CI excluding threshold is registered-mechanism failure; otherwise inconclusive or partial. Unmet ancillary constraints prevent full pass. False certification claim <=20% requires exact one-sided binomial 95% upper bound. At 16 roots, 0 failures bound ~.171 and 1 exceeds .20; 64 roots planned only if claiming across a single independent family. No historical or replication root retuning.",
+  "provenance":"Non-overwriting run directories, exact code/contract/dependency hashes, original audit checkpoint SHA, per-life final weights and frozen witnesses, observed transcript, event timings and oracle separation. No GPU; no sealed roots."
+}
