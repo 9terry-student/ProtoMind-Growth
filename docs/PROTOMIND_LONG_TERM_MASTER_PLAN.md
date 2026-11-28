@@ -430,3 +430,14 @@ Track B의 구체적인 환경·손실·통제군·실패 판정은 [별도 프�
 - 자기 생애 경험의 전이는 관련 문맥에서 −0.034 nats였으나 비모듈형도 같았다. 무관·무효화 문맥은 음의 전이였다. CRG는 비모듈형 대비 실질 우위가 없었다. 재조직과 일반 원리의 증거는 없었다. 무효화 반례의 강등은 0/24였다.
 - 다음 방향: 원입력에서 쉽게 재현되지 않는 기능을 담는 지식 모듈(H30-ModuleCapacity), 백본 앵커 일관성 검사(H30-Consistency), 효용 게이트 후보의 인증 지연(H30-CertificationLatency). 봉인 확증과 v2.9 예약 확증 98101–98116은 미실행이다.
 - [결과](../research/omega_v29_kro_neon/RESULTS_KO.md), [경쟁 가설](../research/omega_v29_kro_neon/HYPOTHESES_KO.md), [수학 명세](../research/omega_v29_kro_neon/MATH_KO.md), [연구 원장](../research/omega_v29_kro_neon/RESEARCH_LEDGER_KO.md)
+
+
+---
+
+## 20. 연구 진행 원장 보완 — OMEGA v3.0 SFK (2026-11-28 KST)
+
+- v2.9 패치의 연구 파일을 복구하고 이전 원장 항목을 보존했다. CPU PyTorch와 NumPy는 제한된 동일 가중치, gradient, Adam, 출생, 부모 개입 및 인증 검사에서 일치했다. 두 엔진의 실험은 별도 기록한다.
+- 동일한 18차원 trace에서 미래가 달라지는 이력 쌍을 확인했다. 별도 개발 재현에서 같은 전체 이력의 실제 부모 상태가 차단보다 delay +0.0381, integrator +0.0447 nats 초기 이득을 냈다. 목표 도달 경험과 훈련 CPU도 감소했다. 강한 기준군과 총비용 우위는 미확립이다.
+- 조부모 호출을 이용한 통제 합성은 integrator에서 +0.0437 nats였고 delay에서는 0에 가까웠다. 동일 갱신 상한을 집중한 후속 실험에서 integrator의 자연 후보는 5/6 인증됐다. 자연 인증 상태는 독립 신규 자식 실험에서 차단 대비 +0.0405 nats, 미인증 포함 +0.0338 nats를 기록했다.
+- 일반화된 자연 다중 획득과 총비용 감소는 미결이다. 반례 개정, 새 행동의 효과 예측 우위와 일반 원리는 입증되지 않았다. 144개 CPU DEV 작업 및 112개 체크포인트를 보존했다. 봉인 확증은 미실행이다.
+- [결과](../research/omega_v30_sfk_neon/RESULTS_KO.md), [감사](../research/omega_v30_sfk_neon/V29_AUDIT_KO.md), [수학 명세](../research/omega_v30_sfk_neon/MATH_KO.md), [연구 원장](../research/omega_v30_sfk_neon/RESEARCH_LEDGER_KO.md)
