@@ -44,7 +44,8 @@ class World:
             index = 1
         coef = self.base[index, action]
         mu = coef[:, 0] + coef[:, 1]*s1 + coef[:, 2]*s2
-        local = self.direction * .43 * (action == self.selected)
+        magnitude = .32 if self.family == "partialReturn" else .43
+        local = self.direction * magnitude * (action == self.selected)
         if self.family == "misspecified":
             mu += .16 * s1 * s2 * (1 if not active else -1)
         if self.family == "clipped" and t >= 192:

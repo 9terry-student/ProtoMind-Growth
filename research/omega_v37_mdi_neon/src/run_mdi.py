@@ -421,6 +421,8 @@ def main():
     try:
         for root in rr:
             factorial_check(root)
+            for family in families[len(CELLS):]:
+                World(family,root).check()
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
             for j,_ in enumerate(pool.map(job,[r for r in rr for _ in families],families*len(rr),[folder]*(len(rr)*len(families))),1):
                 if j % len(families) == 0:
