@@ -1,0 +1,38 @@
+{
+  "id": "H-OMEGA-RSL-001",
+  "date_kst": "2026-11-28",
+  "base": "1b8ed67b8cab08fdcd45de53e932391695a7b916",
+  "roots": {
+    "calibration": [102101,102102,102103,102104],
+    "exploration": [102201,102202,102203,102204],
+    "replication": [102301,102302,102303,102304,102305,102306,102307,102308,102309,102310,102311,102312],
+    "null": [102401,102402,102403,102404,102405,102406,102407,102408,102409,102410,102411,102412,102413,102414,102415,102416],
+    "sealed": [[62001,62012],[72001,72012],[82001,82012],[92001,92012],[94101,94112],[96101,96116],[98101,98116],[101101,101116],[103101,103116]]
+  },
+  "worlds": ["SFK_delay_dev","SFK_integrator_dev","RSL_hybrid_dev"],
+  "negative_worlds": ["SFK_strict_null_dev","SFK_mixed_dev"],
+  "open_loop": {"phase_blocks": 22, "phases": ["source","related1","related2","unrelated","changed","related3"], "total_blocks": 132, "episode_steps": 48, "episodes": {"train":8,"selection":8,"certification":12,"heldout":24,"intervention":32}, "rng": "Semantic stream names and root/block hashing. Outer runner only sees task schedule. Fixed actions and transition receipts are shared; evaluation never changes proposals or seed consumption."},
+  "architecture": {
+    "core": "Reuse SFK Child GRU and trace. A certified candidate keeps frozen weights, birth anchor, parent digest, zero initial state and exact witness. Its residual may predict with the anchor; its exposed recurrent or trace state drives new Child via the twelve-channel bus. One parent per candidate. Recursion shares per-batch cache and forbids forward references.",
+    "proposal": "At eligible global block >=3 divisible by 3, with no live candidate and prequential sensory loss >0.045, independently train state and trace candidates on the current train batch with four Adam updates, eligibility only from internal signals. Latest three certified archive entries compete with no parent. Rank four-step gains on separate selection against current backbone using gain minus 0.001 per extra ancestry hop, stable ties favor single state then trace. Admit if paired selection gain >=0.004. No trial state is reset.",
+    "lifecycle": "Candidate learns residual with the actual birth-anchor frozen during candidate training. Three successive independent future validation batches with known-action-weighted MSE gain >=0.012 against that anchor and positive gain vs current backbone at certification. Limit 12 blocks and nine candidate updates per block. Bank output is one scoped residual (selected for the next block using positive past selection gain against current backbone). One live candidate max. Log expiry and promotions; no adaptive timing of environments.",
+    "arms": ["RSL","NoComposition","WarmGRU","Window32","WideTrace","MonoReplay"],
+    "baselines": "Cold start and same streams/schedule. WarmGRU carries weights and optimizer across phases, with full source prefix. Window32 and WideTrace carry state the same way. MonoReplay width 36 uses 3 current Adam updates and 3 recent replay updates per block, capacity 12 batches. RSL/NoComposition full backbone use three updates per block. Original SFK comparison limited to 42-block prefix on exploration roots via the exact legacy lifecycle."
+  },
+  "edge": {
+    "eligibility": "First parented birth in each depth stratum (direct parent depth zero, or direct parent depth >=1) on each root-family. Clone accepted trial, Adam moments, frozen anchor, birth parent DAG, and pre-learning state before first live update. Natural primary lane unaffected by audit.",
+    "arms": ["Real","Blocked","Restored","RandomState","UnrelatedState","Sham","Ancestor"],
+    "design": "Run eight fresh blocks in a shadow continuation that remains referenced to the natural birth anchor. Use identical data and update count, actual route from birth in Real, restore at live age 4 after three blocked blocks. Report native and common-real and common-blocked outcomes at age 0 and each post-update age, real execution removal and exact continuation overlap hash with online lane. Ancestor applies only when parent has its own parent. Unrelated model has its own synthetic observations and no standing in the lifecycle. Include cost separately.",
+    "primary": "Mean ages 1..8 common-real NLL Blocked minus Real, then compare RandomState and UnrelatedState. Also report first qualifying 3-valid streak and full deployable Real minus NoComposition policy over all roots. No eligible edge implies zero ITT contrast and missing conditional contrast."
+  },
+  "threshold_freeze": "Use only calibration roots' carried WarmGRU. Per family-phase median validation nll at b0 and b8, threshold = midpoint if later < initial. Freeze values and report later-to-initial ordering. Two successive pre-update heldout points here are evaluator-only. Report restricted phase cost up to horizon 22, count endpoint and misses; full actual expenditure separately. Use heldout data only for readout, never selection.",
+  "hypotheses": {
+    "H31-NaturalState": "At least 0.40 root incidence of a naturally certified recurrent revision and at least 0.012 mean independent incremental weighted MSE at its certification-time anchor on its birth domain. Strict IID Null is reported with exact uncertainty.",
+    "H31-NaturalComposition": "At least 0.25 root incidence of a naturally certified depth>=1 revision, same independent increment requirement; count lineage links and opportunities before a fixed schedule boundary.",
+    "H31-EdgeUtility": "Practical mean advantage >=0.025 fixed-variance nats (0.01 MSE) with Real vs Blocked and RandomState on common-real early heldout, at least 4 eligible roots and two-thirds favorable. Show Unrelated and Sham effects, native and common blocked, plus restoration. Include noneligible zeros with paired ITT.",
+    "H31-RecursiveTransfer": "In each family measure depth>=2 certificate incidence; at least 4 eligible deeper edges, apply same threshold vs Blocked and original ancestor. Report depth>=3 and later use descriptively.",
+    "H31-CumulativeEfficiency": "Source and all selection/validation interactions and actual process CPU included, at least 0.025 nats improved on equal unique lifetime exposure relative to preselected strong baseline (delay WarmGRU, integrator Window32, hybrid MonoReplay) without extra CPU, or at least one block equivalent of censored target cost and <= baseline lifecycle CPU without worsened loss. Record first sustained crossing, if any, and sample/CPU Pareto envelopes. Distinguish fixed-schedule actual spend from retrospective cost-to-threshold.",
+    "H31-FunctionalGeneralization": "Novel hybrid composition/edge evidence and at least 0.010 paired same-prefix heldout action-effect MSE improvement relative to registered baseline. Compare independent old and changed contexts for scope and process impairment. No autonomous revision is inferred from an evaluator-only diagnostic."
+  },
+  "analysis": "Pair at family-root, never pool roots repeated across family or edges as independent. Paired exact sign flip, per-family Holm over declared available effects, family-root bootstrap and leave-one-root-out characterization. Ineligible, expirations, early stopping and right-censored threshold misses retained. Phases related1/2/3 are distribution-matched remixes with equal angular transformation norm and independent streams; unrelated and changed phases separate. Prespecified thresholds remain unchanged. Audit CPU separated from actual learning CPU. Gates use no hidden world labels, trace positions, origin state, future data or learned weights at Cold Start."
+}
