@@ -453,3 +453,19 @@ Track B의 구체적인 환경·손실·통제군·실패 판정은 [별도 프�
 - 실제 132블록 전체 생애에서 강한 비모듈형과 비교해 누적 비용 회수는 없었다. 미경험 행동 효과와 반례 기반 국소 수정은 입증되지 않았다. 자율 탐구 및 일반 원리 실험은 미실행이다.
 - CPU DEV 200작업, 체크포인트 146개, 기계 검증 13개 및 Witness 재현 82건을 보존했다. 봉인 확증은 실행하지 않았다.
 - [결과](../research/omega_v31_rsl_neon/RESULTS_KO.md), [수학 명세](../research/omega_v31_rsl_neon/MATH_KO.md), [v3.0 감사](../research/omega_v31_rsl_neon/V30_AUDIT_KO.md), [연구 원장](../research/omega_v31_rsl_neon/RESEARCH_LEDGER_KO.md)
+
+
+---
+
+## 22. 연구 진행 원장 보완 — OMEGA v3.2 LUK (2026-11-28 KST)
+
+- **플랫폼.** PyTorch를 설치할 수 없어 v3.0/v3.1 Core를 NumPy로 이식했다. torch 동일 초기화, 세계 해시 320/320, 순전파 오차 2.2e-8을 확인했다. v3.1 생애 44개 중 43개가 동일한 사건 열을 재현했고 44개 모두 인증이 같았다. v3.2 수치는 v3.1 torch 수치와 합산하지 않는다.
+- **예측 가치 대 학습 가치.** v3.1 자연 지식 30개(16 root)의 상태를 새 학습자에 넣는 인과 개입을 했다. 출생 문맥 예측 가치와 학습 가치의 상관은 ρ=0.03이었다. 양방향 해리가 5개씩 있었다. 예측 경로를 연 뒤에도 상태 경로가 +0.044 nats(Holm p=0.011)를 더했다. 무작위 저장소 대비 학습 내용 효과는 root 수준에서 미달했다(+0.043, Holm p=0.16). 깊이 ≥1은 +0.21~0.24로 컸고, 초기 source 깊이 0 지식은 학습을 해쳤다. 30/30 지식이 생애 말 백본 배포에는 유해했다.
+- **계보 재획득.** 부모 차단 시 자식 획득이 9/12에서 줄었다. 등록 기준(무작위 대체까지 동시)은 6/12였다. 예측 기준 미달 조상의 직접 자식 6개 중 3개에서 실질 기여가 있었다.
+- **비용.** integrator 시험 갱신의 89%, 생존 학습의 75%가 지식이 되지 못했다. 부모 호출 자체는 9%였다.
+- **저비용 선택.** 등록 C 정책은 신규 root 검증에서 탈락했다. 사후 탐색 가설 ProbeChoose(영갱신 조건부 탐침 선택)는 탐색과 독립 재현 모두에서 시험 갱신을 30~34% 줄이면서 유용 부모와 NLL을 유지했다. 탐침은 새 과제 학습 가치와 ρ=0.71이었다.
+- **학습 사용 권한.** 예측과 분리한 학습 사용 권한(LearnUse)은 재현에서 반전돼 개발 반증이다.
+- **누적 효율.** 모든 Core 정책이 Window32에 Pareto 지배됐다. 비용 회수는 관측되지 않았다.
+- **질문.** 고정분산 우도비 질문은 Null 100% 오판정으로 반증됐다. betting e-process로 보정한 후속에서 불일치 기반 실험 선택이 Null 0/28로 더 많이 판정했다. 국소 후속 질문과 일반 원리는 미실증 또는 미실행이다.
+- **다음 방향.** H33-LearningCertification, H33-HarmfulState, H33-BackboneBottleneck, H33-CalibratedInquiry. 봉인 확증과 v3.2 예약 105901–105916은 미실행이다.
+- [결과](../research/omega_v32_luk_neon/RESULTS_KO.md), [수학 명세](../research/omega_v32_luk_neon/MATH_KO.md), [v3.1 감사](../research/omega_v32_luk_neon/V31_AUDIT_KO.md), [비용](../research/omega_v32_luk_neon/COST_BOTTLENECK_KO.md), [연구 원장](../research/omega_v32_luk_neon/RESEARCH_LEDGER_KO.md)
