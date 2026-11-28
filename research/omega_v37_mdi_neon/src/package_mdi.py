@@ -126,7 +126,11 @@ def frozen_mdi(output):
         record=json.loads((STUDY/"runs"/run/"provenance.json").read_bytes())
         tag=record.get("git") or "e23e5f2"
         for name,digest in record.get("source",record.get("sha256",{})).items():
-            path=name if name.startswith(STUDY_PREFIX) else f"{STUDY_PREFIX}/src/{name}" if name.endswith(".py") else f"{STUDY_PREFIX}/{name}"
+            if "/" in name:
+                path=name
+            else:
+                parent="src/" if name.endswith(".py") else ""
+                path=f"{STUDY_PREFIX}/{parent}{name}"
             if not path.startswith(STUDY_PREFIX+"/"):
                 continue
             target=output/"frozen_mdi"/tag[:10]/path
@@ -140,7 +144,7 @@ def frozen_mdi(output):
 
 
 def main():
-    output=STUDY/"delivery"/"archive001"
+    output=STUDY/"delivery"/"archive002"
     output.mkdir(exist_ok=False,parents=True)
     checks=verify_runs()
     write_json(output/"VERIFICATION.json",{"runs":checks,"factorial_readback":factorial_readback()})
@@ -158,6 +162,9 @@ def main():
                    cwd=REPO,stdout=patch.open("xb"),check=True)
     items["omega_v37_mdi_neon.patch"]=patch
     items["VERIFICATION.json"]=output/"VERIFICATION.json"
+    early=output.parent/"archive001"/"failure.json"
+    if early.is_file():
+        items["format_failures/archive001.json"]=early
     items.update(frozen_mdi(output))
     source_name="MDI_SOURCE_REPORTS.zip"
     bundles={source_name:archive(output,source_name,items),**split(output,RUNS)}
