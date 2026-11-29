@@ -66,8 +66,8 @@ def run(job):
         res["regime_frac"] = float(np.mean(frac))
     out = {}
     mdl, info = train_kc(world, kc, eps, cseed)
-    out["KCon"] = dict(train=info, lift=mdl.lift.sigs(), gate=mdl.gate,
-                       **{f"{md}_{k}": score(mdl.predict(ev, md), ev) for k, ev in evs.items() for md in (("gated", "full", "ind", "bma") if mdl.lift.k else ("full", "bma"))},
+    out["KCon"] = dict(train=info, lift=mdl.lift.sigs(), gate=mdl.gate, selected=mdl.selected, sel_log=mdl.sel_log,
+                       **{f"{md}_{k}": score(mdl.predict(ev, md), ev) for k, ev in evs.items() for md in (("sel", "gated", "full", "ind", "bma") if mdl.lift.k else ("sel", "full", "bma"))},
                        **{f"cf_{k}": score(kc.predict(ev), ev) for k, ev in evs.items()})
     kcy = KnowledgeCore(world.d_o, world.m, cseed)
     for i, ep in enumerate(eps):
@@ -78,7 +78,7 @@ def run(job):
             kcy.evaluate_open()
     my, iy = train_kc(world, kcy, eps, cseed)
     out["KCy"] = dict(train=iy, lift=my.lift.sigs(),
-                      **{f"{md}_{k}": score(my.predict(ev, md), ev) for k, ev in evs.items() for md in (("gated", "bma") if my.lift.k else ("full", "bma"))},
+                      **{f"{md}_{k}": score(my.predict(ev, md), ev) for k, ev in evs.items() for md in (("sel", "gated", "bma") if my.lift.k else ("sel", "full", "bma"))},
                       **{f"cf_{k}": score(kcy.predict(ev), ev) for k, ev in evs.items()})
     g = GRUWM(world.d_o, world.m, cseed); ig = g.train(eps, steps=1500)
     out["GRUy"] = dict(train=ig, **{f"full_{k}": score(g.predict(ev), ev) for k, ev in evs.items()})

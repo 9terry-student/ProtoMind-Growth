@@ -1,0 +1,23 @@
+{
+ "utc": "2026-11-29T19:00:00Z",
+ "provenance": "EXTERNAL_RESEARCH_AGENT",
+ "decision": "KC v2 = KC_MAIN {use_lift: true, rec: gru}, KC_MODE 'sel'",
+ "evidence": {
+  "P1_roots": [
+   951111,
+   951112
+  ],
+  "E1_v1_observations": [
+   "poly/noncomm: knowledge-only closed-form expert (KC/cf) beats KC v1 learned model",
+   "hidden: af recurrence much weaker than GRU (KC 0.0073 vs KCgru 0.0030 @20 u)",
+   "KCgru best or near-best KC variant in most worlds"
+  ],
+  "P1": [
+   "bma (per-step evidence x precision mixing) improves small-data poly/hidden/pend@20 but diverges on pend@80 (2.7-3.5 vs 1.0)",
+   "afl helps hidden, hurts mode (0.87 vs 0.47 shift) -> not adopted",
+   "gru recurrence most robust"
+  ]
+ },
+ "sel_rule": "per-episode H-step held-out credit vs incumbent full; alternative expert used only when ledger LIVE (CI lower > 0.01); no per-step switching",
+ "note": "P1 roots never used for verdicts; E1v2 evaluates on fresh roots 951511-951518 / 951611-951618"
+}

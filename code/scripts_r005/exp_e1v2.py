@@ -33,11 +33,12 @@ def run(job):
     def onck(n, mdl, kc):
         r = {}
         for k, ev in evs.items():
-            for md in ("bma", "cf"):
+            for md in ("sel", "bma", "cf"):
                 if md == "cf" and "cf" not in mdl.experts:
                     continue
                 r[f"{md}_{k}"] = score(mdl.predict(ev, md), ev)
         r["pi"] = mdl.pi.tolist(); r["experts"] = mdl.expert_names; r["main_mode"] = core.KC_MODE
+        r["selected"] = mdl.selected; r["sel_log"] = mdl.sel_log
         extra[n] = r
     out, kc, mdl, cyc = core.kc_life(world.d_o, world.m, cseed, eps, job["ck"], core.KC_MAIN, E, steps=1500, on_checkpoint=onck)
     for n in out:

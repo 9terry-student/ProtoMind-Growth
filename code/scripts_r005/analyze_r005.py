@@ -30,20 +30,20 @@ def e1(R):
     out = {}
     tab = defaultdict(lambda: defaultdict(dict))        # (tag, world, ck, ev) -> model -> root -> value
     for jid, d in R.items():
-        j = d["job"]; tag = "E1" if j["policy"] == "uniform" else "E1b"
+        j = dict(d["job"]); j.setdefault("policy", "uniform"); j.setdefault("ck", [20, 80]); j.setdefault("model", j.get("cfg"))
+        tag = "E1" if j["policy"] == "uniform" else "E1b"
         res = d["result"]["results"]
         for ck in j["ck"]:
             r = res.get(str(ck)) or res.get(ck)
             if r is None:
                 continue
             evs = [k.split("_", 1)[1] for k in r if k.startswith("full_")]
+            main = d["result"].get("kc_mode") or ("gated" if any(k.startswith("gated_") for k in r) else "full")
             for ev in evs:
                 key = (tag, j["world"], ck, ev)
-                for md in ("gated", "full", "ind", "cf"):
+                for md in ("gated", "full", "ind", "cf", "bma", "cfx", "sel"):
                     if f"{md}_{ev}" in r:
-                        name = j["model"] if md in ("gated",) or (md == "full" and f"gated_{ev}" not in r) else f"{j['model']}/{md}"
-                        if md == "full" and f"gated_{ev}" not in r:
-                            name = j["model"]
+                        name = j["model"] if md == main else f"{j['model']}/{md}"
                         tab[key][name][j["root"]] = m_(r, f"{md}_{ev}")
     gm = {}; comps = {}
     for key, models in tab.items():
@@ -70,6 +70,12 @@ def e1(R):
         c["KC_vs_KCaf0 (grammar knowledge value)"] = pair("KC", "KCaf0")
         c["KCgru_vs_best(ESN_L,GRU)"] = pair_best("KCgru", ["ESN_L", "GRU"])
         c["KCaf0_vs_GRU"] = pair("KCaf0", "GRU"); c["J_vs_GRU"] = pair("J", "GRU")
+        c["KC2_vs_bestR004(LOOM_full,J)"] = pair_best("KC2", ["LOOM_full", "J"])
+        c["KC2_vs_best(ESN_L,GRU)"] = pair_best("KC2", ["ESN_L", "GRU"])
+        c["KC2_vs_GRU"] = pair("KC2", "GRU"); c["KC2_vs_J"] = pair("KC2", "J"); c["KC2_vs_LOOM_full"] = pair("KC2", "LOOM_full")
+        c["KC2_vs_KC2/gated (v2 combination vs v1 gate)"] = pair("KC2", "KC2/gated")
+        c["KC2_vs_KC2/full"] = pair("KC2", "KC2/full")
+        c["KC2_vs_KC2/cfx (knowledge-only expert)"] = pair("KC2", "KC2/cfx")
         comps[k] = {a: b for a, b in c.items() if b}
     out["gmean"] = gm; out["comparisons"] = comps
     return out
@@ -81,8 +87,9 @@ def e3(R):
     for jid, d in R.items():
         j = d["job"]; res = d["result"]; mods = res["models"]
         for mn, r in mods.items():
-            keys = [k for k in r if k.startswith(("gated_", "full_")) and isinstance(r[k], dict) and "mean" in r[k]]
-            pref = "gated_" if any(k.startswith("gated_") for k in keys) else "full_"
+            keys = [k for k in r if isinstance(r[k], dict) and "mean" in r[k]]
+            main = res.get("kc_mode") if mn.startswith("KC") else None
+            pref = (main + "_") if main and any(k.startswith(main + "_") for k in keys) else ("gated_" if any(k.startswith("gated_") for k in keys) else "full_")
             vals = [r[k]["mean"] for k in keys if k.startswith(pref)]
             tab[(j["world"], mn)][j["policy"]][j["root"]] = gmean(vals)
             for k in keys:
@@ -248,7 +255,7 @@ def gc(R):
 def main():
     os.makedirs(OUT, exist_ok=True)
     A = {}
-    for exp, fn in (("E1", e1), ("E3", e3), ("E4", e4), ("E5", e5), ("E6", e6), ("GC", gc)):
+    for exp, fn in (("E1", e1), ("E1V2", e1), ("P1", e1), ("E3", e3), ("E4", e4), ("E5", e5), ("E6", e6), ("GC", gc)):
         R = load(exp)
         A[exp] = dict(n_jobs=len(R), **(fn(R) if R else {}))
     jdump(A, os.path.join(OUT, "R005_ANALYSIS.json"))

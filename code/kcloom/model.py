@@ -282,6 +282,46 @@ class KCModel:
         if self.lift.k:
             self.fit_gate(eps)
         self._fit_experts(P, Y, A)
+        self._select_expert(eps)
+
+    def _select_expert(self, eps):
+        """R005 v2 'sel': ledger choice among closed-form experts at the USE horizon. Experts are refit on the
+        Core's training split; per held-out episode H-step relift errors give paired credits
+        d_e = log(err_full / err_k); an alternative replaces the incumbent 'full' only when the ledger makes it
+        LIVE (CI lower bound > delta). No per-step switching (P1: per-step mixing diverged on pend@80)."""
+        from .ledger import Ledger, Item, LIVE, CERTIFIED
+        self.selected = "full"; self.sel_log = {}
+        names = [n for n in self.expert_cols() if n != "full"]
+        if not names:
+            return
+        tr, va = _split(eps)
+        Pt, Yt, At = self._psi_y_a(tr)
+        with torch.no_grad():
+            Xs, As = stack_eps(va)
+            X = torch.as_tensor((Xs - self.mu) / self.sd, dtype=DT); A_ = torch.as_tensor(As)
+            Ps, Hs, Ss = self.teacher(X, A_)
+            Tv = A_.shape[1]; s = torch.arange(self.warm, Tv - self.H + 1, 3)
+            errs = {}
+            for nm, cols in self.expert_cols().items():
+                st = OperatorStats(len(cols), self.q, self.m, prior_prec=self.rho); st.update(Pt[:, cols], Yt, At)
+                K = torch.as_tensor(st.K_scaled(self.rho))
+                e = []
+                for i in range(X.shape[0]):
+                    ii = torch.full((len(s),), i)
+                    fut = torch.stack([A_[ii, s + j] for j in range(self.H)], 1)
+                    tgt = torch.stack([X[ii, s + 1 + j] for j in range(self.H)], 1)
+                    xh, _, _ = self.rollout(X[ii, s], Ss[ii, s], Hs[ii, s], fut, K, cols)
+                    e.append(float(torch.clamp((xh - tgt) ** 2, max=1e6).mean()))
+                errs[nm] = np.array(e)
+        led = Ledger(n_min=3); best = None
+        for nm in names:
+            it = Item("expert", nm, None, len(tr))
+            st_ = led.judge(it, np.log((errs["full"] + 1e-12) / (errs[nm] + 1e-12)), len(eps))
+            self.sel_log[nm] = dict(state=st_, credit=it.evals[-1])
+            if st_ in (LIVE, CERTIFIED) and (best is None or it.evals[-1]["mean"] > self.sel_log[best]["credit"]["mean"]):
+                best = nm
+        if best is not None:
+            self.selected = best
 
     # ------------------------------------------------------------ R005 v2: evidence-weighted experts
     def expert_cols(self):
@@ -386,7 +426,15 @@ class KCModel:
             Ps, Hs, Ss = self.teacher(X, A)
             fut = torch.as_tensor(ev["futA"])
             x0, h0, S0 = X[:, -1], Hs[:, -1], Ss[:, -1]
-            if mode == "bma":
+            if mode == "sel":
+                nm = getattr(self, "selected", "full")
+                if nm == "full":
+                    xh, _, ws = self.rollout(x0, S0, h0, fut, self.K["full"], list(range(self.d)))
+                else:
+                    cols = self.expert_cols()[nm]
+                    Ks = torch.as_tensor(np.stack([e["K"] for e in self.experts[nm]]))
+                    xh, _, ws = self.rollout(x0, S0, h0, fut, Ks, cols)
+            elif mode == "bma":
                 xh, _, ws = self.rollout(x0, S0, h0, fut, None, None, gate="bma")
             elif mode == "cf":
                 cols = self.expert_cols().get("cf") or list(range(1 + self.d_o + self.lift.k))

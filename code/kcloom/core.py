@@ -15,8 +15,8 @@ ROUNDS = (6, 12, 18, 30, 45, 60, 75)
 
 # Main KC-LOOM configuration used by E1v2/E3/E5/E6. v1 (E1) = rec 'af' + logistic scope gate ('gated').
 # Set to the KC v2 choice after P1 exploration (recorded in R005_EXECUTION_STATE.json).
-KC_MAIN = dict(use_lift=True, rec="af")
-KC_MODE = "gated"
+KC_MAIN = dict(use_lift=True, rec="gru")     # decided 2026-11-29 after P1 (runs_r005/P1, R005_P1_DECISION.json)
+KC_MODE = "sel"
 
 
 def make_model(d_o, m, seed, lift, cfg, prev=None):
