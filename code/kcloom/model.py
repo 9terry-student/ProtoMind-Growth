@@ -53,6 +53,13 @@ class KCModel:
         if kh and rec == "af":
             A0 = 0.5 * torch.eye(kh, dtype=DT)[None].repeat(m, 1, 1) + torch.randn(m, kh, kh, generator=g, dtype=DT) * (0.3 / math.sqrt(kh))
             self.p.update(A=A0.requires_grad_(True), U=rn(d_o, kh, sc=1 / math.sqrt(d_o)), c=rn(m, kh, sc=0.1))
+        elif kh and rec == "afl":
+            # R005 v2: leaky action-factored recurrence h' = h + alpha (tanh(h A_a + x U + c_a) - h); alpha per unit
+            # spans OMEGA-RPI-like time scales (init 0.05..0.9) and is learned
+            A0 = torch.randn(m, kh, kh, generator=g, dtype=DT) * (0.5 / math.sqrt(kh))
+            al = torch.linspace(0.05, 0.9, kh, dtype=DT)
+            self.p.update(A=A0.requires_grad_(True), U=rn(d_o, kh, sc=1 / math.sqrt(d_o)), c=rn(m, kh, sc=0.1),
+                          lk=torch.log(al / (1 - al)).requires_grad_(True))
         elif kh and rec == "gru":
             s = 1 / math.sqrt(kh)
             for k, shp in dict(Wz=(d_o + m, kh), Uz=(kh, kh), Wr=(d_o + m, kh), Ur=(kh, kh), Wn=(d_o + m, kh), Un=(kh, kh)).items():
@@ -85,6 +92,9 @@ class KCModel:
         p = self.p
         if self.rec == "af":
             return torch.tanh(torch.einsum("bi,bij->bj", h, p["A"][a]) + x_new @ p["U"] + p["c"][a])
+        if self.rec == "afl":
+            n = torch.tanh(torch.einsum("bi,bij->bj", h, p["A"][a]) + x_new @ p["U"] + p["c"][a])
+            return h + torch.sigmoid(p["lk"]) * (n - h)
         oh = torch.nn.functional.one_hot(a, self.m).to(DT)
         u = torch.cat([x_new, oh], 1)
         z = torch.sigmoid(u @ p["gWz"] + h @ p["gUz"] + p["gbz"])
@@ -129,9 +139,12 @@ class KCModel:
         for j in range(futA.shape[1]):
             a = futA[:, j]
             P = self.psi(x, S, h)
-            out = torch.einsum("bd,bdq->bq", P[:, cols], K[a])
-            dx = out[:, :self.d_o]
-            if gate is not None:
+            if gate == "bma":
+                dx, w = self._bma_step(P, a); ws.append(w); out = dx
+            else:
+                out = torch.einsum("bd,bdq->bq", P[:, cols], K[a])
+                dx = out[:, :self.d_o]
+            if gate is not None and gate != "bma":
                 oi = torch.einsum("bd,bdq->bq", P[:, self.cols_ind], Kind[a])[:, :self.d_o]
                 w = gate(P.detach().numpy(), a.numpy())
                 ws.append(w)
@@ -268,6 +281,61 @@ class KCModel:
         self.gate = None
         if self.lift.k:
             self.fit_gate(eps)
+        self._fit_experts(P, Y, A)
+
+    # ------------------------------------------------------------ R005 v2: evidence-weighted experts
+    def expert_cols(self):
+        E = {"full": list(range(self.d))}
+        if self.lift.k:
+            E["ind"] = self.cols_ind
+            if self.kz or self.kh:
+                E["cf"] = list(range(1 + self.d_o + self.lift.k))       # knowledge-only closed-form system
+        elif self.kz or self.kh:
+            E["lin"] = list(range(1 + self.d_o))                         # no-knowledge, no-learned baseline
+        return E
+
+    def _fit_experts(self, P, Y, A):
+        """Per expert and action: posterior (prior precision rho*n_a, i.e. the ridge used for K), noise s2,
+        log evidence (Gaussian, known s2). Model weights pi_k(a) ~ exp(logZ_k(a)) (ASTRA A-3 NIG BMA)."""
+        self.experts = {}
+        for name, cols in self.expert_cols().items():
+            X = P[:, cols]; Yd = Y[:, :self.d_o]
+            per = []
+            for b in range(self.m):
+                k = A == b; n = max(k.sum(), 1)
+                Xb, Yb = X[k], Yd[k]
+                r = np.full(len(cols), self.rho * n); r[0] = 1e-8
+                G = Xb.T @ Xb + np.diag(r); Ginv = np.linalg.inv(G)
+                Kb = Ginv @ (Xb.T @ Yb)
+                res = Yb - Xb @ Kb
+                s2 = (res ** 2).sum(0) + (Kb * (r[:, None] * Kb)).sum(0)
+                s2 = np.maximum(s2 / n, 1e-10)
+                _, ldG = np.linalg.slogdet(G); ldR = np.log(r).sum()
+                logZ = float(np.sum(-0.5 * n * np.log(2 * np.pi * s2) - 0.5 * n - 0.5 * (ldG - ldR)))
+                per.append(dict(K=Kb, Ginv=Ginv, s2=s2, logZ=logZ, n=int(k.sum())))
+            self.experts[name] = per
+        names = list(self.experts)
+        self.pi = np.zeros((self.m, len(names)))
+        for b in range(self.m):
+            z = np.array([self.experts[nm][b]["logZ"] for nm in names]); z = z - z.max()
+            self.pi[b] = np.exp(z) / np.exp(z).sum()
+        self.expert_names = names
+
+    def _bma_step(self, P, a):
+        """Per-sample weights w_k = pi_k(a) / v_k(psi, a) (normalised) and combined increment."""
+        Pn = P.numpy(); an = a.numpy(); B = len(Pn)
+        dxs, ws = [], []
+        for j, nm in enumerate(self.expert_names):
+            cols = self.expert_cols()[nm]
+            dx = np.zeros((B, self.d_o)); v = np.zeros(B)
+            for b in np.unique(an):
+                k = an == b; e = self.experts[nm][b]; X = Pn[k][:, cols]
+                dx[k] = X @ e["K"]
+                v[k] = e["s2"].sum() * (1 + np.einsum("nd,de,ne->n", X, e["Ginv"], X))
+            dxs.append(dx); ws.append(self.pi[an, j] / np.maximum(v, 1e-12))
+        W = np.stack(ws, 1); W = W / W.sum(1, keepdims=True)
+        dx = sum(W[:, [j]] * dxs[j] for j in range(len(dxs)))
+        return torch.as_tensor(dx), W
 
     def fit_gate(self, eps):
         """Scope learning from the Core's own held-out experience (no evaluator data)."""
@@ -318,7 +386,13 @@ class KCModel:
             Ps, Hs, Ss = self.teacher(X, A)
             fut = torch.as_tensor(ev["futA"])
             x0, h0, S0 = X[:, -1], Hs[:, -1], Ss[:, -1]
-            if mode == "ind" or (mode == "gated" and self.gate is None and self.lift.k):
+            if mode == "bma":
+                xh, _, ws = self.rollout(x0, S0, h0, fut, None, None, gate="bma")
+            elif mode == "cf":
+                cols = self.expert_cols().get("cf") or list(range(1 + self.d_o + self.lift.k))
+                Kc = torch.as_tensor(np.stack([e["K"] for e in self.experts["cf"]])) if "cf" in self.experts else None
+                xh, _, ws = self.rollout(x0, S0, h0, fut, Kc, cols)
+            elif mode == "ind" or (mode == "gated" and self.gate is None and self.lift.k):
                 xh, _, ws = self.rollout(x0, S0, h0, fut, self.K["ind"], self.cols_ind)
             elif mode == "gated" and self.gate is not None:
                 xh, _, ws = self.rollout(x0, S0, h0, fut, self.K["full"], list(range(self.d)), gate=self.gate_fn, Kind=self.K["ind"])
