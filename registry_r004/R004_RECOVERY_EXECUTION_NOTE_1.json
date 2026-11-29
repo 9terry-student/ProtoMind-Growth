@@ -1,0 +1,40 @@
+{
+ "type": "execution note (recovery), written BEFORE any of the 13 missing jobs started",
+ "utc": "2026-11-29T16:18:48Z",
+ "utc_correction": "The field first held a hand-typed estimate (16:20Z). It was replaced at about 16:21Z by the file's write time (16:18:48Z). First job run directories: GUARD 16:18:52Z, B-5 16:18:55Z. Only this field and this explanation changed after the jobs started.",
+ "study": "NOUS-JEPA-FOUNDATION-004",
+ "authority": "current user instruction (FOUNDATION-004 Final Recovery): run only the unfinished queue5.sh jobs inside the existing G-B approval and registrations",
+ "registrations_inherited": [
+  "R004_PREREGISTRATION_QUEUE.json (sha256 4ed7229fd34e22f8...)",
+  "R004_PREREGISTRATION_QUEUE_AMENDMENT_1.json",
+  "R004_PREREGISTRATION_QUEUE_AMENDMENT_2.json",
+  "GRADIENT_PATH_REGISTRATION_R004.json (sha256 b6891b14781bf8e8...)"
+ ],
+ "recovery_source": {
+  "archive": "NOUS_JEPA_FOUNDATION_004_FULL.zip",
+  "sha256": "412439d25678f9f49c915f5a02e5d467da568916fd3ae94dc58c36f3c4e2a29c",
+  "entries": 476,
+  "git_head": "d712fcf78573e014f8ac9d7ce4359ccfbcf94a34",
+  "uncommitted_state_preserved": true
+ },
+ "jobs": {
+  "GUARD": "pend,poly x roots 944503,944504 = 4 jobs; run_suite_r004.py R004_guard_followup pend,poly 944503 2 guard uniform uniform 20,40,80 16,32,64 1500 2 (new run directory; the 4 completed jobs are not rerun)",
+  "B5": "pend,hidden,mode x roots 944701-944703 = 9 jobs; explore.py R004_B5_candidates ENV ROOT 80 3000 LOOM_full,ESN_L,GRU32,Acf,Apar,Cpar,Dres,Acf_lin01,Acf_jepa[,Bcf,Bres for mode], 2 processes"
+ },
+ "changes": {
+  "paths": "/home/claude/r004/ replaced by the local work copy; no runner, model, seed or setting changed",
+  "platform": "Windows 11, Python 3.13.2, numpy 2.5.3 (scipy-openblas 0.3.34), CPU float64, 16 logical cores. Original: cloud Linux, Python 3.13, numpy 2.5, 2 cores",
+  "environment_variables": "OPENBLAS_NUM_THREADS=OMP_NUM_THREADS=MKL_NUM_THREADS=1, PYTHONUTF8=1, PYTHONPYCACHEPREFIX outside the tree",
+  "concurrency": "GUARD (2 workers) and B-5 (2 processes) run at the same time; every job derives its streams from its own root"
+ },
+ "pre_run_checks": {
+  "p0_r004": "R004_P0_checks__20261129T161826Z__ab162d ALL_PASS (finite difference < 1e-5, R003 KJEPA loss/gradient difference 0.0, import boundary)",
+  "r003_loom_full_regression": "root 942001 poly/pend/mode vs archived R003 P2 raw (runs zip sha256 d02157e5...): 0 structural/categorical differences; largest numeric relative difference 1.7e-11 (rounding), evaluator metrics <= 7e-14"
+ },
+ "declared_before_results": {
+  "GUARD_platform": "Report the registered pooled result over roots 944501-944504 and, separately, the Linux pair (944501-502) and Windows pair (944503-504). The Windows jobs are paired with Linux main-suite baselines, so platform is confounded with root for those two roots; gradient trajectories are not guaranteed bit-identical across platforms.",
+  "B5_C_D_claim_rule": "Registration: claim only if ratio <= 0.8 with 4/4 wins. Amendment 1 cut B-5 to 3 roots and restated only B5-gen, so the literal 4/4 condition cannot be met. Ratios and win counts are reported; the literal rule yields no positive claim. A secondary reading (ratio <= 0.8 and 3/3 wins) is shown, labelled as adopted at recovery and not part of the original registration.",
+  "B5_gen_primary_model": "The registration says 'learned x-operators' without naming a configuration. Primary: Apar (gradient-learned per-action operators). Secondary, all reported: Acf, Acf_lin01, Acf_jepa, Dres (structural part only), LOOM_full. Criterion (Amendment 1): pend s2/s1 < 0.2 in >= 2/3 roots.",
+  "B5_intervals": "With n = 3 roots, bootstrap intervals are descriptive only."
+ }
+}

@@ -337,7 +337,7 @@
 | pend | J:auto_alternating vs GRU:auto_alternating | 0.614 | [0.30, 1.25] | 4/6 | 미결 |
 | poly | J:auto_alternating vs GRU:auto_alternating | 0.382 | [0.14, 0.75] | 6/6 | 지지 |
 
-**B-2 추가 경로 @20 (n = 4, 본 실험과 같은 root)**
+**B-2 추가 경로 @20 (n = 3, 본 실험과 같은 root)**
 
 | 세계 | H0x2 | H0x2/model | H0x2/sel | H5 | H5/model | H2 | H2/model | H2/sel |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -345,7 +345,7 @@
 | pend | 6.951 | 0.09286 | 2.719 | 3.302 | 0.03415 | 2.78 | 4.779 | 3.758 |
 | poly | 0.001899 | 0.01269 | 0.002791 | 0.001899 | 0.006026 | 0.001899 | 0.003298 | 0.00256 |
 
-**B-2 추가 경로 @80 (n = 4, 본 실험과 같은 root)**
+**B-2 추가 경로 @80 (n = 3, 본 실험과 같은 root)**
 
 | 세계 | H0x2 | H0x2/model | H0x2/sel | H5 | H5/model | H2 | H2/model | H2/sel |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -433,6 +433,90 @@
 | pend | H2:sel_uniform vs H1:sel_uniform | 0.610 | [0.26, 1.00] | 2/3 | 미결 |
 | poly | H2:sel_uniform vs H1:sel_uniform | 0.983 | [0.90, 1.05] | 1/3 | 개발 반증(우위 주장) |
 
+**지지 가드 @20 (n = 4, 본 실험과 같은 root)**
+
+| 세계 | LOOM_guard | H1g | H1g/model | H1g/sel |
+|---|---:|---:|---:|---:|
+| pend | 0.1665 | 0.07116 | 1.103 | 0.1018 |
+| poly | 0.001875 | 0.001875 | 0.003004 | 0.002353 |
+
+**지지 가드 @80 (n = 4, 본 실험과 같은 root)**
+
+| 세계 | LOOM_guard | H1g | H1g/model | H1g/sel |
+|---|---:|---:|---:|---:|
+| pend | 0.1594 | 0.1658 | 0.826 | 0.1658 |
+| poly | 0.001615 | 0.001615 | 0.002174 | 0.001928 |
+
+**LOOMguard_vs_LOOMfull@20**
+
+| 세계 | 비교 | 기하평균비 | 구간 | 승/root | 판정 |
+|---|---|---:|---|---:|---|
+| pend | LOOM_guard:auto_uniform vs LOOM_full:auto_uniform | 0.064 | [0.00, 0.82] | 4/4 | 지지 |
+| poly | LOOM_guard:auto_uniform vs LOOM_full:auto_uniform | 1.000 | [1.00, 1.00] | 0/4 | 개발 반증(우위 주장) |
+
+**H1gmodel_vs_H1model@20**
+
+| 세계 | 비교 | 기하평균비 | 구간 | 승/root | 판정 |
+|---|---|---:|---|---:|---|
+| pend | H1g:model_uniform vs H1:model_uniform | 0.694 | [0.33, 1.43] | 3/4 | 미결 |
+| poly | H1g:model_uniform vs H1:model_uniform | 1.008 | [0.87, 1.17] | 2/4 | 개발 반증(우위 주장) |
+
+**H1gsel_vs_H1sel@20**
+
+| 세계 | 비교 | 기하평균비 | 구간 | 승/root | 판정 |
+|---|---|---:|---|---:|---|
+| pend | H1g:sel_uniform vs H1:sel_uniform | 0.063 | [0.00, 1.74] | 3/4 | 미결 |
+| poly | H1g:sel_uniform vs H1:sel_uniform | 1.040 | [0.98, 1.15] | 1/4 | 개발 반증(우위 주장) |
+
+**H1gmodel_vs_J@20**
+
+| 세계 | 비교 | 기하평균비 | 구간 | 승/root | 판정 |
+|---|---|---:|---|---:|---|
+| pend | H1g:model_uniform vs J:auto_uniform | 20.906 | [1.00, 3991.62] | 1/4 | 개발 반증(우위 주장) |
+| poly | H1g:model_uniform vs J:auto_uniform | 0.206 | [0.16, 0.32] | 4/4 | 지지 |
+
+**H1gsel_vs_best(ESN,GRU)@20**
+
+| 세계 | 비교 | 기하평균비 | 구간 | 승/root | 판정 |
+|---|---|---:|---|---:|---|
+| pend | H1g:sel_uniform vs ESN_L:auto_uniform | 3.121 | [0.74, 10.63] | 1/4 | 미결 |
+| poly | H1g:sel_uniform vs GRU:auto_uniform | 0.126 | [0.07, 0.20] | 4/4 | 지지 |
+
+**LOOMguard_vs_LOOMfull@80**
+
+| 세계 | 비교 | 기하평균비 | 구간 | 승/root | 판정 |
+|---|---|---:|---|---:|---|
+| pend | LOOM_guard:auto_uniform vs LOOM_full:auto_uniform | 0.076 | [0.00, 1.00] | 3/4 | 미결 |
+| poly | LOOM_guard:auto_uniform vs LOOM_full:auto_uniform | 1.000 | [1.00, 1.00] | 1/4 | 개발 반증(우위 주장) |
+
+**H1gmodel_vs_H1model@80**
+
+| 세계 | 비교 | 기하평균비 | 구간 | 승/root | 판정 |
+|---|---|---:|---|---:|---|
+| pend | H1g:model_uniform vs H1:model_uniform | 0.588 | [0.13, 1.80] | 3/4 | 미결 |
+| poly | H1g:model_uniform vs H1:model_uniform | 0.969 | [0.94, 1.03] | 3/4 | 개발 반증(우위 주장) |
+
+**H1gsel_vs_H1sel@80**
+
+| 세계 | 비교 | 기하평균비 | 구간 | 승/root | 판정 |
+|---|---|---:|---|---:|---|
+| pend | H1g:sel_uniform vs H1:sel_uniform | 0.106 | [0.00, 5.12] | 2/4 | 미결 |
+| poly | H1g:sel_uniform vs H1:sel_uniform | 0.972 | [0.94, 1.00] | 3/4 | 개발 반증(우위 주장) |
+
+**H1gmodel_vs_J@80**
+
+| 세계 | 비교 | 기하평균비 | 구간 | 승/root | 판정 |
+|---|---|---:|---|---:|---|
+| pend | H1g:model_uniform vs J:auto_uniform | 27.876 | [0.45, 9431.51] | 1/4 | 미결 |
+| poly | H1g:model_uniform vs J:auto_uniform | 0.277 | [0.09, 0.66] | 4/4 | 지지 |
+
+**H1gsel_vs_best(ESN,GRU)@80**
+
+| 세계 | 비교 | 기하평균비 | 구간 | 승/root | 판정 |
+|---|---|---:|---|---:|---|
+| pend | H1g:sel_uniform vs GRU:auto_uniform | 5.770 | [0.74, 25.93] | 1/4 | 미결 |
+| poly | H1g:sel_uniform vs GRU:auto_uniform | 0.302 | [0.20, 0.48] | 4/4 | 지지 |
+
 **B-4 법칙 승인 수 (전향 비율 < 0.05) / root**
 
 | 세계 | LIVE_inv | LAW_LIFT | TLX | SFA_deg2 | SFA_pred | SFA_joint | SEEKER | 참 불변량 비율 (평가자) |
@@ -479,3 +563,11 @@
 | H_lib_vs_LOOM_tmpl | 10 | probe | 1.513 | [1.02, 2.33] | 2/6 | 열세 |
 | H_lib_vs_LOOM_tmpl | 20 | lives2-4 | 0.270 | [0.01, 3.01] | 12/18 | 미결 |
 | H_lib_vs_LOOM_tmpl | 20 | probe | 1.190 | [1.03, 1.34] | 1/6 | 열세 |
+
+**B-5 후보 구조 (80 에피소드, 3,000 단계, root 3개) — 평균 NMSE 기하평균**
+
+| 세계 | LOOM_full | ESN_L | GRU32 | Acf | Apar | Cpar | Dres | Acf_lin01 | Acf_jepa | Bcf | Bres |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| hidden | 0.001125 | 0.001237 | 0.0009796 | 0.164 | 0.09761 | 0.09446 | 0.09869 | 0.1638 | 0.164 | — | — |
+| mode | 0.8073 | 0.5626 | 0.5779 | 0.8078 | 0.8141 | 0.818 | 0.8139 | 0.8027 | 0.8031 | 0.392 | 0.5064 |
+| pend | 0.7156 | 0.02929 | 0.03591 | 0.07926 | 0.09302 | 0.0566 | 0.04548 | 0.08153 | 0.06871 | — | — |

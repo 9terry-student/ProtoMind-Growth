@@ -16,7 +16,16 @@ def latest(runs, tag):
 def load(d):
     if d is None:
         return []
-    return [x for x in (json.load(open(f)) for f in sorted(glob.glob(os.path.join(d, "raw_*.json")))) if x.get("status") == "OK"]
+    return [x for x in (json.load(open(f, encoding="utf-8")) for f in sorted(glob.glob(os.path.join(d, "raw_*.json")))) if x.get("status") == "OK"]
+
+
+def load_all(runs, tag):
+    """Recovery: a study whose roots are split over several run directories (GUARD: original + recovery run).
+    Every (env, root) must appear exactly once."""
+    R = [x for d in sorted(glob.glob(os.path.join(runs, tag + "__*"))) for x in load(d)]
+    keys = [(r["env"], r["root"]) for r in R]
+    assert len(keys) == len(set(keys)), "duplicate (env, root) across run directories of " + tag
+    return sorted(R, key=lambda r: (r["env"], r["root"]))
 
 
 def val(r, v, n, key, stat="mean"):
@@ -194,7 +203,7 @@ if __name__ == "__main__":
         envs = sorted({r["env"] for r in B2}); js["b2x"] = dict(n_raw=len(B2), cmp={}, tables={})
         for n in (20, 80):
             js["b2x"]["tables"][n] = gtable(B2, n)
-            md.append(fmt_table(js["b2x"]["tables"][n], ["H0x2", "H0x2/model", "H0x2/sel", "H5", "H5/model", "H2", "H2/model", "H2/sel"], f"B-2 추가 경로 @{n} (n = 4, 본 실험과 같은 root)"))
+            md.append(fmt_table(js["b2x"]["tables"][n], ["H0x2", "H0x2/model", "H0x2/sel", "H5", "H5/model", "H2", "H2/model", "H2/sel"], f"B-2 추가 경로 @{n} (n = 3, 본 실험과 같은 root)"))
             js["b2x"]["cmp"][f"H0x2model_vs_H0model@{n}"] = paired(B2, M, "H0x2", "H0", n, "model_uniform", "model_uniform", envs)
             js["b2x"]["cmp"][f"H1model_vs_H0x2model@{n}"] = paired(M, B2, "H1", "H0x2", n, "model_uniform", "model_uniform", envs)
             js["b2x"]["cmp"][f"H5model_vs_H0model@{n}"] = paired(B2, M, "H5", "H0", n, "model_uniform", "model_uniform", envs)
@@ -203,17 +212,19 @@ if __name__ == "__main__":
         for k, v in js["b2x"]["cmp"].items():
             md.append(fmt_cmp(v, k))
     # ---------------- guard follow-up
-    G = load(latest(runs, "R004_guard_followup"))
+    G = load_all(runs, "R004_guard_followup")
     if G and M:
         envs = sorted({r["env"] for r in G}); js["guard"] = dict(n_raw=len(G), cmp={}, tables={})
+        mi = {(r["env"], r["root"]): r for r in M}
+        GM = [dict(r, results={**mi[(r["env"], r["root"])]["results"], **r["results"]}) for r in G]
         for n in (20, 80):
             js["guard"]["tables"][n] = {st: gtable(G, n, stat=st) for st in ("mean", "item_median")}
-            md.append(fmt_table(js["guard"]["tables"][n]["mean"], ["LOOM_guard", "H1g", "H1g/model", "H1g/sel"], f"지지 가드 @{n} (n = 6, 본 실험과 같은 root)"))
+            md.append(fmt_table(js["guard"]["tables"][n]["mean"], ["LOOM_guard", "H1g", "H1g/model", "H1g/sel"], f"지지 가드 @{n} (n = 4, 본 실험과 같은 root)"))
             js["guard"]["cmp"][f"LOOMguard_vs_LOOMfull@{n}"] = paired(G, M, "LOOM_guard", "LOOM_full", n, "auto_uniform", "auto_uniform", envs)
             js["guard"]["cmp"][f"H1gmodel_vs_H1model@{n}"] = paired(G, M, "H1g", "H1", n, "model_uniform", "model_uniform", envs)
             js["guard"]["cmp"][f"H1gsel_vs_H1sel@{n}"] = paired(G, M, "H1g", "H1", n, "sel_uniform", "sel_uniform", envs)
             js["guard"]["cmp"][f"H1gmodel_vs_J@{n}"] = paired(G, M, "H1g", "J", n, "model_uniform", "auto_uniform", envs)
-            js["guard"]["cmp"][f"H1gsel_vs_best(ESN,GRU)@{n}"] = {env: d for env, d in vs_best(G + [r for r in M if r["env"] in envs], "H1g", "sel_uniform", [("ESN_L", "auto_uniform"), ("GRU", "auto_uniform")], n, envs).items()}
+            js["guard"]["cmp"][f"H1gsel_vs_best(ESN,GRU)@{n}"] = {env: d for env, d in vs_best(GM, "H1g", "sel_uniform", [("ESN_L", "auto_uniform"), ("GRU", "auto_uniform")], n, envs).items()}
         for k, v in js["guard"]["cmp"].items():
             md.append(fmt_cmp(v, k))
 
@@ -274,7 +285,8 @@ if __name__ == "__main__":
     # ---------------- B-5 candidates
     B5 = sorted(glob.glob(os.path.join(runs, "R004_B5_candidates__*/*.json")))
     if B5:
-        R5 = [json.load(open(f)) for f in B5]
+        R5 = [json.load(open(f, encoding="utf-8")) for f in B5]
+        assert len({(r["env"], r["root"]) for r in R5}) == len(R5), "duplicate B-5 (env, root)"
         js["b5"] = dict(n_raw=len(R5), by_env={})
         for env in sorted({r["env"] for r in R5}):
             D = [r for r in R5 if r["env"] == env]
@@ -291,12 +303,12 @@ if __name__ == "__main__":
                     if xs:
                         m, lo, hi = boot_ci(xs, 0.05 / 3)
                         js["b5"]["by_env"][env][f"{A}_vs_{B}"] = dict(ratio=float(np.exp(m)), ci=[float(np.exp(lo)), float(np.exp(hi))], wins=int(np.sum(np.array(xs) < 0)), n=len(xs), verdict=verdict(m, lo, hi))
-        lines = ["**B-5 후보 구조 (80 에피소드, 3,000 단계, root 4개) — 평균 NMSE 기하평균**", ""]
+        lines = ["**B-5 후보 구조 (80 에피소드, 3,000 단계, root 3개) — 평균 NMSE 기하평균**", ""]
         allk = ["LOOM_full", "ESN_L", "GRU32", "Acf", "Apar", "Cpar", "Dres", "Acf_lin01", "Acf_jepa", "Bcf", "Bres"]
         lines += ["| 세계 | " + " | ".join(allk) + " |", "|---|" + "---:|" * len(allk)]
         for env, st in js["b5"]["by_env"].items():
             lines.append(f"| {env} | " + " | ".join((f"{st[k]['gmean']:.4g}" if k in st and isinstance(st[k], dict) and "gmean" in st[k] else "—") for k in allk) + " |")
         md.append("\n".join(lines) + "\n")
-    json.dump(js, open(os.path.join(outd, "R004_ANALYSIS.json"), "w"), ensure_ascii=False, indent=1)
-    open(os.path.join(outd, "R004_ANALYSIS_DIGEST_KO.md"), "w").write("\n".join(md))
+    json.dump(js, open(os.path.join(outd, "R004_ANALYSIS.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    open(os.path.join(outd, "R004_ANALYSIS_DIGEST_KO.md"), "w", encoding="utf-8", newline="\n").write("\n".join(md))
     print("written", list(js.keys()))
