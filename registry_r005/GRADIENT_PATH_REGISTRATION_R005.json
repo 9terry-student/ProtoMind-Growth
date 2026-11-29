@@ -1,0 +1,50 @@
+{
+ "path_id": "NOUS-JEPA-F005-GC-KC-LOOM",
+ "applies_to_study": "NOUS-JEPA-FOUNDATION-005",
+ "registry_schema_ref": "GRADIENT_OWNERSHIP_REGISTRY.json approved_new_training_paths[] (official file NOT modified; study-local registration)",
+ "official_state_observed": {
+  "approved_new_training_paths": [],
+  "new_gradient": "WAIT_AUTHORITY",
+  "current_execution": "NO_TRAINING_ALL_STATE_READ_ONLY"
+ },
+ "approval_source": "user instruction 2026-11-30 (FOUNDATIONAL RESEARCH 005 directive, section 2: R005 independent DEV + G-C)",
+ "status": "REGISTERED_BEFORE_EXECUTION (R005-local)",
+ "modules_and_parameter_ownership": {
+  "kcloom.model.KCModel.enc": "Markov encoder z_t = MLP(x_t) (W1,b1,W2,b2). R005 optimizer only.",
+  "kcloom.model.KCModel.rec[af]": "action-factored recurrence h_{t+1}=tanh(A_a h_t + U x_{t+1} + c_a) (A[m],U,c[m]). R005 optimizer only.",
+  "kcloom.model.KCModel.rec[gru]": "GRU recurrent coordinates (competitor / R004-J port). R005 optimizer only.",
+  "kcloom.model.KCModel.gate": "NOT a gradient parameter: scope gate is a logistic fit on Core held-out residuals (closed form IRLS).",
+  "kcloom.baselines.GRUWM": "GRU world model baseline (hidden 32).",
+  "closed-form operators K_a": "NOT gradient parameters (OperatorStats ridge / differentiable solve inside the loss only)",
+  "omega Compact / SourceGRU (G-C)": "OMEGA v4.2 code executed read-only on NEW R005 roots (SourceGRU trained by its own 24-step AdamW routine)"
+ },
+ "objective": "L = mean_H ||x_hat_relift - x||^2 (closed-form per-action readout) + lam_ind * same with knowledge coordinates removed (selective state separation) [+ beta JEPA latent term in the JEPA ablation only]",
+ "update_path": "Adam lr 3e-3 cosine -> 10%, CPU float64, Core episodes only; gradients never reach evaluator, R003/R004 artefacts or official code",
+ "data_source": "synthetic CPU worlds (loom0.envs, nous_h.worlds_ext, kcloom.worlds) and OMEGA v4.2 packet generator on new roots; Core receives dict(O, A, prop) only",
+ "budget": {
+  "max_optimizer_steps_per_cycle": 1500,
+  "max_cycles_per_life": 4,
+  "max_steps_per_life": 6000,
+  "baseline_extra_budget": "none: every gradient competitor gets the same steps per cycle and the same cycles",
+  "note": "adaptive-schedule runs (E6) are capped by the same max_steps_per_life; actual steps are recorded"
+ },
+ "stop_rules": [
+  "non-finite loss -> stop that training call, record event NONFINITE in raw result",
+  "latent collapse: min per-dim std of z < 0.05 (standardised) -> record flag LATENT_COLLAPSE (training continues)",
+  "learned block refused by the ledger 2 cycles in a row -> no further gradient cycles for that configuration (STOP_NO_ADMISSION)",
+  "validation error not improved for 600 steps -> early stop within the cycle (EARLY_STOP), steps used recorded"
+ ],
+ "checks_before_run": [
+  "OperatorStats batch vs online rank-1 equality (< 1e-9 rel)",
+  "torch gradcheck of KCModel loss (float64)",
+  "information boundary static scan of kcloom Core modules",
+  "R003 LOOM_full regression on root 942001 poly"
+ ],
+ "not_in_scope": [
+  "official ASTRA/OMEGA model training paths",
+  "protected/confirmation seeds",
+  "official branch merge",
+  "official registry modification",
+  "confirmation verdicts"
+ ]
+}

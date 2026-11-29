@@ -1,0 +1,15 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-005",
+ "created_utc": "2026-11-29T17:09:00Z",
+ "verdict_level": "DEV only",
+ "contract": {
+  "steps_per_cycle": 1500,
+  "cycles": "E1: checkpoints 20 and 80 episodes (2 cycles, warm continuation); E3/E5/E6 as declared per experiment",
+  "baseline_budget": "identical optimizer steps and cycles for GRU, J and KC variants; closed-form/ESN/LOOM baselines unbudgeted (no gradient)",
+  "stop_rules": "see GRADIENT_PATH_REGISTRATION_R005.json stop_rules; implemented in kcloom.model.KCModel.train and recorded in raw results",
+  "statistics": "unit = independent root (or lifeline). log error ratio per unit; mean, t-interval 95%, sign count. Vocabulary: SUPPORT (ratio<=0.8, CI upper<1), PARTIAL (ratio<1, CI upper>=1), NONINFERIOR (CI upper<1.10), INFERIOR (CI lower>1), UNRESOLVED otherwise.",
+  "evaluator": "EVALUATOR_ONLY noise-free continuations; never used in fitting, selection, gating or ledger decisions",
+  "raw_results": "every job writes its own run directory (never overwritten) with RUN_META (code hash, env, utc), result JSON and model state",
+  "resume": "kcloom.runner: job list + status JSON; done jobs skipped; partial jobs restarted from scratch with the same seed"
+ }
+}
