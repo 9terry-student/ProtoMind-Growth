@@ -40,11 +40,11 @@ V3 overlay가 자격/승인, 파일 탐색, 실행·재개, Linux 자원 감시,
 
 ## 10. 승인 및 root 게이트
 
-사용자 기술 승인 SHA와 이전 QUALIFY 승인 원본, nonce commitment, 패키지/자격/감사/inheritance, worker fingerprint, 입력 및 자원 계획이 통과한 후에만 root manifest를 만들 수 있다. V2 seed material은 V2 digest와 고정 자격 파일 SHA를 그대로 쓴다. 재개는 원자적으로 저장한 동일 root 집합을 인증한다.
+사용자 기술 승인 SHA와 이전 QUALIFY 승인 원본, nonce commitment, 패키지/자격/감사/inheritance, worker fingerprint, 입력 및 자원 계획이 통과한 후에만 root manifest를 만들 수 있다. V2 seed material은 V2 digest와 고정 자격 파일 SHA를 그대로 쓴다. 재개는 원자적으로 저장한 root manifest를 인증하고 결정론적 도출 집합과 일치하는지 확인한다.
 
 ## 11. 회귀 시험과 실패 이력
 
-Linux 회귀 시험 62건과 실제 입력을 사용한 Kaggle 모의 실행 2건을 통과했다. 원시 증거와 시험 결과는 테스트 ZIP과 증거 매니페스트에 기록했다. 초기 감사 스크립트가 Golden 조정 프로세스의 지문 자료형과 worker 지문을 혼동했고, Windows ZIP 작성 메타데이터가 canonical TAU의 해시를 바꿨다. 해당 실패 로그를 보존하고 스키마와 ZIP 발신 시스템 필드를 수정했다.
+Linux 회귀 시험 64건과 실제 입력을 사용한 Kaggle 모의 실행 2건을 통과했다. 원시 증거와 시험 결과는 테스트 ZIP과 증거 매니페스트에 기록했다. 초기 감사 스크립트가 Golden 조정 프로세스의 지문 자료형과 worker 지문을 혼동했고, Windows ZIP 작성 메타데이터가 canonical TAU의 해시를 바꿨다. 해당 실패 로그를 보존하고 스키마와 ZIP 발신 시스템 필드를 수정했다.
 
 ## 12. Kaggle 입력 대응
 
@@ -52,7 +52,7 @@ working, Dataset, 추가 경로를 파일마다 탐색한다. ZIP·BIN·분할 �
 
 ## 13. 예산 및 복구
 
-Q5 기반 선형 추정은 18.7168 CPU-h와 4 worker 기준 4.6792 wall-h다. 실제 공식 소요 시간은 아직 측정하지 않았다. 실행 계획은 CPU affinity·quota·가용 메모리를 확인한다. 누적 예산, process group과 자식 종료 CPU 회수, 결과 아카이브 여유, 실패 사유, 원자 checkpoint 및 완료 환경 검증을 기록한다.
+Q5 기반 선형 추정은 18.7168 CPU-h와 4 worker 기준 4.6792 wall-h다. 실제 공식 소요 시간은 아직 측정하지 않았다. 실행 계획은 CPU affinity·quota·가용 메모리를 확인한다. 누적 예산, process group과 자식 종료 CPU 회수, 결과 아카이브 여유, 실패 사유, 원자 checkpoint 및 완료 환경 검증을 기록한다. root 생성 이후의 재개에서 누적 예산 또는 shard 계획이 누락되거나 이미 실행한 환경의 전이 예약 기록이 누락되면 HOLD로 중단한다.
 
 ## 14. 이번 개발 작업 카운터
 

@@ -18,7 +18,7 @@ def atomic_json(path, obj):
     RT.atomic_bytes(path, json_bytes(obj))
 
 
-def manifest_once(path, binding, key, derive, families, n, domain):
+def manifest_once(path, binding, key, derive, families, n, domain, expected_roots=None):
     """Persist one root set, authenticate the existing set on resume."""
     def mac(body):
         return hmac.new(key, domain + json_bytes(body), hashlib.sha256).hexdigest()
@@ -36,6 +36,7 @@ def manifest_once(path, binding, key, derive, families, n, domain):
     require(hmac.compare_digest(mac(body), record["mac"]) and body["binding"] == binding,
             "root manifest authentication or approval binding mismatch")
     roots = body["roots"]
+    require(expected_roots is None or roots == expected_roots, "root manifest differs from the committed derivation")
     require(set(roots) == set(families) and all(len(roots[f]) == n for f in families), "root manifest design mismatch")
     flat = [r for f in families for r in roots[f]]
     require(len(set(flat)) == len(flat) and all(type(r) is int and 400000 <= r <= 999999 for r in flat),
@@ -56,8 +57,10 @@ def official_roots(path, binding, validated_nonce, body):
         finally:
             V2.OFFICIAL_ENABLED = False
 
-    return manifest_once(path, binding, validated_nonce.encode(), derive, V2.DESIGN["families"],
-                         V2.DESIGN["envs_per_family"], b"SRPD-V3-ROOT-MANIFEST|")
+    # A nonce holder can compute the MAC. Verify the deterministic root list too.
+    expected = derive()
+    return manifest_once(path, binding, validated_nonce.encode(), lambda: expected, V2.DESIGN["families"],
+                         V2.DESIGN["envs_per_family"], b"SRPD-V3-ROOT-MANIFEST|", expected_roots=expected)
 
 
 def job_tag(job):
@@ -134,12 +137,16 @@ def environment(job, work, r41, r41_identity, approval_sha):
     with RT.exclusive(wd / ".lock", job_tag(job)):
         sp = wd / "store.npz"
         ck = wd / "ENV_RESULT.json"
+        started = wd / "STARTED_ENV.json"
+        require(started.exists() or not any((wd / name).exists() for name in
+                ("ENV_RESULT.json", "VERIFIED_ENV.json", "store.npz", "ledger.jsonl", "world_journal.jsonl")),
+                "environment evidence exists without its original transition reservation")
+        C.require_unlocked(approval_sha)
+        RT.create_once(started, json_bytes(dict(env_tag=job_tag(job), approval_sha256=approval_sha,
+                                                unique_probe_slots_reserved=6144)))
         if ck.exists() or (wd / "VERIFIED_ENV.json").exists():
             verify_complete(wd, config(job, sp, approval_sha))
             return
-        C.require_unlocked(approval_sha)
-        RT.create_once(wd / "STARTED_ENV.json", json_bytes(dict(env_tag=job_tag(job), approval_sha256=approval_sha,
-                                                               unique_probe_slots_reserved=6144)))
         if not S.store_ok(sp):
             require(not any((wd / n).exists() for n in ("ledger.jsonl", "world_journal.jsonl", "oracle_access.jsonl")),
                     "store altered or missing beside an existing environment journal")

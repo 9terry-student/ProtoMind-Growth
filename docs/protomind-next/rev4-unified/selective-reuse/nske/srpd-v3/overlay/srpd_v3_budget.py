@@ -100,6 +100,8 @@ class Session:
         self.history = []
         self.workers = resource_plan["workers"]
         self.binding = binding
+        require(not (work / "ENV_ROOTS.json").exists() or self.path.is_file(),
+                "root manifest exists without the cumulative budget ledger")
         if self.path.exists():
             old = json.loads(self.path.read_bytes())
             require(old["binding"] == binding and old["workers"] == self.workers, "resume budget binding or shard plan mismatch")

@@ -2,6 +2,7 @@
 Never calls official root derivation, a model, a fresh world or a new probe.
 """
 import json
+import hmac
 import os
 import shutil
 import signal
@@ -253,6 +254,24 @@ def test_synthetic_manifest_lock_tamper(tmp_path):
     put(path, record)
     with pytest.raises(G.Hold, match="authentication"):
         mk(blocked)
+
+
+def test_synthetic_manifest_rejects_forged_set_with_valid_mac(tmp_path):
+    path = tmp_path / "synthetic_roots.json"
+    roots = {"W1": [401001], "W2": [401002]}
+    binding = {"tier": "SYNTHETIC"}
+    mac_key, domain = b"fixture-key", b"fixture-domain"
+    modified = dict(binding=binding, roots={"W1": [401003], "W2": [401004]})
+    put(path, dict(body=modified, mac=hmac.new(mac_key, domain + G.json_bytes(modified), "sha256").hexdigest()))
+    with pytest.raises(G.Hold, match="committed derivation"):
+        E.manifest_once(path, binding, mac_key, lambda: pytest.fail("already exists"), ("W1", "W2"), 1, domain,
+                        expected_roots=roots)
+
+
+def test_synthetic_resume_refuses_missing_cumulative_budget(tmp_path):
+    put(tmp_path / "ENV_ROOTS.json", {"evidence_tier": "SYNTHETIC"})
+    with pytest.raises(G.Hold, match="cumulative budget ledger"):
+        B.Session(tmp_path, {}, {"workers": 2})
 
 
 def test_parallel_shards_exit_accounting_stop_resume(tmp_path):

@@ -216,14 +216,14 @@
 +    "srpd/srpd_stats.py": "c2ee923038860006bcd32ffda490946689e608e25a53a24a89807d87d4bbbe51",
 +    "srpd/srpd_store.py": "499331979378c7fd0a74fbf518d3644ed3abb16c90a3e44fe276d84739328363",
 +    "srpd/srpd_v2_tests.py": "028a82ee219e19704269a075b629406b1ddfbaabbf475dcc445012de760de943",
-+    "srpd/srpd_v3_budget.py": "9d9e49257e430e2857bead287fbbcd5dbe36a051ffaf54f4b651535dc3919c45",
-+    "srpd/srpd_v3_execution.py": "c087bb09296bb24f9de59659e059a6d0b54cd78ab1becbeb5d898c56d3d0612c",
++    "srpd/srpd_v3_budget.py": "47184f9d80e805c354cdd0fa7dc494432b7ee06d79959a741d72ad52ffe8d7f1",
++    "srpd/srpd_v3_execution.py": "a00faef970934270d7c535311e1354b35f08534a0e94151b9d070bc625db4b34",
 +    "srpd/srpd_v3_gate.py": "07206e1dfb0f7bde9a3fbe4c4a2a2ea37bc6ca3cf7a5997c338275a13bf27671",
 +    "srpd/srpd_v3_inputs.py": "07a53ee8723d932eb9105443abfe07a6dc843cb5a5b0cd81f293f2d19b4656f7",
-+    "srpd/srpd_v3_official.py": "f9c38ff92719685f78b50004335c135f951b2b2e904056dad28a1b95353d5842",
++    "srpd/srpd_v3_official.py": "26f44910bc09479eecc73033947985e61847ae383b4e9d1776b612af36da3c77",
 +    "srpd/srpd_v3_recheck.py": "31841d8d5b77ffab256b5ceab2916e989d448cb95d916cb3ddc1c7e7584358cb"
 +  },
-+  "package_sha256_of_files": "59158263fbbde9e92504fc0a1e1bb9efa98bab0b952010128b4d24cd55ec7e50",
++  "package_sha256_of_files": "8d99af53f1a173cc0eda8444b6cdc3bed2f4d24858af53daa49ee590d7e7a948",
 +  "version": "SRPD-OFFICIAL-V3"
 +}
 --- /dev/null
@@ -690,7 +690,7 @@
 +}
 --- /dev/null
 +++ b/srpd/srpd_v3_budget.py
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,239 @@
 +"""Linux supervisor for the shared OFFICIAL budget and recoverable shard sessions."""
 +import ctypes
 +import json
@@ -793,6 +793,8 @@
 +        self.history = []
 +        self.workers = resource_plan["workers"]
 +        self.binding = binding
++        require(not (work / "ENV_ROOTS.json").exists() or self.path.is_file(),
++                "root manifest exists without the cumulative budget ledger")
 +        if self.path.exists():
 +            old = json.loads(self.path.read_bytes())
 +            require(old["binding"] == binding and old["workers"] == self.workers, "resume budget binding or shard plan mismatch")
@@ -930,7 +932,7 @@
 +            time.sleep(poll)
 --- /dev/null
 +++ b/srpd/srpd_v3_execution.py
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,244 @@
 +"""Authorized environment execution and final analysis using the frozen V2 science."""
 +import hashlib
 +import hmac
@@ -951,7 +953,7 @@
 +    RT.atomic_bytes(path, json_bytes(obj))
 +
 +
-+def manifest_once(path, binding, key, derive, families, n, domain):
++def manifest_once(path, binding, key, derive, families, n, domain, expected_roots=None):
 +    """Persist one root set, authenticate the existing set on resume."""
 +    def mac(body):
 +        return hmac.new(key, domain + json_bytes(body), hashlib.sha256).hexdigest()
@@ -969,6 +971,7 @@
 +    require(hmac.compare_digest(mac(body), record["mac"]) and body["binding"] == binding,
 +            "root manifest authentication or approval binding mismatch")
 +    roots = body["roots"]
++    require(expected_roots is None or roots == expected_roots, "root manifest differs from the committed derivation")
 +    require(set(roots) == set(families) and all(len(roots[f]) == n for f in families), "root manifest design mismatch")
 +    flat = [r for f in families for r in roots[f]]
 +    require(len(set(flat)) == len(flat) and all(type(r) is int and 400000 <= r <= 999999 for r in flat),
@@ -989,8 +992,10 @@
 +        finally:
 +            V2.OFFICIAL_ENABLED = False
 +
-+    return manifest_once(path, binding, validated_nonce.encode(), derive, V2.DESIGN["families"],
-+                         V2.DESIGN["envs_per_family"], b"SRPD-V3-ROOT-MANIFEST|")
++    # A nonce holder can compute the MAC. Verify the deterministic root list too.
++    expected = derive()
++    return manifest_once(path, binding, validated_nonce.encode(), lambda: expected, V2.DESIGN["families"],
++                         V2.DESIGN["envs_per_family"], b"SRPD-V3-ROOT-MANIFEST|", expected_roots=expected)
 +
 +
 +def job_tag(job):
@@ -1067,12 +1072,16 @@
 +    with RT.exclusive(wd / ".lock", job_tag(job)):
 +        sp = wd / "store.npz"
 +        ck = wd / "ENV_RESULT.json"
++        started = wd / "STARTED_ENV.json"
++        require(started.exists() or not any((wd / name).exists() for name in
++                ("ENV_RESULT.json", "VERIFIED_ENV.json", "store.npz", "ledger.jsonl", "world_journal.jsonl")),
++                "environment evidence exists without its original transition reservation")
++        C.require_unlocked(approval_sha)
++        RT.create_once(started, json_bytes(dict(env_tag=job_tag(job), approval_sha256=approval_sha,
++                                                unique_probe_slots_reserved=6144)))
 +        if ck.exists() or (wd / "VERIFIED_ENV.json").exists():
 +            verify_complete(wd, config(job, sp, approval_sha))
 +            return
-+        C.require_unlocked(approval_sha)
-+        RT.create_once(wd / "STARTED_ENV.json", json_bytes(dict(env_tag=job_tag(job), approval_sha256=approval_sha,
-+                                                               unique_probe_slots_reserved=6144)))
 +        if not S.store_ok(sp):
 +            require(not any((wd / n).exists() for n in ("ledger.jsonl", "world_journal.jsonl", "oracle_access.jsonl")),
 +                    "store altered or missing beside an existing environment journal")
@@ -1566,7 +1575,7 @@
 +                           tau=dict(tau_info, delivery=mode), qualification=q_info)
 --- /dev/null
 +++ b/srpd/srpd_v3_official.py
-@@ -0,0 +1,284 @@
+@@ -0,0 +1,287 @@
 +"""OFFICIAL entry point. Kaggle CPU, fail closed through all gates."""
 +import argparse
 +import hashlib
@@ -1771,7 +1780,10 @@
 +        restore(work, results, keys, results_sha, keys_sha, binding)
 +    n = resource["workers"]
 +    plan = dict(workers=n, shard_rule="linear_index % workers", binding=binding)
-+    RT.create_once(work / "SHARD_PLAN.json", G.json_bytes(plan))
++    plan_path = work / "SHARD_PLAN.json"
++    G.require(not (work / "ENV_ROOTS.json").exists() or plan_path.is_file(),
++              "root manifest exists without the frozen shard plan")
++    RT.create_once(plan_path, G.json_bytes(plan))
 +    session = B.Session(work, binding, resource)
 +    session.cpu += setup[0]
 +    session.wall += setup[1]

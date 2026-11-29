@@ -202,7 +202,10 @@ def execute(args, work, evidence, rec, resource, binding, nonce, body, r41, r41_
         restore(work, results, keys, results_sha, keys_sha, binding)
     n = resource["workers"]
     plan = dict(workers=n, shard_rule="linear_index % workers", binding=binding)
-    RT.create_once(work / "SHARD_PLAN.json", G.json_bytes(plan))
+    plan_path = work / "SHARD_PLAN.json"
+    G.require(not (work / "ENV_ROOTS.json").exists() or plan_path.is_file(),
+              "root manifest exists without the frozen shard plan")
+    RT.create_once(plan_path, G.json_bytes(plan))
     session = B.Session(work, binding, resource)
     session.cpu += setup[0]
     session.wall += setup[1]
