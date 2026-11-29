@@ -1,0 +1,75 @@
+{
+  "id": "afiMechanism001",
+  "rationale": "AFI REP analytic audit recorded spectral radius > 1 at target 12 in 6% related, 23% partial, 80% unrelated and 78% remap. Positive causal calls and actually validated children justify a bounded prospective inquiry.",
+  "roots": [
+    141501,
+    141532
+  ],
+  "gate": "Main four registered causal call interventions pass and afiLife001 shows at least one independent child validation",
+  "stability": {
+    "worlds": [
+      "related",
+      "partial",
+      "unrelated",
+      "remap"
+    ],
+    "arms": [
+      "functional",
+      "contracted",
+      "ridge",
+      "kernel",
+      "multitask"
+    ],
+    "adaptation_steps": 12,
+    "operator_rule": "max singular value .97 in shared shrinkage-whitened learned source state, applied once at deployment after 12 observations. Alternative compares common stronger shrinkage 3.2×. Long heldout sequences. No fitting on evaluator path.",
+    "endpoints": [
+      [
+        "stress_gain",
+        "mean remap/unrelated functional − contracted long NMSE",
+        0.04
+      ],
+      [
+        "related_harm",
+        "related functional − contracted long NMSE",
+        -0.025
+      ],
+      [
+        "ridge_gain",
+        "stress ridge − contracted",
+        0.02
+      ]
+    ]
+  },
+  "inquiry": {
+    "birth": "Teacher-forced factual 24-row adaptation plus 12 validation rows, actual typed action priors become callable only if MSE improvement exceeds .03 in observed units .05",
+    "worlds": [
+      "related",
+      "unrelated"
+    ],
+    "arms": [
+      "functional_query",
+      "blocked_query",
+      "info",
+      "use_info"
+    ],
+    "actions": "same accessible four actions and budget, same world initial state by arm, eight actual open-loop specified-by-policy slots after eight passive starting steps. Direct Info uses action posterior geometry. UseInfo estimates recent-context variance target. No-validated-child roots default to Info. Compare independent intervention after 16 target actions.",
+    "endpoints": [
+      [
+        "inquiry_vs_info",
+        "Info−functional in related",
+        0.03
+      ],
+      [
+        "inquiry_vs_use",
+        "UseInfo−functional in related",
+        0.03
+      ],
+      [
+        "inquiry_ablation",
+        "blocked−functional in related",
+        0.03
+      ]
+    ]
+  },
+  "inference": "95% Bonferroni simultaneous over these six. Mean root effects, 32 independent roots. Report source and target CPU separately, preserve invalid/censored and no-child observations."
+}
