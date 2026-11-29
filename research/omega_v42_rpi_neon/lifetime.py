@@ -112,11 +112,13 @@ def execute(arm,kind,seeds,context):
     hist,axes,initial=setup(arm,src,child,old,new,valid)
     source_cpu=process_time_ns()-tick+(shared_cpu if arm in ("formed","erased") else 0)
     count=len(hist[0])
+    active_decay = POLES[[j for j,_ in axes]]
+    active_projection = np.stack([v for _,v in axes])
     cpu=source_cpu
     records=[]
     for k,(seed,panel_seed) in enumerate(seeds):
         env=Environment(seed,kind,True,252)
-        bank=np.zeros((len(POLES),3))
+        active_state=np.zeros(len(axes))
         train_x, train_y, history, metrics=[],[],[],[]
         coefficients=initial.copy()
         losses=[]
@@ -126,8 +128,10 @@ def execute(arm,kind,seeds,context):
             i=env.t
             x,a=env.sample()
             tick=process_time_ns()
-            bank=POLES[:,None]*bank+x
-            d=features(x[None],np.array([a]),bank[None],axes)[0]
+            active_state=active_decay*active_state+active_projection@x
+            row=np.r_[1.,x,active_state]
+            d=np.zeros(len(coefficients))
+            d[a*len(row):(a+1)*len(row)]=row
             p=float(d@coefficients)
             core+=process_time_ns()-tick
             tick=process_time_ns()
@@ -160,9 +164,9 @@ def execute(arm,kind,seeds,context):
                         "cpu_cumulative":cpu,"env_cpu":env_cpu,"eval_cpu":eval_cpu,
                         "stop":bool(stop),"censored":not stop,"risk":risk,"goal":bool(stop and risk<=.20),
                         "validation_mse":metrics,"rows":history,"independent":{k:v.tolist() for k,v in zip(("sensor","action","y"),(e[0],e[1],e[3]))},
-                        "core_state":{"features":serial_states(axes),"live":bank.tolist(),"weights":coefficients.tolist()},
+                        "core_state":{"features":serial_states(axes),"live":active_state.tolist(),"weights":coefficients.tolist()},
                         "parameter_count":int(len(coefficients)+4*len(axes)),
-                        "memory_bytes":int(bank.nbytes+coefficients.nbytes+sum(len(v)*8 for v in train_x)+len(train_y)*8)})
+                        "memory_bytes":int(active_state.nbytes+coefficients.nbytes+sum(len(v)*8 for v in train_x)+len(train_y)*8)})
     return {"risk":float(np.mean([x["risk"] for x in records])),"total_observations":count,
             "total_cpu":cpu,"source_cpu":source_cpu,"source_observations":len(hist[0]),"lives":records,
             "stop_fraction":float(np.mean([x["stop"] for x in records])),
