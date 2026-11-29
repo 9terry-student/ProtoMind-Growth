@@ -22,6 +22,7 @@ from kcloom.knowledge import KnowledgeCore
 from kcloom.grammar import Coord
 from kcloom.ledger import Item, Ledger, LIVE, CERTIFIED
 from kcloom.core import make_model
+from kcloom import core
 
 MODES = ("fresh", "warm", "lib", "libwarm", "tested")
 FAM = ("prod", "tanh", "gate", "mem", "amem", "lagprod")
@@ -100,11 +101,11 @@ def run(job):
                     """Within a world the model is warm-continued; at a world's first checkpoint the source is
                     cross_world_src (None = fresh init). A lift change rebuilds the readout coordinates."""
                     if cur is None:
-                        new = make_model(world.d_o, world.m, cseed, kc.lift, dict(rec="af"), prev=cross_world_src)
+                        new = make_model(world.d_o, world.m, cseed, kc.lift, core.KC_MAIN, prev=cross_world_src)
                         new.set_norm(eps[: n - max(1, round(0.2 * n))])      # new world: own normalisation
                         return new
                     if cur.lift.sigs() != kc.lift.sigs():
-                        new = make_model(world.d_o, world.m, cseed, kc.lift, dict(rec="af"), prev=cur)
+                        new = make_model(world.d_o, world.m, cseed, kc.lift, core.KC_MAIN, prev=cur)
                         new.set_norm(eps[: n - max(1, round(0.2 * n))], keep_x=True)
                         return new
                     return cur
@@ -125,8 +126,8 @@ def run(job):
                     info["reuse_credit"] = it.evals[-1]; info["reuse_state"] = st
                     mdl = mdl_w if st in (LIVE, CERTIFIED) else mdl_f
                     info["used"] = "warm" if st in (LIVE, CERTIFIED) else "fresh"
-                    info["score_fresh"] = score(mdl_f.predict(ev), ev); info["score_warm"] = score(mdl_w.predict(ev), ev)
-                rec["ck"][n] = dict(score=score(mdl.predict(ev), ev), cf=score(kc.predict(ev), ev), lift=kc.lift.sigs(),
+                    info["score_fresh"] = score(mdl_f.predict(ev, core.KC_MODE), ev); info["score_warm"] = score(mdl_w.predict(ev, core.KC_MODE), ev)
+                rec["ck"][n] = dict(score=score(mdl.predict(ev, core.KC_MODE), ev), cf=score(kc.predict(ev), ev), lift=kc.lift.sigs(),
                                     steps_done=mdl.steps_done if mode != "tested" else mdl_f.steps_done + mdl_w.steps_done, **info)
         first_live = [i for i in kc.ledger.items if i.state in (LIVE, CERTIFIED)]
         rec["first_live_ep"] = min([i.live_since for i in first_live], default=None)
@@ -139,4 +140,4 @@ def run(job):
             if tpl is not None and tpl not in lib:
                 lib.append(tpl)
         prev = mdl
-    return dict(worlds=out, library=[list(map(str, t)) for t in lib])
+    return dict(worlds=out, library=[list(map(str, t)) for t in lib], kc_main=core.KC_MAIN, kc_mode=core.KC_MODE)

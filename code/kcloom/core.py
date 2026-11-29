@@ -13,6 +13,11 @@ from .model import KCModel
 
 ROUNDS = (6, 12, 18, 30, 45, 60, 75)
 
+# Main KC-LOOM configuration used by E1v2/E3/E5/E6. v1 (E1) = rec 'af' + logistic scope gate ('gated').
+# Set to the KC v2 choice after P1 exploration (recorded in R005_EXECUTION_STATE.json).
+KC_MAIN = dict(use_lift=True, rec="af")
+KC_MODE = "gated"
+
 
 def make_model(d_o, m, seed, lift, cfg, prev=None):
     mdl = KCModel(d_o, m, seed, kz=cfg.get("kz", 8), kh=cfg.get("kh", 16), rec=cfg.get("rec", "af"),

@@ -16,6 +16,7 @@ from kcloom.worlds import WORLDS, make_eval, score, rngs, Interface
 from kcloom.knowledge import KnowledgeCore
 from kcloom.inquiry import run_agent
 from kcloom.core import make_model
+from kcloom import core
 from kcloom.baselines import GRUWM
 
 E3_WORLDS = ("gate", "pend", "noncomm", "mode", "hidden")
@@ -38,7 +39,7 @@ def evals_for(world, re_):
 
 
 def train_kc(world, kc, eps, seed, steps=1500):
-    mdl = make_model(world.d_o, world.m, seed, kc.lift, dict(use_lift=True, rec="af"))
+    mdl = make_model(world.d_o, world.m, seed, kc.lift, core.KC_MAIN)
     info = mdl.train(eps, steps=steps)
     return mdl, info
 
@@ -66,7 +67,7 @@ def run(job):
     out = {}
     mdl, info = train_kc(world, kc, eps, cseed)
     out["KCon"] = dict(train=info, lift=mdl.lift.sigs(), gate=mdl.gate,
-                       **{f"{md}_{k}": score(mdl.predict(ev, md), ev) for k, ev in evs.items() for md in (("gated", "full", "ind") if mdl.lift.k else ("full",))},
+                       **{f"{md}_{k}": score(mdl.predict(ev, md), ev) for k, ev in evs.items() for md in (("gated", "full", "ind", "bma") if mdl.lift.k else ("full", "bma"))},
                        **{f"cf_{k}": score(kc.predict(ev), ev) for k, ev in evs.items()})
     kcy = KnowledgeCore(world.d_o, world.m, cseed)
     for i, ep in enumerate(eps):
@@ -77,10 +78,10 @@ def run(job):
             kcy.evaluate_open()
     my, iy = train_kc(world, kcy, eps, cseed)
     out["KCy"] = dict(train=iy, lift=my.lift.sigs(),
-                      **{f"{md}_{k}": score(my.predict(ev, md), ev) for k, ev in evs.items() for md in (("gated",) if my.lift.k else ("full",))},
+                      **{f"{md}_{k}": score(my.predict(ev, md), ev) for k, ev in evs.items() for md in (("gated", "bma") if my.lift.k else ("full", "bma"))},
                       **{f"cf_{k}": score(kcy.predict(ev), ev) for k, ev in evs.items()})
     g = GRUWM(world.d_o, world.m, cseed); ig = g.train(eps, steps=1500)
     out["GRUy"] = dict(train=ig, **{f"full_{k}": score(g.predict(ev), ev) for k, ev in evs.items()})
-    res["models"] = out
+    res["models"] = out; res["kc_main"] = core.KC_MAIN; res["kc_mode"] = core.KC_MODE
     res["states"] = dict(KCon=mdl.state(), KCy=my.state())
     return res

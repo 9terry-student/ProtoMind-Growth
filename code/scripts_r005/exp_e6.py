@@ -17,6 +17,7 @@ from kcloom.worlds import WORLDS, make_eval, score, rngs
 from loom0.envs import collect_episode
 from kcloom.knowledge import KnowledgeCore
 from kcloom.core import make_model, ROUNDS
+from kcloom import core
 
 E6_WORLDS = ("noncomm", "poly", "hidden")
 SCHED = ("fixed", "frequent", "adaptive", "adaptive_all")
@@ -66,7 +67,7 @@ def run(job):
         if trigger and used < CAP and len(data) >= 6:
             steps = min(STEPS, CAP - used)
             if mdl is None or mdl.lift.sigs() != kc.lift.sigs():
-                new = make_model(w1.d_o, w1.m, cseed, kc.lift, dict(rec="af"), prev=mdl)
+                new = make_model(w1.d_o, w1.m, cseed, kc.lift, core.KC_MAIN, prev=mdl)
                 new.set_norm(data[: len(data) - max(1, round(0.2 * len(data)))], keep_x=mdl is not None)
                 mdl = new
             info = mdl.train(data, steps=steps); used += info["steps_used"]
@@ -83,5 +84,5 @@ def run(job):
                 nv = max(1, round(0.2 * len(eps[ctx0:n])))
                 mdl._own_err = float(mdl.one_step_errors(eps[ctx0:n][-nv:]).mean())
             ev = ev1 if n <= SWITCH else ev2
-            evals[n] = dict(gated=score(mdl.predict(ev), ev), ctx0=ctx0, steps_used=used)
-    return dict(evals=evals, cycles=cycles, steps_used=used, knowledge=dict(lift=kc.lift.sigs(), log=kc.ledger.log))
+            evals[n] = dict(gated=score(mdl.predict(ev, core.KC_MODE), ev), ctx0=ctx0, steps_used=used)
+    return dict(kc_main=core.KC_MAIN, kc_mode=core.KC_MODE, evals=evals, cycles=cycles, steps_used=used, knowledge=dict(lift=kc.lift.sigs(), log=kc.ledger.log))
