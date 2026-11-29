@@ -6,6 +6,7 @@ Families (all CORE_GENERATED instances of HUMAN_SPECIFIED_PRIOR families):
   gate(i,c,j)     x_j * sigmoid(4 (x_i - c))               (LOOM gate, smooth)
   mem(l,i)        m_{t} = l m_{t-1} + (1-l) x_{i,t}          (LOOM mem == OMEGA RPI decay state, poles menu)
   amem(l,b)       m_{t} = l m_{t-1} + [a_{t-1} == b]         (OMEGA RPI action integrator)
+  lagprod(i,j)    x_{i,t-1} x_{j,t-1}                        (LOOM mem0(prod), delayed product; 2 state cols)
 Coordinates are computed on standardised observations x (Core statistics) and are valid on any input; the
 `support` record (range of each coordinate on the data it was born and admitted on) is what scope uses.
 Everything is torch so the same code is used in rollouts (relift: coordinates recomputed from predicted x).
@@ -23,7 +24,11 @@ class Coord:
 
     @property
     def hist(self):
-        return self.kind in ("mem", "amem")
+        return self.kind in ("mem", "amem", "lagprod")
+
+    @property
+    def nstate(self):
+        return 2 if self.kind == "lagprod" else (1 if self.hist else 0)
 
     def to_json(self):
         a = [list(map(float, x)) if isinstance(x, (list, tuple, np.ndarray)) else (float(x) if isinstance(x, (float, np.floating)) else x)
@@ -65,7 +70,7 @@ class Lift:
         return [c.sig for c in self.coords]
 
     def init_state(self, B, dtype=torch.float64):
-        return torch.zeros(B, sum(c.hist for c in self.coords), dtype=dtype)
+        return torch.zeros(B, sum(c.nstate for c in self.coords), dtype=dtype)
 
     def advance(self, S, x_new, a_prev):
         """History coordinates after observing x_new following action a_prev (B,) long."""
@@ -75,6 +80,10 @@ class Lift:
         for c in self.coords:
             if not c.hist:
                 continue
+            if c.kind == "lagprod":
+                i_, k_ = int(c.args[0]), int(c.args[1])
+                cols.append(x_new[:, i_] * x_new[:, k_]); cols.append(S[:, j])   # [current product, lagged]
+                j += 2; continue
             l = float(c.args[0])
             if c.kind == "mem":
                 cols.append(l * S[:, j] + (1 - l) * x_new[:, int(c.args[1])])
@@ -89,7 +98,9 @@ class Lift:
             return x[:, :0]
         cols = []; j = 0
         for c in self.coords:
-            if c.hist:
+            if c.kind == "lagprod":
+                cols.append(S[:, j + 1]); j += 2
+            elif c.hist:
                 cols.append(S[:, j]); j += 1
             else:
                 cols.append(meas_value(c, x))
@@ -122,7 +133,7 @@ class Lift:
         return [c.to_json() for c in self.coords]
 
 
-def candidates(d_o, m, X, rng, existing=(), families=("prod", "tanh", "gate", "mem", "amem"), born=-1):
+def candidates(d_o, m, X, rng, existing=(), families=("prod", "tanh", "gate", "mem", "amem", "lagprod"), born=-1):
     """Candidate coordinates from the Core's own standardised observations X (N, d_o)."""
     ex = set(existing); C = []
     def add(c):
@@ -147,6 +158,10 @@ def candidates(d_o, m, X, rng, existing=(), families=("prod", "tanh", "gate", "m
         for l in POLES:
             for i in range(d_o):
                 add(Coord("mem", (l, i), f"mem{l}({i})", born))
+    if "lagprod" in families:
+        for i in range(d_o):
+            for j in range(i, d_o):
+                add(Coord("lagprod", (i, j), f"lagprod({i},{j})", born))
     if "amem" in families:
         for l in POLES:
             for b in range(m):

@@ -60,9 +60,12 @@ def code_hash():
     return h.hexdigest()
 
 
+_HASH_AT_IMPORT = None
+
+
 def run_meta(extra=None):
     import torch
-    m = dict(utc=utc(), code_sha256=code_hash(), python=sys.version.split()[0], numpy=np.__version__,
+    m = dict(utc=utc(), code_sha256=code_hash(), code_sha256_at_import=_HASH_AT_IMPORT, python=sys.version.split()[0], numpy=np.__version__,
              torch=torch.__version__, platform=platform.platform(), machine=platform.machine(),
              threads=dict(torch=torch.get_num_threads(), omp=os.environ.get("OMP_NUM_THREADS")))
     if extra:
@@ -124,3 +127,6 @@ def verdict(r):
 def gmean(x):
     x = np.asarray(x, float); x = x[np.isfinite(x) & (x > 0)]
     return float(np.exp(np.log(x).mean())) if len(x) else float("nan")
+
+
+_HASH_AT_IMPORT = code_hash()
