@@ -11,6 +11,15 @@ from nous_h.model import NousH, GRUWM
 from nous_h.worlds_ext import EXT_WORLDS
 from loom0.util import new_run_dir, jdump, utc
 
+def action_generator_spectrum(Ks):
+    """Common-generator test on per-action operators (list of (d, q) arrays restricted to observation targets):
+    singular values of the stacked, mean-removed action operators. s2/s1 << 1 means every action is the same
+    operator moved along ONE generator direction (a one-parameter action family)."""
+    M = np.stack([K.ravel() for K in Ks]); M = M - M.mean(0)
+    sv = np.linalg.svd(M, compute_uv=False)
+    return dict(sv=(sv / (sv[0] + 1e-12)).tolist(), s2_over_s1=float(sv[1] / (sv[0] + 1e-12)) if len(sv) > 1 else 0.0)
+
+
 CFG = {
     "A_param16": dict(kz=16, head="param"), "A_cf16": dict(kz=16, head="cf"), "A_param8": dict(kz=8, head="param"),
     "A_cf8": dict(kz=8, head="cf"),
@@ -37,6 +46,7 @@ if __name__ == "__main__":
     eps = [collect_episode(W, rx, policy=policy) for _ in range(n_eps)]
     ev = make_eval_set(W, re_, seq=seq)
     out = dict(env=env, root=root, n_eps=n_eps, steps=steps, policy=policy, seq=seq, res={})
+    rid, path = new_run_dir(tag)
     ss = np.random.SeedSequence(cseed).spawn(8)
     for name in cfgs:
         t = time.time()
@@ -44,6 +54,7 @@ if __name__ == "__main__":
             core = LoomCore(W.d_o, W.m, cseed)
             for e in eps: core.observe_episode(e)
             pred = core.checkpoint(); p = core.predict(pred, ev); fl = core.model_floats(); extra = dict(mode=pred.mode, coords=[c.sig for c in core.lift.coords])
+            extra["action_generators"] = action_generator_spectrum([K[:, pred.obs_pos] for K in pred.K])
         elif name.startswith("ESN"):
             mdl = ESN(W.d_o, W.m, rb, N=400 if name == "ESN_L" else 100).fit(eps); p = mdl.predict(ev); fl = mdl.floats(); extra = {}
         elif name == "WindowRidge":
@@ -57,9 +68,18 @@ if __name__ == "__main__":
             p = mdl.predict(ev); fl = mdl.floats(); extra = dict(best_val=bv, mode=mdl.mode, mode_errs=mdl.mode_errs)
             pl = {md: summarize(nmse_h(mdl.predict(ev, md), ev))["mean"] for md in ("relift", "linear")}
             extra["by_mode"] = pl
+            Kf = mdl.Kcf if mdl.head == "cf" else mdl.p["K"].v
+            if mdl.J == 1:
+                Kx = [Kf[:, b * mdl.q:b * mdl.q + mdl.d_o] for b in range(W.m)]
+                extra["action_generators"] = action_generator_spectrum(Kx)
         s = summarize(nmse_h(p, ev))
         out["res"][name] = dict(nmse=s, floats=fl, wall=time.time() - t, **extra)
+        if name.startswith("GRU") or name in CFG:      # model checkpoint (weights + normalisation + closed-form operators)
+            st = {f"p_{k}": v.v for k, v in mdl.p.items()}
+            st.update(mu=mdl.mu, sd=mdl.sd)
+            if getattr(mdl, "Kcf", None) is not None:
+                st["Kcf"] = mdl.Kcf
+            np.savez_compressed(os.path.join(path, f"ckpt_{env}__{root}__{name}.npz"), **st)
         print(f"{env} {root} {name:18s} nmse_mean={s['mean']:.5f} k1={s['k1']:.5f} k10={s['k10']:.5f} floats={fl} wall={time.time()-t:.1f}s {extra.get('mode','')} {extra.get('by_mode','')}", flush=True)
-    rid, path = new_run_dir(tag)
     jdump(out, os.path.join(path, f"{env}__{root}.json"))
     print(rid)

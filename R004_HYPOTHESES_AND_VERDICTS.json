@@ -1,0 +1,2085 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-004",
+ "status": "DEV verdicts only (synthetic CPU); no confirmation",
+ "rule": "R003 FROZEN_THRESHOLDS_P1 family",
+ "preregistrations": [
+  "registry/R004_PREREGISTRATION_QUEUE.json (4ed7229f…)",
+  "registry/R004_PREREGISTRATION_QUEUE_AMENDMENT_1.json",
+  "registry/R004_PREREGISTRATION_QUEUE_AMENDMENT_2.json",
+  "registry/R004_PREREGISTRATION_B4b.json (64af1404…)"
+ ],
+ "hypotheses": [
+  {
+   "id": "B1-J",
+   "source": "directive B-1 / R003-03",
+   "claim": "learned coordinates + action-factored closed-form operators (J) beat LOOM_full where LOOM's finite lift does not close",
+   "result": {
+    "@20": {
+     "hidden": {
+      "ratio": 0.6413,
+      "ci": [
+       0.373,
+       1.412
+      ],
+      "wins": "5/6",
+      "verdict": "미결",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "mode": {
+      "ratio": 0.7654,
+      "ci": [
+       0.671,
+       0.983
+      ],
+      "wins": "5/6",
+      "verdict": "지지",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "pend": {
+      "ratio": 0.0583,
+      "ci": [
+       0.001,
+       0.546
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "poly": {
+      "ratio": 7.3745,
+      "ci": [
+       5.009,
+       10.043
+      ],
+      "wins": "0/6",
+      "verdict": "열세",
+      "comparator": "LOOM_full:auto_uniform"
+     }
+    },
+    "@80": {
+     "hidden": {
+      "ratio": 0.8957,
+      "ci": [
+       0.431,
+       1.824
+      ],
+      "wins": "3/6",
+      "verdict": "미결",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "mode": {
+      "ratio": 0.5378,
+      "ci": [
+       0.476,
+       0.63
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "pend": {
+      "ratio": 0.0484,
+      "ci": [
+       0.0,
+       0.608
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "poly": {
+      "ratio": 4.5418,
+      "ci": [
+       2.327,
+       11.101
+      ],
+      "wins": "0/6",
+      "verdict": "열세",
+      "comparator": "LOOM_full:auto_uniform"
+     }
+    }
+   },
+   "verdict": "지지: pend, mode / 미결: hidden / 열세: poly (closable world)"
+  },
+  {
+   "id": "B1-H0",
+   "source": "directive B-1",
+   "claim": "learned blocks admitted into LOOM improve the LOOM system (JEPA->LOOM)",
+   "result": {
+    "@20": {
+     "hidden": {
+      "ratio": 0.7135,
+      "ci": [
+       0.432,
+       0.997
+      ],
+      "wins": "4/6",
+      "verdict": "지지",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "mode": {
+      "ratio": 0.783,
+      "ci": [
+       0.626,
+       0.959
+      ],
+      "wins": "4/6",
+      "verdict": "지지",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "pend": {
+      "ratio": 0.4095,
+      "ci": [
+       0.093,
+       1.65
+      ],
+      "wins": "3/6",
+      "verdict": "미결",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "poly": {
+      "ratio": 1.0,
+      "ci": [
+       1.0,
+       1.0
+      ],
+      "wins": "0/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "LOOM_full:auto_uniform"
+     }
+    },
+    "@80": {
+     "hidden": {
+      "ratio": 1.236,
+      "ci": [
+       0.675,
+       2.153
+      ],
+      "wins": "2/6",
+      "verdict": "미결",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "mode": {
+      "ratio": 0.6363,
+      "ci": [
+       0.523,
+       0.829
+      ],
+      "wins": "5/6",
+      "verdict": "지지",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "pend": {
+      "ratio": 3.9521,
+      "ci": [
+       0.625,
+       366.527
+      ],
+      "wins": "3/6",
+      "verdict": "미결",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "poly": {
+      "ratio": 1.028,
+      "ci": [
+       1.0,
+       1.117
+      ],
+      "wins": "0/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "LOOM_full:auto_uniform"
+     }
+    }
+   },
+   "verdict": "지지: hidden@20, mode@20/@80 / 미결 or no change elsewhere"
+  },
+  {
+   "id": "B1-H0vsR",
+   "source": "R003-03 B-1",
+   "claim": "learned blocks beat LOOM-R random recurrent blocks",
+   "result": {
+    "@20": {
+     "hidden": {
+      "ratio": 0.8098,
+      "ci": [
+       0.354,
+       1.818
+      ],
+      "wins": "3/6",
+      "verdict": "미결",
+      "comparator": "LOOM_R:auto_uniform"
+     },
+     "mode": {
+      "ratio": 1.0289,
+      "ci": [
+       0.882,
+       1.334
+      ],
+      "wins": "3/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "LOOM_R:auto_uniform"
+     },
+     "pend": {
+      "ratio": 2.6928,
+      "ci": [
+       0.129,
+       405.876
+      ],
+      "wins": "3/6",
+      "verdict": "미결",
+      "comparator": "LOOM_R:auto_uniform"
+     },
+     "poly": {
+      "ratio": 1.0424,
+      "ci": [
+       0.966,
+       1.203
+      ],
+      "wins": "2/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "LOOM_R:auto_uniform"
+     }
+    },
+    "@80": {
+     "hidden": {
+      "ratio": 0.8418,
+      "ci": [
+       0.668,
+       1.09
+      ],
+      "wins": "4/6",
+      "verdict": "미결",
+      "comparator": "LOOM_R:auto_uniform"
+     },
+     "mode": {
+      "ratio": 1.1345,
+      "ci": [
+       0.902,
+       1.39
+      ],
+      "wins": "2/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "LOOM_R:auto_uniform"
+     },
+     "pend": {
+      "ratio": 3.7123,
+      "ci": [
+       0.01,
+       983.356
+      ],
+      "wins": "2/6",
+      "verdict": "미결",
+      "comparator": "LOOM_R:auto_uniform"
+     },
+     "poly": {
+      "ratio": 1.0124,
+      "ci": [
+       0.946,
+       1.133
+      ],
+      "wins": "3/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "LOOM_R:auto_uniform"
+     }
+    }
+   },
+   "verdict": "개발 반증(우위): mode, poly / 미결: hidden, pend"
+  },
+  {
+   "id": "B3-J-best",
+   "source": "directive B-3",
+   "claim": "J beats best of {ESN_L, GRU}",
+   "result": {
+    "@20": {
+     "hidden": {
+      "ratio": 1.369,
+      "ci": [
+       0.83,
+       2.029
+      ],
+      "wins": "1/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "GRU:auto_uniform"
+     },
+     "mode": {
+      "ratio": 0.9738,
+      "ci": [
+       0.823,
+       1.169
+      ],
+      "wins": "3/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "ESN_L:auto_uniform"
+     },
+     "pend": {
+      "ratio": 1.8823,
+      "ci": [
+       1.183,
+       2.964
+      ],
+      "wins": "1/6",
+      "verdict": "열세",
+      "comparator": "ESN_L:auto_uniform"
+     },
+     "poly": {
+      "ratio": 0.947,
+      "ci": [
+       0.548,
+       1.816
+      ],
+      "wins": "4/6",
+      "verdict": "미결",
+      "comparator": "GRU:auto_uniform"
+     }
+    },
+    "@80": {
+     "hidden": {
+      "ratio": 1.1143,
+      "ci": [
+       0.669,
+       1.536
+      ],
+      "wins": "1/6",
+      "verdict": "미결",
+      "comparator": "ESN_L:auto_uniform"
+     },
+     "mode": {
+      "ratio": 0.9105,
+      "ci": [
+       0.712,
+       1.351
+      ],
+      "wins": "5/6",
+      "verdict": "미결",
+      "comparator": "ESN_L:auto_uniform"
+     },
+     "pend": {
+      "ratio": 0.9886,
+      "ci": [
+       0.524,
+       1.745
+      ],
+      "wins": "2/6",
+      "verdict": "미결",
+      "comparator": "GRU:auto_uniform"
+     },
+     "poly": {
+      "ratio": 1.2505,
+      "ci": [
+       0.803,
+       2.413
+      ],
+      "wins": "4/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "GRU:auto_uniform"
+     }
+    }
+   },
+   "verdict": "미입증 (동률권); 열세: pend@20 vs ESN"
+  },
+  {
+   "id": "B3-J-GRU",
+   "source": "directive B-3",
+   "claim": "J beats the gradient GRU world model",
+   "result": {
+    "@20": {
+     "hidden": {
+      "ratio": 1.369,
+      "ci": [
+       0.83,
+       2.029
+      ],
+      "wins": "1/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "GRU:auto_uniform"
+     },
+     "mode": {
+      "ratio": 0.6706,
+      "ci": [
+       0.573,
+       0.829
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "GRU:auto_uniform"
+     },
+     "pend": {
+      "ratio": 0.6329,
+      "ci": [
+       0.447,
+       0.852
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "GRU:auto_uniform"
+     },
+     "poly": {
+      "ratio": 0.947,
+      "ci": [
+       0.548,
+       1.816
+      ],
+      "wins": "4/6",
+      "verdict": "미결",
+      "comparator": "GRU:auto_uniform"
+     }
+    },
+    "@80": {
+     "hidden": {
+      "ratio": 1.3124,
+      "ci": [
+       0.774,
+       2.017
+      ],
+      "wins": "2/6",
+      "verdict": "미결",
+      "comparator": "GRU:auto_uniform"
+     },
+     "mode": {
+      "ratio": 0.7803,
+      "ci": [
+       0.714,
+       0.842
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "GRU:auto_uniform"
+     },
+     "pend": {
+      "ratio": 0.9886,
+      "ci": [
+       0.524,
+       1.745
+      ],
+      "wins": "2/6",
+      "verdict": "미결",
+      "comparator": "GRU:auto_uniform"
+     },
+     "poly": {
+      "ratio": 1.2505,
+      "ci": [
+       0.803,
+       2.413
+      ],
+      "wins": "4/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "GRU:auto_uniform"
+     }
+    }
+   },
+   "verdict": "지지: mode@20/@80, pend@20 / 미결 elsewhere"
+  },
+  {
+   "id": "B3-H1sel",
+   "source": "directive B-3",
+   "claim": "integrated system (H1, Core-selected) beats best of {ESN_L, GRU}",
+   "result": {
+    "@20": {
+     "hidden": {
+      "ratio": 1.0887,
+      "ci": [
+       0.596,
+       1.834
+      ],
+      "wins": "2/6",
+      "verdict": "미결",
+      "comparator": "GRU:auto_uniform"
+     },
+     "mode": {
+      "ratio": 1.0143,
+      "ci": [
+       0.812,
+       1.291
+      ],
+      "wins": "3/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "ESN_L:auto_uniform"
+     },
+     "pend": {
+      "ratio": 18.3679,
+      "ci": [
+       1.606,
+       1919.809
+      ],
+      "wins": "1/6",
+      "verdict": "열세",
+      "comparator": "ESN_L:auto_uniform"
+     },
+     "poly": {
+      "ratio": 0.1541,
+      "ci": [
+       0.081,
+       0.26
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "GRU:auto_uniform"
+     }
+    },
+    "@80": {
+     "hidden": {
+      "ratio": 1.2416,
+      "ci": [
+       0.844,
+       1.75
+      ],
+      "wins": "2/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "ESN_L:auto_uniform"
+     },
+     "mode": {
+      "ratio": 1.0592,
+      "ci": [
+       0.718,
+       1.755
+      ],
+      "wins": "3/6",
+      "verdict": "미결",
+      "comparator": "ESN_L:auto_uniform"
+     },
+     "pend": {
+      "ratio": 11.8943,
+      "ci": [
+       0.6,
+       3151.958
+      ],
+      "wins": "1/6",
+      "verdict": "미결",
+      "comparator": "GRU:auto_uniform"
+     },
+     "poly": {
+      "ratio": 0.3545,
+      "ci": [
+       0.235,
+       0.525
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "GRU:auto_uniform"
+     }
+    }
+   },
+   "verdict": "지지: poly / 미결 or 열세 elsewhere"
+  },
+  {
+   "id": "B2-F1",
+   "source": "directive B-2",
+   "claim": "LOOM->JEPA knowledge conditioning improves the learned model at equal schedule and steps",
+   "result": {
+    "@20": {
+     "hidden": {
+      "ratio": 0.6684,
+      "ci": [
+       0.483,
+       0.869
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "H0:model_uniform"
+     },
+     "mode": {
+      "ratio": 1.0459,
+      "ci": [
+       0.9,
+       1.219
+      ],
+      "wins": "2/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "H0:model_uniform"
+     },
+     "pend": {
+      "ratio": 9.6042,
+      "ci": [
+       0.94,
+       1800.83
+      ],
+      "wins": "1/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "H0:model_uniform"
+     },
+     "poly": {
+      "ratio": 0.1623,
+      "ci": [
+       0.115,
+       0.302
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "H0:model_uniform"
+     }
+    },
+    "@80": {
+     "hidden": {
+      "ratio": 0.8723,
+      "ci": [
+       0.566,
+       1.234
+      ],
+      "wins": "2/6",
+      "verdict": "미결",
+      "comparator": "H0:model_uniform"
+     },
+     "mode": {
+      "ratio": 1.1313,
+      "ci": [
+       0.915,
+       1.603
+      ],
+      "wins": "3/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "H0:model_uniform"
+     },
+     "pend": {
+      "ratio": 8.9732,
+      "ci": [
+       0.784,
+       1936.896
+      ],
+      "wins": "2/6",
+      "verdict": "미결",
+      "comparator": "H0:model_uniform"
+     },
+     "poly": {
+      "ratio": 0.2102,
+      "ci": [
+       0.102,
+       0.41
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "H0:model_uniform"
+     }
+    }
+   },
+   "verdict": "지지: poly, hidden@20 / 효과 없음: mode / 해로움: pend (extrapolation inherited)"
+  },
+  {
+   "id": "B2-F1-vsJ",
+   "source": "directive B-2",
+   "claim": "knowledge-conditioned model beats JEPA alone (J sees more recent data)",
+   "result": {
+    "@20": {
+     "hidden": {
+      "ratio": 0.8326,
+      "ci": [
+       0.708,
+       1.092
+      ],
+      "wins": "5/6",
+      "verdict": "미결",
+      "comparator": "J:auto_uniform"
+     },
+     "mode": {
+      "ratio": 0.9934,
+      "ci": [
+       0.771,
+       1.264
+      ],
+      "wins": "2/6",
+      "verdict": "미결",
+      "comparator": "J:auto_uniform"
+     },
+     "pend": {
+      "ratio": 9.0617,
+      "ci": [
+       0.79,
+       1357.667
+      ],
+      "wins": "2/6",
+      "verdict": "미결",
+      "comparator": "J:auto_uniform"
+     },
+     "poly": {
+      "ratio": 0.1956,
+      "ci": [
+       0.136,
+       0.325
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "J:auto_uniform"
+     }
+    },
+    "@80": {
+     "hidden": {
+      "ratio": 0.9449,
+      "ci": [
+       0.654,
+       1.316
+      ],
+      "wins": "4/6",
+      "verdict": "미결",
+      "comparator": "J:auto_uniform"
+     },
+     "mode": {
+      "ratio": 1.1589,
+      "ci": [
+       0.963,
+       1.431
+      ],
+      "wins": "2/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "J:auto_uniform"
+     },
+     "pend": {
+      "ratio": 11.884,
+      "ci": [
+       0.969,
+       2601.51
+      ],
+      "wins": "2/6",
+      "verdict": "개발 반증(우위 주장)",
+      "comparator": "J:auto_uniform"
+     },
+     "poly": {
+      "ratio": 0.3078,
+      "ci": [
+       0.136,
+       0.58
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "J:auto_uniform"
+     }
+    }
+   },
+   "verdict": "지지: poly / 미결 elsewhere"
+  },
+  {
+   "id": "B2-system",
+   "source": "directive B-2",
+   "claim": "integrated system beats LOOM_full",
+   "result": {
+    "@20": {
+     "hidden": {
+      "ratio": 0.51,
+      "ci": [
+       0.306,
+       0.823
+      ],
+      "wins": "5/6",
+      "verdict": "지지",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "mode": {
+      "ratio": 0.7972,
+      "ci": [
+       0.691,
+       0.95
+      ],
+      "wins": "5/6",
+      "verdict": "지지",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "pend": {
+      "ratio": 0.5685,
+      "ci": [
+       0.259,
+       1.267
+      ],
+      "wins": "3/6",
+      "verdict": "미결",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "poly": {
+      "ratio": 1.2,
+      "ci": [
+       1.018,
+       1.417
+      ],
+      "wins": "0/6",
+      "verdict": "열세",
+      "comparator": "LOOM_full:auto_uniform"
+     }
+    },
+    "@80": {
+     "hidden": {
+      "ratio": 0.998,
+      "ci": [
+       0.619,
+       1.493
+      ],
+      "wins": "2/6",
+      "verdict": "미결",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "mode": {
+      "ratio": 0.6256,
+      "ci": [
+       0.505,
+       0.832
+      ],
+      "wins": "6/6",
+      "verdict": "지지",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "pend": {
+      "ratio": 0.5822,
+      "ci": [
+       0.298,
+       1.093
+      ],
+      "wins": "3/6",
+      "verdict": "미결",
+      "comparator": "LOOM_full:auto_uniform"
+     },
+     "poly": {
+      "ratio": 1.2877,
+      "ci": [
+       1.051,
+       1.57
+      ],
+      "wins": "0/6",
+      "verdict": "열세",
+      "comparator": "LOOM_full:auto_uniform"
+     }
+    }
+   },
+   "verdict": "지지: hidden@20, mode / 열세: poly (selection errors)"
+  },
+  {
+   "id": "HL4-HL4_J:auto_alternating_vs_best(ESN,GRU)@20",
+   "source": "pre-registered HL4",
+   "claim": "HL4_J:auto_alternating_vs_best(ESN,GRU)@20",
+   "result": {
+    "hidden": {
+     "ratio": 2.4443,
+     "ci": [
+      1.526,
+      3.996
+     ],
+     "wins": "0/6",
+     "verdict": "열세",
+     "comparator": "GRU:auto_alternating"
+    },
+    "pend": {
+     "ratio": 0.7797,
+     "ci": [
+      0.389,
+      1.52
+     ],
+     "wins": "3/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    },
+    "poly": {
+     "ratio": 0.6197,
+     "ci": [
+      0.187,
+      1.725
+     ],
+     "wins": "3/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    }
+   },
+   "verdict": "see result"
+  },
+  {
+   "id": "HL4-HL4_LOOM_full:auto_alternating_vs_best(ESN,GRU)@20",
+   "source": "pre-registered HL4",
+   "claim": "HL4_LOOM_full:auto_alternating_vs_best(ESN,GRU)@20",
+   "result": {
+    "hidden": {
+     "ratio": 1.8239,
+     "ci": [
+      0.836,
+      3.427
+     ],
+     "wins": "1/6",
+     "verdict": "개발 반증(우위 주장)",
+     "comparator": "GRU:auto_alternating"
+    },
+    "pend": {
+     "ratio": 0.8021,
+     "ci": [
+      0.538,
+      1.173
+     ],
+     "wins": "3/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    },
+    "poly": {
+     "ratio": 0.0437,
+     "ci": [
+      0.009,
+      0.154
+     ],
+     "wins": "6/6",
+     "verdict": "지지",
+     "comparator": "GRU:auto_alternating"
+    }
+   },
+   "verdict": "see result"
+  },
+  {
+   "id": "HL4-HL4_H1:sel_alternating_vs_best(ESN,GRU)@20",
+   "source": "pre-registered HL4",
+   "claim": "HL4_H1:sel_alternating_vs_best(ESN,GRU)@20",
+   "result": {
+    "hidden": {
+     "ratio": 2.2361,
+     "ci": [
+      0.958,
+      4.026
+     ],
+     "wins": "1/6",
+     "verdict": "개발 반증(우위 주장)",
+     "comparator": "GRU:auto_alternating"
+    },
+    "pend": {
+     "ratio": 0.5979,
+     "ci": [
+      0.295,
+      1.087
+     ],
+     "wins": "5/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    },
+    "poly": {
+     "ratio": 0.0436,
+     "ci": [
+      0.009,
+      0.153
+     ],
+     "wins": "6/6",
+     "verdict": "지지",
+     "comparator": "GRU:auto_alternating"
+    }
+   },
+   "verdict": "see result"
+  },
+  {
+   "id": "HL4-HL4_H0:sel_alternating_vs_best(ESN,GRU)@20",
+   "source": "pre-registered HL4",
+   "claim": "HL4_H0:sel_alternating_vs_best(ESN,GRU)@20",
+   "result": {
+    "hidden": {
+     "ratio": 2.2073,
+     "ci": [
+      1.694,
+      2.931
+     ],
+     "wins": "0/6",
+     "verdict": "열세",
+     "comparator": "GRU:auto_alternating"
+    },
+    "pend": {
+     "ratio": 0.9072,
+     "ci": [
+      0.439,
+      2.22
+     ],
+     "wins": "3/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    },
+    "poly": {
+     "ratio": 0.0926,
+     "ci": [
+      0.011,
+      0.88
+     ],
+     "wins": "5/6",
+     "verdict": "지지",
+     "comparator": "GRU:auto_alternating"
+    }
+   },
+   "verdict": "see result"
+  },
+  {
+   "id": "HL4-HL4_J_vs_GRU@20",
+   "source": "pre-registered HL4",
+   "claim": "HL4_J_vs_GRU@20",
+   "result": {
+    "hidden": {
+     "ratio": 2.4443,
+     "ci": [
+      1.526,
+      3.996
+     ],
+     "wins": "0/6",
+     "verdict": "열세",
+     "comparator": "GRU:auto_alternating"
+    },
+    "pend": {
+     "ratio": 0.7797,
+     "ci": [
+      0.389,
+      1.52
+     ],
+     "wins": "3/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    },
+    "poly": {
+     "ratio": 0.6197,
+     "ci": [
+      0.187,
+      1.725
+     ],
+     "wins": "3/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    }
+   },
+   "verdict": "see result"
+  },
+  {
+   "id": "HL4-HL4_J:auto_alternating_vs_best(ESN,GRU)@40",
+   "source": "pre-registered HL4",
+   "claim": "HL4_J:auto_alternating_vs_best(ESN,GRU)@40",
+   "result": {
+    "hidden": {
+     "ratio": 2.2166,
+     "ci": [
+      0.973,
+      5.46
+     ],
+     "wins": "1/6",
+     "verdict": "개발 반증(우위 주장)",
+     "comparator": "GRU:auto_alternating"
+    },
+    "pend": {
+     "ratio": 0.6144,
+     "ci": [
+      0.298,
+      1.25
+     ],
+     "wins": "4/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    },
+    "poly": {
+     "ratio": 0.4003,
+     "ci": [
+      0.108,
+      1.839
+     ],
+     "wins": "5/6",
+     "verdict": "미결",
+     "comparator": "ESN_L:auto_alternating"
+    }
+   },
+   "verdict": "see result"
+  },
+  {
+   "id": "HL4-HL4_LOOM_full:auto_alternating_vs_best(ESN,GRU)@40",
+   "source": "pre-registered HL4",
+   "claim": "HL4_LOOM_full:auto_alternating_vs_best(ESN,GRU)@40",
+   "result": {
+    "hidden": {
+     "ratio": 1.0605,
+     "ci": [
+      0.519,
+      2.17
+     ],
+     "wins": "3/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    },
+    "pend": {
+     "ratio": 0.8567,
+     "ci": [
+      0.205,
+      3.084
+     ],
+     "wins": "3/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    },
+    "poly": {
+     "ratio": 0.0469,
+     "ci": [
+      0.015,
+      0.12
+     ],
+     "wins": "6/6",
+     "verdict": "지지",
+     "comparator": "ESN_L:auto_alternating"
+    }
+   },
+   "verdict": "see result"
+  },
+  {
+   "id": "HL4-HL4_H1:sel_alternating_vs_best(ESN,GRU)@40",
+   "source": "pre-registered HL4",
+   "claim": "HL4_H1:sel_alternating_vs_best(ESN,GRU)@40",
+   "result": {
+    "hidden": {
+     "ratio": 4.1873,
+     "ci": [
+      1.207,
+      15.876
+     ],
+     "wins": "2/6",
+     "verdict": "열세",
+     "comparator": "GRU:auto_alternating"
+    },
+    "pend": {
+     "ratio": 0.8937,
+     "ci": [
+      0.445,
+      1.59
+     ],
+     "wins": "2/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    },
+    "poly": {
+     "ratio": 0.0758,
+     "ci": [
+      0.018,
+      0.26
+     ],
+     "wins": "6/6",
+     "verdict": "지지",
+     "comparator": "ESN_L:auto_alternating"
+    }
+   },
+   "verdict": "see result"
+  },
+  {
+   "id": "HL4-HL4_H0:sel_alternating_vs_best(ESN,GRU)@40",
+   "source": "pre-registered HL4",
+   "claim": "HL4_H0:sel_alternating_vs_best(ESN,GRU)@40",
+   "result": {
+    "hidden": {
+     "ratio": 1.205,
+     "ci": [
+      0.549,
+      2.418
+     ],
+     "wins": "2/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    },
+    "pend": {
+     "ratio": 0.7871,
+     "ci": [
+      0.272,
+      2.016
+     ],
+     "wins": "4/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    },
+    "poly": {
+     "ratio": 0.0745,
+     "ci": [
+      0.021,
+      0.201
+     ],
+     "wins": "6/6",
+     "verdict": "지지",
+     "comparator": "ESN_L:auto_alternating"
+    }
+   },
+   "verdict": "see result"
+  },
+  {
+   "id": "HL4-HL4_J_vs_GRU@40",
+   "source": "pre-registered HL4",
+   "claim": "HL4_J_vs_GRU@40",
+   "result": {
+    "hidden": {
+     "ratio": 2.2166,
+     "ci": [
+      0.973,
+      5.46
+     ],
+     "wins": "1/6",
+     "verdict": "개발 반증(우위 주장)",
+     "comparator": "GRU:auto_alternating"
+    },
+    "pend": {
+     "ratio": 0.6144,
+     "ci": [
+      0.298,
+      1.25
+     ],
+     "wins": "4/6",
+     "verdict": "미결",
+     "comparator": "GRU:auto_alternating"
+    },
+    "poly": {
+     "ratio": 0.3822,
+     "ci": [
+      0.138,
+      0.746
+     ],
+     "wins": "6/6",
+     "verdict": "지지",
+     "comparator": "GRU:auto_alternating"
+    }
+   },
+   "verdict": "see result"
+  },
+  {
+   "id": "B4",
+   "source": "pre-registered B4",
+   "claim": "law discovery counts and precision per world",
+   "result": {
+    "conserve": {
+     "LIVE_inv": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 27.24210254691391,
+      "median_spearman": null
+     },
+     "LAW_LIFT": {
+      "supported": 6,
+      "n": 6,
+      "median_ratio": 0.0009766512744769059,
+      "median_spearman": null
+     },
+     "TLX": {
+      "supported": 6,
+      "n": 6,
+      "median_ratio": 0.0009727825865832298,
+      "median_spearman": null
+     },
+     "SFA_deg2": {
+      "supported": 6,
+      "n": 6,
+      "median_ratio": 0.0009755318636566126,
+      "median_spearman": 0.9998967267412542
+     },
+     "SFA_pred": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 0.7826797366742066,
+      "median_spearman": 0.7502456825770503
+     },
+     "SFA_joint": {
+      "supported": 5,
+      "n": 6,
+      "median_ratio": 0.007937281293337988,
+      "median_spearman": 0.9859875238129229
+     },
+     "SEEKER": {
+      "supported": 6,
+      "n": 6,
+      "median_ratio": 0.005553723005611442,
+      "median_spearman": 0.9885257137162788
+     },
+     "true_invariant_ratio_median": 0.0009771890386068133,
+     "seeker_lt_lawlift": 0,
+     "pred": {
+      "J": 0.0015879466127344498,
+      "J_joint": 0.0018616617264812715
+     },
+     "joint_worse_pred": 5,
+     "law_feedback": {
+      "n_with_law": 6,
+      "adopted": 6,
+      "h30_improved_when_adopted": 6,
+      "h30_ratio_deployed_median": 0.2104144790310838
+     }
+    },
+    "energy": {
+     "LIVE_inv": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 1.357538341580427,
+      "median_spearman": null
+     },
+     "LAW_LIFT": {
+      "supported": 6,
+      "n": 6,
+      "median_ratio": 0.01663802113694896,
+      "median_spearman": null
+     },
+     "TLX": {
+      "supported": 1,
+      "n": 6,
+      "median_ratio": 0.6131000631051895,
+      "median_spearman": null
+     },
+     "SFA_deg2": {
+      "supported": 6,
+      "n": 6,
+      "median_ratio": 0.017619654205673893,
+      "median_spearman": 0.9708198712944864
+     },
+     "SFA_pred": {
+      "supported": 4,
+      "n": 6,
+      "median_ratio": 0.030640367864096716,
+      "median_spearman": 0.9439771282860596
+     },
+     "SFA_joint": {
+      "supported": 3,
+      "n": 6,
+      "median_ratio": 0.03600654815517082,
+      "median_spearman": 0.941619070268574
+     },
+     "SEEKER": {
+      "supported": 5,
+      "n": 6,
+      "median_ratio": 0.0022817664435088765,
+      "median_spearman": 0.9879293084384412
+     },
+     "true_invariant_ratio_median": 0.0008718309730475827,
+     "seeker_lt_lawlift": 5,
+     "pred": {
+      "J": 0.001579287684184608,
+      "J_joint": 0.00159256029388539
+     },
+     "joint_worse_pred": 3,
+     "law_feedback": {
+      "n_with_law": 6,
+      "adopted": 4,
+      "h30_improved_when_adopted": 4,
+      "h30_ratio_deployed_median": 0.5810100364412535
+     }
+    },
+    "energy_nc": {
+     "LIVE_inv": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 3.2198382379085104,
+      "median_spearman": null
+     },
+     "LAW_LIFT": {
+      "supported": 1,
+      "n": 6,
+      "median_ratio": 0.1029318971015599,
+      "median_spearman": null
+     },
+     "TLX": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 2.4542456992955684,
+      "median_spearman": null
+     },
+     "SFA_deg2": {
+      "supported": 2,
+      "n": 6,
+      "median_ratio": 0.108264186034813,
+      "median_spearman": null
+     },
+     "SFA_pred": {
+      "supported": 3,
+      "n": 6,
+      "median_ratio": 0.051366066605375404,
+      "median_spearman": null
+     },
+     "SFA_joint": {
+      "supported": 3,
+      "n": 6,
+      "median_ratio": 0.06459620065288178,
+      "median_spearman": null
+     },
+     "SEEKER": {
+      "supported": 4,
+      "n": 6,
+      "median_ratio": 0.03530259124575781,
+      "median_spearman": null
+     },
+     "true_invariant_ratio_median": null,
+     "seeker_lt_lawlift": 6,
+     "pred": {
+      "J": 0.00205586030935484,
+      "J_joint": 0.002203391281611838
+     },
+     "joint_worse_pred": 4,
+     "law_feedback": {
+      "n_with_law": 4,
+      "adopted": 0,
+      "h30_improved_when_adopted": 0,
+      "h30_ratio_deployed_median": 1.0
+     }
+    },
+    "energy_wide": {
+     "LIVE_inv": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 1.9501746232637869,
+      "median_spearman": null
+     },
+     "LAW_LIFT": {
+      "supported": 6,
+      "n": 6,
+      "median_ratio": 0.018841924135412927,
+      "median_spearman": null
+     },
+     "TLX": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 1.3351222193028485,
+      "median_spearman": null
+     },
+     "SFA_deg2": {
+      "supported": 6,
+      "n": 6,
+      "median_ratio": 0.014664777159705194,
+      "median_spearman": 0.9765212795918965
+     },
+     "SFA_pred": {
+      "supported": 3,
+      "n": 6,
+      "median_ratio": 0.35337857906829984,
+      "median_spearman": 0.7710746355575926
+     },
+     "SFA_joint": {
+      "supported": 6,
+      "n": 6,
+      "median_ratio": 0.015296242634834032,
+      "median_spearman": 0.971670881817581
+     },
+     "SEEKER": {
+      "supported": 5,
+      "n": 6,
+      "median_ratio": 0.002334452090488717,
+      "median_spearman": 0.9917476803712959
+     },
+     "true_invariant_ratio_median": 0.0007778169741251712,
+     "seeker_lt_lawlift": 5,
+     "pred": {
+      "J": 0.00255714173341282,
+      "J_joint": 0.0025042588401439176
+     },
+     "joint_worse_pred": 5,
+     "law_feedback": {
+      "n_with_law": 6,
+      "adopted": 3,
+      "h30_improved_when_adopted": 3,
+      "h30_ratio_deployed_median": 0.8429988412504561
+     }
+    },
+    "energy_wide_nc": {
+     "LIVE_inv": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 2.4355975086463753,
+      "median_spearman": null
+     },
+     "LAW_LIFT": {
+      "supported": 1,
+      "n": 6,
+      "median_ratio": 0.2716138352701662,
+      "median_spearman": null
+     },
+     "TLX": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 2.2364513425210397,
+      "median_spearman": null
+     },
+     "SFA_deg2": {
+      "supported": 1,
+      "n": 6,
+      "median_ratio": 0.3583418031761957,
+      "median_spearman": null
+     },
+     "SFA_pred": {
+      "supported": 1,
+      "n": 6,
+      "median_ratio": 0.3758724726855991,
+      "median_spearman": null
+     },
+     "SFA_joint": {
+      "supported": 3,
+      "n": 6,
+      "median_ratio": 0.061107097840207215,
+      "median_spearman": null
+     },
+     "SEEKER": {
+      "supported": 3,
+      "n": 6,
+      "median_ratio": 0.05571721171915474,
+      "median_spearman": null
+     },
+     "true_invariant_ratio_median": null,
+     "seeker_lt_lawlift": 5,
+     "pred": {
+      "J": 0.006411048324979914,
+      "J_joint": 0.01076458842157767
+     },
+     "joint_worse_pred": 2,
+     "law_feedback": {
+      "n_with_law": 4,
+      "adopted": 0,
+      "h30_improved_when_adopted": 0,
+      "h30_ratio_deployed_median": 1.0
+     }
+    },
+    "nonconserve": {
+     "LIVE_inv": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 20.78854627286096,
+      "median_spearman": null
+     },
+     "LAW_LIFT": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 0.2573626752886849,
+      "median_spearman": null
+     },
+     "TLX": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 0.25440552441557784,
+      "median_spearman": null
+     },
+     "SFA_deg2": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 0.256507627115736,
+      "median_spearman": null
+     },
+     "SFA_pred": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 0.7566167906019625,
+      "median_spearman": null
+     },
+     "SFA_joint": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 0.14650629135352172,
+      "median_spearman": null
+     },
+     "SEEKER": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 0.1598697492689713,
+      "median_spearman": null
+     },
+     "true_invariant_ratio_median": null,
+     "seeker_lt_lawlift": 6,
+     "pred": {
+      "J": 0.0011039664955953459,
+      "J_joint": 0.0010268160391314761
+     },
+     "joint_worse_pred": 4,
+     "law_feedback": {
+      "n_with_law": 0,
+      "adopted": 0,
+      "h30_improved_when_adopted": 0,
+      "h30_ratio_deployed_median": null
+     }
+    },
+    "pend": {
+     "LIVE_inv": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 4.379739034536204,
+      "median_spearman": null
+     },
+     "LAW_LIFT": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 12.427583554864958,
+      "median_spearman": null
+     },
+     "TLX": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 7.6498981660999945,
+      "median_spearman": null
+     },
+     "SFA_deg2": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 1.7638339736001836,
+      "median_spearman": null
+     },
+     "SFA_pred": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 8.335253271705003,
+      "median_spearman": null
+     },
+     "SFA_joint": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 8.772135202596035,
+      "median_spearman": null
+     },
+     "SEEKER": {
+      "supported": 0,
+      "n": 6,
+      "median_ratio": 2.846051448613301,
+      "median_spearman": null
+     },
+     "true_invariant_ratio_median": null,
+     "seeker_lt_lawlift": 4,
+     "pred": {
+      "J": 0.1479071226091043,
+      "J_joint": 0.12864891236436155
+     },
+     "joint_worse_pred": 3,
+     "law_feedback": {
+      "n_with_law": 0,
+      "adopted": 0,
+      "h30_improved_when_adopted": 0,
+      "h30_ratio_deployed_median": null
+     }
+    }
+   },
+   "verdict": "B4-detect 지지; B4-false 개발 반증 (7/24); B4-precision 비다항 세계 지지 / conserve 반증; B4-predlaw 부분; B4-joint 2/3; B4-feedback 지지 (13/13)"
+  },
+  {
+   "id": "B4b",
+   "source": "pre-registered B4b (new roots)",
+   "claim": "per-action invariance test",
+   "result": {
+    "run": "R004_B4b_peraction__20261129T125246Z__61606f",
+    "by_env": {
+     "conserve": {
+      "LAW_LIFT": {
+       "R003": 6,
+       "B": 6,
+       "n": 6,
+       "med_ratio": 0.0007306757989958071,
+       "med_p": 0.6029877492266011
+      },
+      "SFA_deg2": {
+       "R003": 6,
+       "B": 6,
+       "n": 6,
+       "med_ratio": 0.0007311460562774181,
+       "med_p": 0.6090671030610776
+      },
+      "SEEKER": {
+       "R003": 6,
+       "B": 6,
+       "n": 6,
+       "med_ratio": 0.002843632563619307,
+       "med_p": 0.7116650813220757
+      }
+     },
+     "energy": {
+      "LAW_LIFT": {
+       "R003": 6,
+       "B": 0,
+       "n": 6,
+       "med_ratio": 0.018766787370020202,
+       "med_p": 8.270650229136265e-09
+      },
+      "SFA_deg2": {
+       "R003": 6,
+       "B": 0,
+       "n": 6,
+       "med_ratio": 0.021320035071001824,
+       "med_p": 1.7564947230635965e-07
+      },
+      "SEEKER": {
+       "R003": 3,
+       "B": 1,
+       "n": 6,
+       "med_ratio": 0.2871847327081156,
+       "med_p": 7.658082764126916e-11
+      }
+     },
+     "energy_wide": {
+      "LAW_LIFT": {
+       "R003": 6,
+       "B": 0,
+       "n": 6,
+       "med_ratio": 0.030232267440463347,
+       "med_p": 9.218147442796054e-07
+      },
+      "SFA_deg2": {
+       "R003": 6,
+       "B": 0,
+       "n": 6,
+       "med_ratio": 0.03429206491080515,
+       "med_p": 2.4482385614277804e-05
+      },
+      "SEEKER": {
+       "R003": 4,
+       "B": 1,
+       "n": 6,
+       "med_ratio": 0.0021401589034679264,
+       "med_p": 0.007442654768319627
+      }
+     },
+     "nonconserve": {
+      "LAW_LIFT": {
+       "R003": 1,
+       "B": 1,
+       "n": 6,
+       "med_ratio": 2.2296772905343523,
+       "med_p": 0.001618135511493809
+      },
+      "SFA_deg2": {
+       "R003": 1,
+       "B": 1,
+       "n": 6,
+       "med_ratio": 2.2321763535781214,
+       "med_p": 0.005679101121485981
+      },
+      "SEEKER": {
+       "R003": 1,
+       "B": 1,
+       "n": 6,
+       "med_ratio": 1.4369172964579582,
+       "med_p": 0.15419036762378766
+      }
+     },
+     "energy_nc": {
+      "LAW_LIFT": {
+       "R003": 3,
+       "B": 0,
+       "n": 6,
+       "med_ratio": 0.09125815134935118,
+       "med_p": 1.733981140721875e-06
+      },
+      "SFA_deg2": {
+       "R003": 2,
+       "B": 0,
+       "n": 6,
+       "med_ratio": 0.09002784515831741,
+       "med_p": 1.1075873139376686e-05
+      },
+      "SEEKER": {
+       "R003": 4,
+       "B": 3,
+       "n": 6,
+       "med_ratio": 0.037065502074328086,
+       "med_p": 0.09357284979533918
+      }
+     },
+     "energy_wide_nc": {
+      "LAW_LIFT": {
+       "R003": 2,
+       "B": 0,
+       "n": 6,
+       "med_ratio": 0.10450948115964319,
+       "med_p": 0.0005195288305419181
+      },
+      "SFA_deg2": {
+       "R003": 2,
+       "B": 0,
+       "n": 6,
+       "med_ratio": 0.11818276268795794,
+       "med_p": 0.0005045828839854048
+      },
+      "SEEKER": {
+       "R003": 4,
+       "B": 1,
+       "n": 6,
+       "med_ratio": 0.0196302873413135,
+       "med_p": 7.629420545680151e-05
+      }
+     }
+    }
+   },
+   "verdict": "B4b-false 개발 반증 (5/18); B4b-detect 개발 반증 (8/18); quadratic approximations rejected 12/12 in energy worlds, exact quadratic passes 6/6"
+  },
+  {
+   "id": "B6",
+   "source": "pre-registered B6",
+   "claim": "reuse of formed knowledge across lives",
+   "result": {
+    "H_lib_vs_H_none@5_lives2-4": {
+     "ratio": 0.6007007546314169,
+     "ci": [
+      0.43923406583149355,
+      0.8074747534812905
+     ],
+     "wins": 8,
+     "n": 18,
+     "verdict": "지지"
+    },
+    "H_lib_vs_H_none@5_probe": {
+     "ratio": 1.2657523948786777,
+     "ci": [
+      1.0,
+      1.9325176338854733
+     ],
+     "wins": 0,
+     "n": 6,
+     "verdict": "개발 반증(우위 주장)"
+    },
+    "H_lib_vs_H_none@10_lives2-4": {
+     "ratio": 1.084670343298037,
+     "ci": [
+      0.43901405877762495,
+      3.413918607421745
+     ],
+     "wins": 11,
+     "n": 18,
+     "verdict": "미결"
+    },
+    "H_lib_vs_H_none@10_probe": {
+     "ratio": 1.560914713486346,
+     "ci": [
+      1.1531173976452165,
+      2.306817790292248
+     ],
+     "wins": 0,
+     "n": 6,
+     "verdict": "열세"
+    },
+    "H_lib_vs_H_none@20_lives2-4": {
+     "ratio": 1.2087994616238706,
+     "ci": [
+      0.6141700530828546,
+      3.3531655540935255
+     ],
+     "wins": 10,
+     "n": 18,
+     "verdict": "미결"
+    },
+    "H_lib_vs_H_none@20_probe": {
+     "ratio": 1.1836487455120897,
+     "ci": [
+      1.0522387742624093,
+      1.3340582140689607
+     ],
+     "wins": 0,
+     "n": 6,
+     "verdict": "열세"
+    },
+    "J_warm_vs_J_none@5_lives2-4": {
+     "ratio": 0.7678541644203707,
+     "ci": [
+      0.6621216365672317,
+      0.8768901126208998
+     ],
+     "wins": 14,
+     "n": 18,
+     "verdict": "지지"
+    },
+    "J_warm_vs_J_none@5_probe": {
+     "ratio": 1.318711184607195,
+     "ci": [
+      1.0156745707222725,
+      1.8025696675948424
+     ],
+     "wins": 2,
+     "n": 6,
+     "verdict": "열세"
+    },
+    "J_warm_vs_J_none@10_lives2-4": {
+     "ratio": 0.8037134344387593,
+     "ci": [
+      0.7538254218072032,
+      0.8656994399174288
+     ],
+     "wins": 14,
+     "n": 18,
+     "verdict": "부분 지지"
+    },
+    "J_warm_vs_J_none@10_probe": {
+     "ratio": 1.3316835410320063,
+     "ci": [
+      1.0426991626432645,
+      1.7725177335905178
+     ],
+     "wins": 2,
+     "n": 6,
+     "verdict": "열세"
+    },
+    "J_warm_vs_J_none@20_lives2-4": {
+     "ratio": 0.8762695205023872,
+     "ci": [
+      0.7675466425660117,
+      0.9936121924613841
+     ],
+     "wins": 12,
+     "n": 18,
+     "verdict": "부분 지지"
+    },
+    "J_warm_vs_J_none@20_probe": {
+     "ratio": 1.4194696301838663,
+     "ci": [
+      1.263801702390423,
+      1.60745905265075
+     ],
+     "wins": 0,
+     "n": 6,
+     "verdict": "열세"
+    },
+    "LOOM_tmpl_vs_LOOM_none@5_lives2-4": {
+     "ratio": 0.7485300353623049,
+     "ci": [
+      0.6017283229036684,
+      0.9161351027104073
+     ],
+     "wins": 7,
+     "n": 18,
+     "verdict": "지지"
+    },
+    "LOOM_tmpl_vs_LOOM_none@5_probe": {
+     "ratio": 0.9992703192416705,
+     "ci": [
+      0.1854344143514447,
+      6.138225747703865
+     ],
+     "wins": 2,
+     "n": 6,
+     "verdict": "미결"
+    },
+    "LOOM_tmpl_vs_LOOM_none@10_lives2-4": {
+     "ratio": 1.7978689286327232,
+     "ci": [
+      0.5941943636502605,
+      10.523676870852585
+     ],
+     "wins": 7,
+     "n": 18,
+     "verdict": "미결"
+    },
+    "LOOM_tmpl_vs_LOOM_none@10_probe": {
+     "ratio": 1.1059920158443937,
+     "ci": [
+      1.0115562820593837,
+      1.2153576678235836
+     ],
+     "wins": 1,
+     "n": 6,
+     "verdict": "열세"
+    },
+    "LOOM_tmpl_vs_LOOM_none@20_lives2-4": {
+     "ratio": 4.398754189232634,
+     "ci": [
+      0.8648173752387834,
+      77.19267242548295
+     ],
+     "wins": 7,
+     "n": 18,
+     "verdict": "개발 반증(우위 주장)"
+    },
+    "LOOM_tmpl_vs_LOOM_none@20_probe": {
+     "ratio": 1.0190107603813117,
+     "ci": [
+      0.9400013961629702,
+      1.099452840114673
+     ],
+     "wins": 2,
+     "n": 6,
+     "verdict": "개발 반증(우위 주장)"
+    },
+    "H_none_vs_LOOM_none@5_lives2-4": {
+     "ratio": 1.1198054874651466,
+     "ci": [
+      0.9374831681861298,
+      1.4955055284196335
+     ],
+     "wins": 5,
+     "n": 18,
+     "verdict": "개발 반증(우위 주장)"
+    },
+    "H_none_vs_LOOM_none@5_probe": {
+     "ratio": 0.7170684353905225,
+     "ci": [
+      0.15210656800147823,
+      4.975059979327091
+     ],
+     "wins": 3,
+     "n": 6,
+     "verdict": "미결"
+    },
+    "H_none_vs_LOOM_none@10_lives2-4": {
+     "ratio": 0.6386322268201617,
+     "ci": [
+      0.42881180138900477,
+      0.9275235947712618
+     ],
+     "wins": 10,
+     "n": 18,
+     "verdict": "지지"
+    },
+    "H_none_vs_LOOM_none@10_probe": {
+     "ratio": 1.0717624909413113,
+     "ci": [
+      0.9324596200082927,
+      1.30740943722392
+     ],
+     "wins": 3,
+     "n": 6,
+     "verdict": "개발 반증(우위 주장)"
+    },
+    "H_none_vs_LOOM_none@20_lives2-4": {
+     "ratio": 0.9830213560387642,
+     "ci": [
+      0.5066450259790376,
+      2.2353030908592855
+     ],
+     "wins": 12,
+     "n": 18,
+     "verdict": "미결"
+    },
+    "H_none_vs_LOOM_none@20_probe": {
+     "ratio": 1.0246071596135535,
+     "ci": [
+      0.9482518755338941,
+      1.1131357302888396
+     ],
+     "wins": 3,
+     "n": 6,
+     "verdict": "개발 반증(우위 주장)"
+    },
+    "H_lib_vs_LOOM_tmpl@5_lives2-4": {
+     "ratio": 0.8986519839983833,
+     "ci": [
+      0.518743326155452,
+      1.5625266851150104
+     ],
+     "wins": 6,
+     "n": 18,
+     "verdict": "미결"
+    },
+    "H_lib_vs_LOOM_tmpl@5_probe": {
+     "ratio": 0.9082938539355859,
+     "ci": [
+      0.3555328356210342,
+      1.9810735200668728
+     ],
+     "wins": 2,
+     "n": 6,
+     "verdict": "미결"
+    },
+    "H_lib_vs_LOOM_tmpl@10_lives2-4": {
+     "ratio": 0.38529251252649227,
+     "ci": [
+      0.04951433712130376,
+      2.4924621402664657
+     ],
+     "wins": 13,
+     "n": 18,
+     "verdict": "미결"
+    },
+    "H_lib_vs_LOOM_tmpl@10_probe": {
+     "ratio": 1.512605712796068,
+     "ci": [
+      1.0163893537118702,
+      2.32683841956271
+     ],
+     "wins": 2,
+     "n": 6,
+     "verdict": "열세"
+    },
+    "H_lib_vs_LOOM_tmpl@20_lives2-4": {
+     "ratio": 0.2701391427720858,
+     "ci": [
+      0.011928341959979527,
+      3.0079425462887173
+     ],
+     "wins": 12,
+     "n": 18,
+     "verdict": "미결"
+    },
+    "H_lib_vs_LOOM_tmpl@20_probe": {
+     "ratio": 1.1901493352881478,
+     "ci": [
+      1.0285688579645333,
+      1.344412713675722
+     ],
+     "wins": 1,
+     "n": 6,
+     "verdict": "열세"
+    }
+   },
+   "verdict": "B6-Hlib-early 지지; B6-Jwarm-early 지지; B6-late J 지지 / H 미입증; B6-negative 개발 반증 (negative transfer on probe)"
+  }
+ ]
+}
