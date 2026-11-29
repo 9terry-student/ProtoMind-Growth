@@ -1,0 +1,43 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-003 LOOM-0",
+ "phase": "P3 pre-registration (written before any P3 run)",
+ "utc": "2026-11-29T10:09:18Z",
+ "frozen_rules": "registry/FROZEN_THRESHOLDS_P1.json (sha256 db1c0e0aeadd9ce401af0026d1081266615a00502a28d8fde7db58700e546a6c)",
+ "replicate": {
+  "H-L1": "all 8 envs, roots 943001-943016, same rule; competitor identity re-derived within P3 by the frozen rule",
+  "H-L4": "poly,noncomm,pend,hidden, blocked policy, alternating eval, roots 943101-943116",
+  "H-L3": "envs that ran in P2, roots 943201-943216, tau_eq 5.0",
+  "H-L5/H-L7/negative transfer": "16 sequences, roots 943301-943316",
+  "H-L8": "LAW_LIFT laws from the P3 H-L1 suite (checkpoints 40, 80)"
+ },
+ "new_hypotheses_from_P2_followups": {
+  "H-L1R (LOOM-R, recurrent nonlinear block family added to the grammar; config families=prod,tanh,mem,gate,res, res_N=50, max 2 blocks)": {
+   "claim_improve": "in mode and pend: mean log(NMSE_LOOM_R / NMSE_LOOM_full) <= log(0.8) and 95% CI hi < 0 at 80 episodes",
+   "claim_noninferior": "in poly, noncomm, chaos(k1), hidden: CI hi of log(NMSE_LOOM_R/NMSE_LOOM_full) < log(1.10) at 80 episodes",
+   "also_reported": "LOOM_R vs best competitor with the H-L1 rule"
+  },
+  "H-L8b (TLX: degree-2 laws read from LIVE operators, no refit)": {
+   "rule": "same as H-L8: detection >= 0.90 in conserve, false discovery <= 0.05 elsewhere",
+   "roots": "943501-943508, 8 envs"
+  },
+  "dropped_after_P2": [
+   "LOOM_RB (basis blocks): worse than LOOM_R in P2 follow-up; not carried to P3"
+  ]
+ },
+ "code_sha256_at_P3_registration": {
+  "loom0/align.py": "764b22dd99233adfbde06e6d8d3d49ea01726da78f3a43af0b5cc4683fd7bfdf",
+  "loom0/baselines.py": "e3ebb399454befd66fdba8d71256e63487ab6755c08de32c613851da964d8490",
+  "loom0/core.py": "157de409b8cdff16221508ff68f6a0a9e1ccfe7e03e756ad2e88311749136003",
+  "loom0/envs.py": "76b2f69c41abf8e48258d77ac7380a5d91d273343ebd43518b6185ba5eb5dcfe",
+  "loom0/evaluate.py": "a644ed47481d1d5618635b93af15e76e9ef1fd76d2a62dd8d006b8d31270922c",
+  "loom0/util.py": "2641c1c9f5f1c6e63205d021c5d1281c24e54d7a0d03714fc847e3c0d3814a69",
+  "scripts/exp_library.py": "42833ace39d817b14fbc9f91f49dc4b10403e14a9be4e52249ceba1f71d76204",
+  "scripts/exp_sensor.py": "c3376366aa906b953df066b599e66e80a788c84ca67946b8d38a98977157e961",
+  "scripts/exp_tlx.py": "fbcdf24b27fb2df3bcb6920b4aa87aa507856558429b3303fcc6fa5df9e96f8f",
+  "scripts/p0_checks.py": "bd2d7d20b4de42977c826174a43c0462a7b2c597f2f188d607eb6f582513dc70",
+  "scripts/run_suite.py": "f995f03357b04be70bf25f3df854ae7e9a420d494986f3bca648bf95e979bfbc",
+  "scripts/summarize.py": "f37ed362f6948510be72e7f0cc1950c32869b3d23ff294823e1e1022a4e7b3ef",
+  "scripts/verdict_hl1.py": "708be84854eaadfa13cac4f95172559e726255447f9fc92590256b9217832c42",
+  "scripts/verdict_misc.py": "c492e7998e9b641b9582fa317539ecc5238e66b9143510a9e9fd01a7ef059c1e"
+ }
+}

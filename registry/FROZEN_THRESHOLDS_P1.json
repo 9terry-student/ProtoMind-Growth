@@ -1,0 +1,199 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-003 LOOM-0",
+ "phase": "P1 end (frozen before P2)",
+ "utc": "2026-11-29T09:48:01Z",
+ "provenance": "EXTERNAL_RESEARCH_AGENT",
+ "calibration_runs": [
+  "P1_cal_compose__20261129T094702Z__8067a5",
+  "P1_cal_library__20261129T094643Z__6499a7",
+  "P1_cal_sensor__20261129T094251Z__3d71b4",
+  "P1_cal_sensor__20261129T094310Z__23bad7",
+  "P1_cal_sensor__20261129T094346Z__be7bcc",
+  "P1_cal_sensor__20261129T094417Z__7dde8f",
+  "P1_cal_sensor__20261129T094527Z__0ffec7",
+  "P1_calibration__20261129T094016Z__6f901c",
+  "P1_calibration__20261129T094055Z__4d4eb7"
+ ],
+ "calibration_changes": [
+  "ALIGN objective made scale-invariant and multi-step (k=1..3); equivalence statistic made prospective (fit on first 70-80% of new data, judged on held-out rest, 5-step error in old-chart units) after P1 showed one-step in-sample statistics accepted non-equivalent twins and collapsed maps",
+  "TAU_EQ set to 5.0 (P1: equivalent 0.8-3 at small n with outliers to 118 at 1-2 episodes; non-equivalent > 1e3)",
+  "single-episode data split in time (70/30) for Core and baselines",
+  "metric for chaos fixed to k1 (multi-step error saturates for all learners)"
+ ],
+ "core_config": {
+  "families": [
+   "prod",
+   "tanh",
+   "mem",
+   "gate"
+  ],
+  "rounds": [
+   2,
+   4,
+   6,
+   8,
+   10,
+   13,
+   16,
+   20,
+   25,
+   30,
+   35,
+   40,
+   50,
+   60,
+   70,
+   80
+  ],
+  "S_full": 6,
+  "gamma_sel": 0.03,
+  "gamma_adm": 0.02,
+  "adm_min_eps": 2,
+  "k_sel": 3,
+  "max_coords": 24,
+  "lam_menu": [
+   0.0,
+   0.5,
+   0.8,
+   0.95
+  ],
+  "n_tanh": 24,
+  "ridge_grid": [
+   1e-06,
+   0.0001,
+   0.01
+  ],
+  "max_deg": 3,
+  "lib_mode": "none",
+  "lib_first": true,
+  "mode_policy": "auto"
+ },
+ "metrics": {
+  "primary": "NMSE averaged over horizons 1..10 (evaluator noise-free targets, normalised by per-dim target spread)",
+  "chaos_primary": "NMSE at horizon 1",
+  "budgets_episodes": [
+   10,
+   20,
+   40,
+   80
+  ],
+  "episode_len": 50
+ },
+ "rules": {
+  "H-L1": {
+   "effect": "mean over roots of log(NMSE_LOOM_full / NMSE_C), C = competitor with lowest median NMSE among {WindowRidge,RFF,ESN_S,ESN_L} in that env and budget within the same phase",
+   "primary_budgets": [
+    10,
+    80
+   ],
+   "ci": "bootstrap, Bonferroni over 8 envs (alpha 0.05/8)",
+   "verdicts": {
+    "지지": "mean <= log(0.8) and CI_hi < 0",
+    "부분 지지": "CI_hi < 0 and mean > log(0.8)",
+    "개발 반증(우위 주장)": "CI_lo > log(0.8)",
+    "LOOM 열세": "CI_lo > 0 (reported together with 개발 반증)",
+    "미결": "otherwise"
+   }
+  },
+  "H-L4": {
+   "effect": "as H-L1 but training policy blocked (persistence 0.9) and evaluation on alternating action sequences; budget 40 episodes primary",
+   "envs": [
+    "poly",
+    "noncomm",
+    "pend",
+    "hidden"
+   ],
+   "verdicts": "same as H-L1"
+  },
+  "H-L3": {
+   "effect": "log(NMSE_ALIGN_gated / NMSE_C), C = best median among {LOOM_relearn, LOOM_relearn_lib, WindowRidge, RFF, ESN_S} at the same n_t",
+   "n_t_eps": [
+    1,
+    2,
+    5,
+    10
+   ],
+   "tau_eq": 5.0,
+   "false_transfer_max": 0.1,
+   "equivalent_acceptance_min_at_nt_ge_5": 0.7,
+   "verdicts": "same as H-L1 per (env, n_t); Bonferroni over envs x n_t"
+  },
+  "H-L5": {
+   "effect": "lives 2..6 of the square family: mean over (sequence, life) of log(NMSE_template / NMSE_none) at 5 episodes",
+   "claim": "<= log(0.8) and CI_hi < 0",
+   "also": "template vs concrete (abstraction value), concrete vs none"
+  },
+  "H-L5_negative_transfer": {
+   "effect": "cross-variant probe life: log(NMSE_template / NMSE_none) at 20 episodes",
+   "flag": "CI_lo > 0 means negative transfer present"
+  },
+  "H-L7": {
+   "effect_compute": "log(n_full_template / n_full_none) at 20 episodes over lives 2..6",
+   "effect_speed": "first_correct_ep(template) - first_correct_ep(none), missing = 21",
+   "claim_compute": "mean <= log(0.8) and CI_hi < 0",
+   "claim_speed": "mean <= -2 episodes and CI_hi < 0"
+  },
+  "H-L8": {
+   "law_test": "LAW_LIFT_deg2 candidate, prospective within/across-episode variance ratio on 8 later episodes < 0.05",
+   "false_discovery_max": 0.05,
+   "detection_min_conserve": 0.9,
+   "checkpoints": [
+    40,
+    80
+   ]
+  }
+ },
+ "seeds": {
+  "P2": {
+   "H-L1": [
+    942001,
+    942016
+   ],
+   "H-L4": [
+    942101,
+    942116
+   ],
+   "H-L3": [
+    942201,
+    942216
+   ],
+   "library": [
+    942301,
+    942316
+   ],
+   "followups": "942501+"
+  },
+  "P3": {
+   "H-L1": [
+    943001,
+    943016
+   ],
+   "H-L4": [
+    943101,
+    943116
+   ],
+   "H-L3": [
+    943201,
+    943216
+   ],
+   "library": [
+    943301,
+    943316
+   ],
+   "followups": "943501+"
+  }
+ },
+ "code_sha256_at_freeze": {
+  "loom0/align.py": "764b22dd99233adfbde06e6d8d3d49ea01726da78f3a43af0b5cc4683fd7bfdf",
+  "loom0/baselines.py": "e3ebb399454befd66fdba8d71256e63487ab6755c08de32c613851da964d8490",
+  "loom0/core.py": "57bd4a89f4668230e597e82afa469bc5472930f34fc7108a56ddc608ae7a735b",
+  "loom0/envs.py": "76b2f69c41abf8e48258d77ac7380a5d91d273343ebd43518b6185ba5eb5dcfe",
+  "loom0/evaluate.py": "a644ed47481d1d5618635b93af15e76e9ef1fd76d2a62dd8d006b8d31270922c",
+  "loom0/util.py": "2641c1c9f5f1c6e63205d021c5d1281c24e54d7a0d03714fc847e3c0d3814a69",
+  "scripts/exp_library.py": "42833ace39d817b14fbc9f91f49dc4b10403e14a9be4e52249ceba1f71d76204",
+  "scripts/exp_sensor.py": "c3376366aa906b953df066b599e66e80a788c84ca67946b8d38a98977157e961",
+  "scripts/p0_checks.py": "bd2d7d20b4de42977c826174a43c0462a7b2c597f2f188d607eb6f582513dc70",
+  "scripts/run_suite.py": "dc1ae4023c0994ad94589d488ccee0dc36a51ef841fcf21cdf4df65c99970099",
+  "scripts/summarize.py": "f37ed362f6948510be72e7f0cc1950c32869b3d23ff294823e1e1022a4e7b3ef"
+ }
+}
