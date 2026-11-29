@@ -1,4 +1,4 @@
-"""E6 — adaptive learning schedule under an unannounced world change. Roots 952201-952208.
+"""E6 — adaptive learning schedule under an unannounced world change. Roots 952201-952206.
 
 Life of 80 episodes; at episode 40 the world's parameters are redrawn (same class; the Core is not told).
 Worlds: noncomm, poly, hidden. Every 8 episodes all schedules refresh the closed-form readouts on their data
@@ -25,7 +25,7 @@ N, SWITCH, EVERY, STEPS, CAP = 80, 40, 8, 1500, 6000
 
 def jobs():
     return [dict(id=f"E6_{w}_{r}_{s}", world=w, root=r, sched=s, cost=12 if s == "frequent" else 6)
-            for w in E6_WORLDS for r in range(952201, 952209) for s in SCHED]
+            for w in E6_WORLDS for r in range(952201, 952207) for s in SCHED]
 
 
 def run(job):
