@@ -1,0 +1,32 @@
+{
+  "id": "rpiOrder001",
+  "roots": [
+    142501,
+    142532
+  ],
+  "entry": "Initial exploratory integrator within-history permutation preserves sufficient action count. Must keep primary endpoint unchanged.",
+  "worlds": [
+    "commuting",
+    "noncommuting"
+  ],
+  "design": "64 source intervention blocks expose initial and final sensors for single actions only. Thirty-two independent follow-up action pairs have identical initial and current masked sensors, >32 neutral suffix, identical action multiset but reversed first-two actions. Equal coupled noise, unknown action matrices. Real rollout, counterpart permutation, early-history removal, count-only raw control and exact flat equivalent.",
+  "tests": [
+    [
+      "reverse_action_harm_noncommuting",
+      0.03
+    ],
+    [
+      "order_interaction_noncommuting_minus_commuting_harm",
+      0.03
+    ],
+    [
+      "holdout_noncommuting_advantage_vs_count",
+      0.03
+    ],
+    [
+      "commuting_order_invariance",
+      -0.005
+    ]
+  ],
+  "inference": "Paired root means, 95% Bonferroni intervals among four contrasts. Fresh CPU DEV. Keep equal count operations, cost scopes and full valid trace."
+}
