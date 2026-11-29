@@ -74,9 +74,14 @@ def plant(seed,case):
 
 
 def anchors(source,target):
+    common=np.intersect1d(source[2],target[2])
+    if len(common)<2:
+        return np.eye(2),False,np.zeros(2)
+
     def conditional(data):
         _,_,a,b,_=data
-        return np.array([b[a==i].mean(axis=0) for i in range(A)])
+        return np.array([b[a==i].mean(axis=0) for i in common])
+
     s,t=conditional(source),conditional(target)
     u,sigma,v=np.linalg.svd(t.T@s)
     if sigma[-1] < .11*max(sigma[0],.05):

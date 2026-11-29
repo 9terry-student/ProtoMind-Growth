@@ -89,7 +89,7 @@ def main():
              "torch":torch.__version__,"platform":platform.platform(),"device":"cpu","threads":1}
     prov={"id":a.id,"stage":a.stage,"roots":roots,"date_kst":stamp(),"freeze":files,"runtime":runtime,"witness_only":a.witness}
     if a.stage!="cal":
-        lock=HERE/"CALIBRATION_LOCK.json"
+        lock=HERE/"CALIBRATION_LOCK_V2.json"
         assert files==json.loads(lock.read_bytes())["freeze"]
         prov["cal_sha256"]=digest(lock)
     if a.resume:
