@@ -1,0 +1,128 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-004",
+ "phase": "pre-registration of queued experiments (written before any of them started; main suite R004_B1B3B5_main was running)",
+ "utc": "2026-11-29T12:22:16Z",
+ "code_tree_sha256": "88ec82714b5c5a655f69d18ae956d5ca640591f4ab661bdf832fa0e2517ec2f5",
+ "provenance": "EXTERNAL_RESEARCH_AGENT",
+ "rule": "R003 FROZEN_THRESHOLDS_P1 family: mean over roots of log ratio, bootstrap CI with Bonferroni over envs, verdict vocabulary 지지/부분 지지/개발 반증(우위 주장)/열세/미결",
+ "experiments": {
+  "HL4": {
+   "run_tag": "R004_HL4_compose",
+   "envs": [
+    "pend",
+    "hidden",
+    "poly"
+   ],
+   "roots": [
+    944601,
+    944606
+   ],
+   "policy": "blocked (persistence 0.9)",
+   "eval": "alternating (primary), uniform",
+   "hypotheses": {
+    "HL4-J": "J (learned coords + action-factored closed-form operators) beats best of {ESN_L, GRU} on alternating sequences @40: ratio <= 0.8, CI_hi < 1",
+    "HL4-H1": "H1 system-selected predictor beats best of {ESN_L, GRU} on alternating @40 (same rule)",
+    "HL4-LOOM": "R003 replication check: LOOM_full beats best of {ESN_L, GRU} on alternating @40"
+   }
+  },
+  "B4": {
+   "run_tag": "R004_B4_laws",
+   "envs": [
+    "conserve",
+    "nonconserve",
+    "energy",
+    "energy_nc",
+    "energy_wide",
+    "energy_wide_nc",
+    "pend"
+   ],
+   "roots": [
+    945501,
+    945506
+   ],
+   "hypotheses": {
+    "B4-detect": "SEEKER (law branch) supported (prospective ratio < 0.05) in >= 5/6 roots of each conserving world (conserve, energy, energy_wide)",
+    "B4-false": "SEEKER false approvals in non-conserving worlds (nonconserve, energy_nc, energy_wide_nc, pend) <= 1/24",
+    "B4-precision": "in conserving worlds, SEEKER prospective ratio < LAW_LIFT ratio in >= 5/6 roots (more exact law)",
+    "B4-predlaw": "R003 M1 re-test with learned coords: SFA_pred (prediction-trained encoder coords) supported in >= 4/6 roots of energy/energy_wide (if so, M1 does not generalise to learned coords)",
+    "B4-joint": "SFA_joint (shared encoder with slowness term) has worse prediction (nmse10) than J in >= 4/6 roots per conserving world (shared rep compromise)",
+    "B4-feedback": "law projection adopted by the Core-side test lowers H=30 NMSE vs no projection in >= 4/6 roots where adopted (reported as counts; no claim if adopted < 3 roots)"
+   }
+  },
+  "B6": {
+   "run_tag": "R004_B6_reuse",
+   "roots": [
+    946001,
+    946006
+   ],
+   "lives": "4 pendfam + 1 poly probe",
+   "checkpoints": [
+    5,
+    10,
+    20
+   ],
+   "hypotheses": {
+    "B6-Hlib-early": "H_lib vs H_none at 5 episodes, lives 2-4: mean log ratio <= log 0.8 with CI_hi < 0 (sequence-level bootstrap, pooled lives)",
+    "B6-Jwarm-early": "J_warm vs J_none at 5 episodes, lives 2-4: same rule",
+    "B6-late": "at 20 episodes, lives 2-4: H_lib vs H_none and J_warm vs J_none CI_hi < log 1.10 (no late harm)",
+    "B6-negative": "probe life (poly): H_lib vs H_none at 20 episodes CI_hi < log 1.25 (no negative transfer); J_warm vs J_none reported",
+    "B6-tmpl": "R003 replication check: LOOM_tmpl vs LOOM_none at 5 episodes lives 2-4 (reported; pendfam is not the R003 template family)"
+   }
+  },
+  "B2x": {
+   "run_tag": "R004_B2x_paths",
+   "envs": [
+    "pend",
+    "hidden",
+    "poly"
+   ],
+   "roots": [
+    944501,
+    944504
+   ],
+   "paired_with": "R004_B1B3B5_main (same roots)",
+   "hypotheses": {
+    "B2-budget": "H1/model beats H0x2/model (one-way with 2x optimizer steps) @20 in poly and hidden: ratio <= 0.8, CI_hi < 1 -> LOOM->JEPA effect is not a step-count effect",
+    "B2-struct": "H5/model vs H0/model (structure feedback alone) reported",
+    "B2-defect": "H2/model vs H1/model (defect weighting added) reported; claim only if ratio <= 0.8 and CI_hi < 1"
+   }
+  },
+  "GUARD": {
+   "run_tag": "R004_guard_followup",
+   "envs": [
+    "pend",
+    "poly"
+   ],
+   "roots": [
+    944501,
+    944506
+   ],
+   "paired_with": "R004_B1B3B5_main",
+   "hypotheses": {
+    "G-pend": "H1g/model vs H1/model @80 in pend: ratio <= 0.8 and CI_hi < 1 (validity domain removes inherited extrapolation failure)",
+    "G-poly": "H1g/model vs H1/model in poly: CI_hi < 1.10 (guard costs nothing where knowledge is valid)",
+    "G-loom": "LOOM_guard vs LOOM_full in pend @80 reported"
+   }
+  },
+  "B5": {
+   "run_tag": "R004_B5_candidates",
+   "envs": [
+    "pend",
+    "hidden",
+    "mode"
+   ],
+   "roots": [
+    944701,
+    944704
+   ],
+   "n_eps": 80,
+   "steps": 3000,
+   "hypotheses": {
+    "B5-C": "Cpar (3 gated local operators) vs Apar (global, same head) in pend: reported ratio (claim only if <= 0.8 with 4/4 wins)",
+    "B5-D": "Dres (structural + nonlinear residual) vs Apar in pend: same",
+    "B5-JEPA": "Acf_jepa / Acf_lin01 (Koopman linear + JEPA latent terms) vs Acf (relift only): reported; expectation from P1: worse in pend",
+    "B5-gen": "common-generator spectrum s2/s1 of learned x-operators: pend < 0.2 (one-parameter torque family) in >= 3/4 roots; reported for hidden/mode"
+   }
+  }
+ }
+}
