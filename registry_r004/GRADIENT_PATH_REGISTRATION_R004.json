@@ -1,0 +1,51 @@
+{
+ "path_id": "NOUS-JEPA-F004-GB-KJEPA-LOOM-H",
+ "registry_schema_ref": "GRADIENT_OWNERSHIP_REGISTRY.json approved_new_training_paths[] (official file NOT modified; this is an R004-local registration under the current user instruction)",
+ "official_registry_sha256": "fdda25ebd1e61d7dc827a3d72eacd3cc481149512c75bf551c2033dbd4c9cf9e",
+ "official_state_observed": {
+  "approved_new_training_paths": [],
+  "new_gradient": "WAIT_AUTHORITY",
+  "current_execution": "NO_TRAINING_ALL_STATE_READ_ONLY"
+ },
+ "approval_source": "current user instruction 2026-11-29 (NOUS-JEPA-FOUNDATION-004 directive, section 7: G-B independent DEV scope)",
+ "applies_to_study": "NOUS-JEPA-FOUNDATION-004",
+ "status": "REGISTERED_BEFORE_EXECUTION (R004-local)",
+ "modules_and_parameter_ownership": {
+  "nous_h.model.NousH.encoder": "W1,b1,W2,b2 (Markov encoder E_theta: o_t -> z_t). Owned by the R004 optimizer only.",
+  "nous_h.model.NousH.recurrent": "GRU cell Wz,Uz,bz,Wr,Ur,br,Wn,Un,bn (learned recurrent coordinates h_t). R004 optimizer only.",
+  "nous_h.model.NousH.operators": "per-action latent operators K[a] (parametric variant) or none (closed-form variant: K is a ridge solution, not a parameter)",
+  "nous_h.model.NousH.residual": "Candidate D residual MLP R_phi (optional)",
+  "nous_h.model.NousH.local": "Candidate C gate G and local operators K[a,j] (optional)",
+  "nous_h.laws.LawSeeker": "law-branch MLP q_phi (B-4)",
+  "nous_h.model.GRUWM": "GRU world-model baseline (B-3)",
+  "LOOM closed-form operators": "NOT gradient parameters: refit by ridge (R003 fit_ops) on admitted coordinates"
+ },
+ "objective": "L = L_obs(relift) + w_lin L_obs(linear) + beta L_JEPA(stop-grad latent target) + lambda SIGReg-moment + [eta L_law] ; optional LOOM feedback: defect weights omega_t, law targets q_t, operator init, LOOM-conditioned deficit coordinates",
+ "update_path": "Adam (lr 2e-3 -> cosine), CPU float64, minibatch windows from the Core's own episodes; gradients never reach LOOM's closed-form operators, the evaluator, or R003 artefacts",
+ "data_source": "synthetic CPU worlds of loom0.envs (+ new nous_h.worlds_ext energy worlds), Core-collected episodes only: dict(O, A, prop). No evaluator object, latent state, world parameter or noise-free target is reachable from training code.",
+ "budget": {
+  "max_optimizer_steps_per_cycle": 2000,
+  "max_cycles": 3,
+  "device": "CPU only",
+  "note": "follow-up runs record their own total step counts in RUN_META"
+ },
+ "information_boundary": "Core/learner input = Core episodes only. Evaluator outputs never feed fitting/selection/structure decisions. Oracle references EVALUATOR_ONLY.",
+ "seeds": "registry_r004/SEED_ALLOCATION_R004.json (944001-946999 DEV)",
+ "stop_rules": [
+  "latent collapse: min projected variance < 0.05 -> flag run",
+  "learned block fails LOOM prospective admission 2 cycles in a row -> stop that configuration's cycles",
+  "non-finite loss -> stop run, keep record"
+ ],
+ "checks_before_run": [
+  "autodiff finite-difference check max rel err < 1e-5",
+  "forward/gradient correspondence with R003 KJEPA numpy implementation at identical params/batch",
+  "R003 LOOM_full regression (root 942001 poly/pend: 0 field diffs)"
+ ],
+ "not_in_scope": [
+  "official ASTRA/OMEGA env or model",
+  "protected/confirmation seeds",
+  "official branch merge",
+  "official registry modification",
+  "confirmation verdicts"
+ ]
+}

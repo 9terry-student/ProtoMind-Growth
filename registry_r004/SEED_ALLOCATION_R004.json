@@ -1,0 +1,53 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-004 Koopman-JEPA x LOOM (NOUS-LOOM-H)",
+ "created_utc": "2026-11-29",
+ "provenance": "EXTERNAL_RESEARCH_AGENT",
+ "scope": "DEV seeds only. Confirmation seeds NOT allocated (SEED_REGISTRY new_confirmation: freeze code/protocol first, then fresh seeds).",
+ "official_registry_modified": false,
+ "seed_registry_sha256": "bd7bcb9690bf15475fc60494ace1abbd7336f79a3b8a98aafd3d55485394d253",
+ "collision_check": {
+  "range": [
+   944001,
+   946999
+  ],
+  "integers_in_registry_in_range": [],
+  "protected_confirmation_seeds_in_range": [],
+  "prior_studies_checked": [
+   "R001 SEED0=20261129000 namespace",
+   "R002 SEED0=20261129500 namespace",
+   "R003 941001-943999 (SEED_ALLOCATION_LOOM0.json)"
+  ],
+  "result": "NO_COLLISION"
+ },
+ "allocation": {
+  "P0_machine_and_gradient_checks": [
+   944001,
+   944099
+  ],
+  "P1_exploration_calibration": [
+   944101,
+   944499
+  ],
+  "B1_B3_B5_representation_and_competition": [
+   944501,
+   944999
+  ],
+  "B2_mutual_learning": [
+   945001,
+   945499
+  ],
+  "B4_law_discovery": [
+   945501,
+   945999
+  ],
+  "B6_reuse_library": [
+   946001,
+   946499
+  ],
+  "followups_and_independent_replication": [
+   946501,
+   946999
+  ]
+ },
+ "derivation": "np.random.SeedSequence(root).spawn(5) -> world/experience/evaluator/core/baselines (R003 evaluate.rngs, unchanged); gradient-model init and minibatch streams are derived from the core stream via SeedSequence(core_seed).spawn(k)"
+}
