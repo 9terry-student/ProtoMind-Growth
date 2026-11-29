@@ -1,0 +1,159 @@
+{
+ "contract": "SRPD V2 regression and fault-injection tests",
+ "new_environment_roots": 0,
+ "new_probes": 0,
+ "training": 0,
+ "optimizer_steps": 0,
+ "torch_executed": false,
+ "kaggle_qualification": false,
+ "tests": {
+  "T13_sigkill_resume_no_duplicate_episode": {
+   "passed": false,
+   "tier": "ARCHIVE_LEVEL_EXECUTED (real frozen world, archived levels; observed DEV 276001, p<32)",
+   "error": "AssertionError: tear(ledger) needs an unanchored last record",
+   "trace": "Traceback (most recent call last):\n  File \"/home/home1/srpd/pkg/SRPD_EXECUTION_PACKAGE_V2/srpd/srpd_v2_tests.py\", line 22, in run\n    o = fn(); ok = bool(o.pop(\"passed\"))\n  File \"/home/home1/srpd/pkg/SRPD_EXECUTION_PACKAGE_V2/srpd/srpd_v2_tests.py\", line 535, in t13\n    _tear(wd, tear); k[\"tear\"] = tear\n    ~~~~~^^^^^^^^^^\n  File \"/home/home1/srpd/pkg/SRPD_EXECUTION_PACKAGE_V2/srpd/srpd_v2_tests.py\", line 508, in _tear\n    assert len(lines) == a[\"seq\"] + 1, \"tear(ledger) needs an unanchored last record\"\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: tear(ledger) needs an unanchored last record\n"
+  },
+  "T18_tail_recovery_rules": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED (frozen sr_online2.Ledger on synthetic records; every non-allowed state must stay rejected and untouched)",
+   "seconds": 0.25,
+   "cases": {
+    "anchor_one_behind": {
+     "ok": true,
+     "recovered": [
+      "R2_ledger_anchor_advanced_by_one"
+     ],
+     "loads": [
+      true,
+      6
+     ],
+     "untouched": false
+    },
+    "partial_last_line": {
+     "ok": true,
+     "recovered": [
+      "R1_ledger_partial_line_cut"
+     ],
+     "loads": [
+      true,
+      6
+     ],
+     "untouched": false
+    },
+    "anchor_behind_AND_partial_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "JSONDecodeError"
+     ],
+     "untouched": true
+    },
+    "anchor_two_behind_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "anchor_ahead_truncation_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "unanchored_record_hash_invalid_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "unanchored_record_prev_mismatch_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "unanchored_record_seq_mismatch_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "edited_middle_record_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "genesis_only_anchor_missing": {
+     "ok": true,
+     "recovered": [
+      "R2_ledger_anchor_advanced_by_one"
+     ],
+     "loads": [
+      true,
+      1
+     ],
+     "untouched": false
+    },
+    "anchor_missing_with_records_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "anchor_corrupt_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "JSONDecodeError"
+     ],
+     "untouched": true
+    },
+    "partial_genesis_no_anchor": {
+     "ok": true,
+     "recovered": [
+      "R1_ledger_partial_line_cut_empty_ledger_removed"
+     ]
+    },
+    "journal_partial_cut": {
+     "ok": true,
+     "recovered": [
+      "R1_world_journal_partial_line_cut"
+     ]
+    },
+    "journal_complete_lines_never_touched": {
+     "ok": true
+    }
+   },
+   "recovery_record_logged": true
+  }
+ },
+ "n_pass": 1,
+ "n_tests": 2,
+ "all_passed": false,
+ "seconds": 19.0,
+ "python": "3.14.4 (main, Apr  8 2026, 04:02:31) [GCC 15.2.0]"
+}

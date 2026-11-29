@@ -1,0 +1,604 @@
+{
+ "tool": "srpd_local_live_pretest",
+ "evidence_tier": "LIVE_TORCH_EXECUTED(local) - NOT a Kaggle qualification",
+ "scope": "observed DEV environment 276001, probes p < 32, W1 and W2; Q2 I0, Q3 I1, Q4 I2, Q5 one live environment per family",
+ "not_executed": [
+  "Q1 Golden v1.2 replay",
+  "Q6 preflight on the target runtime",
+  "Kaggle QUALIFY"
+ ],
+ "counters": {
+  "new_environment_roots": 0,
+  "new_probes": 0,
+  "training": 0,
+  "optimizer_steps": 0,
+  "official_environments": 0
+ },
+ "status": "FAILED ['Q2_I0_W1', 'Q2_I0_W2'] (diagnostic continuation: QUALIFY would stop at Q2_I0_W1)",
+ "diagnostic_continue": true,
+ "first_failure": "Q2_I0_W1",
+ "package": {
+  "passed": true,
+  "mismatched_or_missing": [],
+  "unregistered_files": [],
+  "n_files": 99,
+  "package_sha256_of_files": "85dc6240ca85848b119cd3a871b04f21779b5fdce1b01b4f1b8de19918fc95f2",
+  "digest_recomputed": "85dc6240ca85848b119cd3a871b04f21779b5fdce1b01b4f1b8de19918fc95f2",
+  "manifest_sha256": "c578192ebc30cdf536677ab73b799bba1542fa776d340d03c1f9627e6455805d",
+  "version": "SRPD-V2-QUALIFY-CANDIDATE"
+ },
+ "inputs": {
+  "r41": {
+   "present": true,
+   "passed": true,
+   "bytes": 1051736820,
+   "sha256": "0c804b79adcb8c2dd7e6095084ea2c9a7e3724f8aaafbaeea88c8a80ec65d70e",
+   "path": "/home/home1/srpd/inputs/PM_ASTRA_NEXT_REV4_R41_DEV_RESULTS.zip",
+   "reason": null
+  },
+  "tau": {
+   "present": true,
+   "passed": true,
+   "bytes": 378630839,
+   "sha256": "7817ee3e01bcbe847dbb0978e9b21e3e8cb5d77ac99a8c05cfd57962da76167a",
+   "path": "/home/home1/srpd/inputs/TAU_Z_1_RESULTS.zip",
+   "reason": null
+  }
+ },
+ "r41_source": {
+  "raw_manifest_sha256": "daadbf95f41461db572c0342a0a3fcaa9e4f2827c46430e8b9935d350542a873",
+  "raw_manifest_files": 28,
+  "mismatched": [],
+  "package_manifest_identical": true,
+  "not_in_package": [
+   "PM_ASTRA_NEXT_REV4_R40_GAUGE_BOUNDARY_DECISION_KO.md",
+   "PM_ASTRA_NEXT_REV4_UNIFIED_ADDENDUM_KO.md",
+   "PM_ASTRA_NEXT_REV4_UNIFIED_CHATGPT_HANDOFF_KO.md",
+   "PM_ASTRA_NEXT_REV4_UNIFIED_DEV_CONTRACT_KO.md",
+   "R40_summary.json",
+   "branch_controls.py",
+   "branch_r41.py",
+   "final_gauge_auc.py",
+   "run_r41.py",
+   "smoke_runner.py",
+   "test_verdict.py",
+   "verdict_r41.py"
+  ],
+  "passed": true
+ },
+ "worker_fingerprint_identity_sha256": "1a75dd2c344c6d568f2b9a9960075e4c99bbb0c5883531e566378c8c160c551c",
+ "fingerprint_error": null,
+ "runtime": {
+  "python": "3.14.4 (main, Apr  8 2026, 04:02:31) [GCC 15.2.0]",
+  "platform": "Linux-6.18.33.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "torch": "2.15.0+cpu"
+ },
+ "checks": {
+  "Q2_I0_W1": {
+   "passed": false,
+   "per_model_view": {
+    "276001": {
+     "passed": false,
+     "maxabs": 5.052301466079712e-09,
+     "per_candidate": {
+      "mix": 3.958272820625552e-09,
+      "k1": 9.547918011776346e-15,
+      "k2": 5.052301466079712e-09
+     },
+     "tol": 1e-10
+    },
+    "276002": {
+     "passed": false,
+     "maxabs": 1.4948123849833905e-09,
+     "per_candidate": {
+      "mix": 5.189929042082042e-10,
+      "k1": 6.217248937900877e-15,
+      "k2": 1.4948123849833905e-09
+     },
+     "tol": 1e-10
+    },
+    "276003": {
+     "passed": false,
+     "maxabs": 1.463119558842152e-08,
+     "per_candidate": {
+      "mix": 3.183979746523846e-09,
+      "k1": 9.992007221626409e-15,
+      "k2": 1.463119558842152e-08
+     },
+     "tol": 1e-10
+    },
+    "276004": {
+     "passed": false,
+     "maxabs": 5.769435929003919e-09,
+     "per_candidate": {
+      "mix": 6.582572403823761e-10,
+      "k1": 9.992007221626409e-15,
+      "k2": 5.769435929003919e-09
+     },
+     "tol": 1e-10
+    },
+    "276005": {
+     "passed": false,
+     "maxabs": 4.349250293245177e-09,
+     "per_candidate": {
+      "mix": 8.416868868543759e-10,
+      "k1": 6.661338147750939e-15,
+      "k2": 4.349250293245177e-09
+     },
+     "tol": 1e-10
+    },
+    "276006": {
+     "passed": false,
+     "maxabs": 3.3164335166979697e-09,
+     "per_candidate": {
+      "mix": 7.362747772576839e-10,
+      "k1": 7.105427357601002e-15,
+      "k2": 3.3164335166979697e-09
+     },
+     "tol": 1e-10
+    },
+    "276007": {
+     "passed": false,
+     "maxabs": 9.343058104960278e-09,
+     "per_candidate": {
+      "mix": 9.98315846656439e-10,
+      "k1": 8.43769498715119e-15,
+      "k2": 9.343058104960278e-09
+     },
+     "tol": 1e-10
+    },
+    "276008": {
+     "passed": false,
+     "maxabs": 1.985092561163082e-08,
+     "per_candidate": {
+      "mix": 3.760287803356022e-09,
+      "k1": 1.2434497875801753e-14,
+      "k2": 1.985092561163082e-08
+     },
+     "tol": 1e-10
+    }
+   },
+   "diagonal": {
+    "passed": false,
+    "maxabs": 5.052301466079712e-09,
+    "per_candidate": {
+     "mix": 3.958272820625552e-09,
+     "k1": 9.547918011776346e-15,
+     "k2": 5.052301466079712e-09
+    },
+    "tol": 1e-10
+   },
+   "max_offdiag": 1.985092561163082e-08,
+   "import_origins_bad": {},
+   "reason": null
+  },
+  "Q3_I1_W1": {
+   "passed": true,
+   "structural_mask": {
+    "passed": true,
+    "masked_last_row_zero": true,
+    "prefix_chain_consistent": true
+   },
+   "combos": {
+    "g0_T4_k0": {
+     "passed": true,
+     "checks": {
+      "I1a_other_probes_noise": 0.0,
+      "I1b_other_laws_noise": 0.0,
+      "I1c_singleton_vs_batch": 2.7755575615628914e-17,
+      "I1d_probe_permutation": 1.1102230246251565e-16,
+      "I1e_adapter_equals_store_builder": 0.0
+     },
+     "tol": 1e-12
+    },
+    "g1_T12_k15": {
+     "passed": true,
+     "checks": {
+      "I1a_other_probes_noise": 0.0,
+      "I1b_other_laws_noise": 0.0,
+      "I1c_singleton_vs_batch": 2.220446049250313e-16,
+      "I1d_probe_permutation": 4.440892098500626e-16,
+      "I1e_adapter_equals_store_builder": 0.0
+     },
+     "tol": 1e-12
+    },
+    "g2_T24_k31": {
+     "passed": true,
+     "checks": {
+      "I1a_other_probes_noise": 0.0,
+      "I1b_other_laws_noise": 0.0,
+      "I1c_singleton_vs_batch": 1.3322676295501878e-15,
+      "I1d_probe_permutation": 4.440892098500626e-16,
+      "I1e_adapter_equals_store_builder": 0.0
+     },
+     "tol": 1e-12
+    }
+   },
+   "DIAGNOSTIC_AFTER_FAILURE": "QUALIFY would have stopped at Q2_I0_W1"
+  },
+  "Q4_I2_W1": {
+   "passed": true,
+   "structural_mask": {
+    "passed": true,
+    "masked_last_row_zero": true,
+    "prefix_chain_consistent": true
+   },
+   "combos": {
+    "g0_T4_k0": {
+     "passed": true,
+     "checks": {
+      "I2a_future_prefix_replaced": 0.0,
+      "I2b_future_outcomes_altered": 0.0,
+      "I2c_masked_fields_noise": 0.0
+     },
+     "tol": 1e-12
+    },
+    "g1_T12_k15": {
+     "passed": true,
+     "checks": {
+      "I2a_future_prefix_replaced": 0.0,
+      "I2b_future_outcomes_altered": 0.0,
+      "I2c_masked_fields_noise": 0.0
+     },
+     "tol": 1e-12
+    },
+    "g2_T24_k31": {
+     "passed": true,
+     "checks": {
+      "I2a_future_prefix_replaced": 0.0,
+      "I2b_future_outcomes_altered": 0.0,
+      "I2c_masked_fields_noise": 0.0
+     },
+     "tol": 1e-12
+    }
+   },
+   "DIAGNOSTIC_AFTER_FAILURE": "QUALIFY would have stopped at Q2_I0_W1"
+  },
+  "Q2_I0_W2": {
+   "passed": false,
+   "per_model_view": {
+    "276001": {
+     "passed": false,
+     "maxabs": 1.499429330698021e-10,
+     "per_candidate": {
+      "mix": 1.4994283592528745e-10,
+      "k1": 9.492406860545088e-15,
+      "k2": 1.499429330698021e-10
+     },
+     "tol": 1e-10
+    },
+    "276002": {
+     "passed": true,
+     "maxabs": 1.2784218128558678e-13,
+     "per_candidate": {
+      "mix": 1.2784218128558678e-13,
+      "k1": 4.0245584642661925e-15,
+      "k2": 1.2734258092450546e-13
+     },
+     "tol": 1e-10
+    },
+    "276003": {
+     "passed": true,
+     "maxabs": 2.6401103525586223e-13,
+     "per_candidate": {
+      "mix": 2.6401103525586223e-13,
+      "k1": 1.3100631690576847e-14,
+      "k2": 1.5654144647214707e-13
+     },
+     "tol": 1e-10
+    },
+    "276004": {
+     "passed": false,
+     "maxabs": 6.539420116524752e-10,
+     "per_candidate": {
+      "mix": 6.539420116524752e-10,
+      "k1": 1.1435297153639112e-14,
+      "k2": 5.108364287131906e-10
+     },
+     "tol": 1e-10
+    },
+    "276005": {
+     "passed": false,
+     "maxabs": 1.220726342232581e-08,
+     "per_candidate": {
+      "mix": 1.220726342232581e-08,
+      "k1": 6.8833827526759706e-15,
+      "k2": 2.7590603829397153e-09
+     },
+     "tol": 1e-10
+    },
+    "276006": {
+     "passed": true,
+     "maxabs": 4.1775263803778273e-13,
+     "per_candidate": {
+      "mix": 3.4484914923638144e-13,
+      "k1": 7.327471962526033e-15,
+      "k2": 4.1775263803778273e-13
+     },
+     "tol": 1e-10
+    },
+    "276007": {
+     "passed": false,
+     "maxabs": 1.3919699282105569e-09,
+     "per_candidate": {
+      "mix": 1.3919699282105569e-09,
+      "k1": 2.0872192862952943e-14,
+      "k2": 1.3823096556286885e-09
+     },
+     "tol": 1e-10
+    },
+    "276008": {
+     "passed": true,
+     "maxabs": 5.104111577836079e-13,
+     "per_candidate": {
+      "mix": 2.742805982336449e-13,
+      "k1": 8.215650382226158e-15,
+      "k2": 5.104111577836079e-13
+     },
+     "tol": 1e-10
+    }
+   },
+   "diagonal": {
+    "passed": false,
+    "maxabs": 1.499429330698021e-10,
+    "per_candidate": {
+     "mix": 1.4994283592528745e-10,
+     "k1": 9.492406860545088e-15,
+     "k2": 1.499429330698021e-10
+    },
+    "tol": 1e-10
+   },
+   "max_offdiag": 1.220726342232581e-08,
+   "import_origins_bad": {},
+   "reason": null,
+   "DIAGNOSTIC_AFTER_FAILURE": "QUALIFY would have stopped at Q2_I0_W1"
+  },
+  "Q3_I1_W2": {
+   "passed": true,
+   "structural_mask": {
+    "passed": true,
+    "masked_last_row_zero": true,
+    "prefix_chain_consistent": true
+   },
+   "combos": {
+    "g0_T4_k0": {
+     "passed": true,
+     "checks": {
+      "I1a_other_probes_noise": 0.0,
+      "I1b_other_laws_noise": 0.0,
+      "I1c_singleton_vs_batch": 2.220446049250313e-16,
+      "I1d_probe_permutation": 5.828670879282072e-16,
+      "I1e_adapter_equals_store_builder": 0.0
+     },
+     "tol": 1e-12
+    },
+    "g1_T12_k15": {
+     "passed": true,
+     "checks": {
+      "I1a_other_probes_noise": 0.0,
+      "I1b_other_laws_noise": 0.0,
+      "I1c_singleton_vs_batch": 6.938893903907228e-17,
+      "I1d_probe_permutation": 1.3877787807814457e-16,
+      "I1e_adapter_equals_store_builder": 0.0
+     },
+     "tol": 1e-12
+    },
+    "g2_T24_k31": {
+     "passed": true,
+     "checks": {
+      "I1a_other_probes_noise": 0.0,
+      "I1b_other_laws_noise": 0.0,
+      "I1c_singleton_vs_batch": 1.1102230246251565e-16,
+      "I1d_probe_permutation": 2.220446049250313e-16,
+      "I1e_adapter_equals_store_builder": 0.0
+     },
+     "tol": 1e-12
+    }
+   },
+   "DIAGNOSTIC_AFTER_FAILURE": "QUALIFY would have stopped at Q2_I0_W1"
+  },
+  "Q4_I2_W2": {
+   "passed": true,
+   "structural_mask": {
+    "passed": true,
+    "masked_last_row_zero": true,
+    "prefix_chain_consistent": true
+   },
+   "combos": {
+    "g0_T4_k0": {
+     "passed": true,
+     "checks": {
+      "I2a_future_prefix_replaced": 0.0,
+      "I2b_future_outcomes_altered": 0.0,
+      "I2c_masked_fields_noise": 0.0
+     },
+     "tol": 1e-12
+    },
+    "g1_T12_k15": {
+     "passed": true,
+     "checks": {
+      "I2a_future_prefix_replaced": 0.0,
+      "I2b_future_outcomes_altered": 0.0,
+      "I2c_masked_fields_noise": 0.0
+     },
+     "tol": 1e-12
+    },
+    "g2_T24_k31": {
+     "passed": true,
+     "checks": {
+      "I2a_future_prefix_replaced": 0.0,
+      "I2b_future_outcomes_altered": 0.0,
+      "I2c_masked_fields_noise": 0.0
+     },
+     "tol": 1e-12
+    }
+   },
+   "DIAGNOSTIC_AFTER_FAILURE": "QUALIFY would have stopped at Q2_I0_W1"
+  },
+  "Q5_live_env_W1": {
+   "passed": true,
+   "checks": {
+    "verify_env": true,
+    "verify_env_reasons": [],
+    "test_state_constant": true,
+    "test_update_refused": true,
+    "oracle_access_equals_issued": true,
+    "shadow_all_defer": true,
+    "all_policies_scored": true,
+    "evaluator_after_seal": true,
+    "update_rows_per_G": true
+   },
+   "update_per_G_bin": {
+    "0": {
+     "0": 224,
+     "1": 32
+    },
+    "1": {
+     "0": 179,
+     "1": 77
+    },
+    "2": {
+     "0": 148,
+     "1": 108
+    }
+   },
+   "ledger_head": "71f41d2ee10b13c621c8adea92e05a064b169fecd1e680cb839b5500a125e406",
+   "store_sha256": "f32defb4c7d32d8fba043edabb3d7659e73d6ee744311585fe9fc0b50f3e904e",
+   "summary": {
+    "records": 3077,
+    "head": "71f41d2ee10b13c621c8adea92e05a064b169fecd1e680cb839b5500a125e406",
+    "facts_per_stage": {
+     "UPDATE": 768,
+     "DECISION": 384,
+     "TEST": 384
+    },
+    "journal": {
+     "issue": 1536,
+     "reveal": 1536,
+     "stage": 2,
+     "seal": 1,
+     "reissue": 0
+    },
+    "oracle_served": 1536,
+    "tail_recoveries": {}
+   },
+   "B_decisions": {
+    "0": {
+     "0": "DEFER",
+     "1": "DEFER"
+    },
+    "1": {
+     "0": "ACCEPT",
+     "1": "DEFER"
+    },
+    "2": {
+     "0": "ACCEPT",
+     "1": "ACCEPT"
+    }
+   },
+   "report_only": {
+    "both_bins_every_G": true
+   },
+   "DIAGNOSTIC_AFTER_FAILURE": "QUALIFY would have stopped at Q2_I0_W1"
+  },
+  "Q5_live_env_W2": {
+   "passed": true,
+   "checks": {
+    "verify_env": true,
+    "verify_env_reasons": [],
+    "test_state_constant": true,
+    "test_update_refused": true,
+    "oracle_access_equals_issued": true,
+    "shadow_all_defer": true,
+    "all_policies_scored": true,
+    "evaluator_after_seal": true,
+    "update_rows_per_G": true
+   },
+   "update_per_G_bin": {
+    "0": {
+     "0": 89,
+     "1": 167
+    },
+    "1": {
+     "0": 49,
+     "1": 207
+    },
+    "2": {
+     "0": 55,
+     "1": 201
+    }
+   },
+   "ledger_head": "79e4b3ded963f1b095d05c3d89de89adbaa57c09b1beed4e8177ce9b8de34160",
+   "store_sha256": "aa4c7d88b81db79a918325f1037726c0b12893b137298b36c2734533e796228a",
+   "summary": {
+    "records": 3077,
+    "head": "79e4b3ded963f1b095d05c3d89de89adbaa57c09b1beed4e8177ce9b8de34160",
+    "facts_per_stage": {
+     "UPDATE": 768,
+     "DECISION": 384,
+     "TEST": 384
+    },
+    "journal": {
+     "issue": 1536,
+     "reveal": 1536,
+     "stage": 2,
+     "seal": 1,
+     "reissue": 0
+    },
+    "oracle_served": 1536,
+    "tail_recoveries": {}
+   },
+   "B_decisions": {
+    "0": {
+     "0": "DEFER",
+     "1": "DEFER"
+    },
+    "1": {
+     "0": "DEFER",
+     "1": "DEFER"
+    },
+    "2": {
+     "0": "DEFER",
+     "1": "DEFER"
+    }
+   },
+   "report_only": {
+    "both_bins_every_G": true
+   },
+   "DIAGNOSTIC_AFTER_FAILURE": "QUALIFY would have stopped at Q2_I0_W1"
+  }
+ },
+ "timing": {
+  "store_levels_W1": {
+   "wall": 80.93963193893433,
+   "cpu": 80.88,
+   "models": 8,
+   "P": 32
+  },
+  "store_levels_W2": {
+   "wall": 82.98838090896606,
+   "cpu": 82.95999999999998,
+   "models": 8,
+   "P": 32
+  },
+  "env_run_W1": {
+   "wall": 69.52766132354736,
+   "cpu": 55.37999999999997,
+   "episodes": 1536
+  },
+  "env_run_W2": {
+   "wall": 47.834810972213745,
+   "cpu": 34.75999999999999,
+   "episodes": 1536
+  }
+ },
+ "official_cost_projection": {
+  "cpu_hours": 9.030399999999998,
+  "cpu_hours_limit": 24.0,
+  "within_cpu": true,
+  "wall_hours_at_4_workers": 2.2575999999999996,
+  "wall_hours_limit": 6.0,
+  "basis": "Q5 measured, linear scaling"
+ },
+ "seconds": 296.0
+}

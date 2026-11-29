@@ -1,0 +1,192 @@
+{
+ "title": "SRPD V2 QUALIFY candidate - evidence manifest",
+ "created_utc": "2026-11-29T16:14:05Z",
+ "tiers_legend": [
+  "IMPLEMENTED",
+  "STATICALLY_VERIFIED",
+  "FIXTURE_TESTED",
+  "MOCK_PLUMBING_TESTED",
+  "ARCHIVE_LEVEL_EXECUTED",
+  "LIVE_TORCH_EXECUTED(local)",
+  "KAGGLE_QUALIFIED",
+  "NOT_EXECUTED"
+ ],
+ "kaggle_qualified": false,
+ "files": {
+  "SRPD_EXECUTION_PACKAGE_V2.zip": {
+   "bytes": 2378735,
+   "sha256": "437f8bec223ac2318e5137450514e2d3a0a27794646eaea4dfc4c300723f6264",
+   "origin": "built by srpd/build_package.py from git 7ae42fd (package tree without .git); 99 files; package_sha256_of_files 85dc6240ca85848b119cd3a871b04f21779b5fdce1b01b4f1b8de19918fc95f2; supersedes V1 af944d8d",
+   "tier": "IMPLEMENTED + FIXTURE_TESTED + ARCHIVE_LEVEL_EXECUTED (preflight 18/18, V2 tests 18/18) + LIVE_TORCH_EXECUTED(local) Q2-Q5; KAGGLE_QUALIFIED: NOT_EXECUTED"
+  },
+  "SRPD_KAGGLE_CPU_QUALIFY_CANDIDATE_V2.ipynb": {
+   "bytes": 3447065,
+   "sha256": "f5e850a11f5d064bcc916c87dfd353d3b5b4049cb91dba3701990fde023e0955",
+   "origin": "tools/build_notebook.py; embeds the package ZIP (base64, SHA pinned); cell 1 STAGE=VERIFY, QUALIFY_APPROVAL_SHA256=None",
+   "tier": "FIXTURE_TESTED (local notebook execution: VERIFY with inputs, QUALIFY locked, foreign approval refused, missing approval file); Kaggle: NOT_EXECUTED"
+  },
+  "SRPD_MAKE_QUALIFY_APPROVAL.py": {
+   "bytes": 2854,
+   "sha256": "710023cbe877eb0f3e0f29090de058622e35403c49ffe16d5ca130d1c305fcb8",
+   "origin": "SRPD_V2_WIP template with package digest, package ZIP SHA and notebook SHA filled",
+   "tier": "STATICALLY_VERIFIED (not executed by Claude: approval is issued only by the user)"
+  },
+  "SRPD_V1_TO_V2_SOURCE.diff": {
+   "bytes": 277576,
+   "sha256": "81799cc4362243108137de6c44a911417173c505620e9ee96cd66e477d9374c6",
+   "origin": "git diff 4e76a93 (V1 af944d8d, verified equal to the V1 ZIP) .. 7ae42fd, .py/.json/.md, manifest excluded",
+   "tier": "STATICALLY_VERIFIED"
+  },
+  "SRPD_V2_CHANGE_CONTRACT_KO.md": {
+   "bytes": 6788,
+   "sha256": "3e9f4aeb815339e24303f2bb8bf248570b76145024ebc4c2c4ed5c79e85558c2",
+   "origin": "Claude Code, 2026-11-30",
+   "tier": "REPORT (criteria unchanged)"
+  },
+  "SRPD_V2_DEV_TOOLS.zip": {
+   "bytes": 17935,
+   "sha256": "9df64e51fea0086b2a2d792a8a9a3b118651ad6bf4bd8951a2df8cc87f62b4a8",
+   "origin": "developer tools outside the Kaggle package (notebook builder, local live pre-test, I0 diagnostic, provenance, manifest, notebook local executor, WSL harness)",
+   "tier": "IMPLEMENTED (used to produce this release)"
+  },
+  "SRPD_V2_FINAL_REPORT_KO.md": {
+   "bytes": 20476,
+   "sha256": "aca39c806ae3e1cf97ab1420fc6cd2cfa77d1ce7e04a4663641ca5d8c75fda32",
+   "origin": "Claude Code, 2026-11-30",
+   "tier": "REPORT"
+  },
+  "SRPD_V2_GOLDEN12_PROVENANCE.json": {
+   "bytes": 13181,
+   "sha256": "34bb85b2a02895d27bb1b6fc07bb064161b89eb7a89c1330fcdc6e8ed25fb123",
+   "origin": "tools/make_golden12_provenance.py on the final package; GitHub v1.2 Colab notebook (commit e667ef98) and Drive v1.1 Kaggle notebook embedded packages; Drive Colab SR_GOLDEN_1_2_RESULTS",
+   "tier": "STATICALLY_VERIFIED + ARCHIVE_LEVEL_EXECUTED (external judge on the real Colab result); Golden replay on Kaggle NOT_EXECUTED"
+  },
+  "SRPD_V2_HISTORY.bundle": {
+   "bytes": 2364775,
+   "sha256": "39c848cfc8240f0ed765c4f104b9a2244db7427be3f47277bd63c1feb6723f20",
+   "origin": "git bundle --all: 4e76a93 V1 baseline, 43a1f9c WIP, bf1012f N7/N8/imports/report fields, 7ae42fd N9 + manifest",
+   "tier": "STATICALLY_VERIFIED (git bundle verify)"
+  },
+  "SRPD_V2_RUN_INSTRUCTIONS_KO.md": {
+   "bytes": 5610,
+   "sha256": "9c7bfffdb7ef133bd6717c33871595e23d04ec98005b981c1257770c55f370e4",
+   "origin": "Claude Code, 2026-11-30",
+   "tier": "REPORT"
+  },
+  "SRPD_V2_TEST_RAW_RESULTS.zip": {
+   "bytes": 39039510,
+   "sha256": "c2c9c56bbd3fce61ba657185acae9207ba688ea6030a6d0888e51ce6bfb872bb",
+   "origin": "raw JSON/log of: final preflight 18/18, final V2 tests 18/18, T13 history (pre-N8-fix FAIL, fixes), local live pre-tests 1-5 (N9 evidence) and final, I0 runtime diagnostics (py3.13/torch2.14.1 and py3.14/torch2.15), notebook fixture runs, input re-verification; contains its own SHA256SUMS.txt",
+   "tier": "ARCHIVE_LEVEL_EXECUTED + LIVE_TORCH_EXECUTED(local) raw evidence"
+  }
+ },
+ "missing": [],
+ "unspecified": [],
+ "counters": {
+  "new_official_roots": 0,
+  "new_probes": 0,
+  "training": 0,
+  "optimizer_steps": 0,
+  "environments_64_executed": 0,
+  "independent_confirmation_access": 0,
+  "scientific_verdict_changes": 0
+ },
+ "inputs_reverified": {
+  "PM_ASTRA_NEXT_REV4_R41_DEV_RESULTS.zip": {
+   "bytes": 1051736820,
+   "sha256": "0c804b79adcb8c2dd7e6095084ea2c9a7e3724f8aaafbaeea88c8a80ec65d70e",
+   "origin": "Drive ProtoMind_TAU_Z_INPUT/",
+   "expected_sha256": "0c804b79adcb8c2dd7e6095084ea2c9a7e3724f8aaafbaeea88c8a80ec65d70e",
+   "matches_expected": true,
+   "tier": "INPUT (SHA recomputed 2026-11-30)"
+  },
+  "TAU_Z_1_RESULTS.zip": {
+   "bytes": 378630839,
+   "sha256": "7817ee3e01bcbe847dbb0978e9b21e3e8cb5d77ac99a8c05cfd57962da76167a",
+   "origin": "Drive ProtoMind_TAU_Z_OUTPUT/TAU_Z_1_COLAB_6rrjx4j5/ (original container)",
+   "expected_sha256": "7817ee3e01bcbe847dbb0978e9b21e3e8cb5d77ac99a8c05cfd57962da76167a",
+   "matches_expected": true,
+   "tier": "INPUT (SHA recomputed 2026-11-30)"
+  },
+  "SRPD_EXECUTION_PACKAGE.zip (V1)": {
+   "bytes": 593216,
+   "sha256": "af944d8da38dd68d3eee709d5e9ea74166a486f38124f42af885304085abb3d3",
+   "origin": "Drive .../SRPD_FINAL/",
+   "expected_sha256": "af944d8da38dd68d3eee709d5e9ea74166a486f38124f42af885304085abb3d3",
+   "matches_expected": true,
+   "tier": "INPUT (SHA recomputed 2026-11-30)"
+  },
+  "SRPD_EVIDENCE_MANIFEST.json (V1)": {
+   "bytes": 23178,
+   "sha256": "09711231b1b50e4599642c2fd24e97af5818f79fe8a5128affa1fcbd16357e6c",
+   "origin": "Drive .../SRPD_FINAL/",
+   "expected_sha256": "09711231b1b50e4599642c2fd24e97af5818f79fe8a5128affa1fcbd16357e6c",
+   "matches_expected": true,
+   "tier": "INPUT (SHA recomputed 2026-11-30)"
+  },
+  "SRPD_KAGGLE_CPU_LOCKED.ipynb (V1, not overwritten)": {
+   "bytes": 811868,
+   "sha256": "1cfd59ec1fde808dc4ba6836599e51fa3533ebb1ac26f8a6ed86a0468e08d736",
+   "origin": "Drive .../SRPD_FINAL/",
+   "expected_sha256": "1cfd59ec1fde808dc4ba6836599e51fa3533ebb1ac26f8a6ed86a0468e08d736",
+   "matches_expected": true,
+   "tier": "INPUT (SHA recomputed 2026-11-30)"
+  },
+  "RESEARCH_006_FM_03_RAW_ARRAYS_AND_COVARIANCE.zip": {
+   "bytes": 24242097,
+   "sha256": "4a216dce585a640e5bf774a3d101a9c853ca4cb035c14f6bc1be132e92b7a7b5",
+   "origin": "Drive .../Research 006 \u2014 Stage 0a failure mechanism/",
+   "expected_sha256": "4a216dce585a640e5bf774a3d101a9c853ca4cb035c14f6bc1be132e92b7a7b5",
+   "matches_expected": true,
+   "tier": "INPUT (SHA recomputed 2026-11-30)"
+  },
+  "GR_08_CODE_AND_RAW_RESULTS.zip": {
+   "bytes": 520027,
+   "sha256": "3709299e68f829fc9183cf7b62797184f498b2747cfd8cc80af82f0b40d9e308",
+   "origin": "Drive .../GOLDEN_RELEASE_R4_CONNECTION/",
+   "expected_sha256": "3709299e68f829fc9183cf7b62797184f498b2747cfd8cc80af82f0b40d9e308",
+   "matches_expected": true,
+   "tier": "INPUT (SHA recomputed 2026-11-30)"
+  },
+  "A_FROZEN_FULLFIT_STATE.json": {
+   "bytes": 917,
+   "sha256": "de6efcecda09686c87ceb5bdf8f4062f93f5497048682cd4d48dd15255279c28",
+   "origin": "Drive .../SRPD_FINAL/supporting/",
+   "expected_sha256": "de6efcecda09686c87ceb5bdf8f4062f93f5497048682cd4d48dd15255279c28",
+   "matches_expected": true,
+   "tier": "INPUT (SHA recomputed 2026-11-30)"
+  },
+  "golden12/validator_overlay.py": {
+   "bytes": 7853,
+   "sha256": "db87828c4cd3419f214f7609706ea35953e06c33944877ad05f4fd1ea2741feb",
+   "origin": "Drive ProtoMind_GOLDEN_OUTPUT/SR_GOLDEN_1_2_COLAB_l7t9f5gs/SR_GOLDEN_1_2_RESULTS/",
+   "expected_sha256": "db87828c4cd3419f214f7609706ea35953e06c33944877ad05f4fd1ea2741feb",
+   "matches_expected": true,
+   "tier": "INPUT (SHA recomputed 2026-11-30)"
+  },
+  "golden12/runner_overlay.py": {
+   "bytes": 8796,
+   "sha256": "bf297db4a602687c4c3ea74f368cc7708e29af1af056905cd07b137c9f790e6c",
+   "origin": "same",
+   "expected_sha256": "bf297db4a602687c4c3ea74f368cc7708e29af1af056905cd07b137c9f790e6c",
+   "matches_expected": true,
+   "tier": "INPUT (SHA recomputed 2026-11-30)"
+  },
+  "golden12/src/SOURCE_MANIFEST.json": {
+   "bytes": 2799,
+   "sha256": "daadbf95f41461db572c0342a0a3fcaa9e4f2827c46430e8b9935d350542a873",
+   "origin": "same",
+   "expected_sha256": "daadbf95f41461db572c0342a0a3fcaa9e4f2827c46430e8b9935d350542a873",
+   "matches_expected": true,
+   "tier": "INPUT (SHA recomputed 2026-11-30)"
+  },
+  "golden12/replay/GOLDEN_REPLAY_RESULT.json": {
+   "bytes": 183101,
+   "sha256": "d921d10030fdc01e8c845dd6cee8ebae2154b709920e78930b03f8b530b6749d",
+   "origin": "same (real Colab result)",
+   "expected_sha256": null,
+   "matches_expected": null,
+   "tier": "INPUT (SHA recomputed 2026-11-30)"
+  }
+ }
+}

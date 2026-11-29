@@ -1,0 +1,284 @@
+{
+ "title": "SR-GOLDEN-1.2 composition provenance (SRPD V2)",
+ "note": "Golden v1.2 is NOT a standalone ZIP: original v1.1 ZIP + 2 overlays + stage0a.verify source extraction + recorded run_golden argument vector.  No replay was executed by this tool.",
+ "components": {
+  "original_zip": {
+   "path": "deps/golden12/SR_GOLDEN_1_1_PACKAGE.zip",
+   "bytes": 65240,
+   "sha256": "4e7df56005d5079fef013ac9bfa83a7230cf8c432ca43772ca80162f6b610022"
+  },
+  "validator_overlay": {
+   "path": "deps/golden12/validator_overlay.py",
+   "bytes": 7853,
+   "target": "golden/validate.py",
+   "before_sha256": "5969777754e94aba6f76e9971e3d73a92900fe1ff29037e597970c8b23c80969",
+   "sha256": "db87828c4cd3419f214f7609706ea35953e06c33944877ad05f4fd1ea2741feb"
+  },
+  "runner_overlay": {
+   "path": "deps/golden12/runner_overlay.py",
+   "bytes": 8796,
+   "target": "golden/run_golden.py",
+   "before_sha256": "81cb88c3a4c642988bfd86da5571c2c667497635d92cec4dc7e904dc30d0ce6c",
+   "sha256": "bf297db4a602687c4c3ea74f368cc7708e29af1af056905cd07b137c9f790e6c"
+  }
+ },
+ "invariant_lines": [
+  "TOL_IDENTITY = 1e-12",
+  "TOL_REPLAY = 1e-5",
+  "G, T_, L, P, K = 3, 5, 16, 32, 32"
+ ],
+ "composition": {
+  "contract": "SR-GOLDEN-1.2",
+  "components": {
+   "original_zip": {
+    "path": "deps/golden12/SR_GOLDEN_1_1_PACKAGE.zip",
+    "bytes": 65240,
+    "sha256": "4e7df56005d5079fef013ac9bfa83a7230cf8c432ca43772ca80162f6b610022"
+   },
+   "validator_overlay": {
+    "path": "deps/golden12/validator_overlay.py",
+    "bytes": 7853,
+    "sha256": "db87828c4cd3419f214f7609706ea35953e06c33944877ad05f4fd1ea2741feb"
+   },
+   "runner_overlay": {
+    "path": "deps/golden12/runner_overlay.py",
+    "bytes": 8796,
+    "sha256": "bf297db4a602687c4c3ea74f368cc7708e29af1af056905cd07b137c9f790e6c"
+   }
+  },
+  "steps": [
+   {
+    "replace": "golden/validate.py",
+    "before_sha256": "5969777754e94aba6f76e9971e3d73a92900fe1ff29037e597970c8b23c80969",
+    "after_sha256": "db87828c4cd3419f214f7609706ea35953e06c33944877ad05f4fd1ea2741feb",
+    "changed_lines": 50
+   },
+   {
+    "replace": "golden/run_golden.py",
+    "before_sha256": "81cb88c3a4c642988bfd86da5571c2c667497635d92cec4dc7e904dc30d0ce6c",
+    "after_sha256": "bf297db4a602687c4c3ea74f368cc7708e29af1af056905cd07b137c9f790e6c",
+    "changed_lines": 2
+   }
+  ],
+  "original_members": {
+   "a3/stage0a/FROZEN_MANIFEST.json": "94d049314ff7f89117d0d8aabb1acdb1fb3c312b9691520b3222122985e6c347",
+   "a3/stage0a/__init__.py": "f4c3cdfcab7b6c99c4486e3de76463f691ddb85479d51731903dd86e0e4f3f09",
+   "a3/stage0a/analyze.py": "114be9270fe50ad0bc7c6ac5ba53c87ef9b861119bad18a4c30847ada42cbbaa",
+   "a3/stage0a/collect_meta.py": "1e886a71d0f06b782a52af59419364e1d0d3eb863d0791440aea926bb0bd90d3",
+   "a3/stage0a/common.py": "c119ac980246b1541ab6a7f13ffe3b67b33405576c3e1bec04ebcbbc987b41e5",
+   "a3/stage0a/integrity.py": "87edb42b3c8eddf5a702c9de7abca34da34cd0144d04f9599954b2c5ac156af9",
+   "a3/stage0a/milestone.py": "efffdc29da7d6130db5f4d9dfe625f4e92acf957c07b16d75c37154d5c235d68",
+   "a3/stage0a/predict.py": "5a36a838db0f334f248d8303133b8256f835cc0d5b2bf2ffc3244d6e234d838e",
+   "a3/stage0a/run_all.py": "2c020a09fad8fbf76faa2679f7c029501386ef462b6dc33e362e5c64026dd5f2",
+   "a3/stage0a/score.py": "c614295d2809e5f236aaeb28b6ae09708aed6b5a7fe141c0ec2a96db26cc6f3d",
+   "a3/stage0a/selftest.py": "60bf6ddd2916b9bf2bd188ac9123a0e1b560a28746fa651c2d998483c3071e98",
+   "a3/stage0a/targets.py": "ba8297d2e06d42527a382e4c02c5c8fe55f87bc0f3c62bca0f08c44a4aca2ab9",
+   "a3/stage0a/targets_run.py": "dc69710e34d53854dc04ae07ba97d2e9a9a727b855e10faccf9da21f600a6bc7",
+   "a3/stage0a/verify.py": "040f20e72c53d4ae20fd3639359430df1815f612ef1361cb97a3c69c75695445",
+   "a3/test_a3_faults.py": "895b36129353dbcf00198f0df70f735e4a18d0adfb5572b2a7e1a524a4c5fb5a",
+   "golden/compare.py": "4344a06c2033f9ba90105ad09341aaee33424769d1dc9bafe3c8ba832bec1aea",
+   "golden/fingerprint.py": "366375d59b3ea555f6f7404046584ebf9432a85dffe1e28d122b5b6f465efc1d",
+   "golden/job_wrapper.py": "2eccc950b6925ce42f83c57e402273b3ba1ec7755fa7a757c9e047476fdc84ac",
+   "golden/knife_edge.py": "066376efc65dc4a976368de5cc33c850e42e65897c3a73a45b2fcd1c15084615",
+   "golden/run_golden.py": "81cb88c3a4c642988bfd86da5571c2c667497635d92cec4dc7e904dc30d0ce6c",
+   "golden/validate.py": "5969777754e94aba6f76e9971e3d73a92900fe1ff29037e597970c8b23c80969",
+   "r006lvl/BASELINE_SPEC_BL1.json": "bde5c18b697b304196c534d6968a82cbd58d97377355a92a176cb6aeb8d2e97e",
+   "r006lvl/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "r006lvl/analysis.py": "d6474130ddf190bd9710f2bf60d58f3b0ebe8b50bfba04737986ee4053578cee",
+   "r006lvl/bl1.py": "a49b32854549b50e36b8d7cb434a0c32667c4edcbc5141264bffcfaca4b028f8",
+   "r006lvl/common.py": "8fdb25a2ec5916ad7f737ed07c2d792985cd025befedb6009db4aeb90f751a48",
+   "r006lvl/evaluator.py": "5fd27fa823f3f263faf12ae790bc2e88ffc46ddba5763a915faeed4005fb6e7f",
+   "r006lvl/fmc2_judge_v2.py": "5d79e0825d3d933556440a324094e405245533a9886f6660cd96ec1472134aa5",
+   "r006lvl/gates.py": "d98321696eef7f0eca2c8a2b4eee5ac697799dea303afa4cc7606f56459ea7f5",
+   "r006lvl/levels.py": "0d8a6754ee83eaa5e57f168dc49f019e8496991bc33d5de9079867b444291411",
+   "r006lvl/run_all.py": "5a6a0f1e25ec4bbe1348099e7be380dad0f6b239f0b0b760adfc149719bde70d"
+  },
+  "composed_tree": {
+   "a3/stage0a/FROZEN_MANIFEST.json": "94d049314ff7f89117d0d8aabb1acdb1fb3c312b9691520b3222122985e6c347",
+   "a3/stage0a/__init__.py": "f4c3cdfcab7b6c99c4486e3de76463f691ddb85479d51731903dd86e0e4f3f09",
+   "a3/stage0a/analyze.py": "114be9270fe50ad0bc7c6ac5ba53c87ef9b861119bad18a4c30847ada42cbbaa",
+   "a3/stage0a/collect_meta.py": "1e886a71d0f06b782a52af59419364e1d0d3eb863d0791440aea926bb0bd90d3",
+   "a3/stage0a/common.py": "c119ac980246b1541ab6a7f13ffe3b67b33405576c3e1bec04ebcbbc987b41e5",
+   "a3/stage0a/integrity.py": "87edb42b3c8eddf5a702c9de7abca34da34cd0144d04f9599954b2c5ac156af9",
+   "a3/stage0a/milestone.py": "efffdc29da7d6130db5f4d9dfe625f4e92acf957c07b16d75c37154d5c235d68",
+   "a3/stage0a/predict.py": "5a36a838db0f334f248d8303133b8256f835cc0d5b2bf2ffc3244d6e234d838e",
+   "a3/stage0a/run_all.py": "2c020a09fad8fbf76faa2679f7c029501386ef462b6dc33e362e5c64026dd5f2",
+   "a3/stage0a/score.py": "c614295d2809e5f236aaeb28b6ae09708aed6b5a7fe141c0ec2a96db26cc6f3d",
+   "a3/stage0a/selftest.py": "60bf6ddd2916b9bf2bd188ac9123a0e1b560a28746fa651c2d998483c3071e98",
+   "a3/stage0a/targets.py": "ba8297d2e06d42527a382e4c02c5c8fe55f87bc0f3c62bca0f08c44a4aca2ab9",
+   "a3/stage0a/targets_run.py": "dc69710e34d53854dc04ae07ba97d2e9a9a727b855e10faccf9da21f600a6bc7",
+   "a3/stage0a/verify.py": "040f20e72c53d4ae20fd3639359430df1815f612ef1361cb97a3c69c75695445",
+   "a3/test_a3_faults.py": "895b36129353dbcf00198f0df70f735e4a18d0adfb5572b2a7e1a524a4c5fb5a",
+   "golden/compare.py": "4344a06c2033f9ba90105ad09341aaee33424769d1dc9bafe3c8ba832bec1aea",
+   "golden/fingerprint.py": "366375d59b3ea555f6f7404046584ebf9432a85dffe1e28d122b5b6f465efc1d",
+   "golden/job_wrapper.py": "2eccc950b6925ce42f83c57e402273b3ba1ec7755fa7a757c9e047476fdc84ac",
+   "golden/knife_edge.py": "066376efc65dc4a976368de5cc33c850e42e65897c3a73a45b2fcd1c15084615",
+   "golden/run_golden.py": "bf297db4a602687c4c3ea74f368cc7708e29af1af056905cd07b137c9f790e6c",
+   "golden/validate.py": "db87828c4cd3419f214f7609706ea35953e06c33944877ad05f4fd1ea2741feb",
+   "r006lvl/BASELINE_SPEC_BL1.json": "bde5c18b697b304196c534d6968a82cbd58d97377355a92a176cb6aeb8d2e97e",
+   "r006lvl/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "r006lvl/analysis.py": "d6474130ddf190bd9710f2bf60d58f3b0ebe8b50bfba04737986ee4053578cee",
+   "r006lvl/bl1.py": "a49b32854549b50e36b8d7cb434a0c32667c4edcbc5141264bffcfaca4b028f8",
+   "r006lvl/common.py": "8fdb25a2ec5916ad7f737ed07c2d792985cd025befedb6009db4aeb90f751a48",
+   "r006lvl/evaluator.py": "5fd27fa823f3f263faf12ae790bc2e88ffc46ddba5763a915faeed4005fb6e7f",
+   "r006lvl/fmc2_judge_v2.py": "5d79e0825d3d933556440a324094e405245533a9886f6660cd96ec1472134aa5",
+   "r006lvl/gates.py": "d98321696eef7f0eca2c8a2b4eee5ac697799dea303afa4cc7606f56459ea7f5",
+   "r006lvl/levels.py": "0d8a6754ee83eaa5e57f168dc49f019e8496991bc33d5de9079867b444291411",
+   "r006lvl/run_all.py": "5a6a0f1e25ec4bbe1348099e7be380dad0f6b239f0b0b760adfc149719bde70d"
+  },
+  "composed_tree_sha256": "3bc1064ce3fde2ce9da4eb2afb2783048ad6d7deb0adb5668112e54edca1d147"
+ },
+ "package_component_files": {
+  "original_zip": {
+   "bytes": 65240,
+   "sha256": "4e7df56005d5079fef013ac9bfa83a7230cf8c432ca43772ca80162f6b610022"
+  },
+  "validator_overlay": {
+   "bytes": 7853,
+   "sha256": "db87828c4cd3419f214f7609706ea35953e06c33944877ad05f4fd1ea2741feb"
+  },
+  "runner_overlay": {
+   "bytes": 8796,
+   "sha256": "bf297db4a602687c4c3ea74f368cc7708e29af1af056905cd07b137c9f790e6c"
+  }
+ },
+ "colab_overlay_files_equal_package": {
+  "validator": true,
+  "runner": true
+ },
+ "notebooks": {
+  "golden12_colab.ipynb": {
+   "notebook_bytes": 103219,
+   "notebook_sha256": "be023ed5a8b8317a0a619ed848f598f20eeb1330d4e3f1bf597204273f7ca831",
+   "embedded_package": [
+    {
+     "cell": 2,
+     "bytes": 65240,
+     "sha256": "4e7df56005d5079fef013ac9bfa83a7230cf8c432ca43772ca80162f6b610022"
+    }
+   ],
+   "embedded_equals_pinned_original": true
+  },
+  "drive_golden11.ipynb": {
+   "notebook_bytes": 95713,
+   "notebook_sha256": "1a227e60694eaa48f227041281119897560355959f83a322be75a3ace3b958dd",
+   "embedded_package": [
+    {
+     "cell": 2,
+     "bytes": 65240,
+     "sha256": "4e7df56005d5079fef013ac9bfa83a7230cf8c432ca43772ca80162f6b610022"
+    }
+   ],
+   "embedded_equals_pinned_original": true
+  }
+ },
+ "colab_results_files": {
+  "validator_overlay.py": {
+   "bytes": 7853,
+   "sha256": "db87828c4cd3419f214f7609706ea35953e06c33944877ad05f4fd1ea2741feb"
+  },
+  "runner_overlay.py": {
+   "bytes": 8796,
+   "sha256": "bf297db4a602687c4c3ea74f368cc7708e29af1af056905cd07b137c9f790e6c"
+  },
+  "src/SOURCE_MANIFEST.json": {
+   "bytes": 2799,
+   "sha256": "daadbf95f41461db572c0342a0a3fcaa9e4f2827c46430e8b9935d350542a873"
+  },
+  "replay/GOLDEN_REPLAY_RESULT.json": {
+   "bytes": 183101,
+   "sha256": "d921d10030fdc01e8c845dd6cee8ebae2154b709920e78930b03f8b530b6749d"
+  },
+  "COLAB_LAUNCH_RECORD.json": {
+   "bytes": 774,
+   "sha256": "9bdcdec8f3f1560da4a35b333bef062c5a20871cd5ca1c4fc8a05b4fcd632c66"
+  },
+  "launcher.log": {
+   "bytes": 572,
+   "sha256": "42a3914b28454ec064822d594ea4ab76fa164b493e0b0a0d607b4403eb8ba0ba"
+  },
+  "verify.json": {
+   "bytes": 3142,
+   "sha256": "a83e618c6711cfa710da1900ecfa6a80b147d044778502e8a5617ddc360b803f"
+  },
+  "RESULTS_MANIFEST.json": {
+   "bytes": 10298,
+   "sha256": "bdf18ed5ca89b8363966a3a26a3caae6fa1b66341b3713abd8e5793ba079aec2"
+  }
+ },
+ "colab_result_summary": {
+  "contract": "SR-GOLDEN-1.2",
+  "verdict": "SINGLE_RUNTIME_QUALIFIED",
+  "worker_identities": [
+   "794c602da55a241c31cedd7f01e43ed777581b50ad148a91eb5631cd807954ee"
+  ],
+  "orchestrator_identity": null
+ },
+ "srpd_external_judge_on_real_colab_result": {
+  "with_colab_worker_identity": {
+   "internal": {
+    "verdict": "SINGLE_RUNTIME_QUALIFIED",
+    "reason": null,
+    "scope": "SINGLE_RUNTIME(794c602da55a241c31cedd7f01e43ed777581b50ad148a91eb5631cd807954ee)",
+    "contract": "SR-GOLDEN-1.2",
+    "fixture": false,
+    "worker_identities": [
+     "794c602da55a241c31cedd7f01e43ed777581b50ad148a91eb5631cd807954ee"
+    ],
+    "orchestrator_identity_sha256": [
+     "7831442bc832bfde642bad9cfe89303fb5fb12a1909725c0c94cc5b266653775",
+     "7831442bc832bfde642bad9cfe89303fb5fb12a1909725c0c94cc5b266653775",
+     "7831442bc832bfde642bad9cfe89303fb5fb12a1909725c0c94cc5b266653775"
+    ]
+   },
+   "internal_passed": true,
+   "external_conditions": {
+    "rc_zero": true,
+    "contract": true,
+    "not_fixture": true,
+    "jobs_6x2_bit_exact": true,
+    "single_worker_identity": true,
+    "worker_identity_equals_srpd_worker": true,
+    "scope_matches_worker": true,
+    "inputs_r41": true
+   },
+   "external_passed": true,
+   "passed": true
+  },
+  "with_foreign_identity": {
+   "internal": {
+    "verdict": "SINGLE_RUNTIME_QUALIFIED",
+    "reason": null,
+    "scope": "SINGLE_RUNTIME(794c602da55a241c31cedd7f01e43ed777581b50ad148a91eb5631cd807954ee)",
+    "contract": "SR-GOLDEN-1.2",
+    "fixture": false,
+    "worker_identities": [
+     "794c602da55a241c31cedd7f01e43ed777581b50ad148a91eb5631cd807954ee"
+    ],
+    "orchestrator_identity_sha256": [
+     "7831442bc832bfde642bad9cfe89303fb5fb12a1909725c0c94cc5b266653775",
+     "7831442bc832bfde642bad9cfe89303fb5fb12a1909725c0c94cc5b266653775",
+     "7831442bc832bfde642bad9cfe89303fb5fb12a1909725c0c94cc5b266653775"
+    ]
+   },
+   "internal_passed": true,
+   "external_conditions": {
+    "rc_zero": true,
+    "contract": true,
+    "not_fixture": true,
+    "jobs_6x2_bit_exact": true,
+    "single_worker_identity": true,
+    "worker_identity_equals_srpd_worker": false,
+    "scope_matches_worker": true,
+    "inputs_r41": true
+   },
+   "external_passed": false,
+   "passed": false,
+   "reason": "SRPD-external condition(s) failed: worker_identity_equals_srpd_worker"
+  }
+ },
+ "status": {
+  "golden": "SINGLE_RUNTIME_QUALIFIED (Colab worker fingerprint 794c602d... only)",
+  "kaggle_golden_v1_2": "NOT_EXECUTED"
+ }
+}

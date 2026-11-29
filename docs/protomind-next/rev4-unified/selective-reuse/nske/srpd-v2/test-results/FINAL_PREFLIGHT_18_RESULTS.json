@@ -1,0 +1,685 @@
+{
+ "contract": "SRPD-FINAL local end-to-end preflight",
+ "scope": "observed DEV roots 276001/276004/276007, probes p<32, 4 environments",
+ "tiers": {
+  "world": "REAL frozen worlds.py (R4 observed DEV replay)",
+  "models": "ARCHIVED TAU-Z-1 CROSS levels, 8 models x 5 T (factual-query levels; masked-query invariance verified on the 276001 diagonal only)",
+  "BL1": "frozen BL1 coefficients (work2)",
+  "A_frozen": "SR-DEV-1 full-fit state de6efcecda09686c",
+  "evaluator": "GL256 (srpd_evaluator, identical to evaluator_gl256 for p<32)",
+  "live_torch_models": "NOT_EXECUTED here (no torch); Kaggle notebook stage 0 (I0-I2)"
+ },
+ "new_environment_seeds": 0,
+ "optimizer_steps": 0,
+ "training": 0,
+ "tests": {
+  "P01_real_evaluator_identity": {
+   "passed": true,
+   "seconds": 1.31,
+   "max_vs_frozen_gl256": 0.0,
+   "max_vs_K32_archive": 1.5057399771478686e-15,
+   "note": "frozen evaluator_gl256 limited to p<32; SRPD evaluator extends to p<128 with identical math"
+  },
+  "P02_no_hardcoded_paths": {
+   "passed": true,
+   "seconds": 0.0,
+   "files_with_local_paths": [],
+   "note": "all paths come from SRPD_* environment variables (srpd_common.PATHS); frozen dependencies keep their own module-level defaults, which are overridden by sys.path order and the reconstruct_mu loader; package-relocation test = P26"
+  },
+  "P03_missing_and_wrong_files": {
+   "passed": true,
+   "seconds": 0.02,
+   "missing_store": [
+    true,
+    "FileNotFoundError"
+   ],
+   "wrong_store_sha": [
+    true,
+    "Reject: level store commitment mismatch 258616429ee0 != 000000000000"
+   ],
+   "wrong_afrozen_sha": [
+    true,
+    "Reject: A frozen state hash mismatch de6efcecda09 != 111111111111"
+   ],
+   "missing_afrozen": [
+    true,
+    "FileNotFoundError"
+   ]
+  },
+  "P04_P05_bad_input_and_duplicate_tokens": {
+   "passed": true,
+   "seconds": 1.26,
+   "nonfinite_view": [
+    true,
+    "Reject: child: non-finite or malformed prediction"
+   ],
+   "duplicate_view_identity": [
+    true,
+    "Reject: child: duplicate or unknown model/T identity"
+   ],
+   "extra_view_field": [
+    true,
+    "Reject: child: view fields outside allow-list"
+   ],
+   "extra_query_field": [
+    true,
+    "Reject: child: query fields / lane outside allow-list"
+   ],
+   "foreign_namespace_token": [
+    true,
+    "Reject: child: token outside this environment's namespace"
+   ],
+   "duplicate_token_selector": [
+    true,
+    "Reject: child: duplicate token or stage mismatch"
+   ],
+   "second_fact_ledger": [
+    true,
+    "Reject: second fact for one episode"
+   ],
+   "wrong_stage": [
+    true,
+    "Reject: world: requested stage differs from the authenticated world stage"
+   ]
+  },
+  "P06_prefix_boundary_oracle": {
+   "passed": true,
+   "seconds": 1.2,
+   "modified_prefix": [
+    true,
+    "Reject: oracle: oracle: query does not match the issued ticket (modified or future prefix)"
+   ],
+   "future_probe_grid": [
+    true,
+    "Reject: oracle: oracle: query does not match the issued ticket (modified or future prefix)"
+   ],
+   "forged_ticket": [
+    true,
+    "Reject: oracle: oracle: world ticket signature invalid"
+   ],
+   "foreign_env_ticket": [
+    true,
+    "Reject: oracle: oracle: world ticket signature invalid"
+   ],
+   "extra_oracle_field": [
+    true,
+    "Reject: oracle: oracle input outside the allow-list (ticket, query only)"
+   ],
+   "unissued_entry_with_reused_signature": [
+    true,
+    "Reject: oracle: oracle: world ticket signature invalid"
+   ],
+   "genuine_ticket_served": [
+    true,
+    "40 views"
+   ],
+   "access_log_only_issued": [
+    true,
+    "[['PF-B-prefix:000000', '046062f2b8af68bbd03232988eae4d5399d8df5a317a61f26041dbb61001fa26']]"
+   ]
+  },
+  "P07_bad_signature_and_receipt": {
+   "passed": true,
+   "seconds": 1.15,
+   "bad_receipt_mac": [
+    true,
+    "Reject: world: receipt MAC invalid"
+   ],
+   "tampered_fact_selector": [
+    true,
+    "Reject: child: fact signature invalid"
+   ],
+   "tampered_fact_ledger": [
+    true,
+    "Reject: ledger: fact signature invalid"
+   ],
+   "stage_notice_forged": [
+    true,
+    "Reject: world: stage notice not authenticated by the ledger"
+   ],
+   "seal_before_test": [
+    true,
+    "Reject: world: truth seal before TEST complete refused"
+   ],
+   "early_stage_transition": [
+    true,
+    "Reject: lock DECISION: not every scheduled episode of the stage was revealed (1)"
+   ]
+  },
+  "P16_ipc_timeout_child_exception_shutdown": {
+   "passed": true,
+   "seconds": 18.12,
+   "child_exception": [
+    true,
+    "oracle: oracle crashed: RuntimeError: oracle child exception (test hook)\nTraceback (most recent call last):\n  File \"/home/home1/srpd/pkg/SRPD_EXECUTION_PACKAGE_"
+   ],
+   "crashed_child_exited": [
+    true,
+    "oracle exited after exception"
+   ],
+   "timeout": [
+    true,
+    "oracle: no reply within timeout"
+   ],
+   "shutdown_all_joined": [
+    true,
+    "15.0s"
+   ]
+  },
+  "P17_P18_ledger_and_journal_tamper": {
+   "passed": true,
+   "seconds": 1.92,
+   "ledger_edit": [
+    true,
+    "Reject: ledger record 4 stored hash mismatch"
+   ],
+   "ledger_truncation": [
+    true,
+    "Reject: ledger tail does not match head anchor (truncation or tamper)"
+   ],
+   "world_journal_edit": [
+    true,
+    "world: world crashed: Reject: world journal chain broken\nTraceback (most recent call last):\n  File \"/home/home1/srpd/pkg/SRPD_EXECUTION_PACKAGE_V2/srpd/srpd_exe"
+   ]
+  },
+  "P22_locked_and_scope": {
+   "passed": true,
+   "seconds": 1.09,
+   "require_unlocked": [
+    true,
+    "Locked: SRPD 64-environment execution is LOCKED (NOT_APPROVED): no new environment seed may be generated or accessed"
+   ],
+   "official_world_refused": [
+    true,
+    "Reject: world: world crashed: Locked: SRPD 64-environment execution is LOCKED (NOT_APPROVED): no new environment seed may be generated or accessed\nTraceback (most recent call last):\n  File \"/home/home1/srpd/p"
+   ],
+   "probe_32_refused": [
+    true,
+    "Reject: world: world crashed: Reject: preflight world: only observed DEV roots and probes p < 32 (no new episode generation)\nTraceback (most recent call last):\n  File \"/home/home1/srpd/pkg/SRPD_EXECUTION_PACK"
+   ],
+   "approval_sha256_constant": null
+  },
+  "P20_evaluator_only_after_seal": {
+   "passed": true,
+   "seconds": 0.68,
+   "reply": "evaluator: Reject: evaluator started without a ledger seal record"
+  },
+  "P09_P10_P12_P13_P14_full_environments": {
+   "passed": true,
+   "seconds": 237.31,
+   "envs": {
+    "W1_276001": {
+     "update_per_G_bin": {
+      "0": {
+       "0": 224,
+       "1": 32
+      },
+      "1": {
+       "0": 179,
+       "1": 77
+      },
+      "2": {
+       "0": 148,
+       "1": 108
+      }
+     },
+     "both_bins_every_G": true,
+     "per_G_total": true,
+     "shadow_all_defer": true,
+     "test_state_constant": true,
+     "test_update_refused": true,
+     "oracle_access_equals_issued": true,
+     "all_arms_scored": true,
+     "noCV_differs_from_B": true,
+     "n_test": 384,
+     "seconds": 69.8,
+     "B_decisions": {
+      "0": {
+       "0": "DEFER:BL1",
+       "1": "DEFER:BL1"
+      },
+      "1": {
+       "0": "ACCEPT:K2",
+       "1": "DEFER:BL1"
+      },
+      "2": {
+       "0": "ACCEPT:Mix",
+       "1": "ACCEPT:K1"
+      }
+     }
+    },
+    "W1_276007": {
+     "update_per_G_bin": {
+      "0": {
+       "0": 216,
+       "1": 40
+      },
+      "1": {
+       "0": 182,
+       "1": 74
+      },
+      "2": {
+       "0": 160,
+       "1": 96
+      }
+     },
+     "both_bins_every_G": true,
+     "per_G_total": true,
+     "shadow_all_defer": true,
+     "test_state_constant": true,
+     "test_update_refused": true,
+     "oracle_access_equals_issued": true,
+     "all_arms_scored": true,
+     "noCV_differs_from_B": true,
+     "n_test": 384,
+     "seconds": 70.2,
+     "B_decisions": {
+      "0": {
+       "0": "DEFER:BL1",
+       "1": "DEFER:BL1"
+      },
+      "1": {
+       "0": "DEFER:BL1",
+       "1": "DEFER:BL1"
+      },
+      "2": {
+       "0": "ACCEPT:Mix",
+       "1": "DEFER:BL1"
+      }
+     }
+    },
+    "W2_276004": {
+     "update_per_G_bin": {
+      "0": {
+       "0": 73,
+       "1": 183
+      },
+      "1": {
+       "0": 80,
+       "1": 176
+      },
+      "2": {
+       "0": 41,
+       "1": 215
+      }
+     },
+     "both_bins_every_G": true,
+     "per_G_total": true,
+     "shadow_all_defer": true,
+     "test_state_constant": true,
+     "test_update_refused": true,
+     "oracle_access_equals_issued": true,
+     "all_arms_scored": true,
+     "noCV_differs_from_B": true,
+     "n_test": 384,
+     "seconds": 47.1,
+     "B_decisions": {
+      "0": {
+       "0": "DEFER:BL1",
+       "1": "DEFER:BL1"
+      },
+      "1": {
+       "0": "DEFER:BL1",
+       "1": "DEFER:BL1"
+      },
+      "2": {
+       "0": "DEFER:BL1",
+       "1": "DEFER:BL1"
+      }
+     }
+    },
+    "W2_276007": {
+     "update_per_G_bin": {
+      "0": {
+       "0": 69,
+       "1": 187
+      },
+      "1": {
+       "0": 73,
+       "1": 183
+      },
+      "2": {
+       "0": 43,
+       "1": 213
+      }
+     },
+     "both_bins_every_G": true,
+     "per_G_total": true,
+     "shadow_all_defer": true,
+     "test_state_constant": true,
+     "test_update_refused": true,
+     "oracle_access_equals_issued": true,
+     "all_arms_scored": true,
+     "noCV_differs_from_B": true,
+     "n_test": 384,
+     "seconds": 50.0,
+     "B_decisions": {
+      "0": {
+       "0": "ACCEPT:K2",
+       "1": "DEFER:BL1"
+      },
+      "1": {
+       "0": "DEFER:BL1",
+       "1": "DEFER:BL1"
+      },
+      "2": {
+       "0": "DEFER:BL1",
+       "1": "ACCEPT:K2"
+      }
+     }
+    }
+   }
+  },
+  "P13b_timing_and_afrozen_commit_order": {
+   "passed": true,
+   "seconds": 2.3,
+   "facts_before_commit": 0,
+   "a_frozen_recompute_max_err": 0.0,
+   "sham_frozen_before_first_test_fact": true,
+   "genesis_commitments": {
+    "a_frozen": "de6efcecda09686c",
+    "store": "258616429ee074d4",
+    "fixed": "Mix",
+    "contract_sha256": "aa3ea6d5a95ca0b8"
+   }
+  },
+  "P08_P11_update_Y_intervention_and_G_isolation": {
+   "passed": true,
+   "seconds": 68.85,
+   "per_G": {
+    "0": {
+     "evidence_equal": false,
+     "frozen_equal": false
+    },
+    "1": {
+     "evidence_equal": true,
+     "frozen_equal": true
+    },
+    "2": {
+     "evidence_equal": true,
+     "frozen_equal": true
+    }
+   },
+   "G0_mean_credit_Mix_base": 7.804114311821451e-06,
+   "G0_mean_credit_Mix_shift": -0.00010970581186637646,
+   "test_truth_unchanged": true,
+   "G0_frozen_base": {
+    "0": {
+     "decision": {
+      "state": "DEFER",
+      "reuse": "BL1",
+      "cause": "IMPRECISE",
+      "n_needed_min": 853,
+      "library": "NO_CANDIDATE_DEMONSTRATED"
+     },
+     "n": 224,
+     "tie_groups": [],
+     "identical_to_control": [],
+     "ranking": [
+      {
+       "candidate": "Mix",
+       "state": "DEFER_IMPRECISE",
+       "ucb": 0.0014825814388961696,
+       "lcb": -0.0015896808219918648,
+       "mean": -9.994760323530319e-05,
+       "n_needed": 3500
+      },
+      {
+       "candidate": "K2",
+       "state": "DEFER_IMPRECISE",
+       "ucb": 0.0017257483365364385,
+       "lcb": -0.001065792831083234,
+       "mean": 0.000312209556602317,
+       "n_needed": 853
+      },
+      {
+       "candidate": "K1",
+       "state": "REJECT_REL",
+       "ucb": 0.006574065776111232,
+       "lcb": 0.001781165167861472,
+       "mean": 0.004027563420100608,
+       "n_needed": null
+      }
+     ]
+    },
+    "1": {
+     "decision": {
+      "state": "DEFER",
+      "reuse": "BL1",
+      "cause": "IMPRECISE",
+      "n_needed_min": 60,
+      "library": "NO_CANDIDATE_DEMONSTRATED"
+     },
+     "n": 32,
+     "tie_groups": [],
+     "identical_to_control": [],
+     "ranking": [
+      {
+       "candidate": "K2",
+       "state": "DEFER_IMPRECISE",
+       "ucb": 0.008379128505903492,
+       "lcb": -0.013225025261725865,
+       "mean": -0.002816192361263535,
+       "n_needed": 7389
+      },
+      {
+       "candidate": "Mix",
+       "state": "DEFER_IMPRECISE",
+       "ucb": 0.022661607046463514,
+       "lcb": -0.011433591276985917,
+       "mean": 0.004158560338589328,
+       "n_needed": 646
+      },
+      {
+       "candidate": "K1",
+       "state": "DEFER_IMPRECISE",
+       "ucb": 0.0523078236586815,
+       "lcb": -0.0003024351300193774,
+       "mean": 0.023628357354314893,
+       "n_needed": 60
+      }
+     ]
+    }
+   },
+   "G0_frozen_shift": {
+    "0": {
+     "decision": {
+      "state": "DEFER",
+      "reuse": "BL1",
+      "cause": "IMPRECISE",
+      "n_needed_min": 1102,
+      "library": "NO_CANDIDATE_DEMONSTRATED"
+     },
+     "n": 224,
+     "tie_groups": [],
+     "identical_to_control": [],
+     "ranking": [
+      {
+       "candidate": "Mix",
+       "state": "DEFER_IMPRECISE",
+       "ucb": 0.0019668798239773576,
+       "lcb": -0.007465979102907797,
+       "mean": -0.002556144847200479,
+       "n_needed": 17590
+      },
+      {
+       "candidate": "K2",
+       "state": "DEFER_IMPRECISE",
+       "ucb": 0.0021611879737171874,
+       "lcb": -0.006031849320715767,
+       "mean": -0.0017746732508215558,
+       "n_needed": null
+      },
+      {
+       "candidate": "K1",
+       "state": "DEFER_IMPRECISE",
+       "ucb": 0.010665489749159558,
+       "lcb": -0.0036345305658453484,
+       "mean": 0.003527088145669973,
+       "n_needed": 1102
+      }
+     ]
+    },
+    "1": {
+     "decision": {
+      "state": "DEFER",
+      "reuse": "BL1",
+      "cause": "IMPRECISE",
+      "n_needed_min": 201,
+      "library": "NO_CANDIDATE_DEMONSTRATED"
+     },
+     "n": 32,
+     "tie_groups": [],
+     "identical_to_control": [],
+     "ranking": [
+      {
+       "candidate": "Mix",
+       "state": "DEFER_IMPRECISE",
+       "ucb": 0.01878903797136776,
+       "lcb": -0.028560933630798056,
+       "mean": -0.00570630128711723,
+       "n_needed": 2180
+      },
+      {
+       "candidate": "K2",
+       "state": "DEFER_IMPRECISE",
+       "ucb": 0.018961966410801515,
+       "lcb": -0.02152547461826974,
+       "mean": -0.002871138702416757,
+       "n_needed": 21480
+      },
+      {
+       "candidate": "K1",
+       "state": "DEFER_IMPRECISE",
+       "ucb": 0.11585758248055324,
+       "lcb": -0.02867368320224739,
+       "mean": 0.03387998704894849,
+       "n_needed": 201
+      }
+     ]
+    }
+   }
+  },
+  "P15_crash_restart_recovery": {
+   "passed": true,
+   "seconds": 67.45,
+   "crashes": 3,
+   "result_identical_to_uncrashed_run": true,
+   "ledger_head_equal": true,
+   "checkpoint_skip": true
+  },
+  "P23_statistics_end_to_end": {
+   "passed": true,
+   "seconds": 3.8,
+   "label": "ENGINEERING EXERCISE ON 4 OBSERVED DEV ENVIRONMENTS (2 per family) - NOT A SCIENTIFIC RESULT",
+   "classification": "TARGET_IMPROVEMENT_NOT_DEMONSTRATED",
+   "PD_H123": {
+    "PD-H1": "NOT_DEMONSTRATED",
+    "PD-H2": "NOT_DEMONSTRATED",
+    "PD-H3": "NOT_DEMONSTRATED"
+   },
+   "PD_H4": "NOT_DEMONSTRATED",
+   "PD_H4_sub": {
+    "b": "NOT_PASSED",
+    "c": "NOT_EVALUABLE",
+    "d": "NOT_PASSED"
+   },
+   "PD_H4_AMD1": {
+    "state": "NOT_DEMONSTRATED",
+    "sub": {
+     "b": "NOT_EVALUABLE",
+     "c": "NOT_EVALUABLE",
+     "d": "NOT_EVALUABLE"
+    }
+   },
+   "cell_labels": {
+    "DEFER_IMPRECISE": 18,
+    "USEFUL_ACCEPT": 6
+   },
+   "env_risks": {
+    "PF-W1-276001": {
+     "BL1": 0.010466415640422513,
+     "K1": 0.007374215868601894,
+     "K2": 0.01643658312762583,
+     "Mix": 0.004826885067544444,
+     "B": 0.0045765905987584085,
+     "noCV": 0.010466415640422513,
+     "Shadow": 0.010466415640422513,
+     "Sham": 0.010466415640422513,
+     "Fixed": 0.004826885067544444,
+     "A_frozen": 0.0031975061129810396
+    },
+    "PF-W1-276007": {
+     "BL1": 0.010077207423033504,
+     "K1": 0.01208627395860214,
+     "K2": 0.011487631830456447,
+     "Mix": 0.007642065759553249,
+     "B": 0.006869483111838231,
+     "noCV": 0.010077207423033504,
+     "Shadow": 0.010077207423033504,
+     "Sham": 0.010077207423033504,
+     "Fixed": 0.007642065759553249,
+     "A_frozen": 0.0032616944203735536
+    },
+    "PF-W2-276004": {
+     "BL1": 0.03938127378325998,
+     "K1": 0.15208160503315582,
+     "K2": 0.028405937778888415,
+     "Mix": 0.04358642271535049,
+     "B": 0.03938127378325998,
+     "noCV": 0.03938127378325998,
+     "Shadow": 0.03938127378325998,
+     "Sham": 0.03938127378325998,
+     "Fixed": 0.028405937778888415,
+     "A_frozen": 0.024558205917587235
+    },
+    "PF-W2-276007": {
+     "BL1": 0.040883345104288975,
+     "K1": 0.12335857220157999,
+     "K2": 0.031312977834128834,
+     "Mix": 0.03843993972401711,
+     "B": 0.03659902671368267,
+     "noCV": 0.03659902671368267,
+     "Shadow": 0.040883345104288975,
+     "Sham": 0.040883345104288975,
+     "Fixed": 0.031312977834128834,
+     "A_frozen": 0.02728460319640087
+    }
+   },
+   "rademacher_env_mean": 0.0
+  },
+  "P24_afrozen_gates": {
+   "passed": true,
+   "seconds": 0.0,
+   "loro_max_err": 3.347322419244847e-14,
+   "contextual_recompute": 5.162537064506978e-15
+  },
+  "P25_common_tau_binding": {
+   "passed": true,
+   "seconds": 0.21,
+   "z_store_vs_tau_max_err": {
+    "W1_276001": 3.3306690738754696e-16,
+    "W1_276007": 1.6653345369377348e-16,
+    "W2_276004": 3.3306690738754696e-16,
+    "W2_276007": 2.220446049250313e-16
+   },
+   "common_tau_z": 0.10472840190589361
+  },
+  "P26_import_origins": {
+   "passed": true,
+   "seconds": 0.0,
+   "outside_configured_roots": {}
+  }
+ },
+ "n_pass": 18,
+ "n_tests": 18,
+ "all_passed": true,
+ "seconds": 415.8,
+ "stores_sha256": {
+  "W1_276001": "258616429ee074d4183d8f2d683baf72faf83e5df57785a611c1c9a31aaf5d6a",
+  "W1_276007": "f64aca34421937c3112d6c679b7eb13f658ed2e27b853d642e55d60e4f128fdb",
+  "W2_276004": "13292e8082b1702288c0ee12f3bb3498d668784b390fd0410f798eb32e989acb",
+  "W2_276007": "368b7d0f22a98104ebaed957201ccfe988ce6bd764d6df7e997703c80bce4db8"
+ },
+ "python": "3.14.4 (main, Apr  8 2026, 04:02:31) [GCC 15.2.0]"
+}

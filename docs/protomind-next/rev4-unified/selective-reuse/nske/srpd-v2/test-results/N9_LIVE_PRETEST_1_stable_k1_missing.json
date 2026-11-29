@@ -1,0 +1,83 @@
+{
+ "tool": "srpd_local_live_pretest",
+ "evidence_tier": "LIVE_TORCH_EXECUTED(local) - NOT a Kaggle qualification",
+ "scope": "observed DEV environment 276001, probes p < 32, W1 and W2; Q2 I0, Q3 I1, Q4 I2, Q5 one live environment per family",
+ "not_executed": [
+  "Q1 Golden v1.2 replay",
+  "Q6 preflight on the target runtime",
+  "Kaggle QUALIFY"
+ ],
+ "counters": {
+  "new_environment_roots": 0,
+  "new_probes": 0,
+  "training": 0,
+  "optimizer_steps": 0,
+  "official_environments": 0
+ },
+ "status": "EXCEPTION ModuleNotFoundError: No module named 'stable_k1'",
+ "package": {
+  "passed": true,
+  "mismatched_or_missing": [],
+  "unregistered_files": [],
+  "n_files": 96,
+  "package_sha256_of_files": "9e5fcf1557f98361f94040c81f2634609138d6bab13199ae92eff1f290d2064c",
+  "digest_recomputed": "9e5fcf1557f98361f94040c81f2634609138d6bab13199ae92eff1f290d2064c",
+  "manifest_sha256": "d31c38860665bc5c20d0cc0e200556b32f52342389ab0cca3198a754536b01c5",
+  "version": "SRPD-V2-QUALIFY-CANDIDATE"
+ },
+ "inputs": {
+  "r41": {
+   "present": true,
+   "passed": true,
+   "bytes": 1051736820,
+   "sha256": "0c804b79adcb8c2dd7e6095084ea2c9a7e3724f8aaafbaeea88c8a80ec65d70e",
+   "path": "/home/home1/srpd/inputs/PM_ASTRA_NEXT_REV4_R41_DEV_RESULTS.zip",
+   "reason": null
+  },
+  "tau": {
+   "present": true,
+   "passed": true,
+   "bytes": 378630839,
+   "sha256": "7817ee3e01bcbe847dbb0978e9b21e3e8cb5d77ac99a8c05cfd57962da76167a",
+   "path": "/home/home1/srpd/inputs/TAU_Z_1_RESULTS.zip",
+   "reason": null
+  }
+ },
+ "r41_source": {
+  "raw_manifest_sha256": "daadbf95f41461db572c0342a0a3fcaa9e4f2827c46430e8b9935d350542a873",
+  "raw_manifest_files": 28,
+  "mismatched": [],
+  "package_manifest_identical": true,
+  "not_in_package": [
+   "PM_ASTRA_NEXT_REV4_R40_GAUGE_BOUNDARY_DECISION_KO.md",
+   "PM_ASTRA_NEXT_REV4_UNIFIED_ADDENDUM_KO.md",
+   "PM_ASTRA_NEXT_REV4_UNIFIED_CHATGPT_HANDOFF_KO.md",
+   "PM_ASTRA_NEXT_REV4_UNIFIED_DEV_CONTRACT_KO.md",
+   "R40_summary.json",
+   "branch_controls.py",
+   "branch_r41.py",
+   "final_gauge_auc.py",
+   "ref3.py",
+   "run_r41.py",
+   "smoke_runner.py",
+   "stable_k1.py",
+   "test_verdict.py",
+   "verdict_r41.py",
+   "verify_unified.py"
+  ],
+  "passed": true
+ },
+ "worker_fingerprint_identity_sha256": "1a75dd2c344c6d568f2b9a9960075e4c99bbb0c5883531e566378c8c160c551c",
+ "fingerprint_error": null,
+ "runtime": {
+  "python": "3.14.4 (main, Apr  8 2026, 04:02:31) [GCC 15.2.0]",
+  "platform": "Linux-6.18.33.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "torch": "2.15.0+cpu"
+ },
+ "checks": {},
+ "timing": {},
+ "official_cost_projection": {
+  "unavailable": "KeyError: 'store_levels_W1'"
+ },
+ "seconds": 6.1
+}

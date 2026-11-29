@@ -1,0 +1,1005 @@
+{
+ "contract": "SRPD V2 regression and fault-injection tests",
+ "new_environment_roots": 0,
+ "new_probes": 0,
+ "training": 0,
+ "optimizer_steps": 0,
+ "torch_executed": false,
+ "kaggle_qualification": false,
+ "tests": {
+  "T01_golden_composition_and_tamper": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED (real pinned components)",
+   "seconds": 0.1,
+   "composed_files": 31,
+   "composed_tree_sha256": "3bc1064ce3fde2ce9da4eb2afb2783048ad6d7deb0adb5668112e54edca1d147",
+   "steps": [
+    {
+     "replace": "golden/validate.py",
+     "before_sha256": "5969777754e94aba6f76e9971e3d73a92900fe1ff29037e597970c8b23c80969",
+     "after_sha256": "db87828c4cd3419f214f7609706ea35953e06c33944877ad05f4fd1ea2741feb",
+     "changed_lines": 50
+    },
+    {
+     "replace": "golden/run_golden.py",
+     "before_sha256": "81cb88c3a4c642988bfd86da5571c2c667497635d92cec4dc7e904dc30d0ce6c",
+     "after_sha256": "bf297db4a602687c4c3ea74f368cc7708e29af1af056905cd07b137c9f790e6c",
+     "changed_lines": 2
+    }
+   ],
+   "tamper_refused": {
+    "validator_overlay": true,
+    "runner_overlay": true,
+    "original_zip": true
+   },
+   "reuse_refused": true,
+   "semantic_runner_change_refused": true
+  },
+  "T02_golden_judge_on_real_colab_result": {
+   "passed": true,
+   "tier": "ARCHIVE_LEVEL_EXECUTED (real Colab SR-GOLDEN-1.2 result; judge only)",
+   "seconds": 0.01,
+   "colab_internal_verdict": "SINGLE_RUNTIME_QUALIFIED",
+   "colab_worker_identity": "794c602da55a241c31cedd7f01e43ed777581b50ad148a91eb5631cd807954ee",
+   "note": "SRPD judge accepts the real Colab result only for the Colab worker identity: the Colab pass cannot qualify another runtime",
+   "refused": {
+    "other_runtime": "SRPD-external condition(s) failed: worker_identity_equals_srpd_worker",
+    "rc_nonzero": "SRPD-external condition(s) failed: rc_zero",
+    "fixture": "golden-internal verdict FIXTURE:SINGLE_RUNTIME_QUALIFIED",
+    "missing_job": "SRPD-external condition(s) failed: jobs_6x2_bit_exact",
+    "numeric_only": "SRPD-external condition(s) failed: jobs_6x2_bit_exact",
+    "wrong_contract": "SRPD-external condition(s) failed: contract"
+   }
+  },
+  "T03_golden_run_refusals_without_execution": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED",
+   "seconds": 0.02,
+   "reasons": {
+    "no_approval": "GoldenError: golden replay not approved (no SRPD QUALIFY approval)",
+    "missing_zip": "FileNotFoundError: [Errno 2] No such file or directory: '/nonexistent.zip'",
+    "wrong_size": "GoldenError: R4-1 ZIP size 2 != 1051736820"
+   }
+  },
+  "T04_live_check_logic_detects_leaks": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED (numpy backends; the torch path itself is NOT executed here)",
+   "seconds": 0.04,
+   "outcomes": {
+    "clean": {
+     "I1": true,
+     "I2": true,
+     "worst": {}
+    },
+    "probe_leak": {
+     "I1": false,
+     "I2": false,
+     "worst": {
+      "I1a_other_probes_noise": 2.429539657455848e-06,
+      "I1c_singleton_vs_batch": 1.454852720783606e-05,
+      "I2a_future_prefix_replaced": 2.0818941397493518e-06
+     }
+    },
+    "law_leak": {
+     "I1": false,
+     "I2": true,
+     "worst": {
+      "I1b_other_laws_noise": 3.378227802386391e-06
+     }
+    },
+    "future_leak": {
+     "I1": false,
+     "I2": false,
+     "worst": {
+      "I1a_other_probes_noise": 7.774522732972855e-05,
+      "I1c_singleton_vs_batch": 4.3049142742113133e-05,
+      "I1d_probe_permutation": 5.950685063993433e-05,
+      "I2a_future_prefix_replaced": 6.662061946727249e-05
+     }
+    },
+    "mask_leak": {
+     "I1": true,
+     "I2": false,
+     "worst": {
+      "I2c_masked_fields_noise": 3.1842460632702796e-05
+     }
+    },
+    "batch_size": {
+     "I1": false,
+     "I2": true,
+     "worst": {
+      "I1c_singleton_vs_batch": 0.00025472625002365135
+     }
+    }
+   },
+   "expected_pattern_matched": {
+    "clean": true,
+    "probe_leak": true,
+    "law_leak": true,
+    "future_leak": true,
+    "mask_leak": true,
+    "batch_size": true
+   },
+   "i0_exact_pass": true,
+   "i0_2e10_rejected": true,
+   "structural_mask_ok": true,
+   "structural_mask_violation_rejected": true
+  },
+  "T05_approval_gate": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED",
+   "seconds": 0.06,
+   "valid_accepted": true,
+   "refused": {
+    "none_pinned": true,
+    "wrong_pin": true,
+    "other_package": true,
+    "missing_file": true,
+    "wrong_statement": true,
+    "no_golden_token": true,
+    "no_commitment": true,
+    "other_runner": true,
+    "official_hard_locked": true
+   }
+  },
+  "T06_runner_cli_verify_lock_and_package_rejection": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED + real TAU ZIP input",
+   "seconds": 14.99,
+   "checks": {
+    "verify_package_only": true,
+    "verify_tau_ok": true,
+    "verify_bad_input": true,
+    "qualify_not_approved": true,
+    "official_locked": true,
+    "tampered_file_rejected": true,
+    "unregistered_file_rejected": true,
+    "nonempty_out_refused": true
+   },
+   "statuses": {
+    "verify": "PACKAGE_VERIFIED_ONLY",
+    "verify_tau": "INVALID_INPUT",
+    "qualify": "NOT_APPROVED",
+    "qualify_reason": "QUALIFY LOCKED: no approval SHA-256 is pinned in the notebook - no input was read, nothing was executed",
+    "official": "LOCKED",
+    "official_reason": "OFFICIAL is hard-locked in the V2 release (64-environment execution NOT_APPROVED) - no input was read, nothing was executed"
+   },
+   "package_sha256_of_files": "85dc6240ca85848b119cd3a871b04f21779b5fdce1b01b4f1b8de19918fc95f2",
+   "fingerprint_no_torch": {
+    "passed": true,
+    "identity_sha256": "9960d60c532a244f617f8454f2ea28c81bcd0c659117ed56c3778243cf7a7020",
+    "torch_in_identity": false
+   }
+  },
+  "T07_fingerprint_fail_closed": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED",
+   "seconds": 8.1,
+   "torch_available": true,
+   "no_torch_refused": true,
+   "inconsistent_identity_refused": true,
+   "crashing_collector_refused": true,
+   "qualify_with_valid_fixture_approval_but_no_torch": "QUALIFICATION_HOLD",
+   "qualify_reason": null
+  },
+  "T08_qualification_binding": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED",
+   "seconds": 0.38,
+   "valid_accepted": true,
+   "refused": {
+    "wrong_pin": true,
+    "body_hash": true,
+    "hold_status": true,
+    "failed_check": true,
+    "other_package": true,
+    "other_input": true,
+    "other_runtime": true,
+    "other_approval": true,
+    "other_contract": true,
+    "other_runner": true
+   }
+  },
+  "T09_root_derivation_commit_reveal": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED (roots computed only inside this test with OFFICIAL_ENABLED patched; never used)",
+   "seconds": 0.0,
+   "locked_when_disabled": true,
+   "deterministic": true,
+   "depends_on_qualification_record": true,
+   "wrong_nonce_refused": true,
+   "planned_experience": {
+    "per_env": 31872,
+    "total": 2039808,
+    "cap": 2039808,
+    "within": true
+   },
+   "note": "no root from this test is stored or used; OFFICIAL remains hard-locked"
+  },
+  "T10_atomic_create_and_exclusive_locks": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED (8 concurrent processes; SIGKILL of a lock holder)",
+   "seconds": 0.3,
+   "concurrent_results": [
+    "created",
+    "identical",
+    "identical",
+    "identical",
+    "identical",
+    "identical",
+    "identical",
+    "identical"
+   ],
+   "different_content_refused": true,
+   "second_writer_refused": true,
+   "lock_released_after_sigkill": true,
+   "no_temp_left": true
+  },
+  "T11_budget_enforcement": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED (real child processes are killed)",
+   "seconds": 4.63,
+   "results": {
+    "cpu_hours": {
+     "breach": "cpu_hours",
+     "child_killed": true,
+     "record": true
+    },
+    "rss": {
+     "breach": "rss",
+     "child_killed": true,
+     "record": true
+    },
+    "storage": {
+     "breach": "storage",
+     "child_killed": true,
+     "record": true
+    },
+    "wall_hours": {
+     "breach": "wall_hours",
+     "child_killed": true,
+     "record": true
+    }
+   }
+  },
+  "T12_verify_env_and_tamper_detection": {
+   "passed": true,
+   "tier": "ARCHIVE_LEVEL_EXECUTED (real preflight environment records)",
+   "seconds": 3.66,
+   "clean_record_verifies": true,
+   "clean_why": [],
+   "summary": {
+    "records": 3077,
+    "head": "8659096556a48848fea6a9df8b6262f57cad6d56fa038b65087feb39637ff80b",
+    "facts_per_stage": {
+     "UPDATE": 768,
+     "DECISION": 384,
+     "TEST": 384
+    },
+    "journal": {
+     "issue": 1536,
+     "reveal": 1536,
+     "stage": 2,
+     "seal": 1,
+     "reissue": 0
+    },
+    "oracle_served": 1536,
+    "tail_recoveries": {}
+   },
+   "tamper": {
+    "ledger_line_edited": {
+     "detected": true,
+     "why": [
+      "verification error Reject: ledger record 6 stored hash mismatch"
+     ]
+    },
+    "ledger_truncated": {
+     "detected": true,
+     "why": [
+      "verification error Reject: ledger tail does not match head anchor (truncation or tamper)"
+     ]
+    },
+    "checkpoint_rows_rewritten_with_valid_selfhash": {
+     "detected": true,
+     "why": [
+      "evaluation rows hash differs from the checkpoint rows"
+     ]
+    },
+    "fact_signature_forged_and_ledger_rechained": {
+     "detected": true,
+     "why": [
+      "fact signature invalid for PF-W1-276001:000000",
+      "revealed episodes per stage {'UPDATE': 0, 'DECISION': 0, 'TEST': 0} != checkpoint counts {'DECISION': 384, 'TEST': 384, 'UPDATE': 768}",
+      "ledger does not end with test_sealed, evaluation (['commit', 'fact'])"
+     ]
+    },
+    "duplicate_token_rechained": {
+     "detected": true,
+     "why": [
+      "duplicate or foreign token PF-W1-276001:000000",
+      "revealed episodes per stage {'UPDATE': 1, 'DECISION': 0, 'TEST': 0} != checkpoint counts {'DECISION': 384, 'TEST': 384, 'UPDATE': 768}",
+      "ledger does not end with test_sealed, evaluation (['fact', 'commit'])"
+     ]
+    },
+    "world_journal_line_removed": {
+     "detected": true,
+     "why": [
+      "world journal chain broken",
+      "world journal issue/reveal/seal {'issue': 3, 'reveal': 3, 'stage': 0, 'seal': 0, 'reissue': 0} != 1536/1536/1"
+     ]
+    },
+    "integrity_flag_false": {
+     "detected": true,
+     "why": [
+      "integrity flag test_state_constant is False"
+     ]
+    },
+    "store_byte_flipped": {
+     "detected": true,
+     "why": [
+      "store file SHA differs from the checkpoint",
+      "store sidecar missing or bound to another store"
+     ]
+    }
+   },
+   "wrong_configuration_detected": true
+  },
+  "T13_sigkill_resume_no_duplicate_episode": {
+   "passed": true,
+   "tier": "ARCHIVE_LEVEL_EXECUTED (real frozen world, archived levels; observed DEV 276001, p<32)",
+   "seconds": 131.31,
+   "variants": {
+    "v0": {
+     "kills": [
+      {
+       "mode": "poll",
+       "n": 40,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 41,
+       "anchor_seq": 41
+      },
+      {
+       "mode": "anchor",
+       "n": 61,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 61,
+       "anchor_seq": 60
+      },
+      {
+       "mode": "anchor",
+       "n": 70,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 70,
+       "anchor_seq": 69,
+       "tear": "ledger"
+      },
+      {
+       "mode": "anchor",
+       "n": 98,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 98,
+       "anchor_seq": 97
+      },
+      {
+       "mode": "poll",
+       "n": 120,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 120,
+       "anchor_seq": 120,
+       "tear": "journal_access"
+      },
+      {
+       "mode": "anchor",
+       "n": 135,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 135,
+       "anchor_seq": 134
+      },
+      {
+       "mode": "anchor",
+       "n": 147,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 147,
+       "anchor_seq": 146,
+       "tear": "ledger"
+      },
+      {
+       "mode": "poll",
+       "n": 170,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 171,
+       "anchor_seq": 171
+      },
+      {
+       "mode": "anchor",
+       "n": 181,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 181,
+       "anchor_seq": 180
+      },
+      {
+       "mode": "anchor",
+       "n": 196,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 196,
+       "anchor_seq": 195
+      },
+      {
+       "mode": "anchor",
+       "n": 197,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 197,
+       "anchor_seq": 196
+      }
+     ],
+     "all_kills_fired": true,
+     "verify_env": true,
+     "why": [],
+     "tail_recoveries": {
+      "R2_ledger_anchor_advanced_by_one": 6,
+      "R1_ledger_partial_line_cut": 2,
+      "R1_world_journal_partial_line_cut": 1,
+      "R1_oracle_access_partial_line_cut": 1
+     },
+     "recovery_log_problems": [],
+     "recovery_records": 10,
+     "result_identical_to_uncrashed_reference": true,
+     "unique_tokens": 96,
+     "n_commits": 96,
+     "facts_per_stage": {
+      "UPDATE": 48,
+      "DECISION": 24,
+      "TEST": 24
+     },
+     "journal": {
+      "issue": 96,
+      "reveal": 96,
+      "stage": 2,
+      "seal": 1,
+      "reissue": 4
+     },
+     "oracle_served_unique": 96,
+     "second_call_reused_verified_checkpoint": true,
+     "passed": true
+    },
+    "v1": {
+     "kills": [
+      {
+       "mode": "anchor",
+       "n": 2,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 2,
+       "anchor_seq": 1
+      },
+      {
+       "mode": "anchor",
+       "n": 3,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 3,
+       "anchor_seq": 2,
+       "tear": "ledger"
+      },
+      {
+       "mode": "poll",
+       "n": 25,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 27,
+       "anchor_seq": 26
+      },
+      {
+       "mode": "anchor",
+       "n": 97,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 97,
+       "anchor_seq": 96
+      },
+      {
+       "mode": "anchor",
+       "n": 98,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 98,
+       "anchor_seq": 97,
+       "tear": "ledger"
+      },
+      {
+       "mode": "anchor",
+       "n": 99,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 99,
+       "anchor_seq": 98
+      },
+      {
+       "mode": "poll",
+       "n": 140,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 142,
+       "anchor_seq": 142,
+       "tear": "journal_access"
+      },
+      {
+       "mode": "anchor",
+       "n": 146,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 146,
+       "anchor_seq": 145
+      },
+      {
+       "mode": "anchor",
+       "n": 148,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 148,
+       "anchor_seq": 147,
+       "tear": "ledger"
+      },
+      {
+       "mode": "anchor",
+       "n": 195,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 195,
+       "anchor_seq": 194
+      },
+      {
+       "mode": "anchor",
+       "n": 196,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 196,
+       "anchor_seq": 195,
+       "tear": "ledger"
+      },
+      {
+       "mode": "anchor",
+       "n": 197,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 197,
+       "anchor_seq": 196,
+       "tear": "ledger"
+      }
+     ],
+     "all_kills_fired": true,
+     "verify_env": true,
+     "why": [],
+     "tail_recoveries": {
+      "R2_ledger_anchor_advanced_by_one": 6,
+      "R1_ledger_partial_line_cut": 5,
+      "R1_world_journal_partial_line_cut": 1,
+      "R1_oracle_access_partial_line_cut": 1
+     },
+     "recovery_log_problems": [],
+     "recovery_records": 13,
+     "result_identical_to_uncrashed_reference": true,
+     "unique_tokens": 96,
+     "n_commits": 96,
+     "facts_per_stage": {
+      "UPDATE": 48,
+      "DECISION": 24,
+      "TEST": 24
+     },
+     "journal": {
+      "issue": 96,
+      "reveal": 96,
+      "stage": 2,
+      "seal": 1,
+      "reissue": 1
+     },
+     "oracle_served_unique": 96,
+     "second_call_reused_verified_checkpoint": true,
+     "passed": true
+    },
+    "v2": {
+     "kills": [
+      {
+       "mode": "anchor",
+       "n": 1,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 1,
+       "anchor_seq": null,
+       "tear": "ledger"
+      },
+      {
+       "mode": "anchor",
+       "n": 1,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 1,
+       "anchor_seq": null
+      },
+      {
+       "mode": "poll",
+       "n": 60,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 61,
+       "anchor_seq": 61,
+       "tear": "journal_access"
+      },
+      {
+       "mode": "anchor",
+       "n": 80,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 80,
+       "anchor_seq": 79,
+       "tear": "ledger"
+      },
+      {
+       "mode": "poll",
+       "n": 150,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 150,
+       "anchor_seq": 149
+      },
+      {
+       "mode": "anchor",
+       "n": 160,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 160,
+       "anchor_seq": 159
+      },
+      {
+       "mode": "anchor",
+       "n": 190,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 190,
+       "anchor_seq": 189,
+       "tear": "ledger"
+      },
+      {
+       "mode": "poll",
+       "n": 194,
+       "fired": true,
+       "exitcode": -9,
+       "ledger_lines": 194,
+       "anchor_seq": 193,
+       "tear": "journal_access"
+      }
+     ],
+     "all_kills_fired": true,
+     "verify_env": true,
+     "why": [],
+     "tail_recoveries": {
+      "R1_ledger_partial_line_cut_empty_ledger_removed": 1,
+      "R2_ledger_anchor_advanced_by_one": 4,
+      "R1_world_journal_partial_line_cut": 2,
+      "R1_oracle_access_partial_line_cut": 2,
+      "R1_ledger_partial_line_cut": 2
+     },
+     "recovery_log_problems": [],
+     "recovery_records": 11,
+     "result_identical_to_uncrashed_reference": true,
+     "unique_tokens": 96,
+     "n_commits": 96,
+     "facts_per_stage": {
+      "UPDATE": 48,
+      "DECISION": 24,
+      "TEST": 24
+     },
+     "journal": {
+      "issue": 96,
+      "reveal": 96,
+      "stage": 2,
+      "seal": 1,
+      "reissue": 2
+     },
+     "oracle_served_unique": 96,
+     "second_call_reused_verified_checkpoint": true,
+     "passed": true
+    }
+   },
+   "n_kills": 31,
+   "tail_recoveries_all_variants": {
+    "R2_ledger_anchor_advanced_by_one": 16,
+    "R1_ledger_partial_line_cut": 9,
+    "R1_world_journal_partial_line_cut": 4,
+    "R1_oracle_access_partial_line_cut": 4,
+    "R1_ledger_partial_line_cut_empty_ledger_removed": 1
+   },
+   "every_recovery_kind_exercised": true,
+   "scheduled": 96,
+   "precommit_crashes": 3,
+   "precommit_verify_env": true,
+   "precommit_why": [],
+   "precommit_reissues": 3,
+   "precommit_result_identical_to_uncrashed": true,
+   "store_ok": true,
+   "store_without_sidecar_rejected": true
+  },
+  "T14_statistics_completeness_sham_aux_amd1": {
+   "passed": true,
+   "tier": "ARCHIVE_LEVEL_EXECUTED (4 real preflight environments; NOT a scientific result)",
+   "seconds": 6.99,
+   "note": "4 observed-DEV preflight environments (p<32): exercises the code path only; no inference",
+   "gr04_classification": "TARGET_IMPROVEMENT_NOT_DEMONSTRATED",
+   "amd1_classification": "TARGET_IMPROVEMENT_NOT_DEMONSTRATED",
+   "missing_env": [
+    "family W2: 1 of 2 environments"
+   ],
+   "missing_arm": [
+    "PF-W1-276001: policy Sham missing on a TEST row"
+   ],
+   "sham_aux": {
+    "B": 0.25,
+    "Sham": 0.0,
+    "lower": true
+   },
+   "update_value_claim": "NOT_SUPPORTED"
+  },
+  "T15_launcher_budget_stop_and_hold": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED (dummy shard runner)",
+   "seconds": 1.83,
+   "normal": {
+    "shards": {
+     "0": {
+      "rc": 0
+     },
+     "1": {
+      "rc": 0
+     }
+    },
+    "analysis_rc": 0
+   },
+   "breach": {
+    "kind": "cpu_hours",
+    "shards": {
+     "0": {
+      "rc": -9
+     },
+     "1": {
+      "rc": -9
+     }
+    },
+    "analysis": "NOT_RUN (shard failure or budget breach: HOLD; missing environments are never replaced)"
+   }
+  },
+  "T16_r41_source_binding": {
+   "passed": true,
+   "tier": "STATIC + FIXTURE_TESTED + ARCHIVE_LEVEL_EXECUTED on the real R4-1 ZIP when SRPD_TEST_R41_ZIP is given",
+   "seconds": 0.59,
+   "real_r41_zip": {
+    "input": {
+     "present": true,
+     "passed": true,
+     "bytes": 1051736820,
+     "sha256": "0c804b79adcb8c2dd7e6095084ea2c9a7e3724f8aaafbaeea88c8a80ec65d70e",
+     "path": "/home/home1/srpd/inputs/PM_ASTRA_NEXT_REV4_R41_DEV_RESULTS.zip",
+     "reason": null
+    },
+    "source": {
+     "raw_manifest_sha256": "daadbf95f41461db572c0342a0a3fcaa9e4f2827c46430e8b9935d350542a873",
+     "raw_manifest_files": 28,
+     "mismatched": [],
+     "package_manifest_identical": true,
+     "not_in_package": [
+      "PM_ASTRA_NEXT_REV4_R40_GAUGE_BOUNDARY_DECISION_KO.md",
+      "PM_ASTRA_NEXT_REV4_UNIFIED_ADDENDUM_KO.md",
+      "PM_ASTRA_NEXT_REV4_UNIFIED_CHATGPT_HANDOFF_KO.md",
+      "PM_ASTRA_NEXT_REV4_UNIFIED_DEV_CONTRACT_KO.md",
+      "R40_summary.json",
+      "branch_controls.py",
+      "branch_r41.py",
+      "final_gauge_auc.py",
+      "run_r41.py",
+      "smoke_runner.py",
+      "test_verdict.py",
+      "verdict_r41.py"
+     ],
+     "passed": true
+    }
+   },
+   "real_r41_zip_checked": true,
+   "package_manifest_sha256": "daadbf95f41461db572c0342a0a3fcaa9e4f2827c46430e8b9935d350542a873",
+   "package_files_vs_manifest": "16/16",
+   "manifest_files": 28,
+   "not_in_package": 12
+  },
+  "T17_live_path_plumbing_with_mock_torch": {
+   "passed": true,
+   "tier": "MOCK_PLUMBING_TESTED (fake torch / fake model; real frozen world prefixes; NOT a live torch execution)",
+   "seconds": 0.85,
+   "result": {
+    "shape": {
+     "mix": [
+      3,
+      5,
+      16,
+      32,
+      32
+     ],
+     "k1": [
+      3,
+      5,
+      16,
+      32,
+      32
+     ],
+     "k2": [
+      3,
+      5,
+      16,
+      32,
+      32
+     ]
+    },
+    "I1": true,
+    "I2": true,
+    "mask": {
+     "passed": true,
+     "masked_last_row_zero": true,
+     "prefix_chain_consistent": true
+    },
+    "i1e": 0.0,
+    "i0": true
+   },
+   "note": "checks shapes, the (g, T) parent chain, node/ak construction and masked-query layout shared by the store builder and the checker on the real frozen world prefixes; the frozen torch model is not executed"
+  },
+  "T18_tail_recovery_rules": {
+   "passed": true,
+   "tier": "FIXTURE_TESTED (frozen sr_online2.Ledger on synthetic records; every non-allowed state must stay rejected and untouched)",
+   "seconds": 0.22,
+   "cases": {
+    "anchor_one_behind": {
+     "ok": true,
+     "recovered": [
+      "R2_ledger_anchor_advanced_by_one"
+     ],
+     "loads": [
+      true,
+      6
+     ],
+     "untouched": false
+    },
+    "partial_last_line": {
+     "ok": true,
+     "recovered": [
+      "R1_ledger_partial_line_cut"
+     ],
+     "loads": [
+      true,
+      6
+     ],
+     "untouched": false
+    },
+    "anchor_behind_AND_partial_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "JSONDecodeError"
+     ],
+     "untouched": true
+    },
+    "anchor_two_behind_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "anchor_ahead_truncation_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "unanchored_record_hash_invalid_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "unanchored_record_prev_mismatch_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "unanchored_record_seq_mismatch_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "edited_middle_record_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "genesis_only_anchor_missing": {
+     "ok": true,
+     "recovered": [
+      "R2_ledger_anchor_advanced_by_one"
+     ],
+     "loads": [
+      true,
+      1
+     ],
+     "untouched": false
+    },
+    "anchor_missing_with_records_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "Reject"
+     ],
+     "untouched": true
+    },
+    "anchor_corrupt_rejected": {
+     "ok": true,
+     "recovered": [],
+     "loads": [
+      false,
+      "JSONDecodeError"
+     ],
+     "untouched": true
+    },
+    "partial_genesis_no_anchor": {
+     "ok": true,
+     "recovered": [
+      "R1_ledger_partial_line_cut_empty_ledger_removed"
+     ]
+    },
+    "journal_partial_cut": {
+     "ok": true,
+     "recovered": [
+      "R1_world_journal_partial_line_cut"
+     ]
+    },
+    "journal_complete_lines_never_touched": {
+     "ok": true
+    }
+   },
+   "recovery_record_logged": true
+  }
+ },
+ "n_pass": 18,
+ "n_tests": 18,
+ "all_passed": true,
+ "seconds": 174.1,
+ "python": "3.14.4 (main, Apr  8 2026, 04:02:31) [GCC 15.2.0]"
+}
