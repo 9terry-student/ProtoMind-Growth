@@ -35,6 +35,8 @@ def main():
         shutil.copy(p, OUT); files.append(os.path.basename(p))
     for p in sorted(glob.glob(os.path.join(REPO, "registry_r004", "*"))):
         shutil.copy(p, os.path.join(OUT, "registry")); files.append("registry/" + os.path.basename(p))
+    for n in ("FROZEN_THRESHOLDS_P1.json", "FROZEN_THRESHOLDS_P1.sha256"):    # R003 frozen rule family cited by the R004 documents
+        shutil.copy(os.path.join(REPO, "registry", n), os.path.join(OUT, "registry")); files.append("registry/" + n)
     for p in sorted(glob.glob(os.path.join(REPO, "analysis_r004", "*"))):
         shutil.copy(p, os.path.join(OUT, "analysis")); files.append("analysis/" + os.path.basename(p))
     for extra in ("R004_HYPOTHESES_AND_VERDICTS.json",):
