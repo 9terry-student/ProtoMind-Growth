@@ -1,0 +1,275 @@
+{
+  "study": "H-OMEGA-DKI-001",
+  "date_kst": "2026-11-29",
+  "frozen_before": "all v4.0 scientific runs",
+  "scope": "CPU DEV only",
+  "roots": {
+    "cal": [
+      140001,
+      140004
+    ],
+    "exp": [
+      140101,
+      140112
+    ],
+    "rep": [
+      140201,
+      140248
+    ],
+    "sealed": [
+      140901,
+      140948
+    ]
+  },
+  "previous_protected": [
+    [
+      62001,
+      62012
+    ],
+    [
+      72001,
+      72012
+    ],
+    [
+      82001,
+      82012
+    ],
+    [
+      92001,
+      92012
+    ],
+    [
+      94101,
+      94112
+    ],
+    [
+      96101,
+      96116
+    ],
+    [
+      98101,
+      98116
+    ],
+    [
+      101101,
+      101116
+    ],
+    [
+      103101,
+      103116
+    ],
+    [
+      105901,
+      105916
+    ],
+    [
+      106901,
+      106916
+    ],
+    [
+      108901,
+      108916
+    ],
+    [
+      110901,
+      110916
+    ],
+    [
+      112901,
+      112916
+    ],
+    [
+      113901,
+      113948
+    ],
+    [
+      114901,
+      114948
+    ],
+    [
+      115901,
+      115948
+    ]
+  ],
+  "governance": {
+    "strict_root_allowlist": true,
+    "previous_confirmation_environments": "never instantiate",
+    "repeated_units": "one paired aggregate per root per endpoint",
+    "gating": "only REP can support a result; CAL mechanical, EXP descriptive; no retuning",
+    "missing": "keep partial artifacts; any incomplete REP root leaves its endpoint unresolved until exact code/state continuation; all randomized arms reported",
+    "familywise": "two-sided 95% Bonferroni t intervals over the fixed 18 paired endpoints; report ordinary paired 95% intervals alongside; assumptions are independent roots and approximate t robustness",
+    "rules": "support only if lower simultaneous CI exceeds minimum; upper CI below minimum is DEV failure of the registered magnitude; otherwise inconclusive. Co-primary and harm bounds must all pass.",
+    "cpu": "single-thread CPU; process time excludes evaluator and serialized logging; acquisition, source, deploy, environment and evaluator recorded independently",
+    "audit": "keep append-only run IDs with code hashes, originals, pre/post and failure trace, sealed roots never run"
+  },
+  "design": {
+    "linear": {
+      "worlds": [
+        "aligned",
+        "partial",
+        "separate",
+        "small",
+        "equal",
+        "wrong",
+        "alias",
+        "info"
+      ],
+      "warm": 16,
+      "slots": 4,
+      "follow": 6,
+      "branches": "eight arms share potential outcome noise indexed by row and action; source candidates independently fit per prior task; target defaults exposed at decision time; 24 unlabeled use requests before target; 32 source observations per candidate",
+      "knowledge": "2x2 crossed by question and deployment; exact same observation yokes with causal sufficiency checks; unrelated, random, projected-out and restored candidates",
+      "final": "same final forecast loss (future predictions after six additional default observations) in DKI acquisition and deploy; array contains independent direct alternative; posterior likelihood and prequential Probe also crossed; source epistemic proxy uses EDI form, original code runs on old basis only",
+      "select": "online every target step from observation 4 through 20 until four asks, compare DKI net value with actual default; fixed sequential and frozen plan comparators; fixed choose-vs-default threshold from normalized switch cost",
+      "timing": "linear effects at post-follow except question cost, stop and question rate; target evaluation on independent acquired-inference directions and held-out interventions."
+    },
+    "dynamic": {
+      "worlds": [
+        "delayed",
+        "observable",
+        "invariant"
+      ],
+      "source_tasks": 16,
+      "source_per_pair": 3,
+      "actions": 5,
+      "warm_pairs": 6,
+      "query_pairs": 4,
+      "follow_pairs": 4,
+      "embedding_dim": 4,
+      "comparisons": "fixed one-hot, fixed nonlinear polynomial, matched random, source-learned tanh low rank, source-learned transition factor and source-covariance direct. 1/2-step Info and Disagreement, exact-value 2-step and random. All target actions executed individually; use distribution learned from observed passive requests."
+    },
+    "novelty": {
+      "worlds": [
+        "shared_error",
+        "clean",
+        "independent_error"
+      ],
+      "mechanism": "source-learned nonlinear rank-4 prior, signed residual feature from real new-context observations with low-rank completion using learned row and column embeddings; phase split sentinel, discovery, prequential validation then held-out interventions. Fixed support rule; retain existing model if validation does not support expansion.",
+      "controls": "counterexample scrubbing in feature learning, same samples general direct, unconditional equal-rank expansion, fixed retain, randomized residual feature; actual independent reuse with source full-cost accounting if NovelExplanation or RepresentationInquiry supports"
+    },
+    "operations": {
+      "worlds": [
+        "stable",
+        "change",
+        "wrong",
+        "alias",
+        "cost"
+      ],
+      "max": 28,
+      "stop": "select same deployment as stopping criterion and freeze; compare prefix-identical variance/residual stopping and decision-regret/next-information stopping; target prediction MSE .020; include censoring. Separate non-linear monitor over unchanged law, demand shift, noise shift, law shift, misspecification and recurrence."
+    }
+  },
+  "hypotheses": {
+    "H40-DirectionalSeparation": [
+      1,
+      2
+    ],
+    "H40-DecisionInquiry": [
+      1,
+      3,
+      4,
+      5
+    ],
+    "H40-KnowledgeGuidedAction": [
+      6,
+      7,
+      8
+    ],
+    "H40-SelectiveInquiry": [
+      9,
+      10,
+      11
+    ],
+    "H40-RepresentationInquiry": [
+      12,
+      13
+    ],
+    "H40-MultistepInquiry": [
+      14
+    ],
+    "H40-NovelExplanation": [
+      15,
+      16
+    ],
+    "H40-OperationalStopping": [
+      17,
+      18
+    ],
+    "H40-RecursiveLearning": "conditional reuse diagnostic only. Full DEV support requires same goal with lower total observations, lower cumulative Core CPU, and held-out MSE noninferiority within .01 versus direct and source-matched, with a separately frozen independent follow-up before making a recursive claim."
+  },
+  "endpoints": [
+    [
+      "DKI minus Info gain in separated plus small, future-use MSE",
+      0.002
+    ],
+    [
+      "separated plus small gain minus aligned plus info gain",
+      0.002
+    ],
+    [
+      "DKI gain against Disagreement in separated plus small, future-use MSE",
+      0.002
+    ],
+    [
+      "DKI gain against Info in separated plus small, realized decision regret",
+      0.001
+    ],
+    [
+      "DKI versus Info harm non-inferiority in info world (gain > -.007)",
+      -0.007
+    ],
+    [
+      "question-only DKI gain against no knowledge in separated plus small",
+      0.002
+    ],
+    [
+      "real knowledge gain against unrelated/random in separated plus small",
+      0.002
+    ],
+    [
+      "restored gain against blocked in separated plus small",
+      0.001
+    ],
+    [
+      "selective needed minus unnecessary ask rate (fraction of four budget)",
+      0.2
+    ],
+    [
+      "selective net actual cost saving against fixed DKI in unnecessary worlds",
+      0.01
+    ],
+    [
+      "selective future-use MSE non-inferiority in needed worlds",
+      -0.007
+    ],
+    [
+      "learned vs mean of fixed and random representations with Info, dynamic future-use MSE gain",
+      0.01
+    ],
+    [
+      "learned-representation DKI vs learned Info future-use MSE gain in delayed world",
+      0.007
+    ],
+    [
+      "2-step DKI vs strongest mean of registered 2-step information alternatives in delayed world, future-use MSE gain",
+      0.007
+    ],
+    [
+      "counterexample expansion vs mean of scrub and unconditional, held-out intervention MSE gain",
+      0.005
+    ],
+    [
+      "counterexample expansion vs strong same-experience direct, held-out intervention MSE gain",
+      0.005
+    ],
+    [
+      "decision stop experience saving vs variance stop across operating worlds",
+      1
+    ],
+    [
+      "decision stop goal success rate non-inferiority across operating worlds",
+      -0.1
+    ]
+  ],
+  "additional": "Report per-world effects and raw costs, selection factorial, exact-source action restoration, fit/cost curves, calibration slopes and primitive clocks, harmful deployment, off-grid interventions, absolute risk and regime-specific signs. Record equal-budget variance and decision operating stop from fresh environment per arm. No multiplicity-adjusted claims from auxiliary comparisons."
+}
