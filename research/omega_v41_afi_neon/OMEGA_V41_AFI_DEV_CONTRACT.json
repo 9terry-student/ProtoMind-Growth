@@ -1,0 +1,278 @@
+{
+  "id": "H-OMEGA-AFI-001",
+  "kst": "2026-11-29",
+  "scope": "CPU DEV",
+  "base": "7eca3aa3cdc7d61b8eb2a784b155af2b42c13d8e",
+  "roots": {
+    "cal": [
+      141001,
+      141006
+    ],
+    "exp": [
+      141101,
+      141112
+    ],
+    "rep": [
+      141201,
+      141264
+    ],
+    "sealed": [
+      141901,
+      141964
+    ]
+  },
+  "protected": [
+    [
+      62001,
+      62012
+    ],
+    [
+      72001,
+      72012
+    ],
+    [
+      82001,
+      82012
+    ],
+    [
+      92001,
+      92012
+    ],
+    [
+      94101,
+      94112
+    ],
+    [
+      96101,
+      96116
+    ],
+    [
+      98101,
+      98116
+    ],
+    [
+      101101,
+      101116
+    ],
+    [
+      103101,
+      103116
+    ],
+    [
+      105901,
+      105916
+    ],
+    [
+      106901,
+      106916
+    ],
+    [
+      108901,
+      108916
+    ],
+    [
+      110901,
+      110916
+    ],
+    [
+      112901,
+      112916
+    ],
+    [
+      113901,
+      113948
+    ],
+    [
+      114901,
+      114948
+    ],
+    [
+      115901,
+      115948
+    ],
+    [
+      140001,
+      140004
+    ],
+    [
+      140101,
+      140112
+    ],
+    [
+      140201,
+      140248
+    ],
+    [
+      140401,
+      140432
+    ],
+    [
+      140501,
+      140532
+    ],
+    [
+      140901,
+      140948
+    ]
+  ],
+  "scaling": "Normalized MSE averaged over sensors, horizons and cases using source fitting-observation RMS per root. CAL validates treatment-blind scale and mechanical invariants. Floors .02-.05 are 2-5% of sensor variability. No retuning using REP.",
+  "inference": "64 independent paired roots. 95% Bonferroni simultaneous two-sided t intervals across the 20 primitive contrasts and the separately locked joint comparators. Ordinary 95% paired intervals and root contrasts retained. Lower > floor supports, upper < floor excludes registered magnitude, else inconclusive. All co-primary and harm gates required. Preserve all failures and do not make inference on an incomplete REP endpoint. Do not reinstantiate historical worlds.",
+  "mechanisms": {
+    "main": {
+      "worlds": [
+        "related",
+        "partial",
+        "unrelated",
+        "alias",
+        "remap"
+      ],
+      "source_rows": 480,
+      "target_rows": 96,
+      "checkpoints": [
+        0,
+        12,
+        36,
+        84
+      ],
+      "interventions": [
+        "seen",
+        "unseen",
+        "long",
+        "new_start"
+      ],
+      "arms": [
+        "raw_rollout",
+        "kernel_direct",
+        "flat_replay",
+        "multitask",
+        "predictive_state",
+        "shared_cov",
+        "functional",
+        "blocked",
+        "unrelated_call",
+        "random_call",
+        "restored",
+        "flat_witness"
+      ],
+      "metrics": "Zero and few-shot intervention risk. Paired same transcript. Exact restored and algebraically flat checks."
+    },
+    "independent": {
+      "worlds": [
+        "shared",
+        "partial",
+        "none",
+        "static",
+        "alias"
+      ],
+      "rows": "continuous 288 actions in four contexts without boundary input. Routine windows of 36 steps with aligned residual, within-action residual permutation, no auxiliary signal, training-target objective, or no expansion. Shared fit support, count and independently scheduled approval.",
+      "common": "form one rank-one map per witnessed window, learn overlap and test held-out life against supervised pool, covariance and joint SVD. Estimate false integration under no common direction."
+    },
+    "followup": "Full-cost experiment on fresh roots if a registered functional, state or structural transfer endpoint or co-primary establishes efficacy; freeze before trials. Inquiry conditional on validated knowledge efficacy; don't optimize DKI."
+  },
+  "endpoints": [
+    [
+      "FR-kernel",
+      "FunctionalRepresentation",
+      0.035
+    ],
+    [
+      "FR-multitask",
+      "FunctionalRepresentation",
+      0.035
+    ],
+    [
+      "FR-unrelated-harm",
+      "FunctionalRepresentation",
+      -0.06
+    ],
+    [
+      "State-raw",
+      "PredictiveState",
+      0.035
+    ],
+    [
+      "State-source-cov",
+      "PredictiveState",
+      0.02
+    ],
+    [
+      "Call-block",
+      "FunctionalCausality",
+      0.03
+    ],
+    [
+      "Call-unrelated",
+      "FunctionalCausality",
+      0.03
+    ],
+    [
+      "Call-random",
+      "FunctionalCausality",
+      0.03
+    ],
+    [
+      "Call-restoration",
+      "FunctionalCausality",
+      0.03
+    ],
+    [
+      "Compose-zero",
+      "CompositionalGeneralization",
+      0.04
+    ],
+    [
+      "Compose-long",
+      "CompositionalGeneralization",
+      0.04
+    ],
+    [
+      "Compose-preserve",
+      "CompositionalGeneralization",
+      -0.05
+    ],
+    [
+      "Birth-selective",
+      "EndogenousFormation",
+      0.2
+    ],
+    [
+      "Birth-heldout",
+      "EndogenousFormation",
+      0.025
+    ],
+    [
+      "Counter-permutation",
+      "CounterexampleStructure",
+      0.025
+    ],
+    [
+      "Counter-unconditional",
+      "CounterexampleStructure",
+      0.025
+    ],
+    [
+      "Counter-flat",
+      "CounterexampleStructure",
+      0.025
+    ],
+    [
+      "Principle-pooled",
+      "GeneralPrinciple",
+      0.025
+    ],
+    [
+      "Principle-cov",
+      "GeneralPrinciple",
+      0.025
+    ],
+    [
+      "Principle-rejection",
+      "GeneralPrinciple",
+      0.2
+    ]
+  ],
+  "conditional": {
+    "H41-RecursiveFunctionalGrowth": "whole CPU and experience saving versus strongest source-matched out-of-life comparator plus risk noninferiority. Report actual stops and censored offline costs separately.",
+    "H41-KnowledgeInquiry": "fresh DEV after eligible evidence and same-cost strong Info baseline."
+  }
+}
