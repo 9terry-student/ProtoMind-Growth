@@ -32,7 +32,9 @@ bash ../queue_r005.sh                                                  # E1 이�
 
 ## 3. 무엇이 끝났고 무엇이 남았나
 
-`R005_EXECUTION_STATE.json`의 `phases`를 본다. 실험별 job 단위 진행은 `runs_r005/EXECUTION_STATE.json`.
+**R005는 2026-11-30 DEV 단계로 종료됐다.** 등록된 실험 1,360 job이 모두 완료됐다 (`R005_EXECUTION_STATE.json`의 `phases`, job 단위는 `runs_r005/EXECUTION_STATE.json`). 결과는 `NOUS_JEPA_R005_00_EXECUTIVE_SUMMARY_KO.md`부터 읽는다.
+
+다음 연구(R006, 제안만, 미착수): `NOUS_JEPA_R005_05_ARCHITECTURE_VERDICT_AND_R006_KO.md` §3 KC-LOOM-P — 생애 전향 전문가 선택, 능동 범위 학습, 추론 가능성 질문, 원장 기반 문맥 재시작. 착수에는 사용자 승인, 새 시드 범위(953999 이후, 충돌 검사), 새 gradient 경로 등록이 필요하다. 재현에는 `code/kcloom`과 `code/scripts_r005`를 그대로 쓴다 (`core.KC_MAIN`/`KC_MODE`가 KC v2 설정).
 
 ## 4. 규칙 (변경 금지)
 

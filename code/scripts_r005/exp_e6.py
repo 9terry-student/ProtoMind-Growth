@@ -79,9 +79,11 @@ def run(job):
         elif trigger and len(data) < 6:
             cycles.append(dict(n=n, trigger=trigger, deferred="insufficient_context_data"))
         if n % EVERY == 0 and mdl is not None:
-            mdl.finalize(eps[ctx0:n] if sched == "adaptive" else eps[:n])
+            fin = eps[ctx0:n] if sched == "adaptive" else eps[:n]
+            if len(fin) >= 2:          # F-R5-9: a context of < 2 episodes cannot be split; keep the current readout
+                mdl.finalize(fin)
             if not hasattr(mdl, "_own_err") or sched.startswith("adaptive"):
-                nv = max(1, round(0.2 * len(eps[ctx0:n])))
+                nv = max(1, round(0.2 * max(len(eps[ctx0:n]), 1)))
                 mdl._own_err = float(mdl.one_step_errors(eps[ctx0:n][-nv:]).mean())
             ev = ev1 if n <= SWITCH else ev2
             evals[n] = dict(gated=score(mdl.predict(ev, core.KC_MODE), ev), ctx0=ctx0, steps_used=used)

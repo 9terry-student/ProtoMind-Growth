@@ -1,27 +1,32 @@
 {
  "study": "NOUS-JEPA-FOUNDATION-005 KC-LOOM integration",
  "verdict_level": "DEV only",
- "updated_utc": "2026-11-29T18:00:00Z",
+ "updated_utc": "2026-11-30T00:28:07Z",
  "branch": "research/nous-jepa-f005-kc-loom-integration",
  "base_commit": "4cc114ad3be59360a920745d2a675912e0647467",
  "phases": {
   "P0_inheritance_and_survey": "DONE",
-  "registries": "DONE (registry_r005/*, written before any training)",
-  "P0_machine_checks": "DONE all pass (runs_r005/P0/P0_R005_checks.json)",
-  "P1_minimal_integrated_model": "DONE (kcloom package)",
-  "P2_autonomous_experience_loop": "IMPLEMENTED (kcloom/inquiry.py); experiment E3 queued",
-  "P3_E1_competition": "RUNNING (runs_r005/E1, 560 jobs)",
-  "P3_E3_inquiry": "QUEUED (queue_r005.sh)",
-  "P3_E4_laws": "QUEUED",
-  "P3_E5_reuse": "QUEUED",
-  "P3_E6_schedule": "QUEUED",
-  "P4_GC_omega_adapter": "QUEUED",
-  "analysis_and_documents": "PENDING",
-  "drive_backup": "PENDING (initial)",
-  "github_backup": "branch pushed (code + registries)"
+  "registries": "DONE (before any training)",
+  "P0_machine_checks": "DONE all pass",
+  "P1_minimal_integrated_model": "DONE (kcloom)",
+  "P2_autonomous_experience_loop": "DONE (E3 160/160)",
+  "P3_E1_competition": "DONE 560/560",
+  "P1_exploration": "DONE 40/40 -> KC v2 decision (registry_r005/R005_P1_DECISION.json)",
+  "P3_E1v2_fresh_roots": "DONE 360/360",
+  "P3_E3_inquiry": "DONE 160/160",
+  "P3_E4_laws": "DONE 120/120",
+  "P3_E5_reuse": "DONE 50/50",
+  "P3_E6_schedule": "DONE 72/72 (5 rerun after F-R5-9 fix; originals preserved)",
+  "P4_GC_omega_adapter": "DONE 48/48",
+  "analysis_and_documents": "DONE (NOUS_JEPA_R005_00..05, R005_HYPOTHESES_AND_VERDICTS.json)",
+  "drive_backup": "DONE (see package manifest)",
+  "github_backup": "DONE (branch pushed)"
  },
  "how_to_resume": "see R005_RESUME_HANDOFF_KO.md; run `bash queue_r005.sh` (skips finished jobs) then `python code/scripts_r005/analyze_r005.py`",
  "known_issues": [
-  "E1 workers imported code at commit bd28009; grammar.py (lagprod family, not used by E1 because KnowledgeCore families exclude it) and common.py (import-time hash) were edited while E1 ran. E1 raw files record code_sha256 computed at job end (post-edit file hash). Behaviour of E1 code paths is unchanged by those edits."
- ]
+  "E1 workers imported code at commit bd28009; grammar.py (lagprod family, not used by E1 because KnowledgeCore families exclude it) and common.py (import-time hash) were edited while E1 ran. E1 raw files record code_sha256 computed at job end (post-edit file hash). Behaviour of E1 code paths is unchanged by those edits.",
+  "E6: 5 adaptive jobs failed (F-R5-9) and were rerun with the minimal fix; originals in runs_r005/E6/failed_preserved/",
+  "KC v2 decision used P1 roots only; E1v2 'bma' advantage on fresh roots is a post-hoc observation, not a verdict"
+ ],
+ "status": "R005 CLOSED (DEV). Next: R006 KC-LOOM-P per NOUS_JEPA_R005_05; needs user approval for new seeds/gradient path."
 }
