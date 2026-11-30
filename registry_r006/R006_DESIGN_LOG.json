@@ -99,6 +99,14 @@
    "decision": "compute budget: E6 roots 955001-955006 (6 roots x 2 worlds x 4 variants = 48 jobs) instead of 955001-955008, before any registered E6 job ran",
    "recorded_in_commit": "see git log",
    "utc_commit": null
+  },
+  {
+   "experiment": "E6 (and E2 jobs that hit it)",
+   "defect": "F-R6-9: HCD plan values became NaN when hypotheses diverged (wrong-knowledge variant, P1 root 954161 hidden)",
+   "fix": "group information clipped to [0, H(w)] (the pairwise bound never exceeds the weight entropy for finite values) and non-finite values mapped to 0; identical behaviour for finite values",
+   "p1_observation": "P1 root 954161 hidden: parent_off prequential log MSE about -1.0 vs full about -2.1 (knowledge-off much worse)",
+   "recorded_in_commit": "see git log",
+   "utc_commit": null
   }
  ],
  "timing_note": "The first 'utc' values of every entry were typed by hand and ran ahead of the real clock by about one hour. They are kept as utc_handwritten_INCORRECT; the authoritative time is the commit that first contained the entry (utc_commit). Launch times from the runner logs: E1/E3 00:54Z, E4 01:25:42Z, E2 01:27Z (first) / restarts after the F-R6-1 fix, E5 01:52:42Z, E6 after 01:52Z."

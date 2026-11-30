@@ -195,6 +195,12 @@ class HCDAgent:
                         v = np.where(good, v, np.median(v[good]) if good.any() else 1e-2)
                         M.append(mu); V.append(np.maximum(v / kc.d_o, 1e-8) * np.arange(1, L + 1)[None, :])
                     parts[name] = mi_lower_bound(w, np.stack(M), np.stack(V), lens); groups.append((name, keys, w))
+        # F-R6-9: non-finite values come from diverging hypotheses; I_LB <= H(w) always holds for finite values, so
+        # clipping to [0, H(w)] and mapping non-finite values to 0 leaves every finite computation unchanged
+        for name, keys, w in groups:
+            Hw = float(-(np.asarray(w) * np.log(np.asarray(w) + 1e-300)).sum())
+            v = parts[name]; parts[name] = np.clip(np.where(np.isfinite(v), v, 0.0), 0.0, max(Hw, 0.0))
+        parts["op"] = np.where(np.isfinite(parts["op"]), parts["op"], 0.0)
         hyp = sum(v for k, v in parts.items() if k != "op") if len(parts) > 1 else np.zeros(N)
         return self.cal["op"] * parts["op"] + self.cal["H"] * hyp, parts, groups
 
@@ -213,6 +219,7 @@ class HCDAgent:
             self.prop.append(dict(kind="info", p_first=float(pr))); return a
         plans = plan_menu(m, self.rng)
         V, parts, groups = self._plan_values(O, plans)
+        V = np.where(np.isfinite(V), V, 0.0)
         z = (V - V.max()) / (self.tau * (V.max() - V.min()) + 1e-12)
         p = np.exp(z); p /= p.sum(); p = (1 - self.eps_mix) * p + self.eps_mix / len(plans)
         i = int(self.rng.choice(len(plans), p=p)); plan = plans[i]
