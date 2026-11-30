@@ -1,0 +1,55 @@
+{
+ "path_id": "NOUS-JEPA-F008-KC-LOOM-G-GKC",
+ "applies_to_study": "NOUS-JEPA-FOUNDATION-008",
+ "registry_schema_ref": "GRADIENT_OWNERSHIP_REGISTRY.json approved_new_training_paths[] (official file NOT modified; study-local registration)",
+ "official_state_observed": {
+  "approved_new_training_paths": [],
+  "new_gradient": "WAIT_AUTHORITY",
+  "current_execution": "NO_TRAINING_ALL_STATE_READ_ONLY"
+ },
+ "approval_source": "user instruction 2026-11-30 (FOUNDATIONAL RESEARCH 008 directive, section 2: R008 independent DEV)",
+ "status": "REGISTERED_BEFORE_EXECUTION (R008-local)",
+ "gradient_modules": {
+  "ASTRA R41 frozen unified.LC (K2 branch, read-only import)": "meta-parameters (transition MLP, link, offsets) trained on NEW R008 DEV W2-format data only; official optimizer() AdamW lr 0.03 wd 1e-4; frozen source never modified; official weights never loaded or overwritten",
+  "OMEGA v4.2 state.SourceGRU (read-only import via the R005 adapter)": "history GRU baseline exactly as OMEGA (24 AdamW steps) on new roots",
+  "kcloom.baselines.GRUWM": "GRU world-model strong recurrent baseline (hidden 32), only where an experiment declares it"
+ },
+ "non_gradient_knowledge": {
+  "closed-form operators": "OperatorStats posterior (ridge / NIG)",
+  "kcd.trees / kcg.ttrees": "expression-tree and temporal-tree coordinates; lineage recorded",
+  "kcg.gkc": "generative knowledge credit: Core-side estimate from the Core's own ledger and lineage",
+  "kcg.gen": "functional generators (residual-targeted compose / modify, GKC-prioritised parents, shadow parents)",
+  "kcd.kfv / kcg.inquiry": "KFV and generative / adaptive inquiry values (Core-side)"
+ },
+ "budget": {
+  "max_optimizer_steps_per_cycle": 1500,
+  "max_cycles_per_life": 4,
+  "max_steps_per_life": 6000,
+  "k2_meta_training": {
+   "max_steps_per_root": 300,
+   "early_stop_patience": 60
+  },
+  "total_gradient_cpu_hours_max": 10.0,
+  "comparison_arms": "every gradient baseline gets the same step budget within an experiment",
+  "note": "R008 experiments are closed form unless declared"
+ },
+ "stop_rules": [
+  "non-finite loss -> stop that training call, record NONFINITE",
+  "no validation improvement for the patience -> EARLY_STOP",
+  "total gradient CPU above the cap -> stop new gradient jobs, record BUDGET_STOP",
+  "a P1 exploration defect is fixed before the registered roots run; the fix is logged with its commit"
+ ],
+ "checks_before_run": [
+  "R007 P0 suite on this platform",
+  "kcd/kcg information boundary static scan (Core modules never import evaluator worlds)",
+  "tree coordinates reproduce R007 values exactly",
+  "ASTRA frozen source hashes match SOURCE_MANIFEST.json"
+ ],
+ "not_in_scope": [
+  "official ASTRA/OMEGA training paths",
+  "protected/confirmation seeds",
+  "official branch merge",
+  "official registry modification",
+  "confirmation verdicts"
+ ]
+}

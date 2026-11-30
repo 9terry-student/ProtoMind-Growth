@@ -1,0 +1,54 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-008",
+ "rule": "append-only; binding time = first commit containing the entry",
+ "entries": [
+  {
+   "id": "D8-01",
+   "utc_written": "2026-11-30T10:28:08+00:00",
+   "decision": "CompWorld8: h2 unobserved; y2 becomes an independent side branch mem(prod(x_c,x_d)); outputs AR 0.3; gains 0.9-1.4",
+   "reason": "first draft observed h2 via y2 so y3 = h2*x_d had a depth-1 shortcut prod(y2,x_d); the side branch gives a structure with predictive but no generative value",
+   "evidence": "P1 identifiability (EVALUATOR R2 diagnostic) roots 960101/960103",
+   "applies_to": "E2,E3,E8"
+  },
+  {
+   "id": "D8-02",
+   "utc_written": "2026-11-30T10:28:08+00:00",
+   "decision": "CompWorld8 driver noise 0.3 -> 0.15; side-branch gain x3",
+   "reason": "the Core screen sums residuals over all 8 standardised outputs; with driver noise 0.3 drivers held 58-71% of the residual and gen1 explained ~1-2% of the total (below the 0.01 screen threshold)",
+   "evidence": "P1 total-residual shares (scripts_r008/p1_e2.py ident) and screen diagnostic p1_screen_diag.py",
+   "applies_to": "E2,E3,E8"
+  },
+  {
+   "id": "D8-03",
+   "utc_written": "2026-11-30T10:28:08+00:00",
+   "decision": "Formation is reported twice: exact structure skeleton (R007) and FUNCTIONAL (EVALUATOR_ONLY): an admitted tree whose values correlate |r|>=0.9 with the true structure's values",
+   "reason": "the Core forms shortcuts through observed variables (e.g. prod(y0,x_c) for gen2 = h1*x_c) that are functionally equivalent but miss exact matching",
+   "evidence": "P1 lives 960101 (kfunc_gkc, enum_resid) and p1_screen_diag",
+   "applies_to": "E2,E3,E6,E8"
+  },
+  {
+   "id": "D8-04",
+   "utc_written": "2026-11-30T10:28:08+00:00",
+   "decision": "E8 roots 961301-961310 (961201-961299 unused)",
+   "reason": "SRPD V3 environment id 961221 found in the allocated E8 block",
+   "evidence": "registry_r008/SEED_COLLISION_ADJUDICATION_R008.json",
+   "applies_to": "E8"
+  },
+  {
+   "id": "D8-05",
+   "utc_written": "2026-11-30T10:28:08+00:00",
+   "decision": "R8-E5 temporal operators (sum, first, lag 1/2/4/8, win 8/32, rmax) + OMEGA wide poles; selection budget 150 x 3 rounds as R7-GC",
+   "reason": "R7-GC delay/integrator/variable failure was a representation limit; P1 960191 delay: temporal trees 0.008-0.014 vs Compact 0.246",
+   "evidence": "P1 E5 runs (stdout, runs_r008/P1)",
+   "applies_to": "E5"
+  },
+  {
+   "id": "D8-06",
+   "utc_written": "2026-11-30T10:28:08+00:00",
+   "decision": "Generator pool 240 candidates per round (cheap residual score), 30 FWL screens per round for every generator",
+   "reason": "matches accessibility and screening budget across generators (directive 11 R8-E2)",
+   "evidence": "P1 cost: 64-episode life 110-150 CPU s",
+   "applies_to": "E1,E2,E3,E6,E8"
+  }
+ ]
+}
