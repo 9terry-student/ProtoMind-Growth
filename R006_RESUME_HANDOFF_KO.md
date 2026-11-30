@@ -30,7 +30,9 @@ job은 수 분–30분 단위이며, 중단되면 같은 시드로 처음부터 
 
 ## 3. 무엇을 했고 무엇이 남았나
 
-`R006_EXECUTION_STATE.json`의 `phases`를 본다. 실험은 E1–E6 (아래 코드 지도). 각 실험의 등록 root와 설계 결정은 `registry_r006/SEED_ALLOCATION_R006.json`, `registry_r006/R006_DESIGN_LOG.json`.
+**R006은 2026-11-30 DEV 단계로 종료됐다.** 등록 실험 403 job (E1 56, E2 75, E3 96, E4 32, E5 96, E6 48)이 모두 완료됐다 (최종 실패 0; 결함 수정 후 재실행 4건의 원본은 `failed_preserved/`). 결과는 `NOUS_JEPA_R006_00_EXECUTIVE_SUMMARY_KO.md`부터 읽는다. 각 실험의 등록 root와 설계 결정은 `registry_r006/SEED_ALLOCATION_R006.json`, `registry_r006/R006_DESIGN_LOG.json` (시각은 커밋 기준).
+
+다음 연구(R007, 제안만, 미착수): `NOUS_JEPA_R006_06_ARCHITECTURE_VERDICT_AND_R007_KO.md` §4. 착수에는 사용자 승인, 새 시드 범위(956999 이후, 충돌 검사), 새 gradient 경로 등록이 필요하다. 분석 재생성: `python scripts_r006/analyze_r006.py && python scripts_r006/build_verdicts_r006.py && python scripts_r006/tables_r006.py`.
 
 ## 4. 규칙 (변경 금지)
 

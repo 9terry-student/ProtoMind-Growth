@@ -1,0 +1,2251 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-006",
+ "verdict_level": "DEV only (synthetic CPU, independent prototype)",
+ "vocabulary": "per comparison: SUPPORT ratio<=0.8 & CI upper<1; SUPERIOR_SMALL CI upper<1; NONINFERIOR CI upper<1.10; INFERIOR CI lower>1; UNRESOLVED otherwise (unit = root / lifeline, 95% t-interval, no multiplicity correction)",
+ "hypotheses": [
+  {
+   "id": "H6-1a",
+   "experiment": "E1",
+   "claim": "KC-LOOM-P (pool kc, mpp) has lower prequential loss than R005 sel",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "E1_poly | pq kc:mpp vs kc:R005_sel": {
+     "ratio": 0.9713,
+     "ci": [
+      0.956,
+      0.987
+     ],
+     "wins": "7/8",
+     "verdict": "SUPERIOR_SMALL"
+    },
+    "E1_pend | pq kc:mpp vs kc:R005_sel": {
+     "ratio": 1.0128,
+     "ci": [
+      0.944,
+      1.087
+     ],
+     "wins": "5/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_hidden | pq kc:mpp vs kc:R005_sel": {
+     "ratio": 0.8412,
+     "ci": [
+      0.782,
+      0.905
+     ],
+     "wins": "8/8",
+     "verdict": "SUPERIOR_SMALL"
+    },
+    "E1_mode | pq kc:mpp vs kc:R005_sel": {
+     "ratio": 1.0181,
+     "ci": [
+      0.988,
+      1.05
+     ],
+     "wins": "2/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_gate | pq kc:mpp vs kc:R005_sel": {
+     "ratio": 0.9896,
+     "ci": [
+      0.971,
+      1.009
+     ],
+     "wins": "4/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1b_noncomm | pq kc:mpp vs kc:R005_sel": {
+     "ratio": 0.859,
+     "ci": [
+      0.802,
+      0.92
+     ],
+     "wins": "8/8",
+     "verdict": "SUPERIOR_SMALL"
+    },
+    "E1b_pend | pq kc:mpp vs kc:R005_sel": {
+     "ratio": 1.0845,
+     "ci": [
+      0.957,
+      1.228
+     ],
+     "wins": "1/8",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-1b",
+   "experiment": "E1",
+   "claim": "KC-LOOM-P has lower evaluator NMSE than R005 sel (final checkpoint, primary eval set)",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "E1_poly | ev@80 u: kc:mpp vs R005_sel": {
+     "ratio": 0.6667,
+     "ci": [
+      0.55,
+      0.808
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_poly | ev@80 shift: kc:mpp vs R005_sel": {
+     "ratio": 0.3573,
+     "ci": [
+      0.225,
+      0.567
+     ],
+     "wins": "7/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_pend | ev@80 u: kc:mpp vs R005_sel": {
+     "ratio": 1.2154,
+     "ci": [
+      0.858,
+      1.722
+     ],
+     "wins": "3/8",
+     "verdict": "UNRESOLVED"
+    },
+    "E1_pend | ev@80 shift: kc:mpp vs R005_sel": {
+     "ratio": 1.153,
+     "ci": [
+      0.782,
+      1.7
+     ],
+     "wins": "4/8",
+     "verdict": "UNRESOLVED"
+    },
+    "E1_hidden | ev@80 u: kc:mpp vs R005_sel": {
+     "ratio": 0.6236,
+     "ci": [
+      0.506,
+      0.768
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_hidden | ev@80 shift: kc:mpp vs R005_sel": {
+     "ratio": 0.1105,
+     "ci": [
+      0.043,
+      0.281
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_mode | ev@80 u: kc:mpp vs R005_sel": {
+     "ratio": 0.9805,
+     "ci": [
+      0.953,
+      1.009
+     ],
+     "wins": "6/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_mode | ev@80 shift: kc:mpp vs R005_sel": {
+     "ratio": 0.9644,
+     "ci": [
+      0.938,
+      0.992
+     ],
+     "wins": "7/8",
+     "verdict": "SUPERIOR_SMALL"
+    },
+    "E1_gate | ev@80 u: kc:mpp vs R005_sel": {
+     "ratio": 0.9897,
+     "ci": [
+      0.968,
+      1.012
+     ],
+     "wins": "3/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_gate | ev@80 shift: kc:mpp vs R005_sel": {
+     "ratio": 0.9998,
+     "ci": [
+      0.948,
+      1.055
+     ],
+     "wins": "4/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1b_noncomm | ev@40 alt: kc:mpp vs R005_sel": {
+     "ratio": 0.5619,
+     "ci": [
+      0.415,
+      0.761
+     ],
+     "wins": "7/8",
+     "verdict": "SUPPORT"
+    },
+    "E1b_pend | ev@40 alt: kc:mpp vs R005_sel": {
+     "ratio": 0.9983,
+     "ci": [
+      0.99,
+      1.007
+     ],
+     "wins": "4/8",
+     "verdict": "NONINFERIOR"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-1c",
+   "experiment": "E1",
+   "claim": "KC-LOOM-P vs R005 bma (evaluator)",
+   "kind": "superiority",
+   "summary": "MIXED",
+   "comparisons": {
+    "E1_poly | ev@80 u: kc:mpp vs R005_bma": {
+     "ratio": 0.8811,
+     "ci": [
+      0.738,
+      1.053
+     ],
+     "wins": "8/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_poly | ev@80 shift: kc:mpp vs R005_bma": {
+     "ratio": 0.8046,
+     "ci": [
+      0.613,
+      1.056
+     ],
+     "wins": "6/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_pend | ev@80 u: kc:mpp vs R005_bma": {
+     "ratio": 1.3088,
+     "ci": [
+      1.024,
+      1.673
+     ],
+     "wins": "1/8",
+     "verdict": "INFERIOR"
+    },
+    "E1_pend | ev@80 shift: kc:mpp vs R005_bma": {
+     "ratio": 1.058,
+     "ci": [
+      0.736,
+      1.52
+     ],
+     "wins": "3/8",
+     "verdict": "UNRESOLVED"
+    },
+    "E1_hidden | ev@80 u: kc:mpp vs R005_bma": {
+     "ratio": 0.5958,
+     "ci": [
+      0.483,
+      0.735
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_hidden | ev@80 shift: kc:mpp vs R005_bma": {
+     "ratio": 0.0984,
+     "ci": [
+      0.041,
+      0.234
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_mode | ev@80 u: kc:mpp vs R005_bma": {
+     "ratio": 0.9806,
+     "ci": [
+      0.953,
+      1.009
+     ],
+     "wins": "6/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_mode | ev@80 shift: kc:mpp vs R005_bma": {
+     "ratio": 0.964,
+     "ci": [
+      0.937,
+      0.992
+     ],
+     "wins": "7/8",
+     "verdict": "SUPERIOR_SMALL"
+    },
+    "E1_gate | ev@80 u: kc:mpp vs R005_bma": {
+     "ratio": 0.9852,
+     "ci": [
+      0.959,
+      1.012
+     ],
+     "wins": "4/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_gate | ev@80 shift: kc:mpp vs R005_bma": {
+     "ratio": 0.9944,
+     "ci": [
+      0.947,
+      1.044
+     ],
+     "wins": "4/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1b_noncomm | ev@40 alt: kc:mpp vs R005_bma": {
+     "ratio": 1.0005,
+     "ci": [
+      0.996,
+      1.005
+     ],
+     "wins": "4/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1b_pend | ev@40 alt: kc:mpp vs R005_bma": {
+     "ratio": 0.9977,
+     "ci": [
+      0.989,
+      1.007
+     ],
+     "wins": "4/8",
+     "verdict": "NONINFERIOR"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-2a",
+   "experiment": "E1",
+   "claim": "KC-LOOM-P beats the GRU world model at equal gradient budget (evaluator)",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "E1_poly | ev@80 u: kc:mpp vs GRU": {
+     "ratio": 0.1849,
+     "ci": [
+      0.105,
+      0.324
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_poly | ev@80 shift: kc:mpp vs GRU": {
+     "ratio": 0.0319,
+     "ci": [
+      0.011,
+      0.092
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_pend | ev@80 u: kc:mpp vs GRU": {
+     "ratio": 1.434,
+     "ci": [
+      0.684,
+      3.007
+     ],
+     "wins": "1/8",
+     "verdict": "UNRESOLVED"
+    },
+    "E1_pend | ev@80 shift: kc:mpp vs GRU": {
+     "ratio": 1.5097,
+     "ci": [
+      0.54,
+      4.219
+     ],
+     "wins": "3/8",
+     "verdict": "UNRESOLVED"
+    },
+    "E1_hidden | ev@80 u: kc:mpp vs GRU": {
+     "ratio": 0.7048,
+     "ci": [
+      0.615,
+      0.808
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_hidden | ev@80 shift: kc:mpp vs GRU": {
+     "ratio": 0.1641,
+     "ci": [
+      0.078,
+      0.346
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_mode | ev@80 u: kc:mpp vs GRU": {
+     "ratio": 0.6263,
+     "ci": [
+      0.57,
+      0.689
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_mode | ev@80 shift: kc:mpp vs GRU": {
+     "ratio": 0.9878,
+     "ci": [
+      0.77,
+      1.267
+     ],
+     "wins": "5/8",
+     "verdict": "UNRESOLVED"
+    },
+    "E1_gate | ev@80 u: kc:mpp vs GRU": {
+     "ratio": 0.8481,
+     "ci": [
+      0.724,
+      0.993
+     ],
+     "wins": "7/8",
+     "verdict": "SUPERIOR_SMALL"
+    },
+    "E1_gate | ev@80 shift: kc:mpp vs GRU": {
+     "ratio": 1.1224,
+     "ci": [
+      0.944,
+      1.335
+     ],
+     "wins": "3/8",
+     "verdict": "UNRESOLVED"
+    },
+    "E1b_noncomm | ev@40 alt: kc:mpp vs GRU": {
+     "ratio": 0.0025,
+     "ci": [
+      0.001,
+      0.004
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1b_pend | ev@40 alt: kc:mpp vs GRU": {
+     "ratio": 0.8831,
+     "ci": [
+      0.529,
+      1.473
+     ],
+     "wins": "5/8",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-2b",
+   "experiment": "E1",
+   "claim": "KC-LOOM-P vs the better of R003 LOOM_full and GRU, and vs the better of ESN-400 and GRU (strong-baseline generality)",
+   "kind": "superiority",
+   "summary": "MIXED",
+   "comparisons": {
+    "E1_poly | ev@80 u: kc:mpp vs minLOOMGRU": {
+     "ratio": 0.9427,
+     "ci": [
+      0.887,
+      1.002
+     ],
+     "wins": "7/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_poly | ev@80 u: kc:mpp vs minESNGRU": {
+     "ratio": 0.21,
+     "ci": [
+      0.127,
+      0.346
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_pend | ev@80 u: kc:mpp vs minLOOMGRU": {
+     "ratio": 1.434,
+     "ci": [
+      0.684,
+      3.007
+     ],
+     "wins": "1/8",
+     "verdict": "UNRESOLVED"
+    },
+    "E1_pend | ev@80 u: kc:mpp vs minESNGRU": {
+     "ratio": 2.6759,
+     "ci": [
+      1.489,
+      4.809
+     ],
+     "wins": "0/8",
+     "verdict": "INFERIOR"
+    },
+    "E1_hidden | ev@80 u: kc:mpp vs minLOOMGRU": {
+     "ratio": 0.7735,
+     "ci": [
+      0.666,
+      0.898
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_hidden | ev@80 u: kc:mpp vs minESNGRU": {
+     "ratio": 0.8074,
+     "ci": [
+      0.761,
+      0.857
+     ],
+     "wins": "8/8",
+     "verdict": "SUPERIOR_SMALL"
+    },
+    "E1_mode | ev@80 u: kc:mpp vs minLOOMGRU": {
+     "ratio": 0.6304,
+     "ci": [
+      0.577,
+      0.689
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_mode | ev@80 u: kc:mpp vs minESNGRU": {
+     "ratio": 1.046,
+     "ci": [
+      0.809,
+      1.352
+     ],
+     "wins": "4/8",
+     "verdict": "UNRESOLVED"
+    },
+    "E1_gate | ev@80 u: kc:mpp vs minLOOMGRU": {
+     "ratio": 0.8481,
+     "ci": [
+      0.724,
+      0.993
+     ],
+     "wins": "7/8",
+     "verdict": "SUPERIOR_SMALL"
+    },
+    "E1_gate | ev@80 u: kc:mpp vs minESNGRU": {
+     "ratio": 0.8831,
+     "ci": [
+      0.749,
+      1.041
+     ],
+     "wins": "5/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1b_noncomm | ev@40 alt: kc:mpp vs minLOOMGRU": {
+     "ratio": 1.0038,
+     "ci": [
+      0.982,
+      1.026
+     ],
+     "wins": "2/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1b_noncomm | ev@40 alt: kc:mpp vs minESNGRU": {
+     "ratio": 0.0044,
+     "ci": [
+      0.003,
+      0.006
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1b_pend | ev@40 alt: kc:mpp vs minLOOMGRU": {
+     "ratio": 1.1895,
+     "ci": [
+      0.763,
+      1.855
+     ],
+     "wins": "3/8",
+     "verdict": "UNRESOLVED"
+    },
+    "E1b_pend | ev@40 alt: kc:mpp vs minESNGRU": {
+     "ratio": 0.8831,
+     "ci": [
+      0.529,
+      1.473
+     ],
+     "wins": "5/8",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-3",
+   "experiment": "E1",
+   "claim": "prequential regret of KC-LOOM-P against the best single expert in hindsight is negligible (non-inferiority)",
+   "kind": "noninferiority",
+   "summary": "NOT_NONINFERIOR",
+   "comparisons": {
+    "E1_poly | pq kc:mpp vs kc:best_expert_hindsight": {
+     "ratio": 1.0009,
+     "ci": [
+      0.998,
+      1.004
+     ],
+     "wins": "3/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_pend | pq kc:mpp vs kc:best_expert_hindsight": {
+     "ratio": 0.9984,
+     "ci": [
+      0.994,
+      1.003
+     ],
+     "wins": "6/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_hidden | pq kc:mpp vs kc:best_expert_hindsight": {
+     "ratio": 1.0009,
+     "ci": [
+      0.998,
+      1.004
+     ],
+     "wins": "7/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_mode | pq kc:mpp vs kc:best_expert_hindsight": {
+     "ratio": 1.031,
+     "ci": [
+      1.017,
+      1.045
+     ],
+     "wins": "1/8",
+     "verdict": "INFERIOR"
+    },
+    "E1_gate | pq kc:mpp vs kc:best_expert_hindsight": {
+     "ratio": 0.9984,
+     "ci": [
+      0.991,
+      1.006
+     ],
+     "wins": "6/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1b_noncomm | pq kc:mpp vs kc:best_expert_hindsight": {
+     "ratio": 1.0013,
+     "ci": [
+      0.999,
+      1.004
+     ],
+     "wins": "3/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1b_pend | pq kc:mpp vs kc:best_expert_hindsight": {
+     "ratio": 1.1203,
+     "ci": [
+      1.075,
+      1.168
+     ],
+     "wins": "0/8",
+     "verdict": "INFERIOR"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-4",
+   "experiment": "E1",
+   "claim": "per-action functional composite (pa) improves on whole-model mpp",
+   "kind": "superiority",
+   "summary": "MIXED",
+   "comparisons": {
+    "E1_poly | pq kc:pa vs kc:mpp": {
+     "ratio": 1.0006,
+     "ci": [
+      0.999,
+      1.002
+     ],
+     "wins": "4/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_pend | pq kc:pa vs kc:mpp": {
+     "ratio": 1.037,
+     "ci": [
+      0.996,
+      1.08
+     ],
+     "wins": "1/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_hidden | pq kc:pa vs kc:mpp": {
+     "ratio": 1.0021,
+     "ci": [
+      0.994,
+      1.01
+     ],
+     "wins": "1/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_mode | pq kc:pa vs kc:mpp": {
+     "ratio": 0.9767,
+     "ci": [
+      0.964,
+      0.99
+     ],
+     "wins": "7/8",
+     "verdict": "SUPERIOR_SMALL"
+    },
+    "E1_gate | pq kc:pa vs kc:mpp": {
+     "ratio": 1.0408,
+     "ci": [
+      1.006,
+      1.077
+     ],
+     "wins": "1/8",
+     "verdict": "INFERIOR"
+    },
+    "E1b_noncomm | pq kc:pa vs kc:mpp": {
+     "ratio": 0.9987,
+     "ci": [
+      0.996,
+      1.002
+     ],
+     "wins": "5/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1b_pend | pq kc:pa vs kc:mpp": {
+     "ratio": 1.1425,
+     "ci": [
+      1.012,
+      1.289
+     ],
+     "wins": "0/8",
+     "verdict": "INFERIOR"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-4b",
+   "experiment": "E1",
+   "claim": "pool with a GRU expert (2x gradient budget) vs GRU alone, prequential",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "E1_poly | pq all:mpp vs all:e:GRU": {
+     "ratio": 0.7731,
+     "ci": [
+      0.682,
+      0.876
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_pend | pq all:mpp vs all:e:GRU": {
+     "ratio": 0.9448,
+     "ci": [
+      0.89,
+      1.003
+     ],
+     "wins": "6/8",
+     "verdict": "NONINFERIOR"
+    },
+    "E1_hidden | pq all:mpp vs all:e:GRU": {
+     "ratio": 0.8565,
+     "ci": [
+      0.779,
+      0.942
+     ],
+     "wins": "8/8",
+     "verdict": "SUPERIOR_SMALL"
+    },
+    "E1_mode | pq all:mpp vs all:e:GRU": {
+     "ratio": 0.782,
+     "ci": [
+      0.727,
+      0.842
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1_gate | pq all:mpp vs all:e:GRU": {
+     "ratio": 0.8417,
+     "ci": [
+      0.781,
+      0.907
+     ],
+     "wins": "8/8",
+     "verdict": "SUPERIOR_SMALL"
+    },
+    "E1b_noncomm | pq all:mpp vs all:e:GRU": {
+     "ratio": 0.0989,
+     "ci": [
+      0.073,
+      0.134
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "E1b_pend | pq all:mpp vs all:e:GRU": {
+     "ratio": 0.976,
+     "ci": [
+      0.853,
+      1.117
+     ],
+     "wins": "4/8",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-5",
+   "experiment": "E3",
+   "claim": "preserved contexts with reactivation (library:inf) beat restart on the return to A (first 5 episodes, prequential)",
+   "kind": "superiority",
+   "summary": "SUPPORTED",
+   "comparisons": {
+    "ABA_hidden | pq ret_first5: library:inf vs restart": {
+     "ratio": 0.1698,
+     "ci": [
+      0.069,
+      0.416
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "ABA_noncomm | pq ret_first5: library:inf vs restart": {
+     "ratio": 0.2868,
+     "ci": [
+      0.254,
+      0.323
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "ABA_pend | pq ret_first5: library:inf vs restart": {
+     "ratio": 0.7112,
+     "ci": [
+      0.589,
+      0.859
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "ABA_poly | pq ret_first5: library:inf vs restart": {
+     "ratio": 0.2724,
+     "ci": [
+      0.194,
+      0.383
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-5b",
+   "experiment": "E3",
+   "claim": "same, evaluator NMSE one episode after the return",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "ABA_hidden | ev@41: library:inf vs restart:active": {
+     "ratio": 0.188,
+     "ci": [
+      0.038,
+      0.928
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "ABA_noncomm | ev@41: library:inf vs restart:active": {
+     "ratio": 0.0858,
+     "ci": [
+      0.049,
+      0.151
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "ABA_pend | ev@41: library:inf vs restart:active": {
+     "ratio": 6.6315,
+     "ci": [
+      0.466,
+      94.31
+     ],
+     "wins": "3/8",
+     "verdict": "UNRESOLVED"
+    },
+    "ABA_poly | ev@41: library:inf vs restart:active": {
+     "ratio": 0.0271,
+     "ci": [
+      0.002,
+      0.303
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-6",
+   "experiment": "E3",
+   "claim": "library is not worse than restart when the new context is genuinely new (ABC, first 5 episodes of C)",
+   "kind": "noninferiority",
+   "summary": "PARTIAL_NONINFERIOR",
+   "comparisons": {
+    "ABC_hidden | pq ret_first5: library:inf vs restart": {
+     "ratio": 1.0368,
+     "ci": [
+      0.416,
+      2.583
+     ],
+     "wins": "2/8",
+     "verdict": "UNRESOLVED"
+    },
+    "ABC_noncomm | pq ret_first5: library:inf vs restart": {
+     "ratio": 0.9864,
+     "ci": [
+      0.926,
+      1.05
+     ],
+     "wins": "3/8",
+     "verdict": "NONINFERIOR"
+    },
+    "ABC_pend | pq ret_first5: library:inf vs restart": {
+     "ratio": 0.7648,
+     "ci": [
+      0.594,
+      0.985
+     ],
+     "wins": "6/8",
+     "verdict": "SUPPORT"
+    },
+    "ABC_poly | pq ret_first5: library:inf vs restart": {
+     "ratio": 0.8942,
+     "ci": [
+      0.797,
+      1.003
+     ],
+     "wins": "4/8",
+     "verdict": "NONINFERIOR"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-7",
+   "experiment": "E3",
+   "claim": "library vs restart under gradual drift (prequential, drift window)",
+   "kind": "superiority",
+   "summary": "MIXED",
+   "comparisons": {
+    "drift_hidden | pq drift: library:inf vs restart": {
+     "ratio": 1.2085,
+     "ci": [
+      1.068,
+      1.368
+     ],
+     "wins": "0/8",
+     "verdict": "INFERIOR"
+    },
+    "drift_noncomm | pq drift: library:inf vs restart": {
+     "ratio": 1.0014,
+     "ci": [
+      0.999,
+      1.004
+     ],
+     "wins": "1/8",
+     "verdict": "NONINFERIOR"
+    },
+    "drift_pend | pq drift: library:inf vs restart": {
+     "ratio": 0.7548,
+     "ci": [
+      0.608,
+      0.938
+     ],
+     "wins": "5/8",
+     "verdict": "SUPPORT"
+    },
+    "drift_poly | pq drift: library:inf vs restart": {
+     "ratio": 1.0162,
+     "ci": [
+      0.982,
+      1.052
+     ],
+     "wins": "0/8",
+     "verdict": "NONINFERIOR"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-7b",
+   "experiment": "E3",
+   "claim": "context structures (library) vs one-world pooling under change (prequential after the change)",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "ABA_hidden | pq B_first5: library:inf vs pool1": {
+     "ratio": 0.1111,
+     "ci": [
+      0.037,
+      0.333
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "ABA_noncomm | pq B_first5: library:inf vs pool1": {
+     "ratio": 0.0331,
+     "ci": [
+      0.025,
+      0.045
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "ABA_pend | pq B_first5: library:inf vs pool1": {
+     "ratio": 0.8954,
+     "ci": [
+      0.702,
+      1.142
+     ],
+     "wins": "3/8",
+     "verdict": "UNRESOLVED"
+    },
+    "ABA_poly | pq B_first5: library:inf vs pool1": {
+     "ratio": 0.0316,
+     "ci": [
+      0.018,
+      0.055
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "ABC_hidden | pq B_first5: library:inf vs pool1": {
+     "ratio": 0.1111,
+     "ci": [
+      0.037,
+      0.333
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "ABC_noncomm | pq B_first5: library:inf vs pool1": {
+     "ratio": 0.0331,
+     "ci": [
+      0.025,
+      0.045
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "ABC_pend | pq B_first5: library:inf vs pool1": {
+     "ratio": 0.8954,
+     "ci": [
+      0.702,
+      1.142
+     ],
+     "wins": "3/8",
+     "verdict": "UNRESOLVED"
+    },
+    "ABC_poly | pq B_first5: library:inf vs pool1": {
+     "ratio": 0.0316,
+     "ci": [
+      0.018,
+      0.055
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "drift_hidden | pq post: library:inf vs pool1": {
+     "ratio": 0.2661,
+     "ci": [
+      0.127,
+      0.559
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "drift_noncomm | pq post: library:inf vs pool1": {
+     "ratio": 0.0414,
+     "ci": [
+      0.021,
+      0.082
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "drift_pend | pq post: library:inf vs pool1": {
+     "ratio": 0.9595,
+     "ci": [
+      0.865,
+      1.065
+     ],
+     "wins": "4/8",
+     "verdict": "NONINFERIOR"
+    },
+    "drift_poly | pq post: library:inf vs pool1": {
+     "ratio": 0.1972,
+     "ci": [
+      0.065,
+      0.595
+     ],
+     "wins": "7/8",
+     "verdict": "SUPPORT"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-8a",
+   "experiment": "E2",
+   "claim": "HCD beats Info (acting Core, pool mpp, evaluator u and shift)",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "modek | u: hcd vs info (KCon mpp)": {
+     "ratio": 0.5916,
+     "ci": [
+      0.435,
+      0.805
+     ],
+     "wins": "5/5",
+     "verdict": "SUPPORT"
+    },
+    "modek | shift: hcd vs info (KCon mpp)": {
+     "ratio": 1.04,
+     "ci": [
+      0.541,
+      2.0
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    },
+    "gate | u: hcd vs info (KCon mpp)": {
+     "ratio": 0.7753,
+     "ci": [
+      0.62,
+      0.97
+     ],
+     "wins": "4/5",
+     "verdict": "SUPPORT"
+    },
+    "gate | shift: hcd vs info (KCon mpp)": {
+     "ratio": 0.4577,
+     "ci": [
+      0.303,
+      0.692
+     ],
+     "wins": "5/5",
+     "verdict": "SUPPORT"
+    },
+    "pend | u: hcd vs info (KCon mpp)": {
+     "ratio": 0.3668,
+     "ci": [
+      0.178,
+      0.757
+     ],
+     "wins": "5/5",
+     "verdict": "SUPPORT"
+    },
+    "pend | shift: hcd vs info (KCon mpp)": {
+     "ratio": 1.2222,
+     "ci": [
+      0.555,
+      2.689
+     ],
+     "wins": "1/5",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-8b",
+   "experiment": "E2",
+   "claim": "HCD beats the R005 inquiry policy",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "modek | u: hcd vs r005 (KCon mpp)": {
+     "ratio": 0.7987,
+     "ci": [
+      0.612,
+      1.043
+     ],
+     "wins": "4/5",
+     "verdict": "NONINFERIOR"
+    },
+    "modek | shift: hcd vs r005 (KCon mpp)": {
+     "ratio": 1.2121,
+     "ci": [
+      0.711,
+      2.067
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    },
+    "gate | u: hcd vs r005 (KCon mpp)": {
+     "ratio": 0.8372,
+     "ci": [
+      0.659,
+      1.064
+     ],
+     "wins": "4/5",
+     "verdict": "NONINFERIOR"
+    },
+    "gate | shift: hcd vs r005 (KCon mpp)": {
+     "ratio": 0.5135,
+     "ci": [
+      0.291,
+      0.904
+     ],
+     "wins": "5/5",
+     "verdict": "SUPPORT"
+    },
+    "pend | u: hcd vs r005 (KCon mpp)": {
+     "ratio": 0.5301,
+     "ci": [
+      0.176,
+      1.599
+     ],
+     "wins": "4/5",
+     "verdict": "UNRESOLVED"
+    },
+    "pend | shift: hcd vs r005 (KCon mpp)": {
+     "ratio": 1.2297,
+     "ci": [
+      0.432,
+      3.498
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-8c",
+   "experiment": "E2",
+   "claim": "the hypothesis term matters: HCD beats HCD without hypotheses (hcd_op)",
+   "kind": "superiority",
+   "summary": "MIXED",
+   "comparisons": {
+    "modek | u: hcd vs hcd_op (KCon mpp)": {
+     "ratio": 0.9399,
+     "ci": [
+      0.551,
+      1.603
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    },
+    "modek | shift: hcd vs hcd_op (KCon mpp)": {
+     "ratio": 1.3229,
+     "ci": [
+      0.742,
+      2.359
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    },
+    "gate | u: hcd vs hcd_op (KCon mpp)": {
+     "ratio": 0.7933,
+     "ci": [
+      0.73,
+      0.862
+     ],
+     "wins": "5/5",
+     "verdict": "SUPPORT"
+    },
+    "gate | shift: hcd vs hcd_op (KCon mpp)": {
+     "ratio": 0.8497,
+     "ci": [
+      0.665,
+      1.086
+     ],
+     "wins": "4/5",
+     "verdict": "NONINFERIOR"
+    },
+    "pend | u: hcd vs hcd_op (KCon mpp)": {
+     "ratio": 0.8276,
+     "ci": [
+      0.255,
+      2.689
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    },
+    "pend | shift: hcd vs hcd_op (KCon mpp)": {
+     "ratio": 2.0037,
+     "ci": [
+      1.11,
+      3.618
+     ],
+     "wins": "0/5",
+     "verdict": "INFERIOR"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-8d",
+   "experiment": "E2",
+   "claim": "HCD beats uniform behaviour",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "modek | u: hcd vs uniform (KCon mpp)": {
+     "ratio": 0.9485,
+     "ci": [
+      0.811,
+      1.109
+     ],
+     "wins": "3/5",
+     "verdict": "UNRESOLVED"
+    },
+    "modek | shift: hcd vs uniform (KCon mpp)": {
+     "ratio": 1.1837,
+     "ci": [
+      0.567,
+      2.472
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    },
+    "gate | u: hcd vs uniform (KCon mpp)": {
+     "ratio": 0.8032,
+     "ci": [
+      0.517,
+      1.247
+     ],
+     "wins": "4/5",
+     "verdict": "UNRESOLVED"
+    },
+    "gate | shift: hcd vs uniform (KCon mpp)": {
+     "ratio": 0.4359,
+     "ci": [
+      0.197,
+      0.964
+     ],
+     "wins": "5/5",
+     "verdict": "SUPPORT"
+    },
+    "pend | u: hcd vs uniform (KCon mpp)": {
+     "ratio": 0.3607,
+     "ci": [
+      0.049,
+      2.649
+     ],
+     "wins": "4/5",
+     "verdict": "UNRESOLVED"
+    },
+    "pend | shift: hcd vs uniform (KCon mpp)": {
+     "ratio": 0.2422,
+     "ci": [
+      0.023,
+      2.519
+     ],
+     "wins": "3/5",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-9",
+   "experiment": "E2",
+   "claim": "decision task: HCD-acquired knowledge plans better than uniform-acquired",
+   "kind": "superiority",
+   "summary": "NOT_SUPPORTED",
+   "comparisons": {
+    "modek | ctrl: hcd vs uniform": {
+     "ratio": 0.961,
+     "ci": [
+      0.296,
+      3.115
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    },
+    "gate | ctrl: hcd vs uniform": {
+     "ratio": 0.9622,
+     "ci": [
+      0.531,
+      1.742
+     ],
+     "wins": "3/5",
+     "verdict": "UNRESOLVED"
+    },
+    "pend | ctrl: hcd vs uniform": {
+     "ratio": 1.9004,
+     "ci": [
+      0.772,
+      4.676
+     ],
+     "wins": "1/5",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-10a",
+   "experiment": "E2",
+   "claim": "A: value of the selected experience (Yoked GRU on HCD experience vs on uniform experience)",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "modek | u: A experience hcd (GRUy vs GRUy uniform)": {
+     "ratio": 1.1035,
+     "ci": [
+      0.683,
+      1.782
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    },
+    "modek | shift: A experience hcd (GRUy vs GRUy uniform)": {
+     "ratio": 0.9237,
+     "ci": [
+      0.834,
+      1.022
+     ],
+     "wins": "4/5",
+     "verdict": "NONINFERIOR"
+    },
+    "gate | u: A experience hcd (GRUy vs GRUy uniform)": {
+     "ratio": 0.997,
+     "ci": [
+      0.578,
+      1.721
+     ],
+     "wins": "1/5",
+     "verdict": "UNRESOLVED"
+    },
+    "gate | shift: A experience hcd (GRUy vs GRUy uniform)": {
+     "ratio": 0.5363,
+     "ci": [
+      0.239,
+      1.201
+     ],
+     "wins": "5/5",
+     "verdict": "UNRESOLVED"
+    },
+    "pend | u: A experience hcd (GRUy vs GRUy uniform)": {
+     "ratio": 0.6045,
+     "ci": [
+      0.139,
+      2.625
+     ],
+     "wins": "3/5",
+     "verdict": "UNRESOLVED"
+    },
+    "pend | shift: A experience hcd (GRUy vs GRUy uniform)": {
+     "ratio": 0.5313,
+     "ci": [
+      0.335,
+      0.844
+     ],
+     "wins": "5/5",
+     "verdict": "SUPPORT"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-10b",
+   "experiment": "E2",
+   "claim": "B: knowledge structure on the same experience (Yoked KC vs Yoked GRU, HCD experience)",
+   "kind": "superiority",
+   "summary": "NOT_SUPPORTED",
+   "comparisons": {
+    "modek | u: B structure hcd (KCy mpp vs GRUy)": {
+     "ratio": 0.676,
+     "ci": [
+      0.295,
+      1.55
+     ],
+     "wins": "4/5",
+     "verdict": "UNRESOLVED"
+    },
+    "modek | shift: B structure hcd (KCy mpp vs GRUy)": {
+     "ratio": 0.8114,
+     "ci": [
+      0.212,
+      3.098
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    },
+    "gate | u: B structure hcd (KCy mpp vs GRUy)": {
+     "ratio": 0.8504,
+     "ci": [
+      0.585,
+      1.236
+     ],
+     "wins": "4/5",
+     "verdict": "UNRESOLVED"
+    },
+    "gate | shift: B structure hcd (KCy mpp vs GRUy)": {
+     "ratio": 0.8928,
+     "ci": [
+      0.792,
+      1.006
+     ],
+     "wins": "5/5",
+     "verdict": "NONINFERIOR"
+    },
+    "pend | u: B structure hcd (KCy mpp vs GRUy)": {
+     "ratio": 0.6605,
+     "ci": [
+      0.389,
+      1.121
+     ],
+     "wins": "4/5",
+     "verdict": "UNRESOLVED"
+    },
+    "pend | shift: B structure hcd (KCy mpp vs GRUy)": {
+     "ratio": 0.8437,
+     "ci": [
+      0.329,
+      2.166
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-10c",
+   "experiment": "E2",
+   "claim": "C: interaction (acting Core with conflict-driven hypothesis formation vs Yoked KC)",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "modek | u: C interaction hcd (KCon vs KCy)": {
+     "ratio": 0.9974,
+     "ci": [
+      0.951,
+      1.046
+     ],
+     "wins": "1/5",
+     "verdict": "NONINFERIOR"
+    },
+    "modek | shift: C interaction hcd (KCon vs KCy)": {
+     "ratio": 0.9608,
+     "ci": [
+      0.848,
+      1.088
+     ],
+     "wins": "3/5",
+     "verdict": "NONINFERIOR"
+    },
+    "gate | u: C interaction hcd (KCon vs KCy)": {
+     "ratio": 0.9044,
+     "ci": [
+      0.83,
+      0.985
+     ],
+     "wins": "4/5",
+     "verdict": "SUPERIOR_SMALL"
+    },
+    "gate | shift: C interaction hcd (KCon vs KCy)": {
+     "ratio": 0.9308,
+     "ci": [
+      0.794,
+      1.091
+     ],
+     "wins": "3/5",
+     "verdict": "NONINFERIOR"
+    },
+    "pend | u: C interaction hcd (KCon vs KCy)": {
+     "ratio": 0.9987,
+     "ci": [
+      0.704,
+      1.418
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    },
+    "pend | shift: C interaction hcd (KCon vs KCy)": {
+     "ratio": 1.0129,
+     "ci": [
+      0.644,
+      1.593
+     ],
+     "wins": "3/5",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-10d",
+   "experiment": "E2",
+   "claim": "D: later learning on identical experience (HCD Core vs uniform Core)",
+   "kind": "superiority",
+   "summary": "NOT_SUPPORTED",
+   "comparisons": {
+    "modek | D later pq: hcd KCon vs uniform KCon": {
+     "ratio": 1.1324,
+     "ci": [
+      0.892,
+      1.438
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    },
+    "gate | D later pq: hcd KCon vs uniform KCon": {
+     "ratio": 1.1722,
+     "ci": [
+      0.917,
+      1.498
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    },
+    "pend | D later pq: hcd KCon vs uniform KCon": {
+     "ratio": 1.4894,
+     "ci": [
+      0.552,
+      4.02
+     ],
+     "wins": "2/5",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-11a",
+   "experiment": "E4",
+   "claim": "functional reuse speeds early learning in the same family (prequential episodes 2-5, lives 2-4)",
+   "kind": "superiority",
+   "summary": "NOT_SUPPORTED",
+   "comparisons": {
+    "pendfam | family pq2-5: functional vs fresh": {
+     "ratio": 1.0634,
+     "ci": [
+      0.921,
+      1.228
+     ],
+     "wins": "4/8",
+     "verdict": "UNRESOLVED"
+    },
+    "polyfam | family pq2-5: functional vs fresh": {
+     "ratio": 1.2037,
+     "ci": [
+      0.986,
+      1.469
+     ],
+     "wins": "2/8",
+     "verdict": "UNRESOLVED"
+    },
+    "permcomm | family pq2-5: functional vs fresh": {
+     "ratio": 1.032,
+     "ci": [
+      0.961,
+      1.108
+     ],
+     "wins": "3/8",
+     "verdict": "UNRESOLVED"
+    },
+    "permpoly | family pq2-5: functional vs fresh": {
+     "ratio": 0.9567,
+     "ci": [
+      0.811,
+      1.129
+     ],
+     "wins": "3/8",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-11b",
+   "experiment": "E4",
+   "claim": "functional reuse vs fresh, evaluator NMSE after 3 and 5 episodes",
+   "kind": "superiority",
+   "summary": "MIXED",
+   "comparisons": {
+    "pendfam | family ev@3: functional vs fresh": {
+     "ratio": 1.047,
+     "ci": [
+      0.879,
+      1.248
+     ],
+     "wins": "3/8",
+     "verdict": "UNRESOLVED"
+    },
+    "pendfam | family ev@5: functional vs fresh": {
+     "ratio": 0.7017,
+     "ci": [
+      0.431,
+      1.143
+     ],
+     "wins": "7/8",
+     "verdict": "UNRESOLVED"
+    },
+    "polyfam | family ev@3: functional vs fresh": {
+     "ratio": 1.1139,
+     "ci": [
+      0.737,
+      1.685
+     ],
+     "wins": "4/8",
+     "verdict": "UNRESOLVED"
+    },
+    "polyfam | family ev@5: functional vs fresh": {
+     "ratio": 0.2709,
+     "ci": [
+      0.088,
+      0.838
+     ],
+     "wins": "7/8",
+     "verdict": "SUPPORT"
+    },
+    "permcomm | family ev@3: functional vs fresh": {
+     "ratio": 1.4181,
+     "ci": [
+      1.121,
+      1.794
+     ],
+     "wins": "0/8",
+     "verdict": "INFERIOR"
+    },
+    "permcomm | family ev@5: functional vs fresh": {
+     "ratio": 1.5794,
+     "ci": [
+      1.28,
+      1.948
+     ],
+     "wins": "0/8",
+     "verdict": "INFERIOR"
+    },
+    "permpoly | family ev@3: functional vs fresh": {
+     "ratio": 0.9346,
+     "ci": [
+      0.75,
+      1.165
+     ],
+     "wins": "5/8",
+     "verdict": "UNRESOLVED"
+    },
+    "permpoly | family ev@5: functional vs fresh": {
+     "ratio": 0.1334,
+     "ci": [
+      0.046,
+      0.385
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-11c",
+   "experiment": "E4",
+   "claim": "functional reuse vs replay of old experience",
+   "kind": "superiority",
+   "summary": "SUPPORTED",
+   "comparisons": {
+    "pendfam | family pqall: functional vs replay": {
+     "ratio": 0.3052,
+     "ci": [
+      0.193,
+      0.482
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "polyfam | family pqall: functional vs replay": {
+     "ratio": 0.0333,
+     "ci": [
+      0.024,
+      0.047
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "permcomm | family pqall: functional vs replay": {
+     "ratio": 0.0261,
+     "ci": [
+      0.014,
+      0.048
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    },
+    "permpoly | family pqall: functional vs replay": {
+     "ratio": 0.0877,
+     "ci": [
+      0.063,
+      0.122
+     ],
+     "wins": "8/8",
+     "verdict": "SUPPORT"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-11d",
+   "experiment": "E4",
+   "claim": "variable abstraction: functional with action correspondence vs without (relabeled families)",
+   "kind": "superiority",
+   "summary": "CONTRADICTED",
+   "comparisons": {
+    "permcomm | family pq2-5: functional vs functional_noperm": {
+     "ratio": 1.0243,
+     "ci": [
+      0.954,
+      1.1
+     ],
+     "wins": "4/8",
+     "verdict": "NONINFERIOR"
+    },
+    "permcomm | family ev@3: functional vs functional_noperm": {
+     "ratio": 1.4372,
+     "ci": [
+      1.126,
+      1.834
+     ],
+     "wins": "0/8",
+     "verdict": "INFERIOR"
+    },
+    "permpoly | family pq2-5: functional vs functional_noperm": {
+     "ratio": 0.9111,
+     "ci": [
+      0.764,
+      1.087
+     ],
+     "wins": "5/8",
+     "verdict": "NONINFERIOR"
+    },
+    "permpoly | family ev@3: functional vs functional_noperm": {
+     "ratio": 0.993,
+     "ci": [
+      0.779,
+      1.266
+     ],
+     "wins": "3/8",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-12",
+   "experiment": "E4",
+   "claim": "no negative transfer in the structurally different probe life (non-inferiority vs fresh)",
+   "kind": "noninferiority",
+   "summary": "NOT_NONINFERIOR",
+   "comparisons": {
+    "pendfam | probe pq2-5: functional vs fresh": {
+     "ratio": 1.2705,
+     "ci": [
+      1.007,
+      1.603
+     ],
+     "wins": "0/8",
+     "verdict": "INFERIOR"
+    },
+    "pendfam | probe ev@5: functional vs fresh": {
+     "ratio": 0.6961,
+     "ci": [
+      0.2,
+      2.425
+     ],
+     "wins": "5/8",
+     "verdict": "UNRESOLVED"
+    },
+    "polyfam | probe pq2-5: functional vs fresh": {
+     "ratio": 1.0552,
+     "ci": [
+      0.93,
+      1.198
+     ],
+     "wins": "1/8",
+     "verdict": "UNRESOLVED"
+    },
+    "polyfam | probe ev@5: functional vs fresh": {
+     "ratio": 1.0,
+     "ci": [
+      1.0,
+      1.0
+     ],
+     "wins": "5/8",
+     "verdict": "NONINFERIOR"
+    },
+    "permcomm | probe pq2-5: functional vs fresh": {
+     "ratio": 1.0,
+     "ci": [
+      1.0,
+      1.0
+     ],
+     "wins": "0/8",
+     "verdict": "INFERIOR"
+    },
+    "permcomm | probe ev@5: functional vs fresh": {
+     "ratio": 1.0,
+     "ci": [
+      1.0,
+      1.0
+     ],
+     "wins": "1/8",
+     "verdict": "NONINFERIOR"
+    },
+    "permpoly | probe pq2-5: functional vs fresh": {
+     "ratio": 1.0322,
+     "ci": [
+      0.976,
+      1.092
+     ],
+     "wins": "2/8",
+     "verdict": "NONINFERIOR"
+    },
+    "permpoly | probe ev@5: functional vs fresh": {
+     "ratio": 1.0,
+     "ci": [
+      1.0,
+      1.0
+     ],
+     "wins": "3/8",
+     "verdict": "NONINFERIOR"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-13",
+   "experiment": "E5a",
+   "claim": "composites of admitted knowledge improve prediction where the world needs them",
+   "kind": "superiority",
+   "summary": "NOT_SUPPORTED",
+   "comparisons": {
+    "cubic | pq21-40: compose vs base": {
+     "ratio": 0.9253,
+     "ci": [
+      0.8,
+      1.07
+     ],
+     "wins": "3/8",
+     "verdict": "NONINFERIOR"
+    },
+    "cubic | ev@40: compose vs base": {
+     "ratio": 0.7279,
+     "ci": [
+      0.452,
+      1.171
+     ],
+     "wins": "4/8",
+     "verdict": "UNRESOLVED"
+    },
+    "memsq | pq21-40: compose vs base": {
+     "ratio": 0.9149,
+     "ci": [
+      0.785,
+      1.066
+     ],
+     "wins": "4/8",
+     "verdict": "NONINFERIOR"
+    },
+    "memsq | ev@40: compose vs base": {
+     "ratio": 0.6087,
+     "ci": [
+      0.281,
+      1.318
+     ],
+     "wins": "4/8",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-13b",
+   "experiment": "E5a",
+   "claim": "composition costs nothing where depth 1 suffices (poly, non-inferiority)",
+   "kind": "noninferiority",
+   "summary": "NONINFERIOR",
+   "comparisons": {
+    "poly | pq21-40: compose vs base": {
+     "ratio": 1.0008,
+     "ci": [
+      0.999,
+      1.003
+     ],
+     "wins": "0/8",
+     "verdict": "NONINFERIOR"
+    },
+    "poly | ev@40: compose vs base": {
+     "ratio": 1.0,
+     "ci": [
+      1.0,
+      1.0
+     ],
+     "wins": "0/8",
+     "verdict": "NONINFERIOR"
+    }
+   },
+   "note": ""
+  },
+  {
+   "id": "H6-15",
+   "experiment": "E6",
+   "claim": "knowledge feeds later knowledge formation: full beats Parent-OFF (evaluator @23, @30; declared prequential reported)",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "modek | ev@23: full vs parent_off": {
+     "ratio": 0.7371,
+     "ci": [
+      0.517,
+      1.051
+     ],
+     "wins": "4/6",
+     "verdict": "NONINFERIOR"
+    },
+    "modek | ev@30: full vs parent_off": {
+     "ratio": 0.6186,
+     "ci": [
+      0.377,
+      1.015
+     ],
+     "wins": "5/6",
+     "verdict": "NONINFERIOR"
+    },
+    "modek | pq all: full vs parent_off": {
+     "ratio": 0.7801,
+     "ci": [
+      0.589,
+      1.034
+     ],
+     "wins": "4/6",
+     "verdict": "NONINFERIOR"
+    },
+    "hidden | ev@23: full vs parent_off": {
+     "ratio": 0.3869,
+     "ci": [
+      0.239,
+      0.627
+     ],
+     "wins": "6/6",
+     "verdict": "SUPPORT"
+    },
+    "hidden | ev@30: full vs parent_off": {
+     "ratio": 0.2996,
+     "ci": [
+      0.118,
+      0.759
+     ],
+     "wins": "6/6",
+     "verdict": "SUPPORT"
+    },
+    "hidden | pq all: full vs parent_off": {
+     "ratio": 0.4438,
+     "ci": [
+      0.266,
+      0.741
+     ],
+     "wins": "6/6",
+     "verdict": "SUPPORT"
+    }
+   },
+   "note": "own-episode prequential loss compares DIFFERENT experience streams when policies or knowledge differ (an inquiring Core chooses surprising episodes); the declared prequential primary is reported but the evaluator comparisons are the interpretable ones"
+  },
+  {
+   "id": "H6-16a",
+   "experiment": "E6",
+   "claim": "wrong initial knowledge costs early learning: full beats wrong at the start (evaluator @10, @13; prequential A1)",
+   "kind": "superiority",
+   "summary": "PARTIAL",
+   "comparisons": {
+    "modek | ev@10: full vs wrong": {
+     "ratio": 0.7205,
+     "ci": [
+      0.396,
+      1.313
+     ],
+     "wins": "4/6",
+     "verdict": "UNRESOLVED"
+    },
+    "modek | ev@13: full vs wrong": {
+     "ratio": 0.6798,
+     "ci": [
+      0.525,
+      0.881
+     ],
+     "wins": "6/6",
+     "verdict": "SUPPORT"
+    },
+    "modek | pq A1: full vs wrong": {
+     "ratio": 0.5615,
+     "ci": [
+      0.365,
+      0.864
+     ],
+     "wins": "6/6",
+     "verdict": "SUPPORT"
+    },
+    "hidden | ev@10: full vs wrong": {
+     "ratio": 0.1967,
+     "ci": [
+      0.075,
+      0.516
+     ],
+     "wins": "6/6",
+     "verdict": "SUPPORT"
+    },
+    "hidden | ev@13: full vs wrong": {
+     "ratio": 0.6972,
+     "ci": [
+      0.427,
+      1.138
+     ],
+     "wins": "5/6",
+     "verdict": "UNRESOLVED"
+    },
+    "hidden | pq A1: full vs wrong": {
+     "ratio": 0.1935,
+     "ci": [
+      0.098,
+      0.38
+     ],
+     "wins": "6/6",
+     "verdict": "SUPPORT"
+    }
+   },
+   "note": "own-episode prequential loss compares DIFFERENT experience streams when policies or knowledge differ (an inquiring Core chooses surprising episodes); the declared prequential primary is reported but the evaluator comparisons are the interpretable ones"
+  },
+  {
+   "id": "H6-16b",
+   "experiment": "E6",
+   "claim": "a Core started with wrong knowledge recovers by the end of the life (non-inferiority of wrong vs full is the claim; evaluator @30)",
+   "kind": "recovery",
+   "summary": "NO_SIGNIFICANT_REMAINING_COST",
+   "comparisons": {
+    "modek | ev@30: full vs wrong": {
+     "ratio": 0.7501,
+     "ci": [
+      0.513,
+      1.096
+     ],
+     "wins": "4/6",
+     "verdict": "NONINFERIOR"
+    },
+    "hidden | ev@30: full vs wrong": {
+     "ratio": 0.5347,
+     "ci": [
+      0.228,
+      1.252
+     ],
+     "wins": "5/6",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": "recovery would show as full vs wrong ratio near 1 (UNRESOLVED/NONINFERIOR rather than SUPPORT)"
+  },
+  {
+   "id": "H6-17",
+   "experiment": "E6",
+   "claim": "inquiry inside the integrated cycle beats passive behaviour (evaluator @23, @30)",
+   "kind": "superiority",
+   "summary": "NOT_SUPPORTED",
+   "comparisons": {
+    "modek | ev@23: full vs passive": {
+     "ratio": 0.8321,
+     "ci": [
+      0.66,
+      1.05
+     ],
+     "wins": "5/6",
+     "verdict": "NONINFERIOR"
+    },
+    "modek | ev@30: full vs passive": {
+     "ratio": 0.8739,
+     "ci": [
+      0.529,
+      1.445
+     ],
+     "wins": "2/6",
+     "verdict": "UNRESOLVED"
+    },
+    "hidden | ev@23: full vs passive": {
+     "ratio": 0.7895,
+     "ci": [
+      0.346,
+      1.801
+     ],
+     "wins": "4/6",
+     "verdict": "UNRESOLVED"
+    },
+    "hidden | ev@30: full vs passive": {
+     "ratio": 0.5485,
+     "ci": [
+      0.14,
+      2.152
+     ],
+     "wins": "4/6",
+     "verdict": "UNRESOLVED"
+    }
+   },
+   "note": "own-episode prequential loss compares DIFFERENT experience streams when policies or knowledge differ (an inquiring Core chooses surprising episodes); the declared prequential primary is reported but the evaluator comparisons are the interpretable ones"
+  },
+  {
+   "id": "H6-14",
+   "experiment": "E5b",
+   "claim": "hypothesis-driven law experiments identify the correct condition set more often than the R005 active test and uniform behaviour",
+   "kind": "counts",
+   "summary": "see counts",
+   "comparisons": {
+    "condconserve": {
+     "hcd_law": {
+      "correct": 0.375,
+      "false_common": 0.0,
+      "n": 8
+     },
+     "r005_active": {
+      "correct": 0.625,
+      "false_common": 0.0,
+      "n": 8
+     },
+     "uniform": {
+      "correct": 0.125,
+      "false_common": 0.0,
+      "n": 8
+     }
+    },
+    "conserve": {
+     "hcd_law": {
+      "correct": 0.75,
+      "false_common": 0.0,
+      "n": 8
+     },
+     "r005_active": {
+      "correct": 0.625,
+      "false_common": 0.0,
+      "n": 8
+     },
+     "uniform": {
+      "correct": 0.375,
+      "false_common": 0.0,
+      "n": 8
+     }
+    },
+    "nonconserve": {
+     "hcd_law": {
+      "correct": 0.875,
+      "false_common": 0.125,
+      "n": 8
+     },
+     "r005_active": {
+      "correct": 0.875,
+      "false_common": 0.125,
+      "n": 8
+     },
+     "uniform": {
+      "correct": 1.0,
+      "false_common": 0.0,
+      "n": 8
+     }
+    }
+   }
+  }
+ ]
+}
