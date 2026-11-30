@@ -37,7 +37,7 @@ POLICIES = ("uniform", "info", "r005", "hcd", "hcd_op")
 
 def jobs():
     return [dict(id=f"E2_{w}_{r}_{p}", world=w, root=r, policy=p, cost=10)
-            for w in WORLD_LIST for r in range(954601, 954607) for p in POLICIES]
+            for w in WORLD_LIST for r in range(954601, 954606) for p in POLICIES]
 
 
 def p1_jobs():

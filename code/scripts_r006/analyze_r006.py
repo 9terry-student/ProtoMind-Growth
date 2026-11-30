@@ -287,10 +287,51 @@ def e5():
     return out
 
 
+# ---------------------------------------------------------------------------------------------------- E6
+def e6():
+    R = load("E6"); out = dict(n_jobs=len(R), worlds={})
+    W = dict(all=(5, 30), A1=(5, 10), B_first3=(11, 13), B=(14, 20), A2_first3=(21, 23), A2=(24, 30))
+    for w in sorted({d["job"]["world"] for d in R}):
+        D = {(d["job"]["root"], d["job"]["variant"]): d["result"] for d in R if d["job"]["world"] == w}
+        roots = sorted({r for r, _ in D}); vs = sorted({v for _, v in D}); rows = []
+        for r in roots:
+            row = {}
+            for v in vs:
+                x = D.get((r, v))
+                if x is None:
+                    continue
+                for wn, (a, b) in W.items():
+                    vals = [p["inf"] for p in x["prequential"] if a <= p["n"] <= b]
+                    if vals:
+                        row[f"{v}:pq:{wn}"] = float(np.exp(np.mean(np.log(np.maximum(vals, 1e-12)))))
+                for n, c in x["checkpoints"].items():
+                    row[f"{v}:ev@{n}"] = c["inf"]["mean"]
+                    if "state_acc" in c:
+                        row[f"{v}:state_acc@{n}"] = c["state_acc"]
+                row[f"{v}:n_ctx"] = len(x["contexts"]["contexts"])
+                row[f"{v}:rounds_conflict"] = sum(1 for e in x["events"] if e.get("ev") == "ROUND" and e.get("trigger") == "conflict")
+                row[f"{v}:reactivations"] = sum(1 for e in x["contexts"]["log"] if e["ev"] == "REACTIVATE")
+                row[f"{v}:injected"] = x.get("injected")
+            rows.append(row)
+        C = {}
+        for other in ("parent_off", "wrong", "passive"):
+            for wn in W:
+                C[f"pq {wn}: full vs {other}"] = cmp(rows, f"full:pq:{wn}", f"{other}:pq:{wn}")
+            for n in ("10", "13", "20", "23", "30"):
+                C[f"ev@{n}: full vs {other}"] = cmp(rows, f"full:ev@{n}", f"{other}:ev@{n}")
+        acc = {v: {n: float(np.mean([r[f"{v}:state_acc@{n}"] for r in rows if f"{v}:state_acc@{n}" in r])) for n in ("10", "20", "30")
+                   if any(f"{v}:state_acc@{n}" in r for r in rows)} for v in vs}
+        out["worlds"][w] = dict(n_roots=len(rows), comparisons=C, state_acc=acc,
+                                gmean={k: gm(rows, k) for k in sorted({k for r in rows for k in r}) if ":pq:" in k or ":ev@" in k},
+                                means={k: float(np.mean([r[k] for r in rows if k in r])) for k in sorted({k for r in rows for k in r})
+                                       if k.endswith(("n_ctx", "rounds_conflict", "reactivations"))})
+    return out
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     res = {}
-    for name, fn in (("E1", e1), ("E3", e3), ("E2", e2), ("E4", e4), ("E5", e5)):
+    for name, fn in (("E1", e1), ("E3", e3), ("E2", e2), ("E4", e4), ("E5", e5), ("E6", e6)):
         try:
             if glob.glob(os.path.join(RUNS, name, "*.json")):
                 res[name] = fn()
