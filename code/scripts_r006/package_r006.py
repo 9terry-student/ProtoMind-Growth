@@ -6,6 +6,7 @@ import datetime, glob, hashlib, json, os, shutil, subprocess, sys, zipfile
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 BRANCH = "research/nous-jepa-f006-recursive-discovery"
+BASE = "e039eb5f00d858fd0da824319312cbd93c1fb56e"
 
 
 def sha(p):
@@ -39,7 +40,7 @@ def main():
                            "R006_RESUME_HANDOFF_KO.md", "R006_EXECUTION_STATE.json"] + [os.path.basename(p) for p in glob.glob(os.path.join(REPO, "NOUS_JEPA_R006_*.md"))])
     files.append(os.path.basename(src))
     bun = os.path.join(OUT, "NOUS_JEPA_F006_branch.bundle")
-    subprocess.check_call(["git", "-C", REPO, "bundle", "create", bun, BRANCH], stderr=subprocess.DEVNULL)
+    subprocess.check_call(["git", "-C", REPO, "bundle", "create", bun, f"{BASE}..{BRANCH}"], stderr=subprocess.DEVNULL)
     files.append(os.path.basename(bun))
     rz = os.path.join(OUT, "R006_runs.zip"); raw = {}
     with zipfile.ZipFile(rz, "w", zipfile.ZIP_DEFLATED) as z:
@@ -52,7 +53,7 @@ def main():
     st = os.path.join(REPO, "R006_EXECUTION_STATE.json")
     manifest = dict(study="NOUS-JEPA-FOUNDATION-006", created_utc=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                     provenance="EXTERNAL_RESEARCH_AGENT", git_branch=BRANCH, git_head=head,
-                    base_commit="e039eb5f00d858fd0da824319312cbd93c1fb56e (R005)", bundle_range="full history of the branch (R003 -> R004 -> R005 -> R006)",
+                    base_commit="e039eb5f00d858fd0da824319312cbd93c1fb56e (R005)", bundle_range="R006 commits only (e039eb5..HEAD). Prerequisite: R005 bundle R005_branch_e039eb5.bundle (Drive FOUNDATION_005_KC_LOOM_INTEGRATION). The local workspace is a partial clone (blob:none) inherited from the R005 workspace, so a full-history bundle cannot be made locally; the full history is on GitHub.",
                     execution_state=json.load(open(st, encoding="utf-8")) if os.path.exists(st) else None,
                     raw_files_sha256=raw, n_raw_files=len(raw),
                     n_job_results={e: sum(1 for k in raw if k.startswith(f"runs_r006/{e}/") and k.count("/") == 2 and k.endswith(".json") and not k.endswith("FAILED.json"))
