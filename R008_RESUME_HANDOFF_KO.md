@@ -34,3 +34,19 @@ W=14 ../queue_r008.sh e4m e2 e3 e5 e1d e1 e6 e7 e4 e8   # 순차 대기열, 로�
 ## 상태와 다음 행동
 
 현재 상태는 `R008_EXECUTION_STATE.json`을 따른다.
+
+## 종료 상태 (2026-11-30)
+
+- 모든 등록 실행 완료 (E1–E8, 735 job, 44.7 CPU-h).
+- 분석: `analysis_r008/R008_ANALYSIS.json`, `R008_LINEAGE_RECORDS.json`
+- 판정: `R008_HYPOTHESES_AND_VERDICTS.json`
+- 문서: 00–06
+- 재생성 명령:
+
+```bash
+cd repo/code; export PYTHONUTF8=1
+python scripts_r008/analyze_r008.py && python scripts_r008/build_verdicts_r008.py && python scripts_r008/lineage_r008.py
+python scripts_r008/package_r008.py "<새 출력 폴더>"
+```
+
+- R009는 제안만 했다 (06 문서 §3). 새 승인 없이 시작하지 않는다.

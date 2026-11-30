@@ -1,0 +1,2142 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-008",
+ "scope": "DEV only; no confirmation",
+ "rule": "per-unit paired log ratio, t95; ratio < 1 favours the first system",
+ "hypotheses": [
+  {
+   "id": "H8-1",
+   "statement": "Experience chosen by KFV beats passive experience at a fixed generator (E1, final NMSE after later learning)",
+   "label_counts": {
+    "SUPPORT": 2,
+    "UNRESOLVED": 1
+   },
+   "tests": [
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "Dkn:kn/P:kn",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 0.2245,
+      "lo": 0.1022,
+      "hi": 0.4929,
+      "wins": 11,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "Dleaf:leaf/P:leaf",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 0.4797,
+      "lo": 0.1719,
+      "hi": 1.3384,
+      "wins": 10,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "Dg:g/P:g",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 0.1797,
+      "lo": 0.0729,
+      "hi": 0.4428,
+      "wins": 11,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    }
+   ]
+  },
+  {
+   "id": "H8-2",
+   "statement": "Knowledge-conditioned generators beat the leaf generator on IDENTICAL data (E1, final)",
+   "label_counts": {
+    "INFERIOR": 1,
+    "UNRESOLVED": 5
+   },
+   "tests": [
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "P:kn/P:leaf",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 2.0032,
+      "lo": 1.0026,
+      "hi": 4.0023,
+      "wins": 1,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "P:g/P:leaf",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 2.2442,
+      "lo": 0.9639,
+      "hi": 5.2251,
+      "wins": 1,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "Dkn:kn/Dkn:leaf",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 0.8576,
+      "lo": 0.4057,
+      "hi": 1.8126,
+      "wins": 6,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "Dkn:g/Dkn:leaf",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 0.69,
+      "lo": 0.2969,
+      "hi": 1.6038,
+      "wins": 8,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "Dg:kn/Dg:leaf",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 0.997,
+      "lo": 0.5903,
+      "hi": 1.6836,
+      "wins": 6,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "Dg:g/Dg:leaf",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 0.7282,
+      "lo": 0.4001,
+      "hi": 1.3253,
+      "wins": 9,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ]
+  },
+  {
+   "id": "H8-3",
+   "statement": "Interaction: a Core learns more from data chosen by its own (knowledge-guided) inquiry than from another Core's choice (self vs yoked, E1 final)",
+   "label_counts": {
+    "UNRESOLVED": 5
+   },
+   "tests": [
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "Dkn:kn/Dleaf:kn",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 1.0594,
+      "lo": 0.7442,
+      "hi": 1.5082,
+      "wins": 6,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "Dkn:kn/Dg:kn",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 0.8143,
+      "lo": 0.5016,
+      "hi": 1.322,
+      "wins": 8,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "Dg:g/Dkn:g",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 1.1148,
+      "lo": 0.8582,
+      "hi": 1.4482,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "Dg:g/Dleaf:g",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 0.7435,
+      "lo": 0.4043,
+      "hi": 1.3674,
+      "wins": 7,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "Dleaf:leaf/Dkn:leaf",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 0.9149,
+      "lo": 0.6188,
+      "hi": 1.3526,
+      "wins": 7,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ]
+  },
+  {
+   "id": "H8-4",
+   "statement": "The value of KFV experience is carried by the ACTION ORDER: replaying the Dkn actions in fresh noise is as good as the original (expect NONINFERIOR) and better than passive",
+   "label_counts": {
+    "UNRESOLVED": 1,
+    "SUPPORT": 1
+   },
+   "tests": [
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "replayDkn:kn/Dkn:kn",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 1.0077,
+      "lo": 0.3619,
+      "hi": 2.8061,
+      "wins": 6,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E1",
+     "path": [
+      "comparisons",
+      "replayDkn:kn/P:kn",
+      "final"
+     ],
+     "value": {
+      "n": 12,
+      "ratio": 0.2262,
+      "lo": 0.0936,
+      "hi": 0.5466,
+      "wins": 9,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    }
+   ]
+  },
+  {
+   "id": "H8-5",
+   "statement": "In a large candidate space the GKC functional generator beats leaf-built search at equal screening budget (E2 NMSE@64)",
+   "label_counts": {
+    "UNRESOLVED": 3,
+    "NONINFERIOR": 2,
+    "INFERIOR": 1
+   },
+   "tests": [
+    {
+     "exp": "E2",
+     "path": [
+      "comp8",
+      "comparisons",
+      "kfunc_gkc:normal/enum_resid:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.7952,
+      "lo": 0.5612,
+      "hi": 1.1267,
+      "wins": 7,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8h",
+      "comparisons",
+      "kfunc_gkc:normal/enum_resid:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.9474,
+      "lo": 0.8903,
+      "hi": 1.0081,
+      "wins": 7,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8",
+      "comparisons",
+      "random_resid:normal/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 1.6818,
+      "lo": 0.6503,
+      "hi": 4.3497,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8",
+      "comparisons",
+      "beam:normal/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 1.2189,
+      "lo": 0.8682,
+      "hi": 1.7114,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8h",
+      "comparisons",
+      "random_resid:normal/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.9288,
+      "lo": 0.7893,
+      "hi": 1.0931,
+      "wins": 4,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8h",
+      "comparisons",
+      "beam:normal/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 1.0986,
+      "lo": 1.0057,
+      "hi": 1.1999,
+      "wins": 1,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    }
+   ]
+  },
+  {
+   "id": "H8-6",
+   "statement": "The CONTENT of parent knowledge matters in a large space: parent controls are worse than the real parents (expect ratio > 1)",
+   "label_counts": {
+    "UNRESOLVED": 4,
+    "NONINFERIOR": 4
+   },
+   "tests": [
+    {
+     "exp": "E2",
+     "path": [
+      "comp8",
+      "comparisons",
+      "kfunc_gkc:none/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.9962,
+      "lo": 0.85,
+      "hi": 1.1675,
+      "wins": 7,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8",
+      "comparisons",
+      "kfunc_gkc:wrongbind/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.954,
+      "lo": 0.7069,
+      "hi": 1.2874,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8",
+      "comparisons",
+      "kfunc_gkc:unrelated/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.938,
+      "lo": 0.747,
+      "hi": 1.1779,
+      "wins": 6,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8",
+      "comparisons",
+      "kfunc_gkc:random_deep/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.9938,
+      "lo": 0.7806,
+      "hi": 1.2653,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8h",
+      "comparisons",
+      "kfunc_gkc:none/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.9917,
+      "lo": 0.9721,
+      "hi": 1.0117,
+      "wins": 4,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8h",
+      "comparisons",
+      "kfunc_gkc:wrongbind/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.9879,
+      "lo": 0.9276,
+      "hi": 1.0522,
+      "wins": 4,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8h",
+      "comparisons",
+      "kfunc_gkc:unrelated/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.961,
+      "lo": 0.9101,
+      "hi": 1.0148,
+      "wins": 4,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8h",
+      "comparisons",
+      "kfunc_gkc:random_deep/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.9995,
+      "lo": 0.9666,
+      "hi": 1.0336,
+      "wins": 4,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    }
+   ]
+  },
+  {
+   "id": "H8-7",
+   "statement": "GKC-prioritised proposals beat residual-only (kfunc) and predictive-credit (kfunc_cpred) proposals",
+   "label_counts": {
+    "NONINFERIOR": 3,
+    "UNRESOLVED": 1
+   },
+   "tests": [
+    {
+     "exp": "E2",
+     "path": [
+      "comp8",
+      "comparisons",
+      "kfunc:normal/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.9588,
+      "lo": 0.8669,
+      "hi": 1.0604,
+      "wins": 2,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8",
+      "comparisons",
+      "kfunc_cpred:normal/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 1.7426,
+      "lo": 0.6139,
+      "hi": 4.9466,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8h",
+      "comparisons",
+      "kfunc:normal/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.994,
+      "lo": 0.9804,
+      "hi": 1.0077,
+      "wins": 1,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8h",
+      "comparisons",
+      "kfunc_cpred:normal/kfunc_gkc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.9755,
+      "lo": 0.9416,
+      "hi": 1.0106,
+      "wins": 3,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    }
+   ]
+  },
+  {
+   "id": "H8-8",
+   "statement": "Intermediate (SHADOW) knowledge as parents helps when intermediates have no target of their own (kfunc_shadow vs kfunc)",
+   "label_counts": {
+    "UNRESOLVED": 2
+   },
+   "tests": [
+    {
+     "exp": "E2",
+     "path": [
+      "comp8",
+      "comparisons",
+      "kfunc_shadow:normal/kfunc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 2.2774,
+      "lo": 0.8856,
+      "hi": 5.8567,
+      "wins": 1,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E2",
+     "path": [
+      "comp8h",
+      "comparisons",
+      "kfunc_shadow:normal/kfunc:normal",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 1.0602,
+      "lo": 0.9898,
+      "hi": 1.1356,
+      "wins": 2,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ]
+  },
+  {
+   "id": "H8-9",
+   "statement": "The Core's GKC ranks the measured generative contribution better than predictive credit (E3 Spearman rho)",
+   "label_counts": {
+    "VALUE": 4
+   },
+   "tests": [
+    {
+     "exp": "E3",
+     "path": [
+      "all",
+      "spearman(C_pred_t0,C_gen_true)"
+     ],
+     "value": {
+      "rho": -0.017,
+      "p": 0.9226,
+      "n": 36
+     },
+     "label": "VALUE"
+    },
+    {
+     "exp": "E3",
+     "path": [
+      "all",
+      "spearman(GKC_t0,C_gen_true)"
+     ],
+     "value": {
+      "rho": 0.184,
+      "p": 0.2828,
+      "n": 36
+     },
+     "label": "VALUE"
+    },
+    {
+     "exp": "E3",
+     "path": [
+      "all",
+      "spearman(GKC_64_base,C_gen_true)"
+     ],
+     "value": {
+      "rho": -0.033,
+      "p": 0.8477,
+      "n": 36
+     },
+     "label": "VALUE"
+    },
+    {
+     "exp": "E3",
+     "path": [
+      "all",
+      "spearman(Cg_64_base,C_gen_true)"
+     ],
+     "value": {
+      "rho": -0.029,
+      "p": 0.8669,
+      "n": 36
+     },
+     "label": "VALUE"
+    }
+   ]
+  },
+  {
+   "id": "H8-10",
+   "statement": "Predictive and generative credit differ: items with low C_pred and high C_gen exist (E3)",
+   "label_counts": {
+    "VALUE": 3
+   },
+   "tests": [
+    {
+     "exp": "E3",
+     "path": [
+      "all",
+      "low_pred_high_gen"
+     ],
+     "value": [
+      {
+       "sig": "gate(x3,2)",
+       "C_pred": 0.03951112076265662,
+       "C_gen": 0.1615,
+       "role": []
+      }
+     ],
+     "label": "VALUE"
+    },
+    {
+     "exp": "E3",
+     "path": [
+      "all",
+      "high_pred_low_gen"
+     ],
+     "value": [
+      {
+       "sig": "prod(x1,x5)",
+       "C_pred": 0.1531916845611092,
+       "C_gen": 0.0,
+       "role": []
+      },
+      {
+       "sig": "prod(x0,x3)",
+       "C_pred": 0.14372987320954958,
+       "C_gen": 0.0,
+       "role": []
+      },
+      {
+       "sig": "gate(x2,3)",
+       "C_pred": 0.2530191424913295,
+       "C_gen": -0.0339,
+       "role": []
+      },
+      {
+       "sig": "prod(x0,x5)",
+       "C_pred": 0.1145269759453031,
+       "C_gen": 0.0,
+       "role": []
+      },
+      {
+       "sig": "prod(x1,x4)",
+       "C_pred": 0.6854685105203093,
+       "C_gen": -0.0949,
+       "role": []
+      },
+      {
+       "sig": "mem0.78(x6)",
+       "C_pred": 0.10933245309121896,
+       "C_gen": -0.0368,
+       "role": []
+      },
+      {
+       "sig": "prod(x3,x4)",
+       "C_pred": 0.33488910468172234,
+       "C_gen": 0.0,
+       "role": []
+      },
+      {
+       "sig": "prod(x2,x5)",
+       "C_pred": 0.1611434094972827,
+       "C_gen": -0.0,
+       "role": []
+      },
+      {
+       "sig": "prod(x1,x3)",
+       "C_pred": 0.12959027109891672,
+       "C_gen": 0.0,
+       "role": []
+      },
+      {
+       "sig": "prod(x0,x5)",
+       "C_pred": 0.10348553797918295,
+       "C_gen": 0.0,
+       "role": []
+      },
+      {
+       "sig": "mem0.78(x6)",
+       "C_pred": 0.13054497322802636,
+       "C_gen": 0.0,
+       "role": []
+      },
+      {
+       "sig": "gate(x2,5)",
+       "C_pred": 0.14503724948099006,
+       "C_gen": 0.0,
+       "role": []
+      },
+      {
+       "sig": "gate(x1,3)",
+       "C_pred": 0.21108721146676016,
+       "C_gen": 0.0,
+       "role": []
+      }
+     ],
+     "label": "VALUE"
+    },
+    {
+     "exp": "E3",
+     "path": [
+      "all",
+      "C_gen_by_role"
+     ],
+     "value": {
+      "none": {
+       "n": 36,
+       "mean": -0.0064
+      }
+     },
+     "label": "VALUE"
+    }
+   ]
+  },
+  {
+   "id": "H8-11",
+   "statement": "Hidden-mode worlds: belief-aware or adaptive inquiry is no worse than uniform (R7-E3 modek failure)",
+   "label_counts": {
+    "UNRESOLVED": 9,
+    "NONINFERIOR": 6,
+    "SUPERIOR_SMALL": 1
+   },
+   "tests": [
+    {
+     "exp": "E4",
+     "path": [
+      "a_modek",
+      "comparisons",
+      "kfv_adapt/uniform",
+      "u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.8993,
+      "lo": 0.5736,
+      "hi": 1.4099,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_modek",
+      "comparisons",
+      "kfv_adapt/uniform",
+      "final_u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.4361,
+      "lo": 0.599,
+      "hi": 3.443,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_modek",
+      "comparisons",
+      "kfv_belief/uniform",
+      "u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.7163,
+      "lo": 0.3639,
+      "hi": 1.4096,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_modek",
+      "comparisons",
+      "kfv_belief/uniform",
+      "final_u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.983,
+      "lo": 0.7867,
+      "hi": 1.2282,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_modek",
+      "comparisons",
+      "kfv_mix/uniform",
+      "u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.226,
+      "lo": 0.9414,
+      "hi": 1.5966,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_modek",
+      "comparisons",
+      "kfv_mix/uniform",
+      "final_u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.2175,
+      "lo": 0.9514,
+      "hi": 1.558,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_modek",
+      "comparisons",
+      "kfv_op/uniform",
+      "u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.8053,
+      "lo": 0.3796,
+      "hi": 1.7082,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_modek",
+      "comparisons",
+      "kfv_op/uniform",
+      "final_u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.1144,
+      "lo": 0.9388,
+      "hi": 1.3228,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_gate",
+      "comparisons",
+      "kfv_adapt/uniform",
+      "u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.8612,
+      "lo": 0.7231,
+      "hi": 1.0258,
+      "wins": 7,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_gate",
+      "comparisons",
+      "kfv_adapt/uniform",
+      "final_u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.8716,
+      "lo": 0.7642,
+      "hi": 0.9942,
+      "wins": 7,
+      "verdict": "SUPERIOR_SMALL"
+     },
+     "label": "SUPERIOR_SMALL"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_gate",
+      "comparisons",
+      "kfv_belief/uniform",
+      "u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9717,
+      "lo": 0.8651,
+      "hi": 1.0914,
+      "wins": 5,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_gate",
+      "comparisons",
+      "kfv_belief/uniform",
+      "final_u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9007,
+      "lo": 0.798,
+      "hi": 1.0167,
+      "wins": 5,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_gate",
+      "comparisons",
+      "kfv_mix/uniform",
+      "u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9053,
+      "lo": 0.8176,
+      "hi": 1.0024,
+      "wins": 6,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_gate",
+      "comparisons",
+      "kfv_mix/uniform",
+      "final_u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9569,
+      "lo": 0.853,
+      "hi": 1.0733,
+      "wins": 7,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_gate",
+      "comparisons",
+      "kfv_op/uniform",
+      "u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9645,
+      "lo": 0.8209,
+      "hi": 1.1333,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "a_gate",
+      "comparisons",
+      "kfv_op/uniform",
+      "final_u"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.8921,
+      "lo": 0.7579,
+      "hi": 1.0501,
+      "wins": 5,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    }
+   ]
+  },
+  {
+   "id": "H8-12",
+   "statement": "ASTRA K2 (official LC) vs the independent EM mode model on W2 support/query (MSE)",
+   "label_counts": {
+    "SUPPORT": 4
+   },
+   "tests": [
+    {
+     "exp": "E4",
+     "path": [
+      "b_w2",
+      "uniform",
+      "K2_meta/EM2"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.2435,
+      "lo": 0.2126,
+      "hi": 0.279,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "b_w2",
+      "uniform",
+      "K2_init/EM2"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.3643,
+      "lo": 0.3156,
+      "hi": 0.4206,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "b_w2",
+      "uniform",
+      "K2_meta/K2_init"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.6685,
+      "lo": 0.6065,
+      "hi": 0.7369,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "b_w2",
+      "uniform",
+      "K2_meta/POLY"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.2933,
+      "lo": 0.2557,
+      "hi": 0.3364,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    }
+   ]
+  },
+  {
+   "id": "H8-13",
+   "statement": "K2-guided inquiry (mode-discriminating actions) improves the query fit over uniform support actions",
+   "label_counts": {
+    "INFERIOR": 1,
+    "NONINFERIOR": 1,
+    "UNRESOLVED": 1
+   },
+   "tests": [
+    {
+     "exp": "E4",
+     "path": [
+      "b_w2",
+      "k2_inquiry/uniform:K2_meta"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0971,
+      "lo": 1.0382,
+      "hi": 1.1593,
+      "wins": 1,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "b_w2",
+      "k2_inquiry/uniform:K2_init"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0057,
+      "lo": 0.9498,
+      "hi": 1.0649,
+      "wins": 3,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E4",
+     "path": [
+      "b_w2",
+      "k2_inquiry/uniform:EM2"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9649,
+      "lo": 0.8167,
+      "hi": 1.1401,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ]
+  },
+  {
+   "id": "H8-14",
+   "statement": "Temporal trees close the R7-GC representation gap: vs OMEGA Compact (risk)",
+   "label_counts": {
+    "UNRESOLVED": 2,
+    "SUPPORT": 2,
+    "INFERIOR": 2
+   },
+   "tests": [
+    {
+     "exp": "E5",
+     "path": [
+      "markov",
+      "risk:TT_temporal_knowledge/learned"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.3971,
+      "lo": 0.8924,
+      "hi": 2.1873,
+      "wins": 2,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "short",
+      "risk:TT_temporal_knowledge/learned"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.6945,
+      "lo": 0.3859,
+      "hi": 1.2499,
+      "wins": 7,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "delay",
+      "risk:TT_temporal_knowledge/learned"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.0661,
+      "lo": 0.0438,
+      "hi": 0.0999,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "integrator",
+      "risk:TT_temporal_knowledge/learned"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.5684,
+      "lo": 1.041,
+      "hi": 2.3631,
+      "wins": 1,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "variable",
+      "risk:TT_temporal_knowledge/learned"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.121,
+      "lo": 0.0885,
+      "hi": 0.1653,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "impossible",
+      "risk:TT_temporal_knowledge/learned"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.2279,
+      "lo": 1.0464,
+      "hi": 1.441,
+      "wins": 2,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    }
+   ]
+  },
+  {
+   "id": "H8-15",
+   "statement": "Representation gain vs generator gain (E5 2 x 2, risk)",
+   "label_counts": {
+    "SUPPORT": 5,
+    "UNRESOLVED": 4
+   },
+   "tests": [
+    {
+     "exp": "E5",
+     "path": [
+      "delay",
+      "risk:TT_temporal_knowledge/TT_r7_knowledge"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.0307,
+      "lo": 0.0173,
+      "hi": 0.0545,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "delay",
+      "risk:TT_temporal_knowledge/TT_temporal_enum"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0577,
+      "lo": 0.7963,
+      "hi": 1.405,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "delay",
+      "risk:TT_temporal_knowledge/TK_direct"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.2061,
+      "lo": 0.153,
+      "hi": 0.2776,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "integrator",
+      "risk:TT_temporal_knowledge/TT_r7_knowledge"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.5758,
+      "lo": 0.1815,
+      "hi": 1.8263,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "integrator",
+      "risk:TT_temporal_knowledge/TT_temporal_enum"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.1211,
+      "lo": 0.7531,
+      "hi": 1.6689,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "integrator",
+      "risk:TT_temporal_knowledge/TK_direct"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.3968,
+      "lo": 0.2845,
+      "hi": 0.5535,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "variable",
+      "risk:TT_temporal_knowledge/TT_r7_knowledge"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.1085,
+      "lo": 0.0578,
+      "hi": 0.2036,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "variable",
+      "risk:TT_temporal_knowledge/TT_temporal_enum"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.8095,
+      "lo": 0.493,
+      "hi": 1.3292,
+      "wins": 6,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E5",
+     "path": [
+      "variable",
+      "risk:TT_temporal_knowledge/TK_direct"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.2036,
+      "lo": 0.1492,
+      "hi": 0.2779,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    }
+   ]
+  },
+  {
+   "id": "H8-16",
+   "statement": "Modifiable schemas beat fixed schemas when knowledge must change (timescale / partial lives, NMSE@48)",
+   "label_counts": {
+    "UNRESOLVED": 4
+   },
+   "tests": [
+    {
+     "exp": "E6",
+     "path": [
+      "perm+rename+timescale",
+      "comparisons",
+      "schema_mod/schema",
+      "nmse48"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0604,
+      "lo": 0.9531,
+      "hi": 1.1797,
+      "wins": 1,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E6",
+     "path": [
+      "perm+rename+partial",
+      "comparisons",
+      "schema_mod/schema",
+      "nmse48"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.3413,
+      "lo": 0.6321,
+      "hi": 2.8464,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E6",
+     "path": [
+      "perm+rename+timescale",
+      "comparisons",
+      "schema_mod/fresh",
+      "nmse48"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0536,
+      "lo": 0.9209,
+      "hi": 1.2055,
+      "wins": 1,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E6",
+     "path": [
+      "perm+rename+partial",
+      "comparisons",
+      "schema_mod/fresh",
+      "nmse48"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.6384,
+      "lo": 0.5386,
+      "hi": 4.984,
+      "wins": 2,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ]
+  },
+  {
+   "id": "H8-17",
+   "statement": "Schemas transfer with action renaming and coefficient change; generative credit carried across lives (NMSE@16 / @48)",
+   "label_counts": {
+    "NONINFERIOR": 3,
+    "UNRESOLVED": 2
+   },
+   "tests": [
+    {
+     "exp": "E6",
+     "path": [
+      "perm+rename",
+      "comparisons",
+      "schema/fresh",
+      "nmse16"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0144,
+      "lo": 0.9807,
+      "hi": 1.0491,
+      "wins": 0,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E6",
+     "path": [
+      "perm+rename",
+      "comparisons",
+      "schema/fresh",
+      "nmse48"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.721,
+      "lo": 0.4617,
+      "hi": 1.1259,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E6",
+     "path": [
+      "perm+rename",
+      "comparisons",
+      "schema_gkc/fresh",
+      "nmse16"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0144,
+      "lo": 0.9807,
+      "hi": 1.0491,
+      "wins": 0,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E6",
+     "path": [
+      "perm+rename",
+      "comparisons",
+      "schema_gkc/fresh",
+      "nmse48"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.7292,
+      "lo": 0.4777,
+      "hi": 1.1131,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E6",
+     "path": [
+      "probe",
+      "comparisons",
+      "schema/fresh",
+      "nmse48"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "wins": 0,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    }
+   ]
+  },
+  {
+   "id": "H8-18",
+   "statement": "The Core picks the right context structure from its own loss: select is no worse than the best fixed structure",
+   "label_counts": {
+    "UNRESOLVED": 8,
+    "NONINFERIOR": 2,
+    "SUPERIOR_SMALL": 1,
+    "INFERIOR": 1
+   },
+   "tests": [
+    {
+     "exp": "E7",
+     "path": [
+      "ABA_noncomm",
+      "best_fixed_per_root"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 1.0364,
+      "lo": 0.9764,
+      "hi": 1.1,
+      "wins": 0,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E7",
+     "path": [
+      "ABC_noncomm",
+      "best_fixed_per_root"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 1.115,
+      "lo": 0.9999,
+      "hi": 1.2434,
+      "wins": 0,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E7",
+     "path": [
+      "drift_noncomm",
+      "best_fixed_per_root"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 1.0393,
+      "lo": 0.9678,
+      "hi": 1.1161,
+      "wins": 0,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E7",
+     "path": [
+      "rdrift_noncomm",
+      "best_fixed_per_root"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "wins": 0,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E7",
+     "path": [
+      "partial_noncomm",
+      "best_fixed_per_root"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 1.0365,
+      "lo": 0.9777,
+      "hi": 1.0988,
+      "wins": 0,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "exp": "E7",
+     "path": [
+      "mixed_noncomm",
+      "best_fixed_per_root"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 0.8877,
+      "lo": 0.8546,
+      "hi": 0.922,
+      "wins": 6,
+      "verdict": "SUPERIOR_SMALL"
+     },
+     "label": "SUPERIOR_SMALL"
+    },
+    {
+     "exp": "E7",
+     "path": [
+      "ABA_poly",
+      "best_fixed_per_root"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 2.0183,
+      "lo": 0.8449,
+      "hi": 4.8216,
+      "wins": 0,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E7",
+     "path": [
+      "ABC_poly",
+      "best_fixed_per_root"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 2.0183,
+      "lo": 0.8449,
+      "hi": 4.8216,
+      "wins": 0,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E7",
+     "path": [
+      "drift_poly",
+      "best_fixed_per_root"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 1.2791,
+      "lo": 1.0322,
+      "hi": 1.5851,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "exp": "E7",
+     "path": [
+      "rdrift_poly",
+      "best_fixed_per_root"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 1.042,
+      "lo": 0.9553,
+      "hi": 1.1366,
+      "wins": 0,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E7",
+     "path": [
+      "partial_poly",
+      "best_fixed_per_root"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 1.5176,
+      "lo": 0.8267,
+      "hi": 2.7861,
+      "wins": 0,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E7",
+     "path": [
+      "mixed_poly",
+      "best_fixed_per_root"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 0.8955,
+      "lo": 0.3909,
+      "hi": 2.0514,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ]
+  },
+  {
+   "id": "H8-19",
+   "statement": "KC-LOOM-G (generative inquiry + GKC generator) beats the R007 integrated cycle (E8)",
+   "label_counts": {
+    "UNRESOLVED": 4
+   },
+   "tests": [
+    {
+     "exp": "E8",
+     "path": [
+      "comparisons",
+      "kfvgen_g/kfv_r7",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 1.0869,
+      "lo": 0.857,
+      "hi": 1.3784,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E8",
+     "path": [
+      "comparisons",
+      "kfvgen_g/kfv_r7",
+      "final"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.9789,
+      "lo": 0.7724,
+      "hi": 1.2406,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E8",
+     "path": [
+      "comparisons",
+      "kfvgen_g/kfv_r7",
+      "final_alt"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 1.0852,
+      "lo": 0.8018,
+      "hi": 1.4687,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E8",
+     "path": [
+      "comparisons",
+      "kfvgen_g/kfv_r7",
+      "later_preq"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 1.0298,
+      "lo": 0.9564,
+      "hi": 1.1089,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ]
+  },
+  {
+   "id": "H8-20",
+   "statement": "Generative inquiry beats KFV alone with the same generator; active beats passive (E8)",
+   "label_counts": {
+    "UNRESOLVED": 3,
+    "SUPPORT": 1
+   },
+   "tests": [
+    {
+     "exp": "E8",
+     "path": [
+      "comparisons",
+      "kfvgen_g/kfv_g",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.9958,
+      "lo": 0.7655,
+      "hi": 1.2954,
+      "wins": 6,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E8",
+     "path": [
+      "comparisons",
+      "kfvgen_g/kfv_g",
+      "final"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.9844,
+      "lo": 0.7551,
+      "hi": 1.2832,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E8",
+     "path": [
+      "comparisons",
+      "kfvgen_g/passive_g",
+      "nmse64"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.8643,
+      "lo": 0.626,
+      "hi": 1.1934,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "exp": "E8",
+     "path": [
+      "comparisons",
+      "kfvgen_g/passive_g",
+      "final"
+     ],
+     "value": {
+      "n": 10,
+      "ratio": 0.777,
+      "lo": 0.6236,
+      "hi": 0.9681,
+      "wins": 7,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    }
+   ]
+  }
+ ]
+}
