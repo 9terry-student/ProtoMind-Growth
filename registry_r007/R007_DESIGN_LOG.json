@@ -89,6 +89,14 @@
    "reason": "P1 smoke: E5 957171 (483-495 s/job), E6 957161 (97-102 s), E7 957181 (275-311 s), GC 957191 delay (441 s; KCD arms at mean-prediction level with POLES_T and budget 40 -> budget 150 and wide-pole arm added). Enum at 64 episodes > 16 min/job (measurement continuing)",
    "evidence": "runs_r007/P1/*.json, p1_*.log",
    "applies_to": "R7-E4..E7, R7-GC"
+  },
+  {
+   "id": "D7-12",
+   "utc_written": "2026-11-30T06:39:39+00:00",
+   "decision": "enum generator walks enum_trees lazily (identical output: stops after the needed number of unscreened trees; a level is materialized only when reached)",
+   "reason": "P1: enum at 64 episodes > 34 min/job because every round materialized and canonicalized the full depth-4 enumeration (~3.1 M trees) of which the novelty walk uses < 500. Pure implementation cost; the screened candidates are unchanged",
+   "evidence": "scripts_r007/check_enum_lazy.py: 180/180 identical prefixes (d_o 3-4, depth 2-3, random existing/screened sets)",
+   "applies_to": "R7-E4 (enum, enum_resid)"
   }
  ]
 }

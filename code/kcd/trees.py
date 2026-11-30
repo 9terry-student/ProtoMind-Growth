@@ -266,6 +266,24 @@ def enum_trees(d_o, max_depth):
     return out
 
 
+def enum_iter(d_o, max_depth):
+    """Lazy version of enum_trees: the same canonical, de-duplicated trees in the same order; a level is built only
+    when the walk reaches it."""
+    L = leaves(d_o); lev0 = depth1(d_o); seen = set()
+
+    def emit(lst):
+        for e in lst:
+            e = canon(e); s = sig(e)
+            if s not in seen and depth(e) <= max_depth:
+                seen.add(s); yield e
+    yield from emit(lev0)
+    prev, k = lev0, 1
+    while k < max_depth:
+        cur = grow(prev, d_o, L + lev0)
+        yield from emit(cur)
+        prev, k = cur, k + 1
+
+
 def random_tree(d_o, max_depth, rng):
     def rec(dleft):
         if dleft == 0 or rng.random() < 0.3:
@@ -309,13 +327,29 @@ def generate(strategy, d_o, live, budget, rng, max_depth=3, existing=(), residua
             for e in grow([pe], d_o, leaves(d_o) + [expr_of(q) for q in P]):
                 pool.append((e, [c.sig] + [q.sig for q in P if expr_of(q) in (e[1:] if e[0] == "prod" else ())]))
     elif base == "enum":
-        pool = [(e, []) for e in enum_trees(d_o, max_depth)]
+        pool = None
     elif base == "random":
         pool = [(random_tree(d_o, max_depth, rng), []) for _ in range(8 * budget)]
     else:
         raise ValueError(strategy)
     out, seen = [], set()
-    for e, par in pool:
+    if pool is None:
+        # lazy walk of enum_trees order (identical result, D7-12): stop once `need` unscreened trees are found;
+        # if the enumeration is exhausted first, the screened ones follow in order (= the stable sort below)
+        need = budget * 4 if strategy.endswith("_resid") else budget; later = []
+        for e in enum_iter(d_o, max_depth):
+            s = sig(e)
+            if s in ex:
+                continue
+            if s in scr:
+                later.append((e, []))
+            else:
+                out.append((e, []))
+                if len(out) >= need:
+                    break
+        if len(out) < need:
+            out = out + later
+    for e, par in (pool or []):
         e = canon(e); s = sig(e)
         if s in ex or s in seen or depth(e) > max_depth:
             continue
