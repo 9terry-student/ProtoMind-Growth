@@ -1,5 +1,5 @@
 """R6-E6 — integrated cycle in one life: experience -> knowledge -> hypotheses -> inquiry -> experience.
-Roots 955001-955008. Worlds: modek and hidden, each as A (10 episodes) -> B (10, unannounced redraw) -> A (10).
+Roots 955001-955006. Worlds: modek and hidden, each as A (10 episodes) -> B (10, unannounced redraw) -> A (10).
 
 One Core per variant, closed form only (no gradient: every variant has the same zero gradient budget):
   knowledge   KnowledgeCore grammar + ledger (rounds 4/8/12/16/20/24 + conflict-triggered rounds)
@@ -40,7 +40,7 @@ CK = (10, 13, 20, 23, 30)
 
 
 def jobs():
-    return [dict(id=f"E6_{w}_{r}_{v}", world=w, root=r, variant=v, cost=6) for w in ("modek", "hidden") for r in range(955001, 955009) for v in VARIANTS]
+    return [dict(id=f"E6_{w}_{r}_{v}", world=w, root=r, variant=v, cost=6) for w in ("modek", "hidden") for r in range(955001, 955007) for v in VARIANTS]
 
 
 def p1_jobs():
