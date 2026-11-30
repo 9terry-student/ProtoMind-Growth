@@ -1,6 +1,6 @@
 {
  "study": "NOUS-JEPA-FOUNDATION-007",
- "updated_utc": "2026-11-30T06:40+00:00",
+ "updated_utc": "2026-11-30T08:15+00:00",
  "branch": "research/nous-jepa-f007-knowledge-formation",
  "base": "46afebd699744056d0aa3e53a1e8a1a944e73b98",
  "last_commit": "528c4ec",
@@ -11,8 +11,9 @@
    "result": "use-horizon lambda (h10/adapt) vs R006 one-step lambda: permpoly NMSE@20 0.63 SUPPORT 8/8, permcomm 0.84 SUPERIOR_SMALL; R006 failure reproduced (h1/fresh permpoly 1.65, permcomm 1.32 INFERIOR); h10/fresh permpoly 1.035 UNRESOLVED, permcomm 1.12 INFERIOR (residual); pendfam/polyfam neutral; one-step admission credit (fresh_adm1) INFERIOR 1.03-1.05 on polyfam/permpoly prequential"
   },
   "E2a": {
-   "status": "QUEUED (queue b)",
-   "roots": "957601-957608"
+   "status": "DONE 24/24",
+   "roots": "957601-957608",
+   "result": "local/state-conditioned credit did not fix pend extrapolation (support/mpp 1.03, ESN still 2.9x better) and hurt poly/hidden (1.3-2.4x INFERIOR)"
   },
   "E2b": {
    "status": "DONE 90/90",
@@ -20,8 +21,8 @@
    "result": "discrete switches: library:inf = oracle; continuous drift: embed (ALS parameterized operator) 4-15x lower NMSE than library:inf (drift_noncomm 0.011 vs 0.092, rdrift_noncomm 0.008 vs 0.122); partial sharing: shared_resid NOT better (0.06 vs 0.0022); pend: all similar"
   },
   "E3": {
-   "status": "RUNNING",
-   "jobs": 225
+   "status": "DONE 225/225",
+   "result": "modek: uniform best, every active policy worse; kfv_op < hcd_op (later_preq 0.79 SUPPORT). gate: no differences. pend shift: kfv_op 0.18x uniform SUPPORT but diverse 0.19x too (coverage effect); kfv_op vs diverse later_preq 0.43 SUPPORT. Laws: kfv_joint condconserve 0.375 (= uniform, > r005/hcd 0.25), conserve 0.5 (< 0.75): not supported"
   },
   "E4": {
    "status": "QUEUED (queue b, after e2a e7 gc e5); lazy enum D7-12",
@@ -34,17 +35,17 @@
    "jobs": 32
   },
   "E6": {
-   "status": "QUEUED after E3",
+   "status": "DONE 40/40",
    "roots": "958001-958008",
-   "jobs": 40
+   "result": "no parents 1.44x worse (INFERIOR) but wrongbind 0.81 / random_deep 0.91 (UNRESOLVED): depth helps, admitted content not shown to matter"
   },
   "E7": {
-   "status": "QUEUED (queue b)",
+   "status": "DONE 40/40",
    "roots": "958101-958108",
-   "jobs": 40
+   "result": "kfv_learned vs passive_human: final NMSE 0.38 SUPPORT, @64 0.48 NONINFERIOR; gen1 structure 5/8 vs 1/8, max gen 2.0; learned proposer alone 1.07 (no effect)"
   },
   "GC": {
-   "status": "QUEUED (queue b); P1: KCD tree arms at mean-prediction level on delay (representational limit)",
+   "status": "RUNNING",
    "roots": "958201-958208",
    "jobs": 48
   }
