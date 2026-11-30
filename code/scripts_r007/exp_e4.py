@@ -26,7 +26,8 @@ WORLDS = dict(W6); WORLDS.update(WORLDS7)
 
 
 def jobs():
-    return [dict(id=f"E4_{w}_{r}_{g}", world=w, root=r, gen=g, cost=3) for w in ("chain", "memsq", "poly") for r in range(957801, 957809) for g in GENS]
+    cost = dict(enum=10, random=6, enum_resid=4, knowledge=3, knowledge_resid=3, knowledge_d2=2)       # packing only (D7-11)
+    return [dict(id=f"E4_{w}_{r}_{g}", world=w, root=r, gen=g, cost=cost[g]) for w in ("chain", "memsq", "poly") for r in range(957801, 957809) for g in GENS]
 
 
 def p1_jobs():

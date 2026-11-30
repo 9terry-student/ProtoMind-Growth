@@ -16,13 +16,14 @@ T.install()
 
 class TKnowledgeCore(KnowledgeCore):
     def __init__(self, d_o, m, seed, strategy="knowledge", budget=40, max_depth=3, parents="all", decoys=None, expire=True,
-                 schemas=None, schema_mode="flat", **kw):
+                 schemas=None, schema_mode="flat", proposer="human", **kw):
         kw.setdefault("families", ()); kw.setdefault("max_shadow", 15); kw.setdefault("top_k", 4)
         super().__init__(d_o, m, seed, **kw)
         self.lift = T.TreeLift()
         self.strategy, self.budget, self.max_depth, self.parents_mode, self.decoys = strategy, budget, max_depth, parents, decoys
         self.gen_of = {}; self.n_generated = 0; self.expire = expire; self.screened = set()
         self.schemas = list(schemas or []); self.schema_mode = schema_mode; self.schema_hit = set(); self.inst_of = {}
+        self.proposer = proposer; self.op_stats = {}; self.op_log = []
 
     def _live(self):
         return [c for c in self.lift.coords]
@@ -53,8 +54,11 @@ class TKnowledgeCore(KnowledgeCore):
         if pmode in ("wrongbind", "random_deep"):
             dec = self._dyn_decoys(); pmode = "decoy"
         pre = self._schema_cands(existing)
-        cands = T.generate(self.strategy, self.d_o, self._live(), self.budget - len(pre), self.rng, self.max_depth,
-                           existing + [T.sig(e) for e, _ in pre], resid, pmode, dec, self.screened)
+        nb = self.budget - len(pre)
+        cands = T.generate(self.strategy, self.d_o, self._live(), nb * (4 if self.proposer == "learned" else 1), self.rng,
+                           self.max_depth, existing + [T.sig(e) for e, _ in pre], resid, pmode, dec, self.screened)
+        if self.proposer == "learned":
+            cands = self._learned_order(cands)[:nb]
         cands = pre + cands
         if not cands:
             return []
@@ -89,11 +93,28 @@ class TKnowledgeCore(KnowledgeCore):
             par = C[c].parents
             gen = 1 + max([self.gen_of.get(p, 0) for p in par] or [-1])
             it = Item("grammar", C[c].sig, C[c], now, meta=dict(screen_gain=float(gains[c]), depth=d, parents=par, gen=gen,
-                                                              strategy=self.strategy))
+                                                              strategy=self.strategy, op_key=list(map(str, self.op_key(T.expr_of(C[c]))))))
+            k = self.op_key(T.expr_of(C[c])); b_, a_ = self.op_stats.get(k, (0, 0)); self.op_stats[k] = (b_ + 1, a_)
             self.ledger.add(it, now); born.append(it)
         self.log.append(dict(ev="GRAMMAR_ROUND", t=now, n_cand=len(C), born=[b.sig for b in born], top_gain=float(gains[order[0]]),
                          top=[(C[c].sig, round(float(gains[c]), 4), len(C[c].parents)) for c in order[:10]]))
         return born
+
+    @staticmethod
+    def op_key(e):
+        """Structural key of a candidate: outer operation (+ pole / gate slot) and whether it is built on a tree."""
+        t = e[0]; inner = e[2] if t == "mem" else e[1]
+        built = inner[0] != "x"
+        return (t, e[1] if t == "mem" else (e[2] if t == "gate" else None), built)
+
+    def _learned_order(self, cands):
+        """Learned proposer (R7-E7, U_new = M(U, K, e)): the order in which the generator's candidates are screened
+        is learned from the Core's OWN ledger outcomes: Beta(1, 1) posterior mean of 'admitted | born' per structural
+        key (op_key), unscreened-first kept. CORE_GENERATED meta-knowledge; the human proposer keeps the fixed order."""
+        def score(o):
+            k = self.op_key(o[0]); b, a = self.op_stats.get(k, (0, 0))
+            return (T.sig(o[0]) in self.screened, -(a + 1) / (b + 2))
+        return sorted(cands, key=score)
 
     def _dyn_decoys(self):
         """E6 parent controls with the same number and depths of parents as the admitted trees:
@@ -162,6 +183,9 @@ class TKnowledgeCore(KnowledgeCore):
                 self.gen_of[it.sig] = it.meta.get("gen", 0)
                 if it.sig in self.inst_of:
                     self.schema_hit.add(self.inst_of[it.sig])
+                if it.payload is not None and getattr(it.payload, "kind", None) == "tree":
+                    k = self.op_key(T.expr_of(it.payload)); b_, a_ = self.op_stats.get(k, (0, 0)); self.op_stats[k] = (b_, a_ + 1)
+                    self.op_log.append(dict(t=len(self.eps), sig=it.sig, key=list(map(str, k))))
         return ch
 
     def lineage(self):

@@ -81,6 +81,14 @@
    "reason": "registered budget 1500/cycle; E3a with GRU and KC training measured 15-25 min/job in R006",
    "evidence": "R006 O-R6-2",
    "applies_to": "R7-E2a, R7-E2b, R7-E3"
+  },
+  {
+   "id": "D7-11",
+   "utc_written": "2026-11-30T06:20:18+00:00",
+   "decision": "Registered designs frozen: R7-E5 (48-episode lives, 4 variants), R7-E6 (5 parent controls, 64 episodes), R7-E7 (5 variants incl. learned proposer = candidate order learned from own ledger outcomes per structural key), R7-GC (R005 adapter on new roots + KCD tree arms, budget 150/round, POLES_T and OMEGA-pole 'wide' arms). E4 job costs set for packing only (enum 10, random 6, ...)",
+   "reason": "P1 smoke: E5 957171 (483-495 s/job), E6 957161 (97-102 s), E7 957181 (275-311 s), GC 957191 delay (441 s; KCD arms at mean-prediction level with POLES_T and budget 40 -> budget 150 and wide-pole arm added). Enum at 64 episodes > 16 min/job (measurement continuing)",
+   "evidence": "runs_r007/P1/*.json, p1_*.log",
+   "applies_to": "R7-E4..E7, R7-GC"
   }
  ]
 }

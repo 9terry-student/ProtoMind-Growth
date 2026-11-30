@@ -1,0 +1,23 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-007",
+ "updated_utc": "2026-11-30T06:08Z",
+ "branch": "research/nous-jepa-f007-knowledge-formation",
+ "base": "46afebd699744056d0aa3e53a1e8a1a944e73b98",
+ "last_commit": "37881d8",
+ "experiments": {
+  "E1": {"status": "DONE 32/32", "roots": "957501-957508",
+         "result": "use-horizon lambda (h10/adapt) vs R006 one-step lambda: permpoly NMSE@20 0.63 SUPPORT 8/8, permcomm 0.84 SUPERIOR_SMALL; R006 failure reproduced (h1/fresh permpoly 1.65, permcomm 1.32 INFERIOR); h10/fresh permpoly 1.035 UNRESOLVED, permcomm 1.12 INFERIOR (residual); pendfam/polyfam neutral; one-step admission credit (fresh_adm1) INFERIOR 1.03-1.05 on polyfam/permpoly prequential"},
+  "E2a": {"status": "P1 v2 running (support rule)", "roots": "957601-957608"},
+  "E2b": {"status": "RUNNING (queue)", "roots": "957651-957656", "jobs": 90},
+  "E3": {"status": "QUEUED after E2b", "roots": "957701-957705 (a), 957711-957718 (b)", "jobs": 225},
+  "E4": {"status": "waiting for enum cost at 64 episodes (P1)", "roots": "957801-957808", "jobs": 144},
+  "E5": {"status": "P1 running", "roots": "957901-957908", "jobs": 32},
+  "E6": {"status": "QUEUED after E3", "roots": "958001-958008", "jobs": 40},
+  "E7": {"status": "NOT STARTED", "roots": "958101-958199"},
+  "GC": {"status": "NOT STARTED", "roots": "958201-958299"}
+ },
+ "design_log": "registry_r007/R007_DESIGN_LOG.json D7-01..D7-10",
+ "next_actions": ["check P1 E2a v2 (support) and enum cost; register-run E4, E5, E2a",
+                  "design E7 (integrated cycle) and GC (ASTRA K2 / OMEGA cross-check or documented limitation)",
+                  "analysis per experiment, lineage records, verdict JSON, documents 00-06, package, Drive, push"]
+}
