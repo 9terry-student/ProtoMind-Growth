@@ -6,3 +6,10 @@
 - 코어: `code/cps/core0.py` (CPS-0, 기울기 없음, 세계 import 금지). 실행기: `code/scripts_r009/*.py`. 원자료: `runs_r009/` (gitignore, Drive zip).
 - 실행: `cd code && PYTHONUTF8=1 python scripts_r009/x20.py --workers 10` (끝난 job은 건너뜀).
 - 경계: R008 코드 수정 금지 (읽기 전용 import). 신규 기울기 실행 금지 (승인 필요). 평가자 정보 (`true_structures`, `structure_match`)는 실행기에서만 쓴다.
+
+## 종료 상태 (2026-12-01)
+
+- R009 종료 DEV. 요약 `NOUS_JEPA_R009_00_EXECUTIVE_SUMMARY_KO.md`, 판정 `R009_HYPOTHESES_AND_VERDICTS.json`.
+- 완료: X2-0 240/240, X2-1 440/480 (8 검열, shuf 32 실패), X1 48/48, X3 40/40. H9-7~H9-12 미실행(이월).
+- 원자료 zip 은 Drive `FOUNDATION_009_NEXT_GENERATION/R009_FINAL_*`.
+- 다음: R010 (05 문서) — 승인 전 시작 금지. 장시간 실행에는 job 별 CPU 상한 필수 (F9-07/08).
