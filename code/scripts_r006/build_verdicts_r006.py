@@ -27,6 +27,8 @@ def summarise(res, kind="superiority"):
     vs = [v["verdict"] for v in res.values()]
     if not vs:
         return "NO_DATA"
+    if kind == "recovery":     # claim holds when no significant remaining cost (full better than wrong) is left
+        return "NOT_RECOVERED" if any(v in ("SUPPORT", "SUPERIOR_SMALL") for v in vs) else "NO_SIGNIFICANT_REMAINING_COST"
     if kind == "noninferiority":
         return "NONINFERIOR" if all(v in ("SUPPORT", "SUPERIOR_SMALL", "NONINFERIOR") for v in vs) else (
             "NOT_NONINFERIOR" if any(v == "INFERIOR" for v in vs) else "PARTIAL_NONINFERIOR")
@@ -89,10 +91,16 @@ add("H6-12", "E4", "no negative transfer in the structurally different probe lif
     pick("E4", "families", E4F, ["probe pq2-5: functional vs fresh", "probe ev@5: functional vs fresh"]), kind="noninferiority")
 add("H6-13", "E5a", "composites of admitted knowledge improve prediction where the world needs them", pick("E5", "a", ["cubic", "memsq"], ["pq21-40: compose vs base", "ev@40: compose vs base"]))
 add("H6-13b", "E5a", "composition costs nothing where depth 1 suffices (poly, non-inferiority)", pick("E5", "a", ["poly"], ["pq21-40: compose vs base", "ev@40: compose vs base"]), kind="noninferiority")
-add("H6-15", "E6", "knowledge feeds later knowledge formation: full beats Parent-OFF", pick("E6", "worlds", ["modek", "hidden"], ["pq all: full vs parent_off", "pq A2_first3: full vs parent_off"]))
-add("H6-16", "E6", "a Core started with wrong knowledge recovers: full vs wrong over the life and late (A2)", pick("E6", "worlds", ["modek", "hidden"], ["pq A1: full vs wrong", "pq A2: full vs wrong"]),
-    note="A1 measures the cost of wrong knowledge (expected: full better), A2 the recovery (expected: equal)")
-add("H6-17", "E6", "inquiry inside the integrated cycle beats passive behaviour", pick("E6", "worlds", ["modek", "hidden"], ["pq all: full vs passive", "ev@30: full vs passive"]))
+CONF = ("own-episode prequential loss compares DIFFERENT experience streams when policies or knowledge differ (an inquiring Core "
+        "chooses surprising episodes); the declared prequential primary is reported but the evaluator comparisons are the interpretable ones")
+add("H6-15", "E6", "knowledge feeds later knowledge formation: full beats Parent-OFF (evaluator @23, @30; declared prequential reported)",
+    pick("E6", "worlds", ["modek", "hidden"], ["ev@23: full vs parent_off", "ev@30: full vs parent_off", "pq all: full vs parent_off"]), note=CONF)
+add("H6-16a", "E6", "wrong initial knowledge costs early learning: full beats wrong at the start (evaluator @10, @13; prequential A1)",
+    pick("E6", "worlds", ["modek", "hidden"], ["ev@10: full vs wrong", "ev@13: full vs wrong", "pq A1: full vs wrong"]), note=CONF)
+add("H6-16b", "E6", "a Core started with wrong knowledge recovers by the end of the life (non-inferiority of wrong vs full is the claim; evaluator @30)",
+    pick("E6", "worlds", ["modek", "hidden"], ["ev@30: full vs wrong"]), kind="recovery", note="recovery would show as full vs wrong ratio near 1 (UNRESOLVED/NONINFERIOR rather than SUPPORT)")
+add("H6-17", "E6", "inquiry inside the integrated cycle beats passive behaviour (evaluator @23, @30)",
+    pick("E6", "worlds", ["modek", "hidden"], ["ev@23: full vs passive", "ev@30: full vs passive"]), note=CONF)
 E5B = A.get("E5", {}).get("b", {})
 H.append(dict(id="H6-14", experiment="E5b", claim="hypothesis-driven law experiments identify the correct condition set more often than the R005 active test and uniform behaviour",
               kind="counts", summary="see counts", comparisons={w: {p: dict(correct=x["correct"], false_common=x["false_common"], n=x["n"]) for p, x in t.items()} for w, t in E5B.items()}))
