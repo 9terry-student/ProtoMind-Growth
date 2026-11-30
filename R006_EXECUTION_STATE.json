@@ -1,0 +1,24 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-006 Prequential Knowledge Formation and Knowledge-Driven Recursive Discovery",
+ "verdict_level": "DEV only",
+ "updated_utc": "2026-11-30T02:45Z",
+ "branch": "research/nous-jepa-f006-recursive-discovery",
+ "base_commit": "e039eb5f00d858fd0da824319312cbd93c1fb56e",
+ "phases": {
+  "inheritance_read": "DONE (R005 docs, code, registries; ASTRA/OMEGA branch read-only: no EBOF/K2 or NSKE python code on origin/research/protomind-next; SRPD V2/V3 selective-reuse qualification work added since R005, not ported)",
+  "registries": "DONE before any training (registry_r006/: authority snapshot, seeds 954001-956999 + collision adjudication, gradient path, execution contract, design log, R005 job-count reconciliation)",
+  "P0_machine_checks": "DONE all pass (runs_r006/P0/)",
+  "E1_prequential_experts": "RUNNING 56 jobs",
+  "E2_HCD_inquiry": "RUNNING 90 jobs (modek, gate, pend x 5 policies x 6 roots)",
+  "E3_contexts": "RUNNING 96 jobs",
+  "E4_functional_reuse": "RUNNING 32 jobs",
+  "E5_composition_laws": "P1 exploration",
+  "E6_integrated_cycle": "P1 exploration",
+  "analysis_documents_packaging": "PENDING"
+ },
+ "known_issues": [
+  "Workers import code once; hcd/inquiry.py, hcd/modes.py (filter_step), hcd/worlds.py (new worlds, decision task), hcd/compose.py and hcd/reuse.py were written while E1/E3 workers ran. E1/E3 do not import them. RUN_META records the code hash at import and at job end; E1/E3 jobs ran the code of commit ef325cc.",
+  "F-R6-1 (pool action count) fixed during the run; see registry_r006/R006_DESIGN_LOG.json"
+ ],
+ "how_to_resume": "see R006_RESUME_HANDOFF_KO.md"
+}

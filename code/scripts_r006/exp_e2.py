@@ -31,7 +31,7 @@ N_ACQ, N_LATER, T = 20, 20, 50
 ROUNDS = (4, 8, 12, 16)
 MODE_FITS = (4, 8, 12, 16, 20)
 CYCLES = (10, 20)
-WORLD_LIST = ("modek", "mode", "gate", "pend")
+WORLD_LIST = ("modek", "gate", "pend")
 POLICIES = ("uniform", "info", "r005", "hcd", "hcd_op")
 
 

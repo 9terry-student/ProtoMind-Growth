@@ -45,6 +45,18 @@
    "utc": "2026-11-30T02:00Z",
    "experiment": "E2",
    "decision": "compute budget: registered E2 roots reduced from 954601-954608 to 954601-954606 (6 roots x 4 worlds x 5 policies = 120 jobs) before any E2 job ran; reason: E1 jobs take ~30 min under full CPU load"
+  },
+  {
+   "utc": "2026-11-30T02:35Z",
+   "experiment": "E2 (and any E1b job that hits it)",
+   "defect": "F-R6-1: PrequentialPool inferred the number of actions from the first scored episode; an episode without some action (info policy, blocked policy) made the per-action composite fail with KeyError",
+   "fix": "number of actions taken from the experts; identical behaviour whenever the first scored episode contains every action",
+   "handling": "E2 queue stopped and restarted (completed jobs kept, jobs in progress restarted from scratch with the same seeds); the failed original is preserved in runs_r006/E2/failed_preserved/. E1 workers keep the module they imported; an E1 job that fails for this reason is rerun with the fix after the E1 queue ends, original preserved."
+  },
+  {
+   "utc": "2026-11-30T02:40Z",
+   "experiment": "E2",
+   "decision": "compute budget: world 'mode' removed from E2 before any 'mode' job ran (modek covers the hidden-state identification question; one E2 job takes ~15 min under full load). E2 = modek, gate, pend x 5 policies x 6 roots = 90 jobs."
   }
  ]
 }

@@ -24,6 +24,8 @@ COMP_KINDS = ("cprod", "cmem", "cgate")
 def depth(c, by_sig):
     if c.kind not in COMP_KINDS:
         return 1
+    if any(isinstance(a, dict) for a in c.args):
+        return 2
     args = [a for a in c.args if isinstance(a, str) and a in by_sig]
     return 1 + max([depth(by_sig[a], by_sig) for a in args] or [0])
 
@@ -35,7 +37,7 @@ class CLift(G.Lift):
         sigs = {c.sig for c in self.coords}
         keep = []
         for c in self.coords:
-            if c.kind in COMP_KINDS and any(isinstance(a, str) and not a.startswith("x") and a not in sigs for a in c.args):
+            if c.kind in COMP_KINDS and any(isinstance(a, str) and not a.startswith("x") and a not in sigs and not a.replace(".", "").isdigit() for a in c.args):
                 continue                                   # argument not present -> composite cannot be evaluated
             keep.append(c)
         self.coords = keep
@@ -53,6 +55,8 @@ class CLift(G.Lift):
         return torch.zeros(B, sum(self._nstate(c) for c in self.coords), dtype=dtype)
 
     def _arg(self, a, x, vals):
+        if isinstance(a, dict):                      # nested measurement coordinate carried inside the composite
+            return meas_value(Coord(a["kind"], a["args"], "inline"), x)
         return x[:, int(a[1:])] if a.startswith("x") else vals[a]
 
     def _values_dict(self, x, S):
@@ -89,7 +93,13 @@ class CLift(G.Lift):
                 i_, k_ = int(c.args[0]), int(c.args[1])
                 cols.append(x_new[:, i_] * x_new[:, k_]); cols.append(S[:, j]); j += 2; continue
             if c.kind == "cmem":
-                l = float(c.args[0]); u = newvals.get(c.args[1], tmp.get(c.args[1])) if not c.args[1].startswith("x") else x_new[:, int(c.args[1][1:])]
+                a1 = c.args[1]; l = float(c.args[0])
+                if isinstance(a1, dict):
+                    u = self._arg(a1, x_new, tmp)
+                elif a1.startswith("x"):
+                    u = x_new[:, int(a1[1:])]
+                else:
+                    u = newvals.get(a1, tmp.get(a1))
                 v = l * S[:, j] + (1 - l) * u; cols.append(v); newvals[c.sig] = v; j += 1; continue
             if not c.hist:
                 continue
@@ -174,8 +184,10 @@ def make_core_class():
             Xs, As = self._stack(self.eps); X = self.X(Xs)
             existing = [i.sig for i in self.ledger.items if i.kind == "grammar"] + self.lift.sigs()
             C = K.candidates(self.d_o, self.m, X.reshape(-1, self.d_o), self.rng, existing=existing, families=self.families, born=now)
-            if self.compose and self.lift.k:
-                C += composite_candidates(self.d_o, self.lift.coords, existing=existing + [c.sig for c in C], born=now)
+            if self.compose:
+                C += nested_candidates(self.d_o, existing=existing + [c.sig for c in C], born=now)
+                if self.lift.k:
+                    C += composite_candidates(self.d_o, self.lift.coords, existing=existing + [c.sig for c in C], born=now)
             if not C:
                 return []
             k0 = self.lift.k
@@ -221,6 +233,24 @@ def make_core_class():
             return ch
 
     return CKnowledgeCore
+
+
+def nested_candidates(d_o, existing=(), born=-1):
+    """Depth-2 compositions of grammar operations whose inner argument is a fresh product (not yet admitted):
+    cmem(l, prod(i,j)) memories of products and cprod(prod(i,j), x_k) cubic monomials."""
+    ex = set(existing); C = []
+    for i in range(d_o):
+        for j in range(i, d_o):
+            inner = dict(kind="prod", args=[i, j]); isig = f"prod({i},{j})"
+            for l in POLES[1:]:
+                sig = f"cmem{l}([{isig}])"
+                if sig not in ex:
+                    C.append(Coord("cmem", (l, inner), sig, born))
+            for k in range(d_o):
+                sig = f"cprod([{isig}],x{k})"
+                if sig not in ex and not (k < j):
+                    C.append(Coord("cprod", (inner, f"x{k}"), sig, born))
+    return C
 
 
 _installed = {"on": False}

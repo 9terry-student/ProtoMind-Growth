@@ -173,8 +173,11 @@ class PrequentialPool:
     # ------------------------------------------------------------ prequential step
     def score_episode(self, ep, extra_preds=None):
         """Called BEFORE the episode enters any statistics. Returns per-expert / per-rule losses."""
-        if self.m is None:
-            self.m = int(ep["A"].max()) + 1 if len(ep["A"]) else 1
+        if self.m is None:      # F-R6-1: the number of actions comes from the experts, not from one episode
+            ms = [getattr(e, "m", None) or getattr(getattr(e, "kc", None), "m", None) or getattr(getattr(e, "g", None), "m", None)
+                  for e in self.experts.values()]
+            ms = [x for x in ms if x]
+            self.m = int(max(ms)) if ms else int(ep["A"].max()) + 1
         items = windows(ep, H=self.H)
         E = self.ready()
         if not E or not items:

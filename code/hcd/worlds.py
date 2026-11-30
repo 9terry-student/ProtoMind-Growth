@@ -108,3 +108,46 @@ def ctrl_score(world, task, seqs):
             s2 = world.f(s2, int(a), None, noise=False)
         err.append(float((((world.h(s2) - t) / sd) ** 2).mean()))
     return dict(mean=float(np.mean(err)), median=float(np.median(err)))
+
+
+class CubicWorld(World):
+    """y depends on x^2 * tanh(y) (a product OF grammar knowledge): needs a depth-2 composite."""
+    name = "cubic"; d_o = 2; m = 3; sig_p = 0.02; sig_o = 0.02
+
+    def __init__(self, rng):
+        self.lam = rng.uniform(0.5, 0.8, self.m); self.u = rng.uniform(-0.5, 0.5, self.m)
+        self.mu = rng.uniform(0.3, 0.6, self.m); self.c = rng.uniform(0.3, 0.6, self.m) * rng.choice([-1, 1], self.m)
+
+    def init_state(self, rng):
+        return rng.normal(0, 1.0, 2)
+
+    def f(self, s, a, rng, noise=True):
+        x, y = s
+        n = rng.normal(0, self.sig_p, 2) if noise else 0.0
+        return np.array([self.lam[a] * x + self.u[a], self.mu[a] * y + self.c[a] * x * x * np.tanh(y) + 0.3 * self.c[a]]) + n
+
+
+class MemSqWorld(World):
+    """A hidden accumulator of x^2 drives y: needs a memory OF a product (composite of two grammar families)."""
+    name = "memsq"; d_o = 2; m = 3; sig_p = 0.02; sig_o = 0.02
+
+    def __init__(self, rng):
+        self.lam = rng.uniform(0.4, 0.8, self.m); self.u = rng.uniform(-0.6, 0.6, self.m)
+        self.k = rng.uniform(0.4, 0.8, self.m) * rng.choice([-1, 1], self.m)
+
+    def init_state(self, rng):
+        return np.array([rng.normal(0, 1.0), rng.normal(0, 0.5), 1.0])
+
+    def f(self, s, a, rng, noise=True):
+        x, y, h = s
+        h2 = 0.9 * h + 0.1 * x * x
+        x2 = self.lam[a] * x + self.u[a]; y2 = 0.5 * y + self.k[a] * (h2 - 1.0)
+        if noise:
+            x2 += rng.normal(0, self.sig_p); y2 += rng.normal(0, self.sig_p)
+        return np.array([x2, y2, h2])
+
+    def h(self, s):
+        return np.array(s[:2], float)
+
+
+WORLDS["cubic"] = CubicWorld; WORLDS["memsq"] = MemSqWorld
