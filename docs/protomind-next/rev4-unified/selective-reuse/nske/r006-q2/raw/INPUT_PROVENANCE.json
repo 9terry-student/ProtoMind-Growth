@@ -1,0 +1,173 @@
+{
+  "fixtures": {
+    "W1_276001.npz": {
+      "archive_member": "eval_data/W1_276001.pt",
+      "archive_member_sha256": "c90ffdd42c2502b950b0cdd425e9e422d4f55e590d3dffea0d41cc1f86e6f0df",
+      "probe_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "sha256": "058f90fe570dca70ce4b68c11a045a0cff0c4a1761dc2dd77f37b11e475156f6",
+      "support_replay_maxabs": 4.440892098500626e-16
+    },
+    "W1_276002.npz": {
+      "archive_member": "eval_data/W1_276002.pt",
+      "archive_member_sha256": "b1a1d4afb54886fe014042489b3518dff7ad3137f9e4efa0c8856bef2773a866",
+      "probe_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "sha256": "b74360dce87aca967ce36efe7120bf4450312f0d944d67a0a5a825482b964a1f",
+      "support_replay_maxabs": 2.7755575615628914e-16
+    },
+    "W2_276001.npz": {
+      "archive_member": "eval_data/W2_276001.pt",
+      "archive_member_sha256": "c971f97ecb53edbfec5e32548d0e393f6c3a47a2be13c2907a17fe11d5f28ba4",
+      "probe_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "sha256": "d7e26806f17898488b96dbba6613df8a24e065169684d30666d2b0dcbc556560",
+      "support_replay_maxabs": 0.0
+    },
+    "W2_276002.npz": {
+      "archive_member": "eval_data/W2_276002.pt",
+      "archive_member_sha256": "c2e7f0ea354801e99645bbdf6702ca86656c83cd876d8a0a735f6e92e56a3314",
+      "probe_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "sha256": "da3c13c1aec8dcde657dec5367d9657d9fce0e0fe068fbfe9eba076389a344ec",
+      "support_replay_maxabs": 0.0
+    }
+  },
+  "recovery_events": [
+    {
+      "failure": "bitwise match to regenerated support failed; first fixture max 4.4408921e-16",
+      "phase": "prepare",
+      "recovery": "check at 1e-12 and retain archived bytes, before any Q2 forecasts"
+    },
+    {
+      "failure": "frozen loader read UTF-8 through cp949",
+      "phase": "evaluate",
+      "recovery": "python -X utf8; offline phase only"
+    }
+  ],
+  "resumption": {
+    "first_file_modified_utc_before_and_after": "2026-11-30T09:27:05Z",
+    "first_file_sha256_after_resume": "c4f44abfe92e8ba150c8d917ef80a8cbf5f62842e799d0f405affd0e9feac60e",
+    "first_file_sha256_before_resume": "c4f44abfe92e8ba150c8d917ef80a8cbf5f62842e799d0f405affd0e9feac60e",
+    "observed": [
+      "W1_276001 committed",
+      "W1_276001 verified and skipped",
+      "W1_276002 committed"
+    ],
+    "resume": "predict --envs W1_276001 W1_276002",
+    "start": "predict --stop-after 1"
+  },
+  "sources": {
+    "Q1_reference_commit": "359a60458c748b8003131e7e46321adeb2950b85",
+    "R41_archive": {
+      "drive_id": "1qoQBYZODay-6XOwET79TMV1vp4JVR9iJ",
+      "file": "PM_ASTRA_NEXT_REV4_R41_DEV_RESULTS.zip",
+      "inherited_sha256": "0c804b79adcb8c2dd7e6095084ea2c9a7e3724f8aaafbaeea88c8a80ec65d70e"
+    },
+    "frozen_package": {
+      "drive_id": "13LTYFR8iZV-8m0D8wx7hxA_oEnueuNdV",
+      "file": "SRPD_EXECUTION_PACKAGE_V3.zip",
+      "inherited_sha256": "12949f26247f4da736e8acd2b702b9fa560f1a7a97b4be34820927c8b1c06690"
+    }
+  },
+  "theta": {
+    "W1_theta.pt": "80f6bd6d54172a333859b75016ec72be9f03b9f91b620ac1bbef6c3838ae2163",
+    "W2_theta.pt": "d6491db803ac3199ae5270f733ececd1f005976b5396aedcda9a0803ec260a5c"
+  }
+}
