@@ -1,0 +1,46 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-007",
+ "rule": "append-only; binding time = first commit containing the entry",
+ "entries": [
+  {
+   "id": "D7-01",
+   "utc_written": "2026-11-30T05:49:50+00:00",
+   "decision": "ChainWorld v2: lam ~{0.5,0.8,0.95}, offsets {-0.6,0,0.6}, h1' = 0.9 h1 + 0.1 x'^2",
+   "reason": "v1: R2(h|x^2)=0.114, memory structures barely useful, no gen1 formed in P1",
+   "evidence": "P1 root 957111 (EVALUATOR-side regression, diag_e4)",
+   "applies_to": "R7-E4, R7-E6 (chain world)"
+  },
+  {
+   "id": "D7-02",
+   "utc_written": "2026-11-30T05:49:50+00:00",
+   "decision": "TKnowledgeCore capacity rule: when fewer than top_k shadow slots are free, DEFER items older than n_max (16) episodes are expired (RETIRED, reason CAPACITY_EXPIRED, lowest last mean credit first); births per round <= free slots; skipped rounds are logged",
+   "reason": "R005 ledger keeps undecided items in DEFER indefinitely (NO_EFFECT requires hi < delta); in P1 (957111, knowledge) rounds 24-32 were silently skipped because 15 open items filled max_shadow",
+   "evidence": "runs_r007/P1_diag/*_expire.txt",
+   "applies_to": "all R007 TKnowledgeCore experiments, every generator"
+  },
+  {
+   "id": "D7-03",
+   "utc_written": "2026-11-30T05:49:50+00:00",
+   "decision": "Novelty rule for every deterministic generator: never-screened trees before re-screens (stable order); knowledge generator: children of the most recently admitted parent first; screened signatures kept per core",
+   "reason": "screened-but-unborn candidates were not excluded, so a fixed budget of 30 re-screened the same prefix every round: children of newly admitted knowledge (and enum trees beyond the first 30) were never screened",
+   "evidence": "kcd/trees.py generate/_knowledge_order; P1 957112 then admitted a depth-3 generation-2 tree mem(prod(prod(x0,x0),x0))",
+   "applies_to": "all R007 generators"
+  },
+  {
+   "id": "D7-04",
+   "utc_written": "2026-11-30T05:49:50+00:00",
+   "decision": "ChainWorld v3: downstream terms use the current x (time t); h1,h2 start at 0; x innovation xi ~ N(0, 0.3^2)",
+   "reason": "v2: y and u depended on x' (next x), which no coordinate of the history up to t can predict, so the depth-3/4 structures were not identifiable: EVALUATOR-side R2 gain of h1*x over x^3 <= 0.004 on y. v3 (P1 roots 957111/957112): gain of prod(mem(x^2),x) on y 0.04-0.13, of its memory on u 0.01-0.03",
+   "evidence": "scratch identifiability regressions (EVALUATOR_ONLY, P1 roots only)",
+   "applies_to": "R7-E4, R7-E5, R7-E6"
+  },
+  {
+   "id": "D7-05",
+   "utc_written": "2026-11-30T05:49:51+00:00",
+   "decision": "R7-E1 design: lifelines 957501-957508 x {pendfam, polyfam, permcomm, permpoly}; one functional core per lifeline, lambda rules h1 (R006), h10, mh (1/3/10), adapt (meta-FTL by use loss h=10); fresh vs fresh_adm1 (ledger credit H=1); prequential at horizons 1/3/10; NMSE at 2/3/5/10/20",
+   "reason": "R006 F-R6-10: lambda chosen at one step while used at 10 steps",
+   "evidence": "P1 957121 permcomm: 63 s/job; lambda rules diverge (h1 1.0 vs h10 3.0 at n=5)",
+   "applies_to": "R7-E1"
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+ "path_id": "NOUS-JEPA-F007-KC-LOOM-D-KFV",
+ "applies_to_study": "NOUS-JEPA-FOUNDATION-007",
+ "registry_schema_ref": "GRADIENT_OWNERSHIP_REGISTRY.json approved_new_training_paths[] (official file NOT modified; study-local registration)",
+ "official_state_observed": {
+  "approved_new_training_paths": [],
+  "new_gradient": "WAIT_AUTHORITY",
+  "current_execution": "NO_TRAINING_ALL_STATE_READ_ONLY"
+ },
+ "approval_source": "user instruction 2026-11-30 (FOUNDATIONAL RESEARCH 007 directive, section 2: R007 independent DEV)",
+ "status": "REGISTERED_BEFORE_EXECUTION (R007-local)",
+ "gradient_modules": {
+  "kcloom.baselines.GRUWM": "GRU world model baseline (hidden 32), 1500 Adam steps per cycle",
+  "kcloom.model.KCModel (rec='gru')": "R005/R006 KC v2 learned coordinates, only if an experiment declares it; R007 optimizer only"
+ },
+ "non_gradient_knowledge": {
+  "closed-form operators": "OperatorStats posterior (ridge / NIG)",
+  "kcd.trees": "expression-tree coordinates (prod / mem / gate over observations and admitted coordinates), lineage recorded",
+  "kcd.generate": "hypothesis generators: enumeration, random, residual-conditioned, knowledge-based (admitted coordinates as subtrees), abstraction",
+  "kcd.horizon": "prior strength / expert credit selected on the use horizon (multi-step prequential)",
+  "kcd.local": "state-conditioned prequential expert credit (kernel-weighted cumulative loss)",
+  "kcd.contexts2": "continuous contexts: adaptive forgetting, shared base + context residual, per-action context assignment",
+  "kcd.kfv": "knowledge formation value of plans: use-weighted operator information, decision-relevant hypothesis resolution, admission value of open hypotheses",
+  "ASTRA R41 frozen source (read-only copy)": "executed only on NEW R007 roots if the GC step runs; never modified"
+ },
+ "budget": {
+  "max_optimizer_steps_per_cycle": 1500,
+  "max_cycles_per_life": 4,
+  "max_steps_per_life": 6000,
+  "note": "R007 experiments are closed form unless declared; GRU baselines use the stated budget"
+ },
+ "stop_rules": [
+  "non-finite loss -> stop that training call, record NONFINITE",
+  "no validation improvement for 600 steps -> EARLY_STOP",
+  "a P1 exploration defect is fixed before the registered roots run; the fix is logged with its commit"
+ ],
+ "checks_before_run": [
+  "R006 P0 suite on this platform",
+  "kcd information boundary static scan",
+  "tree coordinates reproduce R006 prod/mem/cmem values exactly"
+ ],
+ "not_in_scope": [
+  "official ASTRA/OMEGA training paths",
+  "protected/confirmation seeds",
+  "official branch merge",
+  "official registry modification",
+  "confirmation verdicts"
+ ]
+}
