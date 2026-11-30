@@ -1,6 +1,6 @@
 {
  "study": "NOUS-JEPA-FOUNDATION-007",
- "updated_utc": "2026-11-30T08:15+00:00",
+ "updated_utc": "2026-11-30T10:10+00:00",
  "branch": "research/nous-jepa-f007-knowledge-formation",
  "base": "46afebd699744056d0aa3e53a1e8a1a944e73b98",
  "last_commit": "528c4ec",
@@ -25,14 +25,16 @@
    "result": "modek: uniform best, every active policy worse; kfv_op < hcd_op (later_preq 0.79 SUPPORT). gate: no differences. pend shift: kfv_op 0.18x uniform SUPPORT but diverse 0.19x too (coverage effect); kfv_op vs diverse later_preq 0.43 SUPPORT. Laws: kfv_joint condconserve 0.375 (= uniform, > r005/hcd 0.25), conserve 0.5 (< 0.75): not supported"
   },
   "E4": {
-   "status": "QUEUED (queue b, after e2a e7 gc e5); lazy enum D7-12",
+   "status": "DONE 144/144",
    "roots": "957801-957808",
-   "jobs": 144
+   "jobs": 144,
+   "result": "knowledge generator vs leaf generators at equal budget UNRESOLVED (chain 0.72-0.81 favouring leaf, memsq 1.12-1.25 favouring knowledge); depth limit 2 no difference (1.00-1.02); passive experience: gen1 generating structure knowledge 1/8 vs enum_resid 6/8; random INFERIOR on poly prequential 1.21; knowledge screens fewer candidates (memsq 185 vs 450)"
   },
   "E5": {
-   "status": "QUEUED (queue b)",
+   "status": "DONE 32/32",
    "roots": "957901-957908",
-   "jobs": 32
+   "jobs": 32,
+   "result": "abstract schemas transfer across slot permutations: NMSE@48 0.57 SUPPORT, @16 0.70 NONINFERIOR, prequential 0.94 SUPERIOR_SMALL; template no effect; abstract_lineage 0.85 UNRESOLVED; probe life no negative transfer (1.00)"
   },
   "E6": {
    "status": "DONE 40/40",
@@ -45,15 +47,32 @@
    "result": "kfv_learned vs passive_human: final NMSE 0.38 SUPPORT, @64 0.48 NONINFERIOR; gen1 structure 5/8 vs 1/8, max gen 2.0; learned proposer alone 1.07 (no effect)"
   },
   "GC": {
-   "status": "RUNNING",
+   "status": "DONE 48/48",
    "roots": "958201-958208",
-   "jobs": 48
+   "jobs": 48,
+   "result": "R005 G-C replicated (ledger keeps Compact 48/48; KC_AF/KC_AF_L/window32 INFERIOR). KCD tree coordinates do not beat Compact (short wide 0.82 NONINFERIOR; delay/integrator/variable 4-24x INFERIOR = representation limit). knowledge vs enum generator: delay 0.57, integrator 0.45, variable 0.37 SUPPORT 8/8; wide: integrator 0.33 SUPPORT. No active-inquiry claim (no action choice). ASTRA K2/EBOF not run (documented limitation)"
   }
  },
  "design_log": "registry_r007/R007_DESIGN_LOG.json D7-01..D7-12",
  "next_actions": [
-  "check P1 E2a v2 (support) and enum cost; register-run E4, E5, E2a",
-  "design E7 (integrated cycle) and GC (ASTRA K2 / OMEGA cross-check or documented limitation)",
-  "analysis per experiment, lineage records, verdict JSON, documents 00-06, package, Drive, push"
+  "package to Drive FOUNDATION_007_KNOWLEDGE_FORMATION (package_r007.py OUT, clean tree)",
+  "R008 proposals in R007-06 section 5 await approval"
+ ],
+ "status": "COMPLETE (DEV): all registered experiments done 675/675, 0 failed; analysis, lineage, verdicts, documents 00-06 written",
+ "cost": {
+  "registered_jobs": 675,
+  "cpu_hours": 46.0,
+  "wall": "2026-11-30T05:50Z-09:53Z",
+  "workers": "12-14",
+  "failed": 0
+ },
+ "documents": [
+  "NOUS_JEPA_R007_00",
+  "NOUS_JEPA_R007_01",
+  "NOUS_JEPA_R007_02",
+  "NOUS_JEPA_R007_03",
+  "NOUS_JEPA_R007_04",
+  "NOUS_JEPA_R007_05",
+  "NOUS_JEPA_R007_06"
  ]
 }

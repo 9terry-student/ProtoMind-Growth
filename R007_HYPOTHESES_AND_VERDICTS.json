@@ -1,0 +1,2187 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-007",
+ "scope": "independent DEV research; not confirmatory; no official model, seed, verdict or branch changed",
+ "rule": "per-unit paired log ratio, t95 (kcloom.common.verdict); ratio < 1 favours the first system",
+ "hypotheses": [
+  {
+   "id": "H7-1",
+   "statement": "Use-horizon lambda (h10) beats R006 one-step lambda in reuse lives where R006 failed",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "permpoly",
+      "reuse_nmse@20",
+      "functional_h10/functional_h1"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.6285,
+      "lo": 0.4713,
+      "hi": 0.8382,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "permcomm",
+      "reuse_nmse@20",
+      "functional_h10/functional_h1"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.844,
+      "lo": 0.7503,
+      "hi": 0.9494,
+      "wins": 6,
+      "verdict": "SUPERIOR_SMALL"
+     },
+     "label": "SUPERIOR_SMALL"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "permpoly",
+      "reuse_preq_h10",
+      "functional_h10/functional_h1"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9275,
+      "lo": 0.8811,
+      "hi": 0.9764,
+      "wins": 8,
+      "verdict": "SUPERIOR_SMALL"
+     },
+     "label": "SUPERIOR_SMALL"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "permcomm",
+      "reuse_preq_h10",
+      "functional_h10/functional_h1"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9666,
+      "lo": 0.9408,
+      "hi": 0.9931,
+      "wins": 6,
+      "verdict": "SUPERIOR_SMALL"
+     },
+     "label": "SUPERIOR_SMALL"
+    }
+   ],
+   "label_counts": {
+    "SUPPORT": 1,
+    "SUPERIOR_SMALL": 3
+   }
+  },
+  {
+   "id": "H7-2",
+   "statement": "Use-horizon lambda removes R006's negative transfer vs fresh (not INFERIOR)",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "permpoly",
+      "reuse_nmse@20",
+      "functional_h10/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.035,
+      "lo": 0.9267,
+      "hi": 1.1559,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "permcomm",
+      "reuse_nmse@20",
+      "functional_h10/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.1169,
+      "lo": 1.0363,
+      "hi": 1.2038,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "pendfam",
+      "reuse_nmse@20",
+      "functional_h10/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.959,
+      "lo": 0.3196,
+      "hi": 2.8779,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "polyfam",
+      "reuse_nmse@20",
+      "functional_h10/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.1459,
+      "lo": 0.7967,
+      "hi": 1.6482,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "UNRESOLVED": 3,
+    "INFERIOR": 1
+   }
+  },
+  {
+   "id": "H7-3",
+   "statement": "Adaptive horizon (meta-FTL by use loss) matches the use-horizon rule",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "permpoly",
+      "reuse_nmse@20",
+      "functional_adapt/functional_h1"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.6454,
+      "lo": 0.4894,
+      "hi": 0.851,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "permcomm",
+      "reuse_nmse@20",
+      "functional_adapt/functional_h1"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.8467,
+      "lo": 0.7544,
+      "hi": 0.9503,
+      "wins": 6,
+      "verdict": "SUPERIOR_SMALL"
+     },
+     "label": "SUPERIOR_SMALL"
+    }
+   ],
+   "label_counts": {
+    "SUPPORT": 1,
+    "SUPERIOR_SMALL": 1
+   }
+  },
+  {
+   "id": "H7-4",
+   "statement": "Horizon-matched admission: one-step ledger credit (fresh_adm1) is worse than H=10 credit (expect INFERIOR)",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "pendfam",
+      "reuse_preq_h10",
+      "fresh_adm1/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.089,
+      "lo": 0.9284,
+      "hi": 1.2775,
+      "wins": 2,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "polyfam",
+      "reuse_preq_h10",
+      "fresh_adm1/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0513,
+      "lo": 1.0125,
+      "hi": 1.0917,
+      "wins": 1,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "permcomm",
+      "reuse_preq_h10",
+      "fresh_adm1/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0007,
+      "lo": 0.999,
+      "hi": 1.0024,
+      "wins": 0,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E1",
+     "path": [
+      "permpoly",
+      "reuse_preq_h10",
+      "fresh_adm1/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0313,
+      "lo": 1.0055,
+      "hi": 1.0579,
+      "wins": 1,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    }
+   ],
+   "label_counts": {
+    "UNRESOLVED": 1,
+    "INFERIOR": 2,
+    "NONINFERIOR": 1
+   }
+  },
+  {
+   "id": "H7-5",
+   "statement": "State-conditioned credit beats global mpp on pendulum extrapolation (shift @40)",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E2A",
+     "path": [
+      "pend",
+      "nmse@40_shift",
+      "kc:support/kc:mpp"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0293,
+      "lo": 0.8011,
+      "hi": 1.3225,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2A",
+     "path": [
+      "pend",
+      "nmse@40_shift",
+      "kc:local_win/kc:mpp"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0478,
+      "lo": 0.8203,
+      "hi": 1.3385,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2A",
+     "path": [
+      "pend",
+      "nmse@40_shift",
+      "kc:local_step/kc:mpp"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0769,
+      "lo": 0.8558,
+      "hi": 1.3552,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2A",
+     "path": [
+      "pend",
+      "p90@40_shift",
+      "kc:support/kc:mpp"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0213,
+      "lo": 0.8155,
+      "hi": 1.2789,
+      "wins": 2,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "UNRESOLVED": 4
+   }
+  },
+  {
+   "id": "H7-6",
+   "statement": "Local credit does not hurt where global credit works (poly, hidden; u @40)",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E2A",
+     "path": [
+      "poly",
+      "nmse@40_u",
+      "kc:support/kc:mpp"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.3423,
+      "lo": 1.2117,
+      "hi": 1.487,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2A",
+     "path": [
+      "poly",
+      "nmse@40_u",
+      "kc:local_win/kc:mpp"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.3278,
+      "lo": 1.2004,
+      "hi": 1.4688,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2A",
+     "path": [
+      "hidden",
+      "nmse@40_u",
+      "kc:support/kc:mpp"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0701,
+      "lo": 0.9835,
+      "hi": 1.1643,
+      "wins": 1,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2A",
+     "path": [
+      "hidden",
+      "nmse@40_u",
+      "kc:local_win/kc:mpp"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.1648,
+      "lo": 0.9764,
+      "hi": 1.3895,
+      "wins": 1,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "INFERIOR": 2,
+    "UNRESOLVED": 2
+   }
+  },
+  {
+   "id": "H7-7",
+   "statement": "Closing the pend gap to ESN (kc:support vs ESN_L)",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E2A",
+     "path": [
+      "pend",
+      "nmse@40_shift",
+      "kc:support/ESN_L"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 2.9501,
+      "lo": 1.3137,
+      "hi": 6.6247,
+      "wins": 1,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2A",
+     "path": [
+      "pend",
+      "nmse@40_u",
+      "kc:support/ESN_L"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 2.4023,
+      "lo": 0.8348,
+      "hi": 6.9126,
+      "wins": 1,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2A",
+     "path": [
+      "pend",
+      "nmse@40_shift",
+      "kc:mpp/ESN_L"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 2.866,
+      "lo": 1.1033,
+      "hi": 7.4451,
+      "wins": 2,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    }
+   ],
+   "label_counts": {
+    "INFERIOR": 2,
+    "UNRESOLVED": 1
+   }
+  },
+  {
+   "id": "H7-8",
+   "statement": "Parameterized operator (embed) beats the discrete library under continuous drift (after change)",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "drift_noncomm",
+      "after_change",
+      "embed:active/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 0.1182,
+      "lo": 0.0816,
+      "hi": 0.1712,
+      "wins": 6,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "drift_poly",
+      "after_change",
+      "embed:active/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 0.2433,
+      "lo": 0.0977,
+      "hi": 0.6062,
+      "wins": 6,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "drift_pend",
+      "after_change",
+      "embed:active/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 0.6033,
+      "lo": 0.377,
+      "hi": 0.9656,
+      "wins": 5,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "rdrift_noncomm",
+      "after_change",
+      "embed:active/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 0.0669,
+      "lo": 0.0346,
+      "hi": 0.1295,
+      "wins": 6,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "rdrift_poly",
+      "after_change",
+      "embed:active/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 0.1971,
+      "lo": 0.0513,
+      "hi": 0.7578,
+      "wins": 5,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "rdrift_pend",
+      "after_change",
+      "embed:active/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 0.6673,
+      "lo": 0.3767,
+      "hi": 1.182,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "SUPPORT": 5,
+    "UNRESOLVED": 1
+   }
+  },
+  {
+   "id": "H7-9",
+   "statement": "Under discrete switches the library stays best: embed vs library:inf (ABA/ABC, after change)",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "ABA_noncomm",
+      "after_change",
+      "embed:active/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 1.5409,
+      "lo": 1.4148,
+      "hi": 1.6783,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "ABA_poly",
+      "after_change",
+      "embed:active/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 8.517,
+      "lo": 4.2679,
+      "hi": 16.9963,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "ABA_pend",
+      "after_change",
+      "embed:active/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 1.0949,
+      "lo": 0.655,
+      "hi": 1.8301,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "ABC_noncomm",
+      "after_change",
+      "embed:active/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 1.5742,
+      "lo": 1.2596,
+      "hi": 1.9672,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "ABC_poly",
+      "after_change",
+      "embed:active/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 8.4029,
+      "lo": 3.4439,
+      "hi": 20.5025,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "ABC_pend",
+      "after_change",
+      "embed:active/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 1.2512,
+      "lo": 0.6149,
+      "hi": 2.5461,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "INFERIOR": 4,
+    "UNRESOLVED": 2
+   }
+  },
+  {
+   "id": "H7-10",
+   "statement": "Shared + residual contexts exploit partial sharing (partial, after change)",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "partial_noncomm",
+      "after_change",
+      "shared_resid:inf/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 27.0892,
+      "lo": 19.2652,
+      "hi": 38.0905,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "partial_poly",
+      "after_change",
+      "shared_resid:inf/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 9.1121,
+      "lo": 3.9067,
+      "hi": 21.253,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "partial_pend",
+      "after_change",
+      "shared_resid:inf/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 0.8641,
+      "lo": 0.5965,
+      "hi": 1.2518,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "INFERIOR": 2,
+    "UNRESOLVED": 1
+   }
+  },
+  {
+   "id": "H7-11",
+   "statement": "Branch-with-inheritance beats from-scratch contexts after a change (ABC, partial)",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "ABC_noncomm",
+      "after_change",
+      "branch:inf/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 135.9459,
+      "lo": 106.8496,
+      "hi": 172.9654,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "ABC_poly",
+      "after_change",
+      "branch:inf/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 82.8926,
+      "lo": 39.9063,
+      "hi": 172.1827,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "ABC_pend",
+      "after_change",
+      "branch:inf/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 0.8301,
+      "lo": 0.5651,
+      "hi": 1.2194,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "partial_noncomm",
+      "after_change",
+      "branch:inf/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 12.2147,
+      "lo": 10.3198,
+      "hi": 14.4574,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "partial_poly",
+      "after_change",
+      "branch:inf/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 5.4071,
+      "lo": 2.9593,
+      "hi": 9.8795,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E2B",
+     "path": [
+      "partial_pend",
+      "after_change",
+      "branch:inf/library:inf"
+     ],
+     "value": {
+      "n": 6,
+      "ratio": 0.7374,
+      "lo": 0.5209,
+      "hi": 1.0439,
+      "wins": 5,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    }
+   ],
+   "label_counts": {
+    "INFERIOR": 4,
+    "UNRESOLVED": 1,
+    "NONINFERIOR": 1
+   }
+  },
+  {
+   "id": "H7-12",
+   "statement": "Use-weighted KFV beats operator information anywhere (R006 I_op) — EVALUATOR NMSE and later learning",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_modek",
+      "mpp_u",
+      "kfv_op/hcd_op"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.5837,
+      "lo": 0.3003,
+      "hi": 1.1343,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_modek",
+      "later_preq",
+      "kfv_op/hcd_op"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.7927,
+      "lo": 0.6435,
+      "hi": 0.9765,
+      "wins": 5,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_gate",
+      "mpp_u",
+      "kfv_op/hcd_op"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.9444,
+      "lo": 0.7549,
+      "hi": 1.1815,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_gate",
+      "later_preq",
+      "kfv_op/hcd_op"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.9925,
+      "lo": 0.8363,
+      "hi": 1.1779,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_pend",
+      "mpp_u",
+      "kfv_op/hcd_op"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.9664,
+      "lo": 0.7263,
+      "hi": 1.286,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_pend",
+      "later_preq",
+      "kfv_op/hcd_op"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.9656,
+      "lo": 0.6508,
+      "hi": 1.4327,
+      "wins": 2,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "UNRESOLVED": 5,
+    "SUPPORT": 1
+   }
+  },
+  {
+   "id": "H7-13",
+   "statement": "KFV beats diversity-only inquiry",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_modek",
+      "mpp_u",
+      "kfv_op/diverse"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.9313,
+      "lo": 0.5715,
+      "hi": 1.5176,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_modek",
+      "later_preq",
+      "kfv_op/diverse"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 1.088,
+      "lo": 0.8624,
+      "hi": 1.3726,
+      "wins": 1,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_gate",
+      "mpp_u",
+      "kfv_op/diverse"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.8995,
+      "lo": 0.8008,
+      "hi": 1.0103,
+      "wins": 4,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_gate",
+      "later_preq",
+      "kfv_op/diverse"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.8936,
+      "lo": 0.7794,
+      "hi": 1.0246,
+      "wins": 5,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_pend",
+      "mpp_u",
+      "kfv_op/diverse"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.4606,
+      "lo": 0.1256,
+      "hi": 1.6895,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_pend",
+      "later_preq",
+      "kfv_op/diverse"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.429,
+      "lo": 0.2083,
+      "hi": 0.8835,
+      "wins": 5,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    }
+   ],
+   "label_counts": {
+    "UNRESOLVED": 3,
+    "NONINFERIOR": 2,
+    "SUPPORT": 1
+   }
+  },
+  {
+   "id": "H7-14",
+   "statement": "KFV + hypothesis groups beats R006 HCD",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_modek",
+      "mpp_u",
+      "kfv_hcd/hcd"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.5915,
+      "lo": 0.2037,
+      "hi": 1.7175,
+      "wins": 2,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_modek",
+      "later_preq",
+      "kfv_hcd/hcd"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.843,
+      "lo": 0.6227,
+      "hi": 1.1412,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_gate",
+      "mpp_u",
+      "kfv_hcd/hcd"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 1.1123,
+      "lo": 0.8009,
+      "hi": 1.5449,
+      "wins": 2,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_gate",
+      "later_preq",
+      "kfv_hcd/hcd"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 1.0165,
+      "lo": 0.7979,
+      "hi": 1.2949,
+      "wins": 2,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_pend",
+      "mpp_u",
+      "kfv_hcd/hcd"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.92,
+      "lo": 0.6442,
+      "hi": 1.3137,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E3",
+     "path": [
+      "a_pend",
+      "later_preq",
+      "kfv_hcd/hcd"
+     ],
+     "value": {
+      "n": 5,
+      "ratio": 0.9004,
+      "lo": 0.7328,
+      "hi": 1.1064,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "UNRESOLVED": 6
+   }
+  },
+  {
+   "id": "H7-15",
+   "statement": "Conditional laws: kfv_joint identifies the condition set at least as often as R005/R006 questions",
+   "tests": [
+    {
+     "kind": "prop",
+     "exp": "E3",
+     "path": [
+      "b_conserve"
+     ],
+     "arm": "kfv_joint",
+     "refs": [
+      "r005_active",
+      "hcd_law",
+      "uniform",
+      "diverse_law"
+     ],
+     "value": {
+      "arm": 0.5,
+      "refs": {
+       "r005_active": 0.75,
+       "hcd_law": 0.625,
+       "uniform": 0.75,
+       "diverse_law": 0.75
+      },
+      "false_common": 0.0
+     },
+     "label": "NOT_SUPPORTED"
+    },
+    {
+     "kind": "prop",
+     "exp": "E3",
+     "path": [
+      "b_condconserve"
+     ],
+     "arm": "kfv_joint",
+     "refs": [
+      "r005_active",
+      "hcd_law",
+      "uniform",
+      "diverse_law"
+     ],
+     "value": {
+      "arm": 0.375,
+      "refs": {
+       "r005_active": 0.25,
+       "hcd_law": 0.25,
+       "uniform": 0.375,
+       "diverse_law": 0.125
+      },
+      "false_common": 0.0
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "prop",
+     "exp": "E3",
+     "path": [
+      "b_nonconserve"
+     ],
+     "arm": "kfv_joint",
+     "refs": [
+      "r005_active",
+      "hcd_law",
+      "uniform",
+      "diverse_law"
+     ],
+     "value": {
+      "arm": 1.0,
+      "refs": {
+       "r005_active": 1.0,
+       "hcd_law": 1.0,
+       "uniform": 1.0,
+       "diverse_law": 1.0
+      },
+      "false_common": 0.0
+     },
+     "label": "NONINFERIOR"
+    }
+   ],
+   "label_counts": {
+    "NOT_SUPPORTED": 1,
+    "SUPPORT": 1,
+    "NONINFERIOR": 1
+   }
+  },
+  {
+   "id": "H7-16",
+   "statement": "Knowledge generator beats leaf-built / random generators at equal budget (NMSE @64)",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E4",
+     "path": [
+      "chain",
+      "nmse@64",
+      "enum/knowledge"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.7684,
+      "lo": 0.3162,
+      "hi": 1.8676,
+      "wins": 6,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E4",
+     "path": [
+      "chain",
+      "nmse@64",
+      "random/knowledge"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.8078,
+      "lo": 0.248,
+      "hi": 2.6307,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E4",
+     "path": [
+      "chain",
+      "nmse@64",
+      "enum_resid/knowledge"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.7204,
+      "lo": 0.3144,
+      "hi": 1.6506,
+      "wins": 6,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E4",
+     "path": [
+      "memsq",
+      "nmse@64",
+      "enum/knowledge"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.123,
+      "lo": 0.7408,
+      "hi": 1.7024,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E4",
+     "path": [
+      "memsq",
+      "nmse@64",
+      "random/knowledge"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.1698,
+      "lo": 0.789,
+      "hi": 1.7344,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E4",
+     "path": [
+      "memsq",
+      "nmse@64",
+      "enum_resid/knowledge"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.2546,
+      "lo": 0.94,
+      "hi": 1.6745,
+      "wins": 2,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "UNRESOLVED": 6
+   }
+  },
+  {
+   "id": "H7-17",
+   "statement": "Depth beyond 2 helps: depth limit 2 (knowledge_d2) is worse than depth 4 (NMSE @64; expect ratio > 1)",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E4",
+     "path": [
+      "chain",
+      "nmse@64",
+      "knowledge_d2/knowledge"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.021,
+      "lo": 0.9794,
+      "hi": 1.0644,
+      "wins": 1,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E4",
+     "path": [
+      "memsq",
+      "nmse@64",
+      "knowledge_d2/knowledge"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9981,
+      "lo": 0.8564,
+      "hi": 1.1633,
+      "wins": 2,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E4",
+     "path": [
+      "poly",
+      "nmse@64",
+      "knowledge_d2/knowledge"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "wins": 0,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    }
+   ],
+   "label_counts": {
+    "NONINFERIOR": 2,
+    "UNRESOLVED": 1
+   }
+  },
+  {
+   "id": "H7-18",
+   "statement": "The admitted knowledge itself drives later formation: parent controls are worse than 'all' (expect ratio > 1)",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E6",
+     "path": [
+      "nmse@64",
+      "none/all"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.4417,
+      "lo": 1.0317,
+      "hi": 2.0147,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E6",
+     "path": [
+      "nmse@64",
+      "half/all"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0416,
+      "lo": 0.834,
+      "hi": 1.3008,
+      "wins": 2,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E6",
+     "path": [
+      "nmse@64",
+      "wrongbind/all"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.8091,
+      "lo": 0.4269,
+      "hi": 1.5335,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E6",
+     "path": [
+      "nmse@64",
+      "random_deep/all"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9071,
+      "lo": 0.525,
+      "hi": 1.5672,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "INFERIOR": 1,
+    "UNRESOLVED": 3
+   }
+  },
+  {
+   "id": "H7-19",
+   "statement": "Abstracted knowledge (schemas) transfers across variable permutations better than fresh / template",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E5",
+     "path": [
+      "transfer",
+      "nmse@16",
+      "template/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9511,
+      "lo": 0.7292,
+      "hi": 1.2404,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E5",
+     "path": [
+      "transfer",
+      "nmse@16",
+      "abstract/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.6995,
+      "lo": 0.4881,
+      "hi": 1.0023,
+      "wins": 7,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E5",
+     "path": [
+      "transfer",
+      "nmse@16",
+      "abstract_lineage/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.8177,
+      "lo": 0.564,
+      "hi": 1.1854,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E5",
+     "path": [
+      "transfer",
+      "prequential",
+      "template/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9764,
+      "lo": 0.9367,
+      "hi": 1.0177,
+      "wins": 6,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E5",
+     "path": [
+      "transfer",
+      "prequential",
+      "abstract/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9353,
+      "lo": 0.878,
+      "hi": 0.9964,
+      "wins": 7,
+      "verdict": "SUPERIOR_SMALL"
+     },
+     "label": "SUPERIOR_SMALL"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E5",
+     "path": [
+      "transfer",
+      "prequential",
+      "abstract_lineage/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9647,
+      "lo": 0.9185,
+      "hi": 1.0133,
+      "wins": 6,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    }
+   ],
+   "label_counts": {
+    "UNRESOLVED": 2,
+    "NONINFERIOR": 3,
+    "SUPERIOR_SMALL": 1
+   }
+  },
+  {
+   "id": "H7-20",
+   "statement": "No negative transfer of schemas into an unrelated probe life",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E5",
+     "path": [
+      "probe",
+      "nmse@48",
+      "template/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "wins": 0,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E5",
+     "path": [
+      "probe",
+      "nmse@48",
+      "abstract/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "wins": 0,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E5",
+     "path": [
+      "probe",
+      "nmse@48",
+      "abstract_lineage/fresh"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0,
+      "lo": 1.0,
+      "hi": 1.0,
+      "wins": 0,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    }
+   ],
+   "label_counts": {
+    "NONINFERIOR": 3
+   }
+  },
+  {
+   "id": "H7-21",
+   "statement": "The integrated cycle (KFV inquiry + learned proposer) beats the passive human-ordered Core",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E7",
+     "path": [
+      "nmse@64",
+      "kfv_learned/passive_human"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.4752,
+      "lo": 0.2227,
+      "hi": 1.0138,
+      "wins": 6,
+      "verdict": "NONINFERIOR"
+     },
+     "label": "NONINFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E7",
+     "path": [
+      "final_after_later",
+      "kfv_learned/passive_human"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.3822,
+      "lo": 0.212,
+      "hi": 0.6891,
+      "wins": 7,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E7",
+     "path": [
+      "later_preq",
+      "kfv_learned/passive_human"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0437,
+      "lo": 0.8999,
+      "hi": 1.2104,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "NONINFERIOR": 1,
+    "SUPPORT": 1,
+    "UNRESOLVED": 1
+   }
+  },
+  {
+   "id": "H7-22",
+   "statement": "Knowledge-formed proposer order (U_new = M(U,K,e)) beats the human order",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "E7",
+     "path": [
+      "nmse@64",
+      "passive_learned/passive_human"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.074,
+      "lo": 0.5584,
+      "hi": 2.0656,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E7",
+     "path": [
+      "final_after_later",
+      "passive_learned/passive_human"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0794,
+      "lo": 0.5302,
+      "hi": 2.1974,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E7",
+     "path": [
+      "nmse@64",
+      "kfv_learned/kfv_human"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.776,
+      "lo": 0.4622,
+      "hi": 1.3029,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "E7",
+     "path": [
+      "final_after_later",
+      "kfv_learned/kfv_human"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.7346,
+      "lo": 0.4448,
+      "hi": 1.2132,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "UNRESOLVED": 4
+   }
+  },
+  {
+   "id": "H7-23",
+   "statement": "GC (OMEGA packets): KC-LOOM-D tree knowledge vs OMEGA Compact and vs leaf-built trees",
+   "tests": [
+    {
+     "kind": "ratio",
+     "exp": "GC",
+     "path": [
+      "markov",
+      "risk",
+      "KCD_knowledge/learned"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.5769,
+      "lo": 1.1987,
+      "hi": 2.0746,
+      "wins": 1,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "GC",
+     "path": [
+      "short",
+      "risk",
+      "KCD_knowledge/learned"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.9287,
+      "lo": 0.6406,
+      "hi": 1.3462,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "GC",
+     "path": [
+      "delay",
+      "risk",
+      "KCD_knowledge/learned"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 13.3976,
+      "lo": 11.7129,
+      "hi": 15.3245,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "GC",
+     "path": [
+      "integrator",
+      "risk",
+      "KCD_knowledge/learned"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 2.9467,
+      "lo": 1.7674,
+      "hi": 4.9129,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "GC",
+     "path": [
+      "variable",
+      "risk",
+      "KCD_knowledge/learned"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 4.6155,
+      "lo": 2.9543,
+      "hi": 7.2109,
+      "wins": 0,
+      "verdict": "INFERIOR"
+     },
+     "label": "INFERIOR"
+    },
+    {
+     "kind": "ratio",
+     "exp": "GC",
+     "path": [
+      "impossible",
+      "risk",
+      "KCD_knowledge/learned"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.0713,
+      "lo": 0.7907,
+      "hi": 1.4514,
+      "wins": 4,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "GC",
+     "path": [
+      "markov",
+      "risk_knowledge/enum"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 1.1058,
+      "lo": 0.5654,
+      "hi": 2.1626,
+      "wins": 3,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "GC",
+     "path": [
+      "short",
+      "risk_knowledge/enum"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.7166,
+      "lo": 0.4559,
+      "hi": 1.1265,
+      "wins": 6,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    },
+    {
+     "kind": "ratio",
+     "exp": "GC",
+     "path": [
+      "delay",
+      "risk_knowledge/enum"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.5694,
+      "lo": 0.3284,
+      "hi": 0.9872,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "ratio",
+     "exp": "GC",
+     "path": [
+      "integrator",
+      "risk_knowledge/enum"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.4494,
+      "lo": 0.3161,
+      "hi": 0.6389,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "ratio",
+     "exp": "GC",
+     "path": [
+      "variable",
+      "risk_knowledge/enum"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.3669,
+      "lo": 0.2041,
+      "hi": 0.6594,
+      "wins": 8,
+      "verdict": "SUPPORT"
+     },
+     "label": "SUPPORT"
+    },
+    {
+     "kind": "ratio",
+     "exp": "GC",
+     "path": [
+      "impossible",
+      "risk_knowledge/enum"
+     ],
+     "value": {
+      "n": 8,
+      "ratio": 0.6992,
+      "lo": 0.3837,
+      "hi": 1.2738,
+      "wins": 5,
+      "verdict": "UNRESOLVED"
+     },
+     "label": "UNRESOLVED"
+    }
+   ],
+   "label_counts": {
+    "INFERIOR": 4,
+    "UNRESOLVED": 5,
+    "SUPPORT": 3
+   }
+  }
+ ]
+}

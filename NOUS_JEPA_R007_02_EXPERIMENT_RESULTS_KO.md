@@ -109,9 +109,76 @@
 - 가설 단위를 행동 집합으로 바꾸자 조건부 법칙에서 R005·R006 질문(0.25)보다 나아졌다(0.375). 그러나 균등 정책과 같고, 공통 법칙에서는 나빠졌다 (0.5). **지지되지 않음.**
 - 8 에피소드라는 짧은 예산에서는 질문 순서보다 표본 수가 판정을 좌우했다.
 
-## R7-E4 재귀 가설 생성 — (대기열 실행 중, 결과 추가 예정)
+## R7-E4 재귀 가설 생성 (3 세계 × 8 root × 6 생성기, 144 job, 수동 64 에피소드)
 
-## R7-E5 지식의 추상화와 생애 간 전이 — (대기열 실행 중, 결과 추가 예정)
+같은 선별(FWL)·원장, 회차당 같은 선별 예산 30. 비 = 생성기 / knowledge (비 < 1이면 앞 생성기가 낫다).
+
+| 세계 | 비교 | NMSE@64 | 전향 |
+|---|---|---|---|
+| chain | enum / knowledge | 0.77 [0.32, 1.87] UNRESOLVED (6/8) | 0.97 NONINFERIOR |
+| chain | random / knowledge | 0.81 [0.25, 2.63] UNRESOLVED | 1.01 NONINFERIOR |
+| chain | enum_resid / knowledge | 0.72 [0.31, 1.65] UNRESOLVED (6/8) | 1.01 |
+| chain | knowledge_resid / knowledge | 0.70 [0.41, 1.19] UNRESOLVED (6/8) | 1.01 NONINFERIOR |
+| chain | knowledge_d2 / knowledge | 1.02 [0.98, 1.06] NONINFERIOR | 1.00 |
+| memsq | enum / knowledge | 1.12 [0.74, 1.70] UNRESOLVED | 1.03 |
+| memsq | random / knowledge | 1.17 [0.79, 1.73] UNRESOLVED | 1.00 NONINFERIOR |
+| memsq | enum_resid / knowledge | 1.25 [0.94, 1.67] UNRESOLVED | 0.98 |
+| memsq | knowledge_d2 / knowledge | 1.00 [0.86, 1.16] UNRESOLVED | 1.00 NONINFERIOR |
+| poly (대조) | enum / knowledge | 1.00 NONINFERIOR | 1.00 |
+| poly (대조) | random / knowledge | 1.55 [0.94, 2.56] UNRESOLVED | **1.21 INFERIOR** |
+
+형성 (8 생애 평균; 생성 구조 일치는 EVALUATOR_ONLY):
+
+| 세계 | 생성기 | 입장 | 최대 깊이 | 최대 세대 | 선별 후보 | 깊이 ≥ 3 생애 | 생성 구조 1세대 형성 (첫 입장 ep) | 2세대 | job 시간(초) |
+|---|---|---|---|---|---|---|---|---|---|
+| chain | enum | 4.1 | 2.0 | — | 450 | 0 | 3/8 (15.7) | 0 | 196 |
+| chain | random | 4.9 | 3.6 | — | 450 | 7 | 0/8 | 0 | 306 |
+| chain | enum_resid | 4.3 | 2.0 | — | 450 | 0 | **6/8 (14.0)** | 0 | 213 |
+| chain | knowledge | 4.8 | 1.9 | 0.88 | 424 | 1 | 1/8 (19) | 0 | 178 |
+| chain | knowledge_resid | 4.8 | 2.1 | 1.13 | 432 | 1 | 1/8 (19) | 0 | 166 |
+| chain | knowledge_d2 | 4.6 | 1.75 | 0.75 | 408 | 0 | 1/8 (19) | 0 | 168 |
+| memsq | enum | 6.4 | 3.0 | — | 450 | 8 | — | — | 312 |
+| memsq | random | 6.1 | 4.0 | — | 450 | 8 | — | — | 354 |
+| memsq | knowledge | 5.3 | 2.5 | 1.5 | **185** | 3 | — | — | 291 |
+| poly | knowledge | 1.1 | 1.0 | 0 | 208 | 0 | — | — | 47 |
+
+- **H7-16 미결.** 같은 예산에서 knowledge 생성기가 leaf 기반(enum, random, enum_resid)보다 낫다는 증거는 없다.
+  - chain에서는 방향이 오히려 반대다 (0.72–0.81, 모두 구간이 1을 포함).
+  - memsq에서는 knowledge 쪽 방향이다 (1.12–1.25, 미결).
+- **수동 경험에서 재귀 형성은 드물다.** knowledge 생성기는 chain에서 1세대 생성 구조를 1/8 생애에서만 입장시켰다.
+  - 잔차 순위로 고른 leaf 후보(enum_resid)는 6/8이었다.
+  - 이것은 E7과 일치한다 (passive_human 1/8 vs kfv_learned 5/8): **사슬을 만든 것은 생성기가 아니라 경험 선택이었다.**
+- **깊이 2 제한(knowledge_d2)은 차이가 없다 (H7-17, 1.00–1.02).** 수동 64 에피소드에서는 깊이 3 이상이 거의 입장하지 않으므로, 제한이 작동할 기회가 없었다.
+- **비용.** knowledge 생성기는 같은 예산에서 더 적은 후보를 낸다 (memsq 185 vs 450, 생성할 것이 없으면 예산을 쓰지 않음).
+  - job 시간은 leaf 생성기와 비슷하거나 짧다 (D7-12 지연 열거 이후 enum 196–312초; 교체 전 2,849초).
+  - random은 깊은 나무(깊이 ≥ 3 생애 7–8/8)를 입장시키지만 poly에서 전향 손실이 21% 나쁘다 (INFERIOR): 깊이 자체는 이득이 아니다.
+
+## R7-E5 지식의 추상화와 생애 간 전이 (생애선 8 × 4 변형, 32 job)
+
+생애선 = chain 생애 4개 (생애 1–3은 관측 슬롯을 순열) + 무관한 탐침 생애 (Lin4). 비 = 변형 / fresh, 전이 생애 1–3 기준.
+
+| 비교 | NMSE@16 | NMSE@48 | 전향 |
+|---|---|---|---|
+| template / fresh (R006식, 같은 슬롯 그대로) | 0.95 [0.73, 1.24] | 1.15 [0.95, 1.39] | 0.98 NONINFERIOR |
+| **abstract / fresh** (변수 역할 추상 도식) | 0.70 [0.49, 1.00] NONINFERIOR (7/8) | **0.57 [0.37, 0.88] SUPPORT (7/8)** | **0.94 [0.88, 1.00] SUPERIOR_SMALL** |
+| abstract_lineage / fresh (형성 순서 재사용) | 0.82 [0.56, 1.19] | 0.85 [0.53, 1.38] | 0.96 NONINFERIOR |
+
+| 변형 | 생애당 입장 | 그중 재사용 도식에서 온 것 |
+|---|---|---|
+| fresh | 4.2 | 0 |
+| template | 4.0 | 0.63 |
+| abstract | 4.0 | 1.67 |
+| abstract_lineage | 4.4 | 1.71 |
+
+탐침 생애 (Lin4, 비선형 구조 없음): 세 변형 모두 fresh와 동일 (1.00, 입장 0). 음의 전이 없음 (H7-20 NONINFERIOR).
+
+- **추상 도식은 전이한다.** 변수 순열 뒤에도 Core가 자신의 선별·원장으로 결속을 찾아, 이전 생애의 지식을 다시 입장시켰다 (생애당 1.7개).
+  - 오차는 0.57배다 (SUPPORT).
+  - 같은 슬롯에 그대로 다시 제안하는 R006식 template은 순열 앞에서 쓸모가 없다 (0.63개 재입장, 오차 차이 없음).
+- **형성 순서까지 재사용(abstract_lineage)하면 오히려 덜 좋다** (0.85, 미결).
+  - 부모 도식이 먼저 입장해야 자식을 제안하는 게이트가 재사용을 늦춘다.
+  - "지식이 어떻게 형성되었는가"의 재사용은 이 규모에서 이득이 없다.
+- H7-19 판정은 등록 지표(NMSE@16, 전향)로 NONINFERIOR / SUPERIOR_SMALL이다. 48 에피소드 시점의 SUPPORT는 보조 지표다.
 
 ## R7-E6 부모 지식의 독립 효과 (chain × 8 root × 5 부모 조건, 40 job)
 
@@ -152,4 +219,41 @@
 - 이 이득은 다양성 정책에서는 나타나지 않았다.
 - **학습된 제안기만으로는 효과가 없다** (1.07). KFV와 함께 쓸 때 0.73–0.78로 방향은 좋지만 미결이다. 지식이 학습 기제를 바꾸는 경로는 이 규모에서 입증되지 않았다.
 
-## R7-GC 공식형 환경 교차 확인 (OMEGA v4.2 packet) — (대기열 실행 중, 결과 추가 예정)
+## R7-GC 공식형 환경 교차 확인 (OMEGA v4.2 packet, 6 계열 × 8 root, 48 job)
+
+- 읽기 전용 복사본, 새 DEV root 958201–958208.
+- Core는 고정된 packet 행을 받을 뿐 행동을 고르지 않는다. **따라서 능동 탐구 주장은 없다.**
+- 기준 `learned`는 R005 G-C 어댑터의 원장 선택이다 (모든 계열에서 Compact를 고름 = KC_ledger와 동일).
+- 위험(risk)은 새 packet 24개, pair_risk는 정확한 별칭 packet 32개에서 쟀다. 모두 EVALUATOR_ONLY.
+
+**KCD 나무 좌표 vs OMEGA Compact (risk 비, KCD / learned):**
+
+| 계열 | KCD_knowledge | KCD_enum | KCD_random | KCD_knowledge_wide | KCD_enum_wide | KC_AF_L | full_prefix |
+|---|---|---|---|---|---|---|---|
+| markov | 1.58 INF | 1.43 | 1.29 | 1.41 INF | 1.33 INF | 2.19 INF | 1.35 INF |
+| short | 0.93 | 1.30 | 1.42 INF | **0.82 [0.63, 1.08] NONINF (6/8)** | 0.96 | 2.36 INF | 1.49 INF |
+| delay | 13.4 INF | 23.5 INF | 15.1 INF | 12.8 INF | 14.2 INF | 1.60 INF | 1.25 |
+| integrator | 2.95 INF | 6.56 INF | 4.26 INF | 1.39 [0.97, 1.98] | 4.18 INF | 2.71 INF | 1.15 |
+| variable | 4.62 INF | 12.6 INF | 4.41 INF | 4.45 INF | 4.30 INF | 2.10 INF | 1.14 |
+| impossible | 1.07 | 1.53 | 1.11 | 1.44 | 1.54 | 2.11 INF | 1.67 INF |
+
+**knowledge vs enum 생성기 (같은 예산 150, risk 비):**
+
+| 계열 | knowledge / enum | knowledge_wide / enum_wide | 최대 세대 (knowledge) |
+|---|---|---|---|
+| markov | 1.11 | 1.06 | 1.13 |
+| short | 0.72 (pair 0.69 SUPPORT) | 0.86 | 1.0 |
+| delay | **0.57 [0.33, 0.99] SUPPORT (8/8)** | 0.90 | 1.0 |
+| integrator | **0.45 [0.32, 0.64] SUPPORT (8/8)** | **0.33 [0.13, 0.85] SUPPORT** | 1.75 |
+| variable | **0.37 [0.20, 0.66] SUPPORT (8/8)** | 1.04 | 1.38 |
+| impossible | 0.70 | 0.93 | 1.75 |
+
+- **R005 복제.** 새 root에서도 KC_AF / KC_AF_L / window32는 Compact보다 나쁘고, 원장은 Compact를 골랐다. R005 G-C 결론이 그대로 재현됐다.
+- **KC-LOOM-D 나무 좌표는 OMEGA Compact를 이기지 못한다.**
+  - short에서 wide 극으로 동등 수준(0.82)까지 왔을 뿐이다.
+  - delay·integrator·variable에서는 4–24배 나쁘다.
+  - 원인: 마지막 행의 나무 값과 ridge 판독은 OMEGA의 지연·적분 기억을 표현하지 못한다 (F-R7-10). 생성기 문제가 아니라 **표현 한계**다.
+- **같은 표현 안에서는 재귀 생성기가 leaf 열거보다 낫다** (delay·integrator·variable SUPPORT 8/8).
+  - 입장한 나무 위에 짓는 것이, 예산 150으로 8채널 깊이 2를 다 못 덮는 열거보다 좋은 후보를 찾았다.
+  - 극 어휘를 넓히면(wide) 이 차이는 integrator에만 남는다.
+- **ASTRA K2 / EBOF는 R007에서 실행하지 않았다** (문서화된 한계).
