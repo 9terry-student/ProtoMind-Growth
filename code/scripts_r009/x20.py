@@ -6,7 +6,7 @@ import os, sys, json, time, hashlib, argparse
 os.environ.setdefault("OMP_NUM_THREADS", "1"); os.environ.setdefault("OPENBLAS_NUM_THREADS", "1"); os.environ.setdefault("MKL_NUM_THREADS", "1")
 HERE = os.path.dirname(os.path.abspath(__file__)); CODE = os.path.dirname(HERE); sys.path.insert(0, CODE)
 import numpy as np
-from cps.core0 import CPS0, Config, Evaluator, to_tree, subexprs, key, fit_predict
+from cps.core0 import CPS0, Config, Evaluator, to_tree, subexprs, key, fit_predict, has_act
 
 RUNS = os.path.join(os.path.dirname(CODE), "runs_r009", "X20")
 NE, NTEST = 64, 32
@@ -96,7 +96,7 @@ def run(job):
     else:
         core.form(ev, born=NE); live = None
     feats = [f for fs in core.S.values() for f in fs]
-    pool = {key(s): s for f in feats for s in subexprs(f)}        # admitted structures and their sub-structures
+    pool = {key(s): s for f in feats for s in subexprs(f) if not has_act(s)}   # action-free admitted structures + sub-structures
     targets = W.true_structures()                                  # EVALUATOR_ONLY
     formed = {name: any(structure_match(to_tree(s), tgt) for s in pool.values()) for name, tgt in targets.items()}
     nm = core.predict_nmse(ev, evt, list(range(W.d_o)))

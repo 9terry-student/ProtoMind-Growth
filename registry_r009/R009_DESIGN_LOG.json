@@ -1,0 +1,46 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-009",
+ "append_only": true,
+ "entries": [
+  {
+   "id": "D9-01",
+   "when": "X2-0 run 1",
+   "change": "formation evaluation excluded action-containing structures (kcd.worlds7.structure_match cannot parse ('act', b) nodes)",
+   "cause": "19 jobs failed in post-hoc evaluation (TypeError); formation itself unaffected",
+   "handling": "failure records moved to runs_r009/X20_FAILED_v1/; same seeds re-run; 62 completed jobs kept (no error means identical result)"
+  },
+  {
+   "id": "D9-02",
+   "when": "during X2-0 run 1",
+   "change": "cps/core0.py extended (unit templates, generic3 grammar, chunked exhaustive scoring)",
+   "effect": "X2-0 worker processes had already imported the previous module; extensions are additive and chunked scoring is mathematically identical. code_sha in X2-0 jobs is computed at job end and may hash the later file"
+  },
+  {
+   "id": "D9-03",
+   "when": "X1 design",
+   "change": "OMEGA history_gru (gradient path) not executed; only closed-form OMEGA baselines (Compact, window8, kernel)",
+   "reason": "new gradient execution requires separate approval"
+  },
+  {
+   "id": "D9-04",
+   "when": "X3 before main run",
+   "change": "inquiry leverage uses features at the hypothetical next position (index len(prefix)); first draft used the current position (action-independent)"
+  },
+  {
+   "id": "D9-05",
+   "when": "X2-1 after ~7 h wall-clock (2026-12-01 08:35)",
+   "change": "X2-1 stopped by operator; 8 units jobs censored (large life-1 units, 1-6.3 CPU-h each); completed 440 kept",
+   "record": "runs_r009/X21_CENSORED_AND_FAILED.json"
+  },
+  {
+   "id": "D9-06",
+   "when": "X2-1 analysis",
+   "change": "shuf control failed on 4/10 lives (no same-size random template >3 in all_templates(3)); not re-run to avoid post-hoc control adjustment; reported on 6 lives"
+  },
+  {
+   "id": "D9-07",
+   "when": "X3 launch",
+   "change": "X3 run under a 60-minute wall-clock cap (timeout 3600); unfinished jobs will be reported as censored"
+  }
+ ]
+}

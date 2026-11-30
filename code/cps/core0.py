@@ -85,7 +85,7 @@ def _subst(t, args, poles):
         return ("prod", _subst(t[1], args, poles), _subst(t[2], args, poles))
     if t[0] == "leak":
         p = poles[t[1][1]] if isinstance(t[1], tuple) else t[1]
-        return ("leak", p, _subst(t[2], args, poles))
+        return ("leak", float(p), _subst(t[2], args, poles))
     raise ValueError(t)
 
 
@@ -142,14 +142,29 @@ def candidates(items, n_ch, n_act, mode="generic", poles=(0.5, 0.75, 0.9, 0.97),
         if mode == "tailored":
             inner = list(itertools.combinations_with_replacement(ch, 2)) + [(s, t) for s in items for t in ch]
             out += [("prod", ("leak", p, ("prod", s, t)), u) for s, t in inner for u in ch]
-    if units is not None:
-        for name, (tmpl, poles_u) in units.table.items():
+    if mode == "generic3":                                  # human-widened grammar: all 3-operation shapes
+        L = ch + list(items)
+        Lp = list(itertools.combinations_with_replacement(L, 2))
+        for p in poles:
+            out += [("prod", ("leak", p, ("prod", s, t)), u) for s, t in Lp for u in ch]
+            out += [("leak", p, ("prod", ("prod", s, t), u)) for s, t in Lp for u in ch]
+            out += [("leak", p, ("prod", ("leak", p, s), t)) for s in L for t in ch]
+            out += [("prod", ("leak", p, s), ("leak", p, t)) for s, t in Lp]
+            out += [("leak", p, ("leak", p, ("prod", s, t))) for s, t in Lp]
+        out += [("prod", ("prod", s, t), u) for s, t in Lp for u in ch]
+    if units:                                               # learned operation units (templates), expanded
+        L = ch + list(items)
+        for tmpl, upoles in units:
             n_args = _n_args(tmpl)
-            for args in itertools.product(S, repeat=n_args):
-                out.append(("unit", name, tuple(args), tuple(poles_u)))
+            for args in itertools.product(L, repeat=n_args):
+                e = _subst(tmpl, list(args), list(upoles))
+                out.append(e)
+                if n_args <= 2:
+                    out += [("prod", e, u) for u in ch]
+                    out += [("leak", p, e) for p in poles[-2:]]
     seen, uniq = set(), []
     for c in out:
-        k = key(c) if c[0] != "unit" else ("unitapp", c[1], tuple(key(a) for a in c[2]))
+        k = key(c)
         if k not in seen:
             seen.add(k); uniq.append(c)
     return uniq
@@ -235,6 +250,8 @@ class Config:
         self.refine = True
         self.swap = True
         self.vocab = True                 # admitted structures become sources
+        self.units = []                   # learned operation units: list of (template, default poles)
+        self.init_items = []              # vocabulary carried from an earlier life
         self.max_feat = 3
         self.max_items = 24
         self.seed = 0
@@ -245,8 +262,8 @@ class CPS0:
     def __init__(self, n_ch, n_act, cfg, units=None):
         self.d, self.m, self.cfg = n_ch, n_act, cfg
         self.units = units
-        self.items = []                    # vocabulary (expressions)
-        self.item_meta = {}                # key -> dict(gain, born, target, deps)
+        self.items = list(cfg.init_items)  # vocabulary (expressions)
+        self.item_meta = {key(x): dict(gain=None, born="prior_life", target=None, depth=depth(x), act=has_act(x)) for x in self.items}                # key -> dict(gain, born, target, deps)
         self.S = {}                        # target -> admitted structures
         self.log = []
         self.rng = np.random.default_rng(cfg.seed)
@@ -276,7 +293,7 @@ class CPS0:
 
     def _cands(self):
         its = self.items if self.cfg.vocab else []
-        C = candidates(its, self.d, self.m, self.cfg.grammar, self.cfg.poles, units=self.units)
+        C = candidates(its, self.d, self.m, self.cfg.grammar, self.cfg.poles, units=self.cfg.units)
         return C
 
     # ---- one formation pass on data rows (all positions if rows None)
@@ -324,6 +341,17 @@ class CPS0:
                 have = {key(e) for e in self.S.get(j, [])}
                 cand = [c for c in pool if (key(c) if c[0] != "unit" else c) not in have]
                 if not cand:
+                    continue
+                if cfg.budget is None and len(cand) > 1500:      # chunked exhaustive scoring
+                    gbest, ibest = -np.inf, 0
+                    for c0 in range(0, len(cand), 1500):
+                        Mc = np.stack([ev.col(c, rows) for c in cand[c0:c0 + 1500]], 1)
+                        gc = sum(t.gains(Mc) for t in tg[j].values()) - cost
+                        self.n_cand_evals += Mc.shape[1] * len(tg[j])
+                        k = int(np.argmax(gc))
+                        if gc[k] > gbest: gbest, ibest = gc[k], c0 + k
+                    if best is None or gbest > best[0]:
+                        best = (gbest, j, cand[ibest])
                     continue
                 M = np.stack([ev.col(c, rows) for c in cand], 1)
                 if cfg.budget is not None:                       # screen by |corr| with current residuals
@@ -383,9 +411,9 @@ class CPS0:
                     t.set_cols(base_cols[jj] + [ev.col(e, rows) for e in rest])
                 have = {key(x) for x in rest}
                 cand = [c for c in C if key(c) not in have]
-                M = np.stack([ev.col(c, rows) for c in cand], 1)
-                g = sum(t.gains(M) for t in tgs.values()) - cost
-                self.n_cand_evals += M.shape[1] * len(tgs)
+                g = np.concatenate([sum(t.gains(np.stack([ev.col(c, rows) for c in cand[c0:c0 + 1500]], 1)) for t in tgs.values())
+                                    for c0 in range(0, len(cand), 1500)]) - cost
+                self.n_cand_evals += len(cand) * len(tgs)
                 gi = int(np.argmax(g))
                 gcur = sum(t.gains(ev.col(cur[i], rows)[:, None])[0] for t in tgs.values()) - cost
                 if g[gi] > gcur + 1e-6 and key(cand[gi]) != key(cur[i]):
@@ -409,7 +437,7 @@ class CPS0:
 
     def _add_items(self, feats, j, gain, born):
         for f in feats:
-            for s in subexprs(self.units.expand(f) if (f[0] == "unit" and self.units) else f):
+            for s in subexprs(f):
                 k = key(s)
                 if k in self.item_meta or len(self.items) >= self.cfg.max_items:
                     continue
