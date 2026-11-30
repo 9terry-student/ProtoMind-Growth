@@ -156,6 +156,16 @@ class SwitchingLinear:
         b = state["b"] @ self.Tm
         return (b @ self.s2).sum(1) * (self.sd ** 2).mean()
 
+    def filter_step(self, state, x, xn, a):
+        """Teacher-forced belief update with an OBSERVED transition x -> xn under action a; returns (state, loglik)."""
+        xs = (np.asarray(x) - self.mu) / self.sd; xns = (np.asarray(xn) - self.mu) / self.sd
+        P = _phi(xs); Y = xns - xs; out_b, lls = [], []
+        for i in range(len(P)):
+            L = self._emis(P[i:i + 1], Y[i:i + 1], np.asarray(a)[i:i + 1])[0]
+            pr = state["b"][i] @ self.Tm; z = np.log(pr + 1e-300) + L; ll = _lse(z, 0)
+            out_b.append(np.exp(z - ll)); lls.append(ll)
+        return dict(b=np.array(out_b)), np.array(lls)
+
     def mode_traj(self, x0, b0, plan):
         """Per-mode predicted raw trajectories for one start (x0 (d_o,), plan list) assuming the mode persists."""
         out = np.zeros((self.K, len(plan), self.d_o)); x = np.tile((x0 - self.mu) / self.sd, (self.K, 1))

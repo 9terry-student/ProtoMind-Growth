@@ -2,11 +2,44 @@
  "study": "NOUS-JEPA-FOUNDATION-006",
  "purpose": "Design decisions taken after P1 exploration, written BEFORE the registered roots of the experiment concerned run.",
  "entries": [
-  {"utc": "2026-11-30T00:55Z", "experiment": "E1", "p1_runs": ["runs_r006/P1E1/P1E1_pend_954111.json", "runs_r006/P1E1/P1E1_poly_954111.json", "smoke root 954101 (pend, 24 eps)"],
+  {
+   "utc": "2026-11-30T00:55Z",
+   "experiment": "E1",
+   "p1_runs": [
+    "runs_r006/P1E1/P1E1_pend_954111.json",
+    "runs_r006/P1E1/P1E1_poly_954111.json",
+    "smoke root 954101 (pend, 24 eps)"
+   ],
    "observation": "prequential pool runs end to end; mpp weights move to the knowledge-only expert K in poly and pend@40; ftl suffers from learned-expert replacement at cycles",
-   "decision": "no change to the E1 design; primary KC-LOOM-P predictor = pool 'kc' rule 'mpp' (declared now). Secondary: 'pa', 'mpp_hard', other rules. Pool 'all' (with GRU) is reported with its 2x gradient budget label."},
-  {"utc": "2026-11-30T00:55Z", "experiment": "E3", "p1_runs": ["smoke root 954102 (noncomm ABA, GRU 1 cycle)"],
+   "decision": "no change to the E1 design; primary KC-LOOM-P predictor = pool 'kc' rule 'mpp' (declared now). Secondary: 'pa', 'mpp_hard', other rules. Pool 'all' (with GRU) is reported with its 2x gradient budget label."
+  },
+  {
+   "utc": "2026-11-30T00:55Z",
+   "experiment": "E3",
+   "p1_runs": [
+    "smoke root 954102 (noncomm ABA, GRU 1 cycle)"
+   ],
    "observation": "library reactivates the A context at the return (episode 41); prequential score of library first used only pool weights",
-   "decision": "prequential library score also records per-window context inference ('inf', posterior from the window's own history). Primary E3 predictor = library:inf (declared now); comparisons library:inf vs restart and vs pool1 on (i) prequential log MSE over the 5 episodes after each return/new phase, (ii) evaluator NMSE at 41/42/45."}
+   "decision": "prequential library score also records per-window context inference ('inf', posterior from the window's own history). Primary E3 predictor = library:inf (declared now); comparisons library:inf vs restart and vs pool1 on (i) prequential log MSE over the 5 episodes after each return/new phase, (ii) evaluator NMSE at 41/42/45."
+  },
+  {
+   "utc": "2026-11-30T01:55Z",
+   "experiment": "E2",
+   "p1_runs": [
+    "smoke root 954104 (modek, 12 episodes, hcd and uniform)",
+    "alarm calibration root 954106 (gate)"
+   ],
+   "observation": "(1) the first agent recomputed every hypothesis from the episode start at each decision (O(T^2)); (2) acting Core and Yoked-KC were identical by construction because learning was a deterministic function of the episodes; (3) the first conflict score (negative log density) never fired",
+   "decision": "agent rewritten with incremental teacher-forced hypothesis trackers (realised information accumulated in-stream); acting Cores form extra hypotheses (grammar round + mode refit) after a conflict alarm (CUSUM of the best hypothesis' chi2/dof surprise, k=3, h=12) while Yoked Cores keep the fixed schedule, so effect C measures expectation-driven hypothesis formation. Primary E2 contrasts (declared now): KCon(hcd) vs KCon(info) and vs KCon(uniform) on u/shift NMSE (pool mpp), state identification accuracy (modek, mode), decision-task error; Yoked decomposition A/B/C/D as in exp_e2 docstring. The first agent version is preserved at runs_r006/inquiry_v1_superseded.py.txt."
+  },
+  {
+   "utc": "2026-11-30T01:55Z",
+   "experiment": "E4",
+   "p1_runs": [
+    "smoke root 954105 (permcomm, pendfam; 10 episodes per life)"
+   ],
+   "observation": "functional reuse lowered pendfam life-3 NMSE@10 0.557 -> 0.152; EB lambda went to 0 in probe lives (no negative transfer) while replay was catastrophic (probe poly 65.7); permcomm is learned from ~1 episode so reuse has little room",
+   "decision": "add family permpoly (poly with relabeled actions; needs grammar coordinate + action correspondence). Primary E4 contrasts (declared now): functional vs fresh on prequential log MSE of episodes 2-5 of lives 2-4 (unit = lifeline) and NMSE@3/@5; probe-life functional vs fresh (non-inferiority, CI upper < 1.10); template vs fresh time to first LIVE coordinate."
+  }
  ]
 }

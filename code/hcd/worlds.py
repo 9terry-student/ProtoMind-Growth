@@ -78,3 +78,33 @@ def scenario(name, cls, rw, n_phase=20):
             W.append(DriftWorld(A, B, lam)); lab.append(f"lam={lam:.2f}")
         return W, lab
     raise ValueError(name)
+
+
+def make_eval_ctrl(world, rng, n_items=100, ctx=20, H=4):
+    """EVALUATOR_ONLY decision task: after a uniform context, reach a target observation H steps later. The target is
+    the noise-free observation reached by a random H-action sequence (so it is reachable). Also records the true
+    latent state at the end of the context (state identification)."""
+    cO, cA, S, tg, zend = [], [], [], [], []
+    for _ in range(n_items):
+        s = world.init_state(rng); O = [world.obs(s, rng)]; A = []
+        for t in range(ctx):
+            a = int(rng.integers(world.m)); s = world.f(s, a, rng); O.append(world.obs(s, rng)); A.append(a)
+        s_end = np.array(s, float); s2 = s_end.copy()
+        for a in rng.integers(world.m, size=H):
+            s2 = world.f(s2, int(a), rng, noise=False)
+        cO.append(O); cA.append(A); S.append(s_end); tg.append(world.h(s2))
+        zend.append(world.regime(s_end) if hasattr(world, "regime") else np.nan)
+    return dict(ctxO=np.array(cO), ctxA=np.array(cA, int), states=np.array(S), target=np.array(tg), z_end=np.array(zend), H=H)
+
+
+def ctrl_score(world, task, seqs):
+    """EVALUATOR_ONLY: execute the Core's chosen action sequences from the true states (noise-free) -> normalised
+    squared distance to the target."""
+    err = []
+    sd = task["target"].std(0) + 1e-9
+    for s, seq, t in zip(task["states"], seqs, task["target"]):
+        s2 = np.array(s, float)
+        for a in seq:
+            s2 = world.f(s2, int(a), None, noise=False)
+        err.append(float((((world.h(s2) - t) / sd) ** 2).mean()))
+    return dict(mean=float(np.mean(err)), median=float(np.median(err)))
