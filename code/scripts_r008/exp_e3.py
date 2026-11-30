@@ -62,7 +62,7 @@ def run(job):
                           C_pred_t0=tab.get(c.sig, {}).get("C_pred"), GKC_t0=tab.get(c.sig, {}).get("GKC"), rate_t0=tab.get(c.sig, {}).get("rate"),
                           GKC_64_base=b["gkc64"]["table"].get(c.sig, {}).get("GKC"), Cg_64_base=b["gkc64"]["table"].get(c.sig, {}).get("Cg"),
                           C_pred_64_base=b["gkc64"]["table"].get(c.sig, {}).get("C_pred"),
-                          C_gen_true=float(np.log(r["nmse64"]["nmse"] + 1e-12) - np.log(b["nmse64"]["nmse"] + 1e-12)),
+                          C_gen_true=float(np.log(r["nmse64"]["mean"] + 1e-12) - np.log(b["nmse64"]["mean"] + 1e-12)),
                           C_gen_preq=float(r["preq_late"] - b["preq_late"]),
                           formed_removed={k: v["formed"] for k, v in r["formed"].items()}))
     for r in runs.values():

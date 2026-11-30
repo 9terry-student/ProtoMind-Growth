@@ -1,13 +1,26 @@
 {
  "study": "NOUS-JEPA-FOUNDATION-008",
  "title": "Generative Knowledge Credit and Autonomous Knowledge Construction",
- "updated_utc": "2026-11-30T11:15+00:00",
+ "updated_utc": "2026-11-30T11:50+00:00",
  "branch": "research/nous-jepa-f008-generative-knowledge",
  "base": "e941718e6ab176306f483fb8984a50f42a24c185 (R007 head)",
- "status": "P0 PASS; P1 done for E2/E5; P1 for E4/E6/E7/E8 running; registered runs not started",
+ "status": "P0 PASS; P1 done. Registered runs: E4M, E5, E2 done; E3 re-running after bug fix D8-07; queue b (e1d e1 e6 e7 e4 e8) running",
  "astra_k2_ebof": "RESOLVED: the ASTRA R41 QR frozen source (unified.py LC-EBOF with K1/K2) is at C:/Users/Home1/NOUS_R007/ref/astra_r41, extracted read-only during R007 from Drive 'ProtoMind Astra 독립 연구 002/Research_005_W2_Latent_Concept_and_FKC/R41_QR_Independent_Qualification/PM_ASTRA_NEXT_REV4_R41_QR_FROZEN_SOURCE.zip' (sha256 248f1bff7833bf3d8aef86d7968c07c360f9ce1d94e108dd9f146ff5d237e0da); 28/28 manifest hashes match. The R007 final documents' statement that no K2/EBOF execution code existed was wrong (it repeated R006-04); R007 did not execute it. R008 executes it (E4b, E4m).",
  "astra_latest": "origin/research/protomind-next fetched 2026-11-30 (head 82a351a): Research 006 Q2 parent-knowledge interventions on Rev4 LC-EBOF (P vs R/X/C/D) - parent content changes child risk; P < direct learning on W1, mixed on W2.",
- "experiments": {"E1": "DESIGNED", "E2": "DESIGNED", "E3": "DESIGNED", "E4": "DESIGNED", "E5": "DESIGNED", "E6": "DESIGNED", "E7": "DESIGNED", "E8": "DESIGNED"},
- "design_log": "registry_r008/R008_DESIGN_LOG.json D8-01..D8-06",
- "next_actions": ["finish P1 checks (runs_r008/P1/q_*.txt)", "W=14 queue_r008.sh e4m e2 e3 e5 e1d e1 e6 e7 e4 e8", "analyse, documents 00-06, package to Drive, push"]
+ "experiments": {
+  "E1": "E1D running",
+  "E2": "DONE (240/240) analysed: generative formation nearly absent in passive 64-episode lives (gen1 0-2/10, deeper 0/10); parent controls indistinguishable",
+  "E3": "RERUN (D8-07 aggregation key bug; 15/16 failed v1, archived runs_r008/E3_FAILED_v1)",
+  "E4": "E4M DONE (meta-train val 0.584 -> -1.71, step 90); E4a/E4b queued",
+  "E5": "DONE (48/48) analysed",
+  "E6": "queued",
+  "E7": "queued",
+  "E8": "queued"
+ },
+ "design_log": "registry_r008/R008_DESIGN_LOG.json D8-01..D8-07",
+ "next_actions": [
+  "wait for q_r008_done.log: 'e8 exit' and 'e3rerun done'",
+  "python scripts_r008/analyze_r008.py; python scripts_r008/build_verdicts_r008.py",
+  "docs 00,02-06; commit; package_r008.py to Drive; push"
+ ]
 }
