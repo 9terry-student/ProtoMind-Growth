@@ -360,3 +360,52 @@ def residual_rank(cands, residual, pool_size):
         score = np.maximum(score, (num / den).max(1))
     order = np.argsort(-score)
     return [cands[i] for i in order]
+
+
+# ------------------------------------------------------------------ abstraction over variable roles (R7-E5)
+def abstract(e, mapping=None):
+    """Replace observation leaves by role variables ('v', k) numbered by first appearance (preorder)."""
+    mapping = {} if mapping is None else mapping
+    t = e[0]
+    if t == "x":
+        if e[1] not in mapping:
+            mapping[e[1]] = len(mapping)
+        return ("v", mapping[e[1]])
+    if t == "prod":
+        return ("prod", abstract(e[1], mapping), abstract(e[2], mapping))
+    if t == "mem":
+        return ("mem", e[1], abstract(e[2], mapping))
+    return ("gate", abstract(e[1], mapping), e[2])          # gate index refers to an observation slot: kept
+
+
+def n_vars(s):
+    t = s[0]
+    if t == "v":
+        return s[1] + 1
+    if t == "prod":
+        return max(n_vars(s[1]), n_vars(s[2]))
+    if t == "mem":
+        return n_vars(s[2])
+    return n_vars(s[1])
+
+
+def bind(s, b):
+    t = s[0]
+    if t == "v":
+        return ("x", int(b[s[1]]))
+    if t == "prod":
+        return ("prod", bind(s[1], b), bind(s[2], b))
+    if t == "mem":
+        return ("mem", s[1], bind(s[2], b))
+    return ("gate", bind(s[1], b), s[2])
+
+
+def instantiate(s, d_o):
+    """All injective bindings of the schema's role variables to observation slots."""
+    import itertools
+    out, seen = [], set()
+    for b in itertools.permutations(range(d_o), n_vars(s)):
+        e = canon(bind(s, b)); g = sig(e)
+        if g not in seen:
+            seen.add(g); out.append(e)
+    return out

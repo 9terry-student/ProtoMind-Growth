@@ -1,11 +1,11 @@
 """R7-E4 — recursive hypothesis generation. Roots 957801-957808.
 
-One passive (uniform) life of 40 episodes; grammar rounds every 4 episodes; screening budget 30 candidates per
+One passive (uniform) life of 64 episodes (D7-06; 40 in the first draft); grammar rounds every 4 episodes (4..60); screening budget 30 candidates per
 round for every generator; the same FWL screen and prequential ledger judge all candidates.
 Generators: enum (leaf-built trees, depth order), random (leaf-built, depth <= 4), enum_resid (residual-ranked
 leaf-built pool), knowledge (admitted trees as subtrees), knowledge_resid, knowledge_d2 (depth limit 2).
 Worlds: chain (needs depth 2 -> 3 -> 4 lineage), memsq (depth 2), poly (control, depth 1).
-Metrics: prequential H-step log MSE (Core side), EVALUATOR_ONLY NMSE at 10/20/30/40, admitted trees by depth and
+Metrics: prequential H-step log MSE (Core side), EVALUATOR_ONLY NMSE at 16/32/48/64, admitted trees by depth and
 generation, whether and when the generating structures (EVALUATOR_ONLY signatures) were admitted, candidates screened,
 wall time; the full lineage (birth, parents, admission) of every item."""
 import time
@@ -18,9 +18,9 @@ from kcd.worlds7 import WORLDS7, true_structures, structure_match
 from hcd.experts import KCoreExpert, rollout, windows
 from hcd.pool import mse_std
 
-N_EP = 40
-ROUNDS = tuple(range(4, 37, 4))
-CK = (10, 20, 30, 40)
+N_EP = 64
+ROUNDS = tuple(range(4, 61, 4))
+CK = (16, 32, 48, 64)
 GENS = ("enum", "random", "enum_resid", "knowledge", "knowledge_resid", "knowledge_d2")
 WORLDS = dict(W6); WORLDS.update(WORLDS7)
 
@@ -33,8 +33,9 @@ def p1_jobs():
     return [dict(id=f"P1E4_chain_957111_{g}", world="chain", root=957111, gen=g, cost=3) for g in ("knowledge", "random")]
 
 
-def life(world, eps, ev, seed, strategy, max_depth, parents="all", decoys=None, perm=(0, 1, 2, 3), budget=30, rounds=ROUNDS, ck=CK):
-    kc = TKnowledgeCore(world.d_o, world.m, seed, strategy=strategy, budget=budget, max_depth=max_depth, parents=parents, decoys=decoys)
+def life(world, eps, ev, seed, strategy, max_depth, parents="all", decoys=None, perm=(0, 1, 2, 3), budget=30, rounds=ROUNDS, ck=CK,
+         kc=None, on_episode=None):
+    kc = kc or TKnowledgeCore(world.d_o, world.m, seed, strategy=strategy, budget=budget, max_depth=max_depth, parents=parents, decoys=decoys)
     pq, out = [], {}
     targets = true_structures(perm) if world.name == "chain" else {}
     for i, ep in enumerate(eps):
@@ -43,6 +44,8 @@ def life(world, eps, ev, seed, strategy, max_depth, parents="all", decoys=None, 
             e = KCoreExpert("K", kc); its = windows(ep)
             pq.append((n, float(np.log(np.mean([mse_std(rollout(e, it["ctxO"], it["ctxA"], it["futA"]), it["futO"], kc.sd) for it in its]) + 1e-12))))
         kc.observe(ep)
+        if on_episode is not None:
+            on_episode(kc, n)
         if n in rounds:
             kc.grammar_round()
         if n > 4:
@@ -59,7 +62,7 @@ def life(world, eps, ev, seed, strategy, max_depth, parents="all", decoys=None, 
     return dict(prequential=pq, checkpoints=out, lineage=lin, formed_EVALUATOR_ONLY=formed,
                 n_admitted=len(admitted), max_depth_admitted=max([x["depth"] for x in admitted] or [0]),
                 max_gen_admitted=max([x["gen"] for x in admitted] or [0]), n_screened=kc.n_screen,
-                knowledge=dict(lift=kc.lift.sigs(), log=kc.log))
+                knowledge=dict(lift=kc.lift.sigs(), log=kc.log), _kc=kc)
 
 
 def run(job):
@@ -68,5 +71,5 @@ def run(job):
     g = job["gen"]; strat = {"knowledge_d2": "knowledge"}.get(g, g); md = 2 if g == "knowledge_d2" else 4
     t0 = time.time()
     res = life(world, eps, ev, cseed, strat, md)
-    res["wall"] = time.time() - t0
+    res.pop("_kc"); res["wall"] = time.time() - t0
     return res

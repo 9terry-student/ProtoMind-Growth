@@ -41,6 +41,46 @@
    "reason": "R006 F-R6-10: lambda chosen at one step while used at 10 steps",
    "evidence": "P1 957121 permcomm: 63 s/job; lambda rules diverge (h1 1.0 vs h10 3.0 at n=5)",
    "applies_to": "R7-E1"
+  },
+  {
+   "id": "D7-06",
+   "utc_written": "2026-11-30T06:06:23+00:00",
+   "decision": "R7-E4: lives of 64 episodes (rounds 4..60, checkpoints 16/32/48/64) for every world and generator; ChainWorld v3 kept",
+   "reason": "P1 on v3: the generating structures are identifiable (EVALUATOR-side) but the H=10 ledger credits them slowly (x innovation dilutes 10-step value); in 40 episodes no gen1 formed, in 64 a depth-3 generation-2 tree formed (957112). Not a fourth world retune: the formation speed under the registered ledger is itself a result",
+   "evidence": "runs_r007/P1_diag_v3/*.txt",
+   "applies_to": "R7-E4, R7-E6"
+  },
+  {
+   "id": "D7-07",
+   "utc_written": "2026-11-30T06:06:23+00:00",
+   "decision": "kfv_joint evidence is balanced: diminishing returns per action (0.5/sqrt(n_a+1)) and per ordered pair inside S (1/sqrt(n_ab+1)), divided by |S|; only joint sets |S|>=2 count",
+   "reason": "first version counted within-S pairs: repeating one action counted for every set containing it, the plan repeated the non-conserving action (171 of 400 transitions) and S* was wrong",
+   "evidence": "P1 957152 condconserve: S* [1] -> [0,1] stable from t=2",
+   "applies_to": "R7-E3b"
+  },
+  {
+   "id": "D7-08",
+   "utc_written": "2026-11-30T06:06:23+00:00",
+   "decision": "R7-E2a adds combiner 'support' (radius-conditioned credit from the outermost shell of the Core's own windows at or beyond the item's start radius)",
+   "reason": "P1 pend 957131: on the shifted (extrapolation) set the knowledge expert K alone (0.165) beat ESN (0.238) and every combiner (mpp 0.39, kernel-local 0.42): kernel-local credit falls back to the nearest support evidence, which does not measure extrapolation",
+   "evidence": "runs_r007/P1/P1E2a_pend_957131.json",
+   "applies_to": "R7-E2a"
+  },
+  {
+   "id": "D7-09",
+   "utc_written": "2026-11-30T06:06:23+00:00",
+   "decision": "embed context structure fitted by alternating least squares (bilinear in theta and operators), theta belief prior = empirical distribution of episode thetas, noise from the fit",
+   "reason": "P1 957141: principal components of noisy per-episode ridge operators gave a mis-scaled direction and N(0,I) prior; embed NMSE 10-100x the library on rdrift. After the change: rdrift @45/50/55 embed 0.0024/0.0046/0.0039 vs library:inf 0.0116/0.0244/0.0494",
+   "evidence": "scratch embchk2 (P1 root only)",
+   "applies_to": "R7-E2b"
+  },
+  {
+   "id": "D7-10",
+   "utc_written": "2026-11-30T06:06:24+00:00",
+   "decision": "Scope of the gradient budget: only R7-E2a trains learned coordinates (KC v2, 1500 steps at cycles 10 and 20); R7-E2b, R7-E3 (E3a closed form only), R7-E4..E6 use no gradient. E3a drops the Yoked GRU of R6-E2 (no gradient) and keeps Yoked-KC and later-learning D",
+   "reason": "registered budget 1500/cycle; E3a with GRU and KC training measured 15-25 min/job in R006",
+   "evidence": "R006 O-R6-2",
+   "applies_to": "R7-E2a, R7-E2b, R7-E3"
   }
  ]
 }

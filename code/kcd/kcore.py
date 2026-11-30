@@ -15,12 +15,14 @@ T.install()
 
 
 class TKnowledgeCore(KnowledgeCore):
-    def __init__(self, d_o, m, seed, strategy="knowledge", budget=40, max_depth=3, parents="all", decoys=None, expire=True, **kw):
+    def __init__(self, d_o, m, seed, strategy="knowledge", budget=40, max_depth=3, parents="all", decoys=None, expire=True,
+                 schemas=None, schema_mode="flat", **kw):
         kw.setdefault("families", ()); kw.setdefault("max_shadow", 15); kw.setdefault("top_k", 4)
         super().__init__(d_o, m, seed, **kw)
         self.lift = T.TreeLift()
         self.strategy, self.budget, self.max_depth, self.parents_mode, self.decoys = strategy, budget, max_depth, parents, decoys
         self.gen_of = {}; self.n_generated = 0; self.expire = expire; self.screened = set()
+        self.schemas = list(schemas or []); self.schema_mode = schema_mode; self.schema_hit = set(); self.inst_of = {}
 
     def _live(self):
         return [c for c in self.lift.coords]
@@ -47,8 +49,13 @@ class TKnowledgeCore(KnowledgeCore):
             return []
         existing = [i.sig for i in self.ledger.items if i.kind == "grammar"] + self.lift.sigs()
         resid = self._residual() if self.strategy.endswith("_resid") else None
-        cands = T.generate(self.strategy, self.d_o, self._live(), self.budget, self.rng, self.max_depth, existing, resid,
-                           self.parents_mode, self.decoys, self.screened)
+        pmode, dec = self.parents_mode, self.decoys
+        if pmode in ("wrongbind", "random_deep"):
+            dec = self._dyn_decoys(); pmode = "decoy"
+        pre = self._schema_cands(existing)
+        cands = T.generate(self.strategy, self.d_o, self._live(), self.budget - len(pre), self.rng, self.max_depth,
+                           existing + [T.sig(e) for e, _ in pre], resid, pmode, dec, self.screened)
+        cands = pre + cands
         if not cands:
             return []
         C = [T.tree_coord(e, now, par) for e, par in cands]
@@ -88,6 +95,50 @@ class TKnowledgeCore(KnowledgeCore):
                          top=[(C[c].sig, round(float(gains[c]), 4), len(C[c].parents)) for c in order[:10]]))
         return born
 
+    def _dyn_decoys(self):
+        """E6 parent controls with the same number and depths of parents as the admitted trees:
+        wrongbind = admitted trees with every observation leaf moved to another slot (same shape, wrong variables);
+        random_deep = random trees of the same depth (structure without knowledge)."""
+        out = []
+        for c in [c for c in self.lift.coords if c.kind == "tree"]:
+            e = T.expr_of(c)
+            if self.parents_mode == "wrongbind":
+                e2 = T.bind(T.abstract(e), [(i + 1 + self.rng.integers(self.d_o - 1)) % self.d_o for i in range(self.d_o)])
+            else:
+                e2 = T.random_tree(self.d_o, max(T.depth(e), 1), self.rng)
+            out.append(T.tree_coord(e2, -1, (), provenance="CONTROL_DECOY"))
+        return out
+
+    def _schema_cands(self, existing):
+        """R7-E5: instantiations of abstract schemas from earlier lives, at most half of the screening budget.
+        flat = every schema; lineage = a schema whose parent schemas have an admitted instantiation (or no parents)."""
+        if not self.schemas:
+            return []
+        ex = set(existing); out = []
+        for i, sc in enumerate(self.schemas):
+            if self.schema_mode == "lineage" and not all(p in self.schema_hit for p in sc["parents"]):
+                continue
+            for e in T.instantiate(sc["schema"], self.d_o):
+                g = T.sig(e)
+                if g in ex or T.depth(e) > self.max_depth or any(T.sig(o[0]) == g for o in out):
+                    continue
+                self.inst_of.setdefault(g, i); out.append((e, []))
+        out.sort(key=lambda o: T.sig(o[0]) in self.screened)            # unscreened first; re-screens allowed
+        return out[: self.budget // 2]
+
+    def export_schemas(self):
+        """Admitted trees of this life as abstract schemas with their lineage (parents as schema indices)."""
+        items = [it for it in self.ledger.items if it.kind == "grammar" and it.state in (LIVE, CERTIFIED)]
+        idx = {}; out = []
+        for it in sorted(items, key=lambda i: (i.meta.get("gen", 0), i.live_since or 0)):
+            s = T.abstract(T.expr_of(it.payload)); key = repr(s)
+            if key in idx:
+                idx[it.sig] = idx[key]; continue
+            idx[key] = idx[it.sig] = len(out)
+            out.append(dict(schema=s, parents=sorted({idx[p] for p in (it.meta.get("parents") or []) if p in idx}),
+                            gen=it.meta.get("gen", 0), from_sig=it.sig))
+        return out
+
     def _free_slots(self, now):
         """Capacity rule (R007, HUMAN_SPECIFIED_PRIOR): the R005 ledger keeps an undecided item in DEFER indefinitely
         (NO_EFFECT needs hi < delta), so stale DEFER items can fill every shadow slot and stop discovery. When fewer
@@ -109,6 +160,8 @@ class TKnowledgeCore(KnowledgeCore):
         for it in self.ledger.items:
             if it.state in (LIVE, CERTIFIED) and it.sig not in self.gen_of:
                 self.gen_of[it.sig] = it.meta.get("gen", 0)
+                if it.sig in self.inst_of:
+                    self.schema_hit.add(self.inst_of[it.sig])
         return ch
 
     def lineage(self):
