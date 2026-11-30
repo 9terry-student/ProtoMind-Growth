@@ -11,9 +11,11 @@ Variants (same world stream, same number of episodes):
   full        everything above
   parent_off  formed knowledge cannot feed later formation: no grammar rounds, no mode hypotheses, no context
               births (one context); the agent keeps operator-information questions only
-  wrong       full, but the Core starts with WRONG knowledge: the LIVE grammar lift, mode model and context of a
-              passive Core that lived 12 episodes in a different draw of the same world class (provenance
-              INJECTED_WRONG); the ledger, the mode refits and the context test must find and overcome it
+  wrong       full, but the Core starts with WRONG knowledge formed by a passive Core that lived 12 episodes in a
+              world of a DIFFERENT class with the same interface (modek <-> hidden): its LIVE grammar coordinates
+              (as LIVE ledger items), its latent-mode model (used until the first refit at episode 8) and its
+              experience inside the first context's statistics (provenance INJECTED_WRONG). The ledger, the mode
+              refits and the context test must find and overcome it.
   passive     full structure, uniform actions (no inquiry)
 Metrics: prequential log MSE per episode (Core-side; prediction of the context system 'inf'), phase means and the
 first 3 episodes after each change; EVALUATOR_ONLY NMSE at 10/13/20/23/30 and state identification (modek);
@@ -32,7 +34,7 @@ from hcd.inquiry import HCDAgent
 
 PH = 10; T = 50
 ROUNDS = (4, 8, 12, 16, 20, 24)
-MODE_FITS = (4, 8, 12, 16, 20, 24, 28)
+MODE_FITS = (8, 12, 16, 20, 24, 28)
 VARIANTS = ("full", "parent_off", "wrong", "passive")
 CK = (10, 13, 20, 23, 30)
 
@@ -42,7 +44,7 @@ def jobs():
 
 
 def p1_jobs():
-    return [dict(id=f"P1E6_modek_954161_{v}", world="modek", root=954161, variant=v, cost=6) for v in ("full", "wrong")]
+    return [dict(id=f"P1E6_{w}_954161_{v}", world=w, root=954161, variant=v, cost=6) for w in ("hidden",) for v in ("full", "wrong", "parent_off")]
 
 
 class PoolView:
@@ -68,8 +70,11 @@ class PoolView:
         return R
 
 
+DONOR = dict(modek="hidden", hidden="modek")
+
+
 def donor_knowledge(world_cls, root, d_o, m):
-    """Knowledge formed by a passive Core in a DIFFERENT draw of the same world class (12 episodes)."""
+    """Knowledge formed by a passive Core in a world of another class with the same interface (12 episodes)."""
     r = np.random.default_rng([root, 99]); w = world_cls(r)
     kc = KnowledgeCore(d_o, m, int(r.integers(1 << 30))); eps = []
     for i in range(12):
@@ -92,9 +97,9 @@ def run(job):
     v = job["variant"]; t0 = time.time()
     kc = KnowledgeCore(d_o, m, cseed); cs = None; modes = None; events = []
     if v == "wrong":
-        dk, dm, deps = donor_knowledge(cls, job["root"], d_o, m)
+        dk, dm, deps = donor_knowledge(WORLDS[DONOR[job["world"]]], job["root"], d_o, m)
         for c in dk.lift.coords:
-            it = Item("grammar", c.sig, c, 0, provenance="INJECTED_WRONG"); it.state = LIVE; it.live_since = 0
+            it = Item("grammar", c.sig, c, 1, provenance="INJECTED_WRONG"); it.state = LIVE; it.live_since = 1
             kc.ledger.add(it, 0)
         kc.lift = dk.lift.copy(); modes = dm if dm.K > 1 else None
         events.append(dict(ev="INJECTED", lift=dk.lift.sigs(), K=dm.K))
@@ -132,6 +137,11 @@ def run(job):
             cs = ContextSystem("library" if v != "parent_off" else "pool1", d_o, m, kc)
             for j, ep_j in enumerate(eps):
                 cs.observe(ep_j, None, j + 1, truth=lab[j])
+            if v == "wrong":                                   # donor experience inside the first context
+                c0 = cs.ctx[cs.order[0]]
+                for dep in deps:
+                    cs.eps.append(dep); c0["eps"].append(len(cs.eps) - 1); c0["expert"].update(dep["O"], dep["A"])
+                events.append(dict(ev="INJECTED_CONTEXT_EXPERIENCE", n=n, n_eps=len(deps)))
         if n in CK and cs is not None:
             ev = evA if lab[e] == "A" else evB
             r = dict(label=lab[e], inf=score(cs.predict(ev, "inf" if cs.mode.startswith("library") else "active"), ev))

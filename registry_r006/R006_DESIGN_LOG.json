@@ -57,6 +57,24 @@
    "utc": "2026-11-30T02:40Z",
    "experiment": "E2",
    "decision": "compute budget: world 'mode' removed from E2 before any 'mode' job ran (modek covers the hidden-state identification question; one E2 job takes ~15 min under full load). E2 = modek, gate, pend x 5 policies x 6 roots = 90 jobs."
+  },
+  {
+   "utc": "2026-11-30T03:05Z",
+   "experiment": "E5",
+   "p1_runs": [
+    "P1 root 954151 (cubic, memsq), 954152 (condconserve)"
+   ],
+   "observation": "composites were never proposed because an inner concept (x0^2) had to be LIVE first; with depth-2 nested candidates the compose core admitted cmem0.78([prod(0,0)]) in memsq (the true hidden accumulator is a memory of x^2), NMSE@40 0.0024 -> 0.0016; cubic admitted nothing in either core; condconserve: both policies wrong at 8 episodes",
+   "decision": "nested depth-2 candidates kept (hcd/compose.py nested_candidates). Primary E5a contrast (declared now): compose vs base, prequential log MSE episodes 21-40 and NMSE@40, per world; plus counts of LIVE composites. E5b unchanged (reported as counts of correct condition sets)."
+  },
+  {
+   "utc": "2026-11-30T03:05Z",
+   "experiment": "E6",
+   "p1_runs": [
+    "P1 root 954161 (modek full, wrong)"
+   ],
+   "observation": "'wrong' was identical to 'full': the donor (same world class) had formed no grammar coordinates and its mode model was replaced at the first refit before the agent could use it",
+   "decision": "donor of wrong knowledge = a world of the OTHER class with the same interface (modek <-> hidden); injected: LIVE grammar coordinates (born 1), mode model (first refit moved to episode 8 for ALL variants), donor experience inside the first context's statistics. Primary E6 contrasts (declared now): full vs parent_off, full vs wrong, full vs passive on prequential log MSE over episodes 5-30 and over the 3 episodes after each change (unit = root), per world."
   }
  ]
 }

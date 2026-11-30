@@ -123,12 +123,17 @@ def run(job):
                     kc.grammar_round()
                 if n > 2:
                     kc.evaluate_open()
-            # ---- reuse predictors (rebuilt on coordinate changes; cheap)
+            # ---- reuse predictors: incremental update; full rebuild only when the coordinate version or the action
+            #      correspondence changes (identical sums and lambda choices to a rebuild every episode)
             if li > 0 and cores["fresh"].mu is not None:
                 kcf = cores["fresh"]
                 if prev["replay"] is not None:
-                    e = LinStats("replay", d_o, m, kcf.mu, kcf.sd, lift=kcf.lift, rho=kcf.rho, Lnorm=(kcf.Lmu, kcf.Lsd))
-                    e.rebuild(prev["replay"]["eps"] + L["eps"][:n]); extra["replay"] = e
+                    key = ("replay", kcf.version)
+                    if extra.get("_key_replay") != key:
+                        e = LinStats("replay", d_o, m, kcf.mu, kcf.sd, lift=kcf.lift, rho=kcf.rho, Lnorm=(kcf.Lmu, kcf.Lsd))
+                        e.rebuild(prev["replay"]["eps"] + L["eps"][:n]); extra["replay"] = e; extra["_key_replay"] = key
+                    else:
+                        extra["replay"].update(ep["O"], ep["A"])
                 for md in ("functional", "functional_noperm"):
                     if prev[md] is None:
                         continue
@@ -137,8 +142,12 @@ def run(job):
                         perm, perr = estimate_perm(old, L["eps"][:n], m); rec["events"].setdefault("perm", []).append(dict(n=n, perm=perm))
                         extra["_perm"] = perm
                     perm = extra.get("_perm", list(range(m))) if md == "functional" else list(range(m))
-                    e = FunctionalPrior(md, d_o, m, kc.mu, kc.sd, kc.lift, (kc.Lmu, kc.Lsd), old, perm, rho=kc.rho)
-                    e.rebuild(L["eps"][:n]); extra[md] = e
+                    key = (md, kc.version, tuple(perm))
+                    if extra.get("_key_" + md) != key:
+                        e = FunctionalPrior(md, d_o, m, kc.mu, kc.sd, kc.lift, (kc.Lmu, kc.Lsd), old, perm, rho=kc.rho)
+                        e.rebuild(L["eps"][:n]); extra[md] = e; extra["_key_" + md] = key
+                    else:
+                        extra[md].update(ep["O"], ep["A"])
             if n in CK:
                 r = {}
                 for md in MODES:
