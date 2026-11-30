@@ -1,0 +1,52 @@
+{
+ "path_id": "NOUS-JEPA-F006-KC-LOOM-P-HCD",
+ "applies_to_study": "NOUS-JEPA-FOUNDATION-006",
+ "registry_schema_ref": "GRADIENT_OWNERSHIP_REGISTRY.json approved_new_training_paths[] (official file NOT modified; study-local registration)",
+ "official_state_observed": {
+  "approved_new_training_paths": [],
+  "new_gradient": "WAIT_AUTHORITY",
+  "current_execution": "NO_TRAINING_ALL_STATE_READ_ONLY"
+ },
+ "approval_source": "user instruction 2026-11-30 (FOUNDATIONAL RESEARCH 006 directive, section 2: R006 independent DEV)",
+ "status": "REGISTERED_BEFORE_EXECUTION (R006-local)",
+ "gradient_modules": {
+  "kcloom.model.KCModel (rec='gru', enc)": "inherited R005 KC v2 learned coordinates z (MLP) and shared GRU recurrence h; R006 optimizer only",
+  "kcloom.baselines.GRUWM": "GRU world model baseline (hidden 32)"
+ },
+ "non_gradient_knowledge": {
+  "closed-form per-action operators": "OperatorStats posterior (ridge / NIG); never gradient parameters outside the differentiable solve",
+  "hcd.pool (KC-LOOM-P)": "prequential expert weights: exponentiated cumulative log-error credit with fixed-share / mixing-past-posteriors",
+  "hcd.contexts": "context library of per-context sufficient statistics; births by split-episode predictive test",
+  "hcd.modes": "latent-mode hypotheses: switching per-action linear operators fitted by EM on Core episodes (closed form)",
+  "hcd.inquiry": "plan value in nats (expected hypothesis information + operator information), softmax plan choice with recorded propensities",
+  "hcd.reuse": "functional reuse: coordinate functions as SHADOW candidates, operator prior centre with empirical-Bayes precision, action correspondence",
+  "grammar composition": "new grammar family over LIVE coordinates (products / gates / memories of admitted coordinates)"
+ },
+ "objective": "as R005 KC v2: L = mean_H ||x_hat_relift - x||^2 with per-action closed-form readout (+ lam_ind independent readout)",
+ "update_path": "Adam lr 3e-3 cosine -> 10%, CPU float64, Core episodes only; gradients never reach evaluator or official code",
+ "data_source": "synthetic CPU worlds (loom0.envs, nous_h.worlds_ext, kcloom.worlds, new hcd.worlds); Core receives dict(O, A, prop) only",
+ "budget": {
+  "max_optimizer_steps_per_cycle": 1500,
+  "max_cycles_per_life": 4,
+  "max_steps_per_life": 6000,
+  "baseline_extra_budget": "none: gradient competitors get the same steps per cycle and the same cycles; pool variants that include a GRU expert use 2x gradient budget and are labelled as such"
+ },
+ "stop_rules": [
+  "non-finite loss -> stop that training call, record NONFINITE",
+  "latent collapse min z sd < 0.05 -> record LATENT_COLLAPSE",
+  "no validation improvement for 600 steps -> EARLY_STOP (steps used recorded)",
+  "an experiment whose P1 exploration shows a defect is fixed before its registered roots run; the fix is logged"
+ ],
+ "checks_before_run": [
+  "R005 P0 checks re-run on this platform (OperatorStats online=batch, gradcheck, information boundary)",
+  "hcd information boundary static scan (Core modules never import kcloom.worlds / hcd.worlds / loom0.evaluate)",
+  "pool weights reproduce exact Bayes posterior for log-loss with eta=1, alpha=0 (unit test)"
+ ],
+ "not_in_scope": [
+  "official ASTRA/OMEGA training paths",
+  "protected/confirmation seeds",
+  "official branch merge",
+  "official registry modification",
+  "confirmation verdicts"
+ ]
+}

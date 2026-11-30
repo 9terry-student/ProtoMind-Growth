@@ -1,0 +1,12 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-006",
+ "purpose": "Design decisions taken after P1 exploration, written BEFORE the registered roots of the experiment concerned run.",
+ "entries": [
+  {"utc": "2026-11-30T00:55Z", "experiment": "E1", "p1_runs": ["runs_r006/P1E1/P1E1_pend_954111.json", "runs_r006/P1E1/P1E1_poly_954111.json", "smoke root 954101 (pend, 24 eps)"],
+   "observation": "prequential pool runs end to end; mpp weights move to the knowledge-only expert K in poly and pend@40; ftl suffers from learned-expert replacement at cycles",
+   "decision": "no change to the E1 design; primary KC-LOOM-P predictor = pool 'kc' rule 'mpp' (declared now). Secondary: 'pa', 'mpp_hard', other rules. Pool 'all' (with GRU) is reported with its 2x gradient budget label."},
+  {"utc": "2026-11-30T00:55Z", "experiment": "E3", "p1_runs": ["smoke root 954102 (noncomm ABA, GRU 1 cycle)"],
+   "observation": "library reactivates the A context at the return (episode 41); prequential score of library first used only pool weights",
+   "decision": "prequential library score also records per-window context inference ('inf', posterior from the window's own history). Primary E3 predictor = library:inf (declared now); comparisons library:inf vs restart and vs pool1 on (i) prequential log MSE over the 5 episodes after each return/new phase, (ii) evaluator NMSE at 41/42/45."}
+ ]
+}
