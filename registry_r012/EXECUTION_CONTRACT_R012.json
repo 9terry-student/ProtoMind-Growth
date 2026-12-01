@@ -1,0 +1,35 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-012 (independent DEV)",
+ "branch": "research/nous-jepa-f012-generative-learning",
+ "base_commit": "b20e4d6",
+ "budget": {
+  "total_cpu_h": 24,
+  "job_cap_cpu_min": 20,
+  "enforcement": "runner12.py (logic of R011 runner11 unchanged): Job Objects (OS per-process 1.05 cap, per-tree remaining budget, KILL_ON_JOB_CLOSE), LAUNCH reservation / END ledger incl. failed and killed jobs, soft cap 0.92, STOP file, code snapshot per run; probes metered by meter12.py",
+  "experiment_lines_cpu_h": {
+   "P0+probes+R011 sec.9 check": 1.5,
+   "K (content discrimination)": 6.0,
+   "Q (quantisation)": 2.0,
+   "L (multi-life)": 6.0,
+   "F (inquiry, optional)": 2.5,
+   "reserve": 6.0
+  },
+  "planning": "per-job CPU measured under parallel load (R011 lesson: about 2x CPU-time inflation at full hyperthread load); workers <= 8 on 16 logical CPUs"
+ },
+ "allowed": [
+  "closed-form computation",
+  "new architecture implementation (rkl2)",
+  "small DEV experiments",
+  "read-only use of R011 code and snapshots"
+ ],
+ "not_allowed_without_further_approval": [
+  "any gradient training run",
+  "exceeding 24 CPU-h or an experiment line",
+  "confirmatory experiments",
+  "official branch merge",
+  "official model / seed / frozen code / verdict / registry changes",
+  "starting R013"
+ ],
+ "information_boundary": "Core modules code/rkl2/* never import worlds / evaluators / experiment code (P0 static scan); EVALUATOR_ONLY: worlds12.py (hidden mechanism signals, physics kernels, mechanism-to-module matching used for ablation and formation)",
+ "statistics": "unit = independent universe root or chain; per-unit log ratio, 95% t-interval; SUPPORT / SUPERIOR_SMALL / NONINFERIOR (margin 1.10) / INFERIOR / UNRESOLVED"
+}

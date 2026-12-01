@@ -1,0 +1,15 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-012",
+ "total_cpu_h": 24.0,
+ "stop_new_margin_cpu_h": 0.5,
+ "default_job_cap_s": 1200,
+ "rules": [
+  "every job runs in its own process under runner12.py inside two Windows Job Objects (tree: OS per-job user-time limit = remaining budget; job: OS per-process limit = 1.05 cap), both KILL_ON_JOB_CLOSE: killing the runner kills the tree",
+  "LAUNCH record (reservation = cap) before start, END record with measured CPU after; open reservations of dead runners are charged at full cap (reconcile)",
+  "a launch needs committed + cap <= total - margin and <= the experiment line given with --exp-budget-h",
+  "soft cap at 0.92 x cap inside the job saves partial state; hard kill at the cap (runner) and at 1.05 cap (OS)",
+  "jobs run from a frozen code snapshot; budgets are planned from per-job CPU measured under parallel load, not from solo probes",
+  "exceeding 24 CPU-h or an experiment line needs prior user approval"
+ ],
+ "registered_utc": "2026-12-01"
+}

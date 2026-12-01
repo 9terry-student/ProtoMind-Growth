@@ -1,0 +1,14 @@
+{
+ "entries": [
+  {
+   "id": "D12-01",
+   "what": "RKL-2 core written: KSE (knowledge-shaped evidence on a fixed FIR span, generic iso/TC prior + SBL over knowledge directions), time-ordered sequential code (hyperparameters, active knowledge set and weights from earlier blocks only), knowledge-generated gates, quantisation candidates (reuse / compose / shift-edit / delay / rational / SEL grid / refined), evaluator-local forward values (uid)",
+   "when": "before P0"
+  },
+  {
+   "id": "D12-02",
+   "what": "dev probes 981011/981012 only: (a) block-0 rows of a forward latent column were 0, which corrupted the forward readout (SSE 40 vs 0.9): block 0 now gets its own fit (never a predicted block); (b) rational distillation: Prony init + pole refinement on the data; (c) storage-aware MDL: a latent stored as knowledge pays 1/2 d_eff log n (d_eff from the evidence fit) because a future life must store it without this life's data; exact / structured forms pay their own description; (d) working representation: when no stored form compresses, a latent with positive sequential gain is used for prediction but not stored as knowledge; (e) structural proposals decoupled from the KSE prior (cosine proposals when the prior is off)",
+   "when": "before any experiment launch; probe roots excluded"
+  }
+ ]
+}
