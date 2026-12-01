@@ -8,3 +8,10 @@
 - gradient: `registry_r010/GRADIENT_PATH_REGISTRATION_R010.json` 등록됨, **사용자 별도 승인 전 실행 금지**.
 - 시드: 975001–977999 (충돌 검사 PASS). 블록은 `SEED_ALLOCATION_R010.json`.
 - 상태: `R010_EXECUTION_STATE.json`. 설계 변경: `registry_r010/R010_DESIGN_LOG.json`.
+
+## 종료 상태 (2026-12-01)
+
+- R010 종료 DEV. 요약 `NOUS_JEPA_R010_00_EXECUTIVE_SUMMARY_KO.md`, 판정 `R010_HYPOTHESES_AND_VERDICTS.json`, 비용 `analysis_r010/COST.json`.
+- 원자료 zip·번들: Drive `Claude outputs/FOUNDATION_010_INTEGRATED_LEARNING/R010_FINAL_*`.
+- 운영 교훈: 실행기 부모만 죽이지 말 것(정지 파일 사용), 실행 중 코드 편집 금지(스냅샷 실행), 단일 루트 탐색은 꼬리를 과소평가.
+- 다음: R011 (05 문서) — 승인 전 시작 금지.

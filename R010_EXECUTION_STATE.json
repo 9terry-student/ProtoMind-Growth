@@ -1,9 +1,40 @@
 {
  "study": "NOUS-JEPA-FOUNDATION-010",
- "status": "RUNNING (DEV)",
- "updated_utc": "2026-12-01T01:30Z",
- "done": ["workspace+branch", "seed check PASS 975001-977999", "runner self-test (soft/hard cap, failure, budget stop)", "P0 RKL-0 all PASS", "registries"],
- "running": ["X0 (70 jobs)", "AB (288 jobs, line 7 CPU-h)"],
- "next": ["gradient approval question", "C cost-aware units", "D OMEGA temporal", "E multi-life", "F inquiry", "docs"],
- "cpu_ledger": "runs_r010/CPU_LEDGER.jsonl"
+ "status": "CLOSED (independent DEV)",
+ "updated_utc": "2026-12-01",
+ "branch": "research/nous-jepa-f010-integrated-learning",
+ "base": "5df72de",
+ "experiments": {
+  "X0": "70 planned; comp8 40/40, comp8h 7 (6 over-cap orphans, F10-03)",
+  "AB": "252/252 (7 roots x 2 worlds x 3 ne x 6 arms) + 4 superseded re-run",
+  "G": "50/50 (gradient, approved)",
+  "C": "c1 8/8, c2 86/88 OK + 2 KILLED_CAP (R009 units, by design)",
+  "D": "48/48",
+  "E": "25/25",
+  "E4": "14/15 (exploratory; 1 not run: exp budget line)",
+  "F": "40/40",
+  "I": "10/10"
+ },
+ "cpu": {
+  "total_cpu_h": 18.936,
+  "budget_cpu_h": 30,
+  "by_exp_cpu_h": {
+   "selftest": 0.008,
+   "x0": 6.8,
+   "PROBE": 0.287,
+   "ab": 5.841,
+   "c1": 0.234,
+   "c2": 1.598,
+   "e": 1.575,
+   "f": 0.566,
+   "g": 1.012,
+   "d": 0.126,
+   "i": 0.534,
+   "e4": 0.357
+  },
+  "over_cap_jobs": 6,
+  "gradient_cpu_h": 1.012
+ },
+ "verdicts": "R010_HYPOTHESES_AND_VERDICTS.json",
+ "next": "R011 (RKL-1: input-dependent state representations, long lift, prequential unification) proposed in doc 05; NOT started without approval"
 }

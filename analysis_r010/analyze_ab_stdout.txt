@@ -6,16 +6,17 @@ excluded (code sha): []
   rkl_raw  n=7 y=0.0112 cpu=144 formed={'gen1': 6, 'gen2': 6, 'gen3': 5, 'gen4': 6, 'side': 7} ops=0.4 lat=2.7
   rkl_nod  n=7 y=0.0123 cpu=258 formed={'gen1': 3, 'gen2': 3, 'gen3': 5, 'gen4': 6, 'side': 7} ops=0.0 lat=2.4
   direct   n=7 y=0.0334 cpu=77
-  gru      n=3 y=0.0499 cpu=11
-  rkl_g    n=2 y=0.0138 cpu=210 formed={'gen1': 1, 'gen2': 1, 'gen3': 2, 'gen4': 2, 'side': 2} ops=0.0 lat=1.0
+  gru      n=5 y=0.0545 cpu=11
+  rkl_g    n=5 y=0.0110 cpu=218 formed={'gen1': 4, 'gen2': 4, 'gen3': 4, 'gen4': 5, 'side': 5} ops=0.2 lat=2.2
     rkl/cps0       0.804 [0.617, 1.047] 4/7 NONINFERIOR
     rkl/cps0T      0.807 [0.624, 1.043] 4/7 NONINFERIOR
     rkl/direct     0.352 [0.214, 0.580] 7/7 SUPPORT
     rkl/rkl_raw    1.007 [0.971, 1.044] 2/7 NONINFERIOR
     rkl/rkl_nod    0.869 [0.698, 1.081] 4/7 NONINFERIOR
     cps0T/cps0     0.996 [0.976, 1.016] 2/7 NONINFERIOR
-    rkl/gru        0.137 [0.040, 0.477] 3/3 SUPPORT
-    direct/gru     0.329 [0.067, 1.621] 3/3 UNRESOLVED
+    rkl/gru        0.150 [0.085, 0.264] 5/5 SUPPORT
+    rkl_g/rkl      0.985 [0.945, 1.027] 1/5 NONINFERIOR
+    direct/gru     0.439 [0.207, 0.933] 5/5 SUPPORT
 == comp8h_ne16
   cps0     n=7 y=0.0159 cpu=31 formed={'gen1': 3, 'gen2': 3, 'gen3': 3, 'gen4': 6, 'side': 7} ops=0.0 lat=0.0
   cps0T    n=7 y=0.0161 cpu=60 formed={'gen1': 3, 'gen2': 3, 'gen3': 4, 'gen4': 5, 'side': 7} ops=10.0 lat=0.0
@@ -23,17 +24,17 @@ excluded (code sha): []
   rkl_raw  n=7 y=0.0159 cpu=40 formed={'gen1': 3, 'gen2': 3, 'gen3': 3, 'gen4': 6, 'side': 7} ops=0.1 lat=0.1
   rkl_nod  n=7 y=0.0159 cpu=69 formed={'gen1': 3, 'gen2': 3, 'gen3': 3, 'gen4': 6, 'side': 7} ops=0.0 lat=0.6
   direct   n=7 y=0.1260 cpu=7
-  gru      n=3 y=0.0855 cpu=8
-  rkl_g    n=3 y=0.0124 cpu=89 formed={'gen1': 2, 'gen2': 2, 'gen3': 2, 'gen4': 3, 'side': 3} ops=0.3 lat=0.0
+  gru      n=5 y=0.1895 cpu=8
+  rkl_g    n=5 y=0.0159 cpu=89 formed={'gen1': 3, 'gen2': 3, 'gen3': 2, 'gen4': 5, 'side': 5} ops=0.2 lat=0.0
     rkl/cps0       0.988 [0.967, 1.009] 2/7 NONINFERIOR
     rkl/cps0T      0.944 [0.877, 1.017] 4/7 NONINFERIOR
     rkl/direct     0.121 [0.074, 0.198] 7/7 SUPPORT
     rkl/rkl_raw    0.982 [0.947, 1.018] 2/7 NONINFERIOR
     rkl/rkl_nod    1.000 [0.998, 1.001] 1/7 NONINFERIOR
     cps0T/cps0     1.046 [0.979, 1.119] 3/7 UNRESOLVED
-    rkl/gru        0.084 [0.022, 0.326] 3/3 SUPPORT
-    rkl_g/rkl      1.000 [1.000, 1.000] 0/3 NONINFERIOR
-    direct/gru     0.706 [0.564, 0.883] 3/3 SUPPORT
+    rkl/gru        0.081 [0.050, 0.131] 5/5 SUPPORT
+    rkl_g/rkl      1.000 [1.000, 1.000] 0/5 NONINFERIOR
+    direct/gru     0.750 [0.523, 1.078] 4/5 NONINFERIOR
 == comp8h_ne8
   cps0     n=7 y=0.0157 cpu=22 formed={'gen1': 2, 'gen2': 3, 'gen3': 6, 'gen4': 6, 'side': 7} ops=0.0 lat=0.0
   cps0T    n=7 y=0.0162 cpu=39 formed={'gen1': 2, 'gen2': 3, 'gen3': 5, 'gen4': 5, 'side': 7} ops=10.0 lat=0.0
@@ -41,15 +42,15 @@ excluded (code sha): []
   rkl_raw  n=7 y=0.0157 cpu=27 formed={'gen1': 2, 'gen2': 3, 'gen3': 6, 'gen4': 6, 'side': 7} ops=0.0 lat=0.0
   rkl_nod  n=7 y=0.0157 cpu=49 formed={'gen1': 2, 'gen2': 3, 'gen3': 6, 'gen4': 6, 'side': 7} ops=0.0 lat=0.3
   direct   n=7 y=0.1249 cpu=3
-  gru      n=3 y=0.1371 cpu=9
+  gru      n=5 y=0.1736 cpu=7
     rkl/cps0       0.964 [0.892, 1.041] 2/7 NONINFERIOR
     rkl/cps0T      0.952 [0.851, 1.066] 3/7 NONINFERIOR
     rkl/direct     0.090 [0.036, 0.223] 7/7 SUPPORT
     rkl/rkl_raw    0.964 [0.892, 1.041] 2/7 NONINFERIOR
     rkl/rkl_nod    1.006 [0.991, 1.022] 0/7 NONINFERIOR
     cps0T/cps0     1.012 [0.891, 1.150] 3/7 UNRESOLVED
-    rkl/gru        0.072 [0.027, 0.194] 3/3 SUPPORT
-    direct/gru     0.790 [0.352, 1.770] 3/3 UNRESOLVED
+    rkl/gru        0.073 [0.039, 0.136] 5/5 SUPPORT
+    direct/gru     1.065 [0.259, 4.376] 4/5 UNRESOLVED
 == tw_ne64
   cps0     n=7 y=0.0187 cpu=98 formed={'delay': 0, 'window': 7, 'osc': 0, 'hid': 3, 'hidprod': 4} ops=0.0 lat=0.0
   cps0T    n=7 y=0.0060 cpu=87 formed={'delay': 7, 'window': 7, 'osc': 0, 'hid': 3, 'hidprod': 4} ops=10.0 lat=0.0
@@ -57,14 +58,17 @@ excluded (code sha): []
   rkl_raw  n=7 y=0.0033 cpu=159 formed={'delay': 7, 'window': 7, 'osc': 0, 'hid': 5, 'hidprod': 6} ops=4.3 lat=1.4
   rkl_nod  n=7 y=0.0045 cpu=227 formed={'delay': 0, 'window': 7, 'osc': 0, 'hid': 3, 'hidprod': 4} ops=0.0 lat=6.6
   direct   n=7 y=0.0081 cpu=47
-  gru      n=2 y=0.0166 cpu=15
-  rkl_g    n=2 y=0.0018 cpu=190 formed={'delay': 2, 'window': 2, 'osc': 0, 'hid': 2, 'hidprod': 2} ops=4.0 lat=1.0
+  gru      n=5 y=0.0194 cpu=15
+  rkl_g    n=5 y=0.0023 cpu=185 formed={'delay': 5, 'window': 5, 'osc': 0, 'hid': 3, 'hidprod': 4} ops=4.2 lat=1.2
     rkl/cps0       0.193 [0.111, 0.335] 7/7 SUPPORT
     rkl/cps0T      0.567 [0.347, 0.927] 6/7 SUPPORT
     rkl/direct     0.429 [0.286, 0.643] 7/7 SUPPORT
     rkl/rkl_raw    1.032 [0.856, 1.245] 4/7 UNRESOLVED
     rkl/rkl_nod    0.731 [0.561, 0.951] 7/7 SUPPORT
     cps0T/cps0     0.340 [0.288, 0.402] 7/7 SUPPORT
+    rkl/gru        0.126 [0.078, 0.202] 5/5 SUPPORT
+    rkl_g/rkl      0.993 [0.972, 1.013] 1/5 NONINFERIOR
+    direct/gru     0.307 [0.233, 0.405] 5/5 SUPPORT
 == tw_ne16
   cps0     n=7 y=0.0194 cpu=27 formed={'delay': 0, 'window': 7, 'osc': 0, 'hid': 2, 'hidprod': 3} ops=0.0 lat=0.0
   cps0T    n=7 y=0.0062 cpu=30 formed={'delay': 7, 'window': 7, 'osc': 0, 'hid': 2, 'hidprod': 3} ops=10.0 lat=0.0
@@ -72,14 +76,17 @@ excluded (code sha): []
   rkl_raw  n=7 y=0.0052 cpu=43 formed={'delay': 7, 'window': 7, 'osc': 0, 'hid': 3, 'hidprod': 4} ops=2.9 lat=0.7
   rkl_nod  n=7 y=0.0064 cpu=67 formed={'delay': 0, 'window': 7, 'osc': 0, 'hid': 2, 'hidprod': 3} ops=0.0 lat=3.3
   direct   n=7 y=0.0324 cpu=4
-  gru      n=2 y=0.0380 cpu=10
-  rkl_g    n=2 y=0.0025 cpu=99 formed={'delay': 2, 'window': 2, 'osc': 0, 'hid': 1, 'hidprod': 1} ops=3.0 lat=0.5
+  gru      n=5 y=0.0635 cpu=9
+  rkl_g    n=5 y=0.0028 cpu=97 formed={'delay': 5, 'window': 5, 'osc': 0, 'hid': 2, 'hidprod': 3} ops=3.0 lat=0.8
     rkl/cps0       0.267 [0.191, 0.375] 7/7 SUPPORT
     rkl/cps0T      0.846 [0.710, 1.008] 7/7 NONINFERIOR
     rkl/direct     0.179 [0.112, 0.284] 7/7 SUPPORT
     rkl/rkl_raw    1.089 [0.838, 1.416] 4/7 UNRESOLVED
     rkl/rkl_nod    0.793 [0.676, 0.930] 7/7 SUPPORT
     cps0T/cps0     0.316 [0.261, 0.384] 7/7 SUPPORT
+    rkl/gru        0.071 [0.042, 0.120] 5/5 SUPPORT
+    rkl_g/rkl      1.000 [1.000, 1.000] 0/5 NONINFERIOR
+    direct/gru     0.383 [0.237, 0.620] 5/5 SUPPORT
 == tw_ne8
   cps0     n=7 y=0.0212 cpu=17 formed={'delay': 0, 'window': 7, 'osc': 0, 'hid': 2, 'hidprod': 3} ops=0.0 lat=0.0
   cps0T    n=7 y=0.0059 cpu=17 formed={'delay': 7, 'window': 7, 'osc': 0, 'hid': 2, 'hidprod': 3} ops=10.0 lat=0.0
@@ -87,14 +94,14 @@ excluded (code sha): []
   rkl_raw  n=7 y=0.0061 cpu=27 formed={'delay': 7, 'window': 7, 'osc': 0, 'hid': 2, 'hidprod': 3} ops=2.1 lat=0.0
   rkl_nod  n=7 y=0.0074 cpu=53 formed={'delay': 0, 'window': 7, 'osc': 0, 'hid': 2, 'hidprod': 3} ops=0.0 lat=2.9
   direct   n=7 y=0.0609 cpu=2
-  gru      n=3 y=0.0576 cpu=8
+  gru      n=5 y=0.0946 cpu=8
     rkl/cps0       0.258 [0.167, 0.400] 7/7 SUPPORT
     rkl/cps0T      0.859 [0.589, 1.254] 4/7 UNRESOLVED
     rkl/direct     0.083 [0.039, 0.178] 7/7 SUPPORT
     rkl/rkl_raw    0.877 [0.651, 1.181] 6/7 UNRESOLVED
     rkl/rkl_nod    0.753 [0.581, 0.975] 7/7 SUPPORT
     cps0T/cps0     0.301 [0.249, 0.364] 7/7 SUPPORT
-    rkl/gru        0.065 [0.027, 0.155] 3/3 SUPPORT
-    direct/gru     0.589 [0.141, 2.463] 2/3 UNRESOLVED
+    rkl/gru        0.047 [0.019, 0.115] 5/5 SUPPORT
+    direct/gru     0.620 [0.321, 1.196] 3/5 UNRESOLVED
 H10-6 {"comp8h": {"inside": {"attempts": 290, "admits": 8, "rate": 0.027586206896551724}, "outside": {"attempts": 116, "admits": 17, "rate": 0.14655172413793102}, "none": {"attempts": 58, "admits": 0, "rate": 0.0}}, "tw": {"inside": {"attempts": 237, "admits": 0, "rate": 0.0}, "outside": {"attempts": 316, "admits": 81, "rate": 0.2563291139240506}, "none": {"attempts": 0, "admits": 0, "rate": 0.0}}}
-[meter] analyze_ab rc=0 cpu=0.4s wall=1.0s ledger=17.034h
+[meter] analyze_ab rc=0 cpu=0.4s wall=0.5s ledger=18.936h
