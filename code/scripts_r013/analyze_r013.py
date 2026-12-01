@@ -91,6 +91,42 @@ def audit_m(d, arm, last):
     return rec
 
 
+def rev_stats(d, arm):
+    rv = dict(chains=0, delay_revision_chains=0, other_revision_chains=0, reactivate_chains=0, events=collections.Counter(), detail=[])
+    for root, r in d.get(arm, {}).items():
+        rv["chains"] += 1; types = {}
+        for l in r["lives"]:
+            for x in (l.get("audit") or {}).get("rev_detail", []):
+                types[x["cid"]] = x["type"]
+        dl, ot, re_ = False, False, False
+        for g in (3, 4):
+            for e in r["lives"][g].get("consolidate", {}).get("events", []):
+                if e["event"] in ("revision_identified", "promote"):
+                    t = types.get(e.get("concept", e.get("cid")))
+                    dl |= t == "delay"; ot |= t not in ("delay", None)
+        for g in (5, 6):
+            re_ |= any(e["event"] == "reactivate" for e in r["lives"][g].get("consolidate", {}).get("events", []))
+        for l in r["lives"]:
+            rv["events"].update(e["event"] for e in (l.get("consolidate") or {}).get("events", []))
+        rv["delay_revision_chains"] += int(dl); rv["other_revision_chains"] += int(ot); rv["reactivate_chains"] += int(re_)
+        rv["detail"].append(dict(root=root, delay_rev=dl, other_rev=ot, reactivate=re_))
+    rv["events"] = dict(rv["events"]); return rv
+
+
+def inj_stats(d, arm):
+    inj = dict(chains=0, retired_within2=0, used_lives=0, inj_lives=0, detail=[])
+    for root, r in d.get(arm, {}).items():
+        inj["chains"] += 1; st = [r["lives"][g].get("injected_status") or {} for g in range(len(r["lives"]))]
+        cids = sorted(st[1]) if len(st) > 1 else []
+        ret = all(any(s.get(c) and all(x == "retired" for x in s[c]) for s in st[1:4]) for c in cids) if cids else False
+        inj["retired_within2"] += int(ret)
+        for g in range(1, len(r["lives"])):
+            live = [c for c in cids if st[g].get(c) and not all(x == "retired" for x in st[g][c])] if g > 1 else cids
+            inj["inj_lives"] += len(live); inj["used_lives"] += len([c for c in r["lives"][g].get("injected_used", []) if c in cids])
+        inj["detail"].append(dict(root=root, status=st))
+    return inj
+
+
 def chain_exp(exp, nl, comps):
     d = load(exp); out = dict(n={a: len(v) for a, v in d.items()}, comparisons={}, per_life={}, cpu={})
     for name, (a, b, lives) in comps.items():
@@ -127,36 +163,8 @@ def main(exps):
                                    "kal/rkl2 (5-6)": ("kal", "rkl2", [5, 6]), "kal/fresh (5-6)": ("kal", "fresh", [5, 6]), "kal/fresh (1-2)": ("kal", "fresh", [1, 2]),
                                    "kal_inj/kal (1-3)": ("kal_inj", "kal", [1, 2, 3]), "rkl2_inj/rkl2 (1-3)": ("rkl2_inj", "rkl2", [1, 2, 3]),
                                    "kal_inj/fresh (1-3)": ("kal_inj", "fresh", [1, 2, 3])})
-        rv = dict(chains=0, delay_revision_chains=0, other_revision_chains=0, reactivate_chains=0, events=collections.Counter(), detail=[])
-        for root, r in d.get("kal", {}).items():
-            rv["chains"] += 1; types = {}
-            for l in r["lives"]:
-                for x in (l.get("audit") or {}).get("rev_detail", []):
-                    types[x["cid"]] = x["type"]
-            dl, ot, re_ = False, False, False
-            for g in (3, 4):
-                for e in r["lives"][g].get("consolidate", {}).get("events", []):
-                    if e["event"] in ("revision_identified", "promote"):
-                        t = types.get(e.get("concept", e.get("cid")))
-                        dl |= t == "delay"; ot |= t not in ("delay", None)
-            for g in (5, 6):
-                re_ |= any(e["event"] == "reactivate" for e in r["lives"][g].get("consolidate", {}).get("events", []))
-            for l in r["lives"]:
-                rv["events"].update(e["event"] for e in (l.get("consolidate") or {}).get("events", []))
-            rv["delay_revision_chains"] += int(dl); rv["other_revision_chains"] += int(ot); rv["reactivate_chains"] += int(re_)
-            rv["detail"].append(dict(root=root, delay_rev=dl, other_rev=ot, reactivate=re_))
-        rv["events"] = dict(rv["events"]); o["revision"] = rv
-        inj = dict(chains=0, retired_within2=0, used_lives=0, inj_lives=0, detail=[])
-        for root, r in d.get("kal_inj", {}).items():
-            inj["chains"] += 1; st = [r["lives"][g].get("injected_status") or {} for g in range(len(r["lives"]))]
-            cids = sorted(st[1]) if len(st) > 1 else []
-            ret = all(any(s.get(c) and all(x == "retired" for x in s[c]) for s in st[1:4]) for c in cids) if cids else False
-            inj["retired_within2"] += int(ret)
-            for g in range(1, len(r["lives"])):
-                live = [c for c in cids if st[g].get(c) and not all(x == "retired" for x in st[g][c])] if g > 1 else cids
-                inj["inj_lives"] += len(live); inj["used_lives"] += len([c for c in r["lives"][g].get("injected_used", []) if c in cids])
-            inj["detail"].append(dict(root=root, status=st))
-        o["injection"] = inj; res["R"] = o
+        o["revision"] = rev_stats(d, "kal"); o["injection"] = inj_stats(d, "kal_inj")
+        res["R"] = o
     if "t" in exps:
         d = load("t"); o = dict(n={a: len(v) for a, v in d.items()}, comparisons={}, utilisation={})
         for n in ("1", "2", "4"):
@@ -169,6 +177,21 @@ def main(exps):
                 u = [np.mean([v for v in r["children"][n]["uses_parent"].values()]) for r in d[a].values() if r["children"][n]["uses_parent"]]
                 o["utilisation"][f"n{n} {a}"] = float(np.mean(u)) if u else None
         res["T"] = o
+    if "rs" in exps:
+        d = load("r"); d.update(load("rs")); o = dict(n={a: len(v) for a, v in d.items()}, comparisons={})
+        for name, (a, b, L) in {"kal_strict/kal (1-6)": ("kal_strict", "kal", [1, 2, 3, 4, 5, 6]), "kal_strict/fresh (3-4)": ("kal_strict", "fresh", [3, 4]),
+                                "kal_strict/fresh (5-6)": ("kal_strict", "fresh", [5, 6]), "kal_strict/kal_norev (5-6)": ("kal_strict", "kal_norev", [5, 6]),
+                                "kal_strict/fresh (1-6)": ("kal_strict", "fresh", [1, 2, 3, 4, 5, 6]), "kal_strict_inj/kal_strict (1-3)": ("kal_strict_inj", "kal_strict", [1, 2, 3]),
+                                "kal_strict_inj/kal_inj (1-3)": ("kal_strict_inj", "kal_inj", [1, 2, 3])}.items():
+            o["comparisons"][name] = ratio(d, a, b, L)
+        o["revision"] = rev_stats(d, "kal_strict"); o["injection"] = inj_stats(d, "kal_strict_inj"); res["RS"] = o
+    if "ms" in exps:
+        d = load("m"); d.update(load("ms")); o = dict(n={a: len(v) for a, v in d.items()}, comparisons={})
+        for name, (a, b, L) in {"kal_strict/kal": ("kal_strict", "kal", L15), "kal_strict/fresh": ("kal_strict", "fresh", L15),
+                                "kal_strict/kal_rand": ("kal_strict", "kal_rand", L15), "kal_strict/fresh_n4 (2-5)": ("kal_strict", "fresh_n4", L25)}.items():
+            o["comparisons"][name] = ratio(d, a, b, L)
+        o["novel"] = dict(kal_strict_fresh=ratio_split(d, "kal_strict", "fresh", L15, True))
+        o["audit_kal_life5"] = audit_m(d, "kal_strict", 5); res["MS"] = o
     if "ff" in exps:
         d = load("ff"); o = dict(n={a: len(v) for a, v in d.items()}, comparisons={})
         f = lambda r, L: float(np.exp(np.mean([np.log(max(s["nmse_next_geo"], 1e-12)) for s in r["steps"]])))
@@ -218,4 +241,4 @@ def main(exps):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or ["m", "l2", "n", "r", "t", "ff", "x"])
+    main(sys.argv[1:] or ["m", "l2", "n", "r", "t", "ff", "x", "rs", "ms"])

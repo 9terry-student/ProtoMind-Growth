@@ -25,3 +25,11 @@
 | n | 공통 구조 없음 (음성 대조) 3 팔 × 8 | 984301–308 |
 | ff | 완전 전향 (에피소드 단위) 3 팔 × 12 | 984611–622 |
 | x | 비선형 구성 (사건·곱) 4 팔 × 8 | 984631–638 |
+
+## 상태: R013 종료 (DEV)
+- 실험 (모두 완료; T 는 실험 줄로 102/120): m 84, t 102, r 60, l2 48, n 24, ff 36, x 32, rs 20 (사후), ms 12 (사후). 동결 스냅샷 v1/v2/v3.
+- 분석 `analysis_r013/R013_ANALYSIS.json`, 요약 `R013_SUMMARY.txt`; 판정 `R013_HYPOTHESES_AND_VERDICTS.json` (지지 2 · 부분 5 · 불지지 6 + 사후 탐색 기록).
+- 문서 00–05 (KO). CPU 13.82 / 24 h — 남은 예산은 사용하지 않음.
+- 재현: `cd code && python scripts_r013/analyze_r013.py && python scripts_r013/build_verdicts_r013.py`; 패키지 `python scripts_r013/package_r013.py OUT`.
+- R014 (공동 설명·반사실 신용·예측하는 이론·개입에 의한 정체성·새 원시 족; gradient 는 승인 시) 는 05 문서에 제안만 — 별도 승인 전 시작 금지.
+- 교훈: 실행 전 각 실험 줄에 대해 "예상 CPU + workers × cap ≤ 줄" 을 스크립트로 검사할 것 (F13-07).
