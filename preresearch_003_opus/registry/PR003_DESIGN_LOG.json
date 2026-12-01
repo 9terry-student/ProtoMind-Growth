@@ -1,0 +1,24 @@
+{
+ "entries": [
+  {
+   "id": "D-PR3-01",
+   "when": "dev check before the full P4 run (dev seeds 987001-987003)",
+   "what": "first knowledge-conditioned latent minimised residual variance relative to total variance; a pole-0.55 cell still selected the action-driven source s1. Replaced by the dynamics-identity criterion w'R_cell w / w'R_free w (excess residual of the cell-constrained predictor over the free predictor), which equals 1 only for a source whose dynamics the cell knows (PR003-02 prop. 11)."
+  },
+  {
+   "id": "D-PR3-02",
+   "when": "after the full P5 run (post hoc, reported as such)",
+   "what": "the open-ended P5 variant let per-task complexity grow with time (3 -> 11 dims), so even the oracle degraded; it did not test continued growth. Corrected variant p5_open_v2: shared 2-dim base + a new 2-dim subspace every 8 tasks, constant 4 dims per task. Both variants are reported."
+  },
+  {
+   "id": "D-PR3-03",
+   "when": "analysis",
+   "what": "P2 first summary measured the LCN TESTED REFERENCE value, not its predictive belief; the predictive belief (posterior with the borrowed belief as non-evidential prior before falsification, own-evidence estimate after) is recomputed from the logged messages in analyze_pr003.py. Both are reported."
+  },
+  {
+   "id": "D-PR3-04",
+   "when": "dev check P2 (R013 dev roots 984017-984018)",
+   "what": "the local pole estimator converged to a wrong local optimum (0.3 vs true 0.77): the profile likelihood in the pole is sharply multimodal with the target's own lag in the design. Fixed by a global grid (step 0.01) before refinement."
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "study": "NOUS-ARCHITECTURE-PRERESEARCH-003-OPUS (independent mathematical pre-research)",
+ "branch": "research/nous-jepa-architecture-preresearch-003-opus",
+ "base_commit": "ca06284",
+ "budget_cpu_h": 4.0,
+ "enforcement": "meter_pr003.py: OS Job Object per run (1.05 x cap), LAUNCH/END ledger results/CPU_LEDGER.jsonl, refuses a run whose cap would exceed 4 CPU-h",
+ "allowed": [
+  "closed-form prototypes",
+  "read-only use of R013 code (rkl3, worlds13) and of Neon PR002 documents (no change to Neon's workspace)"
+ ],
+ "not_allowed": [
+  "gradient training (registration only)",
+  "R014 main study",
+  "confirmatory experiments",
+  "official branch merge or official model/seed/registry changes"
+ ],
+ "information_boundary": "lcn/ (Core library) never imports worlds or prototype drivers; true parameters / sources are EVALUATOR_ONLY and used only for errors"
+}
