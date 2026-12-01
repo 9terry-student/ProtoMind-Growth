@@ -28,9 +28,10 @@ TOL_MERGE = {"pole": 0.03, "pair": (0.03, 0.05), "zero": 0.06, "zpair": (0.06, 0
 
 class Config:
     def __init__(self, targets=(3, 4, 5, 6), n_src=3, m=3, max_feat=2, beam=24, top_refine=6, ablate=(), check=None,
-                 max_units=14, free=True, templates=True):
+                 max_units=14, free=True, templates=True, ctxshift=False, unit_templates=False):
         self.targets, self.n_src, self.m, self.max_feat, self.beam, self.top_refine = list(targets), n_src, m, max_feat, beam, top_refine
         self.ablate, self.check, self.max_units, self.free, self.templates = tuple(ablate), (check or (lambda: None)), max_units, free, templates
+        self.ctxshift, self.unit_templates = ctxshift, unit_templates
 
 
 def fvals(lib, vals, word):
@@ -42,6 +43,10 @@ def fvals(lib, vals, word):
         f = ("delay", int(v)) if t == "delay" else (t,) + tuple(float(x) for x in v)
         out += [f] * m
     return out
+
+
+def lib_shift(lib, t):
+    return lib.shift_of(t)
 
 
 class LCN0:
@@ -103,15 +108,19 @@ class LCN0:
         loc = (0.5 / 17.0) if abs(d - ref) <= 8 else 0.0
         return float(np.log(loc + 0.5 / DMAX))
 
+    def _value_logp(self, t, v):
+        """phi-level value prior of a new cell: 1/2 type template (shifted to the current context) + 1/2 uniform."""
+        tm = self.lib.templates.get(t) if (self.cfg.templates and "notemplate" not in self.cfg.ablate) else None
+        if tm is not None:
+            return float(np.logaddexp(np.log(0.5) + gauss_logpdf(v, _arr(tm["mu"]) + self.lib.shift_of(t), np.atleast_2d(tm["C"])), np.log(0.5) + F.uniform_logp(t)))
+        return F.uniform_logp(t)
+
     def _new_logp(self, t, v, crp=True):
-        """log prior density of a NEW cell value: CRP identity + type cost + template (phi level) or uniform."""
+        """log prior density of a NEW cell value: CRP identity + type cost + value prior."""
         lp = -np.log(N_TYPES) + (self._crp() if crp else 0.0)
         if t == "delay":
             return lp - np.log(DMAX)
-        tm = self.lib.templates.get(t) if (self.cfg.templates and "notemplate" not in self.cfg.ablate) else None
-        if tm is not None:
-            return lp + np.logaddexp(np.log(0.5) + gauss_logpdf(v, tm["mu"], np.atleast_2d(tm["C"])), np.log(0.5) + F.uniform_logp(t))
-        return lp + F.uniform_logp(t)
+        return lp + self._value_logp(t, v)
 
     # ================================================================== Laplace scoring of a candidate (cells refined by ML)
     def _score(self, ld, j, feats, vals, base_feats=(), refine=True):
@@ -151,11 +160,33 @@ class LCN0:
                 occ += base + self._new_logp(t, th); choice[cid] = ("new", None)
         for cid, (lp, kind, bid) in dchoice.items():
             occ += lp; choice[cid] = (kind, bid)
+        if self.cfg.unit_templates and self.lib.utemplates and "notemplate" not in self.cfg.ablate:
+            occ += self._unit_template_bonus(feats, vals)
         nfeat = len(feats); struct = nfeat * (np.log(self.cfg.n_src) + np.log(2))
         for f in feats:
             struct += self._word_cost(f)
         ll_post = self._ll(ld, j, feats, vals, fixed_cols)
         return dict(score=ll + occ - struct, ll=ll_post, ll_ml=ll, vals=vals, vals_ml=vals_ml, choice=choice, J=Js, feats=feats)
+
+    def _unit_template_bonus(self, feats, vals):
+        """replace independent value priors of NEW cells that form a known unit signature by the unit template mixture."""
+        bonus = 0.0
+        for f in feats:
+            new = [(c, m) for c, m in f["word"] if c not in self.lib.cells and vals[c][0] != "delay"]
+            for sig, ut in self.lib.utemplates.items():
+                pick = []; used = set()
+                for t_ in ut["types"]:
+                    cand = [c for c, m in new if vals[c][0] == t_ and c not in used]
+                    if not cand:
+                        pick = None; break
+                    pick.append(cand[0]); used.add(cand[0])
+                if not pick:
+                    continue
+                x = np.concatenate([_arr(vals[c][1]) - self.lib.shift_of(vals[c][0]) for c in pick])
+                ind = sum(self._value_logp(vals[c][0], _arr(vals[c][1])) for c in pick)
+                jnt = gauss_logpdf(x, ut["mu"], np.atleast_2d(ut["C"]))
+                bonus += float(np.logaddexp(np.log(0.5) + jnt, np.log(0.5) + ind) - ind); break
+        return bonus
 
     def _word_cost(self, f):
         """-log P(word | schema): known units by schema frequency, new cells are paid for in _new_logp."""
@@ -436,6 +467,51 @@ class LCN0:
 
     # ================================================================== a life
     def learn(self, O, A, ctx, lineage=None):
+        if not self.cfg.ctxshift or "noctxshift" in self.cfg.ablate:
+            return self._learn(O, A, ctx, lineage)
+        import copy as _cp
+        snap = _cp.deepcopy(self.lib); self.lib.cur_shift = {}
+        rec = self._learn(O, A, ctx, lineage)
+        sh = self._estimate_shift(ctx)
+        if not sh:
+            rec["shift"] = {}; return rec
+        n_eval = self.n_eval; self.lib = snap; self.lib.cur_shift = sh; self.lib.shifts[ctx] = {k: list(map(float, v)) for k, v in sh.items()}
+        self.log = self.log[:-1]
+        rec2 = self._learn(O, A, ctx, lineage); rec2["shift"] = self.lib.shifts[ctx]; rec2["pass1_targets"] = rec["targets"]
+        self.lib.cur_shift = {}
+        return rec2
+
+    def _estimate_shift(self, ctx):
+        """per-type context shift from OLD cells used in this context: own ML estimate minus their base reference
+        (J-weighted); kept only if the Laplace evidence favours a shift over none (+ log 1/alpha)."""
+        lib = self.lib; users = self._users(); acc = {}
+        for cid in users:
+            c = lib.cells[cid]; t = c["type"]
+            if t == "delay" or c["born"] == ctx or cid not in self.vals_ml or cid not in self._comp_cache:
+                continue
+            br = [x for x in self._comp_cache[cid] if x[1] == "branch"]          # references BEFORE this context
+            if not br:
+                continue
+            _, _, _, mu, C = max(br, key=lambda x: x[0])
+            J = np.zeros((NPAR[t], NPAR[t]))
+            for j in users[cid]:
+                J += self._info(self.ld, j, self.S[j], self.vals_ml, cid, [])
+            acc.setdefault(t, []).append((_arr(self.vals_ml[cid]) - _arr(mu), np.linalg.inv(J) + np.atleast_2d(C)))
+        out = {}
+        for t, xs in acc.items():
+            if len(xs) < 2:                       # a shared context effect needs >= 2 cells that agree (else identity change)
+                continue
+            dd = np.stack([d for d, _ in xs]); med = np.median(dd, 0)
+            inl = [(d, V) for d, V in xs if np.all(np.abs(d - med) <= 3 * np.sqrt(np.diag(V)) + 0.02)]
+            if len(inl) < 2:
+                continue
+            P = sum(np.linalg.inv(V) for _, V in inl); s_ = np.linalg.solve(P, sum(np.linalg.inv(V) @ d for d, V in inl))
+            ll1 = sum(gauss_logpdf(d, s_, V) for d, V in inl); ll0 = sum(gauss_logpdf(d, np.zeros_like(d), V) for d, V in inl)
+            if ll1 - ll0 - 0.5 * len(s_) * np.log(len(inl) * 64.0) > np.log(1 / ALPHA):
+                out[t] = s_
+        return out
+
+    def _learn(self, O, A, ctx, lineage=None, final=True):
         t0 = time.process_time()
         lib = self.lib; ld = F.LifeData(O, A, self.cfg.n_src, self.cfg.m); self._tmp = [0]; self._cands = {}; self._comp_cache = {}
         vals = {}
@@ -466,6 +542,8 @@ class LCN0:
         self.vals_ml = vml; self.ld = ld
         self._joint(ld, vml, rec)
         self._tie_new(ld, rec, ctx)
+        if not final:
+            return rec
         self._commit_and_tension(ld, ctx, rec, lineage or dict(ctx=ctx))
         self._sleep(ctx, rec)
         lib.n_ctx += 1; rec["cpu_s"] = time.process_time() - t0; rec["n_eval"] = self.n_eval
@@ -667,7 +745,7 @@ class LCN0:
                 s = ll.get(str(int(b["d"])), -1e18)
             else:
                 k = len(est); S = np.linalg.inv(info + 1e-9 * np.eye(k))
-                s = gauss_logpdf(est, b["mu"], S + np.atleast_2d(b["V"]) + np.diag(_arr(b["psi"])) + np.diag([V_FLOOR[c["type"]]] * k))
+                s = gauss_logpdf(_arr(est) - lib_shift(self.lib, c["type"]), b["mu"], S + np.atleast_2d(b["V"]) + np.diag(_arr(b["psi"])) + np.diag([V_FLOOR[c["type"]]] * k))
             if best is None or s > best[0]:
                 best = (s, b["bid"])
         last = max(c["branches"], key=lambda b: max(b["ctxs"]))["bid"]
@@ -739,8 +817,8 @@ class LCN0:
                 lib.commit(cid, ctx, branch, est, info, js, dict(ctx=ctx), own=True, ll=ll); return dict(relax="R2_revise", old=d_old, new=d_new)
             nb = self._next_bid(cid); lib.commit(cid, ctx, nb, est, info, js, dict(ctx=ctx), own=True, ll=ll)
             return dict(relax="R1_branch", old=d_old, new=d_new, bid=nb)
-        k = NPAR[t]; ests = [_arr(e["est"]) for e in ctxs_b]; Js = [np.atleast_2d(e["J"]) for e in ctxs_b]
-        x_new = _arr(est); J_new = np.atleast_2d(info)
+        k = NPAR[t]; ests = [lib.base_est(e, t) for e in ctxs_b]; Js = [np.atleast_2d(e["J"]) for e in ctxs_b]
+        x_new = _arr(est) - lib.shift_of(t); J_new = np.atleast_2d(info)
         # SAME: one value for all contexts of the branch (ML pooled)
         allx, allJ = ests + [x_new], Js + [J_new]
         P = sum(allJ); mu_all = np.linalg.solve(P, sum(J @ x for J, x in zip(allJ, allx)))
@@ -860,6 +938,18 @@ class LCN0:
                     tm.setdefault(c["type"], []).append(_arr(b["mu"]))
         lib.templates = {t: dict(mu=np.mean(v, 0).tolist(), C=(np.cov(np.stack(v).T) + np.eye(len(v[0])) * 1e-3).tolist() if len(v) >= 2 else (np.eye(len(v[0])) * 0.01).tolist(), n=len(v))
                          for t, v in tm.items() if len(v) >= 2}
+        if self.cfg.unit_templates:
+            ut = {}
+            for u in lib.units.values():
+                mem = [lib.cells[c] for c, _ in u["members"]]
+                if u["status"] != "active" or any(m["status"] != "live" or not m["branches"] or m["type"] == "delay" for m in mem):
+                    continue
+                order = sorted(range(len(mem)), key=lambda i: mem[i]["type"])
+                sig = tuple(mem[i]["type"] for i in order)
+                x = np.concatenate([_arr(max(mem[i]["branches"], key=lambda b: len(b["ctxs"]))["mu"]) for i in order])
+                ut.setdefault(sig, []).append(x)
+            lib.utemplates = {sig: dict(types=list(sig), mu=np.mean(v, 0).tolist(), C=(np.cov(np.stack(v).T) + np.eye(len(v[0])) * 2e-4).tolist(), n=len(v))
+                              for sig, v in ut.items() if len(v) >= 3}
 
     def _without(self, feats, cid):
         """counterfactual structure: the cell removed (word factor dropped, gate cleared, empty feature dropped)."""

@@ -1,0 +1,18 @@
+{
+ "study": "F014 Track O - S2 open-world learner formation",
+ "registered": "2026-12-01, before any S2 run on roots 988101-988124 (dev: 988041 only)",
+ "world": "worlds_ow.py: 8 eras, 2 NEW mechanisms per era from a hidden generative structure phi (shared leak scale p*, shared resonance radius rho*, delay base unit u, notch family appearing only from era 4 with its own radius r*); unobserved regime B (eras 2,4,5,7) shifts every pole-like parameter; depth-2 tasks, fixed noise and episode length (difficulty held fixed)",
+ "evaluation": "probe = library COPY learns 4 tasks with the era's NEW mechanisms from 1 episode (2 x new o old, 2 x new o new'), 16 test episodes; the chain never trains on probes. Unit = world (24). Per-unit log ratio of geometric-mean probe NMSE vs lcn_fresh on the same probe data.",
+ "arms": {"lcn_full": "type + unit templates (phi level) + context-shift hierarchy", "lcn_noshift": "no context-shift hierarchy", "lcn_notemplate": "no type / unit templates", "lcn_fresh": "empty library (difficulty yardstick)"},
+ "hypotheses": {
+  "H-S2-1 learning-to-learn on wholly new mechanisms": "lcn_full / lcn_fresh on new o new' probes, eras 4-7 pooled: SUPPORT or SUPERIOR_SMALL; and the per-world slope of log(lcn_full/fresh) over eras 1-7 < 0 (t-interval upper < 0 = growth)",
+  "H-S2-2 phi-level learners matter": "lcn_full / lcn_notemplate on new o new' probes, eras 2-7: < 1 (SUPPORT or SUPERIOR_SMALL)",
+  "H-S2-3 context hierarchy": "regime-B eras (2,4,5,7): lcn_full / lcn_noshift on all probes < 1; regime-A eras NONINFERIOR",
+  "H-S2-4 new family -> new learner": "notch-family probes: log(lcn_full/fresh) at eras 6-7 lower than at era 4 (first appearance) - paired per world",
+  "H-S2-5 saturation (prop. 4)": "for the K/R/D families the gain on new o new' probes does not keep growing after the family template exists (eras 2-3 vs 6-7 not different) - stated as prediction, tested descriptively",
+  "H-S2-6 difficulty control": "lcn_fresh / oracle on probes shows no era trend (slope interval contains 0); otherwise growth claims are restricted to ratios vs fresh",
+  "H-S2-7 reuse vs growth separated": "new o old probes (reuse of specific old cells) are reported separately; open-ended growth is claimed ONLY from new o new' probes"
+ },
+ "not_claimed": "knowledge counts, number of live cells and reactivation of an old regime are never used as evidence of growth",
+ "budget_line": "S2 4.0 CPU-h; line check: 72 chain jobs x 110 s + 24 fresh x 70 s + 10 workers x 400 s"
+}

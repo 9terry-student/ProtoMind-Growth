@@ -35,6 +35,7 @@ def gauss_logpdf(x, mu, C):
 class Library:
     def __init__(self):
         self.cells = {}; self.units = {}; self.schema = {}; self.templates = {}; self.n_ctx = 0; self.events = []; self._n = 0
+        self.cur_shift = {}; self.utemplates = {}; self.shifts = {}
 
     # ------------------------------------------------------------------ cells
     def new_cell(self, t, value, ctx, how, provenance="CORE_GENERATED", borrowed=None):
@@ -62,7 +63,7 @@ class Library:
                     out.append((float(lw), "branch", b["bid"], int(b["d"]), None))
                 else:
                     C = np.atleast_2d(b["V"]) + np.diag(_arr(b["psi"])) + np.diag([V_FLOOR[t]] * NPAR[t])
-                    out.append((float(lw), "branch", b["bid"], _arr(b["mu"]), C))
+                    out.append((float(lw), "branch", b["bid"], _arr(b["mu"]) + self.shift_of(t), C))
         elif c["borrowed"] is not None:
             bw = c["borrowed"]
             if t == "delay":
@@ -78,6 +79,13 @@ class Library:
         out.append((float(np.log(RELAX_W)), "relax", None, None, None))
         return out
 
+    def shift_of(self, t):
+        return _arr(self.cur_shift.get(t, np.zeros(NPAR.get(t, 1))))
+
+    def base_est(self, e, t):
+        """ledger estimate with the context shift that was in force when it was committed removed (base coordinates)."""
+        return _arr(e["est"]) - _arr(e.get("shift") or np.zeros(len(e["est"])))
+
     def ref_value(self, cid):
         comps = self.components(cid)
         best = max([x for x in comps if x[1] != "relax"], key=lambda x: x[0], default=None)
@@ -87,8 +95,10 @@ class Library:
     def commit(self, cid, ctx, branch_bid, est, info, funcs, lineage, own=True, ll=None):
         """own evidence of this context. est: theta_own (continuous) or d (delay); info: J (k x k) ; ll: delay profile dict."""
         c = self.cells[cid]
+        t = c["type"]
         e = dict(ctx=ctx, branch=branch_bid, est=[float(v) for v in _arr(est)], J=np.atleast_2d(info).tolist() if info is not None else None,
-                 funcs=sorted(funcs), lineage=lineage, own=own, ll=ll)
+                 funcs=sorted(funcs), lineage=lineage, own=own, ll=ll,
+                 shift=None if t == "delay" or t not in self.cur_shift else [float(x) for x in self.shift_of(t)])
         c["ledger"] = [x for x in c["ledger"] if x["ctx"] != ctx] + [e]
         self.rebuild(cid)
 
@@ -111,7 +121,7 @@ class Library:
                 common = [d for d in tot if all(d in (e["ll"] or {}) for e in es)] or list(tot)
                 d = int(max(common, key=lambda k: tot[k])); brs.append(dict(bid=bid, d=d, ctxs=[e["ctx"] for e in es], status=st))
             else:
-                k = NPAR[t]; ests = [_arr(e["est"]) for e in es]; Js = [np.atleast_2d(e["J"]) for e in es]
+                k = NPAR[t]; ests = [self.base_est(e, t) for e in es]; Js = [np.atleast_2d(e["J"]) for e in es]
                 psi = np.zeros(k)
                 if len(es) >= 2:
                     psi = _psi_ml(ests, Js)
@@ -143,7 +153,7 @@ class Library:
             if not alt:
                 return 0.0
             m = max(alt); return hedge(float(m + np.log(np.mean(np.exp(np.array(alt) - m))) - ll[ref]))
-        k = NPAR[t]; S = np.linalg.inv(np.atleast_2d(info) + 1e-9 * np.eye(k))
+        k = NPAR[t]; S = np.linalg.inv(np.atleast_2d(info) + 1e-9 * np.eye(k)); est = _arr(est) - self.shift_of(t)
         R = S + np.atleast_2d(b["V"]) + np.diag(_arr(b["psi"])) + np.diag([V_FLOOR[t]] * k)
         from .fitting import TAU_ALT
         T = np.diag(np.array(TAU_ALT[t]) ** 2)
