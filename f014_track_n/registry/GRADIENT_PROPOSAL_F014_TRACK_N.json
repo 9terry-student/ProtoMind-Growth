@@ -1,0 +1,59 @@
+{
+  "proposal_id": "F014_TRACK_N_AMENDED_GRADIENT_PROPOSAL_001",
+  "study": "NOUS-JEPA-FOUNDATION-014-TRACK-N",
+  "author": "Antigravity Neon (EXTERNAL_RESEARCH_AGENT)",
+  "branch": "research/nous-jepa-f014-neural-hfc",
+  "status": "AMENDED_PROPOSED_NOT_APPROVED_NOT_RUN",
+  "requires_explicit_user_approval": true,
+  "optimizer_steps_executed": 0,
+  "supersedes_for_f014": "preresearch_002_neon/rev2/registry/GRADIENT_PROPOSAL_HFC_R2.json",
+  "created_at": "2026-12-01T21:14:00+09:00",
+  "hardware_detected": {
+    "device": "CPU only (PyTorch 2.12.1+cpu, CUDA=False, 16 host cores; run strictly 1-thread)",
+    "applicable_budget_cap": "5.0 CPU-h (from GRADIENT_PROPOSAL_HFC_R2.json)"
+  },
+  "what_changed_from_pr002_r2_gradient_route": [
+    "LCN Knowledge-to-Representation Request: Certified LIVE Concept Cells send differentiable local likelihood requests (lambda_cell * sum_k w_k * l_{C_k}(z_t, a_t)) back into Tier-1 CausalNeuralJEPAEncoder E_theta, pulling passive autonomous causes out of nonlinearly warped sensory streams (LCN Prop. 11 + QJEPA).",
+    "LCN Prior vs Own-Evidence Separation: Borrowed peer FEMs and phi-level hyperprior templates enter strictly as BORROWED_PRIOR with ZERO evidential weight in CellBeliefLedger; gradients NEVER bypass the 3-stage anti-contamination barrier.",
+    "Fair Nonlinear + Persistent-State Baselines (Section 6): Arm-0 (Fresh), Arm-1 (Passive-JEPA), Arm-2 (Action-C-JEPA), Arm-3 (Compute-Matched Neural MoE, K=4 top-2), and Arm-4 (QJEPA-2Fiber) ALL receive GRU+MLP persistent nonlinear capacity so zero linear-strawman advantage exists.",
+    "Unlabeled Two-View Parents (Exp B): Eliminates R2-V4 noisy-latent parent labels; parents learn strictly from raw unlabeled 8D nonlinearly warped views + actions, and parent pre-training FLOPs are logged separately."
+  ],
+  "exact_pytorch_compute_parity_from_C0_probe": {
+    "Arm0_FreshGRUMLP": {"params": 9505, "active_flops_per_step": 18324, "memory_kb": 37.13},
+    "Arm1_PassiveJEPAVISReg": {"params": 10801, "active_flops_per_step": 19488, "memory_kb": 42.19},
+    "Arm2_ActionCJEPA": {"params": 10929, "active_flops_per_step": 19488, "memory_kb": 42.69},
+    "Arm3_ComputeMatchedNeuralMoE": {"params": 11224, "active_flops_per_step": 18016, "memory_kb": 43.84},
+    "Arm4_QJEPA2Fiber": {"params": 11203, "active_flops_per_step": 19904, "memory_kb": 43.76},
+    "Arm5_NaiveNeuralFL": {"params": 9983, "active_flops_per_step": 17268, "memory_kb": 39.00},
+    "Arm6_NOUSHFCN_1cell": {"params": 9813, "active_flops_per_step": 16346, "memory_kb": 38.33},
+    "Arm6_NOUSHFCN_4cells_all_live": {"params": 9813, "active_flops_per_step": 17356, "memory_kb": 38.33},
+    "parity_ratio_Arm6_over_Arm3_flops": 0.963
+  },
+  "staged_execution_plan_calibrated_by_C0": {
+    "stage_1_core": {
+      "scope": "4 core arms (Arm-0 Fresh-GRU, Arm-2 Action-C-JEPA, Arm-3 Compute-Matched MoE, Arm-6 NOUS-HFC-N) on Exp A (cell formation), Exp D (compositional + homogeneous negative control), and Exp E (compensated poisoning + E_repr drift), n=8 independent roots (867101..867108, 867501..867508).",
+      "estimated_cpu_hours": 0.345,
+      "hard_cap_cpu_hours": 1.5,
+      "launch_command_after_approval": "python f014_track_n/code/scripts/run_f014_track_n_neural.py --stage stage1 --approve-gradient-execution --n-roots 8 --cpu-cap-h 1.5"
+    },
+    "stage_2_full_7arm_and_open_ended": {
+      "scope": "Remaining 3 arms (Arm-1 Passive-JEPA, Arm-4 QJEPA-2Fiber, Arm-5 Naive-FL) + Exp B (unlabeled two-view cooperation FF), Exp C (knowledge-conditioned JEPA FF), and Exp F (8-life open-ended vs fixed saturation with full parent/creation/search/active FLOP ledger), n=8..16 roots.",
+      "estimated_cpu_hours": 0.881,
+      "hard_cap_cpu_hours": 3.5,
+      "launch_command_after_approval": "python f014_track_n/code/scripts/run_f014_track_n_neural.py --stage stage2 --approve-gradient-execution --n-roots 8 --cpu-cap-h 3.5"
+    },
+    "combined_estimated_cpu_hours": 1.226,
+    "combined_hard_cap_cpu_hours": 5.0
+  },
+  "independent_per_hypothesis_verdict_rule": {
+    "policy": "Hypotheses A, B, C, D, E, F are evaluated INDEPENDENTLY (Section 5 & Section 8). Failure of one gate does NOT automatically discard independent mechanisms!",
+    "hypotheses": {
+      "H_A": "Learned nonlinear JEPA + annealed soft-gate cells autonomously promote heterogeneous cells on compositional_full (and stay minimal on homogeneous_nonlinear).",
+      "H_B": "Unlabeled two-view parents + NeuralCompositeSpecialist beat Fresh-GRU and Isolated views in episode-level FF evaluation.",
+      "H_C": "Knowledge-conditioned JEPA cell requests + phi-level templates improve passive-cause recovery & downstream FF code vs Fresh and Random-Knowledge.",
+      "H_D": "At <= 1.0x active FLOPs, Arm-6 beats Arm-3 (Compute-Matched Neural MoE) and Arm-0/Arm-2 on compositional_full while staying non-inferior (<= 1.05x) on homogeneous_nonlinear.",
+      "H_E": "Under compensated poisoning, counterfactual credit evicts poisoned cells (>= 85%) despite usage > 0, and E_repr re-anchoring preserves unaffected cells after encoder drift.",
+      "H_F": "Across 8 open-ended lives, cumulative efficiency improves net of parent + creation + search FLOPs (distinct from fixed-world saturation)."
+    }
+  }
+}

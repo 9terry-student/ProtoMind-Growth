@@ -1,0 +1,130 @@
+{
+  "study": "NOUS-JEPA-FOUNDATION-014-TRACK-N",
+  "phase": "PRE_APPROVAL_NON_GRADIENT_GATE_AND_COST_PROBE",
+  "optimizer_steps_executed": 0,
+  "cpu_seconds": 1.6875,
+  "cpu_hours": 0.00046875,
+  "p0_gate": {
+    "verdict": "PASS",
+    "static_violations": [],
+    "gradient_lock_enforced": true,
+    "optimizer_steps_executed": 0,
+    "nhfc_sha256_manifest": {
+      "__init__.py": "c81e59a4bec16113b5c9c18d62c5d929f0fb5ae424116f45983cceb1d66eca74",
+      "epistemic_kernel.py": "33fbf40be1cb15579342d878076a9c97f2e18ec9ba0d511828b2c79f57b2ab25",
+      "federation_and_falsification.py": "3c5fed63cc4e4c2b56e87b6468c6aaf1b24134c0c2588dfa22e39f07038903f6",
+      "models_7arm.py": "c09bea728f7b6e18d4d792694bf941a8c768db7ee538787da5feb40a46ea3052",
+      "neural_cells.py": "915cdace02e6b2bcfd26fb671f04580639e1a21550ac74626c71b85c2134e5eb",
+      "neural_jepa.py": "6bd1174fc7b6b1c7aca2efd91a1e5017af5a57d07cc2f6c3ae0398c1f50dd6af"
+    }
+  },
+  "m0_unified_hfc_lcn_math": {
+    "M0_1_prior_evidence_separation": {
+      "own_estimate_before_data_is_none": true,
+      "first_absorb_ok": true,
+      "duplicate_lineage_refused": true,
+      "own_err_ignoring_poisoned_prior": 5.5901699097753784e-09,
+      "post_err_after_R4_strip": 0.0005588778337939043
+    },
+    "M0_2_joint_likelihood_vs_separate_pooling": {
+      "mean_err_joint": 0.029423232191689557,
+      "mean_err_separate_pool": 0.07882740821475262,
+      "joint_over_separate_ratio": 0.3732614436787099
+    },
+    "M0_3_same_cause_vs_coincidence_50trials": {
+      "coinc_false_tie_rate_C1": 0.96,
+      "coinc_false_tie_rate_C5": 0.04,
+      "true_tie_recall_C5": 1.0
+    },
+    "M0_4_minimum_relaxation_diagnosis": {
+      "R4_selected": "R4_BORROWED_CONTAM",
+      "R1_selected": "R1_SCOPE",
+      "R3_selected": "R3_SHARED_REPR",
+      "R6_selected": "R6_UNTIE_PRINCIPLE"
+    },
+    "M0_5_knowledge_conditioned_passive_R2": {
+      "mean_R2_on_passive_cause": 0.8256287575026389,
+      "min_R2": 0.5670528006452061
+    },
+    "M0_6_phi_template_knowledge_to_learner": {
+      "mean_err_phi_template": 0.2377756278677064,
+      "mean_err_flat_fresh": 0.6153153520958999,
+      "template_over_fresh_ratio": 0.38642888895554145
+    }
+  },
+  "c0_pytorch_7arm_cost_probe": {
+    "device": "cpu (torch 2.12.1+cpu, 1 thread)",
+    "optimizer_steps_executed": 0,
+    "arm_profiles": {
+      "Arm0_FreshGRUMLP": {
+        "params": 9505,
+        "active_flops_per_step": 18324,
+        "memory_kb": 37.13,
+        "fwd_ms_B4_T160": 5.73,
+        "est_train_step_ms_cpu": 18.32
+      },
+      "Arm1_PassiveJEPAVISReg": {
+        "params": 10801,
+        "active_flops_per_step": 19488,
+        "memory_kb": 42.19,
+        "fwd_ms_B4_T160": 10.76,
+        "est_train_step_ms_cpu": 34.44
+      },
+      "Arm2_ActionCJEPA": {
+        "params": 10929,
+        "active_flops_per_step": 19488,
+        "memory_kb": 42.69,
+        "fwd_ms_B4_T160": 10.37,
+        "est_train_step_ms_cpu": 33.19
+      },
+      "Arm3_ComputeMatchedNeuralMoE": {
+        "params": 11224,
+        "active_flops_per_step": 18016,
+        "memory_kb": 43.84,
+        "fwd_ms_B4_T160": 25.55,
+        "est_train_step_ms_cpu": 81.75
+      },
+      "Arm4_QJEPA2Fiber": {
+        "params": 11203,
+        "active_flops_per_step": 19904,
+        "memory_kb": 43.76,
+        "fwd_ms_B4_T160": 15.73,
+        "est_train_step_ms_cpu": 50.32
+      },
+      "Arm5_NaiveNeuralFL": {
+        "params": 9983,
+        "active_flops_per_step": 17268,
+        "memory_kb": 39.0,
+        "fwd_ms_B4_T160": 11.18,
+        "est_train_step_ms_cpu": 35.78
+      },
+      "Arm6_NOUSHFCN_1cell": {
+        "params": 9813,
+        "active_flops_per_step": 16346,
+        "memory_kb": 38.33,
+        "fwd_ms_B4_T160": 5.67,
+        "est_train_step_ms_cpu": 18.15
+      },
+      "Arm6_NOUSHFCN_4cells_all_live": {
+        "params": 9813,
+        "active_flops_per_step": 17356,
+        "memory_kb": 38.33,
+        "fwd_ms_B4_T160": 15.75,
+        "est_train_step_ms_cpu": 50.41
+      }
+    },
+    "compute_parity_check": {
+      "Arm3_MoE_active_flops": 18016,
+      "Arm6_HFC_4live_active_flops": 17356,
+      "Arm6_over_Arm3_flop_ratio": 0.963,
+      "parity_note": "Arm-6 (even with all 4 heterogeneous cells LIVE simultaneously) is strictly compute-matched within ~1.0x of Arm-3 Fixed Neural MoE!"
+    },
+    "calibrated_cpu_hour_forecast": {
+      "budget_cap_cpu_h": 5.0,
+      "stage1_core_4arm_ExpADE_cpu_h": 0.345,
+      "stage2_full_7arm_ExpBCF_cpu_h": 0.881,
+      "combined_total_cpu_h": 1.226,
+      "fits_within_5_cpu_h_cap": true
+    }
+  }
+}
