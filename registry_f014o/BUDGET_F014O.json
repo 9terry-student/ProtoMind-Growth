@@ -1,0 +1,23 @@
+{
+ "study": "F014 Track O",
+ "total_cpu_h": 24.0,
+ "stop_new_margin_cpu_h": 0.5,
+ "default_job_cap_s": 900,
+ "gradient": "none before explicit user approval (GRADIENT_PATH_REGISTRATION_F014O.json)",
+ "lines_cpu_h": {
+  "L0 setup, P0, smoke, dev calibration (dev seeds)": 1.5,
+  "S1 R013 direct comparison M (12 chains x arms)": 3.0,
+  "S1 R013 direct comparison R (10 chains x arms)": 2.5,
+  "S1 R013 direct comparison N (8 chains x arms)": 1.0,
+  "S1 R013 direct comparison T + FF": 1.5,
+  "S2 open-world learner formation": 4.0,
+  "S3 knowledge-conditioned JEPA (closed form)": 1.5,
+  "S4 joint explanation / falsification / lineage / HFC interface": 2.0,
+  "reserve: failures, stops, exploration, re-runs": 7.0
+ },
+ "rules": [
+  "every line is checked by script before launch: expected CPU + workers x cap <= remaining line",
+  "failed, stopped, exploratory and re-run CPU is charged to the ledger (runs_f014o/CPU_LEDGER.jsonl)",
+  "jobs run in Windows Job Objects (per-process cap 1.05 x cap, tree cap = remaining budget), from frozen code snapshots"
+ ]
+}

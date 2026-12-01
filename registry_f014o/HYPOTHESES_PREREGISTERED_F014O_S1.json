@@ -1,0 +1,30 @@
+{
+ "study": "F014 Track O - S1 (NOUS-LCN-0 vs R013 RKL-3 on identical R013 M/R/N/T/FF data)",
+ "registered": "2026-12-01, before any S1 run on R013 roots (dev calibration used dev seeds 988001-988031 only)",
+ "units_and_stats": "unit = chain (M/R/N) or universe root (T/FF); per-unit log ratio of geometric-mean NMSE_y; 95% t-interval; labels by common13.verdict (margin 1.10). RKL-3 references are read from R013 runs (runs_r013, read-only, never modified).",
+ "lives": "M/N lives 1-5 (life 0 is knowledge-free for every arm); R lives as stated; T children n=1,2,4; FF next-episode e=2..5",
+ "primary_metrics": {
+  "nmse": "geometric mean NMSE over the 4 targets on 16 test episodes (same as R013)",
+  "excess": "secondary: log(NMSE / oracle NMSE), oracle = OLS on the true mechanism signal z (EVALUATOR_ONLY floor)",
+  "precision_values": "R013-style audit at the last life: share of non-retired cell values (every branch value, incl. historical scopes) matching a true factor with worlds13.TOL",
+  "precision_current": "share of cell values USED in the audited life that match the true factors of that life's universe",
+  "false_shared_N": "N world: number of cell branches whose pooled own evidence spans >= 2 lives (= >= 2 different universes) at life 5",
+  "injection": "R inj arms: injected cells retired or merged (no longer usable) by the end of life 3 (2 lives after injection); lives in which an injected cell was used / lives in which it was available",
+  "locality": "R lives 3-4: diagnosis/revision events (R1/R2/R5/R6/LOCAL) on non-delay cells; reactivation = life 5-6 commits of the original delay branch (kind reactivate or same on branch 0)"
+ },
+ "hypotheses": {
+  "H-S1-1 precision": "M: lcn precision_values at life 5 >= 0.70 (mean over 12 chains) and higher than RKL-3 kal precision on the same chains (paired)",
+  "H-S1-2 false shared principles": "N: lcn false_shared_N mean <= 1 per chain, lower than RKL-3 kal shared_concept events (14 / 8 chains); N lcn/lcn_fresh lives 1-5 NONINFERIOR or better",
+  "H-S1-3 injected contamination": "R lcn_inj: all injected cells retired/merged by end of life 3 in >= 8/10 chains (RKL-3: 1/10); lcn_inj/lcn lives 1-3 NONINFERIOR",
+  "H-S1-4 revision locality": "R lcn: non-delay revision events in lives 3-4 in <= 2/10 chains (RKL-3: 6/10 chains with non-delay revisions); delay-cell branch/revision in lives 3-4 in >= 8/10 chains",
+  "H-S1-5 reactivation": "R lcn: original delay branch reused in lives 5-6 in >= 8/10 chains (RKL-3: 2/10)",
+  "H-S1-6 content effect kept": "T n=1 lcn_know/lcn_fresh < 1 (SUPPORT or SUPERIOR_SMALL); FF lcn_know/lcn_fresh SUPPORT; M lcn/lcn_rand <= 1 (SUPPORT or SUPERIOR_SMALL); T lcn_rand/lcn_fresh and lcn_corrupt/lcn_fresh NONINFERIOR",
+  "H-S1-7 joint explanation in natural chains": "M lcn vs lcn_nojoint: precision_values higher and NMSE lives 1-5 not INFERIOR",
+  "H-S1-8 lineage": "R: lcn_nolineage_inj retires fewer injected cells by life 3 than lcn_inj",
+  "H-S1-9 context hierarchy": "R: lcn_noctx shows no reactivation (single value) and lcn/lcn_noctx lives 5-6 <= 1",
+  "H-S1-10 verification": "M: lcn_nocredit precision_values < lcn precision_values",
+  "H-S1-11 cross-learner": "M/R/N/T: lcn / RKL-3 kal (same roots, same data) NMSE ratio reported; expected < 1 (LCN-0 free learner near the oracle floor) - descriptive, not counted as a knowledge effect"
+ },
+ "not_claimed": "S1 tests mechanisms on R013 worlds whose physics family is closed; it says nothing about open-ended growth (S2) and nothing about representation learning (S3).",
+ "dev_calibration_decisions": "registry_f014o/F014O_DESIGN_LOG.json D-01..D-08"
+}

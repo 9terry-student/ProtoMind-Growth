@@ -1,0 +1,21 @@
+{
+ "status": "REGISTERED_NOT_APPROVED_NOT_RUN",
+ "owner": "Claude Code Opus (Track O)",
+ "paths": {
+  "G-PR3-1 (learner-cell JEPA)": {
+   "model": "recurrent encoder E_phi (GRU 64 or 2-layer MLP over a 16-step window) -> latent z (d=8) = [z_K (cell fibre), z_free]; cells are closed-form LTI/state cells acting on z_K; free fibre has a linear predictor",
+   "loss": "sum_C l_C(z_K) (cell-conditioned excess residual: one-step prediction NLL under each cell's dynamics, cells fixed inside an inner closed-form solve) + JEPA prediction loss on z_free + innovation VISReg (variance/covariance of conditional innovations) ; stop-gradient target encoder (EMA 0.99)",
+   "worlds": "S3 sensor worlds with NONLINEAR mixing o = tanh(Q s) + 0.3 (Q s)^2 terms, passive causes with distinct poles, slow nuisance",
+   "arms": ["cell-conditioned (Core-discovered cells)", "cell-conditioned (oracle cells, upper bound)", "cell-conditioned (corrupted cell)", "passive JEPA", "action-excess JEPA (QJEPA R1)", "Neon HFC two-tier (if interface available)"],
+   "metrics": "R^2 of passive cause from z, downstream n=1 learning NMSE, tension firing rate for corrupted cell",
+   "budget_if_approved": "<= 4 CPU-h, max 3000 optimizer steps per seed, 12 seeds from 988901-988999 (reserve block, design-log entry first)"
+  },
+  "G-PR3-2 (neural learner cells)": {
+   "model": "per-cell small MLP state-update learners (2x32) coexisting with closed-form cells through the functional likelihood message interface (probe predictive mean + covariance + lineage)",
+   "test": "heterogeneous cooperation on S2 open-world eras that introduce a non-rational mechanism (gamma kernel / bilinear event) that no closed-form cell type can express; neural cell spawned from structural residual, promoted by counterfactual forward credit",
+   "budget_if_approved": "<= 3 CPU-h, max 2000 steps per cell, 10 seeds from reserve"
+  }
+ },
+ "reason_not_run": "directive sec.10: new gradient learning only on user-approved paths and budgets",
+ "before_approval": "closed-form LCN-0, structure learning and independent DEV proceed (S1-S4)"
+}
