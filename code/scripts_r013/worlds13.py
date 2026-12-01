@@ -21,9 +21,32 @@ class Universe13(Universe):
         super().__init__(phys_root if phys_root is not None else root, delta_shift)
         self.root = root
 
+    def ev(self, tree, X, A):
+        t = tree[0]
+        if t == "prod":                                    # bilinear interaction (R13-X)
+            return self.ev(tree[1], X, A) * self.ev(tree[2], X, A)
+        if t == "evt":                                     # threshold event of a mechanism signal (R13-X)
+            return (self.ev(tree[1], X, A) > self.evt_c(tree[1], tree[2])).astype(float)
+        return super().ev(tree, X, A)
+
+    def evt_c(self, sub, q):
+        """universe constant: quantile q of the mechanism signal on a fixed reference rollout (EVALUATOR_ONLY)."""
+        self._evc = getattr(self, "_evc", {}); k = (repr(sub), q)
+        if k not in self._evc:
+            ref = Life(self, [("x", 0)] * 4, self.root * 100 + 99); O, A, _ = ref.collect(8, 7)
+            self._evc[k] = float(np.quantile(self.ev(sub, O[:, :-1, :3], A), q))
+        return self._evc[k]
+
     def true_factors(self):
         return dict(delay=("delay", self.delta), pole=("pole", self.p), pair=("pair", self.rho, self.theta),
                     zero=("zero", self.rho * np.cos(self.theta)))
+
+
+def child_x(rng):
+    """R13-X child tasks: product of two mechanisms, latch gated by a threshold EVENT of a mechanism, product with a raw
+    channel, and an ordinary depth-2 LTI control target."""
+    a, b, c = (int(i) for i in rng.permutation(3)); X = lambda i: ("x", i)
+    return [("prod", ("K", X(a)), ("D", X(b))), ("latch", X(c), ("evt", ("K", X(a)), 0.75)), ("prod", ("R", X(c)), X(a)), ("D", ("R", X(b)))]
 
 
 def hidden_tree(rng):

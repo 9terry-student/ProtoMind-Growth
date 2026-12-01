@@ -189,7 +189,7 @@ class RKL3(RKL2):
             H = Hall if cfg.knowledge_prior else None; pen = pen_all if cfg.knowledge_prior else None
             used = {}
             for i, e in enumerate(S_j):
-                k_ = key(e[2]) if e[0] == "lti" else (key(e[2]), key(e[3]))
+                k_ = key(e[2]) if e[0] == "lti" else ((key(e[2]), key(e[3])) if len(e) > 3 else key(e))
                 used[k_] = i
             ctx = {}
 
@@ -214,6 +214,8 @@ class RKL3(RKL2):
             lazy = cfg.sel and self.lazy_active()
             if cfg.sel and not full:
                 cands += [c for c in self._sel_cands(ev, D, y, sse_base, kinds, stage=1 if lazy else None) if (key(c["src"]), key(c["gate"])) not in used]
+            if not full:
+                cands += self._extra_cands(ev, j, D, y, sse_base)          # hook (R13-X); RKL3 itself adds nothing
             if not cands:
                 break
             best = self._choose(ev, cands, y, H, Hall, hinfo, pen, pen_all)
@@ -253,6 +255,8 @@ class RKL3(RKL2):
         best = None
         pool = cands[:2] + [c for c in sorted(cands, key=lambda c: -(c["net"] - c.get("thr", 0.0)))[:2] if c not in cands[:2]]
         for c in pool:                       # D13-02: distil the best latents by score AND by net gain (a high-gain latent is
+            if c["kind"] not in ("lti_latent", "sel_latent"):
+                c["_alts"] = []              # exact constructed structures (hook) carry their own score
             if "_alts" not in c:             # expensive to store as a kernel exactly when it should be quantised)
                 c["_alts"] = self._distil(ev, c, c["D"], y, c["sse_base"], Hall, hinfo) if cfg.snap else []
                 for a_ in c["_alts"]:
@@ -261,6 +265,12 @@ class RKL3(RKL2):
             if best is None or b_["score"] > best["score"]:
                 best = b_; best["_latent"] = c
         return best
+
+    def _extra_cands(self, ev, j, D, y, sse_base):
+        return []
+
+    def _admit_construct(self, ev, best, j, born, store):
+        raise NotImplementedError
 
     # ------------------------------------------------------------------ distillation with words and abduction
     def _newcost(self, f, n):
@@ -454,6 +464,8 @@ class RKL3(RKL2):
             return self._finish_admit(ev, best, j, born, e, store)
         if kind == "sel_latent":
             return RKL2._admit(self, ev, best, j, born, H, hinfo, D, y, store)
+        if kind not in ("lti_latent",) and best.get("construct"):
+            return self._admit_construct(ev, best, j, born, store)
         e = best["expr"]; mid = e[1]; M = lib.mods[mid]
         if M.get("status") == "candidate":
             M.update(status="admitted", parents=best["parents"], how=kind, born=born, target=j,

@@ -1,0 +1,21 @@
+{
+ "registered_before": "first launch of exp ff / x (queued after the v1 queue)",
+ "entries": [
+  {
+   "id": "D13-06",
+   "what": "R13-FF fully forward evaluation (exp_ff.py, roots 984611-984622, arms kal_know / kal_fresh / kal_rand): for each child episode e = 2..5 the whole learning procedure (structure search, quantisation, concept formation, parameters) runs on episodes < e only and predicts e. Addresses directive sec. 9 (structure selection and knowledge formation time fully forward) at episode granularity; within-life block-level selection is still two-part (reported limit)."
+  },
+  {
+   "id": "D13-07",
+   "what": "R13-X nonlinear knowledge-generated constructs (rkl3/nonlin.py RKL3X; exp_x.py roots 984631-984638, arms kalx_know / kalx_fresh / kalx_rand / kal_know; worlds13 child_x tasks with product and threshold-event mechanisms). Combinators (threshold, product) are HUMAN_SPECIFIED_PRIOR; their arguments (schema words, within-life structures) CORE_GENERATED. core3.py gained a no-op hook (_extra_cands / _admit_construct; construct candidates skip distillation): RKL3 outputs verified IDENTICAL to the frozen v1 snapshot on dev chain 984011 (2 lives)."
+  },
+  {
+   "id": "D13-08",
+   "what": "budget lines: optional 2.0 + reserve 2.0 CPU-h are reassigned as FF 2.0 and X 2.0 (workers 6, cap 350-400 s); total 24 CPU-h unchanged; FF dropped the rkl2 arms and X uses 8 roots / 4 arms so expected CPU + open reservations fit the lines"
+  }
+ ],
+ "hypotheses": {
+  "H13-12": "FF: per-root prequential code over child episodes 2-5 (sum of (T/2) log NMSE of the next episode): kal_know < kal_fresh (geo next-episode NMSE ratio SUPPORT) and kal_rand / kal_fresh NONINFERIOR.",
+  "H13-13": "X at n = 2: kalx_know / kal_know < 1 on the product targets y3, y5 (span extension by knowledge-generated constructs, SUPPORT) and kalx_know / kalx_fresh < 1 (content at the extended span, SUPPORT); kalx_rand / kalx_fresh not SUPPORT. The event-gated latch y4 is reported separately (event concept formed and used or not)."
+ }
+}
