@@ -106,7 +106,7 @@ if E:
             if v:
                 con[f"cpu {a}/{b}"] = v
         per_life = {}
-        for l in range(1, 4):
+        for l in range(1, 3):
             v = contrast(rows, lambda r: r["chain"], lambda r, l=l: r["lives"][l]["nmse_y_geo"], "carry", "fresh")
             if v:
                 per_life[f"life{l} carry/fresh"] = v

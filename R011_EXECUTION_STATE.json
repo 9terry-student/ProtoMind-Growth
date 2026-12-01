@@ -1,17 +1,18 @@
 {
  "study": "NOUS-JEPA-FOUNDATION-011",
  "branch": "research/nous-jepa-f011-recursive-representation",
- "utc": "2026-12-01T04:55:14Z",
+ "utc": "2026-12-01T05:30:41Z",
  "budget_cpu_h": 24.0,
- "spent_cpu_h": 8.679,
- "committed_cpu_h": 10.679,
+ "spent_cpu_h": 14.661,
+ "committed_cpu_h": 14.661,
  "spent_by_exp_cpu_h": {
   "selftest": 0.014,
   "PROBE": 0.556,
   "ab": 6.278,
   "om": 0.157,
-  "e": 1.47,
-  "abv": 0.205
+  "e": 4.756,
+  "abv": 0.205,
+  "abx": 2.696
  },
  "statuses": {
   "selftest:FAILED": 1,
@@ -24,8 +25,9 @@
   "om:OK": 51,
   "ab:FAILED": 2,
   "e:FAILED": 1,
-  "e:OK": 11,
-  "abv:OK": 3
+  "e:OK": 37,
+  "abv:OK": 3,
+  "abx:OK": 46
  },
  "runs": {
   "ab": {
@@ -40,8 +42,14 @@
    "softcap": 0,
    "killed": 0
   },
+  "abx": {
+   "ok": 44,
+   "failed": 0,
+   "softcap": 0,
+   "killed": 0
+  },
   "e": {
-   "ok": 9,
+   "ok": 34,
    "failed": 0,
    "softcap": 0,
    "killed": 0
@@ -73,6 +81,19 @@
  },
  "notes": [
   "OM done (48 jobs); AB full run launched; E probe running",
-  "AB stopped at 9 CPU-h line (101/192, 4-5 complete roots); AB id-reuse verification identical (2 jobs); E running"
- ]
+  "AB stopped at 9 CPU-h line (101/192, 4-5 complete roots); AB id-reuse verification identical (2 jobs); E running",
+  "E done 34/34; abx done 44/44; AB n=6 per cell",
+  "R011 closed DEV; docs 00-05; verdicts; package R011_FINAL_20261201"
+ ],
+ "status": "CLOSED_DEV",
+ "verdicts": {
+  "H11-1": "PARTIAL (simple form falsified)",
+  "H11-2": "SUPPORT for SelWorld latch/charge; NOT SUPPORTED for count and for the OMEGA clause",
+  "H11-3": "SUPPORT (basis growth); content clause NOT SUPPORTED (random twins ~ equal)",
+  "H11-4": "UNRESOLVED / NONINFERIOR-leaning (no accuracy difference detected; no false admissions in either)",
+  "H11-5": "SUPPORT (all four cells)",
+  "H11-6": "NOT SUPPORTED for accuracy (UNRESOLVED); SUPPORT for compute (carry 0.84x CPU); learned prior and content NOT SUPPORTED; changed-world: no harm detected (UNRESOLVED)",
+  "H11-7": "SUPPORT (all four cells)"
+ },
+ "next": "R012 proposed in doc 05; not started; gradient path registered, not approved"
 }

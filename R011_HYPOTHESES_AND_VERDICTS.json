@@ -1,0 +1,246 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-011 (independent DEV)",
+ "statistics": "unit = root / chain; per-unit log ratio, 95% t-interval; NONINFERIOR margin 1.10",
+ "hypotheses": {
+  "H11-1": {
+   "text": "OMEGA input diagnostic: adding the public validity mask to RKL-0 (no new representation family) recovers part of the delay/variable/integrator gap to R008 TT; the remainder needs a non-LTI (selective / pole-1) state. Reported per family, rkl0m / rkl0 and rkl1 / rkl0m.",
+   "verdict": "PARTIAL (simple form falsified)",
+   "evidence": {
+    "delay": {
+     "rkl0m_vs_rkl0": "1.00 [1.00, 1.00] NONINFERIOR 0/8",
+     "rkl1_vs_rkl0m": "0.18 [0.09, 0.37] SUPPORT 8/8",
+     "rkl1_vs_tt": "1.05 [0.60, 1.86] UNRESOLVED 4/8",
+     "rkl1_vs_nob": "0.32 [0.09, 1.15] UNRESOLVED 6/8",
+     "rkl1_vs_nosel": "1.00 [1.00, 1.00] NONINFERIOR 0/8"
+    },
+    "variable": {
+     "rkl0m_vs_rkl0": "1.00 [1.00, 1.00] NONINFERIOR 0/8",
+     "rkl1_vs_rkl0m": "0.18 [0.12, 0.26] SUPPORT 8/8",
+     "rkl1_vs_tt": "1.56 [0.76, 3.23] UNRESOLVED 3/8",
+     "rkl1_vs_nob": "0.64 [0.22, 1.88] UNRESOLVED 4/8",
+     "rkl1_vs_nosel": "1.00 [1.00, 1.00] NONINFERIOR 0/8"
+    },
+    "integrator": {
+     "rkl0m_vs_rkl0": "0.85 [0.58, 1.25] UNRESOLVED 1/8",
+     "rkl1_vs_rkl0m": "1.03 [0.55, 1.92] UNRESOLVED 7/8",
+     "rkl1_vs_tt": "1.02 [0.64, 1.63] UNRESOLVED 4/8",
+     "rkl1_vs_nob": "0.96 [0.87, 1.06] SUPERIOR_SMALL 1/8",
+     "rkl1_vs_nosel": "0.68 [0.27, 1.69] UNRESOLVED 1/8"
+    },
+    "short": {
+     "rkl0m_vs_rkl0": "1.01 [0.99, 1.04] NONINFERIOR 0/8",
+     "rkl1_vs_rkl0m": "0.95 [0.83, 1.09] SUPERIOR_SMALL 2/8",
+     "rkl1_vs_tt": "2.82 [2.22, 3.58] INFERIOR 0/8",
+     "rkl1_vs_nob": "1.00 [1.00, 1.00] NONINFERIOR 0/8",
+     "rkl1_vs_nosel": "1.00 [1.00, 1.00] NONINFERIOR 0/8"
+    }
+   },
+   "note": "The mask as an extra RKL-0 channel changes nothing (1.00). RKL-1's boundary-derived onset ('start') with a near-unit pole fixes delay (0.18x RKL-0, = TT) and most of variable; removing the boundary loses most of it; SEL blocks are NOT what fixed OMEGA (nosel = rkl1). short stays INFERIOR to TT."
+  },
+  "H11-2": {
+   "text": "Selective state (A): on SelWorld11 RKL-1 beats RKL-1 without SEL blocks (nosel) on NMSE_y at ne 16 and 32, and forms latch / charge / count (|corr| >= 0.95) in >= 6/8 roots; on OMEGA delay / variable / integrator RKL-1 beats RKL-0+mask.",
+   "verdict": "SUPPORT for SelWorld latch/charge; NOT SUPPORTED for count and for the OMEGA clause",
+   "evidence": {
+    "sw_ne16_rkl1_vs_nosel": "0.30 [0.18, 0.49] SUPPORT 6/6",
+    "sw_ne32_rkl1_vs_nosel": "0.23 [0.17, 0.31] SUPPORT 6/6",
+    "formation_rkl1_ne16": {
+     "latch": "6/6",
+     "charge": "6/6",
+     "count": "1/6",
+     "sign": "1/6",
+     "signx": "3/6"
+    },
+    "formation_rkl1_ne32": {
+     "latch": "6/6",
+     "charge": "6/6",
+     "count": "1/6",
+     "sign": "1/6",
+     "signx": "4/6"
+    },
+    "formation_nosel_ne32": {
+     "latch": "0/6",
+     "charge": "4/6",
+     "count": "0/6"
+    }
+   }
+  },
+  "H11-3": {
+   "text": "Knowledge-generated basis (B): on LongWorld11 RKL-1 beats the same Core with the base lift only (fixed) and with random-twin library kernels in the lift (rand) on NMSE_y; long delay formation (corr >= 0.95) RKL-1 >= 6/8 roots vs fixed <= 2/8; formed long-delay operators have library parents (lineage).",
+   "verdict": "SUPPORT (basis growth); content clause NOT SUPPORTED (random twins ~ equal)",
+   "evidence": {
+    "lw_ne16_rkl1_vs_fixed": "0.11 [0.09, 0.13] SUPPORT 6/6",
+    "lw_ne32_rkl1_vs_fixed": "0.11 [0.08, 0.16] SUPPORT 6/6",
+    "lw_ne16_rkl1_vs_rand": "0.96 [0.90, 1.03] SUPERIOR_SMALL 5/6",
+    "lw_ne32_rkl1_vs_rand": "0.90 [0.60, 1.34] UNRESOLVED 1/6",
+    "delay_formation": {
+     "rkl1": [
+      "6/6",
+      "6/6"
+     ],
+     "fixed": [
+      "1/6",
+      "1/6"
+     ]
+    },
+    "lineage_rkl1": {
+     "ne16": {
+      "n_ops": 5.666666666666667,
+      "n_sel_ops": 0.0,
+      "n_latents": 1.5,
+      "max_gen": 2.3333333333333335,
+      "n_with_parents": 3.1666666666666665,
+      "n_beyond_base": 4.833333333333333,
+      "n_restructure": 2.1666666666666665,
+      "mean_share_knowledge": 0.6971874126309964
+     },
+     "ne32": {
+      "n_ops": 6.0,
+      "n_sel_ops": 0.0,
+      "n_latents": 1.8333333333333333,
+      "max_gen": 2.5,
+      "n_with_parents": 3.0,
+      "n_beyond_base": 4.666666666666667,
+      "n_restructure": 2.5,
+      "mean_share_knowledge": 0.7158542025594289
+     }
+    }
+   }
+  },
+  "H11-4": {
+   "text": "Sequential unification (D): RKL-1 (forward-validated code for every move, cross-fitted latent columns) is NONINFERIOR or better than the same Core with the RKL-0 criterion mixture (mix) on NMSE_y; fewer latent admissions on OMEGA markov / impossible.",
+   "verdict": "UNRESOLVED / NONINFERIOR-leaning (no accuracy difference detected; no false admissions in either)",
+   "evidence": {
+    "lw_ne16": "1.02 [0.93, 1.12] UNRESOLVED 2/6",
+    "lw_ne32": "0.91 [0.64, 1.30] UNRESOLVED 2/6",
+    "sw_ne16": "1.00 [0.78, 1.28] UNRESOLVED 3/6",
+    "sw_ne32": "0.95 [0.85, 1.07] SUPERIOR_SMALL 4/6",
+    "om_admissions_markov": {
+     "rkl0": 0,
+     "rkl0m": 0,
+     "rkl0mk1": 0,
+     "rkl1": 0,
+     "rkl1_mix": 0,
+     "rkl1_nob": 0,
+     "rkl1_nosel": 0
+    },
+    "om_admissions_impossible": {
+     "rkl0": 0,
+     "rkl0m": 0,
+     "rkl0mk1": 0,
+     "rkl1": 0,
+     "rkl1_mix": 0,
+     "rkl1_nob": 0,
+     "rkl1_nosel": 0
+    }
+   }
+  },
+  "H11-5": {
+   "text": "Strong direct learner: RKL-1 beats ridge on a large human lift (lags 0-23, exp, all selective columns) at ne <= 16 on lw and sw.",
+   "verdict": "SUPPORT (all four cells)",
+   "evidence": {
+    "lw_ne16": "0.29 [0.24, 0.35] SUPPORT 6/6",
+    "lw_ne32": "0.38 [0.25, 0.56] SUPPORT 6/6",
+    "sw_ne16": "0.17 [0.09, 0.32] SUPPORT 6/6",
+    "sw_ne32": "0.19 [0.11, 0.33] SUPPORT 6/6"
+   }
+  },
+  "H11-6": {
+   "text": "Multi-life (E): with few episodes per life on LongWorld11 chains, carrying the library + learned prior beats fresh lives (lives 1-3 NMSE_y); carry with a uniform prior and a random library do not; in changed-world chains carry is NONINFERIOR to fresh.",
+   "verdict": "NOT SUPPORTED for accuracy (UNRESOLVED); SUPPORT for compute (carry 0.84x CPU); learned prior and content NOT SUPPORTED; changed-world: no harm detected (UNRESOLVED)",
+   "evidence": {
+    "same": {
+     "carry/fresh": "0.72 [0.32, 1.62] UNRESOLVED 4/6",
+     "cpu carry/fresh": "0.84 [0.73, 0.98] SUPPORT 5/6",
+     "carry_uni/fresh": "0.62 [0.30, 1.29] UNRESOLVED 4/6",
+     "cpu carry_uni/fresh": "0.85 [0.68, 1.06] SUPERIOR_SMALL 4/6",
+     "rand/fresh": "0.72 [0.32, 1.60] UNRESOLVED 2/6",
+     "cpu rand/fresh": "0.90 [0.68, 1.18] UNRESOLVED 4/6",
+     "carry/carry_uni": "1.16 [0.83, 1.61] UNRESOLVED 3/6",
+     "cpu carry/carry_uni": "0.99 [0.81, 1.21] UNRESOLVED 3/6",
+     "carry/rand": "1.00 [0.73, 1.38] UNRESOLVED 3/6",
+     "cpu carry/rand": "0.94 [0.77, 1.16] UNRESOLVED 3/6"
+    },
+    "same_per_life": {
+     "life1 carry/fresh": "0.83 [0.24, 2.92] UNRESOLVED 3/6",
+     "life2 carry/fresh": "0.62 [0.20, 1.92] UNRESOLVED 4/6"
+    },
+    "changed": {
+     "carry/fresh": "1.07 [0.64, 1.81] UNRESOLVED 3/5",
+     "cpu carry/fresh": "1.02 [0.91, 1.14] UNRESOLVED 2/5"
+    },
+    "changed_per_life": {
+     "life1 carry/fresh": "1.41 [0.53, 3.76] UNRESOLVED 2/5",
+     "life2 carry/fresh": "0.82 [0.62, 1.08] SUPERIOR_SMALL 4/5"
+    },
+    "arms": {
+     "carry": {
+      "n": 6,
+      "lives13_nmse_y": 0.0013773695933922982,
+      "life0": 0.0014007395350017302,
+      "cum_cpu_med": 498.484375,
+      "carried_used_frac": 0.33640873015873013,
+      "lives_using_carried": "11/12",
+      "formation_lw_lives13": {
+       "delay": "12/12",
+       "delay3": "11/12",
+       "window": "8/12",
+       "osc": "2/12"
+      }
+     },
+     "carry_uni": {
+      "n": 6,
+      "lives13_nmse_y": 0.0011921184002237153,
+      "life0": 0.001191853655535064,
+      "cum_cpu_med": 486.03125,
+      "carried_used_frac": 0.3722222222222222,
+      "lives_using_carried": "12/12",
+      "formation_lw_lives13": {
+       "delay": "12/12",
+       "delay3": "12/12",
+       "window": "8/12",
+       "osc": "3/12"
+      }
+     },
+     "fresh": {
+      "n": 6,
+      "lives13_nmse_y": 0.0019169299699984177,
+      "life0": 0.0014007395350017302,
+      "cum_cpu_med": 627.03125,
+      "carried_used_frac": 0.0,
+      "lives_using_carried": "0/12",
+      "formation_lw_lives13": {
+       "delay": "11/12",
+       "delay3": "10/12",
+       "window": "9/12",
+       "osc": "1/12"
+      }
+     },
+     "rand": {
+      "n": 6,
+      "lives13_nmse_y": 0.0013729165649591837,
+      "life0": 0.0014007395350017302,
+      "cum_cpu_med": 488.765625,
+      "carried_used_frac": 0.32430555555555557,
+      "lives_using_carried": "12/12",
+      "formation_lw_lives13": {
+       "delay": "11/12",
+       "delay3": "12/12",
+       "window": "6/12",
+       "osc": "0/12"
+      }
+     }
+    }
+   }
+  },
+  "H11-7": {
+   "text": "RKL-0 is beaten by RKL-1 on lw and sw (the integrated architecture improves on R010).",
+   "verdict": "SUPPORT (all four cells)",
+   "evidence": {
+    "lw_ne16": "0.11 [0.09, 0.12] SUPPORT 6/6",
+    "lw_ne32": "0.11 [0.09, 0.13] SUPPORT 6/6",
+    "sw_ne16": "0.31 [0.19, 0.51] SUPPORT 6/6",
+    "sw_ne32": "0.24 [0.18, 0.32] SUPPORT 6/6"
+   }
+  }
+ }
+}
