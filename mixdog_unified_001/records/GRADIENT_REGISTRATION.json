@@ -1,0 +1,26 @@
+{
+  "study": "NOUS-JEPA-MIXDOG-UNIFIED-001",
+  "date_kst": "2026-12-02",
+  "status": "WAIT_USER_APPROVAL",
+  "inherited_prior_gradient_authority": false,
+  "approved_gradient_steps_executed": 0,
+  "registered_paths": [
+    {
+      "path_id": "G-MIXDOG-01",
+      "module": "mixdog_unified_001/core/neural_jepa.py",
+      "class": "GradientLockedNeuralJEPA",
+      "lock_enforced": true,
+      "objective": "Dual-subspace observable-grounded neural JEPA + additive predictive-space functional operator tilt (zero eigenvector backprop)",
+      "gradient_ownership": {
+        "encoder_params": "owned by neural_jepa optimizer (observable-grounded loss + action-contrastive loss + stopped-grad operator residual tilt)",
+        "operator_bank_params": "closed-form / separate non-gradient update; NEVER jointly backpropagated through eigenvector solves",
+        "y_readout_params": "strictly isolated; zero gradient into shared observable encoder"
+      },
+      "information_boundary": "Core receives only (O_t, A_t) observable/action streams and post-birth held-out observable probes; zero access to evaluator latent states or protected seeds",
+      "proposed_step_cap_per_model": 2000,
+      "proposed_total_roots": 12,
+      "estimated_cpu_hours": 1.8,
+      "approval_state": "PENDING_EXPLICIT_USER_APPROVAL"
+    }
+  ]
+}

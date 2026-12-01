@@ -1,0 +1,22 @@
+# NOUS-JEPA — MIXDOG UNIFIED 001: FAILURE, REPAIR & COST LOG
+
+## 1. Failures, Bugs Caught, and Structural Repairs (Preserved Honestly per P13)
+
+| ID | Stage | What Failed | Root Cause | Structural Repair & Verification |
+|---|---|---|---|---|
+| M01-F01 | Phase II Math | Initial draft `NOUS-FOK` (5 mechanisms) refuted by independent `math-adversary` | Deming Frisch set-ID, LIL fixed-$z$ falsification w.p. 1, non-normal $A$ orthogonal chart failure, $3.1\times$ miscalibrated $J$ fake BBP spike, single worst-first removal missing compensating pair $(+\delta,-\delta)$, Poisson $2.2\times$ prior-removal bias | Replaced wholesale by **NOUS-OPERA** (Split-Cross-Covariance, Slab-Subspace BMA, ThreeZonePredictiveGate, JointPoisonDefender, FOM-v2 likelihood sites, Real-Schur filter) |
+| M01-F02 | Phase III Impl | Worker `impl-core-math` interrupted mid-turn | Transient session interruption before file creation | Lead directly authored `operator.py`, `fom.py`, `meta_growth.py`, `falsification.py` cleanly in one pass |
+| M01-F03 | Phase III Test | 2 dataclass interface mismatches (`PlanInspection.ok`, `UnidentifiabilityQuery.kl_ascent_direction`, `action_cost` callable) | Parallel authoring before reading worker dataclass field names | Aligned `run_p0_boundary_check.py`, `opera_core.py`, `test_core_unit.py`, `run_nongrad_suite.py` |
+| M01-F04 | Phase IV-NG | Study M4 closed-loop passed only `1/10` on first run | `SupportDomain.from_samples` used hardcoded dimension-blind `mahalanobis_cap=9.0`, rejecting $>75\%$ of genuine in-distribution $d=12$ probes ($\mathbb{E}[\chi^2_{12}]=12$) | Replaced with dimension-calibrated $\chi^2_{d,0.99}$ quantile + shrinkage covariance; added regression test `test_high_dim_support_domain_calibration`; re-run passed **10/10** |
+| M01-F05 | Phase IV-NG | Independent code audit (`review-opera-impl`) uncovered 3 P1 & 5 P2 defects (noise-passing passive ID, RMS noise-biased predictive gate + dedup gap, high-SNR isotropic forced growth + promotion leak, dead closed-loop wiring, hardcoded Poisson) | Overly permissive `rel_tol=1e-3`, biased RMS vs unbiased squared gap, split-vs-zero permutation & fixed `slab_var`, unwired subsystems in `opera_core.py` | Fixed all P1/P2/P3 root causes (permutation+chi2 passive ID, replicate cross-product + dedup + support deferral, adaptive isotropic slab + LOLO rank selection, FWER localization, real Poisson site + k=5 coverage, full closed-loop wiring); added 4 regression tests (14/14 OK); re-run verified 11/12 SUPPORTED & honest 1/12 NOT_SUPPORTED on H-M1-3 (CI [0.977, 1.161] straddles 1.15) |
+| M01-F06 | Ops | WindowsApps `pwsh.exe` shell tool timed out (30s) intermittently | Host Windows Store `pwsh.exe` cold-spawn latency | Used persistent session `terminal` tab cleanly for all Python verification runs |
+| M01-F07 | Phase IV-NG | 2nd/3rd audit rounds (`review-opera-impl`) uncovered default-call noisy-ref gate bias, heavy-tailed spherical kurtosis false certifications (two-scale 29/50, $t_5$ 14/50), missing `CellLifecycle.REJECTED`, `CompositionalLibrary` in-sample `rel_gain` leakage, `plan_inquiry` `net_value` crash, and `discover_residual_hypotheses` double mean subtraction | Default `ref_noise_var=0.0`, Gaussian-variance kurtosis threshold, in-sample OLS check, dataclass/param mismatch | Implemented automatic cross-look pairing for default gate calls, Tyler whitening + rank-weighted pure $l=4$ spherical harmonic ($H_4$) Monte Carlo test, `CellLifecycle.REJECTED` + 2-fold CV `_fit_eval_joint`, fixed `plan_inquiry`/`discover_residual_hypotheses`/`revise_operator` gate reset; expanded to 15/15 tests; final `review-opera-impl` **PASS** (0 P1/P2) |
+
+## 2. Computational Resource Ledger Summary
+- **Hardware**: Local CPU 16 cores, Python 3.13.2, `torch 2.12.1+cpu` (`cuda=False`), `numpy 2.5.3`, `scipy 1.18.1`.
+- **Gradient steps executed**: **`0`** (measured via `core.neural_jepa.get_executed_gradient_steps()`, `GRADIENT_EXECUTION_LOCK = True`).
+- **Measured verification compute**:
+  - `run_p0_boundary_check.py`: ~1.1 s
+  - `test_core_unit.py` (15 tests): 19.67 s
+  - `run_nongrad_suite.py` (all pre-audit + post-audit verified runs): ~149 s cumulative (**~0.041 CPU-h** total logged in `CPU_GPU_LEDGER.jsonl`; final verified run 25.57 s = 0.0071 CPU-h).
+- **Proposed next gradient budget (`G-MIXDOG-01`, PENDING APPROVAL)**: max `2.5 CPU-h`, 12 DEV roots (`996001–996012`), max `2,000` steps/model.

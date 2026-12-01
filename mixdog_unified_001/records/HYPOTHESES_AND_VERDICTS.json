@@ -1,0 +1,115 @@
+{
+  "study": "NOUS-JEPA-MIXDOG-UNIFIED-001",
+  "mode": "NON_GRADIENT_DEV_VERIFICATION",
+  "gradient_steps_executed": 0,
+  "total_wall_sec": 25.568,
+  "total_cpu_h_est": 0.007102,
+  "verdicts": {
+    "H-M1-1_open_ended_novel_law_growth": "SUPPORTED",
+    "H-M1-2_zero_forced_growth_miscal_and_high_snr": "SUPPORTED",
+    "H-M1-3_safe_nontransfer_orthogonal_law": "NOT_SUPPORTED",
+    "H-M1-4_compositional_promotion_zero_false_spawn": "SUPPORTED",
+    "H-M2-1_explosive_poison_zero_healthy_eviction": "SUPPORTED",
+    "H-M2-2_compensating_pair_joint_detection": "SUPPORTED",
+    "H-M2-3_time_uniform_lil_noisy_and_covshift_immunity": "SUPPORTED",
+    "H-M3-1_gl_coordinate_invariance": "SUPPORTED",
+    "H-M3-2_fom_site_and_k5_split_ci_coverage": "SUPPORTED",
+    "H-M3-3_signflip_safe_child_prior": "SUPPORTED",
+    "H-M3-4_identifiability_certified_inquiry": "SUPPORTED",
+    "H-M4-1_closed_loop_integration_and_controls": "SUPPORTED"
+  },
+  "study_m1": {
+    "wall_sec": 20.696,
+    "n_worlds": 24,
+    "H_M1_1_growth_slope_per_era": {
+      "mean": -0.13430599922656475,
+      "ci_lo": -0.14652291163542788,
+      "ci_hi": -0.12208908681770161,
+      "n": 24
+    },
+    "H_M1_1_late_logratio_vs_fresh": {
+      "mean": -1.7963481941695758,
+      "ci_lo": -1.9550618353314524,
+      "ci_hi": -1.6376345530076992,
+      "n": 24
+    },
+    "H_M1_1_late_logratio_vs_flat_phi": {
+      "mean": -1.2029176047973449,
+      "ci_lo": -1.398723680354922,
+      "ci_hi": -1.0071115292397679,
+      "n": 24
+    },
+    "H_M1_2_miscal_3x_ever_live_opera": "0/24",
+    "H_M1_2_high_snr_iso_ever_live_opera": "0/24",
+    "H_M1_2_miscal_3x_false_rank_eb": "19/24",
+    "H_M1_2_calibrated_J_false_rank_eb": "0/24",
+    "H_M1_2_false_live_rate_opera": 0.0,
+    "H_M1_2_false_rank_rate_uncal_eb": 0.7916666666666666,
+    "H_M1_3_orthogonal_law_ratio_opera_over_fresh": {
+      "mean": 1.0687456872798684,
+      "ci_lo": 0.9766136876986964,
+      "ci_hi": 1.1608776868610404,
+      "n": 24
+    },
+    "H_M1_4_comp_true_promoted": "20/20",
+    "H_M1_4_comp_ctrl_false_promoted": "0/20",
+    "H_M1_4_comp_spurious_eprocess_false_promoted": "0/20"
+  },
+  "study_m2": {
+    "wall_sec": 0.496,
+    "n_roots": 30,
+    "H_M2_1_explosive_opera_poison_caught": "30/30",
+    "H_M2_1_explosive_opera_healthy_evicted": "0/90",
+    "H_M2_1_explosive_hfc_poison_caught": "30/30",
+    "H_M2_1_explosive_hfc_healthy_evicted": "90/90",
+    "H_M2_2_compensating_opera_both_caught": "30/30",
+    "H_M2_2_compensating_opera_healthy_evicted": "1/30",
+    "H_M2_2_compensating_greedy_both_caught": "2/30",
+    "H_M2_3_default_call_noisy_ref_sd010_eps008_fa_opera": "0/30",
+    "H_M2_3_lil_200_matched_null_false_alarm_opera": "0/30",
+    "H_M2_3_lil_200_matched_null_false_alarm_fixedz": "11/30",
+    "H_M2_3_out_of_support_eps008_deferred_opera": "30/30"
+  },
+  "study_m3": {
+    "wall_sec": 0.146,
+    "n_roots": 30,
+    "H_M3_1_max_gl_signature_error": 1.7534103332069804e-12,
+    "H_M3_2_poisson_abs_err_prior_sub": 0.9093,
+    "H_M3_2_poisson_abs_err_fom_site": 0.3641,
+    "H_M3_2_k5_split_ci_95_coverage": "30/30",
+    "H_M3_2_k5_naive_product_95_coverage": "12/30",
+    "H_M3_3_signflip_mse_sign_inv": {
+      "mean": 0.07383944112096494,
+      "ci_lo": 0.05586765622648456,
+      "ci_hi": 0.09181122601544531,
+      "n": 30
+    },
+    "H_M3_3_signflip_mse_additive_anchor": {
+      "mean": 7.341813693477247,
+      "ci_lo": 6.309161260611787,
+      "ci_hi": 8.374466126342707,
+      "n": 30
+    },
+    "H_M3_3_signflip_logratio_si_over_add": {
+      "mean": -4.647938395138985,
+      "ci_lo": -4.860557183710032,
+      "ci_hi": -4.435319606567939,
+      "n": 30
+    },
+    "H_M3_4_unident_defer_imprecise": "30/30",
+    "H_M3_4_unident_missing_dim_found": "30/30",
+    "H_M3_4_ident_selects_discriminating_do": "30/30"
+  },
+  "study_m4": {
+    "wall_sec": 4.228,
+    "n_roots": 10,
+    "closed_loop_all_checks_pass": "10/10",
+    "meta_learner_reached_live": "10/10",
+    "passive_identifiability_certified": "10/10",
+    "passive_null_false_certifications": "0/10",
+    "fom_poison_evicted_and_healthy_kept": "10/10",
+    "gate_broken_law_falsified": "10/10",
+    "comp_library_promoted_live": "10/10",
+    "mean_p17_audit_records": 79.0
+  }
+}
