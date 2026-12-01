@@ -1,0 +1,303 @@
+{
+  "study": "NOUS-ARCHITECTURE-PRERESEARCH-002-NEON-REV2",
+  "status": "DEV_COMPLETED",
+  "optimizer_steps": 0,
+  "cpu_seconds": 7.4375,
+  "cpu_hours": 0.002065972222222222,
+  "wall_seconds": 7.437604100094177,
+  "r2_p0": {
+    "verdict": "PASS",
+    "static_violations": [],
+    "code_hashes": {
+      "__init__.py": "efe7803c0fc4650baf0f8b7e523cd63fa029990569f62d27a0558c9ac00e0901",
+      "concept_cell.py": "e60a748f108460ee091ebf70724d89c2379420e7ccfb3a00e3f2e102190f04df",
+      "distributed_falsification.py": "5495ac8e99119950fef638f43511e3630536bfd1ce5a477ea89fb41745a94166",
+      "exact_kernel.py": "31c65efbfa7ddf4f5af05c3eda8e825e5792cf93b74d87e9f5f3aecf279bd0c8",
+      "functional_federation.py": "8676ec2cfb81c52bb1f88437b5e565b038efc1c6f66d340d8f9975d5976fd553",
+      "multi_space_jepa.py": "3af104f1ba2ec5bb3ee47613b698395b78670457ad778712d761e7d8e964fec2",
+      "self_growing_core.py": "24f33e317a6fec2e5c1f9d41bce0603a0ee2d0b0ee09febfecb67b32a033d7b6"
+    },
+    "counterexample1_coordinate_rotation_collapse": {
+      "behavioral_diff_before_merge": 0.0,
+      "naive_fedavg_nmse": 1.0058089095217846,
+      "naive_fedproto_nmse": 1.0058089095217846,
+      "nous_hfc_fkp_nmse": 0.0003719102861304809
+    },
+    "counterexample2_correlated_e_merging_FA_alpha005": {
+      "naive_product_double_count_FA": 0.34,
+      "vovk_wang_arithmetic_FA": 0.0
+    },
+    "counterexample3_counterfactual_credit_anti_poison": {
+      "poison_eviction_rate": 1.0,
+      "true_concept_retention_rate": 1.0
+    }
+  },
+  "r2_v1_7arm_compositional": {
+    "mean_nmse": {
+      "single_jepa": 0.8792769654948682,
+      "rev1_qjepa": 0.8142515992841037,
+      "fixed_moe": 0.8066920462809131,
+      "indep_spec": 0.8955720832008733,
+      "naive_fl": 0.8792938600361371,
+      "func_fed": 0.8728984387600627,
+      "nous_hfc_grow": 0.7935039530260455
+    },
+    "mean_active_flops": {
+      "single_jepa": 152.0,
+      "rev1_qjepa": 187.0,
+      "fixed_moe": 164.0,
+      "indep_spec": 136.0,
+      "naive_fl": 202.0,
+      "func_fed": 176.0,
+      "nous_hfc_grow": 165.25
+    },
+    "mean_active_params": {
+      "single_jepa": 91.0,
+      "rev1_qjepa": 102.0,
+      "fixed_moe": 106.0,
+      "indep_spec": 84.0,
+      "naive_fl": 118.0,
+      "func_fed": 103.0,
+      "nous_hfc_grow": 97.9375
+    },
+    "mean_comm_bytes": {
+      "single_jepa": 0.0,
+      "rev1_qjepa": 0.0,
+      "fixed_moe": 0.0,
+      "indep_spec": 0.0,
+      "naive_fl": 23040.0,
+      "func_fed": 3616.0,
+      "nous_hfc_grow": 0.0
+    },
+    "nous_hfc_ratios_vs_baselines": {
+      "nous_hfc_vs_single_jepa": {
+        "gmean": 0.8456978955382871,
+        "ci95": [
+          0.7109485412724554,
+          1.0059869160682349
+        ],
+        "median": 0.9932492454117605,
+        "wins_lt_1": 11,
+        "n": 16
+      },
+      "nous_hfc_vs_rev1_qjepa": {
+        "gmean": 0.9793055042930483,
+        "ci95": [
+          0.8790110528867452,
+          1.0910434716254103
+        ],
+        "median": 1.0034241265078698,
+        "wins_lt_1": 8,
+        "n": 16
+      },
+      "nous_hfc_vs_fixed_moe": {
+        "gmean": 0.9421450056128675,
+        "ci95": [
+          0.8453448709123901,
+          1.0500296886443914
+        ],
+        "median": 0.9909641154726134,
+        "wins_lt_1": 9,
+        "n": 16
+      },
+      "nous_hfc_vs_indep_spec": {
+        "gmean": 0.8174066354572355,
+        "ci95": [
+          0.6751089119222983,
+          0.9896975078984279
+        ],
+        "median": 0.9924020299894658,
+        "wins_lt_1": 10,
+        "n": 16
+      },
+      "nous_hfc_vs_naive_fl": {
+        "gmean": 0.8457543477539219,
+        "ci95": [
+          0.711054077779698,
+          1.0059718931339559
+        ],
+        "median": 0.993227896075813,
+        "wins_lt_1": 11,
+        "n": 16
+      },
+      "nous_hfc_vs_func_fed": {
+        "gmean": 0.8509790888156548,
+        "ci95": [
+          0.7155157582813823,
+          1.012088694371897
+        ],
+        "median": 0.9916034343701665,
+        "wins_lt_1": 9,
+        "n": 16
+      }
+    },
+    "autonomous_spawn_rates": {
+      "event_latch_spawned": 0.1875,
+      "bilinear_rel_spawned": 0.25
+    }
+  },
+  "r2_v2_homogeneous_negative_control": {
+    "nous_hfc_vs_single_jepa": {
+      "gmean": 1.01462993179259,
+      "ci95": [
+        0.9742801952578709,
+        1.0566507494458062
+      ],
+      "median": 1.005244330522849,
+      "wins_lt_1": 7,
+      "n": 16
+    },
+    "fixed_moe_vs_single_jepa": {
+      "gmean": 0.9876332331697587,
+      "ci95": [
+        0.9726279009136797,
+        1.00287006196825
+      ],
+      "median": 0.9921832436132512,
+      "wins_lt_1": 11,
+      "n": 16
+    },
+    "nous_hfc_mean_live_cells": 1.125,
+    "mean_active_flops": {
+      "single_jepa": 152.0,
+      "nous_hfc_grow": 157.5,
+      "fixed_moe": 164.0
+    }
+  },
+  "r2_v3_poisoned_federation": {
+    "scenario_A_true_plus_poison_and_ood": {
+      "nous_hfc_vs_local": {
+        "gmean": 0.3295709272986028,
+        "ci95": [
+          0.22056762097810773,
+          0.49244306865531107
+        ],
+        "median": 0.34921068857087045,
+        "wins_lt_1": 14,
+        "n": 16
+      },
+      "uncalibrated_feddf_vs_local": {
+        "gmean": 43.849411858102776,
+        "ci95": [
+          28.429177248896018,
+          67.6337167082875
+        ],
+        "median": 50.502036355294386,
+        "wins_lt_1": 0,
+        "n": 16
+      },
+      "naive_fedproto_vs_local": {
+        "gmean": 51.825748041593975,
+        "ci95": [
+          34.85086839510391,
+          77.06861503767053
+        ],
+        "median": 51.87639776510554,
+        "wins_lt_1": 0,
+        "n": 16
+      },
+      "true_peer_admission_rate": 0.875,
+      "poison_admission_rate": 0.0,
+      "ood_admission_rate": 0.0
+    },
+    "scenario_B_zero_common_structure_R013N": {
+      "nous_hfc_vs_local": {
+        "gmean": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "median": 1.0,
+        "wins_lt_1": 0,
+        "n": 16
+      },
+      "uncalibrated_feddf_vs_local": {
+        "gmean": 31.84838289826425,
+        "ci95": [
+          23.074358473344102,
+          43.958729964527954
+        ],
+        "median": 27.628108583423302,
+        "wins_lt_1": 0,
+        "n": 16
+      },
+      "nous_hfc_false_integration_rate": 0.0
+    }
+  },
+  "r2_v4_emergent_joint_composition_ff": {
+    "autonomous_promotion_rate": 1.0,
+    "mean_promoted_active_flops": 22.125,
+    "ff_episodes_2_to_5_U_AB_vs_fresh": {
+      "gmean": 0.08793174211017608,
+      "ci95": [
+        0.047911978044561106,
+        0.1613790869443813
+      ],
+      "median": 0.11374156221264954,
+      "wins_lt_1": 16,
+      "n": 16
+    },
+    "ff_episodes_2_to_5_U_AB_vs_additive_fed": {
+      "gmean": 0.09507282121617944,
+      "ci95": [
+        0.052455312722584385,
+        0.17231507858520473
+      ],
+      "median": 0.12047423663954618,
+      "wins_lt_1": 16,
+      "n": 16
+    },
+    "ff_episodes_2_to_5_U_AB_vs_isolated_learner": {
+      "gmean": 0.09210035996630898,
+      "ci95": [
+        0.050497043047846794,
+        0.16797966363864913
+      ],
+      "median": 0.11470134082111906,
+      "wins_lt_1": 16,
+      "n": 16
+    },
+    "mean_ff_forward_code_saving_nats_per_root": 167.35814169456955
+  },
+  "r2_v5_6edge_falsification_dedup": {
+    "E_repr_shared_encoder_drift_reanchor_rate": 1.0,
+    "E_repr_max_reanchor_error": 2.0959909252524387e-12,
+    "localized_zero_collateral_revision_rate": 1.0,
+    "E_deriv_certified_detach_rate": 1.0,
+    "E_prior_certified_preservation_rate": 1.0,
+    "E_state_resync_trigger_rate": 1.0,
+    "E_comp_sibling_and_competitor_wake_rate": 1.0
+  },
+  "r2_v6_8life_lifecycle_scaling": {
+    "hfc_full_vs_fixed_moe_8lives": {
+      "gmean": 0.06384795774416753,
+      "ci95": [
+        0.05352025245819352,
+        0.07616858144092915
+      ],
+      "median": 0.06717955458603365,
+      "wins_lt_1": 16,
+      "n": 16
+    },
+    "hfc_full_vs_unpruned_8lives": {
+      "gmean": 0.8856211733330687,
+      "ci95": [
+        0.8021007661934159,
+        0.9778383162231163
+      ],
+      "median": 0.8878844403852926,
+      "wins_lt_1": 12,
+      "n": 16
+    },
+    "returning_regime_reactivation_rate": 0.8125,
+    "mean_final_live_cells": {
+      "hfc_full": 1.625,
+      "unpruned": 4.8125
+    },
+    "mean_final_active_flops": {
+      "hfc_full": 44.625,
+      "unpruned": 135.125,
+      "fixed_moe": 52.0
+    }
+  }
+}

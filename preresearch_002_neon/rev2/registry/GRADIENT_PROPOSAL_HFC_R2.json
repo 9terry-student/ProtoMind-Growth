@@ -1,0 +1,68 @@
+{
+  "proposal_id": "PR002_R2_GRADIENT_PROPOSAL_NOUS_HFC_001",
+  "research_id": "NOUS-ARCHITECTURE-PRERESEARCH-002-REVISION-2",
+  "author": "Antigravity Neon (EXTERNAL_RESEARCH_AGENT)",
+  "status": "PROPOSED_NOT_APPROVED_NOT_RUN",
+  "requires_explicit_user_approval": true,
+  "rev1_proposal_status": "PRESERVED_UNAPPROVED_UNEXECUTED (rev1/registry/GRADIENT_PROPOSAL_QJEPA_R1.json)",
+  "optimizer_steps_executed": 0,
+  "created_at": "2026-12-01T19:50:00+09:00",
+  "target_architecture": "NOUS-HFC (Heterogeneous Functional Concept-Cell Federation with Two-Tier Multi-Space JEPA)",
+  "comparison_with_rev1_gradient_proposal": {
+    "why_rev2_modifies_rev1_6arm_plan": [
+      "Rev 2 R2-V1 revealed a crucial empirical truth: on a single scrambled noisy life, closed-form linear-spectral JEPA + moment-based cell spawning fails to recover rotated event-latch triggers reliably (18.8% spawn, 0.979 vs Rev 1 QJEPA). End-to-end differentiable neural JEPA representation learning is essential to disentangle nonlinearly mixed sensory inputs!",
+      "However, Rev 1's 6-arm plan tests ONLY a single monolithic 2-fiber QJEPA (z^K + z^free) without heterogeneous local cell spaces, without coordinate-free functional federation, and without Amortized-MDL structural growth/reactivation.",
+      "Therefore, Rev 2 recommends replacing/upgrading Rev 1's 6-arm plan with a unified 7-arm head-to-head neural DEV benchmark that INCLUDES Rev 1 NOUS-QJEPA as an explicit direct competitor arm (Arm-4) alongside NOUS-HFC-Neural (Arm-6), Compute-Matched Fixed Neural MoE (Arm-3), and Naive Neural FedProto/FedAvg (Arm-5)!"
+    ],
+    "recommendation": "Execute Option B (Unified Rev 2 7-Arm Neural Benchmark) rather than running Rev 1's 6-arm plan in isolation, because it tests EVERY Rev 1 hypothesis (H-G1..H-G3) AND simultaneously tests heterogeneous cell growth, multi-life reactivation, and federated anti-poisoning under the exact same compute ceiling."
+  },
+  "mathematical_objective_and_gradient_routing": {
+    "tier1_shared_backbone_E_shared": "Self-supervised Action-Causal + C-JEPA slot-masking + Innovation VISReg on raw unlabeled sensory-action streams (ZERO task rewards, ZERO channel labels, ZERO EMA/stop-grad collapse hacks).",
+    "tier2_heterogeneous_cell_objectives": {
+      "local_repr_cell": "Local predictive JEPA energy + local Conditional Innovation VISReg on cell's own latent space Z_k (arbitrary dim d_k) conditioned on upstream certified cells.",
+      "state_and_event_latch_cell": "Differentiable soft-gate surrogate sigma((v_g^T z - tau)/T_temp) during gradient phase annealed to crisp event-gated state latch (solving R2-V1 rotated trigger bottleneck & R013-X y4!).",
+      "composite_specialist_cell": "Bilinear/gated interaction predictor trained strictly on coordinate-free behavioral outputs of parent cells."
+    },
+    "gradient_isolation_and_selective_plasticity": [
+      "STRICT GRADIENT FIREWALL: Gradients NEVER cross between incompatible cell coordinate spaces via raw latent/weight averaging. Cross-cell exchange uses detached behavioral FKP outputs gated by Marginalized HSS-KSE-R1 + HOLD Counterfactual Forward Credit!",
+      "SHARED ENCODER DRIFT PROTECTION (E_repr): When Tier-1 E_shared updates, live cells with high trust receive Riemannian plasticity damping M_k AND periodic behavioral anchor re-anchoring on fixed probe windows P_k.",
+      "AUTONOMOUS GROWTH GATE: Neural cell spawning, composite promotion, merging, and pruning remain strictly discrete Amortized-MDL decisions on held-out forward validation (NOT continuous overparameterized MoE bloat)."
+    ]
+  },
+  "comparison_arms_7arm_fair_neural_dev": [
+    "Arm-0 (Fresh-Neural-Autoregressive): Standard raw observation recurrent predictor.",
+    "Arm-1 (Passive-Neural-JEPA-VISReg): Action-free JEPA + VISReg (nonlinear V6a slow-distractor baseline).",
+    "Arm-2 (Monolithic-Action-C-JEPA): Single reconstructed neural JEPA (no knowledge crystallization, no heterogeneous cells).",
+    "Arm-3 (Compute-Matched-Neural-MoE): Fixed K=4 neural experts + global learned top-2 router (same active FLOPs as Arm-6).",
+    "Arm-4 (Rev1-NOUS-QJEPA-Neural): Monolithic 2-fiber (z^K + z^free) QJEPA from Revision 1 proposal.",
+    "Arm-5 (Naive-Neural-FL): Heterogeneous neural cells exchanging via naive FedProto/FedDF without HSS/Counterfactual barrier.",
+    "Arm-6 (NOUS-HFC-Neural-Full): Two-Tier Multi-Space JEPA + Heterogeneous Learnable Concept Cells + Coordinate-Free Evidence-Gated FKP + Amortized-MDL Spawn/Compose/Merge/Prune/Reactivate + 6-Edge Distributed Falsification."
+  ],
+  "strict_evaluator_isolation": {
+    "forbidden_inputs_to_core": [
+      "Evaluator task labels, rewards, oracle latent coordinates, channel names, regime timestamps",
+      "Duplicated experience counted as independent samples across learners"
+    ],
+    "verification_gate": "AST import firewall + SHA256 frozen core manifest + strict episode-level full forward (FF) evaluation + exact FLOP/param/comm-byte accounting."
+  },
+  "budget_and_kill_gates": {
+    "proposed_budget": "Max 2.0 GPU-h (or 5.0 CPU-h), 1 worker, <= 2000 gradient steps per life, fresh collision-checked DEV seed band upon user approval.",
+    "kill_gates": [
+      "Gate-H0 (Distractor Gate): If Arm-6 fails >= 2x slow-distractor suppression vs Arm-1 within 500 steps -> HALT.",
+      "Gate-H1 (Anti-Contamination Gate): If poisoned-peer admission > 5% or zero-shared-structure false integration > 10% -> HALT.",
+      "Gate-H2 (Anchor Stability Gate): If shared E_shared gradient updates cause > 20% spurious cell splits on stationary regimes -> HALT and tighten E_repr re-anchoring.",
+      "Gate-H3 (Compute Ceiling): Hard wall/GPU-h stop with zero silent extension."
+    ]
+  },
+  "verification_and_falsification_criteria": {
+    "success_criteria": [
+      "H-R2G1 (Nonlinear Scrambled Compositional World — Solving R2-V1 Bottleneck): On nonlinearly warped 16D streams with slow distractors + multiplicative + event-latch dynamics, Arm-6 beats Arm-4 (Rev1-QJEPA) by >= 20% and Arm-3 (Compute-Matched MoE) by >= 25% at matched active FLOPs.",
+      "H-R2G2 (Multi-Life Returning Regimes): Across 6 shifting/returning nonlinear lives, Arm-6 achieves >= 70% reactivation and >= 2x lower forward NMSE than Arm-3 (Fixed MoE) and Arm-4 (Monolithic QJEPA).",
+      "H-R2G3 (Negative Control Discipline): On a simple homogeneous nonlinear world, Arm-6 matches Arm-2 within 1.05x non-inferiority without spawning redundant cells."
+    ],
+    "falsification_criteria": [
+      "If Arm-6 fails to beat Arm-4 (Rev 1 monolithic QJEPA) on BOTH H-R2G1 and H-R2G2 at matched FLOPs, FALSIFY the heterogeneous multi-cell federation hypothesis and revert to monolithic NOUS-QJEPA!",
+      "If Arm-6 cannot suppress poisoned neural peers below 5% admission, FALSIFY the Three-Stage FKP barrier under gradient drift."
+    ]
+  }
+}

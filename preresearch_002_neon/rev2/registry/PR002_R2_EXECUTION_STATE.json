@@ -1,0 +1,48 @@
+{
+  "study": "NOUS-ARCHITECTURE-PRERESEARCH-002-REVISION-2",
+  "lead_agent": "Antigravity Neon (EXTERNAL_RESEARCH_AGENT)",
+  "branch": "research/nous-jepa-architecture-preresearch-002-neon",
+  "rev0_preserved_commit": "b10e0b94f37c6719da3eae48f17d7ea0d00e5a1a",
+  "rev1_preserved_commit": "41b6f69173cd3e8946c654e137a3d3740db323a5",
+  "r013_readonly_reference_commit": "ca06284e7f8723dc376beed5a6ca7e6a502023f9",
+  "status": "REV2_COMPLETED",
+  "updated_at": "2026-12-01T19:55:30+09:00",
+  "architecture_selected": "NOUS-HFC (Heterogeneous Functional Concept-Cell Federation with Two-Tier Multi-Space JEPA; subsumes Rev 1 NOUS-QJEPA as 2-fiber special case)",
+  "optimizer_steps_executed": 0,
+  "rev1_gradient_proposal_status": "PRESERVED_UNAPPROVED_UNEXECUTED",
+  "rev2_gradient_proposal_status": "PROPOSED_NOT_APPROVED_NOT_RUN",
+  "rev2_gradient_proposal_file": "preresearch_002_neon/rev2/registry/GRADIENT_PROPOSAL_HFC_R2.json",
+  "seed_range": "865001-865999",
+  "seed_collision_verdict": "PASS (5024 files scanned across PR002 + R013, 0 hits)",
+  "cpu_budget_cap_hours": 2.0,
+  "cpu_spent_seconds": 7.4375,
+  "cpu_spent_hours": 0.002065972222222222,
+  "verification_summary": {
+    "R2-P0": "PASS (0 static violations; R=-I collapse FedAvg/FedProto 1.0058 vs FKP 0.000372; 6-learner correlated e-merge Product FA 34.0% vs Vovk-Wang Arithmetic 0.0%; Counterfactual Credit 100% poison eviction & 100% true retention)",
+    "R2-V1": "HONEST BOTTLENECK (7-arm same experience: HFC-Grow 0.794 [165 FLOPs] < Fixed-MoE 0.807 [164] < Rev1-QJEPA 0.814 [187] < Func-Fed 0.873 < Single 0.879 ~ Naive-FL 0.879 < Indep 0.896; SUPPORT vs Indep 0.817, UNRESOLVED vs Rev1-QJEPA 0.979 [0.879, 1.091] due to closed-form rotated event-latch bottleneck -> motivates Sec 12 neural proposal)",
+    "R2-V2": "PASS NEGATIVE CONTROL (homogeneous linear world: HFC/Single 1.015 [0.974, 1.057] NONINFERIOR, 1.125 live cells, 157.5 FLOPs vs Single 152.0 — Amortized-MDL restrains needless bloat)",
+    "R2-V3": "STRONG SUPPORT (ScA true+OOD+2poison: HFC 0.330 [0.221, 0.492] 14/16, true 87.5%, poison 0.0%, OOD 0.0% vs FedDF 43.85x & FedProto 51.83x; ScB zero-shared R013-N: HFC 1.000, false integration 0.0% vs FedDF 31.85x)",
+    "R2-V4": "STRONG SUPPORT (emergent joint bilinear+event-latch specialist U_AB promoted 100% [22.1 FLOPs]; downstream R013-FF e=2..5: vs Fresh 0.088 16/16, vs Additive 0.095 16/16, vs Isolated 0.092 16/16, +167.4 nats/root)",
+    "R2-V5": "STRONG SUPPORT (all 6 edges 100%: E_repr 50deg drift reanchor 100% err 2.10e-12, zero non-local collateral 100%, E_deriv detach 100%, E_prior preserve 100%, E_state resync 100%, E_comp sibling+competitor 100%)",
+    "R2-V6": "STRONG SUPPORT (8 shifting/returning lives: HFC/Fixed-MoE 0.064 [0.054, 0.076] 16/16; HFC/Unpruned 0.886 12/16; reactivation 81.25%; final 1.63 live cells & 44.6 FLOPs < Fixed-MoE 52.0 < Unpruned 135.1)"
+  },
+  "deliverables_docs": [
+    "R2_00_EXECUTIVE_SUMMARY_KO.md",
+    "R2_01_HETEROGENEOUS_LEARNERS_AND_TOOL_TAXONOMY_KO.md",
+    "R2_02_FEDERATED_AND_MODULAR_LEARNING_REVIEW_KO.md",
+    "R2_03_MULTI_SPACE_JEPA_AND_FUNCTIONAL_EXCHANGE_KO.md",
+    "R2_04_LEARNABLE_CONCEPT_CELLS_AND_SELF_GROWING_MATH_KO.md",
+    "R2_05_DISTRIBUTED_FALSIFICATION_AND_DEDUPLICATION_KO.md",
+    "R2_06_PROTOTYPE_AND_NUMERICAL_EVIDENCE_KO.md",
+    "R2_07_COMPARISON_QJEPA_RKL3_AND_DECISION_MATRIX_KO.md",
+    "R2_08_NEXT_DEV_PLAN_AND_GRADIENT_PROPOSAL_KO.md",
+    "R2_09_HANDOFF_KO.md"
+  ],
+  "non_interference_verified": {
+    "rev0_files_modified": 0,
+    "rev1_files_modified": 0,
+    "r013_modified": false,
+    "official_branches_touched": false,
+    "protected_confirmation_seeds_touched": false
+  }
+}
