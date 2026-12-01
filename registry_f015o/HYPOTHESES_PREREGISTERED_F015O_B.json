@@ -1,0 +1,15 @@
+{
+ "study": "F015-O Study B: interventional identity with Core-chosen experiences; self-revising cell connection graph",
+ "registered_before_run": "2026-12-02 (smoke on dev roots 990160-990161 only)",
+ "design": "worlds_b (EVALUATOR): two mechanisms with coinciding base values; relation same / coinc / common / partial; an experience is 4 episodes of each mechanism, the Core sees AR fits only. Actions obs (1), do_u (2), do_a (3), do_b (3); budget 20. Decisions tie / untie / partial / abstain with loss matrix lcn1.inquiry.LOSS. 'unident': menu obs + do_u only (same vs common unidentifiable; the honest answer is abstain). Consequence: future-context MSE of predicting theta_b (tie/partial borrow a's estimate; untie/abstain learn b from one episode).",
+ "unit": "root (B1: 120 roots x 5 scenarios; B2: 60 roots x 6 pairs); rates with Wilson intervals; paired policy comparisons by root",
+ "hypotheses": {
+  "B-H1 wrong ties": "common-driver scenario: value-aware wrong-tie rate <= 0.05 (F014-O S4b: covariation-only ties a common driver 0.99)",
+  "B-H2 value-aware vs passive": "over the four identifiable scenarios, value-aware correct-decision rate > passive (paired by root, sign test)",
+  "B-H3 value-aware vs EIG at cost": "value-aware total cost (action cost + realised decision loss) lower than EIG (paired mean, 95% t-interval) with noninferior correct rate (margin 0.05)",
+  "B-H4 abstention when unidentifiable": "unident: value-aware chooses abstain (or untie/partial, never tie) - tie rate <= 0.10; abstain rate reported",
+  "B-H5 downstream consequence": "future-context MSE of the value-aware decision is not higher than passive (paired log ratio) in the identifiable scenarios",
+  "B-H6 graph self-revision": "B2: value-global final graph accuracy > accept_user and >= uniform EIG; wrong ties of value-global <= uniform; user-wrong edges corrected rate reported",
+  "B-H7 interventions are chosen when needed": "value-aware uses do_a or do_b in >= 0.7 of 'common' and 'same' episodes (full menu) and uses fewer interventions in 'coinc' (natural covariation suffices)"
+ }
+}

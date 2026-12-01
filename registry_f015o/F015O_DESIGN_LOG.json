@@ -51,6 +51,16 @@
    "id": "D-10",
    "utc": "2026-12-01",
    "what": "strong closed-form direct baseline added (directive 6C 'information-loss-minimising direct learning'): F1 direction on quadratic-lifted raw sensors (o, o_i o_j; 44 features) using the same 16 episodes (dev smoke: R^2(s1) 0.90, y2 NMSE 0.05). Quadratic features happen to linearise this mixing (tanh + quadratic): instantaneous decodability check on dev roots R^2(s1) 0.91-0.94. The neural path is compared against it honestly."
+  },
+  {
+   "id": "D-11",
+   "utc": "2026-12-02",
+   "what": "G-PR3-2 dev (roots 990901-990904, excluded): with 4 parent episodes the 2x32 neural cell over-fitted the bilinear event (held-out R^2 <= 0.25, BLR coverage 4%); with 16 parent episodes, weight decay 1e-2, lr 3e-3: held-out residual R^2 0.66. Parent learners (f4, f4c, senders) therefore see 16 episodes (a parent learns from rich experience, the few-shot child from n = 1, as in R013-T). The random-feature residual test used a fixed ridge (lambda 1) and was worse than the zero model even on structured residuals -> lambda by GCV inside each training fold."
+  },
+  {
+   "id": "D-12",
+   "utc": "2026-12-02",
+   "what": "FLM pull-back into a neural receiver, dev: (a) a free scale c inside the message term admits the trivial head g = 0 (head variance 2e-4, FLM = closed-form only) -> the head carries the mechanism in the SENDER's units and the receiver's gain a is a nuisance of its data term; (b) with S_P = kappa Phi Sigma_w Phi' + 1e-6 I the low-rank last-layer covariance declares certainty outside its feature span and the pull-back is ill-conditioned (head-mu corr^2 ~ 0) -> floor = held-out functional error of the cell (s_err^2, from calibration; status B); (c) probe support: 128 probes did not transfer the 24-d nonlinear mechanism (receiver worse than closed-form only), 1024 probes did (f7 0.065 vs closed-form 0.13) -> both are run as arms (flm = 1024, flm_128probes = 128)."
   }
  ]
 }

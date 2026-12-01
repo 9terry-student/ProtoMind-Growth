@@ -1,0 +1,18 @@
+{
+ "study": "F015-O Study A1-A3: cross-cell joint falsification as minimal-relaxation model selection (new DEV roots 990201-990240)",
+ "registered_before_run": "2026-12-01 (smoke on dev root 990150 only)",
+ "design": "worlds_a (EVALUATOR): f1 = Ka(Ra(x0)), f2 = Kb(x1), f3 = [X](Rb(D(x2))), f4 = Kb(D(x0)); 2 training episodes, 8 test; scenarios s1 (wrong K tie, delta 0 / .02 / .05 / .10), s2 (wrong tie + missing local factor), s3 (two wrong ties), s4 (contaminated borrowed prior), s5 (correct graph), s6 (wrong tie + contaminated prior). Core initialisation: delay profile + multi-start on the training data (no truth-centred values, unlike F014-O S4a2). Candidates generated from the Core's own graph (lcn1.relax.generate).",
+ "unit": "root (40); rates with Wilson 95% intervals; paired comparisons by root",
+ "hypotheses": {
+  "A-H1 S4a2 generalises without truth initialisation": "s1 delta 0.10: neighbourhood search exact rate >= 0.90",
+  "A-H2 versus single-cell diagnosis": "s1 delta >= 0.05 and s3: neighbourhood exact rate exceeds the single-cell comparator (paired, McNemar-style sign test on discordant roots)",
+  "A-H3 false alarms": "s1 delta 0 and s5: any relaxation chosen (false alarm) in <= 0.10 for the neighbourhood search",
+  "A-H4 multiple simultaneous causes": "s2, s3, s6: neighbourhood exact rate >= 0.6 (two-operator truths); exhaustive search reported as the cost / recall reference",
+  "A-H5 wrong prior removal": "s4: neighbourhood exact >= 0.9",
+  "A-H6 preservation of independent functions": "after the chosen relaxation, held-out NMSE of the function untouched by the truth (f3 = j5 in s1, s6; f2 = j4 in s4) is within 5% of the truth-structure fit in >= 0.9 of roots",
+  "A-H7 abstention is honest": "s1 delta 0.02 (weak signal): abstain or keep in >= 0.5; after inquiry (2 more episodes) the exact rate improves over the pre-inquiry exact rate",
+  "A-H8 cost": "neighbourhood search uses fewer joint fits than exhaustive search (paired mean) at equal or better exact rate in s1-s4, s6",
+  "A-H9 re-verification": "after the chosen relaxation, no function remains fired in >= 0.9 of exact choices"
+ },
+ "comparison_only": "truth-list (S4a2-style evaluator candidates, s1) reproduces the F014-O exploratory 98% setting with Core initialisation"
+}

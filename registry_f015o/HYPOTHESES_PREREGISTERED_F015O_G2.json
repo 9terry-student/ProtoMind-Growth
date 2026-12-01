@@ -1,0 +1,19 @@
+{
+ "study": "F015-O G-PR3-2 neural learner cells + FLM (registered gradient path), roots 988921-988930",
+ "registered_before_run": "2026-12-02 (dev roots 990901-990904 only; D-11, D-12)",
+ "design": "worlds_g2 (EVALUATOR). Era 0 closed-form cells; era 1 f4 = K + EV (bilinear event, no closed-form type can express it): structural-residual test -> neural cell (2x32, <= 2000 steps, BLR last layer, calibrated -> status B), f4c (no event) as spawn control, senders of other content (EV lag 6 = contaminated; PROD = related but different content); era 2 f5 = EV + R: counterfactual forward credit (promotion) and composition, f6 = EV' (threshold 0.8): specialised child (<= 1000 steps) vs frozen vs fresh; era 3 few-shot (n = 1) f7, f8: receivers cf_only / fresh_head / module (sender architecture, fresh) / frozen_reuse / flm (1024 probes) / flm_128probes / fkp (isotropic, uncertainty dropped) / flm_prod / flm_contam (ungated, gated).",
+ "unit": "root (10); per-root log NMSE ratios averaged over f7, f8 where stated; Wilson intervals for rates",
+ "hypotheses": {
+  "G2-H1 spawning": "neural cell spawned for f4 in >= 8/10; false spawn on f4c <= 2/10",
+  "G2-H2 promotion": "counterfactual credit promotes the EV cell in >= 8/10 and the contaminated cell in <= 3/10",
+  "G2-H3 composition": "f5: closed-form + promoted neural cell lower test NMSE than closed-form only and than a neural-only learner (paired log ratio CI upper < 0)",
+  "G2-H4 learned structure vs module activation": "era 3: flm and frozen_reuse lower NMSE than fresh_head and than module (same architecture as the cell, no learned content) and than cf_only",
+  "G2-H5 content matters": "era 3: flm lower NMSE than flm_contam_ungated; flm_prod reported (related content)",
+  "G2-H6 FLM vs FKP": "era 3: flm NONINFERIOR to fkp (log-ratio margin log 1.1); reported, no superiority claim",
+  "G2-H7 probe support": "flm (1024 probes) lower NMSE than flm_128probes",
+  "G2-H8 selective rejection": "gates (output tension + forward CV on the receiver's n = 1 data): accept rate of the contaminated message <= 0.3 and of the EV-cell message >= 0.7",
+  "G2-H9 calibration status": "neural-cell 95% interval coverage on lineage-disjoint held-out data: before calibration (status C) reported; after (status B) within [0.90, 0.98]",
+  "G2-H10 specialisation": "f6: child cell (parent + 1000 steps on 4 episodes) lower NMSE than a fresh cell on the same 4 episodes and than the frozen parent"
+ },
+ "caps": "<= 2000 optimizer steps per neural cell, receiver heads <= 1000, line g2 <= 3 CPU-h"
+}

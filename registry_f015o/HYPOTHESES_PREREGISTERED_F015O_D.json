@@ -1,0 +1,16 @@
+{
+ "study": "F015-O Study D (non-gradient): multi-direction knowledge-conditioned representation, FLM common interface (status A-D), lineage without evaluator latent sources",
+ "registered_before_run": "2026-12-02 (smoke on dev seeds 990190-990191 only)",
+ "hypotheses": {
+  "D-H1 coexistence (closed form, linear)": "d1: the multi representation (knowledge fibre + 3 residual free directions) keeps probe R^2 of s0, s2, s3 NONINFERIOR to raw sensors (margin 0.1, mean of three) while knowledge-only loses it (lower than multi, paired CI); y2 n = 4 NMSE of multi not higher than knowledge-only",
+  "D-H2 function-level falsification specificity": "d1: wrong_state fires at n >= 2 in >= 0.8; core fires in <= 0.2 (false alarm). (G-PR3-1 suggested low specificity; this is the closed-form linear check)",
+  "D-H3 FLM vs known transform": "d2 full / lowfreq: FLM error NONINFERIOR to the exact known-transform baseline (median log error ratio within log 1.1) and coverage within 0.1 of it; parameter message in the wrong chart INFERIOR",
+  "D-H4 uncertainty matters": "d2 full: isotropic FKP coverage < FLM coverage - 0.2 (overconfident distillation)",
+  "D-H5 overlap": "d2 overlap: coverage of product < GLS (atoms) <= CI; GLS error not higher than CI",
+  "D-H6 status B": "d2 statusB: prior-removed error lower than naive posterior-as-likelihood (paired log error)",
+  "D-H7 status C": "d2 statusC: uncalibrated FLM coverage < 0.5; receiver calibration raises coverage (reported; identification of the scale from one episode may fail)",
+  "D-H8 lineage without evaluator sources": "d3: latent_common_index - score-correlation coverage > naive product coverage; latent_no_index - LCN-1 rule (CI fallback) coverage > naive; traceable_reuse - atom lineage coverage >= 0.9 * nominal",
+  "D-H9 e-value merging validity": "d3: type-I of the grouped / mean merges <= 0.01 + MC error in every scenario; product type-I reported (expected inflation only under hidden dependence)",
+  "D-H10 sequential e-process": "d3: predictable plug-in type-I <= 0.01 (+ MC error), non-predictable plug-in inflated"
+ }
+}

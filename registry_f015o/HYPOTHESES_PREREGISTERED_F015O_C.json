@@ -1,0 +1,16 @@
+{
+ "study": "F015-O Study C: open learner growth in open-phi worlds",
+ "registered_before_run": "2026-12-02 (dev roots 990170-990172 only; dev changes: task noise 1.0 and T = 32 so one episode does not saturate a fresh learner; CRP young-cell kernel)",
+ "design": "worlds_c (EVALUATOR): resonance families chi = (rho, omega, z); regimes fixed (one law rho = exp(-c omega), z = kappa rho cos omega), recurring (a new law-group at eras 0, 2, 4, 6), none (independent, matched marginals). 8 eras; per era 3 new probe families (n = 1, 2, 4; never stored) then 3 new parent families (4 episodes, stored). Methods fresh / reuse / phi_single / phi_mix (LCN-1) / oracle_phi. The phi dictionary (linear-Gaussian dependence among chart coordinates, BIC-selected) is a generic computational type; no law, group or coefficient is given to the Core.",
+ "metrics": "per probe: parameter error max|chi_hat - chi| and excess risk NMSE/floor - 1 (floor = true-parameter NMSE); n* = smallest n in {1, 2, 4} with excess <= 0.1 (5 if none); costs: fit evaluations per probe, parent fit evaluations, storage (family cells, phi-cells)",
+ "unit": "world (20 per regime); per-world era-averaged log ratios; 95% t-intervals",
+ "hypotheses": {
+  "C-H1 growth with fixed shared structure": "fixed: log(err_phi_mix / err_fresh) at n = 1 averaged over eras 4-7 is lower than over eras 1-3 (paired by world, CI upper < 0); fresh error has no era trend (difficulty control: slope CI contains 0)",
+  "C-H2 law is learned, not given": "fixed: phi_single selects a rho-omega dependence (rho regressor set contains omega or omega^2) in >= 0.8 of worlds by era 3; none: in <= 0.3 of worlds at era 7",
+  "C-H3 no forced growth": "none: phi_mix excess risk NONINFERIOR to fresh (era-averaged log ratio, margin log 1.1) and no growth trend (eras 4-7 vs 1-3 CI contains 0 or favours no change)",
+  "C-H4 recurring new principles": "recurring: number of phi-cells at era 7 >= 2 in >= 0.7 of worlds (fixed and none: 1 in >= 0.7); phi_mix vs phi_single in eras 4-7: log error ratio CI upper < 0",
+  "C-H5 experience to target": "fixed and recurring: mean n* of phi_mix lower than fresh in eras 4-7 (paired); none: not higher than fresh",
+  "C-H6 decomposition (reported)": "reuse vs phi_single vs phi_mix vs oracle_phi per regime and era (no directional hypothesis beyond C-H1..C-H5)",
+  "C-H7 cost": "fit evaluations per probe of phi_mix within 1.5x of fresh; storage and parent cost reported per era"
+ }
+}
