@@ -208,3 +208,21 @@ def f_direction(Z, Y, q):
     lz = leak(np.moveaxis(Z, 2, 1), q); lz = np.moveaxis(lz, 1, 2)
     X, y = design(lz, Y); b = np.linalg.lstsq(X, y, rcond=None)[0][2:]
     return b / (np.linalg.norm(b) + 1e-12)
+
+
+
+def relaxation_tension(rel, p_cell, J_p, q_cell, J_q, grid_sd=0.02, z=2.576):
+    """exploratory D-X: a CV-preferred relaxation counts as FALSIFICATION only if the relaxed parameter departs from the
+    cell's value beyond the cell's own uncertainty (|delta| > z sd); otherwise it is a REFINEMENT (the cell holds; its
+    value is updated). Returns dict(falsified, refinement, which)."""
+    if not rel["fired"] or rel["abstain"]:
+        return dict(falsified=False, refinement=False, which=None)
+    ch = rel["choice"]; dp = dq = 0.0
+    if ch in ("Mcell", "Mboth"):
+        pn = rel["p_star"] if ch == "Mcell" else rel["p_star_both"]; dp = abs(pn - p_cell) / np.sqrt(1.0 / J_p + grid_sd ** 2)
+    if ch in ("Mfunc", "Mboth"):
+        qn = rel["q_refit"] if ch == "Mfunc" else rel["q_star_both"]; dq = abs(qn - q_cell) / np.sqrt(1.0 / J_q + grid_sd ** 2)
+    if ch == "Mfree":
+        return dict(falsified=True, refinement=False, which="free")
+    fal = max(dp, dq) > z
+    return dict(falsified=bool(fal), refinement=bool(not fal), which=("state" if dp >= dq else "function") if fal else None, z_state=float(dp), z_func=float(dq))

@@ -1,0 +1,62 @@
+{
+ "core_isolation": {
+  "ok": true,
+  "violations": []
+ },
+ "gradient_lock": {
+  "ok": true,
+  "optimizer_modules": [
+   "ncell.py",
+   "nkc.py"
+  ],
+  "importers": [
+   "exp_g1.py",
+   "exp_g2.py",
+   "exp_g2x.py"
+  ]
+ },
+ "determinism": {
+  "ok": true,
+  "losses": [
+   0.01186633761972189,
+   0.01186633761972189
+  ],
+  "choices": [
+   [
+    [
+     "untie",
+     "K",
+     "(3,)"
+    ]
+   ],
+   [
+    [
+     "untie",
+     "K",
+     "(3,)"
+    ]
+   ]
+  ]
+ },
+ "seed_usage": {
+  "ok": true,
+  "violations": {},
+  "notes": {
+   "d2 trial seeds": "990851 + cond index, t (numpy SeedSequence lists)",
+   "d3": "990871 (+7)",
+   "b": "roots 990401-990580"
+  }
+ },
+ "f014o_untouched": {
+  "ok": true,
+  "head": "61206556f9c0dcc2ae688deacb23488d0467c2af",
+  "n": 759
+ },
+ "step_caps": {
+  "ok": true,
+  "g1_max": 3000,
+  "g2_cell_max": 2000,
+  "g1_total_steps": 486000
+ },
+ "verdict": "PASS"
+}

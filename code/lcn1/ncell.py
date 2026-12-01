@@ -88,6 +88,24 @@ def closed_form_search(X, y, lib, max_feats=2):
     return feats
 
 
+def polish(X, y, feats):
+    """exploratory G2-X: joint refit of all continuous feature values after the greedy search (the greedy search fits
+    each new feature with the earlier ones FIXED, which leaves expressible structure in the residual)."""
+    n = y[:, 1:].size; idx = [(k, len(v) if t != "dpole" else 1) for k, (t, v, s, i) in enumerate(feats)]
+    th0 = np.concatenate([np.atleast_1d(v if t != "dpole" else [v[1]]) for t, v, s, i in feats]); bnds = []
+    for t, v, s, i in feats:
+        bnds += BND[t] if t != "dpole" else BND["dpole"]
+
+    def unpack(th):
+        out = []; k = 0
+        for t, v, s, i in feats:
+            m = 1 if t in ("pole", "dpole") else 2
+            vv = list(th[k:k + m]) if t != "dpole" else [v[0], th[k]]; out.append((t, vv, s, i)); k += m
+        return out
+    r = minimize(lambda th: 0.5 * n * np.log(sse(y, cols_of(X, unpack(th))) / n), th0, method="L-BFGS-B", bounds=bnds)
+    return unpack(r.x)
+
+
 def cols_of(X, feats):
     return [lti(X[:, :, s], t, v) for t, v, s, _ in feats]
 

@@ -106,7 +106,25 @@ class Graph:
         return sum(NP[self.cells[a]["type"]] for a in self.free_params() if self.cells[a]["prior"] is None)
 
 
+MULTISTART = [0]          # exploratory A-X: number of extra jittered restarts per joint fit (0 = registered behaviour)
+
+
 def fit(g, lds, only=None, funcs=None, maxiter=200):
+    if MULTISTART[0] > 0 and only is None and funcs is None:
+        best = _fit(g.copy(), lds, maxiter=maxiter); rng = np.random.default_rng(len(g.cells) * 7919 + MULTISTART[0])
+        for k in range(MULTISTART[0]):
+            h = g.copy()
+            for a in h.free_params():
+                lo_hi = BND[h.cells[a]["type"]]; v = h.cells[a]["v"]
+                h.cells[a]["v"] = np.array([min(max(x + rng.normal(0, 0.15 * (hi - lo)), lo + 1e-3), hi - 1e-3) for x, (lo, hi) in zip(v, lo_hi)])
+            cand = _fit(h, lds, maxiter=maxiter)
+            if cand[1] < best[1]:
+                best = cand
+        return best
+    return _fit(g, lds, only, funcs, maxiter)
+
+
+def _fit(g, lds, only=None, funcs=None, maxiter=200):
     """L-BFGS-B on the continuous values of `only` (default all used cells); objective over `funcs` (default all)."""
     cids = g.free_params(only); fj = list(funcs or g.funcs)
     if not cids:
