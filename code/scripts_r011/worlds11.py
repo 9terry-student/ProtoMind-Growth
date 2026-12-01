@@ -96,7 +96,37 @@ class SelWorld11(World):
         return dict(latch=S[:, 1:, 7], charge=S[:, 1:, 8], count=S[:, 1:, 9], sign=S[:, 1:, 10], signx=S[:, 1:, 10] * X[..., self.a_])
 
 
+class SelWorld11b(SelWorld11):
+    """'sw2': like sw, but the latch (y0) and the reset of the counter (y2) fire on a DOUBLE PRESS (a_t = a_{t-1} = g).
+    The gate is not an observed signal: it must be built as knowledge (lag-1 of an action times the action) before a
+    selective state can use it (knowledge -> gate -> state)."""
+    name = "sw2"
+
+    def init_state(self, rng):
+        return np.r_[super().init_state(rng), -1.0]
+
+    def f(self, s, a, rng, noise=True):
+        prev = s[11]
+        dbl1 = (a == self.g1 and prev == self.g1); dbl3 = (a == self.g3 and prev == self.g3)
+        x = s[:3]; y = s[3:7]; L, C, N, sg = s[7], s[8], s[9], s[10]
+        Ln = x[self.c_] if dbl1 else L
+        Cn = C + 0.25 if a == self.g2 else 0.6 * C
+        Nn = 0.0 if dbl3 else N + 1.0
+        sn = -sg if a == self.g2 else sg
+        xn = self.lam[:, a] * x + self.off[:, a] + (rng.normal(0, self.sig_x, 3) + rng.normal(0, self.sig_p, 3) if noise else 0.0)
+        yn = np.array([0.3 * y[0] + self.k[0] * Ln, 0.3 * y[1] + self.k[1] * Cn, 0.3 * y[2] + self.k[2] * min(Nn, 12.0) / 4.0,
+                       0.3 * y[3] + self.k[3] * sn * x[self.a_]])
+        if noise:
+            yn += rng.normal(0, self.sig_p, 4)
+        return np.r_[xn, yn, Ln, Cn, Nn, sn, float(a)]
+
+    def hidden(self, S, O):
+        h = super().hidden(S, O); h["count"] = np.minimum(S[:, 1:, 9], 12.0); return h
+
+
 def make_world(name, rng):
+    if name == "sw2":
+        return SelWorld11b(rng)
     if name == "lw":
         return LongWorld11(rng)
     if name == "sw":

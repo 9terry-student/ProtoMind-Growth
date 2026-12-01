@@ -1,0 +1,12 @@
+{
+ "note": "commit-timed design changes after the first experiment launch (registry files are never overwritten)",
+ "entries": [
+  {"id": "D11-04", "what": "exp_ab lineage_stats crashed on tuple origins of composed kernels (post-processing only); fixed before the full AB run; the 2 affected probe jobs were rerun (--retry)."},
+  {"id": "D11-05", "what": "OM jobs reserved the default 20-min cap against the 1.5 h line (runner stopped after 4 jobs); OM jobs now declare cap_s=240 (actual 12-18 s)."},
+  {"id": "D11-06", "what": "BUG: latent-channel cross-fitted training values were keyed by id(evaluator); CPython reuses the address of a freed evaluator, so a later TEST evaluator could read training OOF values (crash when train/test sizes differ: E probe; silent when equal: AB ne=32). Fixed with a unique evaluator token (Ev.uid). AB was run on the pre-fix snapshot: 0 ne=16 crashes, and two ne=32 jobs (one outlier suspect + one control) rerun from the AB snapshot + token fix only reproduce the original NMSE exactly -> AB results kept. E runs on the fixed code."},
+  {"id": "D11-07", "what": "vocabulary is a bounded memory with gain-based eviction (a new item evicts the lowest-gain item if its own gain is larger); found on SelWorld2 dev root 978013 (double-press item never entered the full vocabulary). Applies to E (launched after the change), not to AB/OM."},
+  {"id": "D11-08", "what": "E reduced to 3 lives per chain (per-chain CPU ~650 s measured, 4 lives risked the 20-min job cap)."},
+  {"id": "D11-09", "what": "Budget lines: F (inquiry) not run; its 2.5 h and part of the reserve move to AB (9 -> 12.5 h incl. the extension abx) and E (5 -> 7.5 h). Total stays 24 CPU-h. AB stopped at its 9 h line after 101/192 jobs (line counted open reservations); AB extension abx = roots 978205-06 / 978215-16 on the AB snapshot + token fix only."},
+  {"id": "D11-10", "what": "CPU-time inflation under full load: per-job CPU roughly doubled when 18 processes shared 16 logical CPUs (hyperthreads) versus solo probes; projections now use loaded per-job CPU."}
+ ]
+}

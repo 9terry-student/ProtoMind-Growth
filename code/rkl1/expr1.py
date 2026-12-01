@@ -14,8 +14,11 @@ Signals are (E, T) arrays on a time grid; `readout` picks the prediction rows: "
   ("lat", lid)                         continuous latent channel (Library.lat), CORE_GENERATED
 Lift filters (representation basis, latent only): ("lag", k) ("exp", p) from BANK0 (HSP) and ("kern", kid) for library
 operators and their compositions (knowledge-generated basis)."""
+import itertools
 import numpy as np
 from scipy.signal import lfilter
+
+_EV_UID = itertools.count(1)
 
 BANK0 = [("lag", k) for k in range(8)] + [("exp", p) for p in (0.7, 0.85, 0.93, 0.97)]
 SEL_GRID = [(1., 0.), (0., 1.), (1., 1.), (.9, 0.), (0., .9), (1., -1.), (.5, 1.), (1., .5)]
@@ -208,6 +211,7 @@ class Ev:
         self.mask = np.ones((self.E, self.T)) if mask is None else np.asarray(mask, float)
         self.readout = readout
         self.cache = {}; self.bcache = {}
+        self.uid = next(_EV_UID)          # unique token (id() is reused by CPython after an evaluator is freed)
 
     def n(self):
         return self.E * self.T if self.readout == "all" else self.E
@@ -247,7 +251,7 @@ class Ev:
             v = (np.abs(x - mu) > EVT_C * sd).astype(float) * self.mask
         elif t == "lat":
             L = self.lib.lat[e[1]]
-            v = L["oof"]["z"] if L.get("oof", {}).get("ev") == id(self) else latent_full(self, L)
+            v = L["oof"]["z"] if L.get("oof", {}).get("ev") == self.uid else latent_full(self, L)
         else:
             raise ValueError(e)
         if len(self.cache) > 20000:

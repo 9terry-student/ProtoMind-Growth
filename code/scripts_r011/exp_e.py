@@ -1,7 +1,7 @@
 """R11-E: multi-life learning — when does earlier knowledge pay, and does it change later learning?
-Chain c: lives l = 0..3 in NEW world instances; few episodes per life (NE = 6), 32 test episodes per life.
+Chain c: lives l = 0..2 in NEW world instances (3 lives: per-chain CPU ~650 s under the 20-min job cap); few episodes per life (NE = 6), 32 test episodes per life.
   same    LongWorld11 every life (new delay 10-20, window, oscillator, roles): earlier operators are partly reusable
-  changed lives alternate SelWorld11 / LongWorld11 (sw, lw, sw, lw): earlier knowledge is mostly irrelevant
+  changed lives alternate SelWorld11 / LongWorld11 (sw, lw, sw): earlier knowledge is mostly irrelevant
 Arms (all RKL-1):
   fresh     new library every life
   carry     library carried: admitted operators (kern, sel) with usage counts x 0.5 per life (learned prior); they enter
@@ -18,7 +18,7 @@ from worlds11 import make_world, collect_with_state, functional_formation
 from rkl1.core1 import RKL1, Config1
 from rkl1.expr1 import Library, episode_ev, ops_in, SEL_GRID
 
-NE, NTEST, LIVES, DECAY = 6, 32, 4, 0.5
+NE, NTEST, LIVES, DECAY = 6, 32, 3, 0.5
 Y = (3, 4, 5, 6)
 
 
@@ -52,7 +52,7 @@ def carry_library(lib, mode, rng):
 
 def run(job):
     chain, arm, kind = job["chain"], job["arm"], job["kind"]
-    worlds = ["lw"] * LIVES if kind == "same" else ["sw", "lw", "sw", "lw"]
+    worlds = ["lw"] * LIVES if kind == "same" else ["sw", "lw", "sw"][:LIVES]
     lib = None; lives = []; cum = 0.0; rng_c = np.random.default_rng([chain, 77])
     for l in range(LIVES):
         B.check()

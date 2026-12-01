@@ -83,7 +83,7 @@ class RKL1:
         self.log, self.events = [], []
         self.n_cand_evals = 0; self.n_latent_evals = 0
         self.rng = np.random.default_rng(cfg.seed)
-        self.lat_count = 0; self.rand_twin = {}; self._bin = {}; self.desc_of = {}
+        self.lat_count = 0; self.rand_twin = {}; self._bin = {}; self.desc_of = {}; self.evicted = []
 
     # ------------------------------------------------------------ data (episodes: ev.Y holds the next observations)
     def _y(self, ev, j):
@@ -404,7 +404,7 @@ class RKL1:
             z[units] = np.tensordot(w, Bf[:, units, :], axes=([0], [0]))
         if L["gate"] is not None:
             z = z * ev.full(L["gate"])
-        L["oof"] = dict(ev=id(ev), z=z)
+        L["oof"] = dict(ev=ev.uid, z=z)
         ev.cache.pop(key(("lat", lid)), None)
 
     def _design_gain(self, t_base, t_cur):
@@ -588,11 +588,17 @@ class RKL1:
                 break
 
     def _add_items(self, feats, j, gain, born):
+        """vocabulary (bounded memory): when full, a new item evicts the lowest-gain item if its own gain is larger."""
         for f in feats:
             for s in subexprs(f) + [l for l in leaves(f) if l[0] == "lat"]:
                 k = key(s)
-                if k in self.item_meta or len(self.items) >= self.cfg.max_items:
+                if k in self.item_meta:
                     continue
+                if len(self.items) >= self.cfg.max_items:
+                    i_min = min(range(len(self.items)), key=lambda i: self.item_meta[key(self.items[i])]["gain"])
+                    if self.item_meta[key(self.items[i_min])]["gain"] >= float(gain):
+                        continue
+                    self.evicted.append(repr(self.items[i_min])); self.item_meta.pop(key(self.items[i_min])); self.items.pop(i_min)
                 self.items.append(s)
                 self.item_meta[k] = dict(gain=float(gain), born=born, target=j, depth=depth(s))
 

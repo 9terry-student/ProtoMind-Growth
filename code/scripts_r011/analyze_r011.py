@@ -27,7 +27,7 @@ def contrast(rows, key_unit, val, a, b):
 
 res = {}
 # ---------------- AB
-ab = load("ab")
+ab = load("ab") + load("abx")
 if ab:
     T = {}
     for w in ("lw", "sw"):

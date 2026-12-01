@@ -95,4 +95,4 @@ def run(job):
 
 
 def jobs():
-    return [dict(id=f"om_{f}_{r}", root=r, family=f) for r in range(978101, 978109) for f in FAMILIES]
+    return [dict(id=f"om_{f}_{r}", root=r, family=f, cap_s=240) for r in range(978101, 978109) for f in FAMILIES]

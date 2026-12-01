@@ -27,6 +27,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("exp"); ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--only", default=""); ap.add_argument("--limit", type=int, default=0); ap.add_argument("--cap", type=float, default=0)
     ap.add_argument("--retry", action="store_true"); ap.add_argument("--exp-budget-h", type=float, default=0)
+    ap.add_argument("--code", default="", help="snapshot this code dir instead of the working code (verification reruns)")
     a = ap.parse_args()
     os.makedirs(B.RUNS, exist_ok=True)
     n_orph = B.reconcile()
@@ -35,6 +36,9 @@ def main():
     bud = B.budget(); total = (bud["total_cpu_h"] - bud["stop_new_margin_cpu_h"]) * 3600
     if os.environ.get("R011_SELFTEST_TOTAL_S"):
         total = float(os.environ["R011_SELFTEST_TOTAL_S"])
+    src = os.path.abspath(a.code) if a.code else CODE
+    if a.code:
+        sys.path.insert(0, os.path.join(src, "scripts_r011")); sys.path.insert(0, src)
     mod = importlib.import_module(f"exp_{a.exp}")
     pats = a.only.split(",")
     js = [j for j in mod.jobs() if any(p in j["id"] for p in pats) and not done(a.exp, j["id"], a.retry)]
@@ -43,7 +47,7 @@ def main():
     os.makedirs(os.path.join(B.RUNS, a.exp), exist_ok=True)
     t_start = B.utc(); counts = {}; running = {}; stop = False
     snap = os.path.join(B.RUNS, "_snap", f"{a.exp}_{t_start.replace(':', '').replace('-', '')}_{os.getpid()}", "code")
-    shutil.copytree(CODE, snap, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pt", "*.zip"))
+    shutil.copytree(src, snap, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pt", "*.zip"))
     env = dict(os.environ, R011_REPO=os.path.dirname(CODE), PYTHONUTF8="1")
     tree = B.make_job(job_user_s=max(total - B.committed_s(), 1.0))      # OS backstop on the whole tree
     print("code snapshot:", snap, flush=True)

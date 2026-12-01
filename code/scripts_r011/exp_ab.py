@@ -32,7 +32,7 @@ def lineage_stats(ex):
     ops = list(ex["operators"].values()) + list(ex["selective_operators"].values())
     return dict(n_ops=len(ex["operators"]), n_sel_ops=len(ex["selective_operators"]), n_latents=len(ex["latents"]),
                 max_gen=max([o.get("gen") or 0 for o in ops] or [0]),
-                n_with_parents=sum(1 for o in ops if (o.get("origin") or {}).get("parents")),
+                n_with_parents=sum(1 for o in ops if isinstance(o.get("origin"), dict) and o["origin"].get("parents")),
                 n_beyond_base=sum(1 for e in ex["events"] if (e.get("beyond_base") or 0) > 0.1 and e.get("outcome") == "distilled"),
                 n_restructure=sum(1 for e in ex["events"] if e.get("mode") == "restructure" and e.get("outcome") != "no_representation_needed"),
                 mean_share_knowledge=float(np.mean([e["lineage"]["share_knowledge"] for e in ex["events"] if e.get("lineage")] or [0.0])))
