@@ -35,14 +35,23 @@ def main():
     if os.environ.get("R010_SELFTEST_TOTAL_S"):          # self-test of the budget stop only
         total = float(os.environ["R010_SELFTEST_TOTAL_S"])
     mod = importlib.import_module(f"exp_{a.exp}")
-    js = [j for j in mod.jobs() if a.only in j["id"] and not done(a.exp, j["id"], a.retry)]
+    pats = a.only.split(",")                       # comma = OR of substrings
+    js = [j for j in mod.jobs() if any(p in j["id"] for p in pats) and not done(a.exp, j["id"], a.retry)]
     if a.limit:
         js = js[:a.limit]
     os.makedirs(os.path.join(B.RUNS, a.exp), exist_ok=True)
     t_start = B.utc(); counts = {}; running = {}; stop = False
+    # freeze the code for this run: jobs execute from a snapshot, so later development cannot leak into running jobs
+    import shutil
+    snap = os.path.join(B.RUNS, "_snap", f"{a.exp}_{t_start.replace(':', '').replace('-', '')}_{os.getpid()}", "code")
+    shutil.copytree(CODE, snap, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pt", "*.zip"))
+    env = dict(os.environ, R010_REPO=os.path.dirname(CODE))
+    print("code snapshot:", snap, flush=True)
     print(f"{len(js)} jobs; ledger {B.ledger_used_s()/3600:.3f} CPU-h; limit {total/3600:.2f}", flush=True)
     while js or running:
         # launch
+        if not stop and os.path.exists(os.path.join(B.RUNS, a.exp + ".STOP")):     # graceful stop: no new launches, caps kept
+            stop = True; print("STOP_FILE: no new launches; running jobs finish under their caps", flush=True)
         while js and len(running) < a.workers and not stop:
             j = js[0]; cap = float(a.cap or j.get("cap_s") or bud["default_job_cap_s"])
             reserved = sum(r["cap"] for r in running.values())
@@ -54,7 +63,7 @@ def main():
                 break
             js.pop(0)
             log = open(os.path.join(B.RUNS, a.exp, j["id"] + ".log"), "w")
-            p = subprocess.Popen([sys.executable, os.path.join(HERE, "jobexec10.py"), a.exp, j["id"], str(cap)], stdout=log, stderr=subprocess.STDOUT, cwd=CODE)
+            p = subprocess.Popen([sys.executable, os.path.join(snap, "scripts_r010", "jobexec10.py"), a.exp, j["id"], str(cap)], stdout=log, stderr=subprocess.STDOUT, cwd=snap, env=env)
             running[j["id"]] = dict(p=p, cap=cap, t0=time.time(), start=B.utc(), log=log, last=0.0)
         if stop and not running:
             break

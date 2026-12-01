@@ -1,10 +1,59 @@
 {
  "study": "NOUS-JEPA-FOUNDATION-010",
  "entries": [
-  {"id": "D10-01", "utc": "2026-12-01T01:00Z", "what": "X0 reduced from 10+10 to 8 (comp8) + 6 (comp8h) roots after the costliest-arm probe (jd24/jl24 ~150 s)", "why": "budget line"},
-  {"id": "D10-02", "utc": "2026-12-01T01:08Z", "what": "RKL-0 representation step extended to FULL targets: latent fitted on the design without the weakest structure must beat that structure's marginal gain (representation-driven revision)", "why": "dev probe comp8h 975004: grammar surrogates filled the 3 slots before any representation could be tried"},
-  {"id": "D10-03", "utc": "2026-12-01T01:12Z", "what": "kernel-class complexity term in distillation: 1/2 log n per coefficient (q + |D| - 1) + |D| log LMAX per tap position", "why": "without it the most flexible class always won in-sample and near-identity kernels counted as new operators"},
-  {"id": "D10-04", "utc": "2026-12-01T01:15Z", "what": "operator error: two stray runner invocations for exp ab (wrong --limit 0); stopped within 60 s; one job killed, charged 60 CPU-s (KILLED_OPERATOR) in the ledger, its log kept as .OPERATOR_KILLED.log", "why": "honest accounting"},
-  {"id": "D10-05", "utc": "2026-12-01T01:25Z", "what": "runner gained --exp-budget-h (experiment line); A/B ordered root-major", "why": "X0 comp8 jl24 jobs took up to 591 s vs the 140 s probe: single-root probes underestimate tails"}
+  {
+   "id": "D10-01",
+   "utc": "2026-12-01T01:00Z",
+   "what": "X0 reduced from 10+10 to 8 (comp8) + 6 (comp8h) roots after the costliest-arm probe (jd24/jl24 ~150 s)",
+   "why": "budget line"
+  },
+  {
+   "id": "D10-02",
+   "utc": "2026-12-01T01:08Z",
+   "what": "RKL-0 representation step extended to FULL targets: latent fitted on the design without the weakest structure must beat that structure's marginal gain (representation-driven revision)",
+   "why": "dev probe comp8h 975004: grammar surrogates filled the 3 slots before any representation could be tried"
+  },
+  {
+   "id": "D10-03",
+   "utc": "2026-12-01T01:12Z",
+   "what": "kernel-class complexity term in distillation: 1/2 log n per coefficient (q + |D| - 1) + |D| log LMAX per tap position",
+   "why": "without it the most flexible class always won in-sample and near-identity kernels counted as new operators"
+  },
+  {
+   "id": "D10-04",
+   "utc": "2026-12-01T01:15Z",
+   "what": "operator error: two stray runner invocations for exp ab (wrong --limit 0); stopped within 60 s; one job killed, charged 60 CPU-s (KILLED_OPERATOR) in the ledger, its log kept as .OPERATOR_KILLED.log",
+   "why": "honest accounting"
+  },
+  {
+   "id": "D10-05",
+   "utc": "2026-12-01T01:25Z",
+   "what": "runner gained --exp-budget-h (experiment line); A/B ordered root-major",
+   "why": "X0 comp8 jl24 jobs took up to 591 s vs the 140 s probe: single-root probes underestimate tails"
+  },
+  {
+   "id": "D10-06",
+   "utc": "2026-12-01T01:30Z",
+   "what": "OPERATOR ERROR + BUDGET LINE OVERRUN: to stop X0 launching expensive comp8h 24-feature jobs, the X0 parent runner was killed while 6 jobs ran; Windows kept the children alive WITHOUT the runner's hard cap, and the CPS-0 core has no soft-cap hook, so 4 orphans finished at 2167-3184 CPU-s and 2 were killed by the operator at 2789/3353 CPU-s (all > 20-min cap). All charged (OK_ORPHAN_UNCAPPED / KILLED_OPERATOR_OVERCAP). X0 total 6.8 CPU-h vs its 2.5 h line; study total stays under 30 CPU-h.",
+   "why": "honest accounting; fix: runner STOP file (no new launches, caps kept), never kill a runner parent"
+  },
+  {
+   "id": "D10-07",
+   "utc": "2026-12-01T01:20Z",
+   "what": "rkl/ was edited while AB ran from live code: 4 AB jobs started under intermediate code were moved to runs_r010/ab_superseded and re-run; rkl restored byte-identically to the AB start version (sha 79e29ef); the runner now executes every experiment from a frozen code snapshot (runs_r010/_snap)",
+   "why": "code identity of results"
+  },
+  {
+   "id": "D10-08",
+   "utc": "2026-12-01T02:00Z",
+   "what": "AB stopped by its experiment-line reservation at 4.49 CPU-h (5 roots per world complete); completion run for roots 975206/975207/975216/975217 with job cap 600 s (reservation less conservative) inside the 7 h line",
+   "why": "full-cap reservation (1200 s per running job) was over-conservative for 20-200 s jobs"
+  },
+  {
+   "id": "D10-09",
+   "utc": "2026-12-01T02:10Z",
+   "what": "gradient path approved by the user (GRADIENT_APPROVAL_R010.json); rkl/core.py + expr.py gained the residual-GRU latent ('glat'); exp_g uses the AB roots/test sets for pairing; vocabulary recursion now also adds latent leaves inside gated products (glat/lat), affecting only runs started from this code (G, D)",
+   "why": "approved scope"
+  }
  ]
 }

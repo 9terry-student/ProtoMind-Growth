@@ -5,7 +5,8 @@
 - Hard cap in the runner: TerminateProcess at cap, CPU read after kill and charged."""
 import os, sys, json, time, ctypes
 from ctypes import wintypes
-HERE = os.path.dirname(os.path.abspath(__file__)); CODE = os.path.dirname(HERE); REPO = os.path.dirname(CODE)
+HERE = os.path.dirname(os.path.abspath(__file__)); CODE = os.path.dirname(HERE)
+REPO = os.environ.get("R010_REPO") or os.path.dirname(CODE)          # snapshot runs point back to the real repo
 RUNS = os.path.join(REPO, "runs_r010")
 LEDGER = os.path.join(RUNS, "CPU_LEDGER.jsonl")
 BUDGET_FILE = os.path.join(REPO, "registry_r010", "BUDGET_R010.json")

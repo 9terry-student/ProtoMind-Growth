@@ -17,7 +17,7 @@ admitted structures, latents, created operators CORE_GENERATED."""
 import itertools
 import numpy as np
 from cps.core0 import Target, fit_predict, _subst, _n_args
-from .expr import key, depth, subexprs, has_act, uses, Evaluator, Registry
+from .expr import key, depth, subexprs, leaves, has_act, uses, Evaluator, Registry
 from . import latent as LAT
 from . import distill as DST
 
@@ -44,6 +44,9 @@ class Config:
         self.gates = "all"            # all | none (ungated latents only)
         self.seed = 0
         self.check = None             # budget check callback (soft cap)
+        self.grad_latent = False      # gradient residual-GRU latent when the closed-form latent fails (approved path)
+        self.max_grad_fits = 16       # registered: <= 16 gradient fits per life (3 fits per attempt)
+        self.ckpt_dir = None
         self.__dict__.update(kw)
 
 
@@ -94,6 +97,8 @@ class RKL:
         self.birth = {}
         self.rng = np.random.default_rng(cfg.seed)
         self.lat_count = 0
+        self.grad_fits = 0
+        self.grad_tried = set()
 
     # ------------------------------------------------------------ data
     def _y(self, ev, j):
@@ -191,7 +196,7 @@ class RKL:
         if self.cfg.lift == "kc":
             its = [x for x in self.items if x[0] != "act"]
             src += its
-            src += [("prod", x, c) for x in its if depth(x) >= 1 or x[0] == "lat" for c in ch]
+            src += [("prod", x, c) for x in its if depth(x) >= 1 or x[0] in ("lat", "glat") for c in ch]
         seen, out = set(), []
         for s in src:
             k = key(s)
@@ -231,6 +236,10 @@ class RKL:
                           replaces=repr(w_out) if full else None, sources=[repr(s) for s in lat["sources"]], n_sources=len(src))
             if lat["G_cf"] <= thr:
                 ev_rec["outcome"] = "no_representation_needed"
+                if cfg.grad_latent and j not in self.grad_tried and self.grad_fits + 3 <= cfg.max_grad_fits:
+                    g = self._grad_represent(ev, tg, j, t_use, thr, w_out, feats, nb, born, ev_rec)
+                    any_admit = any_admit or g
+                    continue
                 self.events.append(ev_rec)
                 continue
             gv = np.ones(len(y)) if lat["gate"] is None else ev.col(lat["gate"])
@@ -266,6 +275,49 @@ class RKL:
             self._admit(ev, tg, j, chosen[1], chosen[2], born, how=chosen[0])
             any_admit = True
         return any_admit
+
+    def _grad_represent(self, ev, tg, j, t_use, thr, w_out, feats, nb, born, ev_rec):
+        """gradient residual-GRU latent (approved path); same admission rule, then distillation into a grammar expression."""
+        from . import grad as GR
+        self.grad_tried.add(j)
+        items = [x for x in self.items if x[0] != "act"] if self.cfg.lift == "kc" else []
+        res = GR.grow_glatent(ev, t_use.y, t_use.cols, items, self.d, self.m, seed=int(self.cfg.seed) * 31 + j, check=self.cfg.check)
+        self.grad_fits += 3
+        ev_rec.update(grad_G_cf=res["G_cf"], grad_info=res["fold_infos"] + [{k: v for k, v in res["final_info"].items() if k != "opt_state"}])
+        if res["G_cf"] <= thr:
+            ev_rec["outcome"] = "grad_no_representation"; self.events.append(ev_rec); return False
+        gid = f"g{len(self.reg.glat)}"
+        self.reg.glat[gid] = dict(obj=res["glat"], born=born, target=j, G_cf=res["G_cf"],
+                                  info={k: v for k, v in res["final_info"].items() if k != "opt_state"}, items=[repr(x) for x in items])
+        if self.cfg.ckpt_dir:
+            import os, torch
+            os.makedirs(self.cfg.ckpt_dir, exist_ok=True)
+            torch.save(dict(model=res["glat"].model.state_dict(), optimizer=res["final_info"]["opt_state"], mu=res["glat"].mu, sd=res["glat"].sd,
+                            items=[repr(x) for x in items]), os.path.join(self.cfg.ckpt_dir, f"{gid}_t{j}.pt"))
+        z = ev.col(("glat", gid))
+        g_z = float(t_use.gains(z[:, None])[0])
+        chosen = None
+        if self.cfg.distill:                                   # which grammar expression explains the gradient latent?
+            C = self._cands(); ncost = np.log(len(C))
+            zs = (z - z.mean()) / (z.std() + 1e-12); sc = np.zeros(len(C))
+            for c0 in range(0, len(C), 1500):
+                M = np.stack([ev.col(c) for c in C[c0:c0 + 1500]], 1)
+                M = (M - M.mean(0)) / (M.std(0) + 1e-12); sc[c0:c0 + M.shape[1]] = np.abs(M.T @ zs) / len(zs)
+            top = np.argsort(-sc)[:20]
+            gains = [(float(t_use.gains(ev.col(C[i])[:, None])[0]), i) for i in top]
+            gb, ib = max(gains)
+            ev_rec["grad_distill"] = dict(best=repr(C[ib]), corr=float(sc[ib]), gain=gb, glat_gain=g_z)
+            if gb - ncost > thr and gb >= DISTILL_KEEP * g_z:
+                chosen = ("grad_distilled", C[ib], gb - ncost, "grammar_expression")
+        if chosen is None:
+            chosen = ("grad_latent", ("glat", gid), g_z - np.log(2.0), "gradient_latent_channel")
+        ev_rec["outcome"] = chosen[0]; ev_rec["expr"] = repr(chosen[1]); self.events.append(ev_rec)
+        if w_out is not None:
+            self.S[j] = [e for e in feats if key(e) != key(w_out)]
+            tg[j].set_cols(tg[j].cols[:nb] + [ev.col(e) for e in self.S[j]])
+            self.log.append(dict(event="representation_swap", target=j, out=repr(w_out), inp=repr(chosen[1]), born=born))
+        self._admit(ev, tg, j, chosen[1], chosen[2], born, how=chosen[0])
+        return True
 
     def _fix_lat(self, lid):
         """store latent weights in the registry layout used by the evaluator: W (K, B) raw, mu = 0, sd = 1."""
@@ -309,7 +361,7 @@ class RKL:
                 self.n_cand_evals += len(cand)
                 gi = int(np.argmax(g))
                 gcur = float(t.gains(ev.col(cur[i])[:, None])[0]) - cost
-                protected = uses(cur[i], "lat") or uses(cur[i], "kern")
+                protected = uses(cur[i], "lat") or uses(cur[i], "glat") or uses(cur[i], "kern")
                 if g[gi] > gcur + 1e-6 and key(cand[gi]) != key(cur[i]) and not protected:
                     new = cand[gi]
                     if self.cfg.refine:
@@ -330,7 +382,7 @@ class RKL:
 
     def _add_items(self, feats, j, gain, born):
         for f in feats:
-            for s in subexprs(f) + ([f] if f[0] == "lat" else []):
+            for s in subexprs(f) + [l for l in leaves(f) if l[0] in ("lat", "glat")]:
                 k = key(s)
                 if k in self.item_meta or len(self.items) >= self.cfg.max_items:
                     continue
@@ -359,12 +411,15 @@ class RKL:
                                        for k, x in self.reg.kern.items() if x.get("status") == "admitted"},
                     latents={k: dict(sources=[repr(s) for s in x["sources"]], born=x.get("born"), target=x.get("target"),
                                      G_cf=x.get("G_cf"), provenance="CORE_GENERATED") for k, x in self.reg.lat.items()},
+                    grad_latents={k: dict(born=x["born"], target=x["target"], G_cf=x["G_cf"], info=x["info"], items=x["items"],
+                                          provenance="CORE_GENERATED (gradient, approved path)") for k, x in self.reg.glat.items()},
+                    grad_fits=self.grad_fits,
                     events=self.events, n_items=len(self.items))
 
 
 def _pole_paths(e, path=()):
     t = e[0]
-    if t in ("ch", "act", "lat"):
+    if t in ("ch", "act", "lat", "glat"):
         return []
     if t == "prod":
         return _pole_paths(e[1], path + (1,)) + _pole_paths(e[2], path + (2,))

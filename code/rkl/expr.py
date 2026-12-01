@@ -15,7 +15,7 @@ BANK = [("lag", k) for k in range(8)] + [("exp", p) for p in (0.7, 0.85, 0.93, 0
 
 def key(e):
     t = e[0]
-    if t in ("ch", "act", "lat"):
+    if t in ("ch", "act", "lat", "glat"):
         return e
     if t == "prod":
         return ("prod",) + tuple(sorted([key(e[1]), key(e[2])], key=repr))
@@ -28,7 +28,7 @@ def key(e):
 
 def children(e):
     t = e[0]
-    if t in ("ch", "act", "lat"):
+    if t in ("ch", "act", "lat", "glat"):
         return []
     if t == "prod":
         return [e[1], e[2]]
@@ -90,6 +90,7 @@ class Registry:
     def __init__(self):
         self.kern = {}     # kid -> dict(b={lag: coef}, a=(a1, a2), origin, born, ...)
         self.lat = {}      # lid -> dict(sources=[expr], W=(K, |BANK|), mu, sd, gate, born, ...)
+        self.glat = {}     # gid -> dict(obj=grad.GLatent, born, target, G_cf, info)  (gradient latent channels)
 
     def add_kern(self, b, a, **meta):
         bb = tuple(sorted((int(d), round(float(v), 3)) for d, v in b.items() if abs(v) > 1e-9))
@@ -138,6 +139,8 @@ class Evaluator:
             for s, w, mu, sd in zip(L["sources"], L["W"], L["mu"], L["sd"]):
                 F = self.filtered(s)
                 v += np.tensordot((F - mu[:, None, None]) / sd[:, None, None], w, axes=([0], [0]))
+        elif t == "glat":
+            v = self.reg.glat[e[1]]["obj"].values(self)
         else:
             raise ValueError(e)
         if len(self.cache) > 30000:
