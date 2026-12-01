@@ -1,0 +1,477 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-015 TRACK O (NOUS-LCN-1)",
+ "n": 58,
+ "counts": {
+  "NONINFERIOR": 1,
+  "NOT_SUPPORTED": 12,
+  "PARTIAL": 17,
+  "SUPPORTED": 26,
+  "UNRESOLVED": 2
+ },
+ "verdicts": [
+  {
+   "id": "G1-H1",
+   "study": "G-PR3-1",
+   "claim": "state-cell knowledge alone does not identify the cause in a nonlinear representation (prediction D-07)",
+   "verdict": "SUPPORTED",
+   "evidence": "S_core state fibre R2(s1) 0.079 [0.033, 0.126]; registered coordinate form 0.057 [-0.001, 0.115]",
+   "note": ""
+  },
+  {
+   "id": "G1-H2",
+   "study": "G-PR3-1",
+   "claim": "state + function knowledge identifies the passive cause and beats the passive JEPA read with the same knowledge",
+   "verdict": "SUPPORTED",
+   "evidence": "SF_core function fibre R2(s1) 0.865 [0.838, 0.893]; minus passive post hoc 0.349 [0.272, 0.426]",
+   "note": ""
+  },
+  {
+   "id": "G1-H3",
+   "study": "G-PR3-1",
+   "claim": "gradient path vs closed-form direct baseline (F1 direction on quadratic-lifted sensors)",
+   "verdict": "NONINFERIOR",
+   "evidence": "SF_core minus direct -0.003 [-0.015, 0.009] (margin 0.05)",
+   "note": "no advantage of the neural path in this world: quadratic features linearise the mixing"
+  },
+  {
+   "id": "G1-H4",
+   "study": "G-PR3-1",
+   "claim": "new function y2 few-shot (n=1) better than passive / raw",
+   "verdict": "PARTIAL",
+   "evidence": "log NMSE SF_core - none -1.049 [-1.249, -0.849] SUPPORT; - raw -2.331 [-2.643, -2.020] SUPPORT; - direct quadratic +0.100 [-0.123, 0.323]",
+   "note": ""
+  },
+  {
+   "id": "G1-H5",
+   "study": "G-PR3-1",
+   "claim": "coexistence: knowledge does not erase other sources (s0, s2, s3)",
+   "verdict": "NOT_SUPPORTED",
+   "evidence": "probe R2 mean(s0,s2,s3) SF_core - none -0.208 [-0.340, -0.077] INFERIOR; F_core (function cell only) keeps them (0.63/0.67/0.55 vs 0.51/0.66/0.53)",
+   "note": "the state-cell eigen term, not the function cell, compresses the representation"
+  },
+  {
+   "id": "G1-H6",
+   "study": "G-PR3-1",
+   "claim": "window W=16 fails (manufactured poles, D-02)",
+   "verdict": "PARTIAL",
+   "evidence": "W16 - W1 function fibre (SF) -0.254 [-0.356, -0.152]; state fibre (S) -0.020 [-0.091, 0.052] (both fail); W16 passive probe s1 0.07",
+   "note": ""
+  },
+  {
+   "id": "G1-H7",
+   "study": "G-PR3-1",
+   "claim": "wrong state knowledge is visible to the Core",
+   "verdict": "PARTIAL",
+   "evidence": "(a) state fibre 0.032 / function fibre 0.791 yes; (b) fibre agreement -0.470 [-0.710, -0.229] yes; (c) representation-side tension fired 10/12 (NOT blind, unlike closed-form L8); (d) function-level relaxation fired 12/12 wrong BUT also 12/12 SF_core, 11/12 SF_oracle: not specific",
+   "note": ""
+  },
+  {
+   "id": "G1-H8",
+   "study": "G-PR3-1",
+   "claim": "selective revision of the wrong state cell",
+   "verdict": "PARTIAL",
+   "evidence": "revised 12/12, p_new closer to p1 than p2 12/12; state fibre after 0.407 [0.235, 0.580] (< 0.5); probe s0/s2/s3 after-before -0.127 [-0.206, -0.047]",
+   "note": ""
+  },
+  {
+   "id": "G1-H9",
+   "study": "G-PR3-1",
+   "claim": "wrong function cell -> Mfunc / Mboth",
+   "verdict": "PARTIAL",
+   "evidence": "fired 10/12, Mfunc or Mboth 7/10; Mboth dominates in every arm (low specificity)",
+   "note": ""
+  },
+  {
+   "id": "G1-H10",
+   "study": "G-PR3-1",
+   "claim": "representation -> new cell C2 -> better learning in a new context",
+   "verdict": "NOT_SUPPORTED",
+   "evidence": "C2 formed in 9/12 (mostly the action-driven source s0); K1C2 - K1 fibre R2 -0.015 [-0.045, 0.015]; y2 log NMSE +0.229 [-0.042, 0.500]; random C2 -0.022 [-0.043, -0.001]",
+   "note": ""
+  },
+  {
+   "id": "G1-H11",
+   "study": "G-PR3-1",
+   "claim": "revised knowledge holds on independent experience",
+   "verdict": "PARTIAL",
+   "evidence": "K1rev not fired 9/12; function fibre K1rev - K1 -0.140 [-0.212, -0.068] (> 0.1 loss)",
+   "note": ""
+  },
+  {
+   "id": "G1-H12",
+   "study": "G-PR3-1",
+   "claim": "Core-formed knowledge noninferior to oracle knowledge",
+   "verdict": "SUPPORTED",
+   "evidence": "SF_core - SF_oracle +0.043 [0.015, 0.070]",
+   "note": ""
+  },
+  {
+   "id": "G1-H13",
+   "study": "G-PR3-1",
+   "claim": "gradient ownership: knowledge losses called and carry gradient",
+   "verdict": "SUPPORTED",
+   "evidence": "234/234 models (+51 continuations) k_calls = steps, min grad norm > 0; 486,000 optimizer steps; max 3000 per model",
+   "note": ""
+  },
+  {
+   "id": "G2-H1",
+   "study": "G-PR3-2",
+   "claim": "structural residual spawns a neural cell only when needed",
+   "verdict": "PARTIAL",
+   "evidence": "spawn on f4 9/10; false spawn on f4c 10/10",
+   "note": "exploratory X-G2: a joint polish of the greedy closed-form fit removes all false spawns (0/10) and keeps 9/10 on f4 -> optimisation failure, not inexpressible structure"
+  },
+  {
+   "id": "G2-H2",
+   "study": "G-PR3-2",
+   "claim": "counterfactual forward credit promotes the right cell, not the contaminated one",
+   "verdict": "PARTIAL",
+   "evidence": "EV cell 10/10; contaminated 6/10 (> 3); related-content PROD 10/10",
+   "note": ""
+  },
+  {
+   "id": "G2-H3",
+   "study": "G-PR3-2",
+   "claim": "composition closed-form + neural cell",
+   "verdict": "SUPPORTED",
+   "evidence": "log NMSE composition - closed-form -0.601 [-0.671, -0.530]; - neural only -1.147 [-1.246, -1.048]",
+   "note": ""
+  },
+  {
+   "id": "G2-H4",
+   "study": "G-PR3-2",
+   "claim": "learned structure vs module activation",
+   "verdict": "PARTIAL",
+   "evidence": "frozen reuse of the cell - fresh head -1.152 [-1.344, -0.961], - module -1.124 [-1.383, -0.865], - closed form -0.688 [-0.797, -0.579] (SUPPORT); FLM receiver - fresh head -0.633 [-1.219, -0.047] SUPPORT, - module -0.605 [-1.240, 0.030], - closed form -0.168 [-0.789, 0.453] UNRESOLVED",
+   "note": ""
+  },
+  {
+   "id": "G2-H5",
+   "study": "G-PR3-2",
+   "claim": "content matters (contaminated message)",
+   "verdict": "UNRESOLVED",
+   "evidence": "FLM - contaminated -0.441 [-0.955, 0.073]; contaminated ungated - closed form +0.273 [0.059, 0.486] (harm)",
+   "note": ""
+  },
+  {
+   "id": "G2-H6",
+   "study": "G-PR3-2",
+   "claim": "FLM noninferior to FKP",
+   "verdict": "UNRESOLVED",
+   "evidence": "FLM - FKP +0.145 [-0.098, 0.389] (margin log 1.1 not met)",
+   "note": ""
+  },
+  {
+   "id": "G2-H7",
+   "study": "G-PR3-2",
+   "claim": "probe support",
+   "verdict": "SUPPORTED",
+   "evidence": "1024 - 128 probes -0.743 [-1.281, -0.205]; 128 probes - closed form +0.574 [0.455, 0.693] (harmful)",
+   "note": ""
+  },
+  {
+   "id": "G2-H8",
+   "study": "G-PR3-2",
+   "claim": "selective rejection by receiver gates at n=1",
+   "verdict": "NOT_SUPPORTED",
+   "evidence": "accept EV cell 2/20, contaminated 1/20; output tension fired 80-85% for every sender: the n=1 receiver cannot verify (status stays D)",
+   "note": ""
+  },
+  {
+   "id": "G2-H9",
+   "study": "G-PR3-2",
+   "claim": "calibration C -> B",
+   "verdict": "SUPPORTED",
+   "evidence": "95% coverage before 0.593 [0.563, 0.622] -> after 0.942 [0.935, 0.949]; kappa 8.5",
+   "note": ""
+  },
+  {
+   "id": "G2-H10",
+   "study": "G-PR3-2",
+   "claim": "specialised child cell",
+   "verdict": "NOT_SUPPORTED",
+   "evidence": "child - frozen parent +0.611 [0.325, 0.897] (worse); child - fresh cell -0.232 [-0.464, 0.000]",
+   "note": ""
+  },
+  {
+   "id": "A-H1",
+   "study": "A",
+   "claim": "S4a2 (98%) generalises without truth-centred initialisation",
+   "verdict": "NOT_SUPPORTED",
+   "evidence": "s1 delta 0.10 neighbourhood exact 13/40 = 0.33 [0.20, 0.48]; exhaustive 0.47; S4a2-style truth-list with Core init 0.55; single cell 0.05",
+   "note": "F014-O S4a2 98% depended on truth-centred initial values; see exploratory X-A"
+  },
+  {
+   "id": "A-H2",
+   "study": "A",
+   "claim": "cross-cell search beats single-cell diagnosis",
+   "verdict": "SUPPORTED",
+   "evidence": "s1 delta >= .05 and s3: discordant 43 vs 1 (p 5e-12)",
+   "note": ""
+  },
+  {
+   "id": "A-H3",
+   "study": "A",
+   "claim": "false alarms <= 0.10",
+   "verdict": "NOT_SUPPORTED",
+   "evidence": "17/80 = 0.21 (s1 delta 0: 16/40; s5: 1/40)",
+   "note": ""
+  },
+  {
+   "id": "A-H4",
+   "study": "A",
+   "claim": "multiple simultaneous causes",
+   "verdict": "PARTIAL",
+   "evidence": "exact s2 0.60, s3 0.42, s6 0.82 (exhaustive s2 0.80)",
+   "note": ""
+  },
+  {
+   "id": "A-H5",
+   "study": "A",
+   "claim": "wrong prior removal",
+   "verdict": "NOT_SUPPORTED",
+   "evidence": "s4 neighbourhood 0.72 (single cell 1.00)",
+   "note": ""
+  },
+  {
+   "id": "A-H6",
+   "study": "A",
+   "claim": "independent functions preserved",
+   "verdict": "SUPPORTED",
+   "evidence": "innocent within 5% of truth fit: s1 .10 0.97, s4 1.00, s6 0.95 (s3 0.88)",
+   "note": ""
+  },
+  {
+   "id": "A-H7",
+   "study": "A",
+   "claim": "abstention and inquiry",
+   "verdict": "NOT_SUPPORTED",
+   "evidence": "s1 delta .02: abstain-or-keep 13/40 = 0.33; inquiry rarely triggered (n <= 6 per scenario), exact after inquiry 1/6, 2/4, 3/6",
+   "note": ""
+  },
+  {
+   "id": "A-H8",
+   "study": "A",
+   "claim": "cost: fewer fits at equal exact rate",
+   "verdict": "PARTIAL",
+   "evidence": "fits neighbourhood - exhaustive -5.2 [-5.8, -4.7]; exact rate lower in s1 (.05: 0.40 vs 0.60; .10: 0.33 vs 0.47) and s2",
+   "note": ""
+  },
+  {
+   "id": "A-H9",
+   "study": "A",
+   "claim": "re-verification clean after exact choices",
+   "verdict": "PARTIAL",
+   "evidence": "160/200 clean; prior scenarios leave strain (s4 14/29, s6 21/33 still fired)",
+   "note": ""
+  },
+  {
+   "id": "B-H1",
+   "study": "B",
+   "claim": "no wrong ties for a common driver",
+   "verdict": "SUPPORTED",
+   "evidence": "value-aware 0/120 (F014-O covariation-only: 0.99)",
+   "note": ""
+  },
+  {
+   "id": "B-H2",
+   "study": "B",
+   "claim": "value-aware beats passive",
+   "verdict": "SUPPORTED",
+   "evidence": "correct decisions discordant 240 vs 26 (p 1e-44)",
+   "note": ""
+  },
+  {
+   "id": "B-H3",
+   "study": "B",
+   "claim": "value-aware cheaper than EIG at equal accuracy",
+   "verdict": "SUPPORTED",
+   "evidence": "total cost value - EIG -6.17 [-6.93, -5.42]; correct 86 vs 93 discordant (p 0.65), mean correct 0.73 vs 0.74",
+   "note": ""
+  },
+  {
+   "id": "B-H4",
+   "study": "B",
+   "claim": "no ties when unidentifiable",
+   "verdict": "SUPPORTED",
+   "evidence": "unident: tie 0/120; BUT abstain only 24/120 ('partial' 80/120)",
+   "note": "honest abstention is weak: model misspecification pushes the posterior to 'partial'"
+  },
+  {
+   "id": "B-H5",
+   "study": "B",
+   "claim": "downstream consequence not worse",
+   "verdict": "SUPPORTED",
+   "evidence": "future-context log MSE value - passive -0.021 [-0.134, 0.091]",
+   "note": ""
+  },
+  {
+   "id": "B-H6",
+   "study": "B",
+   "claim": "self-revising cell graph",
+   "verdict": "SUPPORTED",
+   "evidence": "accuracy value_global 0.61 vs uniform EIG 0.37 vs accept_user 0.25; user-wrong edges corrected 58/130 = 0.45; wrong ties 6/360 both",
+   "note": ""
+  },
+  {
+   "id": "B-H7",
+   "study": "B",
+   "claim": "interventions chosen when needed",
+   "verdict": "PARTIAL",
+   "evidence": "do_a/do_b used 0.99 (same), 0.98 (common), but also 0.96 (coinc)",
+   "note": ""
+  },
+  {
+   "id": "C-H1",
+   "study": "C",
+   "claim": "learning-to-learn growth with a fixed shared structure",
+   "verdict": "SUPPORTED",
+   "evidence": "fixed: (phi_mix - fresh) late minus early -0.281 [-0.489, -0.073]; fresh trend 0.044 [-0.003, 0.091]",
+   "note": "gain saturates by era 2-3 (F014-O L10 pattern); phi_single ~ reuse"
+  },
+  {
+   "id": "C-H2",
+   "study": "C",
+   "claim": "the law is learned, not given",
+   "verdict": "SUPPORTED",
+   "evidence": "fixed 20/20 by era 3; none 3/20 at era 7",
+   "note": ""
+  },
+  {
+   "id": "C-H3",
+   "study": "C",
+   "claim": "no forced growth without structure",
+   "verdict": "SUPPORTED",
+   "evidence": "none: phi_mix - fresh -0.267 [-0.362, -0.172] (marginal learning, not harm); growth -0.139 [-0.371, 0.093]",
+   "note": ""
+  },
+  {
+   "id": "C-H4",
+   "study": "C",
+   "claim": "recurring new principles: new phi-cells and benefit of the mixture",
+   "verdict": "NOT_SUPPORTED",
+   "evidence": "recurring >= 2 cells 20/20, but fixed 10/20 and none 15/20 too (spurious cells); phi_mix - phi_single late +0.191 [0.041, 0.340] (mixture WORSE); recurring growth +0.028 [-0.211, 0.267]",
+   "note": ""
+  },
+  {
+   "id": "C-H5",
+   "study": "C",
+   "claim": "experience to target",
+   "verdict": "SUPPORTED",
+   "evidence": "n* phi_mix - fresh late: fixed -0.58 [-0.75, -0.41], recurring -0.27 [-0.42, -0.12], none -0.04 [-0.16, 0.08]",
+   "note": ""
+  },
+  {
+   "id": "C-H7",
+   "study": "C",
+   "claim": "evaluation cost within 1.5x of fresh",
+   "verdict": "NOT_SUPPORTED",
+   "evidence": "phi_mix / fresh evaluations 1.95 [1.89, 2.02]",
+   "note": ""
+  },
+  {
+   "id": "D-H1",
+   "study": "D",
+   "claim": "multi-direction keeps other sources (closed form, linear)",
+   "verdict": "PARTIAL",
+   "evidence": "multi - knowledge-only +0.768; multi - raw -0.278 [-0.314, -0.242] (INFERIOR); y2 n4 multi -4.40 vs knowledge -4.58",
+   "note": ""
+  },
+  {
+   "id": "D-H2",
+   "study": "D",
+   "claim": "function-level falsification specific",
+   "verdict": "NOT_SUPPORTED",
+   "evidence": "correct knowledge fired 23-27/30; wrong state 30/30",
+   "note": "exploratory X-D tension gate: correct 9-10/30, wrong state 27/30"
+  },
+  {
+   "id": "D-H3",
+   "study": "D",
+   "claim": "FLM = exact known transform; parameter message in a foreign chart fails",
+   "verdict": "SUPPORTED",
+   "evidence": "log error FLM - known 0.000 (full, lowfreq); wrong-chart param - FLM +4.22 [4.11, 4.32]",
+   "note": ""
+  },
+  {
+   "id": "D-H4",
+   "study": "D",
+   "claim": "dropping uncertainty (FKP) is overconfident",
+   "verdict": "SUPPORTED",
+   "evidence": "coverage FKP 0.01 vs FLM 0.89 (full)",
+   "note": ""
+  },
+  {
+   "id": "D-H5",
+   "study": "D",
+   "claim": "overlapping senders",
+   "verdict": "SUPPORTED",
+   "evidence": "coverage product 0.76 < GLS (atoms) 0.84 <= CI 0.88; GLS - CI error -0.062 [-0.143, 0.019]",
+   "note": ""
+  },
+  {
+   "id": "D-H6",
+   "study": "D",
+   "claim": "status B prior removal",
+   "verdict": "NOT_SUPPORTED",
+   "evidence": "removed - naive -0.030 [-0.075, 0.016] (declared prior too weak relative to the sender's data to matter)",
+   "note": ""
+  },
+  {
+   "id": "D-H7",
+   "study": "D",
+   "claim": "status C calibration",
+   "verdict": "PARTIAL",
+   "evidence": "uncalibrated coverage 0.20; receiver calibration 0.48 (kappa median 1: scale not identifiable from one episode)",
+   "note": ""
+  },
+  {
+   "id": "D-H8",
+   "study": "D",
+   "claim": "lineage without evaluator sources",
+   "verdict": "SUPPORTED",
+   "evidence": "common index: score-corr 0.59 vs naive 0.41; no index: CI fallback 0.74 vs 0.47; traceable reuse: atom GLS 0.92",
+   "note": ""
+  },
+  {
+   "id": "D-H9",
+   "study": "D",
+   "claim": "e-value merging validity",
+   "verdict": "SUPPORTED",
+   "evidence": "type-I grouped / mean 0.000 in all scenarios; product 0.0625 / 0.025 under hidden dependence",
+   "note": ""
+  },
+  {
+   "id": "D-H10",
+   "study": "D",
+   "claim": "sequential e-process",
+   "verdict": "SUPPORTED",
+   "evidence": "type-I predictable plug-in 0.0175 (MC sd ~0.007), non-predictable 0.87",
+   "note": ""
+  },
+  {
+   "id": "X-G2",
+   "study": "EXPLORATORY",
+   "claim": "false spawns are optimisation failures",
+   "verdict": "SUPPORTED",
+   "evidence": "f4c false spawn greedy 10/10 -> polished 0/10; f4 spawn 9/10 -> 9/10; residual variance 0.045 -> 0.010 (= noise)",
+   "note": ""
+  },
+  {
+   "id": "X-D",
+   "study": "EXPLORATORY",
+   "claim": "tension-gated falsification separates refinement from falsification",
+   "verdict": "PARTIAL",
+   "evidence": "correct knowledge 'falsified' 9/30, 9/30, 10/30 (CV rule 23/27/27); wrong state 27/30; wrong function 3-8/30",
+   "note": "the function cell's Laplace J is over-confident (q error 0.03 vs sd 0.017)"
+  },
+  {
+   "id": "X-A",
+   "study": "EXPLORATORY",
+   "claim": "multistart joint fits reduce A's false alarms and raise exact rates",
+   "verdict": "PARTIAL",
+   "evidence": "20 paired roots: false alarm (s1 d0 + s5) 8/40 -> 8/40; s1 d.10 exact 5 -> 9/20; s1 d.05 9 -> 12; s2 13 -> 13; truth-list s1 d.10 9 -> 13",
+   "note": ""
+  }
+ ]
+}

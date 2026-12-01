@@ -1,7 +1,7 @@
 # NOUS-JEPA FOUNDATION-015 TRACK O — NOUS-LCN-1 요약
 
 **연구**: Interventional Knowledge, Functional Federation and Recursive Representation Learning (독립 DEV, Claude Code Opus). 기준 F014-O 6120655, 브랜치 `research/nous-jepa-f015-learner-cell`, Drive `Claude outputs/FOUNDATION_015/TRACK_O_LCN/`.
-**승인 범위**: A–D 비경사 14 CPU-h + G-PR3-1 ≤4 + G-PR3-2 ≤3 (총 21). 실사용은 04 문서·실행 상태 파일 (약 5 CPU-h, 상한은 목표가 아님). 공식 확증·보호 시드·병합 없음.
+**승인 범위**: A–D 비경사 14 CPU-h + G-PR3-1 ≤4 + G-PR3-2 ≤3 (총 21). 원장 실사용 5.08 CPU-h (+ 원장 외 개발 ≤ 0.5; 상한은 목표가 아님). 공식 확증·보호 시드·병합 없음.
 
 ## 핵심 결과
 1. **지식이 실제 신경 표현 학습을 만든다 — 단, 기능 지식일 때** (G-PR3-1, 12 루트, 486,000 step): Core 가 경험에서 형성한 기능 세포 (y ← leak_q(원인)) 를 JEPA 손실에 넣으면 비선형 혼합 속 수동 원인이 식별된다 (R² 0.865; 수동 JEPA 사후 판독 대비 +0.35; Core 지식 ≥ 오라클). 동역학 (극) 지식만으로는 원리적으로 식별되지 않는다 (0.079; 곱·에르미트·느린 변조 특징). 등록된 16 단계 창은 극을 '제조' 한다. 그러나 같은 지식을 쓰는 닫힌형 직접 기준선과 동등 (−0.003) 하며, 상태 세포 항은 다른 원천 정보를 지운다 (−0.21).
@@ -12,7 +12,7 @@
 6. **FLM 공통 인터페이스 v1 · 계보** (D): 지위 A–D, 계보 원자, 정렬 분산을 갖춘 FLM 은 같은 좌표에서 정확한 좌표 변환과 동일 (차 0.000), 불확실성을 버린 FKP 는 포함률 0.01. 평가자 잠재 원천 없이 공통 색인 점수 상관·CI 대체로 의존을 다루고, 검증된 서로소만 e-값을 곱한다 (1 종 0); 예측 가능 플러그인 e-과정만 유효.
 
 ## 판정 요약
-`F015O_HYPOTHESES_AND_VERDICTS.json`: 사전 등록 가설과 탐색 (X) 의 판정 (SUPPORTED / PARTIAL / NOT_SUPPORTED / NONINFERIOR / UNRESOLVED). 지시서 질문별 판정과 다음 연구 (F016-O, 별도 승인 필요) 는 05 문서.
+`F015O_HYPOTHESES_AND_VERDICTS.json`: 58 판정 (사전 등록 + 탐색 X) — SUPPORTED 26, PARTIAL 17, NOT_SUPPORTED 12, NONINFERIOR 1, UNRESOLVED 2. 탐색 X-A: 다중 시작이 누락을 줄이나 (사실 후보 목록 δ=.05 20/20) δ=0 오경보는 불변. 지시서 질문별 판정과 다음 연구 (F016-O, 별도 승인 필요) 는 05 문서.
 
 ## 문서
 00 요약 · 01 아키텍처와 수학 · 02 실험 결과 · 03 FLM 명세와 Neon 협력 · 04 실패·비용 · 05 판정과 다음 연구 · 인계 `F015O_RESUME_HANDOFF_KO.md` · 실행 상태 `F015O_EXECUTION_STATE.json`.
