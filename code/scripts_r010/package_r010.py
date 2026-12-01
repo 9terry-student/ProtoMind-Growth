@@ -32,7 +32,7 @@ for root, dirs, files in os.walk(out):
     for fn in sorted(files):
         p = os.path.join(root, fn)
         sums.append(f"{hashlib.sha256(open(p, 'rb').read()).hexdigest()}  {os.path.relpath(p, out).replace(os.sep, '/')}")
-open(os.path.join(out, "SHA256SUMS"), "w").write("\n".join(sums) + "\n")
+open(os.path.join(out, "SHA256SUMS"), "w", newline="\n").write("\n".join(sums) + "\n")
 meta = dict(head=head, runs_files=n, bundle_verify_rc=ver.returncode, bundle_note="range bundle 5df72de..HEAD; needs a repository containing 5df72de (R009 final)",
             files=len(sums))
 json.dump(meta, open(os.path.join(out, "PACKAGE_META.json"), "w"), indent=1)
