@@ -28,6 +28,6 @@ sums = []
 for f in sorted(glob.glob(os.path.join(OUT, "**", "*"), recursive=True)):
     if os.path.isfile(f) and not f.endswith("SHA256SUMS.txt"):
         sums.append(f"{hashlib.sha256(open(f, 'rb').read()).hexdigest()}  {os.path.relpath(f, OUT).replace(chr(92), '/')}")
-open(os.path.join(OUT, "SHA256SUMS.txt"), "w", encoding="utf-8").write("\n".join(sums) + "\n")
+open(os.path.join(OUT, "SHA256SUMS.txt"), "w", encoding="utf-8", newline="\n").write("\n".join(sums) + "\n")   # LF: sha256sum -c
 ver = subprocess.run(["git", "-C", REPO, "bundle", "verify", bp], capture_output=True, text=True)
 print("files", len(sums), "bundle verify:", "OK" if ver.returncode == 0 else ver.stderr[-300:], "head", head)
