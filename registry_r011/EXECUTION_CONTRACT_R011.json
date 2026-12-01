@@ -1,0 +1,34 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-011 (independent DEV)",
+ "branch": "research/nous-jepa-f011-recursive-representation",
+ "base_commit": "3a92de9",
+ "budget": {
+  "total_cpu_h": 24,
+  "job_cap_cpu_min": 20,
+  "enforcement": "runner11.py: Job Objects (OS per-process 1.05 cap, per-tree remaining budget, KILL_ON_JOB_CLOSE), LAUNCH reservation / END ledger, soft cap 0.92, STOP file, code snapshot per run",
+  "experiment_lines_cpu_h": {
+   "P0+probes": 1.5,
+   "OM (OMEGA packets)": 1.5,
+   "AB (lw, sw)": 9.0,
+   "E (multi-life)": 5.0,
+   "F (inquiry, optional)": 2.5,
+   "reserve": 4.5
+  }
+ },
+ "allowed": [
+  "closed-form computation",
+  "new architecture implementation (rkl1)",
+  "small DEV experiments",
+  "read-only inheritance of R008-R010 / OMEGA code"
+ ],
+ "not_allowed_without_further_approval": [
+  "any gradient training run (new path needs registration + separate approval)",
+  "exceeding 24 CPU-h",
+  "confirmatory experiments",
+  "official branch merge",
+  "official model / seed / frozen code / verdict / registry changes",
+  "starting R012"
+ ],
+ "information_boundary": "Core modules code/rkl1/* never import worlds / evaluators (P0 static scan); EVALUATOR_ONLY: worlds11.py, worlds10.py, functional formation, OMEGA hidden signals",
+ "statistics": "unit = independent root or chain; per-unit log ratio, 95% t-interval; SUPPORT / SUPERIOR_SMALL / NONINFERIOR (margin 1.10) / INFERIOR / UNRESOLVED"
+}
