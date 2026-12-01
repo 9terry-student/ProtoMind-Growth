@@ -113,8 +113,8 @@ def analyze_k():
     return res
 
 
-def analyze_q():
-    R = load("q"); res = {}
+def analyze_q(exp="q", arms=("snap", "nosnap")):
+    R = load(exp); res = {}
     if not R:
         return None
     cats = collections.defaultdict(list)
@@ -134,12 +134,35 @@ def analyze_q():
                               nmse_geo=geo(x["nmse"] for x in xs))
     res["forms"] = S
     T = {}
-    for var in ("normal", "slow"):
-        for n in (2, 8):
-            T[f"snap/nosnap {var} n{n}"] = comp([(r["lives"][f"{var}_n{n}_snap"]["nmse_y_geo"], r["lives"][f"{var}_n{n}_nosnap"]["nmse_y_geo"]) for r in R])
-            for j in Y:
-                T[f"snap/nosnap {var} n{n} y{j}"] = comp([(r["lives"][f"{var}_n{n}_snap"]["nmse"][j], r["lives"][f"{var}_n{n}_nosnap"]["nmse"][j]) for r in R])
+    pairs = [("snap", "nosnap")] + ([("real", "snap"), ("real", "nosnap")] if "real" in arms else [])
+    for a1, a2 in pairs:
+        for var in ("normal", "slow"):
+            for n in (2, 8):
+                T[f"{a1}/{a2} {var} n{n}"] = comp([(r["lives"][f"{var}_n{n}_{a1}"]["nmse_y_geo"], r["lives"][f"{var}_n{n}_{a2}"]["nmse_y_geo"]) for r in R])
+                for j in Y:
+                    T[f"{a1}/{a2} {var} n{n} y{j}"] = comp([(r["lives"][f"{var}_n{n}_{a1}"]["nmse"][j], r["lives"][f"{var}_n{n}_{a2}"]["nmse"][j]) for r in R])
     res["tables"] = T
+    return res
+
+
+def analyze_f():
+    R = load("f"); res = {}
+    if not R:
+        return None
+    C = collections.defaultdict(dict)
+    for r in R:
+        C[r["arm"]][r["root"]] = r
+    T = {}
+    for arm, ref in (("know_adapt", "know_uniform"), ("know_adapt", "know_habit"), ("know_adapt", "know_cycle"), ("know_adapt", "know_yoked"),
+                     ("know_uniform", "know_habit"), ("fresh_adapt", "fresh_uniform"), ("know_adapt", "fresh_adapt"), ("know_uniform", "fresh_uniform")):
+        roots = sorted(set(C.get(arm, {})) & set(C.get(ref, {})))
+        T[f"{arm}/{ref}"] = comp([(C[arm][r]["nmse_y_geo"], C[ref][r]["nmse_y_geo"]) for r in roots])
+        for j in Y:
+            T[f"{arm}/{ref} y{j}"] = comp([(C[arm][r]["nmse"][j], C[ref][r]["nmse"][j]) for r in roots])
+    res["tables"] = {k: v for k, v in T.items() if v is not None}
+    res["arms"] = {arm: dict(nmse=geo(v["nmse_y_geo"] for v in d.values()), formed={j: sum(1 for v in d.values() if v["formation"][j]["formed"]) for j in Y},
+                             policies=dict(collections.Counter(p for v in d.values() for p in v["policies"][1:])), cpu=float(np.mean([v["cpu_s"] for v in d.values()])))
+                   for arm, d in C.items()}
     return res
 
 
@@ -179,9 +202,16 @@ def analyze_l():
 
 
 if __name__ == "__main__":
-    out = dict(K=analyze_k() if load("k") else None, Q=analyze_q(), L=analyze_l())
-    json.dump(out, open(os.path.join(OUT, "R012_ANALYSIS.json"), "w"), indent=1, default=float)
-    for part in ("K", "Q", "L"):
+    exp_k = sys.argv[1] if len(sys.argv) > 1 else "k2"
+    _load = load
+
+    def load(exp, _l=_load):
+        return _l(exp_k if exp == "k" else exp)
+    globals()["load"] = load
+    out = dict(K_exp=exp_k, K=analyze_k() if load("k") else None, Q=analyze_q(), Q2=analyze_q("q2", ("snap", "real", "nosnap")) if load("q2") else None,
+               L=analyze_l(), F=analyze_f())
+    json.dump(out, open(os.path.join(OUT, "R012_ANALYSIS.json" if exp_k == "k2" else f"R012_ANALYSIS_{exp_k.upper()}.json"), "w"), indent=1, default=float)
+    for part in ("K", "Q", "Q2", "L", "F"):
         if out[part] and "tables" in out[part]:
             print("==", part)
             for k, v in out[part]["tables"].items():

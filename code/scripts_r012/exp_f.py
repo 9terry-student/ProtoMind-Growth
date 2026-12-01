@@ -20,7 +20,7 @@ from rkl2.core2 import RKL2, Config2, Library, Ev
 from rkl2.inquiry import POLICIES, choose_policy, sample_actions
 from exp_k import parent
 
-ROOTS = list(range(981501, 981511)); Y = (3, 4, 5, 6); M = 3; N_EP = 4
+ROOTS = list(range(981501, 981509)); Y = (3, 4, 5, 6); M = 3; N_EP = 4
 ARMS = ("know_adapt", "know_uniform", "know_habit", "know_cycle", "know_yoked", "fresh_adapt", "fresh_uniform")
 CODE_FILES = ["rkl2/core2.py", "rkl2/kse.py", "rkl2/inquiry.py", "scripts_r012/exp_f.py", "scripts_r012/worlds12.py"]
 
