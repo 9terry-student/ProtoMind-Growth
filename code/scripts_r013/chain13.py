@@ -33,6 +33,8 @@ def kal_cfg(arm, meta):
         kw["revise"] = False
     if arm.startswith("kal_noincl"):
         kw["incl_prior"] = False
+    if arm.startswith("kal_strict"):
+        kw["strict_confirm"] = True
     return Config3(**kw)
 
 
@@ -116,7 +118,7 @@ def run_chain(job, lives, task_fn, uni_fn, n_ep=2, inj_life=None, audit_every=Tr
     out = dict(id=job["id"], root=root, arm=arm, lives=[])
     is_kal = base.startswith("kal") or base.startswith("fresh")
     lib = Library3() if is_kal else Library()
-    meta = dict(gate_counts={}) if base in ("kal", "kal_flat", "kal_norev", "kal_noincl", "kal_rand", "rkl2") else None
+    meta = dict(gate_counts={}) if base in ("kal", "kal_flat", "kal_norev", "kal_noincl", "kal_rand", "kal_strict", "rkl2") else None
     seen = set(); n_ep = 4 if base == "fresh_n4" else n_ep; injected = []
     for g in range(lives):
         B.STATE["phase"] = f"life{g}"

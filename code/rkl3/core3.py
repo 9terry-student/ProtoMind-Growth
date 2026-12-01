@@ -66,6 +66,7 @@ class Config3(Config2):
         self.mono_dirs = 4; self.mono_compose = False
         self.revise = True           # revision identification / Hold / promotion / reactivation (False: replace + delete)
         self.retire_unconfirmed = 2  # lives proposed without any confirmation before an unconfirmed revision retires
+        self.strict_confirm = False  # D13-11 (exploratory): confirmation requires agreement of the re-estimated value
         super().__init__(**kw)
 
 
@@ -456,7 +457,7 @@ class RKL3(RKL2):
             e = ("lti", mid, c["src"])
             z = KS.fwd_values(c["blk"], H, self.cfg.gens, pen=pen)
             ev.fwd[key(e)] = z.reshape(ev.E, ev.T); ev.cache.pop(key(e), None)
-            if store:
+            if store and not self.cfg.strict_confirm:
                 for i, sh in f["share"].items():
                     if sh >= 0.05 and hinfo[i][0] == "word":
                         for cid, rid, _ in hinfo[i][1]:
@@ -520,7 +521,9 @@ class RKL3(RKL2):
         word = []
         for cid, rid, m, idx in known_units:
             C = K.c[cid]
-            if self.cfg.pool and C["type"] not in ("chunk", "delay") and m == 1 and len(idx) == 1 and idx[0] in sds:
+            if self.cfg.strict_confirm:                       # D13-11: use is not evidence; the data must agree with the value
+                self._strict_check(x, D, y, fs, cid, rid, m, idx, sds, born, j)
+            elif self.cfg.pool and C["type"] not in ("chunk", "delay") and m == 1 and len(idx) == 1 and idx[0] in sds:
                 est = np.array(fs[idx[0]][1:], float); r = C["revs"][rid]
                 fs_r, _ = refine(x, D, y, fs, [idx[0]], maxfev=30); est = np.array(fs_r[idx[0]][1:], float)
                 lb = log_bf_same(C["type"], est, sds[idx[0]], r["mu"], r["sd"])
@@ -553,6 +556,37 @@ class RKL3(RKL2):
         M["word"] = [(c, r, m) for (c, r), m in sorted(merged.items())]; M["word_rids"] = {c: r for (c, r) in merged}
         M["concept_parents"] = sorted({c for c, _ in merged}); M["gen"] = 1 + max(self._cgen(c) for c, _ in merged)
         M["how"] = pend.get("kind", M.get("how"))
+
+    def _strict_check(self, x, D, y, fs, cid, rid, m, idx, sds, born, j, margin=3.0):
+        """strict confirmation (D13-11, exploratory): a known concept used in an admitted word is re-estimated on this data
+        with the rest of the word fixed. Confirm (and pool) only if the estimate agrees with the stored revision (Bayes
+        factor > 0; delays: no alternative d +- 1, 2 better by > margin nats); otherwise record a COUNTEREXAMPLE.
+        Chunks and repeated continuous units are confirmed only through their members' single-copy checks (lenient)."""
+        K = self.K; C = K.c[cid]; r = C["revs"][rid]; n = len(y)
+        if C["type"] == "delay":
+            d = int(r["mu"][0]); s0 = profile_sse(x, D, y, fs); best = (s0, d)
+            for dd in (d - 2, d - 1, d + 1, d + 2):
+                if dd < 1:
+                    continue
+                f2 = [(("delay", dd) if k in idx else g) for k, g in enumerate(fs)]
+                s2 = profile_sse(x, D, y, f2)
+                if s2 < best[0]:
+                    best = (s2, dd)
+            if best[1] != d and 0.5 * n * (np.log(s0) - np.log(best[0])) > margin:
+                r["cex"] += 1.0; r.setdefault("cex_life", {}).setdefault(str(born), []).append(dict(target=j, better=int(best[1])))
+            else:
+                K.confirm(cid, rid, born, target=j)
+            return
+        if C["type"] == "chunk" or m != 1 or len(idx) != 1:
+            K.confirm(cid, rid, born, target=j); return
+        i = idx[0]; fs_r, _ = refine(x, D, y, fs, [i], maxfev=40); est = np.array(fs_r[i][1:], float)
+        sd = factor_sd(x, D, y, fs_r, [i]).get(i)
+        if sd is None:
+            K.confirm(cid, rid, born, target=j); return
+        if log_bf_same(C["type"], est, sd, r["mu"], r["sd"]) > 0:
+            K.pool(cid, rid, est, sd, born, target=j)
+        else:
+            r["cex"] += 1.0; r.setdefault("cex_life", {}).setdefault(str(born), []).append(dict(target=j, est=[float(v) for v in est]))
 
     def _refute(self, x, D, y, fs, i, cid, gain, born, j, margin=3.0):
         """try every existing concept of the new factor's type in its place on this target; a decisive loss (> margin
@@ -847,7 +881,7 @@ def _trust(lib, born, rep, cfg):
             if r["status"] == "retired":
                 continue
             unconf_lives = born - (r["last_conf"] if isinstance(r["last_conf"], int) else born)
-            if r["conf"] < 1.0 and r["proposed"] >= cfg.retire_unconfirmed:
+            if r["conf"] < 1.0 and (r["proposed"] >= cfg.retire_unconfirmed or (getattr(cfg, "strict_confirm", False) and r["cex"] >= 1.0)):
                 r["status"] = "retired"; rep["events"].append(dict(event="retire_unsupported", cid=cid, rid=rid))
             elif K.correctness(cid, rid) < 0.25 and unconf_lives >= 3:
                 r["status"] = "retired"; rep["events"].append(dict(event="retire_refuted", cid=cid, rid=rid))

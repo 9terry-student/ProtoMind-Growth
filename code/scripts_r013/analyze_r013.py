@@ -169,6 +169,29 @@ def main(exps):
                 u = [np.mean([v for v in r["children"][n]["uses_parent"].values()]) for r in d[a].values() if r["children"][n]["uses_parent"]]
                 o["utilisation"][f"n{n} {a}"] = float(np.mean(u)) if u else None
         res["T"] = o
+    if "ff" in exps:
+        d = load("ff"); o = dict(n={a: len(v) for a, v in d.items()}, comparisons={})
+        f = lambda r, L: float(np.exp(np.mean([np.log(max(s["nmse_next_geo"], 1e-12)) for s in r["steps"]])))
+        for a, b in (("kal_know", "kal_fresh"), ("kal_rand", "kal_fresh"), ("kal_know", "kal_rand")):
+            o["comparisons"][f"{a}/{b} (next-episode, e=2..5)"] = ratio(d, a, b, None, f=f)
+            for e in range(4):
+                o["comparisons"][f"{a}/{b} e={e + 2}"] = ratio(d, a, b, None, f=lambda r, L, e=e: r["steps"][e]["nmse_next_geo"])
+        o["ff_code_mean"] = {a: float(np.mean([r["ff_code_nats"] for r in v.values()])) for a, v in d.items()}
+        res["FF"] = o
+    if "x" in exps:
+        d = load("x"); o = dict(n={a: len(v) for a, v in d.items()}, comparisons={}, constructs={})
+        for n in ("2", "4"):
+            for a, b in (("kalx_know", "kal_know"), ("kalx_know", "kalx_fresh"), ("kalx_rand", "kalx_fresh"), ("kalx_know", "kalx_rand")):
+                o["comparisons"][f"n{n} {a}/{b}"] = ratio(d, a, b, None, f=lambda r, L, n=n: r["children"][n]["nmse_y_geo"])
+                for j in ("3", "4", "5", "6"):
+                    o["comparisons"][f"n{n} {a}/{b} y{j}"] = ratio(d, a, b, None, f=lambda r, L, n=n, j=j: r["children"][n]["nmse"][j])
+            for a in d:
+                cnt = collections.Counter()
+                for r in d[a].values():
+                    for j, fs in r["children"][n]["structures"].items():
+                        cnt.update(("prod" if x.startswith("('prod'") else "evt_gate" if "'evt'" in x else "other") + f"_y{j}" for x in fs)
+                o["constructs"][f"n{n} {a}"] = dict(cnt)
+        res["X"] = o
     json.dump(res, open(os.path.join(OUT, "R013_ANALYSIS.json"), "w", encoding="utf-8"), indent=1, default=float)
     lines = []
     for ex, o in res.items():
@@ -195,4 +218,4 @@ def main(exps):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or ["m", "l2", "n", "r", "t"])
+    main(sys.argv[1:] or ["m", "l2", "n", "r", "t", "ff", "x"])
