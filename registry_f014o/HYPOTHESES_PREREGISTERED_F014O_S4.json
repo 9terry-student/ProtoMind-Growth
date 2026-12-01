@@ -1,0 +1,17 @@
+{
+ "study": "F014 Track O - S4 joint explanation, falsification, identity, lineage, LCN-HFC interface, message accuracy",
+ "registered": "2026-12-01, before the S4 runs (dev seeds 988091 and small dev trial counts only; design change during dev: FLM tension moved to behaviour space, D-10)",
+ "hypotheses": {
+  "H-S4a-1 joint estimation gain": "Delta=0 (tie true): joint (shared R, shared K) resonance error < separate (paired over 100 roots, SUPPORT)",
+  "H-S4a-2 wrong common principle spreads": "Delta in {0.05, 0.10}: forced tie increases the resonance error vs joint_true AND degrades the innocent function f3 (never uses a leak) - contamination through the shared R cell (SUPPORT)",
+  "H-S4a-3 falsification repairs selectively": "LCN untie (homogeneity test, alpha 0.01) fires in >= 80% of roots at Delta=0.10 and <= 5% at Delta=0; after untie the f3 NMSE is NONINFERIOR to joint_true",
+  "H-S4b-1 value identity is not causal identity": "value BF ties 'coincidence' and 'common driver' as often as 'same cause' (prop. 5)",
+  "H-S4b-2 covariation": "covariation BF separates same cause from coincidence with growing contexts but NOT from a common driver",
+  "H-S4b-3 intervention": "covariation + one intervention context separates same cause from a common driver (tie rate common_driver <= 0.1, same >= 0.8)",
+  "H-S4c-1 lineage beyond IDs": "for overlapping / shared-latent / reused evidence, ID-based independent fusion under-covers and raises tension false alarms; atom-lineage and score-correlation fusion restore coverage near the oracle GLS; covariance intersection is conservative",
+  "H-S4c-2 e-merging": "product of e-values on reused data exceeds alpha; arithmetic / lineage-grouped merging stays <= alpha",
+  "H-S4d-1 FLM unifies": "FLM equals the parameter message in a shared chart and beats FKP and parameter/FedAvg messages when charts differ; corrupted senders rejected (accept <= 0.1); correlated senders deduplicated by lineage (coverage >= 0.9)",
+  "H-S4e-1 message accuracy": "Laplace message KL to the exact posterior grows near the stability boundary and at small n (reported as approximation-error map)"
+ },
+ "units": "S4a 100 roots (988301-988400) x 4 Delta; S4b 200 trials/scenario; S4c 200 trials/scenario (+400 e-merging trials); S4d 100 trials/condition; S4e 50 trials/cell"
+}

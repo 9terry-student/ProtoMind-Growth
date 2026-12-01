@@ -1,13 +1,77 @@
 {
  "study": "F014 Track O",
  "entries": [
-  {"id": "D-01", "utc": "2026-12-01", "decision": "LCN-0 is built as an independent Core (code/lcn0): cells with branches (scopes), own-evidence ledger, borrowed prior kept apart, hedged tension e-process, relaxation diagnosis, counterfactual credit, units/schema/templates. The RKL-3 LTI factor algebra (rkl3.algebra word_poly / factorise) is re-used read-only as ONE cell family; RKL-3's search / consolidation are NOT used.", "why": "PR003-05 proposed re-using RKL-3 search as proposer; a dev probe (984101 life 0) showed RKL-3 fresh structures are monolithic / compensating (NMSE ~5e-3), which would import RKL-3's accounting into LCN and blur the mechanism comparison."},
-  {"id": "D-02", "utc": "2026-12-01", "decision": "free-fibre proposer = FIR with TC prior (closed-form evidence) for source and onset + Steiglitz-McBride rational candidates + factorisation + Nelder-Mead refinement; Laplace evidence for all structures (uniform/template prior for new cells, branch mixture for known cells).", "why": "dev 988001-988004: true factors recovered on most targets; spurious small poles at n=128 are expected and handled by verification."},
-  {"id": "D-03", "utc": "2026-12-01", "decision": "beam search over unit multisets: children are canonical sorted multisets (any parent can generate a word).", "why": "dev 988002 life 1: the true 4-letter word was unreachable when only the sorted prefix could generate it."},
-  {"id": "D-04", "utc": "2026-12-01", "decision": "second feature per target only if Laplace gain > log(1/alpha) AND positive episode-split forward gain; latch gate choice is charged log(1 + 2 n_delay).", "why": "dev: junk second features (compensation) were admitted with gain > 0."},
-  {"id": "D-05", "utc": "2026-12-01", "decision": "identity prior: new cells pay a Chinese-restaurant identity cost log(n_uses + 1); relaxed re-estimation of a known cell has weight 0.2 and a local delay prior (1/2 within +-8, 1/2 global).", "why": "dev 988011: a shifted delay (delta + 2) created NEW delay cells because relaxing an existing cell cost more than inventing one; the R1 scope mechanism could never be exercised."},
-  {"id": "D-06", "utc": "2026-12-01", "decision": "forward credit = counterfactual ablation of the cell from the chosen structure (Laplace score with vs without the cell, on data lineage-disjoint from its formation); promotion hold -> live needs credit > log(1/alpha); unverified hold cells retire after 2 contexts.", "why": "dev 988011: credit against arbitrary candidate lists promoted an injected junk cell used in a compensating role."},
-  {"id": "D-07", "utc": "2026-12-01", "decision": "within-context identity: same-type cells with compatible values are tied when the Laplace evidence favours one cell; delays d_a = m d_b (m = 2, 3) are re-expressed as powers; a fired cell whose context estimate coincides with another existing cell is re-assigned (R5) instead of branching.", "why": "dev: D(D(x)) produced delay 28 next to 14; relaxed reuse of junk cells created false branches."},
-  {"id": "D-08", "utc": "2026-12-01", "decision": "tension e-values are hedged: E' = 1/2 + E/2 (valid e-value, log bounded below by log 1/2).", "why": "dev 988011: long confirmation accumulated log E ~ -1300 for the delay cell so the delta + 2 shift fired one life late. Hedging keeps validity and bounded loss."}
+  {
+   "id": "D-01",
+   "utc": "2026-12-01",
+   "decision": "LCN-0 is built as an independent Core (code/lcn0): cells with branches (scopes), own-evidence ledger, borrowed prior kept apart, hedged tension e-process, relaxation diagnosis, counterfactual credit, units/schema/templates. The RKL-3 LTI factor algebra (rkl3.algebra word_poly / factorise) is re-used read-only as ONE cell family; RKL-3's search / consolidation are NOT used.",
+   "why": "PR003-05 proposed re-using RKL-3 search as proposer; a dev probe (984101 life 0) showed RKL-3 fresh structures are monolithic / compensating (NMSE ~5e-3), which would import RKL-3's accounting into LCN and blur the mechanism comparison."
+  },
+  {
+   "id": "D-02",
+   "utc": "2026-12-01",
+   "decision": "free-fibre proposer = FIR with TC prior (closed-form evidence) for source and onset + Steiglitz-McBride rational candidates + factorisation + Nelder-Mead refinement; Laplace evidence for all structures (uniform/template prior for new cells, branch mixture for known cells).",
+   "why": "dev 988001-988004: true factors recovered on most targets; spurious small poles at n=128 are expected and handled by verification."
+  },
+  {
+   "id": "D-03",
+   "utc": "2026-12-01",
+   "decision": "beam search over unit multisets: children are canonical sorted multisets (any parent can generate a word).",
+   "why": "dev 988002 life 1: the true 4-letter word was unreachable when only the sorted prefix could generate it."
+  },
+  {
+   "id": "D-04",
+   "utc": "2026-12-01",
+   "decision": "second feature per target only if Laplace gain > log(1/alpha) AND positive episode-split forward gain; latch gate choice is charged log(1 + 2 n_delay).",
+   "why": "dev: junk second features (compensation) were admitted with gain > 0."
+  },
+  {
+   "id": "D-05",
+   "utc": "2026-12-01",
+   "decision": "identity prior: new cells pay a Chinese-restaurant identity cost log(n_uses + 1); relaxed re-estimation of a known cell has weight 0.2 and a local delay prior (1/2 within +-8, 1/2 global).",
+   "why": "dev 988011: a shifted delay (delta + 2) created NEW delay cells because relaxing an existing cell cost more than inventing one; the R1 scope mechanism could never be exercised."
+  },
+  {
+   "id": "D-06",
+   "utc": "2026-12-01",
+   "decision": "forward credit = counterfactual ablation of the cell from the chosen structure (Laplace score with vs without the cell, on data lineage-disjoint from its formation); promotion hold -> live needs credit > log(1/alpha); unverified hold cells retire after 2 contexts.",
+   "why": "dev 988011: credit against arbitrary candidate lists promoted an injected junk cell used in a compensating role."
+  },
+  {
+   "id": "D-07",
+   "utc": "2026-12-01",
+   "decision": "within-context identity: same-type cells with compatible values are tied when the Laplace evidence favours one cell; delays d_a = m d_b (m = 2, 3) are re-expressed as powers; a fired cell whose context estimate coincides with another existing cell is re-assigned (R5) instead of branching.",
+   "why": "dev: D(D(x)) produced delay 28 next to 14; relaxed reuse of junk cells created false branches."
+  },
+  {
+   "id": "D-08",
+   "utc": "2026-12-01",
+   "decision": "tension e-values are hedged: E' = 1/2 + E/2 (valid e-value, log bounded below by log 1/2).",
+   "why": "dev 988011: long confirmation accumulated log E ~ -1300 for the delay cell so the delta + 2 shift fired one life late. Hedging keeps validity and bounded loss."
+  },
+  {
+   "id": "D-09",
+   "utc": "2026-12-01",
+   "decision": "ERRATUM E-01: two crash paths fixed (merge carries the merged cell's context value; context diagnosis of a cell without own reference commits first evidence). Only the 3 crashed S1-R jobs were re-run (--retry); the current code reproduces an unaffected S1-M and S1-R job exactly (numerically identical to 1e-9).",
+   "why": "s1r_lcn_inj_984408, s1r_lcn_nocredit_inj_984408 (KeyError), s1r_lcn_nolineage_inj_984401 (IndexError)."
+  },
+  {
+   "id": "D-10",
+   "utc": "2026-12-01",
+   "decision": "S4d (before the registered run): FLM tension computed in behaviour (probe output) space, chart-invariant.",
+   "why": "dev: a parameter-space tension with a fixed alternative scale accepted 100% of corrupted senders in the tau chart."
+  },
+  {
+   "id": "D-11",
+   "utc": "2026-12-01",
+   "decision": "EXPLORATORY S4a2 (after seeing S4a): minimal-relaxation SEARCH across cells from the forced tie: candidates keep / untie K (3 two-group partitions of its users) / untie R; refit each jointly; choose max BIC (ll - k/2 log n). Same roots and data as S4a (paired). Labelled exploratory, not confirmatory of H-S4a-3.",
+   "why": "S4a: the single-cell homogeneity test (K estimated per function with R fixed at the contaminated joint value) fired in only 30-41% at Delta 0.05-0.10: the shared R absorbed the K mismatch (compensation), so per-function K estimates looked consistent."
+  },
+  {
+   "id": "D-12",
+   "utc": "2026-12-01",
+   "decision": "S2 runner: a duplicate S2 runner (old queue fired when S1 ended) was killed after ~4 min; its 10 open reservations closed in the ledger at a wall-clock upper bound (0.203 CPU-h, status KILLED_DUPLICATE_RUNNER). 14 lcn_fresh S2 jobs held by the per-line stop were run afterwards in the same S2 line.",
+   "why": "F-02 in the failure log."
+  }
  ]
 }

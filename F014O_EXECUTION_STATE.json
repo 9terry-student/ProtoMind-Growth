@@ -1,0 +1,32 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-014 TRACK O (NOUS-LCN-0)",
+ "status": "CLOSED_DEV",
+ "date": "2026-12-01",
+ "workspace": "C:/Users/Home1/NOUS_F014_TRACK_O/repo",
+ "branch": "research/nous-jepa-f014-learner-cell",
+ "base": "2c41a06 (PR003 head; contains R013 ca06284)",
+ "drive": "G:/내 드라이브/Claude outputs/FOUNDATION_014/TRACK_O_LCN/",
+ "seeds": {"new": "988001-989999 (collision PASS, 5733 files, 0 hits)", "replayed": "R013 M 984101-984112, R 984401-984410, N 984301-984308, T 984501-984512, FF 984611-984622 (DEV data replay; R013 runs unmodified, sha256 manifest)"},
+ "cpu_h": {"ledger_total": 8.349, "by_line": {"dev": 0.307, "s1m": 1.411, "s1r": 1.256, "s1n": 0.308, "s1t": 0.767, "s1ff": 0.478, "s2": 3.262, "s3": 0.066, "s4": 0.494}, "off_ledger_dev_estimate_upper": 0.35, "budget": 24.0},
+ "gradient_steps": 0,
+ "experiments": {
+  "S1": {"jobs": "M 84, R 60 (3 retried after erratum E-01), N 24, T 72, FF 36", "status": "done"},
+  "S2": {"jobs": "96 (72 chains + 24 fresh)", "status": "done"},
+  "S3": {"jobs": 60, "status": "done"},
+  "S4": {"jobs": "s4a 100, s4b/c/d/e 4, s4a2 exploratory 100 (100 FAILED kept, retried)", "status": "done"}
+ },
+ "verdicts": "F014O_HYPOTHESES_AND_VERDICTS.json: 32 registered -> 17 supported, 5 partial, 8 not supported, 1 formally met (negligible), 1 untestable by design",
+ "p0": "registry_f014o/P0_F014O.json PASS (core isolation, replay identity, determinism, seed usage, R013 untouched)",
+ "key_findings": [
+  "precision 0.763 vs RKL-3 0.306 (M); verification (counterfactual credit) is the operative mechanism",
+  "R: delta shift handled as a scope branch of the delay cell 9/10, reactivation 9/10 (RKL-3 2/10)",
+  "LCN NMSE about 1/3 of RKL-3 on identical R013 data; content effect smaller than RKL-3 (structure > values)",
+  "wrong common principles spread through compensation and hide from single-cell tests (30-41%); cross-cell minimal-relaxation search 98% (exploratory)",
+  "identity: covariation cannot separate a common driver; one intervention can",
+  "lineage must be atom-level (latent sources, reuse), not learner IDs",
+  "FLM unifies the LCN likelihood message and the HFC functional packet",
+  "open world: constant gain on wholly new mechanisms, no cumulative growth",
+  "KC-JEPA works with Core-discovered knowledge (linear, n>=4); wrong knowledge undetectable on the representation side"
+ ],
+ "next": "F015-O proposal in doc 05 (needs user approval); gradient paths G-PR3-1/2 registered, not approved"
+}

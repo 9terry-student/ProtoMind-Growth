@@ -1,0 +1,46 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-014 TRACK O (NOUS-LCN-0), independent DEV",
+ "date": "2026-12-01",
+ "labels": "SUPPORTED / PARTIAL / NOT_SUPPORTED / FORMALLY_MET_NEGLIGIBLE / UNTESTABLE_BY_DESIGN; post-hoc and exploratory analyses are marked and never change a registered verdict",
+ "S1": {
+  "H-S1-1 precision": {"verdict": "SUPPORTED", "evidence": "M life-5 R013-style value precision lcn 0.763 (>= 0.70); RKL-3 kal 0.306; paired diff +0.456 [0.329, 0.584] (12 chains); current-context precision 0.949; live 0.845; 12/12 chains >= 3 true factor types live"},
+  "H-S1-2 false shared principles (N)": {"verdict": "NOT_SUPPORTED", "evidence": "registered metric: cells pooling >= 2 lives 4.1/chain vs RKL-3 shared_concept events 1.75/chain; N lcn/lcn_fresh 1.032 [0.918, 1.161] UNRESOLVED (not NONINFERIOR)", "posthoc": "split by truth: coincidental same-value pooling 2.75/chain (true values equal within tolerance: unidentifiable without covariation, prop. 5) vs wrong-value pooling 1.38/chain (lcn_noctx 4.0); R013-style precision N lcn 0.355 vs RKL-3 0.120 (paired +0.234 [0.131, 0.338])"},
+  "H-S1-3 injected contamination": {"verdict": "NOT_SUPPORTED", "evidence": "all injected cells gone by life 3 in 3/10 chains (registered >= 8/10; RKL-3 1/10); injected cells used in 18/108 available cell-lives (RKL-3 39/102); lcn_inj/lcn lives 1-3 1.009 NONINFERIOR", "posthoc": "5/28 injected cells (corrupted delay delta+2) were TRUE in the R-world shift lives 3-4; they were used only there (9/9 uses when true, 0 when false) and verified; never-true injected cells: 20/23 retired by life 3, 9 cell-lives of use; nocredit: 1/23 retired (verification is the operative mechanism)"},
+  "H-S1-4 revision locality": {"verdict": "PARTIAL", "evidence": "delay-cell scope change in lives 3-4 in 9/10 chains (R1 branch); non-delay revision events in 3/10 chains (registered <= 2/10); RKL-3: 7/10 delay, 6/10 non-delay"},
+  "H-S1-5 reactivation": {"verdict": "SUPPORTED", "evidence": "original delay branch reactivated in lives 5-6 in 9/10 chains (RKL-3 2/10); lcn/lcn_fresh lives 5-6 0.837 SUPPORT"},
+  "H-S1-6 content effect kept": {"verdict": "SUPPORTED", "evidence": "T n=1 lcn_know/fresh 0.715 [0.535, 0.956] SUPPORT 12/12; FF lcn_know/fresh 0.935 [0.898, 0.975] SUPPORT 11/12; M lcn/lcn_rand 0.957 SUPERIOR_SMALL; T n=1 rand/fresh 0.788 and corrupt/fresh 0.826 (both upper < 1.10)", "note": "content (know vs rand) effect is smaller than RKL-3's (T n=1 0.907 vs RKL-3 0.680): LCN's random twin keeps structural knowledge and relaxation repairs values"},
+  "H-S1-7 joint explanation in natural chains": {"verdict": "NOT_SUPPORTED", "evidence": "precision lcn 0.763 vs lcn_nojoint 0.810 (paired -0.048 [-0.113, 0.018]); NMSE lcn/lcn_nojoint 0.944 SUPERIOR_SMALL; excess NMSE over oracle 1.36 vs 1.44"},
+  "H-S1-8 lineage": {"verdict": "NOT_SUPPORTED", "evidence": "lcn_nolineage_inj retired 19/23 never-true injected cells vs 20/23 (lcn_inj); per-chain 3/10 vs 3/10"},
+  "H-S1-9 context hierarchy": {"verdict": "SUPPORTED", "evidence": "lcn_noctx reactivation 0/10 (single value, 18 R2 revisions); lcn/lcn_noctx lives 5-6 0.970 SUPERIOR_SMALL"},
+  "H-S1-10 verification": {"verdict": "SUPPORTED", "evidence": "M precision lcn 0.763 vs lcn_nocredit 0.632 (paired +0.131 [0.013, 0.250]); R nocredit precision 0.445"},
+  "H-S1-11 cross-learner (descriptive)": {"verdict": "SUPPORTED", "evidence": "lcn/RKL-3 kal NMSE: M 0.323, N 0.311, R 0.317 (all SUPPORT); T n=1 0.572 SUPPORT; FF 0.873 SUPPORT; lcn_fresh/RKL-3 fresh M 0.309; LCN-0 excess over oracle M 1.36 (fresh 1.52)"}
+ },
+ "S2": {
+  "H-S2-1 learning-to-learn on wholly new mechanisms": {"verdict": "PARTIAL", "evidence": "new o new' probes lcn_full/fresh eras 4-7 0.862 [0.766, 0.970] SUPPORT (eras 1-3 0.827 SUPPORT); per-world slope over eras +0.011 [-0.026, 0.049] - a constant advantage, no growth"},
+  "H-S2-2 phi-level learners": {"verdict": "FORMALLY_MET_NEGLIGIBLE", "evidence": "lcn_full/lcn_notemplate new o new' eras 2-7 0.987 [0.957, 1.017] SUPERIOR_SMALL (1.3%)"},
+  "H-S2-3 context hierarchy (context shift)": {"verdict": "NOT_SUPPORTED", "evidence": "regime-B eras full/noshift 1.001 NONINFERIOR; shift detected in 6/96 B-era and 6/96 A-era contexts (not regime-specific)"},
+  "H-S2-4 new family -> new learner": {"verdict": "NOT_SUPPORTED", "evidence": "notch probes full/fresh era 4 0.874 UNRESOLVED, eras 6-7 0.807 SUPPORT, paired change -0.079 [-0.451, 0.293] (n.s.)"},
+  "H-S2-5 saturation": {"verdict": "UNTESTABLE_BY_DESIGN", "evidence": "no non-notch new o new' probes in eras 6-7 (family sequence); saturation is shown indirectly by the flat slope (H-S2-1)"},
+  "H-S2-6 difficulty control": {"verdict": "NOT_SUPPORTED", "evidence": "fresh/oracle slope +0.044 [0.017, 0.070] per era: probe difficulty rose (notch family, longer delays); growth claims restricted to ratios vs fresh, which show none"},
+  "H-S2-7 reuse vs growth separated": {"verdict": "SUPPORTED", "evidence": "new o old (reuse of specific old cells) full/fresh 0.762 [0.715, 0.811] SUPPORT 24/24, reported separately"}
+ },
+ "S3": {
+  "H-S3-1 Core knowledge forms the representation": {"verdict": "PARTIAL", "evidence": "linear: fraction kc_core R2 > best knowledge-free direction 0.43 / 0.78 / 0.92 at n = 1/2/4 (registered >= 0.80 at n=2); kc_core/free-chosen downstream n=1 0.791 SUPPORT, n=2 0.865 UNRESOLVED (LCN policy 0.628 SUPPORT), n=4 2.741 INFERIOR (one direction loses information vs all-sensor FIR)"},
+  "H-S3-2 Core vs oracle knowledge": {"verdict": "PARTIAL", "evidence": "kc_core/kc_oracle n=2 1.111 INFERIOR, n=4 1.004 UNRESOLVED; R2 0.45 vs 0.52 (n=2), 0.78 vs 0.76 (n=4)"},
+  "H-S3-3 wrong knowledge distorts representation": {"verdict": "SUPPORTED", "evidence": "R2(s1) wrong-competitor 0.02 vs core 0.45 (n=2); NMSE wrong/core 2.05 [1.70, 2.46] (n=2), 4.08 (n=4); representation-side tension fired in 0% of wrong cells (competitor, mid and off alike)"},
+  "H-S3-4 function-level falsification protects": {"verdict": "PARTIAL", "evidence": "policy with wrong cells vs free: n=1,2 <= 1 (SUPPORT), n=4 competitor 1.019 NONINFERIOR, off 1.094 INFERIOR; correct cells kept 0.43/0.67/0.37 at n=1/2/4 (registered >= 0.70)"},
+  "H-S3-5 lineage of representation evidence": {"verdict": "SUPPORTED (mechanism), prediction partly wrong", "evidence": "strict lineage: error unchanged; circular evidence: mean error 0.03 -> 0.072 (linear), 0.08 -> 0.066 (62% improved) - circular refinement is unreliable even when the representation is identifiable; predicted linear self-correction did not hold on average"},
+  "H-S3-6 nonlinear limit": {"verdict": "SUPPORTED (expected failure)", "evidence": "nonlinear mixing R2 <= 0.11 for every closed-form arm"}
+ },
+ "S4": {
+  "H-S4a-1 joint estimation gain": {"verdict": "SUPPORTED", "evidence": "Delta=0: resonance error joint/separate 0.749 [0.652, 0.861] (100 roots)"},
+  "H-S4a-2 wrong common principle spreads": {"verdict": "SUPPORTED", "evidence": "forced/joint resonance error 6.92 (Delta .05), 9.48 (.10); innocent f3 NMSE 1.463, 2.297 INFERIOR; f1 1.158, 1.283"},
+  "H-S4a-3 falsification repairs selectively": {"verdict": "NOT_SUPPORTED", "evidence": "single-cell homogeneity untie rate 0.30-0.41 at Delta >= 0.05 (0.01 at Delta 0); f3 lcn/joint 1.249, 2.063 INFERIOR - compensation hides the wrong tie", "exploratory_S4a2": "minimal-relaxation search across cells (D-11): correct relaxation 0.98 [0.93, 0.99] at Delta .05 and .10, 0.69 at .02, keeps true tie 0.94; f3 vs joint-true 1.000 / 1.001, vs forced 0.683 / 0.436"},
+  "H-S4b-1..3 identity": {"verdict": "SUPPORTED", "evidence": "tie rates (C=5): value BF same .965 coincidence .975 common driver .975; covariation .955 / .150 / .990; covariation + one intervention .935 / .000 / .035"},
+  "H-S4c-1 lineage beyond IDs": {"verdict": "SUPPORTED", "evidence": "95% coverage ID-based vs atom lineage (oracle): overlap 0.825 vs 0.920 (0.920); shared latent 0.740 vs 0.890 (0.885); reused 0.780 vs 0.940 (0.940); score-correlation fusion matches without atom bookkeeping (0.920 / 0.895 / 0.940)"},
+  "H-S4c-2 e-merging": {"verdict": "SUPPORTED", "evidence": "type-I at alpha .01 with reused data: product 0.083, arithmetic / lineage-grouped 0.000"},
+  "H-S4d-1 FLM unifies LCN message and HFC FKP": {"verdict": "SUPPORTED", "evidence": "same chart FLM = parameter message (ratio 1.000); tau chart FLM/param 0.030, FLM/FedAvg 0.063, FLM/FKP 0.556, FLM/own 0.379 (all SUPPORT); corrupted sender accepted 0.08 (FKP+CV 0.08); correlated pair coverage FLM 0.93 vs naive 0.88"},
+  "H-S4e-1 message accuracy map": {"verdict": "SUPPORTED", "evidence": "KL(exact || Laplace) median: p=.8: .0006-.006; p=.95: .008-.10; p=.985 n<=64: 0.9-1.4 (p90 18-52)"}
+ },
+ "counts": {"registered": 32, "SUPPORTED": 17, "PARTIAL": 5, "NOT_SUPPORTED": 8, "FORMALLY_MET_NEGLIGIBLE": 1, "UNTESTABLE_BY_DESIGN": 1, "by_stage": {"S1": "6 S / 1 P / 4 N of 11", "S2": "1 S / 1 P / 3 N / 1 negligible / 1 untestable of 7", "S3": "3 S / 3 P of 6", "S4": "7 S / 1 N of 8"}}
+}

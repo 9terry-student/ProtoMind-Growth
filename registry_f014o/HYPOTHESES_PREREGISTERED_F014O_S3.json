@@ -1,0 +1,14 @@
+{
+ "study": "F014 Track O - S3 knowledge-conditioned JEPA with Core-discovered knowledge (closed form)",
+ "registered": "2026-12-01, before any run on roots 988201-988260 (dev: 988051-988052 only)",
+ "design": "phase A instrumented context -> Core forms a state cell (AR pole) from data; phase B new sensor mixing, no instrument, n in {1,2,4} episodes; representation by generalized eigenproblem with the cell; downstream target depends only on the passive cause. Linear and nonlinear (tanh + quadratic) mixing; nonlinear uses a closed-form quadratic lift only (gradient path G-PR3-1 not approved).",
+ "unit": "root (60); per-root log ratios, 95% t-interval; rates with Wilson intervals",
+ "hypotheses": {
+  "H-S3-1 Core knowledge forms the representation": "linear: kc_core R2(s1) > max(passive, action_excess, pca1) R2 in >= 80% of roots at n=2; kc_core loop NMSE / best free representation (chosen by the Core's CV) < 1 at n=1 and n=2 (SUPPORT)",
+  "H-S3-2 Core knowledge ~ oracle knowledge": "linear: kc_core / kc_oracle downstream NMSE NONINFERIOR at n=2,4",
+  "H-S3-3 wrong knowledge distorts representation": "linear: kc_wrong_* R2(s1) much lower than kc_core (paired, SUPPORT); prediction: representation-side tension detects wrong cells only when no real source has the wrong pole (fire rate low for kc_wrong_competitor)",
+  "H-S3-4 function-level falsification protects": "linear: LCN policy (tension + function-level CV vs best free representation) for wrong cells NONINFERIOR to the free representation at n=2,4; correct cells kept (used) in >= 70% of roots at n=2,4",
+  "H-S3-5 lineage of representation evidence": "drift experiment: strict lineage keeps the cell error unchanged; circular evidence (nolineage) changes it - predicted to correct when the representation is identifiable (linear) and to drift when it is not (nonlinear); reported as a mechanism finding",
+  "H-S3-6 nonlinear limit": "nonlinear mixing: closed-form lift does not reach linear-case R2 (expected failure; motivates G-PR3-1)"
+ }
+}

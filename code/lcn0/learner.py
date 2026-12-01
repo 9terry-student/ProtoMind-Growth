@@ -807,7 +807,10 @@ class LCN0:
         lib = self.lib; c = lib.cells[cid]; t = c["type"]
         if "noctx" in self.cfg.ablate:
             lib.commit(cid, ctx, branch, est, info, js, dict(ctx=ctx), own=True, ll=ll); return dict(relax="R2_revise_single")
-        b = [x for x in c["branches"] if x["bid"] == branch][0]
+        bl = [x for x in c["branches"] if x["bid"] == branch]
+        if not bl:                                          # no own reference yet (e.g. nolineage ablation): first evidence (erratum E-01)
+            nb = self._next_bid(cid); lib.commit(cid, ctx, nb, est, info, js, dict(ctx=ctx), own=True, ll=ll); return dict(relax="first_context")
+        b = bl[0]
         ctxs_b = [e for e in c["ledger"] if e["own"] and e["branch"] == branch]
         if t == "delay":
             d_new = int(est[0]); d_old = int(b["d"])
@@ -896,6 +899,9 @@ class LCN0:
 
     def _merge(self, cid, into, ctx):
         lib = self.lib; lib.cells[cid]["merged_into"] = into; lib.cells[cid]["status"] = "retired"
+        for d_ in (self.vals, self.vals_ml):                 # the merged identity carries the context value (erratum E-01)
+            if cid in d_ and into not in d_:
+                d_[into] = d_[cid]
         for j in self.S:
             self.S[j] = [self._rename(f, {cid: into}) for f in self.S[j]]
 
