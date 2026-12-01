@@ -107,6 +107,10 @@ class RKL:
     def _base(self, ev, j):
         return [np.ones(ev.E * ev.T), ev.col(("ch", j))]
 
+    def targets(self):
+        """prediction targets (default: every observed channel, as CPS-0)."""
+        return list(range(self.d)) if getattr(self.cfg, "target_list", None) is None else list(self.cfg.target_list)
+
     def ops(self):
         return list(self.cfg.ops) + [k for k, v in self.reg.kern.items() if v.get("status") == "admitted" and k not in self.cfg.ops]
 
@@ -125,8 +129,8 @@ class RKL:
     # ------------------------------------------------------------ formation
     def form(self, ev, born=None):
         cfg = self.cfg
-        tg = {j: Target(self._y(ev, j), self._base(ev, j)) for j in range(self.d)}
-        for j in range(self.d):
+        tg = {j: Target(self._y(ev, j), self._base(ev, j)) for j in self.targets()}
+        for j in self.targets():
             for e in self.S.get(j, []):
                 tg[j].set_cols(tg[j].cols + [ev.col(e)])
         for sweep in range(2):
@@ -138,7 +142,7 @@ class RKL:
                     self._forward(ev, tg, born)
             if not (cfg.swap and cfg.vocab) or sweep == 1:
                 break
-            for j in range(self.d):
+            for j in self.targets():
                 if self.S.get(j):
                     self._swap(ev, tg[j], j, born)
                     self._add_items(self.S[j], j, 0.0, born)
@@ -151,7 +155,7 @@ class RKL:
             C = self._cands()
             cost = np.log(len(C))
             best = None
-            for j in range(self.d):
+            for j in self.targets():
                 if len(self.S.get(j, [])) >= cfg.max_feat:
                     continue
                 have = {key(e) for e in self.S.get(j, [])}
@@ -215,7 +219,7 @@ class RKL:
         cfg = self.cfg
         any_admit = False
         src = self.sources(); gts = self.gates()
-        for j in range(self.d):
+        for j in self.targets():
             self._chk()
             y = tg[j].y
             feats = list(self.S.get(j, []))
