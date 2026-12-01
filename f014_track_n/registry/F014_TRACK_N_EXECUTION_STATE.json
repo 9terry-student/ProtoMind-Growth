@@ -1,23 +1,33 @@
 {
-  "study": "NOUS-JEPA-FOUNDATION-014-TRACK-N",
-  "lead_agent": "Antigravity Neon (EXTERNAL_RESEARCH_AGENT)",
+  "research_id": "FOUNDATION-014-TRACK-N",
+  "architecture_candidate": "NOUS-HFC-N (Neural Heterogeneous Learner Cells + Functional Federation + Unified LCN Synthesis)",
+  "lead": "Antigravity Neon",
+  "status": "COMPLETED_OPTION_2_FULL_NEURAL_EXECUTION",
+  "updated_at": "2026-12-01T23:55:00+09:00",
   "branch": "research/nous-jepa-f014-neural-hfc",
-  "base_commit": "932daf1f83326b907897011f1876013ec174217a",
-  "opus_lcn_readonly_ref": "2c41a067f93780394771e1ae126aa771beb3bb73",
-  "r013_readonly_ref": "ca06284e7f8723dc376beed5a6ca7e6a502023f9",
-  "phase": "PRE_APPROVAL_IMPLEMENTATION_AND_PROBE_COMPLETED",
-  "updated_at": "2026-12-01T21:14:30+09:00",
-  "optimizer_steps_executed": 0,
-  "gradient_proposal_file": "f014_track_n/registry/GRADIENT_PROPOSAL_F014_TRACK_N.json",
-  "gradient_approval_status": "AMENDED_PROPOSED_NOT_APPROVED_NOT_RUN",
   "seed_range": "867001-867999",
-  "seed_collision_verdict": "PASS (5956 files scanned across PR001/PR002/PR003/R013, 0 hits)",
-  "nongrad_cpu_spent_seconds": 1.6875,
-  "nongrad_cpu_spent_hours": 0.00046875,
-  "gates_completed": {
-    "P0_static_isolation_and_grad_lock": "PASS (0 violations, PermissionError lock verified)",
-    "M0_unified_hfc_lcn_math": "PASS (6/6: prior/evidence sep, joint/sep 0.373, coinc C1 0.96 -> C5 0.04, R1/R3/R4/R6 100%, passive R2 0.826, phi-template/fresh 0.386)",
-    "C0_pytorch_7arm_parity_and_probe": "PASS (Arm6/Arm3 FLOP parity 0.963; Stage1 0.345 CPU-h, Stage2 0.881 CPU-h, Total 1.226 CPU-h <= 5.0 CPU-h)"
+  "budget_audit": {
+    "approved_total_cap_cpu_h": 5.0,
+    "approved_stage1_cap_cpu_h": 1.5,
+    "approved_stage2_cap_cpu_h": 3.5,
+    "actual_stage1_cpu_h_incl_probe_smoke_retry": 1.00482,
+    "actual_stage2_cpu_h": 1.26653,
+    "actual_total_cpu_h": 2.27135,
+    "within_all_caps": true,
+    "ledger_file": "f014_track_n/results/CPU_LEDGER.jsonl"
   },
-  "ready_to_execute_upon_approval": true
+  "independent_verdicts_A_to_F": {
+    "A_action_jepa_plus_bidir_repr": "PARTIAL (within-life bidir rescues passive R2 0.011->0.323; pure unlabeled JEPA blind to s_pass)",
+    "B_unlabeled_multiview_coop": "REFUTED (0/10 vs fresh_16d for both UnifiedFEM and external_concat; 100% poison rejected, 0% parents admitted)",
+    "C_cross_life_bidir_and_poison_guard": "SPLIT (raw weight cross-life transfer REFUTED vs rand_know 1.089 3/10; pre-JEPA poison gate CONFIRMED 100% caught, 25.9x protection 10/10)",
+    "D_7arm_fair_comparison_and_negctrl": "PARTIAL (Arm6 sweeps ALL 5 JEPA arms 8-10/10 at lower FLOPs & CPU vs MoE; loses to single-life supervised Arm0 1.621 2/10; beats all 6 arms on negctrl 8-10/10 but retains 3.4 cells)",
+    "E_falsification_and_encoder_drift": "SPLIT (real grad drift re-anchoring CONFIRMED 0.379 10/10; simultaneous poison eviction exposed 27/30 healthy false evictions -> greedy sequential eviction required)",
+    "F_open_ended_vs_fixed_saturation": "REFUTED_ACCURACY / PARTIAL_COMPUTE (frozen Life-0 JEPA yields parity 1.017 5/10 in open-ended and 2.6 spawns in fixed; -32.4% total executed FLOPs incl. Level-4 creation/search)"
+  },
+  "artifacts": {
+    "final_analysis_json": "f014_track_n/results/F014_TRACK_N_FINAL_ANALYSIS.json",
+    "results_report_ko": "f014_track_n/docs/F014_N_03_NEURAL_EXPERIMENT_RESULTS_KO.md",
+    "verdict_report_ko": "f014_track_n/docs/F014_N_04_VERDICT_AND_NEXT_DIRECTION_KO.md",
+    "cpu_ledger": "f014_track_n/results/CPU_LEDGER.jsonl"
+  }
 }

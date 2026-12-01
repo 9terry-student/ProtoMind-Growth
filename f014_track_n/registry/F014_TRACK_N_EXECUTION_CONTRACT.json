@@ -1,0 +1,48 @@
+{
+  "contract_id": "F014_TRACK_N_EXECUTION_CONTRACT_V1",
+  "study": "NOUS-JEPA-FOUNDATION-014-TRACK-N",
+  "branch": "research/nous-jepa-f014-neural-hfc",
+  "approval_source": "Direct user approval of Option 2 (2026-12-01T21:18:33+09:00)",
+  "approved_proposal": "F014_TRACK_N_AMENDED_GRADIENT_PROPOSAL_001",
+  "budget_caps_cpu_h": {
+    "total_hard_cap": 5.0,
+    "stage1_cap": 1.5,
+    "stage2_cap": 3.5,
+    "includes": "G-PROBE + Exp A..F + candidate search/validation + parent pre-training + failures/retries"
+  },
+  "data_and_evaluator_boundary_section_5": {
+    "tier1_jepa_inputs": "Strictly raw unlabeled nonlinearly warped observations (obs) and actions (actions). ZERO y_obs, ZERO labels, ZERO rewards.",
+    "y_obs_classification": "DOWNSTREAM_OBSERVABLE_SENSORY_CONSEQUENCE_TARGET (noisy scalar channel y_obs = y_clean + noise). Specialized cell learning on y_obs is explicitly reported as downstream target-guided specialization, NOT zero-target unsupervised concept discovery.",
+    "evaluator_only_strictly_hidden": [
+      "y_clean",
+      "eval_truth.s_ctrl",
+      "eval_truth.s_vel",
+      "eval_truth.s_pass",
+      "eval_truth.d_slow",
+      "eval_truth.latch",
+      "eval_truth.product",
+      "world spec matrices W1, W2, Q_lin, tau_latch, decay_latch"
+    ]
+  },
+  "compute_accounting_section_6": {
+    "tracked_separately": [
+      "actual_executed_flops",
+      "theoretical_sparse_active_flops",
+      "actual_cpu_seconds",
+      "candidate_search_and_validation_flops",
+      "parent_pretraining_flops",
+      "cell_creation_and_revision_flops",
+      "active_vs_total_params",
+      "memory_kb",
+      "communication_bytes"
+    ],
+    "moe_transparency_note": "Arm3_ComputeMatchedNeuralMoE evaluates all K=4 experts densely before top-2 gather; BOTH dense executed FLOPs and theoretical top-2 FLOPs are logged explicitly."
+  },
+  "growth_level_taxonomy_section_4": {
+    "L1": "Selection among initial primitive cell pool (HOLD -> LIVE)",
+    "L2": "New learnable parameter formation inside cells",
+    "L3": "Functional composition of existing cells (Exp B: UnifiedFEM vs direct concat separated)",
+    "L4": "Dynamic runtime creation of brand-new cell instances on unexplained open-ended residual (Exp F)",
+    "L5": "Knowledge-modified representation & learning rules (bidirectional cell requests into JEPA + phi-templates in Exp C/F)"
+  }
+}

@@ -218,9 +218,16 @@ class Arm3_ComputeMatchedNeuralMoE(nn.Module):
         return int(sum(p.numel() for p in self.parameters()))
 
     def count_step_flops(self) -> int:
+        """Theoretical sparse active FLOPs/step (top_k experts only)."""
         router_f = 2 * self.latent_dim * self.n_experts
         active_exp_f = self.top_k * self.experts[0].count_step_flops()
         return int(self.encoder.count_step_flops() + router_f + active_exp_f)
+
+    def count_executed_step_flops(self) -> int:
+        """ACTUAL executed dense FLOPs/step in current PyTorch forward (evaluates all K experts then gathers top-k)."""
+        router_f = 2 * self.latent_dim * self.n_experts
+        all_exp_f = self.n_experts * self.experts[0].count_step_flops()
+        return int(self.encoder.count_step_flops() + router_f + all_exp_f)
 
 
 class Arm4_QJEPA2Fiber(nn.Module):
@@ -283,6 +290,11 @@ class Arm5_NaiveNeuralFL(nn.Module):
         z = self.encode(obs_seq, act_seq)
         # Naive uncalibrated average across heterogeneous cells (vulnerable to poisoned/OOD cells!)
         return torch.stack([c(z) for c in self.cells], dim=0).mean(dim=0)
+
+    def jepa_loss(self, obs_seq: torch.Tensor, act_seq: torch.Tensor):
+        return compute_jepa_self_supervised_loss(
+            self.encoder, self.predictor, obs_seq, act_seq, use_action_excess=True, use_c_mask=True
+        )
 
     def count_params(self) -> int:
         return int(sum(p.numel() for p in self.parameters()))
@@ -368,6 +380,33 @@ class Arm6_NOUSHFCN(nn.Module):
             cell_request_loss=aux_cell_energy,
         )
 
+    def spawn_dynamic_cell(self, cell_kind: str, tag: str = "dyn") -> str:
+        """Level-4 structural growth: dynamically instantiate a brand-new learnable Concept Cell in HOLD!"""
+        idx = len(self.cells)
+        cid = f"cell_{tag}_{cell_kind}_{idx}"
+        if cell_kind == "neural_repr":
+            cell: NeuralConceptCell = NeuralReprCell(cid, self.latent_dim, local_dim=12)
+        elif cell_kind == "neural_state":
+            cell = NeuralStateCell(cid, self.latent_dim, local_dim=8)
+        elif cell_kind == "neural_bilinear":
+            cell = NeuralBilinearCell(cid, self.latent_dim, rank=4)
+        elif cell_kind == "neural_event_latch":
+            cell = NeuralEventLatchCell(cid, self.latent_dim, n_latches=2)
+        else:
+            raise ValueError(f"Unknown cell_kind: {cell_kind}")
+        cell.status = "HOLD"
+        self.cells[cid] = cell
+        self.cell_weights[cid] = nn.Parameter(torch.tensor(0.5))
+        self.falsif_dag.add_node(cid, status="HOLD", independently_certified=False)
+        return cid
+
+    def reactivate_cell(self, cid: str) -> None:
+        self.cells[cid].status = "LIVE"
+        self.falsif_dag.nodes[cid]["status"] = "LIVE"
+
+    def historical_cell_ids(self) -> list[str]:
+        return [cid for cid, c in self.cells.items() if c.status == "HISTORICAL"]
+
     def count_params(self) -> int:
         return int(sum(p.numel() for p in self.parameters() if p.requires_grad))
 
@@ -380,7 +419,16 @@ class Arm6_NOUSHFCN(nn.Module):
         )
 
     def count_step_flops(self, all_cells_live: bool = False) -> int:
+        """Theoretical active inference FLOPs/step (LIVE cells only unless all_cells_live=True)."""
         ids = list(self.cells.keys()) if all_cells_live else self.live_cell_ids()
+        return int(self.encoder.count_step_flops() + sum(self.cells[cid].count_step_flops() for cid in ids) + 2 * len(ids))
+
+    def count_executed_step_flops(self, include_hold: bool = False) -> int:
+        """ACTUAL executed FLOPs/step (includes HOLD cells during candidate training & validation!)."""
+        ids = [
+            cid for cid, c in self.cells.items()
+            if c.status == "LIVE" or (include_hold and c.status == "HOLD")
+        ]
         return int(self.encoder.count_step_flops() + sum(self.cells[cid].count_step_flops() for cid in ids) + 2 * len(ids))
 
     def count_memory_bytes(self) -> int:
