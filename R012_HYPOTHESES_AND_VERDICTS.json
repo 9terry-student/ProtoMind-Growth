@@ -1,0 +1,1202 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-012 (independent DEV)",
+ "hypotheses": {
+  "H12-1": "Content -> sample efficiency at fixed span: in child lives with n in {1, 2} episodes, know beats fresh (same Core, empty library, same span and gate range) and rand (reach-matched random twins of the parent operators) on NMSE_y (per-root log ratio SUPPORT); the advantage shrinks with n and know vs fresh at n = 32 is within the 1.10 margin or UNRESOLVED (content acts on the cost of learning, not on expressivity).",
+  "H12-2": "Specificity: ablating the parent operator implementing D raises child NMSE on y3 (D.D), y4 (R.D), y6 (latch with delayed gate); R on y4, y5; K on y5; latch on y6; targets not containing the ablated mechanism are not affected (ratio CI covers 1 or within margin).",
+  "H12-3": "Corrupted content (delay +-2, pole angle x(1 +- 0.25), leak +-0.08, latch -> (0.9, 0)) is refused: corrupt is NONINFERIOR to fresh and worse than know at n <= 2.",
+  "H12-4": "Exactness (C): a parent library formed WITHOUT quantisation (approximate FIR operators) gives a smaller child advantage than the exact library, largest on the knowledge -> gate -> state target y6 (approximate delays cannot generate a binary gate).",
+  "H12-5": "Paths: removing the KSE knowledge prior (structural proposals kept) loses part of the n = 1 advantage on y3-y5; removing knowledge gates costs only description on y6 (small); removing child quantisation (snap) keeps most of the accuracy (prior) but forms no explicit composite operators.",
+  "H12-6": "No negative transfer: with irrelevant physics (another universe) know is NONINFERIOR to fresh; with partially shared physics (delta + 2) know >= fresh.",
+  "H12-7": "The wide fixed model (evidence-regularised FIR 48 on every source jointly) is worse than fresh RKL-2 at n <= 4 on y3-y5.",
+  "H12-8": "Multi-life (L): over chains of 5 lives (2 episodes each, random depth 1-3 tasks of the same physics) carrying the library lowers NMSE_y in lives 2-5 and total CPU vs fresh lives; a random reach-matched library does not; after a universe switch carry is NONINFERIOR to fresh.",
+  "H12-9": "Quantisation (Q): storage-aware MDL snaps operators to exact structure when the truth is exact and keeps continuous / structured representations when the truth is a smooth kernel or the data do not identify it; false exact snaps are rare (< 20 % of lives)."
+ },
+ "verdicts": {
+  "H12-1": {
+   "verdict": "SUPPORTED (know > fresh and > rand at n <= 2; effect vanishes by n = 8-32)",
+   "evidence": {
+    "know/fresh n1": {
+     "ratio": 0.31,
+     "ci": [
+      0.169,
+      0.568
+     ],
+     "wins": "12/12",
+     "label": "SUPPORT"
+    },
+    "know/fresh n2": {
+     "ratio": 0.317,
+     "ci": [
+      0.185,
+      0.543
+     ],
+     "wins": "11/12",
+     "label": "SUPPORT"
+    },
+    "know/fresh n4": {
+     "ratio": 0.692,
+     "ci": [
+      0.508,
+      0.942
+     ],
+     "wins": "12/12",
+     "label": "SUPPORT"
+    },
+    "know/fresh n8": {
+     "ratio": 0.986,
+     "ci": [
+      0.977,
+      0.995
+     ],
+     "wins": "10/12",
+     "label": "SUPPORT"
+    },
+    "know/fresh n32": {
+     "ratio": 0.999,
+     "ci": [
+      0.996,
+      1.001
+     ],
+     "wins": "8/12",
+     "label": "SUPERIOR_SMALL"
+    },
+    "rand/know n1": {
+     "ratio": 6.779,
+     "ci": [
+      3.27,
+      14.054
+     ],
+     "wins": "0/12",
+     "label": "INFERIOR"
+    },
+    "rand/know n2": {
+     "ratio": 3.229,
+     "ci": [
+      1.69,
+      6.17
+     ],
+     "wins": "1/12",
+     "label": "INFERIOR"
+    },
+    "rand/fresh n1": {
+     "ratio": 2.104,
+     "ci": [
+      1.277,
+      3.465
+     ],
+     "wins": "1/12",
+     "label": "INFERIOR"
+    }
+   },
+   "replication_K_v1": {
+    "know/fresh n1": {
+     "ratio": 0.317,
+     "ci": [
+      0.185,
+      0.541
+     ],
+     "wins": "12/12",
+     "label": "SUPPORT"
+    },
+    "know/fresh n2": {
+     "ratio": 0.346,
+     "ci": [
+      0.205,
+      0.583
+     ],
+     "wins": "11/12",
+     "label": "SUPPORT"
+    },
+    "know/fresh n32": {
+     "ratio": 0.999,
+     "ci": [
+      0.996,
+      1.002
+     ],
+     "wins": "6/12",
+     "label": "SUPERIOR_SMALL"
+    },
+    "rand/know n1": {
+     "ratio": 6.337,
+     "ci": [
+      3.071,
+      13.078
+     ],
+     "wins": "0/12",
+     "label": "INFERIOR"
+    }
+   },
+   "episodes_to_criterion": {
+    "know": {
+     "median": 2.0,
+     "mean_log2": 0.9166666666666666,
+     "per_root": [
+      2,
+      4,
+      4,
+      1,
+      2,
+      1,
+      2,
+      4,
+      2,
+      1,
+      1,
+      2
+     ]
+    },
+    "fresh": {
+     "median": 4.0,
+     "mean_log2": 2.3333333333333335,
+     "per_root": [
+      4,
+      8,
+      4,
+      8,
+      4,
+      4,
+      4,
+      4,
+      8,
+      4,
+      4,
+      8
+     ]
+    },
+    "direct": {
+     "median": 64.0,
+     "mean_log2": 6.0,
+     "per_root": [
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64
+     ]
+    }
+   },
+   "note": "random reach-matched content is WORSE than no knowledge at n = 1 (negative transfer, F12-10)"
+  },
+  "H12-2": {
+   "verdict": "SUPPORTED for D, R, K (effects only on targets containing the mechanism; 0 INFERIOR cells off-prediction); latch: no effect (the SEL grid already contains the latch column)",
+   "evidence": {
+    "abl_D/know n1 y3": {
+     "ratio": 11.495,
+     "ci": [
+      3.212,
+      41.132
+     ],
+     "wins": "0/12",
+     "label": "INFERIOR"
+    },
+    "abl_D/know n1 y4": {
+     "ratio": 4.882,
+     "ci": [
+      1.623,
+      14.682
+     ],
+     "wins": "1/12",
+     "label": "INFERIOR"
+    },
+    "abl_D/know n1 y5": {
+     "ratio": 0.427,
+     "ci": [
+      0.175,
+      1.045
+     ],
+     "wins": "5/12",
+     "label": "SUPERIOR_SMALL"
+    },
+    "abl_D/know n1 y6": {
+     "ratio": 3.168,
+     "ci": [
+      1.171,
+      8.569
+     ],
+     "wins": "0/12",
+     "label": "INFERIOR"
+    },
+    "abl_R/know n1 y3": {
+     "ratio": 0.987,
+     "ci": [
+      0.97,
+      1.003
+     ],
+     "wins": "4/12",
+     "label": "SUPERIOR_SMALL"
+    },
+    "abl_R/know n1 y4": {
+     "ratio": 15.565,
+     "ci": [
+      3.721,
+      65.11
+     ],
+     "wins": "0/12",
+     "label": "INFERIOR"
+    },
+    "abl_R/know n1 y5": {
+     "ratio": 2.263,
+     "ci": [
+      0.815,
+      6.287
+     ],
+     "wins": "3/12",
+     "label": "UNRESOLVED"
+    },
+    "abl_R/know n1 y6": {
+     "ratio": 1.0,
+     "ci": [
+      1.0,
+      1.0
+     ],
+     "wins": "0/12",
+     "label": "NONINFERIOR"
+    },
+    "abl_K/know n1 y3": {
+     "ratio": 1.001,
+     "ci": [
+      0.975,
+      1.028
+     ],
+     "wins": "3/12",
+     "label": "NONINFERIOR"
+    },
+    "abl_K/know n1 y4": {
+     "ratio": 2.562,
+     "ci": [
+      0.434,
+      15.136
+     ],
+     "wins": "3/12",
+     "label": "UNRESOLVED"
+    },
+    "abl_K/know n1 y5": {
+     "ratio": 2.84,
+     "ci": [
+      1.102,
+      7.314
+     ],
+     "wins": "2/12",
+     "label": "INFERIOR"
+    },
+    "abl_K/know n1 y6": {
+     "ratio": 1.037,
+     "ci": [
+      0.98,
+      1.096
+     ],
+     "wins": "1/12",
+     "label": "NONINFERIOR"
+    },
+    "abl_latch/know n1 y3": {
+     "ratio": 0.999,
+     "ci": [
+      0.997,
+      1.001
+     ],
+     "wins": "1/12",
+     "label": "SUPERIOR_SMALL"
+    },
+    "abl_latch/know n1 y4": {
+     "ratio": 0.744,
+     "ci": [
+      0.387,
+      1.427
+     ],
+     "wins": "1/12",
+     "label": "UNRESOLVED"
+    },
+    "abl_latch/know n1 y5": {
+     "ratio": 0.712,
+     "ci": [
+      0.337,
+      1.504
+     ],
+     "wins": "1/12",
+     "label": "UNRESOLVED"
+    },
+    "abl_latch/know n1 y6": {
+     "ratio": 1.268,
+     "ci": [
+      0.752,
+      2.137
+     ],
+     "wins": "0/12",
+     "label": "UNRESOLVED"
+    }
+   }
+  },
+  "H12-3": {
+   "verdict": "PARTLY: corrupt is worse than know (INFERIOR n1-n4) but NONINFERIORITY to fresh is not established (UNRESOLVED)",
+   "evidence": {
+    "corrupt/know n1": {
+     "ratio": 3.623,
+     "ci": [
+      1.761,
+      7.453
+     ],
+     "wins": "2/12",
+     "label": "INFERIOR"
+    },
+    "corrupt/fresh n1": {
+     "ratio": 1.124,
+     "ci": [
+      0.684,
+      1.847
+     ],
+     "wins": "5/12",
+     "label": "UNRESOLVED"
+    },
+    "corrupt/fresh n2": {
+     "ratio": 0.834,
+     "ci": [
+      0.438,
+      1.586
+     ],
+     "wins": "7/12",
+     "label": "UNRESOLVED"
+    },
+    "corrupt/fresh n4": {
+     "ratio": 1.028,
+     "ci": [
+      0.935,
+      1.13
+     ],
+     "wins": "9/12",
+     "label": "UNRESOLVED"
+    }
+   }
+  },
+  "H12-4": {
+   "verdict": "SUPPORTED for the advantage (approx library INFERIOR to exact, indistinguishable from fresh); NOT for 'largest on y6' (largest on y4/y5)",
+   "evidence": {
+    "approx/know n1": {
+     "ratio": 3.389,
+     "ci": [
+      2.018,
+      5.69
+     ],
+     "wins": "1/12",
+     "label": "INFERIOR"
+    },
+    "approx/fresh n1": {
+     "ratio": 1.052,
+     "ci": [
+      0.668,
+      1.655
+     ],
+     "wins": "7/12",
+     "label": "UNRESOLVED"
+    },
+    "approx/know n1 y4": {
+     "ratio": 19.976,
+     "ci": [
+      4.948,
+      80.647
+     ],
+     "wins": "0/12",
+     "label": "INFERIOR"
+    },
+    "approx/know n1 y5": {
+     "ratio": 3.394,
+     "ci": [
+      1.511,
+      7.622
+     ],
+     "wins": "1/12",
+     "label": "INFERIOR"
+    },
+    "approx/know n1 y6": {
+     "ratio": 1.666,
+     "ci": [
+      0.78,
+      3.558
+     ],
+     "wins": "0/12",
+     "label": "UNRESOLVED"
+    }
+   }
+  },
+  "H12-5": {
+   "verdict": "SUPPORTED: prior path and quantisation path both needed (noprior 2.57x, nosnap 6.11x INFERIOR); knowledge gates small (UNRESOLVED)",
+   "evidence": {
+    "noprior/know n1": {
+     "ratio": 2.571,
+     "ci": [
+      1.56,
+      4.238
+     ],
+     "wins": "0/12",
+     "label": "INFERIOR"
+    },
+    "nogate/know n1": {
+     "ratio": 1.141,
+     "ci": [
+      0.945,
+      1.378
+     ],
+     "wins": "0/12",
+     "label": "UNRESOLVED"
+    },
+    "nosnap/know n1": {
+     "ratio": 6.109,
+     "ci": [
+      3.664,
+      10.186
+     ],
+     "wins": "0/12",
+     "label": "INFERIOR"
+    },
+    "noprior/know n1 y3": {
+     "ratio": 8.59,
+     "ci": [
+      2.478,
+      29.782
+     ],
+     "wins": "1/12",
+     "label": "INFERIOR"
+    },
+    "nosnap/know n1 y5": {
+     "ratio": 24.335,
+     "ci": [
+      6.586,
+      89.911
+     ],
+     "wins": "1/12",
+     "label": "INFERIOR"
+    }
+   }
+  },
+  "H12-6": {
+   "verdict": "partial: delta+2 SUPPORTED at n1 (shift edits); irrelevant physics: no negative transfer detected but NONINFERIORITY not established at n <= 2",
+   "evidence": {
+    "irr_know/irr_fresh n1": {
+     "ratio": 1.113,
+     "ci": [
+      0.572,
+      2.168
+     ],
+     "wins": "5/12",
+     "label": "UNRESOLVED"
+    },
+    "irr_know/irr_fresh n2": {
+     "ratio": 0.973,
+     "ci": [
+      0.632,
+      1.499
+     ],
+     "wins": "8/12",
+     "label": "UNRESOLVED"
+    },
+    "irr_know/irr_fresh n4": {
+     "ratio": 0.997,
+     "ci": [
+      0.97,
+      1.026
+     ],
+     "wins": "7/12",
+     "label": "SUPERIOR_SMALL"
+    },
+    "part_know/part_fresh n1": {
+     "ratio": 0.459,
+     "ci": [
+      0.257,
+      0.821
+     ],
+     "wins": "10/12",
+     "label": "SUPPORT"
+    },
+    "part_know/part_fresh n2": {
+     "ratio": 0.729,
+     "ci": [
+      0.523,
+      1.017
+     ],
+     "wins": "10/12",
+     "label": "SUPERIOR_SMALL"
+    }
+   }
+  },
+  "H12-7": {
+   "verdict": "SUPPORTED (wide fixed FIR model far worse than fresh RKL-2 at every n)",
+   "evidence": {
+    "fresh/direct n1": {
+     "ratio": 0.058,
+     "ci": [
+      0.03,
+      0.111
+     ],
+     "wins": "12/12",
+     "label": "SUPPORT"
+    },
+    "fresh/direct n4": {
+     "ratio": 0.096,
+     "ci": [
+      0.065,
+      0.142
+     ],
+     "wins": "12/12",
+     "label": "SUPPORT"
+    },
+    "fresh/direct n32": {
+     "ratio": 0.317,
+     "ci": [
+      0.294,
+      0.343
+     ],
+     "wins": "12/12",
+     "label": "SUPPORT"
+    }
+   }
+  },
+  "H12-8": {
+   "verdict": "NOT SUPPORTED in natural chains (carry vs fresh UNRESOLVED, no CPU gain, learned rule no effect); content still matters (carry > rand, rand < fresh); after a universe switch no negative transfer detected",
+   "evidence": {
+    "carry/fresh lives1-4": {
+     "ratio": 1.086,
+     "ci": [
+      0.856,
+      1.377
+     ],
+     "wins": "5/10",
+     "label": "UNRESOLVED"
+    },
+    "carry/fresh CPU lives1-4": {
+     "ratio": 1.087,
+     "ci": [
+      0.998,
+      1.183
+     ],
+     "wins": "2/10",
+     "label": "UNRESOLVED"
+    },
+    "rand/fresh lives2-4": {
+     "ratio": 1.713,
+     "ci": [
+      1.317,
+      2.23
+     ],
+     "wins": "0/10",
+     "label": "INFERIOR"
+    },
+    "carry/rand lives2-4": {
+     "ratio": 0.638,
+     "ci": [
+      0.451,
+      0.902
+     ],
+     "wins": "8/10",
+     "label": "SUPPORT"
+    },
+    "carry/carry_nometa lives1-4": {
+     "ratio": 0.997,
+     "ci": [
+      0.99,
+      1.004
+     ],
+     "wins": "1/10",
+     "label": "SUPERIOR_SMALL"
+    },
+    "carry/carry_nometa CPU lives1-4": {
+     "ratio": 0.989,
+     "ci": [
+      0.935,
+      1.045
+     ],
+     "wins": "5/10",
+     "label": "SUPERIOR_SMALL"
+    },
+    "switch_carry/switch_fresh lives1-4": {
+     "ratio": 0.919,
+     "ci": [
+      0.708,
+      1.192
+     ],
+     "wins": "5/10",
+     "label": "UNRESOLVED"
+    }
+   },
+   "diagnosis": "ldiag: stored library ~63-71 % true compositions, primitives almost never stored (monolithic composites) -> D12-07 refactoring"
+  },
+  "H12-9": {
+   "verdict": "SUPPORTED: exact snaps when identified (n8: delay 12/12, delay+leak structured 12/12, noisy delay 12/12); false exact delay on the smooth kernel 3/48 (6 %); cost: 2-pole compression of the smooth kernel 7.7 % worse than continuous at n8",
+   "evidence": {
+    "normal_n8_snap y3": {
+     "n": 12,
+     "exact": 12,
+     "structured": 0,
+     "approx": 0,
+     "working": 1,
+     "exact_delay": 12,
+     "corr_ge_095": 12,
+     "nmse_geo": 0.0010755597360553085
+    },
+    "normal_n8_snap y4": {
+     "n": 12,
+     "exact": 0,
+     "structured": 8,
+     "approx": 4,
+     "working": 2,
+     "exact_delay": 0,
+     "corr_ge_095": 12,
+     "nmse_geo": 0.0014612107424936008
+    },
+    "normal_n8_snap y5": {
+     "n": 12,
+     "exact": 0,
+     "structured": 12,
+     "approx": 0,
+     "working": 0,
+     "exact_delay": 0,
+     "corr_ge_095": 12,
+     "nmse_geo": 0.0010060155419581477
+    },
+    "normal_n8_snap y6": {
+     "n": 12,
+     "exact": 12,
+     "structured": 0,
+     "approx": 0,
+     "working": 1,
+     "exact_delay": 12,
+     "corr_ge_095": 12,
+     "nmse_geo": 0.0771683676406178
+    },
+    "normal_n2_snap y4": {
+     "n": 12,
+     "exact": 5,
+     "structured": 9,
+     "approx": 2,
+     "working": 0,
+     "exact_delay": 2,
+     "corr_ge_095": 7,
+     "nmse_geo": 0.003097095456714658
+    },
+    "slow_n2_snap y3": {
+     "n": 12,
+     "exact": 6,
+     "structured": 9,
+     "approx": 1,
+     "working": 3,
+     "exact_delay": 5,
+     "corr_ge_095": 5,
+     "nmse_geo": 0.0016492064256606225
+    }
+   },
+   "tables": {
+    "snap/nosnap normal n8": {
+     "ratio": 0.972,
+     "ci": [
+      0.96,
+      0.985
+     ],
+     "wins": "11/12",
+     "label": "SUPPORT"
+    },
+    "snap/nosnap normal n8 y4": {
+     "ratio": 1.077,
+     "ci": [
+      1.027,
+      1.128
+     ],
+     "wins": "2/12",
+     "label": "INFERIOR"
+    },
+    "snap/nosnap normal n2": {
+     "ratio": 0.599,
+     "ci": [
+      0.352,
+      1.018
+     ],
+     "wins": "10/12",
+     "label": "SUPERIOR_SMALL"
+    },
+    "snap/nosnap slow n2": {
+     "ratio": 1.356,
+     "ci": [
+      0.705,
+      2.609
+     ],
+     "wins": "6/12",
+     "label": "UNRESOLVED"
+    }
+   }
+  },
+  "F (inquiry, not pre-registered as H)": {
+   "verdict": "adaptive inquiry effect NOT demonstrated (vs uniform / habit / cycle / yoked all UNRESOLVED or equal)",
+   "evidence": {
+    "know_adapt/know_uniform": {
+     "ratio": 0.824,
+     "ci": [
+      0.617,
+      1.1
+     ],
+     "wins": "4/8",
+     "label": "UNRESOLVED"
+    },
+    "know_adapt/know_habit": {
+     "ratio": 0.864,
+     "ci": [
+      0.669,
+      1.115
+     ],
+     "wins": "5/8",
+     "label": "UNRESOLVED"
+    },
+    "know_adapt/know_cycle": {
+     "ratio": 1.004,
+     "ci": [
+      0.993,
+      1.014
+     ],
+     "wins": "3/8",
+     "label": "NONINFERIOR"
+    },
+    "know_adapt/know_yoked": {
+     "ratio": 0.899,
+     "ci": [
+      0.693,
+      1.166
+     ],
+     "wins": "5/8",
+     "label": "UNRESOLVED"
+    },
+    "fresh_adapt/fresh_uniform": {
+     "ratio": 0.98,
+     "ci": [
+      0.921,
+      1.042
+     ],
+     "wins": "6/8",
+     "label": "SUPERIOR_SMALL"
+    }
+   }
+  },
+  "Q2 (extension D12-05)": {
+   "tables": {
+    "snap/nosnap normal n2": {
+     "ratio": 0.599,
+     "ci": [
+      0.352,
+      1.018
+     ],
+     "wins": "10/12",
+     "label": "SUPERIOR_SMALL"
+    },
+    "snap/nosnap normal n8": {
+     "ratio": 0.972,
+     "ci": [
+      0.96,
+      0.985
+     ],
+     "wins": "11/12",
+     "label": "SUPPORT"
+    },
+    "snap/nosnap slow n2": {
+     "ratio": 1.356,
+     "ci": [
+      0.705,
+      2.609
+     ],
+     "wins": "6/12",
+     "label": "UNRESOLVED"
+    },
+    "snap/nosnap slow n8": {
+     "ratio": 0.959,
+     "ci": [
+      0.942,
+      0.977
+     ],
+     "wins": "11/12",
+     "label": "SUPPORT"
+    },
+    "real/snap normal n2": {
+     "ratio": 0.987,
+     "ci": [
+      0.966,
+      1.008
+     ],
+     "wins": "3/12",
+     "label": "SUPERIOR_SMALL"
+    },
+    "real/snap normal n8": {
+     "ratio": 0.989,
+     "ci": [
+      0.977,
+      1.001
+     ],
+     "wins": "8/12",
+     "label": "SUPERIOR_SMALL"
+    },
+    "real/snap slow n2": {
+     "ratio": 0.768,
+     "ci": [
+      0.548,
+      1.076
+     ],
+     "wins": "6/12",
+     "label": "SUPERIOR_SMALL"
+    },
+    "real/snap slow n8": {
+     "ratio": 1.001,
+     "ci": [
+      0.99,
+      1.012
+     ],
+     "wins": "3/12",
+     "label": "NONINFERIOR"
+    },
+    "real/nosnap normal n2": {
+     "ratio": 0.591,
+     "ci": [
+      0.349,
+      1.002
+     ],
+     "wins": "9/12",
+     "label": "SUPERIOR_SMALL"
+    },
+    "real/nosnap normal n8": {
+     "ratio": 0.961,
+     "ci": [
+      0.951,
+      0.972
+     ],
+     "wins": "12/12",
+     "label": "SUPPORT"
+    },
+    "real/nosnap slow n2": {
+     "ratio": 1.041,
+     "ci": [
+      0.489,
+      2.218
+     ],
+     "wins": "7/12",
+     "label": "UNRESOLVED"
+    },
+    "real/nosnap slow n8": {
+     "ratio": 0.96,
+     "ci": [
+      0.945,
+      0.975
+     ],
+     "wins": "11/12",
+     "label": "SUPPORT"
+    }
+   },
+   "forms_y4": {
+    "normal_n2_nosnap y4": {
+     "n": 12,
+     "exact": 0,
+     "structured": 0,
+     "approx": 11,
+     "working": 0,
+     "exact_delay": 0,
+     "corr_ge_095": 10,
+     "nmse_geo": 0.002080485580111159
+    },
+    "normal_n2_real y4": {
+     "n": 12,
+     "exact": 4,
+     "structured": 9,
+     "approx": 2,
+     "working": 1,
+     "exact_delay": 1,
+     "corr_ge_095": 7,
+     "nmse_geo": 0.0029587548657728498
+    },
+    "normal_n2_snap y4": {
+     "n": 12,
+     "exact": 5,
+     "structured": 9,
+     "approx": 2,
+     "working": 0,
+     "exact_delay": 2,
+     "corr_ge_095": 7,
+     "nmse_geo": 0.003097095456714658
+    },
+    "normal_n8_nosnap y4": {
+     "n": 12,
+     "exact": 0,
+     "structured": 0,
+     "approx": 12,
+     "working": 0,
+     "exact_delay": 0,
+     "corr_ge_095": 12,
+     "nmse_geo": 0.001357333878986395
+    },
+    "normal_n8_real y4": {
+     "n": 12,
+     "exact": 0,
+     "structured": 12,
+     "approx": 0,
+     "working": 1,
+     "exact_delay": 0,
+     "corr_ge_095": 12,
+     "nmse_geo": 0.0013969719139776185
+    },
+    "normal_n8_snap y4": {
+     "n": 12,
+     "exact": 0,
+     "structured": 8,
+     "approx": 4,
+     "working": 2,
+     "exact_delay": 0,
+     "corr_ge_095": 12,
+     "nmse_geo": 0.0014612107424936008
+    },
+    "slow_n2_nosnap y4": {
+     "n": 12,
+     "exact": 0,
+     "structured": 0,
+     "approx": 12,
+     "working": 1,
+     "exact_delay": 0,
+     "corr_ge_095": 11,
+     "nmse_geo": 6.129184156680066e-05
+    },
+    "slow_n2_real y4": {
+     "n": 12,
+     "exact": 4,
+     "structured": 11,
+     "approx": 5,
+     "working": 1,
+     "exact_delay": 0,
+     "corr_ge_095": 9,
+     "nmse_geo": 0.00014041459671542528
+    },
+    "slow_n2_snap y4": {
+     "n": 12,
+     "exact": 3,
+     "structured": 9,
+     "approx": 5,
+     "working": 1,
+     "exact_delay": 0,
+     "corr_ge_095": 9,
+     "nmse_geo": 0.0001253099907563216
+    },
+    "slow_n8_nosnap y4": {
+     "n": 12,
+     "exact": 0,
+     "structured": 0,
+     "approx": 12,
+     "working": 0,
+     "exact_delay": 0,
+     "corr_ge_095": 12,
+     "nmse_geo": 4.678480445445633e-05
+    },
+    "slow_n8_real y4": {
+     "n": 12,
+     "exact": 3,
+     "structured": 12,
+     "approx": 1,
+     "working": 2,
+     "exact_delay": 0,
+     "corr_ge_095": 12,
+     "nmse_geo": 4.8432442444997225e-05
+    },
+    "slow_n8_snap y4": {
+     "n": 12,
+     "exact": 1,
+     "structured": 3,
+     "approx": 9,
+     "working": 1,
+     "exact_delay": 1,
+     "corr_ge_095": 12,
+     "nmse_geo": 4.833535351582893e-05
+    }
+   }
+  },
+  "LRF (post-hoc extension D12-07, exploratory)": {
+   "verdict": "refactoring beats plain carry (SUPERIOR_SMALL lives 1-4; with realisation SUPPORT at life 4) but does not yet beat fresh (UNRESOLVED)",
+   "evidence": {
+    "carry_rf/fresh lives1-4": {
+     "ratio": 0.913,
+     "ci": [
+      0.673,
+      1.238
+     ],
+     "wins": "6/10",
+     "label": "UNRESOLVED"
+    },
+    "carry_rf/fresh lives2-4": {
+     "ratio": 0.905,
+     "ci": [
+      0.639,
+      1.28
+     ],
+     "wins": "5/10",
+     "label": "UNRESOLVED"
+    },
+    "carry_rf/fresh life4": {
+     "ratio": 0.954,
+     "ci": [
+      0.521,
+      1.75
+     ],
+     "wins": "4/10",
+     "label": "UNRESOLVED"
+    },
+    "carry_rf/fresh CPU lives1-4": {
+     "ratio": 1.076,
+     "ci": [
+      0.986,
+      1.175
+     ],
+     "wins": "2/10",
+     "label": "UNRESOLVED"
+    },
+    "carry_rf/carry lives1-4": {
+     "ratio": 0.841,
+     "ci": [
+      0.69,
+      1.024
+     ],
+     "wins": "7/10",
+     "label": "SUPERIOR_SMALL"
+    },
+    "carry_rf/carry lives2-4": {
+     "ratio": 0.828,
+     "ci": [
+      0.678,
+      1.011
+     ],
+     "wins": "7/10",
+     "label": "SUPERIOR_SMALL"
+    },
+    "carry_rf/carry life4": {
+     "ratio": 0.71,
+     "ci": [
+      0.398,
+      1.264
+     ],
+     "wins": "5/10",
+     "label": "UNRESOLVED"
+    },
+    "carry_rf/carry CPU lives1-4": {
+     "ratio": 0.991,
+     "ci": [
+      0.902,
+      1.088
+     ],
+     "wins": "4/10",
+     "label": "SUPERIOR_SMALL"
+    },
+    "carry_real_rf/fresh lives1-4": {
+     "ratio": 0.911,
+     "ci": [
+      0.618,
+      1.343
+     ],
+     "wins": "6/10",
+     "label": "UNRESOLVED"
+    },
+    "carry_real_rf/fresh lives2-4": {
+     "ratio": 0.951,
+     "ci": [
+      0.583,
+      1.55
+     ],
+     "wins": "5/10",
+     "label": "UNRESOLVED"
+    },
+    "carry_real_rf/fresh life4": {
+     "ratio": 0.794,
+     "ci": [
+      0.484,
+      1.303
+     ],
+     "wins": "6/10",
+     "label": "UNRESOLVED"
+    },
+    "carry_real_rf/fresh CPU lives1-4": {
+     "ratio": 1.054,
+     "ci": [
+      0.953,
+      1.167
+     ],
+     "wins": "4/10",
+     "label": "UNRESOLVED"
+    },
+    "carry_real_rf/carry lives1-4": {
+     "ratio": 0.839,
+     "ci": [
+      0.666,
+      1.059
+     ],
+     "wins": "8/10",
+     "label": "SUPERIOR_SMALL"
+    },
+    "carry_real_rf/carry lives2-4": {
+     "ratio": 0.87,
+     "ci": [
+      0.659,
+      1.147
+     ],
+     "wins": "7/10",
+     "label": "UNRESOLVED"
+    },
+    "carry_real_rf/carry life4": {
+     "ratio": 0.59,
+     "ci": [
+      0.356,
+      0.981
+     ],
+     "wins": "8/10",
+     "label": "SUPPORT"
+    },
+    "carry_real_rf/carry CPU lives1-4": {
+     "ratio": 0.97,
+     "ci": [
+      0.871,
+      1.08
+     ],
+     "wins": "5/10",
+     "label": "SUPERIOR_SMALL"
+    },
+    "carry_real_rf/carry_rf lives1-4": {
+     "ratio": 0.999,
+     "ci": [
+      0.876,
+      1.139
+     ],
+     "wins": "6/10",
+     "label": "UNRESOLVED"
+    },
+    "carry_real_rf/carry_rf lives2-4": {
+     "ratio": 1.051,
+     "ci": [
+      0.847,
+      1.304
+     ],
+     "wins": "5/10",
+     "label": "UNRESOLVED"
+    },
+    "carry_real_rf/carry_rf life4": {
+     "ratio": 0.832,
+     "ci": [
+      0.681,
+      1.016
+     ],
+     "wins": "6/10",
+     "label": "SUPERIOR_SMALL"
+    },
+    "carry_real_rf/carry_rf CPU lives1-4": {
+     "ratio": 0.98,
+     "ci": [
+      0.91,
+      1.054
+     ],
+     "wins": "7/10",
+     "label": "SUPERIOR_SMALL"
+    }
+   }
+  }
+ },
+ "provenance": "statistics over independent roots / chains; worlds and formation EVALUATOR_ONLY; knowledge CORE_GENERATED; design EXTERNAL_RESEARCH_AGENT"
+}

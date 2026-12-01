@@ -223,6 +223,7 @@ class Config2:
         self.sel_screen = 8            # selective candidates passed from evidence screening to the sequential code
         self.meta = None               # learned learning rule carried across lives: dict(gate_counts={base, know, prim})
         self.lazy = True; self.lazy_thr = 0.2
+        self.realize = False           # D12-05: minimal-realisation candidates (state dimension formed from the kernel)
         self.seed = 0; self.check = None; self.targets = None
         self.__dict__.update(kw)
 
@@ -492,6 +493,15 @@ class RKL2:
             a2 = snapped if snapped is not None else a
             tmp.append((("new", b, a2, "structured"), lib.new_cost() + np.log(cfg.L) + np.log(2) + len(b) * 0.5 * np.log(n) + pc,
                         "rational" + ("_pole_reuse" if snapped is not None else ""), parents))
+        if cfg.realize:                                                           # D12-05 minimal realisation, order 1..R_MAX
+            from .realize import realise, R_MAX
+            for r_ in range(1, R_MAX + 1):
+                res = realise(w, r_)
+                if res is None:
+                    continue
+                b, a = res
+                tmp.append((("new", b, a, "structured"), lib.new_cost() + np.log(cfg.L) + np.log(R_MAX) + (len(b) + len(a)) * 0.5 * np.log(n),
+                            f"realised_r{r_}", []))
         for spec, dsc, kind, parents in tmp:
             if spec[0] == "ref":
                 e = ("lti", spec[1], src)

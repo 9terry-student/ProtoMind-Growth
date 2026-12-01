@@ -61,6 +61,9 @@ def twin_library(lib, rng, mode):
             else:
                 Mm["sel"] = (0.9 if po > 0.5 else 0.1, pn, w)
             continue
+        if Mm["kind"] == "lats":                       # selective latent: random mixture over the same SEL columns
+            Mm["W"] = rng.permutation(Mm["W"]) if mode == "rand" else Mm["W"] * (1 + 0.25 * rng.choice([-1, 1], size=len(Mm["W"])))
+            continue
         if Mm["level"] == "approx":
             taps = np.array([Mm["b"].get(i, 0.0) for i in range(lib.L)])
             sh = int(rng.integers(3, max(reach, 4) + 1)) if mode == "rand" else int(rng.choice([-2, 2]))
