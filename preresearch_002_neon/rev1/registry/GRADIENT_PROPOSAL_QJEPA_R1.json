@@ -1,0 +1,77 @@
+{
+  "proposal_id": "PR002_R1_GRADIENT_PROPOSAL_NOUS_QJEPA_001",
+  "research_id": "NOUS-ARCHITECTURE-PRERESEARCH-002-REVISION-1",
+  "author": "Antigravity Neon (EXTERNAL_RESEARCH_AGENT)",
+  "status": "PROPOSED_NOT_APPROVED_NOT_RUN",
+  "requires_explicit_user_approval": true,
+  "optimizer_steps_executed": 0,
+  "created_at": "2026-12-01T18:20:00+09:00",
+  "target_architecture": "NOUS-QJEPA (Structured-Energy Fiber-Bundle Quotient-JEPA)",
+  "why_gradient_learning_is_justified": [
+    "Closed-form spectral/SVD JEPA suffices only for linear/polynomial sensory mixing and finite-lag LTI/bilinear transitions; it cannot discover nonlinear spatial/temporal features from high-dimensional raw sensory streams (vision/audio/proprioception/partial-observability) without human-engineered basis banks.",
+    "Removing Category-A human priors (fixed FIR basis banks, hand-designed channel roles, rigid parametric operator families) requires an end-to-end differentiable recurrent/selective-state encoder E_theta and structured predictor P_{K,phi} trained strictly on raw sensory-action experience.",
+    "Non-gradient DEV (R1-V1..R1-V6) already validates the algebraic, statistical, and causal mechanisms (action-causal + C-JEPA coupled influence, marginalized HSS-KSE, pullback quotient identity, distribution-free e-process falsification, active inquiry) on closed-form linear/bilinear worlds; the next falsifiable leap requires nonlinear representation learning."
+  ],
+  "mathematical_objective": {
+    "unified_energy": "J_QJEPA(theta, phi; K, T) = L_pred + lambda_mask * L_C_mask + lambda_iso * R_cond_innov_VISReg + lambda_law * L_inv + lambda_ent * R_gate_sparse",
+    "terms": {
+      "L_pred": "E[ || sg_or_reg(z_{t+1}) - P_{K,phi}(z_t, a_t) ||_2^2 ] where z_t = (z_t^K, z_t^free) = E_theta(o_{<=t}, a_{<t}), P_{K,phi} combines certified knowledge operators K (frozen or Riemannian-preconditioned) with residual free predictor P_phi.",
+      "L_C_mask": "Causal-JEPA (C-JEPA) block-level latent masking loss: mask random subset M of latent slots at t and predict unmasked next-step slots z_{t+1}^{(i)} from (z_t^{(-M)}, a_t) to force causal interaction discovery (retaining passive coupled modulators while expelling disconnected slow distractors).",
+      "R_cond_innov_VISReg": "Conditional Innovation VISReg (Variance + Sliced-Wasserstein / Epps-Pulley isotropic Gaussian regularizer) applied to the one-step innovation residual e_{t+1}^free = z_{t+1}^free - E[z_{t+1}^free | z_t^free, z_t^K] conditioned on certified knowledge fiber z_t^K. Prevents representation collapse WITHOUT EMA/stop-grad heuristics, collapses nonlinear coordinate ambiguity to O(d) (LeJEPA / Klindt-LeCun-Balestriero 2025/2026), and prevents free latents from duplicating certified knowledge.",
+      "L_inv": "Endogenous law-to-objective energy: sum_{l in T_inv} w_l(t) * || Phi_l(z_{t+1}) - Phi_l(z_t) ||_2^2, activated ONLY for out-of-sample certified conservation laws T_inv discovered by Core and automatically released (w_l -> 0) when anytime-valid e-process triggers regime falsification.",
+      "R_gate_sparse": "Group-L1 / MDL sparsity on concept-to-free gating couplings to keep discovered operator graphs minimal and interpretable."
+    },
+    "anti_collapse_mechanism": "Innovation VISReg (variance hinge + 1D random-projection Epps-Pulley / Sliced-Wasserstein Gaussianity) + action-conditional predictability excess, eliminating brittle EMA momentum tuning."
+  },
+  "neural_architecture": {
+    "encoder_E_theta": "Compact causal recurrent / selective-state (diagonal SSM / GRU-hybrid) encoder mapping raw observations o_t (no channel names, no semantics) and previous action a_{t-1} to factored latent z_t = (z_t^K, z_t^free) in R^{d_K + d_free} (initial d_free = 16, expandable on structural residual trigger).",
+    "factored_predictor_P": "Structured bilinear-gated latent predictor: z_hat_{t+1} = F_K(z_t^K, a_t) + G_K(z_t^K, a_t) * P_phi(z_t^free, a_t), allowing known concepts K to nonlinearly gate and modulate unknown free dynamics (overcoming flat FWL linear subtraction).",
+    "knowledge_extractor": "Online periodic crystallization: (1) Behavioral Quotient Anchor Clustering on z-rollouts, (2) Marginalized HSS-KSE-R1 on latent transition operators & continuous Schema Manifolds, (3) Action-invariant conservation discovery, (4) Autonomous 4-Edge Lakatosian DAG with Catoni/Affine betting e-processes."
+  },
+  "gradient_ownership_and_stability": {
+    "ownership": "Core-internal self-supervised optimization ONLY. Zero gradients from external task rewards, evaluator metrics, or oracle targets.",
+    "selective_plasticity": "Certified knowledge fiber parameters theta_K receive Riemannian preconditioning M_t(K, T) = (I + sum_c tau_c H_c)^{-1} (soft protection proportional to certified trust, NOT permanent freezing) so falsification can selectively reopen coupled free fibers without catastrophic forgetting.",
+    "anti_drift_identity": "Concept identity is anchored via behavioral quotient signatures on fixed replay probe windows (AnchorQuotientCluster), NOT raw weight coordinates, surviving encoder drift and O(d) rotation.",
+    "rollback_safety": "Every crystallization or schema-level structural edit enters HOLD state and commits to LIVE only after passing independent forward prequential validation; otherwise atomic rollback."
+  },
+  "experimental_comparison_arms": [
+    "Arm-0 (Fresh-MLP-Baseline): Standard raw observation autoregressive predictor without JEPA latent space or knowledge library.",
+    "Arm-1 (Passive-JEPA-VISReg): Action-free / passive JEPA with VISReg only (tests whether PR001 V6a slow-distractor trap recurs).",
+    "Arm-2 (Action-C-JEPA-NoKnowledge): Action-conditioned + C-JEPA masking + Innovation VISReg WITHOUT QOL knowledge crystallization / HSS-KSE / Lakatosian DAG.",
+    "Arm-3 (QOL-ClosedForm-Only): Rev 1 closed-form non-gradient QOL+Spectral-JEPA without neural encoder E_theta.",
+    "Arm-4 (NOUS-QJEPA-Full): Unified neural E_theta + C-JEPA + Conditional Innovation VISReg + Marginalized HSS-KSE + Continuous Schema + Endogenous Law Energy + 4-Edge Autonomous Lakatosian DAG.",
+    "Arm-5 (NOUS-QJEPA-Ablations): (a) without C-mask, (b) without Conditional Innovation VISReg, (c) without Law Energy, (d) without Lakatosian selective unfreezing."
+  ],
+  "strict_evaluator_isolation": {
+    "forbidden_inputs_to_core": [
+      "Evaluator task loss / reward / ground-truth labels",
+      "Channel names, semantic types, distractor masks, regime switch timestamps",
+      "Ground-truth latent coordinates or oracle operator dictionaries"
+    ],
+    "static_and_runtime_gate": "AST import firewall + SHA256 immutable core manifest + zero-oracle probe readout trained strictly on frozen Core representations inside external evaluator harness only."
+  },
+  "stop_criteria_and_budget": {
+    "proposed_stage_1_dev_budget": {
+      "hardware": "CPU-only or single consumer GPU (1 worker)",
+      "max_wall_time_hours": 1.5,
+      "max_gradient_steps_per_seed": 2000,
+      "dev_seeds": "Fresh unregistered DEV range (to be collision-checked upon user approval; strictly non-overlapping with protected confirmation seeds and R013 seeds)"
+    },
+    "early_stop_and_kill_gates": [
+      "Gate-G0 (Collapse / Distractor Gate): If Arm-4 fails to beat Arm-1 (Passive-JEPA) by >= 2x on nonlinear mixed-channel distractor suppression within 500 gradient steps, HALT and diagnose representation objective.",
+      "Gate-G1 (Zero-Contamination Gate): If null-world / false-library FWER exceeds 2*alpha_0 under marginalized HSS-KSE on learned neural latents, HALT and tighten conditional innovation whitening.",
+      "Gate-G2 (Compute Budget Ceiling): Hard timeout at 1.5 GPU-h / 4 CPU-h; zero silent extension."
+    ]
+  },
+  "verification_and_falsification_criteria": {
+    "success_criteria": [
+      "H-G1 (Nonlinear Mixing Recovery): On nonlinearly warped (MLP/trigonometric/radial) unknown sensory streams with slow persistent distractors (rho=0.985), Arm-4 recovers controllable + coupled passive subspace with R^2 >= 0.80 where Arm-3 (linear closed-form) < 0.45 and Arm-1 (passive JEPA) < 0.30.",
+      "H-G2 (Bidirectional Knowledge->Representation Acceleration): On multi-life nonlinear compositional worlds, Arm-4 achieves >= 25% faster sample convergence and >= 20% lower OOD rollout NMSE than Arm-2 (C-JEPA without knowledge crystallization) across >= 16 independent roots.",
+      "H-G3 (Falsification & Recovery): Under unannounced nonlinear regime inversion, Arm-4 detects breakdown via Catoni/Affine e-process, preserves unaffected concepts, reopens coupled free fiber, and recovers pre-shift accuracy >= 2x faster than Arm-2."
+    ],
+    "falsification_criteria": [
+      "If Arm-4 fails to beat Arm-2 on H-G2 (knowledge crystallization does not improve neural JEPA sample efficiency or OOD transfer), falsify the Fiber-Bundle Knowledge-to-Representation coupling hypothesis.",
+      "If encoder drift breaks AnchorQuotientCluster identity stability (> 30% spurious concept splits on stationary regimes), falsify behavioral anchor sufficiency under continuous gradient updates."
+    ]
+  }
+}
