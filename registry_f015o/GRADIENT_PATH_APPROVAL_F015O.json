@@ -1,0 +1,21 @@
+{
+ "status": "APPROVED_BY_USER (directive F015-O sec. 0, 2026-12-01)",
+ "registration": "registry_f014o/GRADIENT_PATH_REGISTRATION_F014O.json (unchanged)",
+ "G-PR3-1": {
+  "cap_cpu_h": 4.0,
+  "line": "g1",
+  "seeds": "988901-988912",
+  "steps": "<= 3000 optimizer steps per (seed, arm) model; each arm is an independent model instance (registered arms are separate models); round-2 models in a new context are new model instances, each <= 3000",
+  "model": "MLP encoder (2 hidden layers of 64, GELU) over an observation window -> z (d=8) = [z_K (cell fibre), z_free]; closed-form cells act on z_K inside an inner closed-form solve; linear latent predictor for the free fibre; EMA 0.99 stop-gradient target encoder",
+  "loss": "sum_C cell-conditioned excess residual on z_K (log cell-residual MSE - log closed-form free-predictor residual MSE) + JEPA prediction on z_free + innovation VISReg (variance hinge and decorrelation of conditional innovations) + marginal VISReg",
+  "worlds": "S3 sensor worlds, nonlinear mixing (worlds_s3.S3World nonlinear=True)"
+ },
+ "G-PR3-2": {
+  "cap_cpu_h": 3.0,
+  "line": "g2",
+  "seeds": "988921-988930",
+  "steps": "<= 2000 optimizer steps per neural cell",
+  "model": "per-cell small MLP learners (2 x 32) coexisting with closed-form cells through the FLM interface (probe predictive mean + covariance + lineage)"
+ },
+ "boundary": "evaluator latents only in evaluation; no evaluator signal in any loss; gradient instrumentation logs per-loss-component encoder gradient norms (ownership check)"
+}

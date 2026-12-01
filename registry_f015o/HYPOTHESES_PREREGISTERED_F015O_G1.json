@@ -1,0 +1,23 @@
+{
+ "study": "F015-O G-PR3-1 learner-cell JEPA (nonlinear S3 worlds + new function y2), version 2",
+ "registered_before_run": "2026-12-01, before any reported root 988901-988912 ran (v1 superseded on dev evidence, D-07..D-10)",
+ "unit": "root (12); paired per-root differences with 95% t-interval; NMSE as per-root log ratios",
+ "arms": "W=1: none, action, S_core_coord (registered coordinate form), S_core, S_core_shape, F_core, SF_core, SF_oracle, SF_wrong_state (p2), SF_wrong_func (q-0.3), SF_random; W=16: W16_none, W16_S_core, W16_SF_core; round 2: none, K1, K1rev, oracle, K1C2, K1C2rand",
+ "primary_metric_fibre": "R^2(s1) of the arm's own knowledge fibre (state fibre for S arms, function fibre for F/SF arms; passive arms read post hoc in closed form with the Core's knowledge)",
+ "hypotheses": {
+  "G1-H1 state knowledge alone (D-07 prediction)": "S_core state fibre mean R^2(s1) < 0.3 (state-cell knowledge does not identify the cause in a nonlinear representation); S_core_coord likewise",
+  "G1-H2 function+state knowledge identifies": "SF_core function fibre mean R^2(s1) >= 0.7 and paired > none (post hoc function fibre on the passive representation) with CI lower bound > 0",
+  "G1-H3 gradient vs closed-form direct": "SF_core function-fibre R^2(s1) NONINFERIOR to the closed-form direct baseline (F1 direction on quadratic-lifted sensors) with margin 0.05; reported as SUPPORT / NONINFERIOR / INFERIOR",
+  "G1-H4 new function few-shot": "y2 NMSE at n=1 (Core-chosen pipeline): SF_core lower than none (log-ratio CI upper < 0) and lower than the raw lifted FIR; compared (not hypothesised) with the closed-form direct baseline",
+  "G1-H5 coexistence": "probe R^2 of s0, s2, s3 from the full SF_core representation NONINFERIOR to none (margin 0.05 on the mean of the three)",
+  "G1-H6 window": "W16_S_core / W16_SF_core fibre R^2(s1) lower than W=1 counterparts by >= 0.2 on average",
+  "G1-H7 wrong knowledge is visible to the Core": "(a) SF_wrong_state: state fibre R^2(s1) < 0.3 (distortion of the knowledge fibre) while the function fibre keeps R^2(s1) >= 0.5; (b) Core-side state/function fibre agreement lower than in SF_core (paired); (c) representation-side tension fires in <= 30% (blindness replication); (d) function-level relaxation fires (M0 rejected) in >= 70% for SF_wrong_state at n=4 and <= 25% for SF_core / SF_oracle",
+  "G1-H8 selective revision": "SF_wrong_state arms that are revised: state fibre R^2(s1) after revision >= 0.5 on average and |p_new - p1| < |p2 - p1| in >= 70%; probe R^2 of s0, s2, s3 noninferior before vs after (margin 0.05)",
+  "G1-H9 wrong function cell": "SF_wrong_func: function-level relaxation chooses Mfunc or Mboth in >= 50% of fired cases",
+  "G1-H10 representation -> new knowledge -> learning": "round 2: K1C2 vs K1 paired function-fibre R^2(s1) and y2 n=1 NMSE; K1C2rand not better than K1; reported SUPPORT / NONINFERIOR / INFERIOR / UNRESOLVED",
+  "G1-H11 revised knowledge on independent experience": "round 2 K1rev: relaxation does not fire in >= 70% of roots whose round-1 wrong state was revised; K1rev function-fibre R^2(s1) within 0.1 of K1",
+  "G1-H12 Core vs oracle knowledge": "SF_core NONINFERIOR to SF_oracle (fibre R^2 margin 0.1)",
+  "G1-H13 gradient ownership (process)": "k_calls = steps for every state-cell model, f_calls = steps for every function-cell model, gnorm_K / gnorm_F > 0 at every logged step; none/action have no knowledge term"
+ },
+ "boundary": "latents (S) only inside evaluator functions; Core decisions use o, a, y (observed) and the few labelled y2 episodes; caps <= 3000 steps per (seed, arm) model, line g1 <= 4 CPU-h"
+}

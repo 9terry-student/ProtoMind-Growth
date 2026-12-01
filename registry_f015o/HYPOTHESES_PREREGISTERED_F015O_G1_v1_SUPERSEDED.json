@@ -1,0 +1,21 @@
+{
+ "study": "F015-O G-PR3-1 learner-cell JEPA (nonlinear S3 worlds)",
+ "registered_before_run": "2026-12-01 (before any reported root 988901-988912 is run)",
+ "unit": "root (12); paired per-root differences, 95% t-interval; NMSE comparisons as per-root log ratios",
+ "hypotheses": {
+  "G1-H1 identification": "W=1 kc_core: mean R^2(s1 | z_K) >= 0.5 AND paired R^2(z_K) - R^2(best single coordinate of the passive 'none' encoder, picked with the true s1) > 0 (CI lower bound > 0). Comparison point (not paired): closed-form nonlinear S3 R^2 <= 0.11 (F014-O).",
+  "G1-H2 downstream": "W=1 kc_core Core-chosen pipeline NMSE at n_y = 1 is lower than (a) the passive encoder's Core-chosen pipeline (which can still use F1 on a CV-picked coordinate: knowledge used downstream only), (b) the direct closed-form raw baseline; per-root log ratio CI upper bound < 0 => SUPPORT.",
+  "G1-H3 coexistence (no information loss)": "probe R^2 of the non-target sources s0, s2, s3 from the full kc_core representation is NONINFERIOR to the passive encoder (margin 0.05 per source, mean over the three).",
+  "G1-H4 window (theory D-02)": "W=16 kc_core and kc_oracle: R^2(s1 | z_K) lower than W=1 by >= 0.2 on average (paired).",
+  "G1-H5 wrong knowledge": "kc_wrong_comp, kc_wrong_off: (a) R^2(s1 | z_K) < 0.3 (distortion), (b) representation-side tension fires in <= 20% (replicates L8 blindness), (c) function-level relaxation fires (M0 rejected) in >= 70% at n_y = 4, while it fires in <= 20% for kc_core / kc_oracle (false alarms).",
+  "G1-H6 selective revision": "in revised wrong arms: R^2(s1 | z_K) after revision >= 0.5 on average and |p_new - p1| < |p_wrong - p1| in >= 70%; information on s0, s2, s3 (probe R^2) noninferior before vs after revision (margin 0.05).",
+  "G1-H7 representation -> new knowledge -> learning": "round 2 (4 unlabelled episodes): K1+C2 (Core-formed C2 from the round-1 representation) vs K1: paired R^2(s1 | z_K1) higher and n_y = 1 NMSE lower (log ratio CI); K1+C2random is not better than K1 (control). Reported as SUPPORT / NONINFERIOR / INFERIOR / UNRESOLVED.",
+  "G1-H8 revised knowledge validated on independent experience": "round 2 K1rev (C1 as revised in round 1): function-level relaxation does not fire in >= 70% of roots where round 1 revised the wrong cell, and R^2(s1 | z_K) within 0.1 of K1 (oracle-free noninferiority).",
+  "G1-H9 Core knowledge vs oracle": "kc_core NONINFERIOR to kc_oracle in R^2(s1 | z_K) (margin 0.1).",
+  "G1-H10 knowledge content": "kc_random R^2(s1 | z_K) lower than kc_core (paired CI) and its downstream NMSE not lower.",
+  "G1-H11 gradient ownership (process)": "in every kc model the knowledge loss is called at every optimizer step (k_calls = steps) and its encoder gradient norm is > 0 at every logged step; the passive model has no knowledge term."
+ },
+ "evaluator_boundary": "s1..s4 latents only in evaluation (R^2, probe, oracle); Core decisions (falsification, revision, new cells, downstream choice) use unlabelled observations, actions and the n_y labelled episodes only",
+ "caps": "<= 3000 steps per (seed, arm) model, line g1 <= 4 CPU-h",
+ "status": "SUPERSEDED before any reported root ran (design log D-07..D-10): dev roots showed that a state cell alone does not identify the cause in a nonlinear representation; the design was extended with the Core-formed function cell and a new downstream function y2"
+}

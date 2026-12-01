@@ -1,0 +1,22 @@
+{
+ "study": "F015 Track O",
+ "total_cpu_h": 21.0,
+ "stop_new_margin_cpu_h": 0.3,
+ "default_job_cap_s": 900,
+ "lines_cpu_h": {
+  "g1": 4.0,
+  "g2": 3.0,
+  "a": 4.0,
+  "b": 3.0,
+  "c": 5.0,
+  "d": 2.0
+ },
+ "line_semantics": "a ledger record belongs to a line when its exp name starts with the line prefix (g1, g1dev, g1r ... -> g1). Development, smoke, failed, stopped, retried and exploratory CPU is charged to the line of the study it serves. CPU of interactive smoke tests outside the runner is estimated and recorded in the execution state (off-ledger, upper bound).",
+ "gradient": "only G-PR3-1 (line g1) and G-PR3-2 (line g2) may take optimizer steps; registered caps: G-PR3-1 <= 3000 optimizer steps per (seed, arm) model, 12 seeds; G-PR3-2 <= 2000 steps per neural cell, 10 seeds",
+ "rules": [
+  "every launch is checked by script: expected CPU + workers x cap <= remaining line (linecheck.py with the actual cap passed to the runner)",
+  "jobs run in Windows Job Objects (per-process cap 1.05 x cap, tree cap = remaining total), from frozen code snapshots",
+  "no duplicate runners for one experiment: check processes (Get-CimInstance) before any launch; never edit or relaunch a waiting queue script",
+  "parallel Neon Track N resources are checked before launches; F015-O uses at most 12 of 16 logical CPUs while Track N runs"
+ ]
+}

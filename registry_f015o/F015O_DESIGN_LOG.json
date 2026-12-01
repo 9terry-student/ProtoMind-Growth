@@ -1,0 +1,56 @@
+{
+ "study": "F015 Track O",
+ "entries": [
+  {
+   "id": "D-01",
+   "utc": "2026-12-01",
+   "what": "workspace C:/Users/Home1/NOUS_F015_TRACK_O/repo (local clone of F014-O repo, core.autocrlf=false, origin = GitHub), branch research/nous-jepa-f015-learner-cell from 6120655; runner/budget copied from F014-O (runner15, budget15, jobexec15) with LINE PREFIX accounting (exp names g1*, g2*, a*, b*, c*, d*) and --line; seeds 990101-991999 (990001-990100 excluded after collision hit in ASTRA ref3.py) + registered reserve seeds 988901-988912 (G-PR3-1), 988921-988930 (G-PR3-2); collision check PASS (13214 files, 0 hits)."
+  },
+  {
+   "id": "D-02",
+   "utc": "2026-12-01",
+   "what": "G-PR3-1 observation window. Registered model: 'GRU 64 or 2-layer MLP over a 16-step window'. Proposition (window manufacture): an encoder with temporal receptive field W can output z_t = sum_{k<W} p^k e_{t-k} for ANY white innovation stream e computable from the window (innovation of any source, or sensor noise); this satisfies the AR(1) cell constraint with an unpredictable innovation up to O(p^W), so the cell-conditioned loss does not identify the cause. With W = 1 (instantaneous map, the same MLP) latent dynamics are inherited from the world. Decision: run BOTH, W = 16 (registered form) and W = 1, same MLP, same loss, same caps; the theory predicts W = 16 fails to identify the passive cause. This restricts a hyper-parameter of the registered model, it is not a new learning path.",
+   "limits": "W = 1 is not fully identifying either: for Gaussian AR sources, Hermite / product features (s_i^2 - 1 with pole p_i^2, s_i s_j with pole p_i p_j) have martingale-difference innovations, so spurious exact solutions exist when p_cell is near p_i^2 or p_i p_j (e.g. s0*s2 pole 0.7*p2 inside the s1 range). Reported, not hidden."
+  },
+  {
+   "id": "D-03",
+   "utc": "2026-12-01",
+   "what": "G-PR3-1 step accounting: <= 3000 optimizer steps per (seed, arm) model. Round 1: 2000 steps (+ 1000 continuation steps of the SAME model after a function-level revision). Round 2 (new context, new models): 1500 steps. Per-root totals are reported."
+  },
+  {
+   "id": "D-04",
+   "utc": "2026-12-01",
+   "what": "G-PR3-1 arms beyond the registered list, all within the same model/loss/caps: kc_random (random pole, RANDOM_CONTROL), kc_wrong_off (+0.15 offset), none (= passive JEPA: cell loss off, all 8 coordinates free). Direct-learning baseline (directive 6C) is CLOSED FORM (ridge on FIR of lifted raw sensors o, o^2; and an evaluator-only oracle on the true s1) so no additional gradient path is opened. The Neon HFC two-tier arm is not run: Track N is running and its interface is uncommitted; common conditions (S3 nonlinear worlds, FLM/UnifiedFEM mapping) are exported for later comparison."
+  },
+  {
+   "id": "D-05",
+   "utc": "2026-12-01",
+   "what": "G-PR3-1 knowledge sources for the bidirectional loop: phase A (instrumented context) -> state cell C1 (AR pole) AND function cell F1 (y <- leak_q(cause)); function-level falsification of C1 in a new context uses F1 forward prediction on the labelled episodes (never representation self-consistency, F014-O L8). Relaxation candidates M0/Mfunc/Mcell/Mboth/Mfree scored by 2-fold forward CV with every searched quantity chosen inside the training fold; margin delta = 2 log 1.1; abstain when two different revisions are within delta."
+  },
+  {
+   "id": "D-06",
+   "utc": "2026-12-01",
+   "what": "G-PR3-1 development on dev roots 990101-990102 through the runner (line g1), excluded from reported results; used only for pipeline / timing checks, no hyper-parameter was tuned on evaluator metrics of reported roots."
+  },
+  {
+   "id": "D-07",
+   "utc": "2026-12-01",
+   "what": "dev finding (roots 990101-990103, excluded): (a) the registered dedicated-coordinate cell loss converged to a local optimum (z_K tracked s0 or s2, R^2(s1) 0.00-0.05) even with the oracle pole; (b) an inner-solve fibre (generalised Rayleigh quotient, the registered 'closed-form inner solve') with an ABSOLUTE floor was gamed by vanishing-variance directions (log lambda < 0, impossible for an exact solve) -> relative floor 0.05 Cov(zbar) and ridge 1e-6 with one action column dropped (collinearity); (c) with the fix, lambda_min reaches ~1.00 but the fibre still does not track s1 (R^2 0.07-0.21): in a nonlinear representation second-order state-cell knowledge (pole + linearly unpredictable innovation) admits product / Hermite / slow-modulation features (D-02 limits, observed). W = 16 manufactured predictable features (pred loss 0.36 vs 3.8 at W = 1) and found nothing, as predicted."
+  },
+  {
+   "id": "D-08",
+   "utc": "2026-12-01",
+   "what": "full-law cell (Core-measured skewness / kurtosis of the instrumented cause added to the state cell): dev R^2(s1) 0.33->0.42, 0.05->0.58, 0.04->0.00 - mixed; kept as one arm (S_core_shape)."
+  },
+  {
+   "id": "D-09",
+   "utc": "2026-12-01",
+   "what": "bidirectional loop redesign before the reported run: the Core's FUNCTION cell F1 (formed in phase A from the instrumented cause and the observed target y) also acts on the knowledge fibre during representation learning (LTI cell acting on z_K: y(t+1) on [1, y(t), leak_q(u)(t)], closed-form inner solve) - within the registered model ('closed-form LTI/state cells acting on z_K'); y is an observed channel in every episode, not evaluator information. A NEW function y2 of the passive cause (worlds_g1, EVALUATOR) is the few-shot downstream task (registered metric 'downstream n=1 learning NMSE'). Dev: SF (state + function) fibre R^2(s1) 0.73-0.93 on 3 dev roots, F-only 0.89-0.92, wrong state + right function: the two fibres diverge (Core-visible conflict). Episode batches (4 episodes x 64 pairs = 256 pairs, same pair count as before)."
+  },
+  {
+   "id": "D-10",
+   "utc": "2026-12-01",
+   "what": "strong closed-form direct baseline added (directive 6C 'information-loss-minimising direct learning'): F1 direction on quadratic-lifted raw sensors (o, o_i o_j; 44 features) using the same 16 episodes (dev smoke: R^2(s1) 0.90, y2 NMSE 0.05). Quadratic features happen to linearise this mixing (tanh + quadratic): instantaneous decodability check on dev roots R^2(s1) 0.91-0.94. The neural path is compared against it honestly."
+  }
+ ]
+}
