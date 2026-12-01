@@ -1,0 +1,38 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-010 (independent DEV)",
+ "branch": "research/nous-jepa-f010-integrated-learning",
+ "base_commit": "5df72de",
+ "budget": {
+  "total_cpu_h": 30,
+  "job_cap_cpu_min": 20,
+  "enforcement": "runner10.py (reservation, soft cap 0.92, hard kill, ledger incl. failures)",
+  "experiment_lines_cpu_h": {
+   "P0+probes": 1.5,
+   "X0": 2.5,
+   "AB": 7.0,
+   "C": 3.5,
+   "D": 1.5,
+   "E": 4.0,
+   "F": 3.0,
+   "gradient (if approved)": 4.0,
+   "reserve": 3.0
+  }
+ },
+ "allowed": [
+  "closed-form computation",
+  "new architecture implementation",
+  "small DEV experiments",
+  "read-only inheritance of R008/R009/ASTRA/OMEGA code"
+ ],
+ "not_allowed_without_further_approval": [
+  "any gradient training run",
+  "exceeding 30 CPU-h",
+  "confirmatory experiments",
+  "official branch merge",
+  "official model / seed / frozen code / verdict / registry changes",
+  "starting R011"
+ ],
+ "information_boundary": "Core modules code/rkl/* never import worlds or evaluators (P0 static scan); EVALUATOR_ONLY: worlds10.py, kcg.worlds8, structure_match, functional formation; evaluator answers never used as Core signals",
+ "statistics": "unit = independent root; paired per-root log ratio, 95% t-interval; labels SUPPORT/SUPERIOR_SMALL/NONINFERIOR/INFERIOR/UNRESOLVED (R009 stats9)",
+ "utc": "2026-12-01T01:21:55Z"
+}

@@ -1,0 +1,14 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-010",
+ "total_cpu_h": 30.0,
+ "stop_new_margin_cpu_h": 1.0,
+ "default_job_cap_s": 1200,
+ "rules": [
+  "every job runs in its own process under runner10.py; every probe/analysis under meter10.py; all CPU goes to runs_r010/CPU_LEDGER.jsonl (failed, soft-capped and killed jobs included)",
+  "a launch reserves the full cap of every running job plus its own cap; no launch if the sum exceeds total - margin",
+  "soft cap at 0.92 x cap inside the job saves partial state; hard kill at the cap",
+  "the costliest condition of every experiment is probed first; an experiment whose projected CPU (probe x jobs) exceeds its line in EXECUTION_CONTRACT_R010 is redesigned or proposed to the user before launch",
+  "exceeding 30 CPU-h needs prior user approval"
+ ],
+ "registered_utc": "2026-12-01"
+}

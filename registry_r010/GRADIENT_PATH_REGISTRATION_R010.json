@@ -1,0 +1,46 @@
+{
+ "path_id": "NOUS-JEPA-F010-RKL-GRADIENT",
+ "applies_to_study": "NOUS-JEPA-FOUNDATION-010",
+ "official_state_observed": {
+  "new_gradient": "WAIT_AUTHORITY",
+  "approved_new_training_paths": []
+ },
+ "status": "REGISTERED_BEFORE_EXECUTION (R010-local) -- AWAITING SEPARATE USER APPROVAL; nothing runs before approval",
+ "gradient_modules": {
+  "rkl.grad.ResidualGRULatent": {
+   "purpose": "gradient latent channel inside RKL-0: small GRU (hidden 8) over [obs, action one-hot, current knowledge item values] trained to predict the residual of ONE target given the current design (knowledge-conditioned residual JEPA); admitted by the same out-of-fold code-length rule as the closed-form latent; then distilled (regression of the hidden state on candidate expressions)",
+   "owner": "RKL-0 Core (this study only)",
+   "objective": "MSE of residual (Core's own prediction error); no evaluator signal",
+   "inputs": "public observations, actions, Core items; never hidden states or test data"
+  },
+  "rkl.grad.GRUWorldModel": {
+   "purpose": "strong direct recurrent baseline: GRU (hidden 32) predicting all next observations from obs+action history",
+   "owner": "baseline only",
+   "objective": "one-step MSE on training episodes"
+  }
+ },
+ "budget": {
+  "max_optimizer_steps_per_fit": 800,
+  "optimizer": "Adam lr 1e-2, full-batch over training episodes",
+  "early_stop": "2-fold episode validation, patience 80 steps",
+  "max_fits_per_life": 16,
+  "total_gradient_cpu_h_max": 4.0,
+  "per_job_cap_cpu_min": 20,
+  "threads": 1,
+  "comparison": "GRU baseline and closed-form arms evaluated on the same roots / test sets"
+ },
+ "stop_rules": [
+  "non-finite loss -> stop that fit, record NONFINITE",
+  "validation no improvement for patience -> EARLY_STOP",
+  "gradient ledger above 4.0 CPU-h -> no new gradient jobs (EXP budget line)",
+  "per-job soft cap 0.92 x 20 min saves state, hard kill at 20 min"
+ ],
+ "checkpoints": "model state_dict + optimizer state saved per fit under runs_r010/<exp>/ckpt/ (zipped to Drive)",
+ "not_in_scope": [
+  "official ASTRA/OMEGA training paths or weights",
+  "protected seeds",
+  "official registry changes",
+  "confirmation verdicts"
+ ],
+ "utc": "2026-12-01T01:21:55Z"
+}
