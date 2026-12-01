@@ -1,0 +1,38 @@
+{
+ "study": "NOUS-JEPA-FOUNDATION-013 (independent DEV)",
+ "branch": "research/nous-jepa-f013-meta-knowledge",
+ "base_commit": "2b0ab30",
+ "budget": {
+  "total_cpu_h": 24,
+  "job_cap_cpu_min": 15,
+  "enforcement": "runner13.py (R012 runner12 logic unchanged): Job Objects (OS per-process 1.05 cap, per-tree remaining budget, KILL_ON_JOB_CLOSE), LAUNCH reservation / END ledger incl. failed and killed jobs, soft cap 0.92, STOP file, code snapshot per run; probes metered by meter13.py",
+  "experiment_lines_cpu_h": {
+   "P0+probes": 1.5,
+   "M (hidden-atom chains)": 5.5,
+   "L2 (R012-L style chains)": 3.0,
+   "N (no common structure)": 2.0,
+   "R (revision / injection)": 4.5,
+   "T (trust at small n)": 3.5,
+   "optional extensions": 2.0,
+   "reserve": 2.0
+  },
+  "planning": "experiment line = expected CPU + workers x cap (open reservations count at cap; R012 D12-06); workers <= 8 on 16 logical CPUs"
+ },
+ "allowed": [
+  "closed-form computation",
+  "new architecture implementation (rkl3)",
+  "small DEV experiments",
+  "read-only use of R012 code (rkl2 frozen, imported)"
+ ],
+ "not_allowed_without_further_approval": [
+  "any gradient training run",
+  "exceeding 24 CPU-h or an experiment line",
+  "confirmatory experiments",
+  "official branch merge",
+  "official model / seed / frozen code / verdict / registry changes",
+  "starting R014"
+ ],
+ "information_boundary": "Core modules code/rkl3/* (and the imported frozen code/rkl2/*) never import worlds / evaluators / experiment code (P0 static scan); EVALUATOR_ONLY: worlds13.py / worlds12.py (hidden mechanisms, true factors, concept audit, task novelty, formation)",
+ "statistics": "unit = independent universe root or chain; per-unit log ratio, 95% t-interval; SUPPORT / SUPERIOR_SMALL / NONINFERIOR (margin 1.10) / INFERIOR / UNRESOLVED",
+ "reference_principle": "ProtoMind Track A v1.5 lifecycle (immutable concept id, monotone revision, Hold before publishing, Live/Snapshot dependents, dependent re-verification) used as a computational principle only (user addendum 2026-12-01); no Track A code"
+}
