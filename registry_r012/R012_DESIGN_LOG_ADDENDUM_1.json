@@ -1,0 +1,15 @@
+{
+ "utc": "2026-12-01T06:29:27Z",
+ "entries": [
+  {
+   "id": "D12-03",
+   "what": "one LTI operator per (target, source) and one selective structure per (target, source, gate); a candidate on a used source is a REVISION scored on the design without the old operator and must beat the old operator's marginal sequential code (replaces it when admitted). Reason: the FIR span of a source is complete, so a 2nd latent on the same source adds no representable content; Q dev test on probe root 981014 showed near-identical latents admitted 2-3 times (forward-estimation artefacts) and collinear neighbouring exact delays.",
+   "when": "while K v1 was running (before any K analysis was read); K v1 is kept as recorded (core sha in its runs) and K is re-run as k2 with this core so that K2, Q and L share one core version"
+  },
+  {
+   "id": "D12-04",
+   "what": "learned learning rule (cfg.meta): gate proposal costs from the Dirichlet posterior of the gate group (base / knowledge / primitive) that produced stored gates in earlier lives; lazy search policy: primitive delayed-action gates are searched only when stage 1 (base + knowledge) compresses nothing, once the learned primitive weight is below 0.2. Used only in exp L (carry arms).",
+   "when": "before L launch"
+  }
+ ]
+}

@@ -52,6 +52,11 @@ class Universe:
             return self._res(self.ev(tree[1], X, A))
         if t == "K":
             return self._leak(self.ev(tree[1], X, A))
+        if t == "G":                                   # smooth gamma-shaped kernel (outside the 1-2 pole rational family): Q
+            x = np.arange(48.0); h = x ** 3 * np.exp(-x / 3.0); h /= h.sum()
+            return lfilter(h, [1.0], self.ev(tree[1], X, A), axis=1)
+        if t == "S":                                   # delay followed by a fast leak (exact structured: delay + 1 pole): Q
+            return lfilter([0.5], [1.0, -0.5], _delay(self.ev(tree[1], X, A), self.delta), axis=1)
         if t == "latch":
             s, g = self.ev(tree[1], X, A), self.ev(tree[2], X, A); out = np.zeros_like(s); m = np.zeros(s.shape[0])
             for k in range(s.shape[1]):
@@ -94,10 +99,10 @@ def random_tree(rng, depth):
 
 
 class Life:
-    def __init__(self, uni, tasks, life_seed):
+    def __init__(self, uni, tasks, life_seed, noise=(0.02, 0.02, 0.02, 0.02), lam=(0.6, 0.9)):
         r = np.random.default_rng([life_seed, 1])
-        self.uni, self.tasks = uni, tasks
-        self.lam = r.uniform(0.6, 0.9, (3, M_ACT)); self.off = r.uniform(-0.7, 0.7, (3, M_ACT))
+        self.uni, self.tasks = uni, tasks; self.noise = np.asarray(noise, float)
+        self.lam = r.uniform(lam[0], lam[1], (3, M_ACT)); self.off = r.uniform(-0.7, 0.7, (3, M_ACT))
         self.k = r.uniform(0.8, 1.3, 4) * r.choice([-1, 1], 4)
         self.seed = life_seed
 
@@ -117,7 +122,7 @@ class Life:
         Z = np.stack([self.uni.ev(tr, X[:, :T], A) for tr in self.tasks], 2)        # mechanism at t (inputs <= t)
         Yv = np.zeros((E, T + 1, 4)); Yv[:, 0] = r.normal(0, 0.3, (E, 4))
         for t in range(T):
-            Yv[:, t + 1] = 0.3 * Yv[:, t] + self.k * Z[:, t] + r.normal(0, 0.02, (E, 4))
+            Yv[:, t + 1] = 0.3 * Yv[:, t] + self.k * Z[:, t] + r.normal(0, 1.0, (E, 4)) * self.noise
         O = np.concatenate([X, Yv], 2) + r.normal(0, 0.02, (E, T + 1, D_O))
         return O, A, Z
 

@@ -221,6 +221,8 @@ class Config2:
         self.gens = KS.GEN_ALL         # generic prior options
         self.max_dir_mods = 6; self.shifts = (-2, -1, 1, 2)
         self.sel_screen = 8            # selective candidates passed from evidence screening to the sequential code
+        self.meta = None               # learned learning rule carried across lives: dict(gate_counts={base, know, prim})
+        self.lazy = True; self.lazy_thr = 0.2
         self.seed = 0; self.check = None; self.targets = None
         self.__dict__.update(kw)
 
@@ -230,7 +232,7 @@ class RKL2:
         self.d, self.m, self.cfg = n_ch, n_act, cfg
         self.lib = lib if lib is not None else Library(); self.lib.L = cfg.L
         self.S = {}; self.log = []; self.events = []
-        self.n_cand = 0; self.n_fit = 0
+        self.n_cand = 0; self.n_fit = 0; self.gate_use = {}
 
     def _chk(self):
         if self.cfg.check:
@@ -263,7 +265,12 @@ class RKL2:
             H.append(h); info.append(meaning)
         return (np.stack(H, 1) if H else None), info
 
-    def gates(self, ev):
+    def gates(self, ev, stage=None):
+        """gate proposals in three groups: base (actions, boundary, binary channels), knowledge-generated (library exact
+        delays applied to actions) and primitive delayed actions (same representable range for every arm).
+        Proposal cost -log Q(g): fixed mixture (1/2 focus = base + knowledge, 1/2 primitives) or, with cfg.meta, a mixture
+        whose group weights are the Dirichlet posterior of which group produced stored gates in earlier lives (a learned
+        learning rule). Stage 1 of the lazy search returns base + knowledge only."""
         base = [("act", b) for b in range(self.m)] + [("start",)] + [("ch", i) for i in range(self.d) if ev.binary(("ch", i))]
         know = []
         if self.cfg.knowledge_gates:
@@ -271,15 +278,36 @@ class RKL2:
                 M = self.lib.mods[k]
                 if M["exact"] and len(M["b"]) == 1 and not M["a"] and min(M["b"]) > 0:
                     know += [("dly", min(M["b"]), ("act", b)) for b in range(self.m)]
+        bk = {key(x) for x in base}
+        know = [g for g in _dedupe(know) if key(g) not in bk]
         prim = [("dly", j, ("act", b)) for j in range(1, self.cfg.L) for b in range(self.m)] if self.cfg.prim_gates else []
-        F = _dedupe(base + know); fk = {key(g) for g in F}
-        prim = [g for g in prim if key(g) not in fk]
+        fk = {key(g) for g in base + know}; prim = [g for g in prim if key(g) not in fk]
+        groups = {"base": base, "know": know, "prim": prim}
+        self._gate_group = {key(g): gname for gname, gs in groups.items() for g in gs}
         cost = {}
-        for g in F:
-            cost[key(g)] = np.log(len(F)) + (np.log(2) if prim else 0.0)
-        for g in prim:
-            cost[key(g)] = np.log(len(prim)) + np.log(2)
-        return F + prim, cost, len(know)
+        if self.cfg.meta is not None:
+            cnt = self.cfg.meta.get("gate_counts", {})
+            live = [gname for gname, gs in groups.items() if gs]
+            tot = sum(cnt.get(gname, 0.0) + 1.0 for gname in live)
+            for gname in live:
+                pi = (cnt.get(gname, 0.0) + 1.0) / tot
+                for g in groups[gname]:
+                    cost[key(g)] = -np.log(pi) + np.log(len(groups[gname]))
+        else:
+            F = base + know
+            for g in F:
+                cost[key(g)] = np.log(len(F)) + (np.log(2) if prim else 0.0)
+            for g in prim:
+                cost[key(g)] = np.log(len(prim)) + np.log(2)
+        G = base + know + (prim if stage != 1 else [])
+        return G, cost, len(know)
+
+    def lazy_active(self):
+        """learned search policy: skip primitive gates in a first stage when earlier lives found them rarely needed."""
+        if self.cfg.meta is None or not self.cfg.lazy:
+            return False
+        cnt = self.cfg.meta.get("gate_counts", {}); tot = sum(cnt.get(g, 0.0) + 1.0 for g in ("base", "know", "prim"))
+        return (cnt.get("prim", 0.0) + 1.0) / tot < self.cfg.lazy_thr
 
     def lti_sources(self):
         return [("ch", i) for i in range(self.d)] + [("act", b) for b in range(self.m)]
@@ -304,55 +332,98 @@ class RKL2:
         return np.stack([np.ones(ev.n()), ev.col(("ch", j))] + [ev.col(e) for e in self.S.get(j, [])], 1)
 
     def _form_target(self, ev, j, born, sweep):
+        """one LTI operator per (target, source): the FIR span of a source is complete, so a second operator on the same
+        source adds no representable content; instead a candidate on a used source is a REVISION evaluated on the design
+        without the old operator and must beat the old operator's marginal code (D12-03). Same for (source, gate) pairs."""
         cfg = self.cfg; y = ev.Y[:, :, j].reshape(-1); changed = False
-        while len(self.S.get(j, [])) < cfg.max_feat:
+        for _round in range(cfg.max_feat + 3):
             self._chk()
+            S_j = self.S.get(j, []); full = len(S_j) >= cfg.max_feat
             D = self._design(ev, j); sse_base = KS.ols_fwd_sse(D, y, self.bidx)
             Hall, hinfo = self.directions()
             H = Hall if cfg.knowledge_prior else None
+            used = {}
+            for i, e in enumerate(S_j):
+                k_ = key(e[2]) if e[0] == "lti" else (key(e[2]), key(e[3]))
+                used[k_] = i
+            ctx = {}
+
+            def context(i):                      # design without structure i and the marginal code of structure i
+                if i not in ctx:
+                    Dm = np.delete(D, 2 + i, axis=1); sm = KS.ols_fwd_sse(Dm, y, self.bidx)
+                    ctx[i] = (Dm, sm, KS.code_gain(sm, sse_base, self.Nv))
+                return ctx[i]
             cands = []
             src_l = self.lti_sources(); kinds = 2 if cfg.sel else 1
-            for s in src_l:                                                   # LTI latents (FIR span, KSE prior)
-                Phi = ev.fir(s, cfg.L); sd = Phi[:, 0].std() + 1e-12
+            for s_ in src_l:                                                  # LTI latents (FIR span, KSE prior)
+                i_old = used.get(key(s_))
+                if full and i_old is None:
+                    continue
+                Dc, sc, thr = (D, sse_base, 0.0) if i_old is None else context(i_old)
+                Phi = ev.fir(s_, cfg.L); sd = Phi[:, 0].std() + 1e-12
                 if sd < 1e-9:
                     continue
-                blk = KS.Blocks(Phi / sd, D, y, self.bidx)
+                blk = KS.Blocks(Phi / sd, Dc, y, self.bidx)
                 sse, _ = KS.fwd_code(blk, H, cfg.gens, base=False); self.n_fit += len(self.bidx) - 1; self.n_cand += 1
-                g = KS.code_gain(sse_base, sse, self.Nv); desc = np.log(len(src_l)) + np.log(kinds)
-                cands.append(dict(kind="lti_latent", src=s, gain=g, desc=desc, net=g - desc, blk=blk, sd=sd))
-            if cfg.sel:
-                cands += self._sel_cands(ev, D, y, sse_base, kinds)
+                g = KS.code_gain(sc, sse, self.Nv); desc = np.log(len(src_l)) + np.log(kinds)
+                cands.append(dict(kind="lti_latent", src=s_, gain=g, desc=desc, net=g - desc, blk=blk, sd=sd, D=Dc, sse_base=sc, thr=thr, replace=i_old))
+            lazy = cfg.sel and self.lazy_active()
+            if cfg.sel and not full:
+                cands += [c for c in self._sel_cands(ev, D, y, sse_base, kinds, stage=1 if lazy else None) if (key(c["src"]), key(c["gate"])) not in used]
             if not cands:
                 break
-            for c in cands:                      # storage-aware score: a latent stored as knowledge costs 1/2 d_eff log n
-                Hc = H if c["kind"] == "lti_latent" else None; gc = cfg.gens if c["kind"] == "lti_latent" else (None,)
-                c["fit"] = KS.fit(c["blk"].upto(len(self.bidx)), Hc, gc); self.n_fit += 1
-                c["store"] = 0.5 * c["fit"]["deff"] * np.log(ev.n()); c["score"] = c["net"] - c["store"]
+            best = self._choose(ev, cands, y, H, Hall, hinfo)
+            stage2 = False
+            if lazy and not full and best["score"] <= 0:                     # stage 2: primitives only when stage 1 compresses nothing
+                extra = [c for c in self._sel_cands(ev, D, y, sse_base, kinds, stage=2) if (key(c["src"]), key(c["gate"])) not in used]
+                stage2 = True
+                if extra:
+                    cands = cands + extra
+                    best = self._choose(ev, cands, y, H, Hall, hinfo)
             cands.sort(key=lambda c: -c["score"])
-            best = None
-            for c in cands[:2]:                                               # distil / quantise the two best latents
-                alts = self._distil(ev, c, D, y, sse_base, Hall, hinfo) if cfg.snap else []
-                for a in alts:
-                    a["score"] = a["net"]                                     # exact / structured: desc already holds its parameters
-                alts.append(c)
-                b = max(alts, key=lambda a: a["score"])
-                if best is None or b["score"] > best["score"]:
-                    best = b; best["_latent"] = c
             rec = dict(born=born, target=j, sweep=sweep, n_cands=len(cands), best_latent=_brief(cands[0]), chosen=_brief(best),
-                       top=[_brief(c) for c in cands[:5]])
+                       top=[_brief(c) for c in cands[:5]], lazy=lazy, stage2=stage2)
             store = True
             if best["score"] <= 0:
-                lat = max(cands, key=lambda c: c["net"])
-                if lat["net"] <= 0:
+                lat = max(cands, key=lambda c: c["net"] - c.get("thr", 0.0))
+                if lat["net"] - lat.get("thr", 0.0) <= 0 or lat.get("replace") is not None:
                     rec["outcome"] = "none"; self.events.append(rec); self._purge_candidates(); break
                 best, store = lat, False             # working representation: used for prediction, not stored as knowledge
                 rec["chosen"] = _brief(best); rec["working"] = True
-            e = self._admit(ev, best, j, born, H, hinfo, D, y, store)
+            rep = best.get("replace", best.get("_latent", {}).get("replace"))
+            if rep is not None:
+                old = self.S[j].pop(rep); rec["replaced"] = repr(old)
+                self.log.append(dict(event="revise", target=j, out=repr(old), born=born))
+            e = self._admit(ev, best, j, born, H, hinfo, best.get("D", best.get("_latent", {}).get("D", D)), y, store)
             rec["outcome"] = best["kind"]; rec["expr"] = repr(e); self.events.append(rec); changed = True
         return changed
 
-    def _sel_cands(self, ev, D, y, sse_base, kinds):
-        cfg = self.cfg; G, gcost, nk = self.gates(ev); srcs = self.sel_sources()
+    def _choose(self, ev, cands, y, H, Hall, hinfo):
+        """storage-aware choice. A latent stored as knowledge costs 1/2 d_eff log n; exact / structured forms carry their
+        parameters in their description. Revisions subtract the marginal code of the operator they replace (thr)."""
+        cfg = self.cfg
+        for c in cands:
+            if "score" in c:
+                continue
+            Hc = H if c["kind"] == "lti_latent" else None; gc = cfg.gens if c["kind"] == "lti_latent" else (None,)
+            c["fit"] = KS.fit(c["blk"].upto(len(self.bidx)), Hc, gc); self.n_fit += 1
+            c["store"] = 0.5 * c["fit"]["deff"] * np.log(ev.n()); c["score"] = c["net"] - c["store"] - c.get("thr", 0.0)
+        cands.sort(key=lambda c: -c["score"])
+        best = None
+        for c in cands[:2]:                                               # distil / quantise the two best latents
+            if "_alts" not in c:
+                c["_alts"] = self._distil(ev, c, c["D"], y, c["sse_base"], Hall, hinfo) if cfg.snap else []
+                for a_ in c["_alts"]:
+                    a_["score"] = a_["net"] - c.get("thr", 0.0); a_["replace"] = c.get("replace"); a_["D"] = c["D"]
+            b_ = max(c["_alts"] + [c], key=lambda a_: a_["score"])
+            if best is None or b_["score"] > best["score"]:
+                best = b_; best["_latent"] = c
+        return best
+
+    def _sel_cands(self, ev, D, y, sse_base, kinds, stage=None):
+        cfg = self.cfg; G, gcost, nk = self.gates(ev, stage=1 if stage == 1 else None); srcs = self.sel_sources()
+        if stage == 2:
+            G = [g for g in G if self._gate_group.get(key(g)) == "prim"]
         scr = []
         for s in srcs:
             XL = ev.sel_lifts(s, G)
@@ -368,7 +439,7 @@ class RKL2:
             sse, _ = KS.fwd_code(blk, None, (None,), base=False); self.n_fit += len(self.bidx) - 1
             gn = KS.code_gain(sse_base, sse, self.Nv)
             desc = np.log(len(srcs)) + gcost[key(g)] + np.log(kinds)
-            out.append(dict(kind="sel_latent", src=s, gate=g, gain=gn, desc=desc, net=gn - desc, blk=blk, sd=sd))
+            out.append(dict(kind="sel_latent", src=s, gate=g, gain=gn, desc=desc, net=gn - desc, blk=blk, sd=sd, D=D, sse_base=sse_base, thr=0.0, replace=None))
         return out
 
     # ------------------------------------------------------------------ distillation / quantisation
@@ -498,6 +569,9 @@ class RKL2:
             for p in lib.mods[k].get("parents", []) if lib.mods[k].get("how") in ("compose", "shift_edit") else []:
                 lib.mods[p]["usage"] += 0.5
         self.S.setdefault(j, []).append(e)
+        if store and e[0] in ("sel", "lats"):
+            gname = getattr(self, "_gate_group", {}).get(key(e[3]), "base")
+            self.gate_use[gname] = self.gate_use.get(gname, 0.0) + 1.0
         self.log.append(dict(event="admit", target=j, expr=repr(e), kind=kind, net=float(best["net"]), score=float(best["score"]), gain=float(best["gain"]),
                              desc=float(best["desc"]), born=born))
         self._purge_candidates()
@@ -536,7 +610,7 @@ class RKL2:
             r["provenance"] = M.get("provenance", "CORE_GENERATED")
             mods[k] = r
         return dict(structures={str(j): [repr(e) for e in fs] for j, fs in self.S.items()}, modules=_jsonable(mods),
-                    events=_jsonable(self.events), n_cand=self.n_cand, n_fit=self.n_fit)
+                    events=_jsonable(self.events), n_cand=self.n_cand, n_fit=self.n_fit, gate_use=dict(self.gate_use))
 
 
 # ===================================================================== helpers
