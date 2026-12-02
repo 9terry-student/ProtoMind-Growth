@@ -296,6 +296,7 @@ def fit_oc_jepa(xs: List[np.ndarray], ys: List[np.ndarray], lo: float, hi: float
     # Evaluate every candidate ruler purely on internal validation split + MDL complexity
     best_total = float("inf")
     best_model = None
+    candidates = []
     for ruler in rulers:
         phi, phi_inv = ruler["phi"], ruler["phi_inv"]
         action_models = []
@@ -330,8 +331,15 @@ def fit_oc_jepa(xs: List[np.ndarray], ys: List[np.ndarray], lo: float, hi: float
             val_errs.append(best_a[2])
             deg_sum += best_a[1]
         if not ok:
+            candidates.append({"kind": ruler["kind"], "source_action": ruler.get("source_action"), "score": None})
             continue
         total_score = float(np.mean(val_errs)) + 2e-4 * (deg_sum / n_act)
+        candidates.append({
+            "kind": ruler["kind"],
+            "source_action": ruler.get("source_action"),
+            "score": total_score,
+            "mean_deg": deg_sum / n_act,
+        })
         if total_score < best_total:
             best_total = total_score
             best_model = {
@@ -342,6 +350,7 @@ def fit_oc_jepa(xs: List[np.ndarray], ys: List[np.ndarray], lo: float, hi: float
             }
 
     assert best_model is not None
+    best_model["candidates"] = candidates
     return best_model
 
 
