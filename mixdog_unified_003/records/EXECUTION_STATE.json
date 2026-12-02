@@ -2,9 +2,22 @@
   "study": "NOUS-JEPA-MIXDOG-UNIFIED-003 (NOUS-RKC)",
   "branch": "research/nous-jepa-mixdog-unified-003",
   "base_commit_ufr002": "eb6fa514c31d68358904060ca437d0c55e0d9ef0",
-  "last_pushed_commit": "1ece8504cf7b5521d8c3b08742ec0aa236bfe180",
-  "last_updated_utc": "2026-12-02T04:40:00Z",
-  "phase": "RUN_A_COMPLETE_PHASE_B_DESIGN",
+  "last_pushed_commit": "6ad0e51b9c6db87485f37fea105c87a433b03b1f",
+  "last_updated_utc": "2026-12-02T05:40:00Z",
+  "phase": "PHASE_B_PRERUN_AUDIT",
+  "phase_b": {
+    "candidate_commit": "6ad0e51b9c6db87485f37fea105c87a433b03b1f",
+    "freeze_commit": null,
+    "dev_seeds": "999601-999774 (not yet executed)",
+    "prerun_audit": "reviewer tag ufr003-phaseb-prerun-audit (running)",
+    "smoke": "n=2 seeds 999871-999892 executed end-to-end, 15.8 s, non-reporting",
+    "tests": "11 passed"
+  },
+  "g_mixdog_04_assessment": {
+    "status": "NOT_SUBMITTED_FOR_APPROVAL_REDESIGN_REQUIRED",
+    "finding": "In generate_neural_g4_world, memoryless raw [O_t, A_{t-1}] already recovers hidden dims 8:12 with R^2 0.92-0.96 (seeds 999893-999898, evaluator-only metric); G4-H1 requires a raw-relative R^2 gain with ci_lo > 0.20, which is structurally unreachable. G4-H2 depends on RangeStabilizedSpectralLearner (falsified in RUN-A H2). The decisive neural-vs-linear-predictive-state comparison (G4-H5) is descriptive only.",
+    "optimizer_steps": 0
+  },
   "run_a": {
     "code_commit": "1ece8504cf7b5521d8c3b08742ec0aa236bfe180",
     "results": "records/UFR003_NONGRAD_RESULTS.json",
