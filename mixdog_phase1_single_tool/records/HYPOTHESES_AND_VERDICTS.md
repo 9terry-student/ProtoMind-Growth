@@ -2,7 +2,7 @@
 
 - **연구 ID**: `P1ST-001` (`NOUS-JEPA-PHASE1-SINGLE-TOOL-001`)
 - **브랜치**: `research/nous-jepa-phase1-single-tool-001`
-- **상태**: **사전등록 동결 완료 (독립 수학 검토 P1 0건 + 독립 사전 코드·누설 감사 PASS) — DEV 1회 실행 직전**
+- **상태**: **Phase 1A DEV 24-루트 1회 실행 완료 (`8/10 SUPPORTED`, `2/10 NOT_SUPPORTED`, `0 gradient steps`) — 사전등록 동결 커밋 `e4b7419` 기준, 사후 완화 없음**
 - **경사 실행**: `0 steps` (Phase 1A 비경사 스위트; `G-MIXDOG-05` 잠금 유지)
 - **통계 규칙**:
   - 모든 DEV 연구는 독립 루트 $N = 24$개(`SEED_REGISTRY.json`의 `1101001-1101424`)로 1회 실행한다. 학습기 내부 RNG 시드는 세계 시드·연구 ID·루트 순번과 상호정보량이 정확히 0 bit인 단일 고정 상수(`1100501`)를 모든 루트와 연구에 동일 적용한다.
@@ -21,16 +21,16 @@
 
 | 가설 ID | 연구 / DEV 시드 | 검증 대상 및 대조군 | 사전등록 `SUPPORTED` 기준 (모두 충족 시) | 현재 판정 |
 |---|---|---|---|---|
-| **P1ST-H1** | `P1ST-1` (`1101001-1101024`) | SOW-1 아핀 도구 정규 좌표 및 연산자 기울기 복원 | `approved.rate >= 0.85` AND `approved.ci_lo >= 0.65` AND `abs_corr.mean >= 0.95` AND `abs_corr.ci_lo >= 0.92` AND `slope_mae.mean <= 0.06` (`n_valid == n_total`) | `PENDING_DEV` |
-| **P1ST-H2** | `P1ST-1` (`1101001-1101024`) | 예측 가능 방해변수 포획 극복 (T1b/C2) — vs Standard Spectral JEPA (쌍대 동일 개입 + 고정 상태 방해변수 OOD 개입) | `delta_abs_corr_vs_std.mean >= 0.30` AND `ci_lo > 0.20` AND `rel_nuis_inv_rmse_vs_std.mean <= -0.50` AND `ci_hi < -0.30` (`n_valid == n_total`) | `PENDING_DEV` |
-| **P1ST-H3** | `P1ST-1` (`1101001-1101024`) | 무기억 행동 메아리 함정 극복 (T1c/C3, T4) — vs Null-Only CO-JEPA (쌍대 비교) | (`delta_abs_corr_vs_null_only` 및 `rel_nuis_inv_rmse_vs_null_only` 모두 `n_valid == n_total`) AND ((`delta_abs_corr_vs_null_only.mean >= 0.20` AND `ci_lo > 0.10`) OR (`rel_nuis_inv_rmse_vs_null_only.mean <= -0.40` AND `ci_hi < -0.20`)) | `PENDING_DEV` |
-| **P1ST-H4** | `P1ST-1` (`1101001-1101024`) | 다중 스텝 합성 롤아웃 ($k=5, 8$) — vs Direct Kernel Predictor (동일 60/20 분할) 및 T1a 왜곡 게이지 비제약 1D RBF 예측기 절제 (동일 60% 분할 + 정확한 해석적 역함수 `unwarp` 리드아웃, 오차 $<10^{-12}$) | `co_k5_nmse.mean <= 0.15` AND `rel_k8_vs_direct.mean <= -0.40` AND `ci_hi < -0.20` AND `rel_k8_vs_unconstrained.ci_hi < 0.0` (`n_valid == n_total`) | `PENDING_DEV` |
-| **P1ST-H5** | `P1ST-1` (`1101001-1101024`) | 대수 법칙 자율 발견 (항등·역원·가환·2-스텝 단어 동치 + 평가자 $u$-공간 실증 확인) | `macro_f1.mean >= 0.85` AND `ci_lo >= 0.80` AND `empirical_comm_u_rmse.mean <= 0.05` (`n_valid == n_total`) | `PENDING_DEV` |
-| **P1ST-H6** | `P1ST-1` (`1101001-1101024`) | 미관측 행동 2-pair 관계 전이 (`infer_operator_two_pairs` 직접 호출, 쌍대 동일 과제, 대조군은 비제약 예측기 하에서 허용되는 T1a 비아핀 게이지 증인 + 정확한 해석적 역함수 `unwarp` 리드아웃) 및 3-스텝 목표 계획 | `transfer_nmse_co.mean <= 0.15` AND `ci_hi <= 0.20` AND `rel_transfer_vs_unc.mean <= -0.30` AND `ci_hi < -0.15` AND `plan_success_rate.mean >= 0.75` AND `ci_lo >= 0.65` (`n_valid == n_total`) | `PENDING_DEV` |
-| **P1ST-H7** | `P1ST-2` (`1101101-1101124`) | SOW-2 비선형 공액 도구($u = \log s$) — 동일 동결 학습기 | `approved.rate >= 0.85` AND `approved.ci_lo >= 0.65` AND `abs_corr_log_s.mean >= 0.92` AND `ci_lo >= 0.88` AND `slope_mae.mean <= 0.08` (`n_valid == n_total`) | `PENDING_DEV` |
-| **P1ST-H8** | `P1ST-3` (`1101201-1101224`) | SOW-3 비선형 공액 도구($u = \operatorname{atanh} s$) — 동일 동결 학습기 | `approved.rate >= 0.85` AND `approved.ci_lo >= 0.65` AND `abs_corr_atanh_s.mean >= 0.92` AND `ci_lo >= 0.88` AND `slope_mae.mean <= 0.08` (`n_valid == n_total`) | `PENDING_DEV` |
-| **P1ST-H9** | `P1ST-4` (`1101301-1101324`) | SOW-4 비선형화 접힘 부정 대조 — 자기 반증 `ABSTAIN` 및 양성 세계 커버리지 동시 검증 | `sow4_abstain.rate >= 0.90` AND `sow4_abstain.ci_lo >= 0.70` AND `positive_world_coverage >= 0.85` | `PENDING_DEV` |
-| **P1ST-H10** | `P1ST-5` (`1101401-1101424`) | 무잡음 기준($\sigma=0$), 잡음 강건성($\sigma=0.08$ vs Direct), O1 감쇠 진단($\sigma=0.15$) 및 표본 효율($N_{\text{ep}}\in\{60,120,240\}$) | `sigma0_abs_corr.mean >= 0.98` AND `sigma0_slope_mae.mean <= 0.03` AND `sigma08_rel_k5_vs_direct.ci_hi < 0.0` (`n_valid == n_total`) | `PENDING_DEV` |
+| **P1ST-H1** | `P1ST-1` (`1101001-1101024`) | SOW-1 아핀 도구 정규 좌표 및 연산자 기울기 복원 | `approved.rate >= 0.85` AND `approved.ci_lo >= 0.65` AND `abs_corr.mean >= 0.95` AND `abs_corr.ci_lo >= 0.92` AND `slope_mae.mean <= 0.06` (`n_valid == n_total`) | **`SUPPORTED`** |
+| **P1ST-H2** | `P1ST-1` (`1101001-1101024`) | 예측 가능 방해변수 포획 극복 (T1b/C2) — vs Standard Spectral JEPA (쌍대 동일 개입 + 고정 상태 방해변수 OOD 개입) | `delta_abs_corr_vs_std.mean >= 0.30` AND `ci_lo > 0.20` AND `rel_nuis_inv_rmse_vs_std.mean <= -0.50` AND `ci_hi < -0.30` (`n_valid == n_total`) | **`SUPPORTED`** |
+| **P1ST-H3** | `P1ST-1` (`1101001-1101024`) | 무기억 행동 메아리 함정 극복 (T1c/C3, T4) — vs Null-Only CO-JEPA (쌍대 비교) | (`delta_abs_corr_vs_null_only` 및 `rel_nuis_inv_rmse_vs_null_only` 모두 `n_valid == n_total`) AND ((`delta_abs_corr_vs_null_only.mean >= 0.20` AND `ci_lo > 0.10`) OR (`rel_nuis_inv_rmse_vs_null_only.mean <= -0.40` AND `ci_hi < -0.20`)) | **`SUPPORTED`** |
+| **P1ST-H4** | `P1ST-1` (`1101001-1101024`) | 다중 스텝 합성 롤아웃 ($k=5, 8$) — vs Direct Kernel Predictor (동일 60/20 분할) 및 T1a 왜곡 게이지 비제약 1D RBF 예측기 절제 (동일 60% 분할 + 정확한 해석적 역함수 `unwarp` 리드아웃, 오차 $<10^{-12}$) | `co_k5_nmse.mean <= 0.15` AND `rel_k8_vs_direct.mean <= -0.40` AND `ci_hi < -0.20` AND `rel_k8_vs_unconstrained.ci_hi < 0.0` (`n_valid == n_total`) | **`SUPPORTED`** |
+| **P1ST-H5** | `P1ST-1` (`1101001-1101024`) | 대수 법칙 자율 발견 (항등·역원·가환·2-스텝 단어 동치 + 평가자 $u$-공간 실증 확인) | `macro_f1.mean >= 0.85` AND `ci_lo >= 0.80` AND `empirical_comm_u_rmse.mean <= 0.05` (`n_valid == n_total`) | **`SUPPORTED`** |
+| **P1ST-H6** | `P1ST-1` (`1101001-1101024`) | 미관측 행동 2-pair 관계 전이 (`infer_operator_two_pairs` 직접 호출, 쌍대 동일 과제, 대조군은 비제약 예측기 하에서 허용되는 T1a 비아핀 게이지 증인 + 정확한 해석적 역함수 `unwarp` 리드아웃) 및 3-스텝 목표 계획 | `transfer_nmse_co.mean <= 0.15` AND `ci_hi <= 0.20` AND `rel_transfer_vs_unc.mean <= -0.30` AND `ci_hi < -0.15` AND `plan_success_rate.mean >= 0.75` AND `ci_lo >= 0.65` (`n_valid == n_total`) | **`SUPPORTED`** |
+| **P1ST-H7** | `P1ST-2` (`1101101-1101124`) | SOW-2 비선형 공액 도구($u = \log s$) — 동일 동결 학습기 | `approved.rate >= 0.85` AND `approved.ci_lo >= 0.65` AND `abs_corr_log_s.mean >= 0.92` AND `ci_lo >= 0.88` AND `slope_mae.mean <= 0.08` (`n_valid == n_total`) | **`SUPPORTED`** |
+| **P1ST-H8** | `P1ST-3` (`1101201-1101224`) | SOW-3 비선형 공액 도구($u = \operatorname{atanh} s$) — 동일 동결 학습기 | `approved.rate >= 0.85` AND `approved.ci_lo >= 0.65` AND `abs_corr_atanh_s.mean >= 0.92` AND `ci_lo >= 0.88` AND `slope_mae.mean <= 0.08` (`n_valid == n_total`) | **`NOT_SUPPORTED`** |
+| **P1ST-H9** | `P1ST-4` (`1101301-1101324`) | SOW-4 비선형화 접힘 부정 대조 — 자기 반증 `ABSTAIN` 및 양성 세계 커버리지 동시 검증 | `sow4_abstain.rate >= 0.90` AND `sow4_abstain.ci_lo >= 0.70` AND `positive_world_coverage >= 0.85` | **`SUPPORTED`** |
+| **P1ST-H10** | `P1ST-5` (`1101401-1101424`) | 무잡음 기준($\sigma=0$), 잡음 강건성($\sigma=0.08$ vs Direct), O1 감쇠 진단($\sigma=0.15$) 및 표본 효율($N_{\text{ep}}\in\{60,120,240\}$) | `sigma0_abs_corr.mean >= 0.98` AND `sigma0_slope_mae.mean <= 0.03` AND `sigma08_rel_k5_vs_direct.ci_hi < 0.0` (`n_valid == n_total`) | **`NOT_SUPPORTED`** |
 
 ## 보조 진단 지표 (사전등록 보고, 주 판정과 분리)
 - SOW-1 OOD 방해변수 전이 하의 `co_ood_abs_corr`, `co_ood_k5_nmse`.
@@ -39,4 +39,17 @@
 - 모든 루트의 등가중 단조 목적함수 하강 검증률(`all_roots_monotonic_rate`, $5\times 24=120$ 루트) 및 개별 적합 단위 검증률(`all_fits_monotonic_rate`, 스윕 포함 264 적합).
 
 ## DEV 실행 결과 (실행 후 기입)
-- *미실행.*
+- **원본 산출물**: `mixdog_phase1_single_tool/results/p1st001_dev_nongrad_results.json` (동결 커밋 `e4b7419`에서 1회 실행, 덮어쓰기·재실행 없음)
+- **실행 메타**: `2026-12-02T07:20:52Z`, wall `194.615s`, CPU `0.054232 CPU-h`, GPU `0`, `executed_gradient_steps = 0`
+- **단조성 검증률**: 루트 단위 **120/120 (100.0%)**, 적합 단위 **264/264 (100.0%)** (5개 연구 모두 24/24)
+- **공식 판정 요약 (`8/10 SUPPORTED`, `2/10 NOT_SUPPORTED`)**:
+  - **P1ST-H1 (`SUPPORTED`)**: `approved = 24/24 (1.000, CI [0.858, 1.000])`, `abs_corr = 0.9993 [0.9989, 0.9997]`, `ood_abs_corr = 0.9991 [0.9988, 0.9994]`, `slope_mae = 0.0106 [0.0072, 0.0146]`.
+  - **P1ST-H2 (`SUPPORTED`)**: `delta_abs_corr_vs_std = +0.8483 [+0.7319, +0.9331]` (`std = 0.1510`), `rel_nuis_inv_rmse_vs_std = -0.9224 [-0.9861, -0.8230]` (`co = 0.0373` vs `std = 2.4285`).
+  - **P1ST-H3 (`SUPPORTED`)**: 두 등록 비교 지표 모두 완전(`n=24/24`) 및 개별 통과 — `delta_abs_corr_vs_null_only = +0.3694 [+0.2116, +0.5425]` (`null_only = 0.6299`), `rel_nuis_inv_rmse_vs_null_only = -0.4363 [-0.6530, -0.2359]` (`null_only = 0.6649`).
+  - **P1ST-H4 (`SUPPORTED`)**: `co_k5_nmse = 0.00146 [0.00075, 0.00246]`, `co_k8_nmse = 0.00223`, `co_ood_k5_nmse = 0.00229`, `rel_k8_vs_direct = -0.9953 [-0.9976, -0.9922]` (`direct = 0.4599`), `rel_k8_vs_unconstrained = -0.9021 [-0.9545, -0.8287]` (`unconstrained = 0.0347`, 정확한 역함수 오차 `<1.41e-15`).
+  - **P1ST-H5 (`SUPPORTED`)**: `macro_f1 = 0.9270 [0.9137, 0.9421]` (`identity = 1.000`, `inverse = 1.000`, `word2_equiv = 0.9458`, `commuting = 0.8642`), `empirical_comm_u_rmse = 0.0163 [0.0127, 0.0194]`.
+  - **P1ST-H6 (`SUPPORTED`)**: `transfer_nmse_co = 0.00301 [0.00240, 0.00373]` vs T1a 게이지 증인 `0.04316` (`rel = -0.9085 [-0.9333, -0.8776]`), `plan_success_rate = 1.000 [1.000, 1.000]` (`plan_u_mae = 0.0100` vs random `0.5403`).
+  - **P1ST-H7 (`SUPPORTED`)**: `approved = 24/24 (1.000, CI [0.858, 1.000])`, `abs_corr_log_s = 0.9735 [0.9471, 0.9904]`, `slope_mae = 0.0369 [0.0316, 0.0420]`, `laws_macro_f1 = 0.9268`.
+  - **P1ST-H8 (`NOT_SUPPORTED`)**: **관측 사실** — `approved = 24/24 (1.000, CI [0.858, 1.000])`, `abs_corr_atanh_s = 0.9512 [0.9358, 0.9644]`(충족), `laws_macro_f1 = 0.8831`이나 **`slope_mae = 0.0937 [0.0725, 0.1174]`**가 사전등록 임계치 `<= 0.08`을 초과. **미검증 기전 가설(Phase 1B/후속 진단 대상)** — $\operatorname{atanh}(s)$의 $|s| \to 1$ 고기울기 경계 구간에서 고정 RBF 랜드마크·유한 1D 차트가 꼬리를 평탄화했을 가능성(본 DEV 산출물에서는 경계 거리별 오차 분해를 직접 측정하지 않음).
+  - **P1ST-H9 (`SUPPORTED`)**: `sow4_abstain = 24/24 (1.000, CI [0.858, 1.000])`, `sow4_false_approved = 0`, `sow4_unavailable = 0`, `positive_world_coverage = 72/72 (1.000)`.
+  - **P1ST-H10 (`NOT_SUPPORTED`)**: **관측 사실** — 사전등록 무잡음 기준 $\sigma=0.00$ (`abs_corr = 0.9999 [0.9998, 1.0000]`, `slope_mae = 0.0044 [0.0029, 0.0060]`)은 충족했으나, 고잡음 $\sigma=0.08$에서 `sigma08_rel_k5_vs_direct = -0.2512 [-0.5862, +0.1690]` (`ci_hi = +0.1690 > 0.0`)으로 미충족(18/24 루트에서 중앙값 `-71.3%` 우세했으나 `1101401`, `1101413` 등 소수 이상치 루트에서 `scale_ratio`가 `1.35–1.38`로 상승하고 `k5_co`가 `0.85–0.96`으로 급등). **보조 진단 관측치(사전등록 통과 임계치 없음)** — 표본 효율 스윕 $N_{\text{ep}}=60, 120, 240$의 `abs_corr`는 각각 `0.9994, 0.9997, 0.9997`; $\sigma=0.15$의 `scale_ratio = 1.1847 [0.983, 1.492]`, 승인률 `9/24`. **미검증 기전 가설(Phase 1B/후속 진단 대상)** — 고잡음 환경에서 관측 잡음이 고정 RKHS의 Schur 영공간($U_0$) 방향에 유입돼 `S_cp` 분리를 불안정화했을 가능성(본 DEV 산출물에서는 영공간 잡음 에너지를 직접 계측하지 않음).
