@@ -74,8 +74,10 @@ def test_frozen_modes_exclude_pen_profile_and_include_sow9():
 @pytest.mark.parametrize("mode, roots", [("smoke", [SMOKE_ROOT]), ("dev", list(DEV_ROOTS))])
 def test_frozen_modes_refuse_without_activation_or_clean_freeze_commit(monkeypatch, mode, roots):
     reg = json.loads(run_lc2.REGISTRY.read_text(encoding="utf-8"))
+    deactivated = json.loads(json.dumps(reg))
+    deactivated["p1st003_reserved_reporting"].pop("lc2_reporting_activated", None)
     with pytest.raises(ValueError, match="lc2_reporting_activated"):
-        run_metadata(mode, roots)
+        run_lc2._require_frozen_tree(deactivated)
 
     activated = json.loads(json.dumps(reg))
     activated["p1st003_reserved_reporting"]["lc2_reporting_activated"] = True
@@ -108,7 +110,7 @@ def test_frozen_modes_refuse_without_activation_or_clean_freeze_commit(monkeypat
 
     def clean_freeze_git(*args):
         if args[0] == "show" and args[1].startswith("parent0:"):
-            return json.dumps(reg)
+            return json.dumps(deactivated)
         return dirty_parent_git(*args)
 
     monkeypatch.setattr(run_lc2, "_git", clean_freeze_git)

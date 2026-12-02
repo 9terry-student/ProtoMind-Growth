@@ -1,6 +1,6 @@
 # P1ST-003 문서 03 — LC2 v2 사전등록 (DEV 확증)
 
-- **상태**: **초안(DRAFT, 미동결)**. LC2 v2 수학 재검토와 동결 전 코드 감사를 마친 뒤 동결 커밋으로 확정한다. 확정 전까지는 보고 루트를 쓰지 않는다.
+- **상태**: **동결(FROZEN)**. 동결 커밋은 이 문서와 `records/SEED_REGISTRY.json`의 `lc2_reporting_activated: true`를 함께 담은 커밋이다. 동결 전 절차는 모두 마쳤다: LC2 v2 수학 재검토(감사 5절, 문구 재확인 포함)와 동결 전 코드 감사·재확인(감사 8절, E-028). 이 커밋 뒤 DEV가 끝날 때까지 패키지를 수정하지 않는다.
 - **설계 근거**: `docs/01_LC2_V2_PROFILE_CLAIMS_AND_STRUCTURE_KO.md`, `records/DESIGN_LOG.md` E-013, E-016, E-018, E-019.
 - **개발 증거(비보고)**: 모두 `results/` 아래에 있다.
   - `lc2_devtune_v2_2300204-2300211.json`
