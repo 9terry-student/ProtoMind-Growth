@@ -19,7 +19,9 @@
 | Phase B DEV (U3B-H1..H13, 시드 999601–999774) | 완료(1회), 3/13 SUPPORTED(H6, H11, H12) | `records/UFR003_PHASE_B_RESULTS.json`, 0.159544 CPU-h |
 | 사후 독립 감사 | 완료, 판정 무효화 결함 없음 | `docs/04`, `DESIGN_LOG.md` D-008 |
 | `HYPOTHESES_AND_VERDICTS`, docs/00·02(P7)·04 | 완료, 최종 수학·문서 검토 PASS | `DESIGN_LOG.md` D-009 |
-| SHA256SUMS, 최종 커밋, Drive FINAL·원격 매니페스트 | 진행 중 | `EXECUTION_STATE.json`의 `final_package`, `in_progress` |
+| SHA256SUMS, 최종 커밋, Drive FINAL·원격 매니페스트 | 완료 | 최종 패키지 `7290813`. 원격 새 클론 35/35, Drive 매니페스트 재조회 일치. 상세는 `EXECUTION_STATE.json`의 `final_package` |
+
+UFR-003 비경사 범위는 완료됐다. 다음 연구는 `docs/04` §6 후보를 새 시드로 사전등록해 시작한다. G-MIXDOG-04는 잠금 상태이며, 실행하려면 G-04R 재설계와 사용자 승인이 필요하다.
 
 ## 무결성 확인
 

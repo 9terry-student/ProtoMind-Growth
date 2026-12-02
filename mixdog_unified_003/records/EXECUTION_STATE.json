@@ -2,10 +2,17 @@
   "study": "NOUS-JEPA-MIXDOG-UNIFIED-003 (NOUS-RKC)",
   "branch": "research/nous-jepa-mixdog-unified-003",
   "base_commit_ufr002": "eb6fa514c31d68358904060ca437d0c55e0d9ef0",
-  "last_pushed_commit": "242af240abc23b91bfe4a72f48e60940fe56d382",
-  "last_updated_utc": "2026-12-02T05:35:00Z",
-  "phase": "UFR003_NONGRAD_COMPLETE_PRESERVATION",
-  "final_package": "the commit that adds records/SHA256SUMS.txt (child of the D-009 P3 commit); SHA256SUMS covers every file under mixdog_unified_003/ except itself and the two live state files records/EXECUTION_STATE.json and records/RESUME_HANDOFF.md",
+  "last_pushed_commit": "7290813afefe6ec35139d212549c57366450335c",
+  "last_updated_utc": "2026-12-02T05:44:00Z",
+  "phase": "UFR003_NONGRAD_COMPLETE",
+  "final_package": {
+    "commit": "7290813afefe6ec35139d212549c57366450335c",
+    "sha256sums": "records/SHA256SUMS.txt, 35 entries; excludes itself and the live state files records/EXECUTION_STATE.json, records/RESUME_HANDOFF.md",
+    "remote_verification": "fresh clone (core.autocrlf=false, depth 1) of origin branch at 7290813: fsck no errors, SHA256SUMS 35/35, pytest 12 passed",
+    "drive_local_mirror": "Claude outputs/MIXDOG/UNIFIED_FOUNDATIONAL_RESEARCH_003/FINAL/UFR003_FINAL_7290813/ (UFR003_FINAL_7290813.zip 131228 B sha256 aa4220f918c34fc1edb0565d59312c5df2818e11c91f0f21c7f7fe028820c061; extracted copy SHA256SUMS 35/35)",
+    "drive_remote_manifest": "UFR003_FINAL_MANIFEST_7290813.txt, Drive file id 19qoicCE9bDS2KQOHk_KtLTltvDggOVek in folder 1sw7zjAhl20UvIJ8Bs4uDtTaSG2pQish6; created via Drive API and read back identical",
+    "drive_limitation": "the Drive API tool can read only files it created; synced mirror ZIPs (FINAL and INTERIM_SNAPSHOTS) were verified locally, not by remote retrieval"
+  },
   "phase_b": {
     "candidate_commit": "6ad0e51b9c6db87485f37fea105c87a433b03b1f",
     "freeze_commit": "b1dd12c0d0c856b5f424868758f43f9dadff82f6",
@@ -54,15 +61,13 @@
     "Post-run audit integrated: docs/02 P7 + U3B-C8..C12 + O6..O8, docs/04, docs/00, DESIGN_LOG D-008, F-011",
     "898106c pushed; final docs/math review (ufr003-final-docs-math-review) FAIL with 7 P2 findings, all accepted and fixed (DESIGN_LOG D-009)",
     "242af24 pushed (ls-remote match); recheck PASS (no P1/P2); 4 remaining P3 fixed",
+    "c339282 final records; 7290813 records/SHA256SUMS.txt (pushed, ls-remote match); remote fresh-clone verification and Drive FINAL preservation (see final_package)",
     "ae5e82c WIP snapshot of all UFR-003 code authored before usage-limit interruption pushed; ls-remote match; fresh remote clone fsck clean",
     "Non-reporting smoke (seeds 999801-999852) executed end-to-end after Study U3-2 crash fix",
     "Contract tests: 7 passed (P0 core/eval boundary, ledger v3 pending-denial/tamper/truncation/artifact-hash anchoring/protected seeds, LF JSON, Shannon EIG = 0.5 logdet reduction, Study U3-2 end-to-end)",
     "Diagnosis: integrated loop never synthesizes (deficit gate witness class blind to (|c1|-E|c1|)c2; variance-PCA Hankel filter loses predictive state); U3-5 world underpowered (n=176/split)"
   ],
-  "in_progress": [
-    "records/SHA256SUMS.txt (LF) final commit/push; fresh-clone checksum verification",
-    "Drive FINAL folder + ZIP in local mirror (separate from INTERIM_SNAPSHOTS); hash manifest uploaded via Drive API and read back"
-  ],
+  "in_progress": [],
   "pending": [],
   "not_in_scope_next_research": "docs/04 section 6 candidates (linear-gauge completion, certify-then-select by D_val MSE, state compression criterion, verdict design); all post-hoc, require fresh-seed preregistration",
   "local_repo_integrity_note": "Local .git has 134 history objects missing (pre-existing, 14 tmp_pack garbage files); HEAD tree complete; remote fresh clone fsck clean. Do not run gc/repack/prune on local repo.",
