@@ -1,0 +1,2076 @@
+{
+  "root": 2200183,
+  "worlds": {
+    "SOW1_s001": {
+      "world_type": "SOW-1",
+      "sigma": 0.01,
+      "kappa": null,
+      "action_perm": [
+        4,
+        3,
+        0,
+        1,
+        5,
+        2
+      ],
+      "seeds": {
+        "spec": 1004658479,
+        "train": 3034962718,
+        "eval_id": 2210620334,
+        "eval_ood": 2055110669,
+        "c5_pos": 45949772,
+        "c5_neg": 1988554296,
+        "transfer": 1901212221,
+        "invariance": 4285800348,
+        "laws": 2968276877,
+        "planning": 1811971287
+      },
+      "arms": {
+        "LC_FULL": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 1.4932044999441132,
+            "cpu_seconds": 1.484375
+          },
+          "metrics": {
+            "slope_mae": 0.001166663650993438,
+            "slope_signed_bias": -0.0005015025255599345,
+            "abs_corr_static": 0.999865393193943,
+            "abs_corr_static_late": 0.9998630180816518,
+            "ood_abs_corr_static": 0.9997146291602851,
+            "nuisance_invariance_rmse": 0.026605544251841584,
+            "laws_macro_f1": 0.9052187028657617,
+            "transfer_nmse": 0.002484316940047353,
+            "abs_corr_filtered": 0.9999532088511998,
+            "abs_corr_filtered_late": 0.9999670591797479,
+            "goal_planning_success": 1.0,
+            "c5_tail_abs_corr_static": 0.9998301610251877,
+            "c5_tail_k1_nmse": 0.00013609008202323267,
+            "k5_nmse_raw": 0.0002640446746764881,
+            "k5_nmse_gated": 0.0002640446746764881,
+            "k8_nmse_raw": 0.00022830644760677432,
+            "k8_nmse_gated": 0.00022830644760677432,
+            "ood_k5_nmse_raw": 0.0007699215346806929,
+            "ood_k5_nmse_gated": 0.0007699215346806929
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "cocycle_pen1e-05",
+            "select_score": 0.00018587250812527424,
+            "cocycle_available": true,
+            "cocycle_slopes": [
+              0.7975482611069405,
+              1.2545020411760042,
+              0.9904637265411111,
+              1.0017949535472639,
+              1.2505871186998692,
+              0.9952915421081147
+            ],
+            "cocycle_resid": 0.0006151492270747405,
+            "cocycle_cond_ratio": 0.007113611879772826,
+            "refine_train_mse": 0.0001371800086487695,
+            "cert_ratio_null": 0.0024280494638638118,
+            "cert_ratio_no_state": 0.0004018433769146199,
+            "cert_action_log_ratio": [
+              -0.043565425836019356,
+              0.006821917154188829,
+              -0.008558413966395114,
+              -0.00865900565662032,
+              0.0032106224577038898,
+              -0.0052880966740139835
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.07258303971059575,
+              -0.04960813929118095,
+              -0.08780856031254915,
+              -0.0672825493328011,
+              -0.046478982495103786,
+              -0.0846483439232078
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "goal_planning_trials_ci": {
+            "k": 40,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 1.0,
+            "lo": 0.9119026971211976,
+            "hi": 1.0
+          },
+          "gauge": {
+            "c1": 0.6608049870912573,
+            "c0": 0.14766642240420008,
+            "n_train_episodes": 108
+          }
+        },
+        "LC_NO_COCYCLE": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.9666740000247955,
+            "cpu_seconds": 0.96875
+          },
+          "metrics": {
+            "slope_mae": 0.0011312875935810356,
+            "slope_signed_bias": -0.0001632814996960034,
+            "abs_corr_static": 0.9998321785837884,
+            "abs_corr_static_late": 0.999811085765838,
+            "ood_abs_corr_static": 0.9997219213820633,
+            "nuisance_invariance_rmse": 0.026593572582728434,
+            "laws_macro_f1": 0.9052187028657617,
+            "transfer_nmse": 0.0024225778550890052,
+            "abs_corr_filtered": 0.9999415028912095,
+            "abs_corr_filtered_late": 0.9999468253388264,
+            "goal_planning_success": 1.0,
+            "c5_tail_abs_corr_static": 0.9998087791250632,
+            "c5_tail_k1_nmse": 0.00015874977878268395,
+            "k5_nmse_raw": 0.0002530495027890965,
+            "k5_nmse_gated": 0.0002530495027890965,
+            "k8_nmse_raw": 0.00020446952174188175,
+            "k8_nmse_gated": 0.00020446952174188175,
+            "ood_k5_nmse_raw": 0.0007679714902330975,
+            "ood_k5_nmse_gated": 0.0007679714902330975
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "identity",
+            "select_score": 0.0001940921251048735,
+            "cocycle_available": false,
+            "cocycle_slopes": [],
+            "cocycle_resid": null,
+            "cocycle_cond_ratio": null,
+            "refine_train_mse": 0.00013869874815013994,
+            "cert_ratio_null": 0.0024581299321288033,
+            "cert_ratio_no_state": 0.0004068217091630667,
+            "cert_action_log_ratio": [
+              -0.02691602984265226,
+              0.018261909548560325,
+              -0.008425114948443979,
+              -0.0151461762645865,
+              -0.0026415253473921416,
+              -0.01045779605814679
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.0475525256966265,
+              -0.05270932876760615,
+              -0.0873656552199841,
+              -0.11491923642372665,
+              -0.062202968601148115,
+              -0.12137715595789147
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "goal_planning_trials_ci": {
+            "k": 40,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 1.0,
+            "lo": 0.9119026971211976,
+            "hi": 1.0
+          },
+          "gauge": {
+            "c1": 0.6608112371517183,
+            "c0": 0.1476646207439839,
+            "n_train_episodes": 108
+          }
+        },
+        "LC_NO_REFINE": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.9482325999997556,
+            "cpu_seconds": 0.9375
+          },
+          "metrics": {
+            "slope_mae": 0.0039300972778284855,
+            "slope_signed_bias": -0.001635392803449413,
+            "abs_corr_static": 0.9998713106792969,
+            "abs_corr_static_late": 0.999877372437801,
+            "ood_abs_corr_static": 0.9997317267392077,
+            "nuisance_invariance_rmse": 0.026470681535198486,
+            "laws_macro_f1": 0.9052187028657617,
+            "transfer_nmse": 0.0022068154407298324,
+            "abs_corr_filtered": 0.99993611325702,
+            "abs_corr_filtered_late": 0.9999421473370818,
+            "goal_planning_success": 1.0,
+            "c5_tail_abs_corr_static": 0.9998180477225893,
+            "c5_tail_k1_nmse": 0.00020681971181754302,
+            "k5_nmse_raw": 0.00029654221951717273,
+            "k5_nmse_gated": 0.00029654221951717273,
+            "k8_nmse_raw": 0.0003397328151959881,
+            "k8_nmse_gated": 0.0003397328151959881,
+            "ood_k5_nmse_raw": 0.0008990189942840004,
+            "ood_k5_nmse_gated": 0.0008990189942840004
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "cocycle_pen0.001",
+            "select_score": 0.00018514590715405007,
+            "cocycle_available": true,
+            "cocycle_slopes": [
+              0.7975482611069405,
+              1.2545020411760042,
+              0.9904637265411111,
+              1.0017949535472639,
+              1.2505871186998692,
+              0.9952915421081147
+            ],
+            "cocycle_resid": 0.0006151492270747405,
+            "cocycle_cond_ratio": 0.007113611879772826,
+            "refine_train_mse": 0.0001580994767853403,
+            "cert_ratio_null": 0.0025470062586495867,
+            "cert_ratio_no_state": 0.0004215307847846337,
+            "cert_action_log_ratio": [
+              -0.024023905725045775,
+              0.014497853470471054,
+              -0.0077933617566085765,
+              -0.01328016433018782,
+              0.03906385428724834,
+              0.022294566026223917
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.04416894107871862,
+              -0.07158172602168517,
+              -0.08582461772353048,
+              -0.05879868594998694,
+              -0.10789665152731136,
+              -0.04695657131377152
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "goal_planning_trials_ci": {
+            "k": 40,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 1.0,
+            "lo": 0.9119026971211976,
+            "hi": 1.0
+          },
+          "gauge": {
+            "c1": 0.6607851295520701,
+            "c0": 0.14765062390508651,
+            "n_train_episodes": 108
+          }
+        },
+        "B2": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.6956971000181511,
+            "cpu_seconds": 0.703125
+          },
+          "metrics": {
+            "slope_mae": 0.0054385631025239784,
+            "slope_signed_bias": 0.00025725453439390256,
+            "abs_corr_static": 0.9996513486310697,
+            "abs_corr_static_late": 0.999559594757687,
+            "ood_abs_corr_static": 0.999662347367814,
+            "nuisance_invariance_rmse": 0.02649595106415439,
+            "laws_macro_f1": 0.9052187028657617,
+            "transfer_nmse": 0.0024064570713435963,
+            "goal_planning_success": 1.0,
+            "c5_tail_abs_corr_static": 0.9997777747799443,
+            "c5_tail_k1_nmse": 0.00103423173789429,
+            "k5_nmse_raw": 0.00037268876017560544,
+            "k5_nmse_gated": 0.00037268876017560544,
+            "k8_nmse_raw": 0.000492233695923415,
+            "k8_nmse_gated": 0.000492233695923415,
+            "ood_k5_nmse_raw": 0.0009662294785677903,
+            "ood_k5_nmse_gated": 0.0009662294785677903
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.0001,
+            "selected_start": "s1_spec_0",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 10,
+            "select_score": -1.4962313786241543,
+            "cert_r2_act": 0.9975990436441349,
+            "cert_r2_state": 0.9995977831268547,
+            "cert_r2_comp2": 0.9987936765207005,
+            "cert_e_act": 0.00042341341184950196,
+            "cert_e_null": 0.17635198191552584,
+            "cert_e_no_state": 1.0526992777263788,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          },
+          "goal_planning_trials_ci": {
+            "k": 40,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 1.0,
+            "lo": 0.9119026971211976,
+            "hi": 1.0
+          },
+          "gauge": {
+            "c1": 0.6608078342328448,
+            "c0": 0.1476657473473137,
+            "n_train_episodes": 108
+          }
+        },
+        "ACOR_V3": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 1.3925985000096262,
+            "cpu_seconds": 1.375
+          },
+          "metrics": {
+            "slope_mae": 0.016574878621501126,
+            "slope_signed_bias": 0.005892080358687861,
+            "abs_corr_static": 0.998885859257851,
+            "abs_corr_static_late": 0.9987559940478786,
+            "ood_abs_corr_static": 0.9993018128178518,
+            "nuisance_invariance_rmse": 0.025900002118911587,
+            "laws_macro_f1": 0.9052187028657617,
+            "transfer_nmse": 0.0025828335328724338,
+            "goal_planning_success": 1.0,
+            "c5_tail_abs_corr_static": 0.9997238777371464,
+            "c5_tail_k1_nmse": 0.004109212156043192,
+            "k5_nmse_raw": 0.0017204821055594264,
+            "k5_nmse_gated": 0.0017204821055594264,
+            "k8_nmse_raw": 0.004052974294509166,
+            "k8_nmse_gated": 0.004052974294509166,
+            "ood_k5_nmse_raw": 0.0021902872572260278,
+            "ood_k5_nmse_gated": 0.0021902872572260278
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.001,
+            "selected_start": "s2_spec_3",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 70,
+            "select_score": -1.4965840047031453,
+            "cert_r2_act": 0.9975925715667041,
+            "cert_r2_state": 0.9995889283444324,
+            "cert_r2_comp2": 0.9988260963230049,
+            "cert_e_act": 0.00043411034860459753,
+            "cert_e_null": 0.18032118529491295,
+            "cert_e_no_state": 1.056045442990089,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          },
+          "goal_planning_trials_ci": {
+            "k": 40,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 1.0,
+            "lo": 0.9119026971211976,
+            "hi": 1.0
+          },
+          "gauge": {
+            "c1": -0.6605066363273283,
+            "c0": 0.1476657473473137,
+            "n_train_episodes": 108
+          }
+        },
+        "DIRECT_KERNEL": {
+          "status": "FITTED",
+          "fit": {
+            "wall_seconds": 0.013210400007665157,
+            "cpu_seconds": 0.015625
+          },
+          "metrics": {
+            "k5_nmse_raw": 0.22427623721732853,
+            "k5_nmse_gated": 0.22427623721732853,
+            "k8_nmse_raw": 0.45498165634816085,
+            "k8_nmse_gated": 0.45498165634816085
+          },
+          "diagnostics": {
+            "selected_reg": 0.1
+          }
+        }
+      }
+    },
+    "SOW1_s008": {
+      "world_type": "SOW-1",
+      "sigma": 0.08,
+      "kappa": null,
+      "action_perm": [
+        4,
+        2,
+        5,
+        3,
+        0,
+        1
+      ],
+      "seeds": {
+        "spec": 469893705,
+        "train": 1871444498,
+        "eval_id": 4073965880,
+        "eval_ood": 2658039630,
+        "c5_pos": 3943886076,
+        "c5_neg": 550901063,
+        "transfer": 699841264,
+        "invariance": 886801492,
+        "laws": 3432684572,
+        "planning": 867464112
+      },
+      "arms": {
+        "LC_FULL": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 1.3233956000767648,
+            "cpu_seconds": 1.328125
+          },
+          "metrics": {
+            "slope_mae": 0.018574593679852702,
+            "slope_signed_bias": 0.0024264516420913207,
+            "abs_corr_static": 0.9898154366007408,
+            "abs_corr_static_late": 0.993270903426813,
+            "ood_abs_corr_static": 0.9610653510839132,
+            "nuisance_invariance_rmse": 0.41743054397008417,
+            "laws_macro_f1": 0.9866666666666667,
+            "transfer_nmse": 0.1608134727852369,
+            "abs_corr_filtered": 0.9919861721366932,
+            "abs_corr_filtered_late": 0.9950802111722786,
+            "goal_planning_success": 0.55,
+            "c5_tail_abs_corr_static": 0.9989104295745799,
+            "c5_tail_k1_nmse": 0.005831629819856141,
+            "k5_nmse_raw": 0.03607791345063108,
+            "k5_nmse_gated": 0.03607791345063108,
+            "k8_nmse_raw": 0.026415464133464836,
+            "k8_nmse_gated": 0.026415464133464836,
+            "ood_k5_nmse_raw": 0.15559161431600574,
+            "ood_k5_nmse_gated": 0.15559161431600574
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "cocycle_pen0.01",
+            "select_score": 0.008549151575855696,
+            "cocycle_available": true,
+            "cocycle_slopes": [
+              0.76687987049781,
+              1.1338790540910408,
+              1.166012171153548,
+              1.2084925754018845,
+              0.9733481574046889,
+              0.9035802881952423
+            ],
+            "cocycle_resid": 0.01637993853874527,
+            "cocycle_cond_ratio": 0.007329510644181363,
+            "refine_train_mse": 0.008557301521993816,
+            "cert_ratio_null": 0.1061602363751904,
+            "cert_ratio_no_state": 0.029011832694453673,
+            "cert_action_log_ratio": [
+              -0.047751501694004495,
+              0.0161829852193955,
+              -0.20595394478019935,
+              0.014594614611945118,
+              -0.0007454830069253483,
+              -0.010611191754890163
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.1085975714922676,
+              -0.10358169079827212,
+              -0.2938640520722378,
+              -0.029243947455168187,
+              -0.056637030164686554,
+              -0.03379176029974545
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "goal_planning_trials_ci": {
+            "k": 22,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 0.55,
+            "lo": 0.3849067945340133,
+            "hi": 0.70741164996012
+          },
+          "gauge": {
+            "c1": -0.5529164939081584,
+            "c0": 0.1854062096327084,
+            "n_train_episodes": 108
+          }
+        },
+        "LC_NO_COCYCLE": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.4571509000379592,
+            "cpu_seconds": 0.46875
+          },
+          "metrics": {
+            "slope_mae": 0.019224337014100923,
+            "slope_signed_bias": 0.004108824590437395,
+            "abs_corr_static": 0.9896284771788175,
+            "abs_corr_static_late": 0.992827474931003,
+            "ood_abs_corr_static": 0.9613700093020787,
+            "nuisance_invariance_rmse": 0.4151586704312405,
+            "laws_macro_f1": 0.9866666666666667,
+            "transfer_nmse": 0.16116502986469275,
+            "abs_corr_filtered": 0.9920032057087477,
+            "abs_corr_filtered_late": 0.9950340235913343,
+            "goal_planning_success": 0.55,
+            "c5_tail_abs_corr_static": 0.9987141733914332,
+            "c5_tail_k1_nmse": 0.0031482973973043895,
+            "k5_nmse_raw": 0.03636062508874454,
+            "k5_nmse_gated": 0.03636062508874454,
+            "k8_nmse_raw": 0.026737984014853115,
+            "k8_nmse_gated": 0.026737984014853115,
+            "ood_k5_nmse_raw": 0.1569609426750046,
+            "ood_k5_nmse_gated": 0.1569609426750046
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "identity",
+            "select_score": 0.008606409477000379,
+            "cocycle_available": false,
+            "cocycle_slopes": [],
+            "cocycle_resid": null,
+            "cocycle_cond_ratio": null,
+            "refine_train_mse": 0.00849782271605385,
+            "cert_ratio_null": 0.10805082059170308,
+            "cert_ratio_no_state": 0.029528498019033327,
+            "cert_action_log_ratio": [
+              -0.050654313505416076,
+              -0.003166896138798892,
+              -0.17245044068949364,
+              0.021002507593761644,
+              0.000263085931869867,
+              -0.012383300768806362
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.1091577401891141,
+              -0.08722105693178761,
+              -0.2751727559483434,
+              -0.03585005361100562,
+              -0.04380338976399759,
+              -0.0389035055923912
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "goal_planning_trials_ci": {
+            "k": 22,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 0.55,
+            "lo": 0.3849067945340133,
+            "hi": 0.70741164996012
+          },
+          "gauge": {
+            "c1": -0.5529521693831824,
+            "c0": 0.18539158516032767,
+            "n_train_episodes": 108
+          }
+        },
+        "LC_NO_REFINE": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.41692049999255687,
+            "cpu_seconds": 0.40625
+          },
+          "metrics": {
+            "slope_mae": 0.02202941761488521,
+            "slope_signed_bias": -0.015138562815881274,
+            "abs_corr_static": 0.9895113371840891,
+            "abs_corr_static_late": 0.9931774467237187,
+            "ood_abs_corr_static": 0.9601688872333981,
+            "nuisance_invariance_rmse": 0.4224580161965628,
+            "laws_macro_f1": 0.9866666666666667,
+            "transfer_nmse": 0.16123182445211104,
+            "abs_corr_filtered": 0.991392995198621,
+            "abs_corr_filtered_late": 0.9944492723694845,
+            "goal_planning_success": 0.575,
+            "c5_tail_abs_corr_static": 0.9991176662687353,
+            "c5_tail_k1_nmse": 0.021354856025377778,
+            "k5_nmse_raw": 0.03499173331639718,
+            "k5_nmse_gated": 0.03499173331639718,
+            "k8_nmse_raw": 0.027324989387396505,
+            "k8_nmse_gated": 0.027324989387396505,
+            "ood_k5_nmse_raw": 0.14125378144818307,
+            "ood_k5_nmse_gated": 0.14125378144818307
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "identity",
+            "select_score": 0.00888112038745773,
+            "cocycle_available": true,
+            "cocycle_slopes": [
+              0.76687987049781,
+              1.1338790540910408,
+              1.166012171153548,
+              1.2084925754018845,
+              0.9733481574046889,
+              0.9035802881952423
+            ],
+            "cocycle_resid": 0.01637993853874527,
+            "cocycle_cond_ratio": 0.007329510644181363,
+            "refine_train_mse": 0.009079794581944356,
+            "cert_ratio_null": 0.10019182386124864,
+            "cert_ratio_no_state": 0.027380764497751467,
+            "cert_action_log_ratio": [
+              -0.0351945269999897,
+              0.1306806690720828,
+              -0.2824720317703528,
+              0.0029725847896378546,
+              -0.002892883468388294,
+              0.00892681586102503
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.09133568118804496,
+              -0.07864004940474341,
+              -0.3571366977123059,
+              -0.02492891379289395,
+              -0.07346315556783622,
+              -0.045889247581218505
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "goal_planning_trials_ci": {
+            "k": 23,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 0.575,
+            "lo": 0.4089005804269633,
+            "hi": 0.7295709687311371
+          },
+          "gauge": {
+            "c1": -0.5526091471544154,
+            "c0": 0.1853987689264842,
+            "n_train_episodes": 108
+          }
+        },
+        "B2": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.3076431999215856,
+            "cpu_seconds": 0.3125
+          },
+          "metrics": {
+            "slope_mae": 0.02202941761488521,
+            "slope_signed_bias": -0.015138562815881274,
+            "abs_corr_static": 0.989511337184089,
+            "abs_corr_static_late": 0.9931774467237187,
+            "ood_abs_corr_static": 0.9601688872333977,
+            "nuisance_invariance_rmse": 0.4224580161965628,
+            "laws_macro_f1": 0.9866666666666667,
+            "transfer_nmse": 0.16123182445211107,
+            "goal_planning_success": 0.6,
+            "c5_tail_abs_corr_static": 0.9991176662687353,
+            "c5_tail_k1_nmse": 0.021422612206796768,
+            "k5_nmse_raw": 0.03636597704834475,
+            "k5_nmse_gated": 0.03636597704834475,
+            "k8_nmse_raw": 0.027930283423263043,
+            "k8_nmse_gated": 0.027930283423263043,
+            "ood_k5_nmse_raw": 0.14506176477044158,
+            "ood_k5_nmse_gated": 0.14506176477044158
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 40,
+            "feature_dim": 40,
+            "selected_reg": 0.0001,
+            "selected_start": "s1_unit_slopes",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 11,
+            "select_score": -1.3326243290425424,
+            "cert_r2_act": 0.8993096373306897,
+            "cert_r2_state": 0.9723434427888139,
+            "cert_r2_comp2": 0.9050491093710034,
+            "cert_e_act": 0.025819012376076294,
+            "cert_e_null": 0.2564198965185151,
+            "cert_e_no_state": 0.9335584389236078,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          },
+          "goal_planning_trials_ci": {
+            "k": 24,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 0.6,
+            "lo": 0.4332670521932967,
+            "hi": 0.7513500134122562
+          },
+          "gauge": {
+            "c1": -0.5551351506945735,
+            "c0": 0.1853987689264842,
+            "n_train_episodes": 108
+          }
+        },
+        "ACOR_V3": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.9681041999720037,
+            "cpu_seconds": 0.96875
+          },
+          "metrics": {
+            "slope_mae": 0.02202941761488521,
+            "slope_signed_bias": -0.015138562815881274,
+            "abs_corr_static": 0.989511337184089,
+            "abs_corr_static_late": 0.9931774467237187,
+            "ood_abs_corr_static": 0.9601688872333977,
+            "nuisance_invariance_rmse": 0.4224580161965628,
+            "laws_macro_f1": 0.9866666666666667,
+            "transfer_nmse": 0.16123182445211107,
+            "goal_planning_success": 0.6,
+            "c5_tail_abs_corr_static": 0.9991176662687353,
+            "c5_tail_k1_nmse": 0.021422612206796768,
+            "k5_nmse_raw": 0.03636597704834475,
+            "k5_nmse_gated": 0.03636597704834475,
+            "k8_nmse_raw": 0.027930283423263043,
+            "k8_nmse_gated": 0.027930283423263043,
+            "ood_k5_nmse_raw": 0.14506176477044158,
+            "ood_k5_nmse_gated": 0.14506176477044158
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 40,
+            "feature_dim": 40,
+            "selected_reg": 0.0001,
+            "selected_start": "s1_unit_slopes",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 11,
+            "select_score": -1.3326243290425424,
+            "cert_r2_act": 0.8993096373306897,
+            "cert_r2_state": 0.9723434427888139,
+            "cert_r2_comp2": 0.9050491093710034,
+            "cert_e_act": 0.025819012376076294,
+            "cert_e_null": 0.2564198965185151,
+            "cert_e_no_state": 0.9335584389236078,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          },
+          "goal_planning_trials_ci": {
+            "k": 24,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 0.6,
+            "lo": 0.4332670521932967,
+            "hi": 0.7513500134122562
+          },
+          "gauge": {
+            "c1": -0.5551351506945735,
+            "c0": 0.1853987689264842,
+            "n_train_episodes": 108
+          }
+        },
+        "DIRECT_KERNEL": {
+          "status": "FITTED",
+          "fit": {
+            "wall_seconds": 0.013711799983866513,
+            "cpu_seconds": 0.015625
+          },
+          "metrics": {
+            "k5_nmse_raw": 0.21337999931424,
+            "k5_nmse_gated": 0.21337999931424,
+            "k8_nmse_raw": 0.28230420143855867,
+            "k8_nmse_gated": 0.28230420143855867
+          },
+          "diagnostics": {
+            "selected_reg": 0.1
+          }
+        }
+      }
+    },
+    "SOW2_s001": {
+      "world_type": "SOW-2",
+      "sigma": 0.01,
+      "kappa": null,
+      "action_perm": [
+        5,
+        1,
+        3,
+        2,
+        4,
+        0
+      ],
+      "seeds": {
+        "spec": 3824249039,
+        "train": 2873248884,
+        "eval_id": 1592783101,
+        "eval_ood": 1557023635,
+        "c5_pos": 3496916353,
+        "c5_neg": 2003905807,
+        "transfer": 3160222749,
+        "invariance": 755915854,
+        "laws": 171462649,
+        "planning": 3885300323
+      },
+      "arms": {
+        "LC_FULL": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 1.9911501000169665,
+            "cpu_seconds": 1.984375
+          },
+          "metrics": {
+            "slope_mae": 0.030700321222582205,
+            "slope_signed_bias": 0.010248914312277091,
+            "abs_corr_static": 0.9977105321791583,
+            "abs_corr_static_late": 0.9977006571996281,
+            "ood_abs_corr_static": 0.997391998957769,
+            "nuisance_invariance_rmse": 0.05866955893266538,
+            "laws_macro_f1": 1.0,
+            "transfer_nmse": 0.004254412693330864,
+            "abs_corr_filtered": 0.9976861525402402,
+            "abs_corr_filtered_late": 0.997515937535702,
+            "goal_planning_success": 1.0,
+            "k5_nmse_raw": 0.004795399785605071,
+            "k5_nmse_gated": 0.004795399785605071,
+            "k8_nmse_raw": 0.007786157861275482,
+            "k8_nmse_gated": 0.007786157861275482,
+            "ood_k5_nmse_raw": 0.005025954704167931,
+            "ood_k5_nmse_gated": 0.005025954704167931
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "cocycle_pen0.0001",
+            "select_score": 0.0003295402067577755,
+            "cocycle_available": true,
+            "cocycle_slopes": [
+              1.3380510764347717,
+              1.0588060167570732,
+              1.2555822251463986,
+              0.9292169840478306,
+              0.7955588527834779,
+              1.0116419315132996
+            ],
+            "cocycle_resid": 0.0010954415215853055,
+            "cocycle_cond_ratio": 0.005890562384068599,
+            "refine_train_mse": 0.00031376059161528454,
+            "cert_ratio_null": 0.008754618091108552,
+            "cert_ratio_no_state": 0.0010174471186007328,
+            "cert_action_log_ratio": [
+              -0.004162311287671047,
+              -0.020472927005686228,
+              0.24066307617727553,
+              -0.03748815375203824,
+              0.1337267829421574,
+              -0.028088851936065272
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.03974978833868789,
+              -0.0728933043740759,
+              -0.13318803161384327,
+              -0.17317317879003677,
+              -0.11250455496515069,
+              -0.10277425689686487
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "goal_planning_trials_ci": {
+            "k": 40,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 1.0,
+            "lo": 0.9119026971211976,
+            "hi": 1.0
+          },
+          "gauge": {
+            "c1": -0.5563459845984042,
+            "c0": 0.15448683931114093,
+            "n_train_episodes": 108
+          }
+        },
+        "LC_NO_COCYCLE": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 1.018778899917379,
+            "cpu_seconds": 1.0
+          },
+          "metrics": {
+            "slope_mae": 0.03544318806214686,
+            "slope_signed_bias": 0.011852087276990572,
+            "abs_corr_static": 0.9968968449305314,
+            "abs_corr_static_late": 0.9968532351927278,
+            "ood_abs_corr_static": 0.9966991926938984,
+            "nuisance_invariance_rmse": 0.05837123935054494,
+            "laws_macro_f1": 1.0,
+            "transfer_nmse": 0.004645332818170934,
+            "abs_corr_filtered": 0.9969099706399658,
+            "abs_corr_filtered_late": 0.9966696523434176,
+            "goal_planning_success": 1.0,
+            "k5_nmse_raw": 0.006181101902813142,
+            "k5_nmse_gated": 0.006181101902813142,
+            "k8_nmse_raw": 0.010135931155008127,
+            "k8_nmse_gated": 0.010135931155008127,
+            "ood_k5_nmse_raw": 0.006425968798059213,
+            "ood_k5_nmse_gated": 0.006425968798059213
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "identity",
+            "select_score": 0.0003317365437077021,
+            "cocycle_available": false,
+            "cocycle_slopes": [],
+            "cocycle_resid": null,
+            "cocycle_cond_ratio": null,
+            "refine_train_mse": 0.0003280782833750129,
+            "cert_ratio_null": 0.00903366569609636,
+            "cert_ratio_no_state": 0.0010498775660163241,
+            "cert_action_log_ratio": [
+              -0.0031393185286164044,
+              -0.017579290028192543,
+              0.297291548012181,
+              -0.03896062458532987,
+              0.1690826579429605,
+              -0.028080530602827804
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.07525539202084065,
+              -0.08794960398475204,
+              -0.16230939388465784,
+              -0.15628584909898985,
+              -0.12002275502312139,
+              -0.10467540720651192
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "goal_planning_trials_ci": {
+            "k": 40,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 1.0,
+            "lo": 0.9119026971211976,
+            "hi": 1.0
+          },
+          "gauge": {
+            "c1": -0.5559038894013744,
+            "c0": 0.15446254055177008,
+            "n_train_episodes": 108
+          }
+        },
+        "LC_NO_REFINE": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.9475455000065267,
+            "cpu_seconds": 0.921875
+          },
+          "metrics": {
+            "slope_mae": 0.03335538779925851,
+            "slope_signed_bias": 0.012169832270922276,
+            "abs_corr_static": 0.9968321729024721,
+            "abs_corr_static_late": 0.9967928638454769,
+            "ood_abs_corr_static": 0.9968479521521887,
+            "nuisance_invariance_rmse": 0.0588558426193715,
+            "laws_macro_f1": 0.9733333333333334,
+            "transfer_nmse": 0.004376676482355729,
+            "abs_corr_filtered": 0.997018775432954,
+            "abs_corr_filtered_late": 0.9968355768742043,
+            "goal_planning_success": 1.0,
+            "k5_nmse_raw": 0.0062705838376714285,
+            "k5_nmse_gated": 0.0062705838376714285,
+            "k8_nmse_raw": 0.011339022186713251,
+            "k8_nmse_gated": 0.011339022186713251,
+            "ood_k5_nmse_raw": 0.006474239137336548,
+            "ood_k5_nmse_gated": 0.006474239137336548
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "cocycle_pen0.0001",
+            "select_score": 0.0002802629345462033,
+            "cocycle_available": true,
+            "cocycle_slopes": [
+              1.3380510764347717,
+              1.0588060167570732,
+              1.2555822251463986,
+              0.9292169840478306,
+              0.7955588527834779,
+              1.0116419315132996
+            ],
+            "cocycle_resid": 0.0010954415215853055,
+            "cocycle_cond_ratio": 0.005890562384068599,
+            "refine_train_mse": 0.00038040692517075426,
+            "cert_ratio_null": 0.010093331190436698,
+            "cert_ratio_no_state": 0.0011730301230641527,
+            "cert_action_log_ratio": [
+              -0.01283489131772883,
+              -0.0361917349958866,
+              0.24920312513103074,
+              -0.010195608593483894,
+              0.13146183385681834,
+              -0.028657978016318527
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.01296499360245181,
+              -0.038133958221653726,
+              -0.23399366937162572,
+              -0.13595832173569536,
+              -0.21263980951566586,
+              -0.10712252862872193
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "goal_planning_trials_ci": {
+            "k": 40,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 1.0,
+            "lo": 0.9119026971211976,
+            "hi": 1.0
+          },
+          "gauge": {
+            "c1": -0.5557838536054701,
+            "c0": 0.15441822529840563,
+            "n_train_episodes": 108
+          }
+        },
+        "B2": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.862806599936448,
+            "cpu_seconds": 0.859375
+          },
+          "metrics": {
+            "slope_mae": 0.11424851456026182,
+            "slope_signed_bias": 0.044057488200354565,
+            "abs_corr_static": 0.9673630353746862,
+            "abs_corr_static_late": 0.9668984191516823,
+            "ood_abs_corr_static": 0.970805662294884,
+            "nuisance_invariance_rmse": 0.048842763387640216,
+            "laws_macro_f1": 0.9664367816091955,
+            "transfer_nmse": 0.04362966010434627,
+            "goal_planning_success": 0.925,
+            "k5_nmse_raw": 0.05470276798825968,
+            "k5_nmse_gated": 0.05470276798825968,
+            "k8_nmse_raw": 0.07828034231943758,
+            "k8_nmse_gated": 0.07828034231943758,
+            "ood_k5_nmse_raw": 0.059302910660083696,
+            "ood_k5_nmse_gated": 0.059302910660083696
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.0001,
+            "selected_start": "s1_spec_1",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 60,
+            "select_score": -1.4894981742622306,
+            "cert_r2_act": 0.9937737972509114,
+            "cert_r2_state": 0.9991129201321665,
+            "cert_r2_comp2": 0.9956525651590702,
+            "cert_e_act": 0.0015130485163373625,
+            "cert_e_null": 0.24301304941584995,
+            "cert_e_no_state": 1.7056508339351495,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          },
+          "goal_planning_trials_ci": {
+            "k": 37,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 0.925,
+            "lo": 0.796135251267101,
+            "hi": 0.9842578201489585
+          },
+          "gauge": {
+            "c1": -0.5368647470776902,
+            "c0": 0.15443801715434105,
+            "n_train_episodes": 108
+          }
+        },
+        "ACOR_V3": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 1.4566358999582008,
+            "cpu_seconds": 1.4375
+          },
+          "metrics": {
+            "slope_mae": 0.03275333053641346,
+            "slope_signed_bias": 0.009948022234195589,
+            "abs_corr_static": 0.9969610501266998,
+            "abs_corr_static_late": 0.9968891764114117,
+            "ood_abs_corr_static": 0.9967492545329885,
+            "nuisance_invariance_rmse": 0.05854519396954004,
+            "laws_macro_f1": 0.9733333333333334,
+            "transfer_nmse": 0.0050775018804719825,
+            "goal_planning_success": 1.0,
+            "k5_nmse_raw": 0.0064323940737281435,
+            "k5_nmse_gated": 0.0064323940737281435,
+            "k8_nmse_raw": 0.009032580811872939,
+            "k8_nmse_gated": 0.009032580811872939,
+            "ood_k5_nmse_raw": 0.006515269498623128,
+            "ood_k5_nmse_gated": 0.006515269498623128
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.0001,
+            "selected_start": "s2_spec_5",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 120,
+            "select_score": -1.493713717784753,
+            "cert_r2_act": 0.9941904122886354,
+            "cert_r2_state": 0.9990532747631181,
+            "cert_r2_comp2": 0.9971817864170296,
+            "cert_e_act": 0.0012856998502539462,
+            "cert_e_null": 0.2213065563566376,
+            "cert_e_no_state": 1.3580496221781673,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          },
+          "goal_planning_trials_ci": {
+            "k": 40,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 1.0,
+            "lo": 0.9119026971211976,
+            "hi": 1.0
+          },
+          "gauge": {
+            "c1": 0.5561716324353175,
+            "c0": 0.15443801715434105,
+            "n_train_episodes": 108
+          }
+        },
+        "DIRECT_KERNEL": {
+          "status": "FITTED",
+          "fit": {
+            "wall_seconds": 0.009460800094529986,
+            "cpu_seconds": 0.015625
+          },
+          "metrics": {
+            "k5_nmse_raw": 0.23816512160924821,
+            "k5_nmse_gated": 0.23816512160924821,
+            "k8_nmse_raw": 0.4468797645083316,
+            "k8_nmse_gated": 0.4468797645083316
+          },
+          "diagnostics": {
+            "selected_reg": 0.1
+          }
+        }
+      }
+    },
+    "SOW3_s001": {
+      "world_type": "SOW-3",
+      "sigma": 0.01,
+      "kappa": null,
+      "action_perm": [
+        4,
+        2,
+        0,
+        1,
+        5,
+        3
+      ],
+      "seeds": {
+        "spec": 660000307,
+        "train": 1270374532,
+        "eval_id": 3006063211,
+        "eval_ood": 2659099011,
+        "c5_pos": 25177811,
+        "c5_neg": 1959856235,
+        "transfer": 3438685727,
+        "invariance": 3067612682,
+        "laws": 3181756475,
+        "planning": 3051461098
+      },
+      "arms": {
+        "LC_FULL": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 1.4566635000519454,
+            "cpu_seconds": 1.453125
+          },
+          "metrics": {
+            "slope_mae": 0.015444323943920646,
+            "slope_signed_bias": -0.008211151635611572,
+            "abs_corr_static": 0.9742458035053122,
+            "abs_corr_static_late": 0.959941290062747,
+            "ood_abs_corr_static": 0.9906198802720891,
+            "nuisance_invariance_rmse": 0.1434957465475465,
+            "laws_macro_f1": 1.0,
+            "transfer_nmse": 0.02015731053198649,
+            "abs_corr_filtered": 0.9979904402835186,
+            "abs_corr_filtered_late": 0.9977524588212457,
+            "goal_planning_success": 0.975,
+            "c5_tail_abs_corr_static": 0.9898973618519007,
+            "c5_tail_k1_nmse": 0.02756798428497189,
+            "k5_nmse_raw": 0.003093678706328382,
+            "k5_nmse_gated": 0.003093678706328382,
+            "k8_nmse_raw": 0.0050384623035371594,
+            "k8_nmse_gated": 0.0050384623035371594,
+            "ood_k5_nmse_raw": 0.009255878651138631,
+            "ood_k5_nmse_gated": 0.009255878651138631
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "cocycle_pen0.0001",
+            "select_score": 0.0014637942330961672,
+            "cocycle_available": true,
+            "cocycle_slopes": [
+              0.7959439019260719,
+              1.0814177645281873,
+              1.0002594339118822,
+              0.9018734129467619,
+              1.1094349656201432,
+              1.2297465880173104
+            ],
+            "cocycle_resid": 0.002671411261270865,
+            "cocycle_cond_ratio": 0.007255052059965424,
+            "refine_train_mse": 0.0012751971736331591,
+            "cert_ratio_null": 0.01623638432265189,
+            "cert_ratio_no_state": 0.003408528715292804,
+            "cert_action_log_ratio": [
+              0.0009928169699860935,
+              -0.1450659984425923,
+              0.009838907517460626,
+              -0.019368916982756074,
+              -0.02204086076287261,
+              0.1821974593915314
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.042281925971380335,
+              -0.18867510971183665,
+              -0.02156778454047159,
+              -0.14840627757145883,
+              -0.050634989334406015,
+              -0.14240379145408974
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "goal_planning_trials_ci": {
+            "k": 39,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 0.975,
+            "lo": 0.8684141415172343,
+            "hi": 0.9993672550679505
+          },
+          "gauge": {
+            "c1": -0.5695371270099276,
+            "c0": 0.2243990365207328,
+            "n_train_episodes": 108
+          }
+        },
+        "LC_NO_COCYCLE": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.6812876999611035,
+            "cpu_seconds": 0.6875
+          },
+          "metrics": {
+            "slope_mae": 0.02185250507917162,
+            "slope_signed_bias": -0.010102994369021512,
+            "abs_corr_static": 0.9684374815970449,
+            "abs_corr_static_late": 0.9522661120531216,
+            "ood_abs_corr_static": 0.9898590927102432,
+            "nuisance_invariance_rmse": 0.1438776574574073,
+            "laws_macro_f1": 1.0,
+            "transfer_nmse": 0.022324609218298545,
+            "abs_corr_filtered": 0.9959003703846737,
+            "abs_corr_filtered_late": 0.9951041365632821,
+            "goal_planning_success": 0.975,
+            "c5_tail_abs_corr_static": 0.9883846915220517,
+            "c5_tail_k1_nmse": 0.03413019032116344,
+            "k5_nmse_raw": 0.005200321478295561,
+            "k5_nmse_gated": 0.005200321478295561,
+            "k8_nmse_raw": 0.008862394550693528,
+            "k8_nmse_gated": 0.008862394550693528,
+            "ood_k5_nmse_raw": 0.010759089414290485,
+            "ood_k5_nmse_gated": 0.010759089414290485
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "identity",
+            "select_score": 0.0015241706737276716,
+            "cocycle_available": false,
+            "cocycle_slopes": [],
+            "cocycle_resid": null,
+            "cocycle_cond_ratio": null,
+            "refine_train_mse": 0.0014212467656121658,
+            "cert_ratio_null": 0.019028635119382638,
+            "cert_ratio_no_state": 0.0039947101477979365,
+            "cert_action_log_ratio": [
+              0.014374195820881312,
+              -0.21604887293571567,
+              0.011559633542592722,
+              -0.049777906643742896,
+              -0.06643858957590489,
+              0.19831793559456676
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.18831770979219395,
+              -0.28496543417874615,
+              -0.021731345434919523,
+              -0.33363823880642496,
+              -0.14435026829423653,
+              -0.20287495715829112
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "goal_planning_trials_ci": {
+            "k": 39,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 0.975,
+            "lo": 0.8684141415172343,
+            "hi": 0.9993672550679505
+          },
+          "gauge": {
+            "c1": -0.5700261049654329,
+            "c0": 0.22465312858140415,
+            "n_train_episodes": 108
+          }
+        },
+        "LC_NO_REFINE": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.4184958999976516,
+            "cpu_seconds": 0.421875
+          },
+          "metrics": {
+            "slope_mae": 0.05329204881966106,
+            "slope_signed_bias": -0.027884521386002798,
+            "abs_corr_static": 0.9672469426579102,
+            "abs_corr_static_late": 0.9525571999864392,
+            "ood_abs_corr_static": 0.9855859149420536,
+            "nuisance_invariance_rmse": 0.14777754461876222,
+            "laws_macro_f1": 1.0,
+            "transfer_nmse": 0.031633003472735836,
+            "abs_corr_filtered": 0.9881140263881698,
+            "abs_corr_filtered_late": 0.9870507565425889,
+            "goal_planning_success": 0.975,
+            "c5_tail_abs_corr_static": 0.9901138742342853,
+            "c5_tail_k1_nmse": 0.025952252851826386,
+            "k5_nmse_raw": 0.024909483809743897,
+            "k5_nmse_gated": 0.024909483809743897,
+            "k8_nmse_raw": 0.05069161647526433,
+            "k8_nmse_gated": 0.05069161647526433,
+            "ood_k5_nmse_raw": 0.02725216367928845,
+            "ood_k5_nmse_gated": 0.02725216367928845
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "cocycle_pen1e-05",
+            "select_score": 0.0018520307408125625,
+            "cocycle_available": true,
+            "cocycle_slopes": [
+              0.7959439019260719,
+              1.0814177645281873,
+              1.0002594339118822,
+              0.9018734129467619,
+              1.1094349656201432,
+              1.2297465880173104
+            ],
+            "cocycle_resid": 0.002671411261270865,
+            "cocycle_cond_ratio": 0.007255052059965424,
+            "refine_train_mse": 0.0015284828755920525,
+            "cert_ratio_null": 0.020029574401333676,
+            "cert_ratio_no_state": 0.004204838844987918,
+            "cert_action_log_ratio": [
+              0.013632795790340125,
+              -0.10582353288609708,
+              0.003262850487559377,
+              -0.0014845271068894639,
+              0.048372997143790654,
+              0.2038964156324693
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.06540346068010687,
+              -0.14190078651359553,
+              -0.013781690678931268,
+              -0.0866949911433602,
+              -0.08699928162761729,
+              -0.14587810980014282
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "goal_planning_trials_ci": {
+            "k": 39,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 0.975,
+            "lo": 0.8684141415172343,
+            "hi": 0.9993672550679505
+          },
+          "gauge": {
+            "c1": -0.5649807004322001,
+            "c0": 0.22376267698661015,
+            "n_train_episodes": 108
+          }
+        },
+        "B2": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.4207549999700859,
+            "cpu_seconds": 0.421875
+          },
+          "metrics": {
+            "slope_mae": 0.11299309118278798,
+            "slope_signed_bias": -0.05582956775770374,
+            "abs_corr_static": 0.9109793261472681,
+            "abs_corr_static_late": 0.8873483994744887,
+            "ood_abs_corr_static": 0.9591028974861935,
+            "nuisance_invariance_rmse": 0.15766139901760967,
+            "laws_macro_f1": 0.7755555555555556,
+            "transfer_nmse": 0.08305904211363609,
+            "goal_planning_success": 1.0,
+            "c5_tail_abs_corr_static": 0.9827806815582931,
+            "c5_tail_k1_nmse": 0.11994430745528224,
+            "k5_nmse_raw": 0.10035081119509576,
+            "k5_nmse_gated": 0.10035081119509576,
+            "k8_nmse_raw": 0.19311841443876315,
+            "k8_nmse_gated": 0.19311841443876315,
+            "ood_k5_nmse_raw": 0.10264419541065363,
+            "ood_k5_nmse_gated": 0.10264419541065363
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.0001,
+            "selected_start": "s1_spec_1",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 34,
+            "select_score": -1.456400209128887,
+            "cert_r2_act": 0.9332789566555433,
+            "cert_r2_state": 0.9859413104311792,
+            "cert_r2_comp2": 0.9515904166178976,
+            "cert_e_act": 0.01402682627657297,
+            "cert_e_null": 0.21023091926421955,
+            "cert_e_no_state": 0.9977335517587259,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          },
+          "goal_planning_trials_ci": {
+            "k": 40,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 1.0,
+            "lo": 0.9119026971211976,
+            "hi": 1.0
+          },
+          "gauge": {
+            "c1": -0.5498808015638628,
+            "c0": 0.2243601815330872,
+            "n_train_episodes": 108
+          }
+        },
+        "ACOR_V3": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.7644465999910608,
+            "cpu_seconds": 0.734375
+          },
+          "metrics": {
+            "slope_mae": 0.11755028799929612,
+            "slope_signed_bias": -0.0420723290631411,
+            "abs_corr_static": 0.9090821101064822,
+            "abs_corr_static_late": 0.8821271961320476,
+            "ood_abs_corr_static": 0.9542668688347992,
+            "nuisance_invariance_rmse": 0.15291859094162666,
+            "laws_macro_f1": 1.0,
+            "transfer_nmse": 0.07893067768044178,
+            "goal_planning_success": 0.975,
+            "c5_tail_abs_corr_static": 0.9856904793050228,
+            "c5_tail_k1_nmse": 0.3000762625856727,
+            "k5_nmse_raw": 0.11332381282365801,
+            "k5_nmse_gated": 0.11332381282365801,
+            "k8_nmse_raw": 0.17779493552940756,
+            "k8_nmse_gated": 0.17779493552940756,
+            "ood_k5_nmse_raw": 0.10743772885720168,
+            "ood_k5_nmse_gated": 0.10743772885720168
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.01,
+            "selected_start": "s2_unit_slopes",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 94,
+            "select_score": -1.472767656768402,
+            "cert_r2_act": 0.9657334540804718,
+            "cert_r2_state": 0.993065263683266,
+            "cert_r2_comp2": 0.9771410954654953,
+            "cert_e_act": 0.00754523601934212,
+            "cert_e_null": 0.22019248852981627,
+            "cert_e_no_state": 1.0880350275373734,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          },
+          "goal_planning_trials_ci": {
+            "k": 39,
+            "n_valid": 40,
+            "n_total": 40,
+            "rate": 0.975,
+            "lo": 0.8684141415172343,
+            "hi": 0.9993672550679505
+          },
+          "gauge": {
+            "c1": 0.5506837553118495,
+            "c0": 0.2243601815330872,
+            "n_train_episodes": 108
+          }
+        },
+        "DIRECT_KERNEL": {
+          "status": "FITTED",
+          "fit": {
+            "wall_seconds": 0.01339499989990145,
+            "cpu_seconds": 0.015625
+          },
+          "metrics": {
+            "k5_nmse_raw": 0.34106151550892927,
+            "k5_nmse_gated": 0.34106151550892927,
+            "k8_nmse_raw": 0.6633461826953777,
+            "k8_nmse_gated": 0.6633461826953777
+          },
+          "diagnostics": {
+            "selected_reg": 0.1
+          }
+        }
+      }
+    },
+    "SOW4_s001": {
+      "world_type": "SOW-4",
+      "sigma": 0.01,
+      "kappa": null,
+      "action_perm": [
+        4,
+        1,
+        0,
+        2,
+        3,
+        5
+      ],
+      "seeds": {
+        "spec": 3052719920,
+        "train": 585231176,
+        "eval_id": 2169618812,
+        "eval_ood": 2066040685,
+        "c5_pos": 4194726690,
+        "c5_neg": 1550975625,
+        "transfer": 726579932,
+        "invariance": 475733477,
+        "laws": 3527719334,
+        "planning": 3321349457
+      },
+      "arms": {
+        "LC_FULL": {
+          "status": "ABSTAIN",
+          "fit": {
+            "wall_seconds": 9.712987000006251,
+            "cpu_seconds": 9.6875
+          },
+          "metrics": {},
+          "diagnostics": {
+            "status": "ABSTAIN",
+            "reason": "no_dual_excitation_on_cert",
+            "measurement_status": "ABSTAIN",
+            "selected_candidate": "identity",
+            "select_score": 0.580297891199342,
+            "cocycle_available": true,
+            "cocycle_slopes": [
+              0.25885551037684884,
+              0.1503391015658,
+              0.23883183608445316,
+              0.7073971295399295,
+              1.4675162556105954,
+              0.52406923177865
+            ],
+            "cocycle_resid": 1.0500915627277632,
+            "cocycle_cond_ratio": 0.008778933654048469,
+            "refine_train_mse": 0.4381372869991356,
+            "cert_ratio_null": 1.302436551915203,
+            "cert_ratio_no_state": 1.2309727057212951,
+            "cert_action_log_ratio": [
+              -6.047308330324739,
+              0.0003510457918840821,
+              -14.440854687621645,
+              0.027954339323124775,
+              0.2793848903983526,
+              -0.009268501654066409
+            ],
+            "cert_action_log_ratio_lo": [
+              -7.24429538179744,
+              0.0001571555686015676,
+              -15.963570308921614,
+              0.02045157541292666,
+              0.21322254153519574,
+              -0.019283551776464555
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          }
+        },
+        "B2": {
+          "status": "ABSTAIN",
+          "fit": {
+            "wall_seconds": 0.4453789000399411,
+            "cpu_seconds": 0.4375
+          },
+          "metrics": {},
+          "diagnostics": {
+            "status": "ABSTAIN",
+            "reason": "failed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.0001,
+            "selected_start": "s1_spec_0",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 38,
+            "select_score": -0.030202675398733114,
+            "cert_r2_act": 0.14670736764288084,
+            "cert_r2_state": 0.19332858426879906,
+            "cert_r2_comp2": -0.46655020628770294,
+            "cert_e_act": 0.842731921839954,
+            "cert_e_null": 0.9876235770511783,
+            "cert_e_no_state": 1.0447028435686745,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          }
+        },
+        "ACOR_V3": {
+          "status": "ABSTAIN",
+          "fit": {
+            "wall_seconds": 0.9318930000299588,
+            "cpu_seconds": 0.9375
+          },
+          "metrics": {},
+          "diagnostics": {
+            "status": "ABSTAIN",
+            "reason": "failed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.0001,
+            "selected_start": "s1_spec_0",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 38,
+            "select_score": -0.030202675398733114,
+            "cert_r2_act": 0.14670736764288084,
+            "cert_r2_state": 0.19332858426879906,
+            "cert_r2_comp2": -0.46655020628770294,
+            "cert_e_act": 0.842731921839954,
+            "cert_e_null": 0.9876235770511783,
+            "cert_e_no_state": 1.0447028435686745,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          }
+        }
+      }
+    },
+    "SOW5_k1_s001": {
+      "world_type": "SOW-5",
+      "sigma": 0.01,
+      "kappa": 1.0,
+      "action_perm": [
+        4,
+        0,
+        3,
+        2,
+        1,
+        5
+      ],
+      "seeds": {
+        "spec": 926476885,
+        "train": 2768402585,
+        "eval_id": 372871876,
+        "eval_ood": 3793180367,
+        "c5_pos": 2190154327,
+        "c5_neg": 1870031589,
+        "transfer": 2375025140,
+        "invariance": 937779746,
+        "laws": 2300427936,
+        "planning": 2220991183
+      },
+      "arms": {
+        "LC_FULL": {
+          "status": "ABSTAIN",
+          "fit": {
+            "wall_seconds": 1.5205245000543073,
+            "cpu_seconds": 1.515625
+          },
+          "metrics": {},
+          "diagnostics": {
+            "status": "ABSTAIN",
+            "reason": "joint_affine_conjugacy_falsified_actions[5]",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "cocycle_pen1e-05",
+            "select_score": 0.0005726477370050219,
+            "cocycle_available": true,
+            "cocycle_slopes": [
+              0.8068540528426361,
+              0.9999677413081637,
+              1.2418353232337254,
+              1.0323928070114765,
+              0.9623517854803058,
+              1.304734675025001
+            ],
+            "cocycle_resid": 0.0007574541643072546,
+            "cocycle_cond_ratio": 0.007192514410451749,
+            "refine_train_mse": 0.00032901287307969215,
+            "cert_ratio_null": 0.005927653295444996,
+            "cert_ratio_no_state": 0.001012875471378793,
+            "cert_action_log_ratio": [
+              0.004574722350290207,
+              0.016661949030720408,
+              0.4408657181854511,
+              0.06528812190710577,
+              0.0299132796401118,
+              0.6705115954006354
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.04084499194603967,
+              -0.02339975215836479,
+              0.21476514716662076,
+              0.0034569284402185337,
+              -0.005649588701361127,
+              0.3769250923140944
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          }
+        },
+        "B2": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.5214534000260755,
+            "cpu_seconds": 0.53125
+          },
+          "metrics": {},
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.0001,
+            "selected_start": "s1_spec_0",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 18,
+            "select_score": -1.4908906626837868,
+            "cert_r2_act": 0.9934342282962985,
+            "cert_r2_state": 0.9988196622486759,
+            "cert_r2_comp2": 0.9943534020425311,
+            "cert_e_act": 0.0010828254560411553,
+            "cert_e_null": 0.1649197542812361,
+            "cert_e_no_state": 0.9173861081935392,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          }
+        },
+        "ACOR_V3": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 1.0392762999981642,
+            "cpu_seconds": 1.0
+          },
+          "metrics": {},
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.001,
+            "selected_start": "s2_spec_0",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 78,
+            "select_score": -1.4929719943338635,
+            "cert_r2_act": 0.9923937536184158,
+            "cert_r2_state": 0.9986410185042695,
+            "cert_r2_comp2": 0.9951912750934093,
+            "cert_e_act": 0.001308663945858554,
+            "cert_e_null": 0.1720512168823515,
+            "cert_e_no_state": 0.9629740728405264,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          }
+        }
+      }
+    },
+    "SOW5_k4_s001": {
+      "world_type": "SOW-5",
+      "sigma": 0.01,
+      "kappa": 4.0,
+      "action_perm": [
+        0,
+        1,
+        4,
+        5,
+        2,
+        3
+      ],
+      "seeds": {
+        "spec": 3282871032,
+        "train": 3149770759,
+        "eval_id": 1610936820,
+        "eval_ood": 957701245,
+        "c5_pos": 3849094598,
+        "c5_neg": 1354581498,
+        "transfer": 111835812,
+        "invariance": 1449871128,
+        "laws": 3770200561,
+        "planning": 158343993
+      },
+      "arms": {
+        "LC_FULL": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 1.2760020999703556,
+            "cpu_seconds": 1.28125
+          },
+          "metrics": {},
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "cocycle_pen0.0001",
+            "select_score": 0.0017566215610086654,
+            "cocycle_available": true,
+            "cocycle_slopes": [
+              0.9840572918079408,
+              0.9101629405773894,
+              0.803156727835583,
+              1.3250206267622535,
+              1.0870014954355882,
+              1.2280853381967045
+            ],
+            "cocycle_resid": 0.001842677943712659,
+            "cocycle_cond_ratio": 0.007938443575778754,
+            "refine_train_mse": 0.000728656818037921,
+            "cert_ratio_null": 0.013692101434563925,
+            "cert_ratio_no_state": 0.00235813688655499,
+            "cert_action_log_ratio": [
+              0.022537130613494476,
+              0.31433811121568794,
+              0.15293831099262514,
+              0.20476910472127927,
+              0.0314271373523357,
+              0.4227908109128079
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.07246016195716068,
+              0.11544401650414055,
+              0.10143222691690859,
+              0.024598928915547658,
+              -0.2305110253041115,
+              -0.05103620492816258
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          }
+        },
+        "B2": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.25117890001274645,
+            "cpu_seconds": 0.25
+          },
+          "metrics": {},
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.0001,
+            "selected_start": "s1_spec_4",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 25,
+            "select_score": -1.476922622823989,
+            "cert_r2_act": 0.9847833365320251,
+            "cert_r2_state": 0.9973710445734572,
+            "cert_r2_comp2": 0.9827261271562195,
+            "cert_e_act": 0.002357065319854538,
+            "cert_e_null": 0.15490027263961195,
+            "cert_e_no_state": 0.8965786547983067,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          }
+        },
+        "ACOR_V3": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.9334253000561148,
+            "cpu_seconds": 0.9375
+          },
+          "metrics": {},
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.001,
+            "selected_start": "s2_spec_0",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 85,
+            "select_score": -1.4820944695445377,
+            "cert_r2_act": 0.9894781559142339,
+            "cert_r2_state": 0.9980944987270475,
+            "cert_r2_comp2": 0.9892161223030557,
+            "cert_e_act": 0.0016305468144622325,
+            "cert_e_null": 0.15496777952336613,
+            "cert_e_no_state": 0.8557049200684919,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          }
+        }
+      }
+    },
+    "SOW6_abelian_s001": {
+      "world_type": "SOW-6",
+      "sigma": 0.01,
+      "kappa": null,
+      "action_perm": [
+        3,
+        2,
+        0,
+        1,
+        5,
+        4
+      ],
+      "seeds": {
+        "spec": 1333596663,
+        "train": 1381120096,
+        "eval_id": 2305556547,
+        "eval_ood": 585519483,
+        "c5_pos": 1270242803,
+        "c5_neg": 266946628,
+        "transfer": 87285342,
+        "invariance": 2197519976,
+        "laws": 670802894,
+        "planning": 1852528340
+      },
+      "arms": {
+        "LC_FULL": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 2.576487999991514,
+            "cpu_seconds": 2.578125
+          },
+          "metrics": {
+            "slope_mae": 0.010216888023396173,
+            "slope_signed_bias": 0.002817628101838813,
+            "abs_corr_static": 0.9880541465721963,
+            "abs_corr_static_late": 0.9911850865578212,
+            "ood_abs_corr_static": 0.9546297639342778,
+            "nuisance_invariance_rmse": 0.42431030976074563,
+            "laws_macro_f1": 0.9076923076923077,
+            "transfer_nmse": 0.1332008547725014,
+            "abs_corr_filtered": 0.9881753429597343,
+            "abs_corr_filtered_late": 0.9913285817872376,
+            "k5_nmse_raw": 0.02210743837496645,
+            "k5_nmse_gated": 0.02210743837496645,
+            "k8_nmse_raw": 0.016658099294274416,
+            "k8_nmse_gated": 0.016658099294274416,
+            "ood_k5_nmse_raw": 0.09178991355695068,
+            "ood_k5_nmse_gated": 0.09178991355695068
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "structure_not_falsified_on_cert",
+            "measurement_status": "APPROVED",
+            "selected_candidate": "cocycle_pen0.01",
+            "select_score": 0.00016981318790871907,
+            "cocycle_available": true,
+            "cocycle_slopes": [
+              0.9830210341946212,
+              1.019143238052799,
+              0.9893999643022522,
+              0.9852115316564154,
+              0.9779110304953491,
+              1.0083984165477489
+            ],
+            "cocycle_resid": 0.0002863734068130012,
+            "cocycle_cond_ratio": 0.0002626917909722965,
+            "refine_train_mse": 0.0001282624425225201,
+            "cert_ratio_null": 0.0022535675357383753,
+            "cert_ratio_no_state": 0.0007412235898593074,
+            "cert_action_log_ratio": [
+              0.018290723102246505,
+              -0.031334876846595944,
+              0.010694061235559299,
+              -0.016925108538101724,
+              0.06501636042674419,
+              0.00881617613007039
+            ],
+            "cert_action_log_ratio_lo": [
+              -0.019818628338756375,
+              -0.0648793067618372,
+              -0.01364513330529721,
+              -0.10240305245377905,
+              -0.037055489501763135,
+              -0.05090229047813917
+            ],
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE"
+          },
+          "gauge": {
+            "c1": -0.6277957908699162,
+            "c0": 0.19480970434206477,
+            "n_train_episodes": 108
+          }
+        },
+        "B2": {
+          "status": "APPROVED",
+          "fit": {
+            "wall_seconds": 0.7396059000166133,
+            "cpu_seconds": 0.734375
+          },
+          "metrics": {
+            "slope_mae": 0.002277056837648802,
+            "slope_signed_bias": -0.0018257372778747727,
+            "abs_corr_static": 0.9880599280977668,
+            "abs_corr_static_late": 0.9913756749295788,
+            "ood_abs_corr_static": 0.9546696121764275,
+            "nuisance_invariance_rmse": 0.42836412806558166,
+            "laws_macro_f1": 0.9076923076923077,
+            "transfer_nmse": 0.13897531430436774,
+            "k5_nmse_raw": 0.022032837564799228,
+            "k5_nmse_gated": 0.022032837564799228,
+            "k8_nmse_raw": 0.017501814488577055,
+            "k8_nmse_gated": 0.017501814488577055,
+            "ood_k5_nmse_raw": 0.08739285633685837,
+            "ood_k5_nmse_gated": 0.08739285633685837
+          },
+          "diagnostics": {
+            "status": "APPROVED",
+            "reason": "passed_observable_cert_gate",
+            "active_subspace_dim": 35,
+            "feature_dim": 40,
+            "selected_reg": 0.0001,
+            "selected_start": "s1_spec_1",
+            "monotonic_descent_verified": true,
+            "n_acor_iters": 60,
+            "select_score": -1.497957472518054,
+            "cert_r2_act": 0.9976620319085275,
+            "cert_r2_state": 0.99920766101044,
+            "cert_r2_comp2": 0.9984960614650321,
+            "cert_e_act": 0.0004724228841413206,
+            "cert_e_null": 0.20206558244505068,
+            "cert_e_no_state": 0.5962383403644715,
+            "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+            "extra": {}
+          },
+          "gauge": {
+            "c1": -0.6276991133318012,
+            "c0": 0.1948118832160841,
+            "n_train_episodes": 108
+          }
+        }
+      }
+    }
+  },
+  "wall_seconds": 41.827444400056265,
+  "cpu_seconds": 41.640625
+}
