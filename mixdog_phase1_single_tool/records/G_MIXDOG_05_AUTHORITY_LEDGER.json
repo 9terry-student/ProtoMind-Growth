@@ -1,0 +1,43 @@
+{
+  "schema_version": "g05_authority_ledger_v1",
+  "study_code": "P1ST-001",
+  "path_id": "G-MIXDOG-05",
+  "state": "LOCKED_PENDING_AUDIT_AND_FREEZE",
+  "updated_utc": "2026-12-02T09:50:00Z",
+  "baseline_preapproval_commit": "69006411165115daf7498a5fdb3d02bc6838f3c4",
+  "freeze_commit_sha": null,
+  "pre_execution_audit_verdict": "PENDING",
+  "pre_execution_audit_note": null,
+  "conditional_approval_recorded": true,
+  "budget_contract": {
+    "planned_smoke_steps": 12600,
+    "planned_dev_steps": 302400,
+    "planned_total_steps": 315000,
+    "hard_total_steps_cap": 320000,
+    "headroom_steps": 5000,
+    "full_root_rerun_steps": 12600,
+    "hard_cpu_hours_cap": 0.85,
+    "torch_num_threads": 1,
+    "gpu_allowed": false,
+    "paid_api_allowed": false,
+    "protected_seeds_allowed": false,
+    "official_confirmation_allowed": false,
+    "recovery_policy": "All smoke, DEV, failed, aborted, and crash-unreconciled steps count against the 320,000-step / 0.85 CPU-h hard cap. The 5,000-step headroom MUST NEVER be used for hyperparameter search or tuning and CANNOT cover a full 12,600-step root rerun."
+  },
+  "smoke_gate": {
+    "smoke_seed": 1102025,
+    "smoke_passed": false,
+    "smoke_completed_utc": null,
+    "smoke_result_sha256": null,
+    "smoke_criteria_summary": null
+  },
+  "cumulative_executed_steps": 0,
+  "cumulative_failed_or_aborted_steps": 0,
+  "cumulative_unreconciled_crash_steps": 0,
+  "cumulative_cpu_hours": 0.0,
+  "cumulative_nongrad_ref_cpu_hours": 0.0,
+  "in_flight": {},
+  "completed_runs": {},
+  "failed_or_aborted_events": [],
+  "completion_record": null
+}

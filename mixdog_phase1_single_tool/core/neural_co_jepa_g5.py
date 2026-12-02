@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 import numpy as np
 import torch
 import torch.nn as nn
@@ -299,6 +299,7 @@ class NeuralCOJEPAG5(nn.Module):
         self.intercepts = nn.Parameter(torch.zeros(cfg.n_actions, dtype=torch.float32))
         self.fitted_: bool = False
         self.diagnostics_: Optional[NeuralFitDiagnostics] = None
+        self.start_histories_: List[Dict[str, Any]] = []
 
     def reset_parameters_deterministic(self, seed: int) -> None:
         self.encoder.reset_parameters_deterministic(seed)
@@ -332,6 +333,21 @@ class NeuralCOJEPAG5(nn.Module):
             sl = self.slopes().detach().cpu().numpy()
             ic = self.intercepts.detach().cpu().numpy()
         return {a: AffineOperator(a=float(sl[a]), b=float(ic[a])) for a in range(self.cfg.n_actions)}
+
+    def rollout_latent_numpy(self, x0: np.ndarray, action_seq: np.ndarray) -> np.ndarray:
+        """Pure inference k-step latent rollout using learned Aff+(1) operators."""
+        self._require_fitted()
+        z = self.encode_numpy(x0).astype(np.float64)
+        ops = self.get_affine_operators()
+        acts = np.asarray(action_seq, dtype=np.int64)
+        for t in range(acts.shape[1]):
+            z_next = np.empty_like(z)
+            for a, op in ops.items():
+                mask = acts[:, t] == a
+                if np.any(mask):
+                    z_next[mask] = op.a * z[mask] + op.b
+            z = z_next
+        return z
 
     def infer_operator_two_pairs(
         self,
@@ -484,6 +500,7 @@ class NeuralCOJEPAG5(nn.Module):
         self,
         batch: EpisodeBatch,
         max_steps_budget: Optional[int] = None,
+        pre_step_guard: Optional[Callable[[], None]] = None,
     ) -> NeuralFitDiagnostics:
         """Full post-approval DEH-CO-JEPA training & observable certification pipeline.
 
@@ -497,6 +514,7 @@ class NeuralCOJEPAG5(nn.Module):
         # Clear any stale state before fitting
         self.fitted_ = False
         self.diagnostics_ = None
+        self.start_histories_ = []
         if batch.n_episodes < 15 or batch.horizon < 3 or float(np.std(batch.obs)) < 1e-8:
             return self._unavailable_diag("insufficient_or_degenerate_batch")
 
@@ -520,28 +538,76 @@ class NeuralCOJEPAG5(nn.Module):
         best_sel_loss = float("inf")
         best_start = -1
         total_steps = 0
+        sample_steps = {1, 50, 100, 150, 200, 250, 300, steps_per_start}
 
         for start_idx in range(self.cfg.n_starts):
-            self.reset_parameters_deterministic(self.cfg.learner_seed + 97 * start_idx)
+            init_seed = self.cfg.learner_seed + 97 * start_idx
+            self.reset_parameters_deterministic(init_seed)
+            init_flat = torch.cat([p.detach().reshape(-1).clone() for p in self.parameters()])
             # opt_cojepa owns EXCLUSIVELY encoder + Aff+(1) operator parameters
             opt_cojepa = torch.optim.AdamW(
                 list(self.parameters()),
                 lr=self.cfg.lr,
                 weight_decay=self.cfg.weight_decay,
             )
-            for _ in range(steps_per_start):
+            loss_trace: List[Dict[str, float]] = []
+            max_grad_norm = 0.0
+            start_steps = 0
+            last_terms: Dict[str, float] = {}
+            for step_i in range(1, steps_per_start + 1):
                 opt_cojepa.zero_grad(set_to_none=True)
                 out = self.compute_deh_loss(x_tr, a_tr)
                 out["loss"].backward()
-                torch.nn.utils.clip_grad_norm_(self.parameters(), self.cfg.grad_clip_norm)
+                gnorm = float(torch.nn.utils.clip_grad_norm_(self.parameters(), self.cfg.grad_clip_norm).item())
+                if math.isfinite(gnorm) and gnorm > max_grad_norm:
+                    max_grad_norm = gnorm
+                if pre_step_guard is not None:
+                    pre_step_guard()
                 opt_cojepa.step()
+                start_steps += 1
                 total_steps += 1
                 _record_executed_steps(1)
+                if step_i in sample_steps:
+                    loss_trace.append(
+                        {
+                            "step": float(step_i),
+                            "loss": float(out["loss"].item()),
+                            "e_act": float(out["e_act"].item()),
+                            "e_null": float(out["e_null"].item()),
+                            "e_no_state": float(out["e_no_state"].item()),
+                            "loss_hinge": float(out["loss_hinge"].item()),
+                            "kurt_z": float(out["kurt_z"].item()),
+                            "grad_norm": gnorm,
+                        }
+                    )
+                if step_i == steps_per_start:
+                    last_terms = {k: float(v.item()) for k, v in out.items()}
+
+            final_flat = torch.cat([p.detach().reshape(-1) for p in self.parameters()])
+            param_delta_l2 = float(torch.norm(final_flat - init_flat).item())
             sel_metrics = self.evaluate_observable_metrics(x_sel, a_sel)
-            if sel_metrics["valid"] and sel_metrics["deh_loss"] < best_sel_loss:
+            is_valid_sel = bool(sel_metrics["valid"])
+            if is_valid_sel and sel_metrics["deh_loss"] < best_sel_loss:
                 best_sel_loss = float(sel_metrics["deh_loss"])
                 best_start = start_idx
                 best_state = {k: v.detach().clone() for k, v in self.state_dict().items()}
+
+            self.start_histories_.append(
+                {
+                    "start_idx": start_idx,
+                    "init_seed": init_seed,
+                    "executed_steps": start_steps,
+                    "param_delta_l2": param_delta_l2,
+                    "max_grad_norm": max_grad_norm,
+                    "loss_trace": loss_trace,
+                    "final_train_terms": last_terms,
+                    "select_metrics": sel_metrics,
+                    "selected": False,
+                }
+            )
+
+        if best_start >= 0:
+            self.start_histories_[best_start]["selected"] = True
 
         if best_state is None:
             return self._unavailable_diag("no_valid_selection_start", executed_steps=total_steps)

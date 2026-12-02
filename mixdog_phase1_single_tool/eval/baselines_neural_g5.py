@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 import numpy as np
 import torch
 import torch.nn as nn
@@ -90,10 +90,12 @@ def _fit_competitor_locked(
     batch: EpisodeBatch,
     max_steps_budget: Optional[int],
     arm_name: str,
+    pre_step_guard: Optional[Callable[[], None]] = None,
 ) -> Dict[str, Any]:
     if _g5_core.GRADIENT_LOCK_G_MIXDOG_05:
         raise PermissionError(f"G-MIXDOG-05 is LOCKED. Zero gradient steps are authorized for {arm_name}.")
     mod.fitted_ = False
+    mod.start_histories_ = []
     err, splits = _validate_and_split_for_baseline(batch, cfg.n_actions)
     if err is not None or splits is None:
         mod.reset_parameters_deterministic(cfg.learner_seed)
@@ -103,22 +105,63 @@ def _fit_competitor_locked(
     steps_per = cfg.n_steps
     if max_steps_budget is not None:
         steps_per = min(steps_per, max(0, max_steps_budget // max(1, cfg.n_starts)))
-    best_loss, best_state, total = float("inf"), None, 0
+    best_loss, best_state, best_start, total = float("inf"), None, -1, 0
+    sample_steps = {1, 50, 100, 150, 200, 250, 300, steps_per}
+
     for s_idx in range(cfg.n_starts):
-        mod.reset_parameters_deterministic(cfg.learner_seed + 97 * s_idx)
+        init_seed = cfg.learner_seed + 97 * s_idx
+        mod.reset_parameters_deterministic(init_seed)
+        init_flat = torch.cat([p.detach().reshape(-1).clone() for p in mod.parameters()])
         opt = torch.optim.AdamW(list(mod.parameters()), lr=cfg.lr, weight_decay=cfg.weight_decay)
-        for _ in range(steps_per):
+        loss_trace: List[Dict[str, float]] = []
+        max_grad_norm = 0.0
+        start_steps = 0
+        last_terms: Dict[str, float] = {}
+        for step_i in range(1, steps_per + 1):
             opt.zero_grad(set_to_none=True)
             out = mod.compute_loss(x_tr, a_tr)
             out["loss"].backward()
-            torch.nn.utils.clip_grad_norm_(mod.parameters(), cfg.grad_clip_norm)
+            gnorm = float(torch.nn.utils.clip_grad_norm_(mod.parameters(), cfg.grad_clip_norm).item())
+            if math.isfinite(gnorm) and gnorm > max_grad_norm:
+                max_grad_norm = gnorm
+            if pre_step_guard is not None:
+                pre_step_guard()
             opt.step()
+            start_steps += 1
             total += 1
             _record_executed_steps(1)
+            if step_i in sample_steps:
+                loss_trace.append(
+                    {"step": float(step_i), "loss": float(out["loss"].item()), "grad_norm": gnorm}
+                )
+            if step_i == steps_per:
+                last_terms = {k: float(v.item()) for k, v in out.items()}
+
+        final_flat = torch.cat([p.detach().reshape(-1) for p in mod.parameters()])
+        param_delta_l2 = float(torch.norm(final_flat - init_flat).item())
         sel_l = float(mod.compute_loss_dry_run(x_sel, a_sel)["loss"].item())
-        if math.isfinite(sel_l) and sel_l < best_loss:
+        sel_valid = bool(math.isfinite(sel_l))
+        if sel_valid and sel_l < best_loss:
             best_loss = sel_l
+            best_start = s_idx
             best_state = {k: v.detach().clone() for k, v in mod.state_dict().items()}
+        mod.start_histories_.append(
+            {
+                "start_idx": s_idx,
+                "init_seed": init_seed,
+                "executed_steps": start_steps,
+                "param_delta_l2": param_delta_l2,
+                "max_grad_norm": max_grad_norm,
+                "loss_trace": loss_trace,
+                "final_train_terms": last_terms,
+                "select_loss": sel_l,
+                "select_valid": sel_valid,
+                "selected": False,
+            }
+        )
+
+    if best_start >= 0:
+        mod.start_histories_[best_start]["selected"] = True
 
     if best_state is None:
         mod.reset_parameters_deterministic(cfg.learner_seed)
@@ -126,12 +169,19 @@ def _fit_competitor_locked(
             "status": "UNAVAILABLE",
             "reason": "nonfinite_selection_loss",
             "executed_steps": total,
+            "selected_start": -1,
             "select_loss": float("nan"),
         }
 
     mod.load_state_dict(best_state)
     mod.fitted_ = True
-    return {"status": "FITTED", "reason": "ok", "executed_steps": total, "select_loss": best_loss}
+    return {
+        "status": "FITTED",
+        "reason": "ok",
+        "executed_steps": total,
+        "selected_start": best_start,
+        "select_loss": best_loss,
+    }
 
 
 def _aff_plus_prediction_residuals(
@@ -210,6 +260,41 @@ class NeuralSIGRegJEPA(nn.Module):
             ic = self.intercepts.detach().cpu().numpy()
         return {a: AffineOperator(a=float(sl[a]), b=float(ic[a])) for a in range(self.cfg.n_actions)}
 
+    def rollout_latent_numpy(self, x0: np.ndarray, action_seq: np.ndarray) -> np.ndarray:
+        self._require_fitted()
+        z = self.encode_numpy(x0).astype(np.float64)
+        ops = self.get_affine_operators()
+        acts = np.asarray(action_seq, dtype=np.int64)
+        for t in range(acts.shape[1]):
+            z_next = np.empty_like(z)
+            for a, op in ops.items():
+                mask = acts[:, t] == a
+                if np.any(mask):
+                    z_next[mask] = op.a * z[mask] + op.b
+            z = z_next
+        return z
+
+    def infer_operator_two_pairs(
+        self,
+        x0_a: np.ndarray,
+        x1_a: np.ndarray,
+        x0_b: np.ndarray,
+        x1_b: np.ndarray,
+        min_sep: float = 0.15,
+    ) -> Optional[AffineOperator]:
+        self._require_fitted()
+        z0a = float(self.encode_numpy(np.asarray(x0_a, dtype=np.float64).reshape(1, -1))[0])
+        z1a = float(self.encode_numpy(np.asarray(x1_a, dtype=np.float64).reshape(1, -1))[0])
+        z0b = float(self.encode_numpy(np.asarray(x0_b, dtype=np.float64).reshape(1, -1))[0])
+        z1b = float(self.encode_numpy(np.asarray(x1_b, dtype=np.float64).reshape(1, -1))[0])
+        denom = z0b - z0a
+        if abs(denom) < min_sep:
+            return None
+        slope = (z1b - z1a) / denom
+        if slope < self.cfg.a_min:
+            return None
+        return AffineOperator(a=float(slope), b=float(z1a - slope * z0a))
+
     def compute_loss(self, obs_ep: torch.Tensor, actions_ep: torch.Tensor) -> Dict[str, torch.Tensor]:
         z_ep = self.encode(obs_ep)
         pred = _aff_plus_prediction_residuals(
@@ -225,8 +310,13 @@ class NeuralSIGRegJEPA(nn.Module):
         with torch.no_grad():
             return self.compute_loss(obs_ep, actions_ep)
 
-    def fit_episodes(self, batch: EpisodeBatch, max_steps_budget: Optional[int] = None) -> Dict[str, Any]:
-        return _fit_competitor_locked(self, self.cfg, batch, max_steps_budget, "NeuralSIGRegJEPA")
+    def fit_episodes(
+        self,
+        batch: EpisodeBatch,
+        max_steps_budget: Optional[int] = None,
+        pre_step_guard: Optional[Callable[[], None]] = None,
+    ) -> Dict[str, Any]:
+        return _fit_competitor_locked(self, self.cfg, batch, max_steps_budget, "NeuralSIGRegJEPA", pre_step_guard)
 
 
 class NeuralIDMJEPA(nn.Module):
@@ -276,6 +366,41 @@ class NeuralIDMJEPA(nn.Module):
             ic = self.intercepts.detach().cpu().numpy()
         return {a: AffineOperator(a=float(sl[a]), b=float(ic[a])) for a in range(self.cfg.n_actions)}
 
+    def rollout_latent_numpy(self, x0: np.ndarray, action_seq: np.ndarray) -> np.ndarray:
+        self._require_fitted()
+        z = self.encode_numpy(x0).astype(np.float64)
+        ops = self.get_affine_operators()
+        acts = np.asarray(action_seq, dtype=np.int64)
+        for t in range(acts.shape[1]):
+            z_next = np.empty_like(z)
+            for a, op in ops.items():
+                mask = acts[:, t] == a
+                if np.any(mask):
+                    z_next[mask] = op.a * z[mask] + op.b
+            z = z_next
+        return z
+
+    def infer_operator_two_pairs(
+        self,
+        x0_a: np.ndarray,
+        x1_a: np.ndarray,
+        x0_b: np.ndarray,
+        x1_b: np.ndarray,
+        min_sep: float = 0.15,
+    ) -> Optional[AffineOperator]:
+        self._require_fitted()
+        z0a = float(self.encode_numpy(np.asarray(x0_a, dtype=np.float64).reshape(1, -1))[0])
+        z1a = float(self.encode_numpy(np.asarray(x1_a, dtype=np.float64).reshape(1, -1))[0])
+        z0b = float(self.encode_numpy(np.asarray(x0_b, dtype=np.float64).reshape(1, -1))[0])
+        z1b = float(self.encode_numpy(np.asarray(x1_b, dtype=np.float64).reshape(1, -1))[0])
+        denom = z0b - z0a
+        if abs(denom) < min_sep:
+            return None
+        slope = (z1b - z1a) / denom
+        if slope < self.cfg.a_min:
+            return None
+        return AffineOperator(a=float(slope), b=float(z1a - slope * z0a))
+
     def compute_loss(self, obs_ep: torch.Tensor, actions_ep: torch.Tensor) -> Dict[str, torch.Tensor]:
         z_ep = self.encode(obs_ep)
         pred = _aff_plus_prediction_residuals(
@@ -310,8 +435,13 @@ class NeuralIDMJEPA(nn.Module):
         with torch.no_grad():
             return self.compute_loss(obs_ep, actions_ep)
 
-    def fit_episodes(self, batch: EpisodeBatch, max_steps_budget: Optional[int] = None) -> Dict[str, Any]:
-        return _fit_competitor_locked(self, self.cfg, batch, max_steps_budget, "NeuralIDMJEPA")
+    def fit_episodes(
+        self,
+        batch: EpisodeBatch,
+        max_steps_budget: Optional[int] = None,
+        pre_step_guard: Optional[Callable[[], None]] = None,
+    ) -> Dict[str, Any]:
+        return _fit_competitor_locked(self, self.cfg, batch, max_steps_budget, "NeuralIDMJEPA", pre_step_guard)
 
 
 class NeuralDirectMLP(nn.Module):
@@ -372,6 +502,11 @@ class NeuralDirectMLP(nn.Module):
         with torch.no_grad():
             return self.compute_loss(obs_ep, actions_ep)
 
-    def fit_episodes(self, batch: EpisodeBatch, max_steps_budget: Optional[int] = None) -> Dict[str, Any]:
-        return _fit_competitor_locked(self, self.cfg, batch, max_steps_budget, "NeuralDirectMLP")
+    def fit_episodes(
+        self,
+        batch: EpisodeBatch,
+        max_steps_budget: Optional[int] = None,
+        pre_step_guard: Optional[Callable[[], None]] = None,
+    ) -> Dict[str, Any]:
+        return _fit_competitor_locked(self, self.cfg, batch, max_steps_budget, "NeuralDirectMLP", pre_step_guard)
 
