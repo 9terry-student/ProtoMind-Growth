@@ -61,7 +61,13 @@ from .inquiry import (
 from .neural_jepa import (
     GRADIENT_EXECUTION_LOCK,
     GradientLockedNeuralJEPA,
+    OwnershipAudit,
+    PredictiveOperatorBank,
+    REGISTERED_APPROVED_PATHS,
+    authorized_gradient_context,
     get_executed_gradient_steps,
+    is_gradient_locked,
+    record_external_gradient_step,
 )
 from .opera_core import NOUSOperaCore
 

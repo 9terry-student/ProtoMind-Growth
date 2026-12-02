@@ -16,6 +16,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from mixdog_unified_001.core import (
+    AuditRecord,
     CellLifecycle,
     CompositionalLibrary,
     DampedLikelihoodRatioEProcess,
@@ -33,6 +34,7 @@ from mixdog_unified_001.core import (
     MessageStatus,
     MetaSubspaceLearner,
     NOUSOperaCore,
+    PredictiveOperatorBank,
     ProbeDesign,
     RealSchurBeliefFilter,
     SignBettingEProcess,
@@ -41,6 +43,7 @@ from mixdog_unified_001.core import (
     SupportDomain,
     ThreeZonePredictiveGate,
     WitnessBuffer,
+    authorized_gradient_context,
     basel_alpha_spend,
     functional_distance,
     fuse_messages,
@@ -373,6 +376,85 @@ class TestAdversarialInvariants(unittest.TestCase):
         stale = core.revise_operator("law_0", core.operators["law_0"])
         self.assertEqual(stale, ["child_0"])
         self.assertGreater(len(core.audit_log), 6)
+
+    def test_scoped_gradient_context_rejects_unapproved_and_restores_lock(self) -> None:
+        """Catches global lock leakage: unapproved paths fail and exceptions ALWAYS restore GRADIENT_EXECUTION_LOCK."""
+        import mixdog_unified_001.core.neural_jepa as nj
+
+        self.assertTrue(nj.GRADIENT_EXECUTION_LOCK)
+        with self.assertRaises(GradientAuthorizationError):
+            with authorized_gradient_context("UNAPPROVED-PATH", "UNAPPROVED-PATH:tok"):
+                pass
+        with self.assertRaises(GradientAuthorizationError):
+            with authorized_gradient_context("G-MIXDOG-01", "WRONG_PREFIX:tok"):
+                pass
+        try:
+            with authorized_gradient_context("G-MIXDOG-01", "G-MIXDOG-01:test_restore", max_total_steps=10):
+                self.assertFalse(nj.GRADIENT_EXECUTION_LOCK)
+                raise RuntimeError("simulated interruption")
+        except RuntimeError:
+            pass
+        self.assertTrue(nj.GRADIENT_EXECUTION_LOCK)
+        self.assertTrue(nj.is_gradient_locked())
+        self.assertEqual(len(nj.GRADIENT_AUTHORIZATION_ALLOWLIST), 0)
+        # Regression (P2-7 & P1-1): live lock helper MUST reflect unlocked state inside context,
+        # and exhausted cumulative prior_executed_steps MUST be blocked before unlocking.
+        with authorized_gradient_context("G-MIXDOG-01", "G-MIXDOG-01:live_check", max_total_steps=10):
+            self.assertFalse(nj.is_gradient_locked())
+        self.assertTrue(nj.is_gradient_locked())
+        with self.assertRaises(GradientAuthorizationError):
+            with authorized_gradient_context(
+                "G-MIXDOG-01", "G-MIXDOG-01:exhausted", max_total_steps=96000, prior_executed_steps=96000
+            ):
+                pass
+        self.assertTrue(nj.is_gradient_locked())
+
+    def test_neural_gradient_ownership_and_exact_on_subspace_refresh(self) -> None:
+        """Catches y-readout or tilt gradient leakage into shared encoder and verifies exact O(n) action covariance."""
+        import torch
+
+        m = GradientLockedNeuralJEPA(
+            obs_dim=6, action_dim=2, horizon=2, y_dim=1, action_rank=2, passive_rank=2,
+            residual_rank=2, operator_ids=("op0", "op1"), seed=995981,
+        )
+        plan = m.inspect_plan_no_grad(batch_size=8)
+        self.assertTrue(plan.ok)
+        gen = torch.Generator().manual_seed(995981)
+        obs = torch.randn(24, 6, generator=gen)
+        act = torch.randn(24, 2, generator=gen)
+        fut = torch.randn(24, 2, 6, generator=gen)
+        y = torch.randn(24, 1, generator=gen)
+        prior = torch.randn(24, 12, generator=gen)
+        m.refresh_subspaces(obs, act, fut)
+        audit = m.verify_gradient_ownership(obs, act, fut, y, prior_operator_pred=prior)
+        self.assertTrue(audit.ok)
+        self.assertEqual(audit.max_y_to_shared_grad, 0.0)
+        self.assertEqual(audit.max_tilt_to_shared_grad, 0.0)
+        self.assertEqual(audit.max_tilt_to_y_grad, 0.0)
+        # Regression: action_coords MUST preserve controllable state even when action == action_mean (a_t = 0)
+        with torch.no_grad():
+            a_zero = m.action_mean.expand(obs.shape[0], -1)
+            out_a0 = m.forward(obs, a_zero)
+        self.assertGreater(float(out_a0.action_coords.std()), 0.1)
+
+    def test_predictive_operator_bank_quarantines_poison_and_preserves_healthy(self) -> None:
+        """Catches poisoned operator propagation into sg(O): ThreeZonePredictiveGate must quarantine toxic operators."""
+        rng = np.random.default_rng(995982)
+        obs = rng.normal(size=(240, 6))
+        act = rng.normal(size=(240, 2))
+        W_true = rng.normal(0.0, 0.6, size=(8, 4))
+        target = np.concatenate([obs, act], axis=1) @ W_true + rng.normal(0.0, 0.1, size=(240, 4))
+        bank = PredictiveOperatorBank(obs_dim=6, action_dim=2, target_dim=4, n_rff=32, seed=995982)
+        bank.fit_and_add_operator("healthy_0", obs[:140], act[:140], target[:140])
+        ref_W = bank.operators["healthy_0"]
+        bank.inject_external_operator("poison_explosive", rng.normal(0.0, 12.0, size=ref_W.shape))
+        bank.inject_external_operator("poison_flip", -2.5 * ref_W)
+        statuses = bank.calibrate_and_gate(obs[140:], act[140:], target[140:], eps_tol=0.20, alpha=0.01)
+        self.assertEqual(statuses["healthy_0"], "ACTIVE")
+        self.assertEqual(statuses["poison_explosive"], "QUARANTINED")
+        self.assertEqual(statuses["poison_flip"], "QUARANTINED")
+        self.assertEqual(bank.weights["poison_explosive"], 0.0)
+        self.assertEqual(bank.weights["poison_flip"], 0.0)
 
 
 if __name__ == "__main__":

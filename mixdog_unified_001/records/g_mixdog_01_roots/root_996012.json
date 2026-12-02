@@ -1,0 +1,372 @@
+{
+  "root_seed": 996012,
+  "rep_steps": 1400,
+  "y_steps": 400,
+  "n_few": 24,
+  "jepa_tracked_steps": 5400,
+  "total_arm_steps": 7200,
+  "wall_sec": 24.5999244999839,
+  "cpu_sec": 24.4375,
+  "cpu_h": 0.006788194444444445,
+  "operator_diagnostics": {
+    "null_zero_test_mse": 0.4877437949180603,
+    "bank_1era_test_mse": 0.23224040569171817,
+    "bank_4era_test_mse": 0.22310473878963624,
+    "bank_random_test_mse": 0.5076655388653557,
+    "gate_statuses": {
+      "op_era_1": "ACTIVE",
+      "op_era_2": "ACTIVE",
+      "op_era_3": "ACTIVE",
+      "op_era_4": "ACTIVE"
+    },
+    "bma_weights": {
+      "op_era_1": 0.2376442823874333,
+      "op_era_2": 0.24647052585243642,
+      "op_era_3": 0.263824538579336,
+      "op_era_4": 0.25206065318079424
+    },
+    "prior_cv_mses": {
+      "era_1": 0.1904070782754957,
+      "era_2": 0.20079304685900998,
+      "era_3": 0.19223422923368005,
+      "era_4": 0.18952029148586075
+    }
+  },
+  "arms": {
+    "OPERA-Neural-Full": {
+      "arm": "OPERA-Neural-Full",
+      "total_params": 7812,
+      "executed_steps": 1800,
+      "base_pred_mse": 0.3651455342769623,
+      "combined_pred_mse": 0.3522454500198364,
+      "y2_fewshot_test_mse": 0.2194957733154297,
+      "y_bma_innov_weight": 0.9819590156014518,
+      "probes_dual_code": {
+        "s0_passive_osc": 0.862167520663881,
+        "s1_action": 0.37947272380246677,
+        "s2_passive_ctx": 0.7019633964871547,
+        "s3_new_law": 0.6801466152709426,
+        "other_sources_mean": 0.748092510807326
+      },
+      "probes_latent_h": {
+        "s0_passive_osc": 0.8911826837238725,
+        "s1_action": 0.9033823275917959,
+        "s2_passive_ctx": 0.8409181512177493,
+        "s3_new_law": 0.8068234043168322,
+        "other_sources_mean": 0.8463080797528181
+      },
+      "subspace_info": {
+        "action_energy_captured": 0.8253621914874987,
+        "passive_variance_captured": 0.9826966342196712
+      },
+      "ownership_checks": [
+        {
+          "step": 250,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 500,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 750,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 1000,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 1250,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 1400,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        }
+      ],
+      "ownership_all_zero": true,
+      "max_enc_delta_during_y_phase": 0.0,
+      "rep_curve": [
+        {
+          "step": 250,
+          "grounded_loss": 0.21582487225532532
+        },
+        {
+          "step": 500,
+          "grounded_loss": 0.1983431875705719
+        },
+        {
+          "step": 750,
+          "grounded_loss": 0.15749213099479675
+        },
+        {
+          "step": 1000,
+          "grounded_loss": 0.14378423988819122
+        },
+        {
+          "step": 1250,
+          "grounded_loss": 0.13266116380691528
+        },
+        {
+          "step": 1400,
+          "grounded_loss": 0.13744287192821503
+        }
+      ]
+    },
+    "OPERA-Neural-RandomOp": {
+      "arm": "OPERA-Neural-RandomOp",
+      "total_params": 7812,
+      "executed_steps": 1800,
+      "base_pred_mse": 0.34497958421707153,
+      "combined_pred_mse": 0.34920400381088257,
+      "y2_fewshot_test_mse": 0.31691774725914,
+      "y_bma_innov_weight": 0.978015409321834,
+      "probes_dual_code": {
+        "s0_passive_osc": 0.8667902234251289,
+        "s1_action": 0.38051791326662965,
+        "s2_passive_ctx": 0.6753894860692056,
+        "s3_new_law": 0.6787611627748533,
+        "other_sources_mean": 0.7403136240897292
+      },
+      "probes_latent_h": {
+        "s0_passive_osc": 0.9112074917691246,
+        "s1_action": 0.9013657534377845,
+        "s2_passive_ctx": 0.8161132832857587,
+        "s3_new_law": 0.7916830582254288,
+        "other_sources_mean": 0.8396679444267706
+      },
+      "subspace_info": {
+        "action_energy_captured": 0.8302211956142889,
+        "passive_variance_captured": 0.9776934879122989
+      },
+      "ownership_checks": [
+        {
+          "step": 250,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 500,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 750,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 1000,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 1250,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 1400,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        }
+      ],
+      "ownership_all_zero": true,
+      "max_enc_delta_during_y_phase": 0.0,
+      "rep_curve": [
+        {
+          "step": 250,
+          "grounded_loss": 0.33398717641830444
+        },
+        {
+          "step": 500,
+          "grounded_loss": 0.3042176067829132
+        },
+        {
+          "step": 750,
+          "grounded_loss": 0.24440020322799683
+        },
+        {
+          "step": 1000,
+          "grounded_loss": 0.21201303601264954
+        },
+        {
+          "step": 1250,
+          "grounded_loss": 0.18524017930030823
+        },
+        {
+          "step": 1400,
+          "grounded_loss": 0.20726093649864197
+        }
+      ]
+    },
+    "Passive-JEPA-Grounded": {
+      "arm": "Passive-JEPA-Grounded",
+      "total_params": 7812,
+      "executed_steps": 1800,
+      "base_pred_mse": 0.33789366483688354,
+      "combined_pred_mse": 0.3375857174396515,
+      "y2_fewshot_test_mse": 0.30507129430770874,
+      "y_bma_innov_weight": 0.9999273285101404,
+      "probes_dual_code": {
+        "s0_passive_osc": 0.8690814708325635,
+        "s1_action": 0.3401445034090331,
+        "s2_passive_ctx": 0.6020654446632584,
+        "s3_new_law": 0.6943481757025907,
+        "other_sources_mean": 0.7218316970661375
+      },
+      "probes_latent_h": {
+        "s0_passive_osc": 0.9128469587468961,
+        "s1_action": 0.9206749275547672,
+        "s2_passive_ctx": 0.7994762736516334,
+        "s3_new_law": 0.7810221281388223,
+        "other_sources_mean": 0.8311151201791173
+      },
+      "subspace_info": {
+        "action_energy_captured": 0.8471783198139916,
+        "passive_variance_captured": 0.9777823347944767
+      },
+      "ownership_checks": [
+        {
+          "step": 250,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 500,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 750,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 1000,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 1250,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        },
+        {
+          "step": 1400,
+          "ok": true,
+          "max_y_to_shared_grad": 0.0,
+          "max_tilt_to_shared_grad": 0.0,
+          "max_tilt_to_y_grad": 0.0
+        }
+      ],
+      "ownership_all_zero": true,
+      "max_enc_delta_during_y_phase": 0.0,
+      "rep_curve": [
+        {
+          "step": 250,
+          "grounded_loss": 0.32966405153274536
+        },
+        {
+          "step": 500,
+          "grounded_loss": 0.3020198941230774
+        },
+        {
+          "step": 750,
+          "grounded_loss": 0.23980039358139038
+        },
+        {
+          "step": 1000,
+          "grounded_loss": 0.2336788922548294
+        },
+        {
+          "step": 1250,
+          "grounded_loss": 0.20409144461154938
+        },
+        {
+          "step": 1400,
+          "grounded_loss": 0.21278980374336243
+        }
+      ]
+    },
+    "Matched-Fresh-GRU": {
+      "arm": "Matched-Fresh-GRU",
+      "total_params": 8321,
+      "executed_steps": 1800,
+      "base_pred_mse": 0.3824104964733124,
+      "combined_pred_mse": 0.3824104964733124,
+      "y2_fewshot_test_mse": 0.37523454427719116,
+      "probes_dual_code": {
+        "s0_passive_osc": 0.5744059945131941,
+        "s1_action": 0.46714226396544634,
+        "s2_passive_ctx": 0.29436210280188135,
+        "s3_new_law": 0.23306207126602363,
+        "other_sources_mean": 0.36727672286036633
+      },
+      "probes_latent_h": {
+        "s0_passive_osc": 0.8538655227987971,
+        "s1_action": 0.8484533366057956,
+        "s2_passive_ctx": 0.7735091098885027,
+        "s3_new_law": 0.7353770535162991,
+        "other_sources_mean": 0.7875838954011997
+      }
+    }
+  },
+  "probes": {
+    "poison_defense": {
+      "explosive_quarantined": true,
+      "adversarial_flip_quarantined": true,
+      "healthy_operators_surviving": 4,
+      "healthy_operators_total": 4,
+      "clean_bank_test_mse": 0.22310473878963624,
+      "defended_bank_test_mse": 0.22310473878963624
+    },
+    "representation_drift": {
+      "transform_condition_number": 8.0,
+      "raw_latent_rel_distortion": 4.45884370803833,
+      "predictive_functional_rel_distortion": 7.05986906268663e-07
+    }
+  },
+  "lock_restored": true
+}

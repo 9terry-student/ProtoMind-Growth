@@ -1,0 +1,165 @@
+{
+  "n_roots": 12,
+  "roots": [
+    996001,
+    996002,
+    996003,
+    996004,
+    996005,
+    996006,
+    996007,
+    996008,
+    996009,
+    996010,
+    996011,
+    996012
+  ],
+  "param_counts": {
+    "OPERA-Neural-Full": 7807,
+    "OPERA-Neural-RandomOp": 7807,
+    "Passive-JEPA-Grounded": 7807,
+    "Matched-Fresh-GRU": 8321
+  },
+  "steps_per_model": {
+    "OPERA-Neural-Full": 1800,
+    "OPERA-Neural-RandomOp": 1800,
+    "Passive-JEPA-Grounded": 1800,
+    "Matched-Fresh-GRU": 1800
+  },
+  "total_optimizer_steps_all_roots": 86400,
+  "total_wall_sec": 277.7985269000055,
+  "total_cpu_sec": 275.890625,
+  "total_cpu_h": 0.07663628472222223,
+  "preregistered_verdicts": {
+    "G-H1_non_suppressive_coexistence": {
+      "verdict": "NOT_SUPPORTED",
+      "criterion": "95% CI lower bound of delta R^2(OPERA-Full - Passive-JEPA) >= -0.03 on both latent h and dual code",
+      "other_sources_r2_latent_h": {
+        "OPERA-Full": 0.8055195555470384,
+        "Passive-JEPA": 0.8003994406142998,
+        "Matched-GRU": 0.748214477443837
+      },
+      "delta_r2_latent_h": {
+        "mean": 0.0051201149327384605,
+        "ci95": [
+          -0.013616750120617999,
+          0.02385697998609492
+        ]
+      },
+      "other_sources_r2_dual_code": {
+        "OPERA-Full": 0.656541398520632,
+        "Passive-JEPA": 0.708960215014068
+      },
+      "delta_r2_dual_code": {
+        "mean": -0.052418816493435945,
+        "ci95": [
+          -0.06900416904197379,
+          -0.03583346394489811
+        ]
+      },
+      "per_source_r2_latent_h": {
+        "s0_passive_osc": {
+          "OPERA-Neural-Full": 0.844718435719245,
+          "OPERA-Neural-RandomOp": 0.8367428493133556,
+          "Passive-JEPA-Grounded": 0.8264143742378023,
+          "Matched-Fresh-GRU": 0.7844674499290654
+        },
+        "s1_action": {
+          "OPERA-Neural-Full": 0.922107777670087,
+          "OPERA-Neural-RandomOp": 0.9239791016000886,
+          "Passive-JEPA-Grounded": 0.9282523573939004,
+          "Matched-Fresh-GRU": 0.8753381518331844
+        },
+        "s2_passive_ctx": {
+          "OPERA-Neural-Full": 0.7961997995497253,
+          "OPERA-Neural-RandomOp": 0.7897072071895899,
+          "Passive-JEPA-Grounded": 0.7823942455371337,
+          "Matched-Fresh-GRU": 0.7327138070582097
+        },
+        "s3_new_law": {
+          "OPERA-Neural-Full": 0.7756404313721442,
+          "OPERA-Neural-RandomOp": 0.7814809568686011,
+          "Passive-JEPA-Grounded": 0.7923897020679633,
+          "Matched-Fresh-GRU": 0.7274621753442353
+        }
+      }
+    },
+    "G-H2_knowledge_content_advantage": {
+      "verdict": "NOT_SUPPORTED",
+      "criterion": "95% t-CI upper bound < 0 for OPERA-Neural-Full vs OPERA-Neural-RandomOp unseen target y2 few-shot MSE",
+      "y2_test_mse_mean": {
+        "OPERA-Neural-Full": 0.3438886081178983,
+        "OPERA-Neural-RandomOp": 0.2741774494449298,
+        "Passive-JEPA-Grounded": 0.26384057849645615,
+        "Matched-Fresh-GRU": 0.43166767433285713
+      },
+      "log_mse_ratio_vs_RandomOp": {
+        "mean": 0.1786461611039132,
+        "ci95": [
+          -0.08964591930750324,
+          0.4469382415153297
+        ]
+      },
+      "mse_diff_vs_RandomOp": {
+        "mean": 0.06971115867296855,
+        "ci95": [
+          -0.03045263708632369,
+          0.1698749544322608
+        ]
+      },
+      "log_mse_ratio_vs_PassiveJEPA": {
+        "mean": 0.21840887561444444,
+        "ci95": [
+          -0.014934094099882583,
+          0.45175184532877144
+        ]
+      },
+      "log_mse_ratio_vs_MatchedGRU": {
+        "mean": -0.2574442039384618,
+        "ci95": [
+          -0.5506280907492009,
+          0.035739682872277356
+        ]
+      },
+      "wins_vs_RandomOp": "4/12",
+      "wins_vs_PassiveJEPA": "4/12",
+      "wins_vs_MatchedGRU": "10/12"
+    },
+    "G-H3_gradient_ownership_integrity": {
+      "verdict": "SUPPORTED",
+      "criterion": "0.0 cross-owner gradient norm at 100% of autograd.grad checkpoints and 0.0 encoder delta during y-phase",
+      "total_checkpoints_verified": 216,
+      "max_y_to_shared_grad": 0.0,
+      "max_enc_delta_during_y_phase": 0.0,
+      "lock_restored_all_roots": true
+    }
+  },
+  "diagnostic_probes": {
+    "G-H4_neural_poison_quarantine": {
+      "explosive_quarantined": "12/12",
+      "adversarial_flip_quarantined": "12/12",
+      "healthy_operators_preserved": "48/48",
+      "verdict": "SUPPORTED"
+    },
+    "G-H5_representation_drift_identity": {
+      "max_predictive_functional_rel_distortion": 7.450562407029793e-07,
+      "min_raw_latent_rel_distortion": 3.7629573345184326,
+      "verdict": "SUPPORTED"
+    },
+    "G-H6_multiera_operator_accumulation": {
+      "bank_1era_mean_mse": 0.21464104899246508,
+      "bank_4era_mean_mse": 0.2078885501695329,
+      "log_mse_ratio_4era_vs_1era": {
+        "mean": -0.03203690930098399,
+        "ci95": [
+          -0.04085461992045163,
+          -0.023219198681516347
+        ]
+      },
+      "verdict": "SUPPORTED"
+    }
+  },
+  "cumulative_g_mixdog_01_cpu_h_including_probes": 0.22365451388888888,
+  "budget_cap_cpu_h": 2.5,
+  "gradient_lock_final_state": true
+}

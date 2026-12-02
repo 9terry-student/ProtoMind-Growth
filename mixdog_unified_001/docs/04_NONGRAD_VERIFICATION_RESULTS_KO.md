@@ -26,5 +26,15 @@
 2. **예측 게이트(P1)**: 편향된 RMS 대신 복제 교차곱·분산 보정 제곱 격차와 **추가 인자 없는 기본 호출 시 홀수/짝수 신선 관측 자동 교차 페어링**, SHA-256/ID 중복 차단, 지지 영역 외 `DEFER_IMPRECISE`, `revise_operator` 시 게이트 초기화로 교체하여 기본 호출 $\Delta=0, \sigma=0.10, \varepsilon=0.08$ 오경보 **0/30**, 경계 $\Delta=\varepsilon$ **0/200**, 손상 법칙 탐지 **30/30** 확인.
 3. **고SNR 무구조 세계 강제 성장 & 합성 후보(P1)**: 분할-교차공분산 적응 등방 slab + 실제 Leave-One-Law-Out(LOLO) 랭크 선택 + 프로모션 전 상태 고정 평가로 고SNR 프로브 ever-LIVE **0/24** 달성. `CellLifecycle.REJECTED` 추가 및 `CompositionalLibrary.propose_candidate`의 인샘플 OLS 과적합·차원 불일치를 2-fold 교차검증 `_fit_eval_joint`로 수정.
 4. **폐루프 인터페이스 및 P2/P3**: `plan_inquiry` `ActionChoice` 로깅 오류 및 `discover_residual_hypotheses`의 `observations` 이중 감산 수정, 반복 탐욕 제거기 일반화, `H-M2-2` FWER 단계적 국소화(정상 오퇴출 1/30), `core.fom` 실제 `poisson_loglinear_site` 및 $k=5$ 포함률 검증, `core.inquiry` 진정한 CRN, `core.neural_jepa` 실측 스텝 카운터·소유권 집합 감사, P0 시드 AST 스캔 `core/` 확장 완료.
-5. **남은 한계 (`H-M1-3` 경계 걸침 & 미실행 gradient 경로)**: 직교 신규 법칙 비전이 비의 95% CI 상한(`1.161`)이 사전 기준(`1.15`)을 0.011 초과하여 `NOT_SUPPORTED`로 유지했으며, `G-MIXDOG-01` 신경 gradient 경로는 사용자 승인 대기 상태로 **0 steps 미실행**이다.
+5. **남은 한계 (`H-M1-3` 경계 걸침 & 비경사/신경 구분)**: 직교 신규 법칙 비전이 비의 95% CI 상한(`1.161`)이 사전 기준(`1.15`)을 0.011 초과하여 `NOT_SUPPORTED`로 유지했다. 또한 본 문서의 0건 오경보 관측치는 유한 표본($n=20\text{–}30$) 결과이며 일반 오류 확률 0의 증명이 아니다. 후속 신경 학습 검증(`G-MIXDOG-01`) 결과와 감사 판정은 `docs/06_NEURAL_G_MIXDOG_01_RESULTS_AND_AUDIT_KO.md`에 별도 분리 기록한다.
+
+## 3. Study M1–M4 핵심 가설 수 · 하위 검증 수 · 단위 테스트 수 · 최종 판정 수 정합표 (지시서 §4)
+
+| 연구 범주 | 핵심 가설 수 | 하위 정량 검증 지표 수 | 대응 단위·회귀 테스트 (`test_core_unit.py`) | 최종 판정 요약 |
+|---|---|---|---|---|
+| **Study M1** (개방형 누적 성장) | 4 (`H-M1-1..4`) | 10 (기울기, vs Fresh, vs FlatPhi, 3×오보정, 고SNR 등방, EB 2대조, 직교 비전이, 합성 참/대조/허위) | 3 (스펙트럼 메타학습, 고SNR 무구조 차단, 합성 CV 기각/승격) | **3 SUPPORTED / 1 NOT_SUPPORTED** (`H-M1-3`) |
+| **Study M2** (반증·보상 오염 방어) | 3 (`H-M2-1..3`) | 11 (폭발 포착/정상보존 ×2, 보상쌍 포착/정상보존/탐욕, 기본호출 잡음/LIL 2대조/지지외 유보) | 4 (3구역 게이트 기본호출·중복·지지영역, 폭발·보상쌍 국소화) | **3 SUPPORTED / 0 NOT_SUPPORTED** |
+| **Study M3** (기능 정체성·FOM-v2·식별성) | 4 (`H-M3-1..4`) | 9 ($GL(d)$ 서명, Poisson 2종, $k=5$ Split-CI 2종, 부호반전 3종, 식별성 유보/누락축/개입) | 5 (Real-Schur·$GL(d)$, FOM-v2 Poisson·Split-CI, 부호불변, 구면조화 $H_4$ 수동식별성, CRN 탐구) | **4 SUPPORTED / 0 NOT_SUPPORTED** |
+| **Study M4** (폐루프 통합) | 1 (`H-M4-1`) | 8 (전항목, 메타 LIVE, 수동식별성, 구면음성대조, 독성퇴출, 손상반증, 합성승격, P17 감사로그) | 3 (전체 폐루프 통합, 고차원 지지영역 보정, P0 경계/잠금) + 신경 잠금·소유권·오염 회귀 3개 | **1 SUPPORTED / 0 NOT_SUPPORTED** |
+| **비경사 합계 (기준 `2be813b`)** | **12** | **38** | **15** *(신경 회귀 3개 추가 후 총 **18**)* | **11/12 SUPPORTED, 1/12 NOT_SUPPORTED** |
 

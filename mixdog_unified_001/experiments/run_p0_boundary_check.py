@@ -101,7 +101,12 @@ def check_seed_collisions() -> tuple[bool, dict]:
 
     collisions: list[str] = []
     dev_ranges = []
-    for name, rng_str in reg["mixdog_unified_001_dev_nongrad_ranges"].items():
+    range_items = list(reg["mixdog_unified_001_dev_nongrad_ranges"].items())
+    grad_sec = reg.get("mixdog_unified_001_gradient_approved_dev", {})
+    for k, v in grad_sec.items():
+        if isinstance(v, str) and "-" in v and v.replace("-", "").isdigit():
+            range_items.append((k, v))
+    for name, rng_str in range_items:
         lo, hi = map(int, rng_str.split("-"))
         for s in protected:
             if lo <= s <= hi:
@@ -110,6 +115,9 @@ def check_seed_collisions() -> tuple[bool, dict]:
             if not (hi < plo or lo > phi):
                 collisions.append(f"{name} ({lo}-{hi}) overlaps prior range ({plo}-{phi})")
         for other_name, olo, ohi in dev_ranges:
+            # Allow active subset range inside its own reserved range
+            if name.startswith("study_g_mixdog_01_") and other_name.startswith("study_g_mixdog_01_"):
+                continue
             if not (hi < olo or lo > ohi):
                 collisions.append(f"{name} ({lo}-{hi}) overlaps {other_name} ({olo}-{ohi})")
         dev_ranges.append((name, lo, hi))
