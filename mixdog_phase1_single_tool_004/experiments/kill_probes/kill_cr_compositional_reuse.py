@@ -1,4 +1,4 @@
-"""P1ST-004 KILL-CR — operational (compositional) reuse of self-learned operation models.
+"""P1ST-004 KILL-CR — exact relations between self-learned operation models.
 
 Specified in docs/03_P1ST004_FOUNDATION_V3_KO.md §5 and frozen before the blind world
 module was inspected. A world module exposes
@@ -10,13 +10,14 @@ Usage (repo root):
     python -B <this> selftest
     python -B <this> validate <module>   # interface check only, seeds 2400500-2400507
     python -B <this> dev <module>        # DEV smoke, seeds 2400510-2400517, no verdict
-    python -B <this> main <module>       # registered run, seeds 2400330-2400353
+    python -B <this> main                # registered run on the frozen blind module
 """
 import os
 
 for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ[_var] = "1"
 
+import hashlib
 import importlib
 import json
 import sys
@@ -24,9 +25,12 @@ import time
 
 import numpy as np
 from scipy.interpolate import PchipInterpolator
-from scipy.linalg import cho_factor, cho_solve
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+BLIND_MODULE = "blind_tool_worlds"
+BLIND_SHA256 = "b29de0a9f9ad2e95c98e14c361a08a006850ab627f5741d7281c0f866cada538"
 
 N_OLD = 33
 K_PRIMARY, K_SECONDARY = 6, 10
@@ -37,7 +41,7 @@ LENGTHSCALES = np.logspace(-2.0, 1.0, 25)
 NUGGET = 1e-8
 ERR_FLOOR = 1e-6
 MAIN_SEEDS = list(range(2400330, 2400354))
-RAND_LIB_OFFSET = 30
+WRONG_LIFE_OFFSET = 30
 BOOT_SEED, N_BOOT = 2400390, 10000
 VALIDATE_SEEDS = list(range(2400500, 2400508))
 DEV_SEEDS = list(range(2400510, 2400518))
@@ -83,27 +87,31 @@ def _matern52(d, ell):
     return (1.0 + r + r * r / 3.0) * np.exp(-r)
 
 
-class GP:
-    """Matern-5/2 GP, constant GLS mean, lengthscale by profile ML-II on a fixed grid.
+def _gp_fit(z, t):
+    """Profile ML-II over the lengthscale grid (batched) with a constant GLS mean."""
+    n = z.size
+    C = _matern52(z[None, :, None] - z[None, None, :], LENGTHSCALES[:, None, None]) + NUGGET * np.eye(n)
+    L = np.linalg.cholesky(C)
+    X = np.linalg.solve(C, np.broadcast_to(np.column_stack([np.ones(n), t]), (len(LENGTHSCALES), n, 2)))
+    mu = X[:, :, 1].sum(1) / X[:, :, 0].sum(1)
+    a = X[:, :, 1] - mu[:, None] * X[:, :, 0]
+    s2 = np.maximum(((t[None, :] - mu[:, None]) * a).sum(1) / n, 1e-300)
+    ll = -0.5 * n * np.log(s2) - np.log(np.diagonal(L, axis1=1, axis2=2)).sum(1)
+    k = int(np.argmax(ll))
+    return LENGTHSCALES[k], mu[k], a[k]
 
-    `loo` is the closed-form leave-one-out prediction at the selected hyperparameters.
-    """
+
+class GP:
+    """Matern-5/2 GP; `loo` refits mean and lengthscale without each held-out label."""
 
     def __init__(self, z, t):
         self.z = z
-        n = z.size
-        ones = np.ones(n)
-        best = None
-        for ell in LENGTHSCALES:
-            cf = cho_factor(_matern52(z[:, None] - z[None, :], ell) + NUGGET * np.eye(n), lower=True)
-            mu = (ones @ cho_solve(cf, t)) / (ones @ cho_solve(cf, ones))
-            a = cho_solve(cf, t - mu)
-            s2 = max((t - mu) @ a / n, 1e-300)
-            ll = -0.5 * n * np.log(s2) - np.sum(np.log(np.diag(cf[0])))
-            if best is None or ll > best[0]:
-                best = (ll, ell, cf, mu, a)
-        _, self.ell, cf, self.mu, self.a = best
-        self.loo = t - self.a / np.diag(cho_solve(cf, np.eye(n)))
+        self.ell, self.mu, self.a = _gp_fit(z, t)
+        self.loo = np.empty(z.size)
+        for i in range(z.size):
+            keep = np.arange(z.size) != i
+            ell, mu, a = _gp_fit(z[keep], t[keep])
+            self.loo[i] = mu + _matern52(z[i] - z[keep], ell) @ a
 
     def __call__(self, z):
         return self.mu + _matern52(z[:, None] - self.z[None, :], self.ell) @ self.a
@@ -143,7 +151,7 @@ def features(inner, x):
     return chain(inner, x)
 
 
-def candidate(inner, reg_cls, outer, xq, yq):
+def candidate(kind, inner, reg_cls, outer, xq, yq):
     """b = outer o reg o (inner chain); each part optional. None if outer cannot reach yq."""
     if outer is not None and not outer.covers(yq):
         return None
@@ -173,75 +181,74 @@ def candidate(inner, reg_cls, outer, xq, yq):
         inner_name = [m.name for m in reversed(inner)]
     parts = ([outer.name] if outer is not None else []) + (
         [{GP: "r", Affine: "aff"}[reg_cls]] if reg_cls is not None else []) + inner_name
-    return {"name": " o ".join(parts) or "id", "n_fit": int(reg is not None),
+    return {"name": " o ".join(parts) or "id", "kind": kind, "n_fit": int(reg is not None),
             "depth": len(inner) + (outer is not None), "loo": score, "predict": predict}
 
 
-def grammar(lib, mode):
-    """mode: 'gp' generic only; 'feat' + representational reuse; 'comp' + operational reuse."""
-    g = [((), GP, None)]
-    if mode == "gp":
-        return g
-    g += [((m,), GP, None) for m in lib]
-    g += [((m,), Affine, None) for m in lib]
-    g += [(((a,), (b,)), Affine, None) for i, a in enumerate(lib) for b in lib[i + 1:]]
-    if mode == "feat":
-        return g
-    g += [((m,), None, None) for m in lib]
-    g += [((mj, mi), None, None) for mi in lib for mj in lib]
-    g += [((mj, mi), GP, None) for mi in lib for mj in lib]
-    g += [((), GP, mi) for mi in lib]
-    g += [((mj,), GP, mi) for mi in lib for mj in lib]
+ARM_KINDS = {"gp": {"generic"}, "feat": {"generic", "feature"}}
+ARM_KINDS["trans"] = ARM_KINDS["feat"] | {"direct", "output_warp", "chain_feature", "sandwich"}
+ARM_KINDS["rel"] = ARM_KINDS["trans"] | {"pure_chain"}
+MODES = tuple(ARM_KINDS)
+
+
+def grammar(lib):
+    """Nested arms select from this list by kind. Only 'rel' admits the parameter-free
+    relations m_i o m_j; 'trans' already holds direct reuse and every fitted transformation."""
+    g = [("generic", (), GP, None)]
+    g += [("feature", (m,), GP, None) for m in lib]
+    g += [("feature", (m,), Affine, None) for m in lib]
+    g += [("feature", ((a,), (b,)), Affine, None) for i, a in enumerate(lib) for b in lib[i + 1:]]
+    g += [("direct", (m,), None, None) for m in lib]
+    g += [("output_warp", (), GP, mi) for mi in lib]
+    g += [("chain_feature", (mj, mi), GP, None) for mi in lib for mj in lib]
+    g += [("sandwich", (mj,), GP, mi) for mi in lib for mj in lib]
+    g += [("pure_chain", (mj, mi), None, None) for mi in lib for mj in lib]
     return g
 
 
-def learn(lib, xq, yq, mode):
-    cands = [c for c in (candidate(i, r, o, xq, yq) for i, r, o in grammar(lib, mode)) if c]
-    return min(cands, key=lambda c: (c["loo"], c["n_fit"], c["depth"]))
+def fit_all(lib, xq, yq):
+    return [c for c in (candidate(*spec, xq, yq) for spec in grammar(lib)) if c]
 
 
-def random_selfmap(rng):
-    """Random-knowledge control map (half monotone, half not); independent of any world."""
-    k = np.arange(1, 6)
-    a, b = rng.normal(size=5) / k ** 1.5, rng.normal(size=5) / k ** 1.5
-    g = (a * np.sin(np.pi * np.outer(DENSE, k)) + b * np.cos(np.pi * np.outer(DENSE, k))).sum(1)
-    if rng.random() < 0.5:
-        w = np.exp(2.0 * g)
-        v = np.concatenate([[0.0], np.cumsum(0.5 * (w[1:] + w[:-1]))])
-        v = v / v[-1]
-        if rng.random() < 0.5:
-            v = 1.0 - v
-    else:
-        v = (g - g.min()) / (g.max() - g.min())
-    return lambda x: np.interp(x, DENSE, v)
+def select(cands, mode):
+    return min((c for c in cands if c["kind"] in ARM_KINDS[mode]),
+               key=lambda c: (c["loo"], c["n_fit"], c["depth"]))
 
 
 def rmse(p, t):
     return float(np.sqrt(np.mean((p - t) ** 2)))
 
 
+def learn_library(ops, prefix):
+    tool = ExactTool(list(ops))
+    lib = [LibOp(f"{prefix}{i}", tool.query(i, X_OLD)) for i in range(len(ops))]
+    assert tool.used.tolist() == [N_OLD] * len(ops), tool.used
+    return lib
+
+
 def run_lifetime(world, seed):
     life = world.make_lifetime(seed)
     old, new = life["old"], life["new"]
-    tool = ExactTool(list(old) + list(new))
-    lib = [LibOp(f"m{i}", tool.query(i, X_OLD)) for i in range(len(old))]
-    rrng = np.random.default_rng(seed + RAND_LIB_OFFSET)
-    rand_lib = [LibOp(f"q{i}", random_selfmap(rrng)(X_OLD)) for i in range(len(old))]
+    tool = ExactTool(list(new))
+    lib = learn_library(old, "m")
+    # Control knowledge: same generator, independent lifetime; not this tool's experience.
+    wrong = learn_library(world.make_lifetime(seed + WRONG_LIFE_OFFSET)["old"], "w")
     out = {"seed": seed, "family": life["family"], "ops": []}
     for j, b in enumerate(new):
         truth = np.asarray(b(EVAL), dtype=float)  # EVALUATOR_ONLY, not a query
         rec = {}
         for K in (K_PRIMARY, K_SECONDARY):
             xq = np.linspace(0.0, 1.0, K)
-            yq = tool.query(len(old) + j, xq)
-            res = {"gp": learn(lib, xq, yq, "gp"), "feat": learn(lib, xq, yq, "feat"),
-                   "comp": learn(lib, xq, yq, "comp"), "comp_rand": learn(rand_lib, xq, yq, "comp")}
-            rec[K] = {k: {"err": rmse(v["predict"](EVAL), truth), "sel": v["name"]}
+            yq = tool.query(j, xq)
+            own, alien = fit_all(lib, xq, yq), fit_all(wrong, xq, yq)
+            res = {mode: select(own, mode) for mode in MODES}
+            res["trans_wrong"] = select(alien, "trans")
+            res["rel_wrong"] = select(alien, "rel")
+            rec[K] = {k: {"err": rmse(v["predict"](EVAL), truth), "sel": v["name"], "kind": v["kind"]}
                       for k, v in res.items()}
         out["ops"].append(rec)
-    expected = [N_OLD] * len(old) + [K_PRIMARY + K_SECONDARY] * len(new)
-    assert tool.used.tolist() == expected, tool.used
-    out["queries"] = int(tool.used.sum())
+    assert tool.used.tolist() == [K_PRIMARY + K_SECONDARY] * len(new), tool.used
+    out["queries"] = N_OLD * len(old) + int(tool.used.sum())
     return out
 
 
@@ -254,25 +261,35 @@ def lifetime_gm(life, K, a, b):
 
 
 def summarize(lives, K):
-    gm = np.array([lifetime_gm(l, K, "comp", "feat") for l in lives])
-    gm_rand = np.array([lifetime_gm(l, K, "comp_rand", "feat") for l in lives])
-    M, M_rand = float(np.median(gm)), float(np.median(gm_rand))
+    g = np.array([lifetime_gm(l, K, "rel", "trans") for l in lives])
+    g_wrong = np.array([lifetime_gm(l, K, "rel_wrong", "trans_wrong") for l in lives])
+    M = float(np.median(g))
     rng = np.random.default_rng(BOOT_SEED)
-    boots = np.median(gm[rng.integers(0, len(gm), size=(N_BOOT, len(gm)))], axis=1)
+    boots = np.median(g[rng.integers(0, len(g), size=(N_BOOT, len(g)))], axis=1)
     lo, hi = np.percentile(boots, [2.5, 97.5])
-    per_op = np.array([ratio(op[K], "comp", "feat") for l in lives for op in l["ops"]])
+    helped = g <= 0.5
+    per_op = np.array([ratio(op[K], "rel", "trans") for l in lives for op in l["ops"]])
+
+    def med(a, b):
+        return float(np.median([lifetime_gm(l, K, a, b) for l in lives]))
+
     return {"K": K, "M": M, "CI_lo": float(min(lo, M)), "CI_hi": float(max(hi, M)),
-            "M_rand": M_rand, "H": float(np.mean(per_op > 1.5)),
-            "R_feat_vs_gp": float(np.median([lifetime_gm(l, K, "feat", "gp") for l in lives])),
-            "R_comp_vs_gp": float(np.median([lifetime_gm(l, K, "comp", "gp") for l in lives]))}
+            "F": float(np.mean(g_wrong[helped] <= 0.5)) if helped.any() else float("nan"),
+            "n_helped": int(helped.sum()), "H": float(np.mean(per_op > 1.5)),
+            "R_rel_vs_gp": med("rel", "gp"), "R_trans_vs_feat": med("trans", "feat"),
+            "R_trans_vs_gp": med("trans", "gp"), "R_feat_vs_gp": med("feat", "gp"),
+            "M_wrong": float(np.median(g_wrong))}
 
 
 def verdict(s):
-    if s["M"] <= 0.5 and s["CI_hi"] < 1.0 and s["M_rand"] >= 0.9 and s["H"] <= 0.2:
+    if s["M"] <= 0.5 and s["CI_hi"] < 1.0 and s["F"] <= 0.2 and s["H"] <= 0.2 and s["R_rel_vs_gp"] < 1.0:
         return "PASS"
-    if s["CI_lo"] >= 0.8 or s["M_rand"] <= 1.25 * s["M"]:
+    if s["CI_lo"] >= 0.8 or s["F"] >= 0.5:
         return "KILL"
     return "INCONCLUSIVE"
+
+
+ARMS = ("gp", "feat", "trans", "rel", "trans_wrong", "rel_wrong")
 
 
 def report(lives, registered):
@@ -280,24 +297,27 @@ def report(lives, registered):
         for j, op in enumerate(l["ops"]):
             r = op[K_PRIMARY]
             print(l["seed"], l["family"], f"new{j}",
-                  " ".join(f"{k}={r[k]['err']:.3e}[{r[k]['sel']}]" for k in ("gp", "feat", "comp", "comp_rand")),
-                  f"ratio_comp/feat={ratio(r, 'comp', 'feat'):.3g}")
+                  " ".join(f"{k}={r[k]['err']:.3e}[{r[k]['sel']}]" for k in ARMS),
+                  f"ratio_rel/trans={ratio(r, 'rel', 'trans'):.3g}")
     fams = sorted({l["family"] for l in lives})
     for K in (K_PRIMARY, K_SECONDARY):
         s = summarize(lives, K)
-        tag = "PRIMARY" if K == K_PRIMARY else "SECONDARY"
-        print(tag, json.dumps(s))
+        print("PRIMARY" if K == K_PRIMARY else "SECONDARY", json.dumps(s))
+        for arm in ARMS:
+            kinds = [op[K][arm]["kind"] for l in lives for op in l["ops"]]
+            print(" selected_kinds", K, arm, json.dumps({k: kinds.count(k) for k in sorted(set(kinds))}))
         for f in fams:
             sub = [l for l in lives if l["family"] == f]
-            print(" family", f, "n", len(sub), "median_gm_comp/feat",
-                  f"{np.median([lifetime_gm(l, K, 'comp', 'feat') for l in sub]):.3g}",
-                  "median_gm_feat/gp", f"{np.median([lifetime_gm(l, K, 'feat', 'gp') for l in sub]):.3g}")
+            print(" family", K, f, "n", len(sub), json.dumps(
+                {f"{a}/{b}": round(float(np.median([lifetime_gm(l, K, a, b) for l in sub])), 4)
+                 for a, b in (("rel", "trans"), ("trans", "feat"), ("feat", "gp"), ("rel", "gp"))}))
     s = summarize(lives, K_PRIMARY)
     print("VERDICT" if registered else "DEV_ONLY_NO_VERDICT", verdict(s) if registered else json.dumps(s))
 
 
 def validate(world, seeds):
     x = np.linspace(0.0, 1.0, 1001)
+    all_ok = True
     for seed in seeds:
         a, b = world.make_lifetime(seed), world.make_lifetime(seed)
         ok = len(a["old"]) == 4 and len(a["new"]) == 4 and isinstance(a["family"], str)
@@ -307,6 +327,8 @@ def validate(world, seeds):
             ok &= bool(y.min() >= 0.0 and y.max() <= 1.0)
             ok &= bool(np.array_equal(y, np.asarray(g(x), dtype=float)))
         print(seed, "interface", "OK" if ok else "FAIL")
+        all_ok &= ok
+    return all_ok
 
 
 def selftest():
@@ -315,9 +337,7 @@ def selftest():
     g = GP(z, t)
     for i in range(7):
         keep = np.arange(7) != i
-        C = _matern52(z[keep][:, None] - z[keep][None, :], g.ell) + NUGGET * np.eye(6)
-        p = g.mu + _matern52(z[i] - z[keep], g.ell) @ np.linalg.solve(C, t[keep] - g.mu)
-        assert abs(p - g.loo[i]) < 1e-8, (i, p, g.loo[i])
+        assert abs(GP(z[keep], t[keep])(z[i:i + 1])[0] - g.loo[i]) < 1e-12, i
     u = np.column_stack([rng.random(7), rng.random(7)])
     a = Affine(u, t)
     for i in range(7):
@@ -326,11 +346,14 @@ def selftest():
         assert abs(Affine._design(u[i:i + 1]) @ c - a.loo[i]) < 1e-9
     m = LibOp("m", X_OLD ** 2)
     assert m.invertible and np.max(np.abs(m.inverse(m(DENSE)) - DENSE)) < 1e-3
-    lib = [LibOp(f"m{i}", random_selfmap(rng)(X_OLD)) for i in range(4)]
-    assert [len(grammar(lib, k)) for k in ("gp", "feat", "comp")] == [1, 15, 71]
+    maps = [lambda x: x ** 2, np.sqrt, lambda x: 0.5 + 0.5 * np.sin(3 * np.pi * x), lambda x: 1 - x]
+    lib = [LibOp(f"m{i}", f(X_OLD)) for i, f in enumerate(maps)]
+    assert [sum(s[0] in ARM_KINDS[k] for s in grammar(lib)) for k in MODES] == [1, 15, 55, 71]
     xq = np.linspace(0.0, 1.0, K_PRIMARY)
-    best = learn(lib, xq, lib[1](lib[2](xq)), "comp")
-    assert best["n_fit"] == 0 and best["loo"] < 1e-12, best["name"]
+    cands = fit_all(lib, xq, lib[2](lib[0](xq)))
+    best = select(cands, "rel")
+    assert best["kind"] == "pure_chain" and best["name"] == "m2 o m0" and best["loo"] < 1e-12, best["name"]
+    assert select(cands, "trans")["loo"] > best["loo"]
     print("selftest OK")
 
 
@@ -338,14 +361,18 @@ def main(argv):
     t0 = time.process_time()
     if argv[0] == "selftest":
         selftest()
+    elif argv[0] == "main":
+        with open(os.path.join(HERE, BLIND_MODULE + ".py"), "rb") as fh:
+            assert hashlib.sha256(fh.read()).hexdigest() == BLIND_SHA256, "blind module changed"
+        report([run_lifetime(importlib.import_module(BLIND_MODULE), s) for s in MAIN_SEEDS], True)
     else:
         world = importlib.import_module(argv[1])
         if argv[0] == "validate":
-            validate(world, VALIDATE_SEEDS)
+            if not validate(world, VALIDATE_SEEDS):
+                sys.exit(1)
         else:
-            registered = argv[0] == "main"
-            lives = [run_lifetime(world, s) for s in (MAIN_SEEDS if registered else DEV_SEEDS)]
-            report(lives, registered)
+            assert argv[0] == "dev" and argv[1] != BLIND_MODULE, "DEV never runs the blind module"
+            report([run_lifetime(world, s) for s in DEV_SEEDS], False)
     print(f"cpu_s={time.process_time() - t0:.2f}")
 
 
