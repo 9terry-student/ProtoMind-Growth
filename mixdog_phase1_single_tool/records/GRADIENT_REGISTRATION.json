@@ -13,31 +13,43 @@
   "registered_paths": [
     {
       "path_id": "G-MIXDOG-05",
-      "name": "Phase 1B Neural CO-JEPA (Single Scalar Operational Tool)",
+      "name": "Phase 1B Neural DEH-CO-JEPA (Single Scalar Operational Tool)",
       "module": "mixdog_phase1_single_tool/core/neural_co_jepa_g5.py",
       "class": "NeuralCOJEPAG5",
+      "competitors_module": "mixdog_phase1_single_tool/eval/baselines_neural_g5.py",
       "runner": "mixdog_phase1_single_tool/experiments/run_g_mixdog_05.py",
       "lock_enforced": true,
-      "approval_state": "PROPOSED_PENDING_PHASE1A_EVIDENCE_AND_USER_APPROVAL",
+      "approval_state": "PROPOSED_PENDING_USER_APPROVAL",
       "executed_gradient_steps": 0,
-      "objective": "Test whether a neural MLP encoder trained end-to-end with the CO-JEPA causal-persistent operator loss generalizes beyond the local kernel support boundary (Counterexample C5) on SOW-1..SOW-4 and beats strong direct neural MLP & standard neural VICReg-JEPA baselines.",
+      "objective": "Test whether an end-to-end ResidualSiLU Neural DEH-CO-JEPA encoder (Dual-Excitation Squared Hinges on exact ridge Danskin E_null and E_no_state + affine-invariant upper kurtosis cap kappa_max=6.5) resolves Phase 1A H8 (SOW-3 boundary flattening from 10D RBF nuisance dilution) and H10 (sigma=0.08 Stage 2 1D RBF distortion), maintains SOW-4 self-falsification, and outperforms matched-budget neural competitors (SIGReg-JEPA, EP-IDM-JEPA, Direct MLP) and NO_KURT ablation.",
       "gradient_ownership": {
-        "encoder_and_operator_params": "owned by opt_cojepa (encoder MLP E_theta and affine operator parameters {A_a, b_a}); trained exclusively on observable transition sequences (x_t, a_t, x_{t+1}, ..., x_{t+k}); ZERO evaluator latent s, ZERO ground-truth (gamma_a, delta_a), ZERO protected seeds"
+        "encoder_and_operator_params": "owned exclusively by opt_cojepa (ResidualSiLUEncoder and Aff+(1) operator params {raw_slopes, intercepts}, 1,464 params); trained solely on observable transition episodes (x_t, a_t); ZERO evaluator latent (s_t, u_t, nu_t), ZERO ground-truth (gamma_a, delta_a), ZERO protected seeds"
       },
-      "information_boundary": "Strictly observable sensory vectors x_t and uninterpreted action indices a_t; ZERO evaluator labels or latent variables",
+      "information_boundary": "Strictly observable sensory vectors x_t and uninterpreted action indices a_t; core/ never imports eval/ or legacy modules; observable 60/20/20 split (D_train/D_select/D_cert) with C7-rejecting certification gate",
       "proposed_dev_seeds": "1102001-1102024",
       "proposed_smoke_seed_non_reporting": 1102025,
+      "fixed_learner_seed": 1100501,
       "proposed_total_roots": 24,
+      "n_episodes_per_world": 180,
+      "episode_horizon": 5,
+      "torch_num_threads": 1,
       "proposed_arms": [
-        "NEURAL_CO_JEPA",
-        "NEURAL_STANDARD_JEPA_VICREG",
-        "NEURAL_DIRECT_PREDICTOR",
-        "NEURAL_CO_JEPA_NO_PARALLEL_DENOM"
+        "NEURAL_DEH_CO_JEPA",
+        "NEURAL_DEH_NO_KURT",
+        "NEURAL_SIGREG_JEPA",
+        "NEURAL_IDM_JEPA",
+        "NEURAL_DIRECT_MLP"
       ],
-      "proposed_steps_per_arm_per_root": 600,
-      "proposed_total_steps_cap": 60000,
-      "estimated_cpu_hours": 0.35,
-      "proposed_cpu_hours_cap": 0.90,
+      "worlds_matrix_runs_per_root": 18,
+      "proposed_steps_per_start": 350,
+      "proposed_n_starts": 2,
+      "proposed_steps_per_arm_world_root": 700,
+      "proposed_dev_steps": 302400,
+      "proposed_smoke_steps": 12600,
+      "proposed_total_steps_planned": 315000,
+      "proposed_total_steps_cap": 320000,
+      "estimated_cpu_hours_single_thread": 0.22,
+      "proposed_cpu_hours_cap": 0.85,
       "protected_seeds_allowed": false,
       "official_confirmation_allowed": false
     }
