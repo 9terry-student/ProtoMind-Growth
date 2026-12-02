@@ -40,7 +40,7 @@ def odd_monotone_tanh_evalue(
             log_es.append(float(np.sum(np.log(terms))))
     m = max(log_es)
     avg_log = m + float(np.log(np.mean(np.exp(np.array(log_es) - m))))
-    return float(np.exp(min(avg_log, 60.0)))
+    return float(np.exp(min(avg_log, 700.0)))
 
 
 def _fit_ridge(X: np.ndarray, y: np.ndarray, ridge: float = 1e-3) -> Tuple[np.ndarray, np.ndarray]:

@@ -58,3 +58,36 @@ def test_construct_then_certify_detects_law_orthogonal_to_all_quadratics_and_rej
     assert np.mean((law[2 * n:] - pred) ** 2) < 0.5 * np.var(law[2 * n:])
     rejected, _ = synth.synthesize(ids, {}, Z[:n], noise[:n], Z[n:2 * n], noise[n:2 * n], "L_noise", atom_ids=[])
     assert rejected is None
+
+
+def test_residual_already_explained_by_existing_learner_is_not_certified_but_new_structure_is():
+    rng = np.random.default_rng(999813)
+    n = 400
+    Z = rng.normal(size=(3 * n, 6))
+    known = (np.abs(Z[:, 0]) - np.sqrt(2.0 / np.pi)) * Z[:, 1]
+    C = np.column_stack([Z, known])
+    ids = [f"s{i}" for i in range(6)] + ["L1"]
+    redundant = 1.5 * known + rng.normal(0.0, 0.1, size=3 * n)
+    novel = redundant + 1.2 * np.sin(1.5 * Z[:, 2]) * Z[:, 3]
+    cal, val, test = slice(0, n), slice(n, 2 * n), slice(2 * n, 3 * n)
+    synth = EmpiricalFunctionalSynthesizer(alpha=0.02)
+
+    def run(r, with_nuisance):
+        kw = {"nuisance_cal": C[cal, 6:], "nuisance_val": C[val, 6:]} if with_nuisance else {}
+        return synth.synthesize(
+            ids, {"L1": 1}, C[cal], r[cal], C[val], r[val], "L_new", coord_ids=ids[:6], atom_ids=["L1"], **kw
+        )[0]
+
+    assert run(redundant, False) is not None
+    assert run(redundant, True) is None
+    learner = run(novel, True)
+    assert learner is not None
+
+    def test_mse(cols):
+        Xc, Xt = np.column_stack([c[cal] for c in cols]), np.column_stack([c[test] for c in cols])
+        A = np.column_stack([Xc, np.ones(n)])
+        w = np.linalg.lstsq(A, novel[cal], rcond=None)[0]
+        return float(np.mean((novel[test] - np.column_stack([Xt, np.ones(n)]) @ w) ** 2))
+
+    out = learner.predict_fn(C[:, [ids.index(i) for i in learner.input_ids]])
+    assert test_mse([known, out]) < 0.5 * test_mse([known])

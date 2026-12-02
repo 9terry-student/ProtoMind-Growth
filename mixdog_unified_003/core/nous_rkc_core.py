@@ -78,7 +78,8 @@ class NOUSRKCCore:
         self.quarantined_ids: set[str] = set()
         self.traces: List[EraExecutionTrace] = []
         self._rng = np.random.default_rng(int(self.cfg.seed) + 101)
-        self._shuffle_dirs: Dict[str, np.ndarray] = {}
+        # fixed at first use (that era's D_cal) so the control is one function across splits
+        self._shuffle_dirs: Dict[str, Tuple[np.ndarray, float, float, float]] = {}
 
     def _encode(self, obs_seq: np.ndarray, act_seq: np.ndarray, burn_in: int) -> np.ndarray:
         """(B, T, d_o), (B, T, d_a) -> (N, d_z) rows after burn_in: [s_t, a_t] or memoryless [O_t, A_t]."""
@@ -115,9 +116,13 @@ class NOUSRKCCore:
             if self.cfg.shuffle_constructed_content:
                 if ln.learner_id not in self._shuffle_dirs:
                     w = self._rng.normal(0.0, 1.0, size=B.shape[1])
-                    self._shuffle_dirs[ln.learner_id] = w / max(float(np.linalg.norm(w)), 1e-8)
-                raw = np.tanh(B @ self._shuffle_dirs[ln.learner_id])
-                val = (raw - float(np.mean(raw))) / max(float(np.std(raw)), 1e-4) * max(float(np.std(val)), 1e-4)
+                    w = w / max(float(np.linalg.norm(w)), 1e-8)
+                    raw0 = np.tanh(B @ w)
+                    self._shuffle_dirs[ln.learner_id] = (
+                        w, float(np.mean(raw0)), max(float(np.std(raw0)), 1e-4), max(float(np.std(val)), 1e-4)
+                    )
+                w, mu, sd, scale = self._shuffle_dirs[ln.learner_id]
+                val = (np.tanh(B @ w) - mu) / sd * scale
             cols[ln.learner_id] = val
             out[ln.learner_id] = val
         return out
@@ -164,12 +169,14 @@ class NOUSRKCCore:
         lid = f"L_era{era_index}"
         if self.cfg.use_fixed_grammar:
             promoted, synth_info = self.grammar_synth.synthesize(
-                ids, depths, C["cal"], verdict.residual_cal, C["val"], verdict.residual_val, lid, atom_ids=lib_ids
+                ids, depths, C["cal"], resid["cal"], C["val"], resid["val"], lid, atom_ids=lib_ids,
+                nuisance_cal=L["cal"], nuisance_val=L["val"],
             )
         else:
             promoted, synth_info = self.efu_synth.synthesize(
-                ids, depths, C["cal"], verdict.residual_cal, C["val"], verdict.residual_val, lid,
-                coord_ids=self.coord_ids, atom_ids=lib_ids, seed=int(self.cfg.seed) + int(era_index),
+                ids, depths, C["cal"], resid["cal"], C["val"], resid["val"], lid,
+                coord_ids=self.coord_ids, atom_ids=lib_ids, nuisance_cal=L["cal"], nuisance_val=L["val"],
+                seed=int(self.cfg.seed) + int(era_index),
             )
 
         preds = {k: {"base_state_linear": base[k], **lib[k]} for k in split}

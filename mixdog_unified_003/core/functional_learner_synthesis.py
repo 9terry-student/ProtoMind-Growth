@@ -49,7 +49,7 @@ class TangentDeficitDetector:
         ev = np.asarray(e_val, dtype=np.float64).reshape(-1)
         Phi_c = np.asarray(Phi_cal, dtype=np.float64)
         if Phi_c.ndim != 2 or Phi_c.shape[1] == 0:
-            return DeficitVerdict("ADEQUATE", 0.0, 1.0, ec.copy(), ev.copy())
+            return DeficitVerdict("ADEQUATE", 0.0, 1.0)
         Phi_v = np.asarray(Phi_val, dtype=np.float64)
         t_cal = _ridge_predict(Phi_c, ec, Phi_c, ridge=1e-3)
         t_val = _ridge_predict(Phi_c, ec, Phi_v, ridge=1e-3)
@@ -57,9 +57,22 @@ class TangentDeficitDetector:
         d_val = ev ** 2 - (ev - t_val) ** 2
         e_tan = odd_monotone_tanh_evalue(d_val, cal_scale=max(float(np.std(d_cal)), 1e-4))
         gain = 1.0 - float(np.mean((ev - t_val) ** 2)) / max(float(np.mean(ev ** 2)), 1e-12)
-        if e_tan >= 1.0 / self.alpha and gain >= self.refine_gain_thresh:
-            return DeficitVerdict("REFINE_EXISTING", float(gain), float(e_tan), ec - t_cal, ev - t_val)
-        return DeficitVerdict("ADEQUATE", float(gain), float(e_tan), ec.copy(), ev.copy())
+        action = "REFINE_EXISTING" if (e_tan >= 1.0 / self.alpha and gain >= self.refine_gain_thresh) else "ADEQUATE"
+        return DeficitVerdict(action, float(gain), float(e_tan))
+
+
+def _nuisance_reference(
+    nuisance_cal: Optional[np.ndarray], nuisance_val: Optional[np.ndarray], rc: np.ndarray, rv: np.ndarray
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """D_cal-centred nuisance blocks and the nuisance-only linear prediction q on D_cal and D_val."""
+    if nuisance_cal is None or np.asarray(nuisance_cal).shape[1] == 0:
+        m = float(np.mean(rc))
+        return np.zeros((rc.size, 0)), np.zeros((rv.size, 0)), np.full_like(rc, m), np.full_like(rv, m)
+    N_c = np.asarray(nuisance_cal, dtype=np.float64)
+    N_v = np.asarray(nuisance_val, dtype=np.float64)
+    n_mean = N_c.mean(axis=0)
+    N_c, N_v = N_c - n_mean, N_v - n_mean
+    return N_c, N_v, _ridge_predict(N_c, rc, N_c, ridge=1e-3), _ridge_predict(N_c, rc, N_v, ridge=1e-3)
 
 
 def _sqdist(X: np.ndarray, Y: np.ndarray) -> np.ndarray:
@@ -197,7 +210,9 @@ class EmpiricalFunctionalSynthesizer:
         ids: Sequence[str],
         mean: np.ndarray,
         std: np.ndarray,
-    ) -> EFUModel:
+        N_cal: np.ndarray,
+    ) -> Tuple[EFUModel, np.ndarray]:
+        """Joint ridge of r on [EFU design, nuisance N] (LOO-selected); returns the EFU and the nuisance weights."""
         U = ((C_cal[:, rows] - mean[rows]) / std[rows]) @ proj
         u_mean = U.mean(axis=0)
         u_std = np.maximum(U.std(axis=0), 1e-6)
@@ -213,9 +228,11 @@ class EmpiricalFunctionalSynthesizer:
             lengthscales=self.lengthscales,
             weights=np.zeros(0),
         )
-        Phi = model._design(C_cal[:, rows])
+        Phi_e = model._design(C_cal[:, rows])
+        k = Phi_e.shape[1]
+        Phi = np.hstack([Phi_e, N_cal])
         I_p = np.eye(Phi.shape[1])
-        I_p[-1, -1] = 1e-6
+        I_p[k - 1, k - 1] = 1e-6
         PtP, Pty = Phi.T @ Phi, Phi.T @ r_cal
         best_loo, best_w = float("inf"), np.zeros(Phi.shape[1])
         for reg in self.ridge_grid:
@@ -225,8 +242,8 @@ class EmpiricalFunctionalSynthesizer:
             loo = float(np.mean(((r_cal - Phi @ w) / (1.0 - h)) ** 2))
             if loo < best_loo:
                 best_loo, best_w = loo, w
-        model.weights = best_w
-        return model
+        model.weights = best_w[:k]
+        return model, best_w[k:]
 
     def synthesize(
         self,
@@ -239,11 +256,16 @@ class EmpiricalFunctionalSynthesizer:
         new_learner_id: str,
         coord_ids: Optional[Sequence[str]] = None,
         atom_ids: Optional[Sequence[str]] = None,
+        nuisance_cal: Optional[np.ndarray] = None,
+        nuisance_val: Optional[np.ndarray] = None,
         seed: int = 0,
     ) -> Tuple[Optional[ConceptLearner], Dict[str, float]]:
         """`coord_ids`: columns searched for oblique directions; `atom_ids`: existing units usable as axes.
 
         Both default to all columns. Parents of the new learner are the atoms among its inputs.
+        Certification is relative to the nuisance-only linear fit (existing knowledge): each candidate is
+        fitted jointly with the nuisance columns and must beat the nuisance-only prediction on D_val.
+        Directions come from two RFMs: over the coordinates alone and over all columns (knowledge-conditioned).
         """
         ids = list(concept_ids)
         C_c = np.asarray(C_cal, dtype=np.float64)
@@ -256,31 +278,45 @@ class EmpiricalFunctionalSynthesizer:
         mean = C_c.mean(axis=0)
         std = np.maximum(C_c.std(axis=0), 1e-6)
 
+        N_c, N_v, q_c, q_v = _nuisance_reference(nuisance_cal, nuisance_val, rc, rv)
+
+        X_c = (C_c - mean) / std
         eye = np.eye(p)
-        cands: List[np.ndarray] = []
+        dir_sets: List[np.ndarray] = []
         if coord:
-            D = knowledge_conditioned_directions(
-                (C_c - mean) / std, rc, coord, n_dirs=self.n_dirs, iters=self.rfm_iters, max_n=self.rfm_max_n, seed=seed
+            sub = knowledge_conditioned_directions(
+                X_c[:, coord], rc - q_c, list(range(len(coord))), n_dirs=self.n_dirs, iters=self.rfm_iters, max_n=self.rfm_max_n, seed=seed
             )
+            D_coord = np.zeros((p, sub.shape[1]))
+            D_coord[coord, :] = sub
+            dir_sets.append(D_coord)
+            if len(coord) < p:
+                dir_sets.append(
+                    knowledge_conditioned_directions(
+                        X_c, rc, coord, n_dirs=self.n_dirs, iters=self.rfm_iters, max_n=self.rfm_max_n, seed=seed
+                    )
+                )
+        cands: List[np.ndarray] = []
+        for D in dir_sets:
             cands += [D[:, [j]] for j in range(D.shape[1])]
             if D.shape[1] >= 2:
                 cands.append(D[:, :2])
-        else:
-            D = np.zeros((p, 0))
         for i, a in enumerate(atoms):
             cands.append(eye[:, [a]])
             cands += [eye[:, [a, b]] for b in atoms[i + 1:]]
-            cands += [np.column_stack([eye[:, a], D[:, j]]) for j in range(D.shape[1])]
+            for D in dir_sets:
+                cands += [np.column_stack([eye[:, a], D[:, j]]) for j in range(D.shape[1])]
 
         thresh = float(len(cands)) / self.alpha
-        null_mse = float(np.mean(rv ** 2))
+        null_mse = float(np.mean((rv - q_v) ** 2))
         best: Optional[Tuple[float, float, EFUModel, np.ndarray]] = None
         for P in cands:
             rows = np.flatnonzero(np.any(np.abs(P) > 0.0, axis=1))
-            model = self._fit_efu(C_c, rc, rows, P[rows], ids, mean, std)
-            pc, pv = model(C_c[:, rows]), model(C_v[:, rows])
-            d_cal = rc ** 2 - (rc - pc) ** 2
-            d_val = rv ** 2 - (rv - pv) ** 2
+            model, w_n = self._fit_efu(C_c, rc, rows, P[rows], ids, mean, std, N_c)
+            pc = model(C_c[:, rows]) + N_c @ w_n
+            pv = model(C_v[:, rows]) + N_v @ w_n
+            d_cal = (rc - q_c) ** 2 - (rc - pc) ** 2
+            d_val = (rv - q_v) ** 2 - (rv - pv) ** 2
             e = odd_monotone_tanh_evalue(d_val, cal_scale=max(float(np.std(d_cal)), 1e-4))
             v_mse = float(np.mean((rv - pv) ** 2))
             if best is None or e > best[0] or (e == best[0] and v_mse < best[1]):
@@ -330,14 +366,20 @@ class FixedGrammarESLSBaseline:
         r_val: np.ndarray,
         new_learner_id: str,
         atom_ids: Optional[Sequence[str]] = None,
+        nuisance_cal: Optional[np.ndarray] = None,
+        nuisance_val: Optional[np.ndarray] = None,
     ) -> Tuple[Optional[ConceptLearner], Dict[str, float]]:
-        """Grammar cells over all column pairs; parents are the atoms among the two inputs (default: all)."""
+        """Grammar cells over all column pairs; parents are the atoms among the two inputs (default: all).
+
+        Certified relative to the nuisance-only linear fit, as in EmpiricalFunctionalSynthesizer.
+        """
         ids = list(concept_ids)
         atoms = set(ids if atom_ids is None else atom_ids)
         C_c = np.asarray(C_cal, dtype=np.float64)
         C_v = np.asarray(C_val, dtype=np.float64)
         rc = np.asarray(r_cal, dtype=np.float64).reshape(-1)
         rv = np.asarray(r_val, dtype=np.float64).reshape(-1)
+        N_c, N_v, q_c, q_v = _nuisance_reference(nuisance_cal, nuisance_val, rc, rv)
         m = C_c.shape[1]
         ops: Dict[str, Callable[[np.ndarray], np.ndarray]] = {
             "mul": lambda U: U[:, 0] * U[:, 1],
@@ -358,13 +400,13 @@ class FixedGrammarESLSBaseline:
             fn = ops[op_name]
             fc = fn(C_c[:, [i, j]])
             fv = fn(C_v[:, [i, j]])
-            X_c = np.column_stack([fc, np.ones_like(fc)])
-            X_v = np.column_stack([fv, np.ones_like(fv)])
-            w = np.linalg.solve(X_c.T @ X_c + 1e-3 * np.eye(2), X_c.T @ rc)
+            X_c = np.column_stack([fc, np.ones_like(fc), N_c])
+            X_v = np.column_stack([fv, np.ones_like(fv), N_v])
+            w = np.linalg.solve(X_c.T @ X_c + 1e-3 * np.eye(X_c.shape[1]), X_c.T @ rc)
             pc = X_c @ w
             pv = X_v @ w
-            d_cal = rc ** 2 - (rc - pc) ** 2
-            d_val = rv ** 2 - (rv - pv) ** 2
+            d_cal = (rc - q_c) ** 2 - (rc - pc) ** 2
+            d_val = (rv - q_v) ** 2 - (rv - pv) ** 2
             ev = odd_monotone_tanh_evalue(d_val, cal_scale=max(float(np.std(d_cal)), 1e-4))
             vm = float(np.mean((rv - pv) ** 2))
             if ev > best_e:
@@ -373,9 +415,10 @@ class FixedGrammarESLSBaseline:
                 best = ((i, j), op_name, fn, w)
 
         info = {"n_candidates": float(len(cands)), "bonferroni_threshold": bonf, "best_e_value": best_e, "best_val_mse": best_vmse}
-        if best is None or best_e < bonf or best_vmse >= float(np.mean(rv ** 2)) * 0.97:
+        if best is None or best_e < bonf or best_vmse >= float(np.mean((rv - q_v) ** 2)) * 0.97:
             return None, info
         (i, j), op_name, fn, w = best
+        w = w[:2]
         in_ids = (ids[i], ids[j])
         parents = tuple(pid for pid in in_ids if pid in atoms)
         learner = ConceptLearner(

@@ -369,20 +369,25 @@ def generate_recursive_five_era_world(
     u3 = np.zeros(12); u3[2] = 0.85; u3[10] = 0.52
     u4 = np.zeros(12); u4[3] = 0.85; u4[11] = 0.52
 
+    # Standardization constants are fixed at the first evaluation (era-1 D_cal), so each law is one
+    # function across splits and eras while SNR stays matched across depths 1->2->3.
+    law_scale: Dict[str, Tuple[float, float]] = {}
+
+    def _std(name: str, f: np.ndarray) -> np.ndarray:
+        if name not in law_scale:
+            law_scale[name] = (float(np.mean(f)), max(float(np.std(f)), 1e-6))
+        mu, sd = law_scale[name]
+        return (f - mu) / sd
+
     def _eval_laws(H: np.ndarray) -> Dict[str, np.ndarray]:
         c1 = H @ u1
         c2 = H @ u2
         c3 = H @ u3
         c4 = H @ u4
-        # Standardize intermediate compositions to unit scale so SNR stays MATCHED across depths 1->2->3!
-        f1 = np.abs(c1) * c2
-        f1 = (f1 - np.mean(f1)) / max(float(np.std(f1)), 1e-6)
-        f2 = np.sin(1.3 * f1) * c3
-        f2 = (f2 - np.mean(f2)) / max(float(np.std(f2)), 1e-6)
-        f3 = np.maximum(0.0, f2 + 0.25) * c4
-        f3 = (f3 - np.mean(f3)) / max(float(np.std(f3)), 1e-6)
-        f_sib = np.abs(c3) * c4
-        f_sib = (f_sib - np.mean(f_sib)) / max(float(np.std(f_sib)), 1e-6)
+        f1 = _std("f1", np.abs(c1) * c2)
+        f2 = _std("f2", np.sin(1.3 * f1) * c3)
+        f3 = _std("f3", np.maximum(0.0, f2 + 0.25) * c4)
+        f_sib = _std("f_sib", np.abs(c3) * c4)
         return {"f1": f1, "f2": f2, "f3": f3, "f_sib": f_sib}
 
     eras = []

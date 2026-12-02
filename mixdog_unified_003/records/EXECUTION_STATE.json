@@ -2,16 +2,16 @@
   "study": "NOUS-JEPA-MIXDOG-UNIFIED-003 (NOUS-RKC)",
   "branch": "research/nous-jepa-mixdog-unified-003",
   "base_commit_ufr002": "eb6fa514c31d68358904060ca437d0c55e0d9ef0",
-  "last_pushed_commit": "6ad0e51b9c6db87485f37fea105c87a433b03b1f",
-  "last_updated_utc": "2026-12-02T05:40:00Z",
-  "phase": "PHASE_B_PRERUN_AUDIT",
+  "last_pushed_commit": "b7b36a38eaf414a935b458f69a1681d70daf78d9",
+  "last_updated_utc": "2026-12-02T04:55:40Z",
+  "phase": "PHASE_B_FROZEN_DEV_PENDING",
   "phase_b": {
     "candidate_commit": "6ad0e51b9c6db87485f37fea105c87a433b03b1f",
-    "freeze_commit": null,
+    "freeze_commit": "the commit titled 'UFR-003 Phase B D-007 freeze' (child of b7b36a3); its hash is recorded here in the DEV-results commit",
     "dev_seeds": "999601-999774 (not yet executed)",
-    "prerun_audit": "reviewer tag ufr003-phaseb-prerun-audit (running)",
-    "smoke": "n=2 seeds 999871-999892 executed end-to-end, 15.8 s, non-reporting",
-    "tests": "11 passed"
+    "prerun_audit": "reviewer ufr003-phaseb-prerun-audit completed: no leakage/math error/broken caller; H1,H4,H6,H7,H10 mislabelled; era-5 cause misattributed. All addressed before DEV in DESIGN_LOG D-007",
+    "smoke": "non-reporting seeds 999871-999892: #1 (6ad0e51) 15.8 s; #2 (D-007) 26.1 s, 0.013103 CPU-h, end-to-end OK",
+    "tests": "12 passed (incl. partially linear certification regression)"
   },
   "g_mixdog_04_assessment": {
     "status": "NOT_SUBMITTED_FOR_APPROVAL_REDESIGN_REQUIRED",
@@ -31,29 +31,40 @@
     "G-MIXDOG-01": "CLOSED_DO_NOT_EXECUTE",
     "G-MIXDOG-02": "COMPLETED_DO_NOT_EXECUTE",
     "G-MIXDOG-03": "COMPLETED_DO_NOT_EXECUTE",
-    "G-MIXDOG-04": "PENDING_USER_APPROVAL",
+    "G-MIXDOG-04": "NOT_SUBMITTED_REDESIGN_REQUIRED (locked; check-lock LOCK_VERIFIED, dry-run lock_blocked=True)",
     "new_optimizer_steps_executed": 0
   },
   "completed": [
+    "4369e77 suite seed_base/--smoke/overwrite refusal, U3-2 crash fix, contract tests",
+    "1ece850 RUN-A freeze (RA-1..RA-5); 57ba1d4 RUN-A DEV results 6/10 SUPPORTED",
+    "6ad0e51 Phase B implementation + preregistration U3B-H1..H13 (D-006)",
+    "b7b36a3 KO math/architecture/G-04 docs, ledger, failure log, research plan; G-04 set NOT_SUBMITTED_REDESIGN_REQUIRED",
+    "Drive local-mirror interim snapshots SNAP_001_4369e77, SNAP_002_b7b36a3 (local mirror only; remote check pending)",
+    "Phase B pre-run audit addressed (D-007): partially linear certification, direction union, e-value cap e^700, fixed shuffle normalisation, fixed law standardisation; H1/H4/H6/H7/H10 redefined",
     "ae5e82c WIP snapshot of all UFR-003 code authored before usage-limit interruption pushed; ls-remote match; fresh remote clone fsck clean",
     "Non-reporting smoke (seeds 999801-999852) executed end-to-end after Study U3-2 crash fix",
     "Contract tests: 7 passed (P0 core/eval boundary, ledger v3 pending-denial/tamper/truncation/artifact-hash anchoring/protected seeds, LF JSON, Shannon EIG = 0.5 logdet reduction, Study U3-2 end-to-end)",
     "Diagnosis: integrated loop never synthesizes (deficit gate witness class blind to (|c1|-E|c1|)c2; variance-PCA Hankel filter loses predictive state); U3-5 world underpowered (n=176/split)"
   ],
   "in_progress": [
-    "Phase B implementation (replaces mechanisms in place; RUN-A reproducible from commit 1ece850)"
+    "Phase B D-007 freeze commit and push"
   ],
   "pending": [
-    "Phase B: predictive-state filter, knowledge-conditioned RFM subspace discovery, construct-then-certify gate, id-keyed learner inputs, cooperator admission/quarantine fixes, powered U3-5B world on fresh seeds; preregister before run",
-    "Phase B independent audit, G-MIXDOG-04 proposal/freeze, KO docs, SHA256SUMS, Drive preservation"
+    "Phase B DEV run on seeds 999601-999774 (writes records/UFR003_PHASE_B_RESULTS.json; refuses overwrite)",
+    "Post-run independent audit; records/HYPOTHESES_AND_VERDICTS.md; docs/00 master summary; docs/04 Phase B results and audit",
+    "records/SHA256SUMS.txt (LF); final commit/push with ls-remote match",
+    "Drive FINAL folder + ZIP in local mirror (separate from INTERIM_SNAPSHOTS); hash manifest uploaded via Drive API and read back"
   ],
   "local_repo_integrity_note": "Local .git has 134 history objects missing (pre-existing, 14 tmp_pack garbage files); HEAD tree complete; remote fresh clone fsck clean. Do not run gc/repack/prune on local repo.",
   "cpu_ledger_nongrad": {
-    "smoke_runs_cpu_h": 0.0005,
-    "scratch_diagnostics_cpu_h_estimate": 0.01
+    "authority": "records/CPU_GPU_LEDGER.md",
+    "measured_cpu_h": 0.023316,
+    "upper_bound_incl_estimates_cpu_h": 0.18,
+    "gpu_h": 0
   },
+  "tooling_notes": "pwsh spawn of the shell tool timed out twice; commands run in the side terminal (cwd repo). Commit with git -c maintenance.auto=false.",
   "next_commands": [
-    "python -m pytest mixdog_unified_003/tests -q -p no:cacheprovider",
-    "python mixdog_unified_003/experiments/run_ufr003_nongrad_suite.py   # RUN-A, only after audit fixes are committed"
+    "$env:OMP_NUM_THREADS=4; python -m pytest mixdog_unified_003/tests -q -p no:cacheprovider",
+    "$env:OMP_NUM_THREADS=4; python mixdog_unified_003/experiments/run_ufr003_nongrad_suite.py   # Phase B DEV, only at/after the D-007 freeze commit"
   ]
 }

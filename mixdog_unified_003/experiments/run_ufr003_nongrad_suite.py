@@ -7,7 +7,7 @@ commit; its results are records/UFR003_NONGRAD_RESULTS.json. This suite evaluate
 (n=24 roots each, 0 neural gradient steps, local CPU only):
 - U3B-1 (999601-999624): predictive-state necessity (POMDP) and non-inferiority when raw observation suffices
 - U3B-2 (999631-999654): structural cooperation vs OLS stacking, competing, claim quarantine
-- U3B-3 (999661-999684): knowledge-conditioned EFU vs grammar / matched RBF; opt-fail, null and mixed gate controls
+- U3B-3 (999661-999684): EFU on rotated X vs oracle-concept grammar, matched RBF and full RFM kernel; gate controls
 - U3B-4 (999691-999714): replication of the EIG design and Bayesian DAG attribution study (modules unchanged)
 - U3B-5 (999721-999744, null 999751-999774): integrated 5-era loop, n=512 transitions per split
 
@@ -33,6 +33,8 @@ from mixdog_unified_003.core.functional_learner_synthesis import (
     EmpiricalFunctionalSynthesizer,
     FixedGrammarESLSBaseline,
     TangentDeficitDetector,
+    _kernel_agop,
+    _sqdist,
 )
 from mixdog_unified_003.core.gradient_ledger_v3 import atomic_write_lf_json
 from mixdog_unified_003.core.nous_rkc_core import NOUSRKCCore, NOUSRKCCoreConfig
@@ -106,31 +108,42 @@ def _ridge_eval(X_tr: np.ndarray, y_tr: np.ndarray, X_te: np.ndarray, y_te: np.n
 def run_study_1(n_roots: int = 24, seed_base: int = 999601) -> Dict[str, object]:
     """U3B-1: predictive-state necessity in a POMDP and its cost when the raw observation already suffices."""
     pomdp_rel = []
+    pomdp_lag_rel = []
     markov_rel = []
+    markov_lag_rel = []
     state_dims = []
     burn = 3
 
-    def _state_vs_raw(d: Dict[str, np.ndarray], raw_cols: int) -> Tuple[float, int]:
+    def _state_vs_raw_and_lag(d: Dict[str, np.ndarray], raw_cols: int) -> Tuple[float, float, int]:
+        """State MSE relative to memoryless [O_t, A_t] and to the full lag window the state compresses."""
         filt = PredictiveStateFilter(lag=4).fit(d["O_tr"], d["A_tr"], burn_in=burn)
         S_tr = filt.transform(d["O_tr"], d["A_tr"])[:, burn:, :].reshape(-1, filt.state_dim)
         S_te = filt.transform(d["O_te"], d["A_te"])[:, burn:, :].reshape(-1, filt.state_dim)
+        W_tr = filt.build_lag_matrix(d["O_tr"], d["A_tr"])[:, burn:, :]
+        W_te = filt.build_lag_matrix(d["O_te"], d["A_te"])[:, burn:, :]
+        W_tr, W_te = W_tr.reshape(-1, W_tr.shape[-1]), W_te.reshape(-1, W_te.shape[-1])
         R_tr = np.concatenate([d["O_tr"], d["A_tr"]], axis=-1)[:, burn:, :raw_cols].reshape(-1, raw_cols)
         R_te = np.concatenate([d["O_te"], d["A_te"]], axis=-1)[:, burn:, :raw_cols].reshape(-1, raw_cols)
         y_tr = d["y_tr"][:, burn:].reshape(-1)
         y_te = d["y_te"][:, burn:].reshape(-1)
-        return _rel(_ridge_eval(S_tr, y_tr, S_te, y_te), _ridge_eval(R_tr, y_tr, R_te, y_te)), filt.state_dim
+        mse_s = _ridge_eval(S_tr, y_tr, S_te, y_te)
+        return _rel(mse_s, _ridge_eval(R_tr, y_tr, R_te, y_te)), _rel(mse_s, _ridge_eval(W_tr, y_tr, W_te, y_te)), filt.state_dim
 
     for i in range(n_roots):
         w = generate_persistent_state_world(seed_base + i)
-        rel_p, dim_p = _state_vs_raw(w["pomdp"], raw_cols=12)
-        rel_m, _ = _state_vs_raw(w["markov_control"], raw_cols=8)
+        rel_p, lag_p, dim_p = _state_vs_raw_and_lag(w["pomdp"], raw_cols=12)
+        rel_m, lag_m, _ = _state_vs_raw_and_lag(w["markov_control"], raw_cols=8)
         pomdp_rel.append(rel_p)
+        pomdp_lag_rel.append(lag_p)
         markov_rel.append(rel_m)
+        markov_lag_rel.append(lag_m)
         state_dims.append(dim_p)
 
     return {
         "pomdp_state_rel_vs_raw": bootstrap_ci(pomdp_rel, seed=101),
+        "pomdp_state_rel_vs_lag_window": bootstrap_ci(pomdp_lag_rel, seed=103),
         "markov_control_state_rel_vs_raw": bootstrap_ci(markov_rel, seed=102),
+        "descriptive_markov_control_state_rel_vs_lag_window": bootstrap_ci(markov_lag_rel, seed=104),
         "descriptive_mean_cv_state_dim_pomdp": float(np.mean(state_dims)),
     }
 
@@ -212,11 +225,43 @@ def run_study_2(n_roots: int = 24, seed_base: int = 999631) -> Dict[str, object]
     }
 
 
+def _rfm_predict(X_tr: np.ndarray, y_tr: np.ndarray, X_te: np.ndarray, iters: int = 3) -> np.ndarray:
+    """Full RFM kernel machine: the EFU's AGOP metric (same iterations) used for kernel ridge on all inputs."""
+    xm = X_tr.mean(axis=0)
+    xs = np.maximum(X_tr.std(axis=0), 1e-6)
+    Ztr, Zte = (X_tr - xm) / xs, (X_te - xm) / xs
+    ridge_grid = (1e-3, 1e-2, 1e-1, 1.0)
+    M = np.eye(Ztr.shape[1])
+    for _ in range(iters + 1):
+        M = _kernel_agop(Ztr, y_tr, M, ridge_grid)
+    Lc = np.linalg.cholesky(M + 1e-9 * np.eye(M.shape[0]))
+    Atr, Ate = Ztr @ Lc, Zte @ Lc
+    D2 = _sqdist(Atr, Atr)
+    ell2 = float(np.median(D2[D2 > 0]))
+    K = np.exp(-D2 / (2.0 * ell2))
+    ym = float(np.mean(y_tr))
+    yc = y_tr - ym
+    best = None
+    for lam in ridge_grid:
+        A_inv = np.linalg.inv(K + lam * np.eye(K.shape[0]))
+        a = A_inv @ yc
+        loo = float(np.mean((a / np.diag(A_inv)) ** 2))
+        if best is None or loo < best[0]:
+            best = (loo, a)
+    return np.exp(-_sqdist(Ate, Atr) / (2.0 * ell2)) @ best[1] + ym
+
+
 def run_study_3(n_roots: int = 24, seed_base: int = 999661) -> Dict[str, object]:
-    """U3B-3: knowledge-conditioned EFU vs grammar / matched RBF; opt-fail, null and mixed gate controls."""
+    """U3B-3: EFU on the rotated 16D input vs grammar on oracle concepts and kernels on the same input; gate controls.
+
+    The EFU must find its directions in X (no oracle coordinates, no atoms). The grammar receives the oracle
+    concept coordinates C (favourable to the grammar). Both kernel baselines are fitted on D_cal + D_val of X.
+    Gate controls certify relative to the existing linear knowledge X (partially linear certification).
+    """
     law_names = ("abs_mul", "sin_mul", "hinge_mul")
     rel_vs_grammar: Dict[str, List[float]] = {k: [] for k in law_names}
     rel_vs_rbf: Dict[str, List[float]] = {k: [] for k in law_names}
+    rel_vs_rfm: Dict[str, List[float]] = {k: [] for k in law_names}
     efu_prom: Dict[str, int] = {k: 0 for k in law_names}
     gram_prom: Dict[str, int] = {k: 0 for k in law_names}
     optfail_false_spawn = 0
@@ -233,6 +278,8 @@ def run_study_3(n_roots: int = 24, seed_base: int = 999661) -> Dict[str, object]
         Cc, Cv, Ct = w["C"]
         c_ids = [f"c{k}" for k in range(Cc.shape[1])]
         c_depths = {cid: 0 for cid in c_ids}
+        x_ids = [f"x{k}" for k in range(Xc.shape[1])]
+        X_cv = np.vstack([Xc, Xv])
 
         efu_s = EmpiricalFunctionalSynthesizer(alpha=0.02, n_anchors=18)
         gram_s = FixedGrammarESLSBaseline(alpha=0.02)
@@ -247,12 +294,12 @@ def run_study_3(n_roots: int = 24, seed_base: int = 999661) -> Dict[str, object]
             rv = yv - ((Xv - xm) @ w_lin + ym)
             rt = yt - ((Xt - xm) @ w_lin + ym)
 
-            ln_efu, _ = efu_s.synthesize(c_ids, c_depths, Cc, rc, Cv, rv, f"efu_{lname}")
+            ln_efu, _ = efu_s.synthesize(x_ids, {}, Xc, rc, Xv, rv, f"efu_{lname}", atom_ids=[])
             ln_gram, _ = gram_s.synthesize(c_ids, c_depths, Cc, rc, Cv, rv, f"gram_{lname}")
 
             if ln_efu is not None:
                 efu_prom[lname] += 1
-                mse_efu = float(np.mean((rt - _apply(ln_efu, Ct, c_ids)) ** 2))
+                mse_efu = float(np.mean((rt - _apply(ln_efu, Xt, x_ids)) ** 2))
             else:
                 mse_efu = float(np.mean(rt ** 2))
 
@@ -262,13 +309,18 @@ def run_study_3(n_roots: int = 24, seed_base: int = 999661) -> Dict[str, object]
             else:
                 mse_gram = float(np.mean(rt ** 2))
 
-            mse_rbf = float(np.mean((rt - _matched_rbf_predict(Cc, rc, Ct)) ** 2))
+            r_cv = np.concatenate([rc, rv])
+            mse_rbf = float(np.mean((rt - _matched_rbf_predict(X_cv, r_cv, Xt)) ** 2))
+            mse_rfm = float(np.mean((rt - _rfm_predict(X_cv, r_cv, Xt)) ** 2))
             rel_vs_grammar[lname].append(_rel(mse_efu, mse_gram))
             rel_vs_rbf[lname].append(_rel(mse_efu, mse_rbf))
+            rel_vs_rfm[lname].append(_rel(mse_efu, mse_rfm))
 
         def _gate(e_cal: np.ndarray, e_val: np.ndarray, tag: str) -> Tuple[str, bool]:
             vd = det.diagnose(Xc, e_cal, Xv, e_val)
-            ln, _ = efu_s.synthesize(c_ids, c_depths, Cc, vd.residual_cal, Cv, vd.residual_val, tag)
+            ln, _ = efu_s.synthesize(
+                x_ids, {}, Xc, e_cal, Xv, e_val, tag, atom_ids=[], nuisance_cal=Xc, nuisance_val=Xv
+            )
             return vd.action, ln is not None
 
         ec, ev, _ = w["opt_fail_residual"]
@@ -287,11 +339,14 @@ def run_study_3(n_roots: int = 24, seed_base: int = 999661) -> Dict[str, object]
 
     pooled_vs_gram = [v for k in law_names for v in rel_vs_grammar[k]]
     pooled_vs_rbf = [v for k in law_names for v in rel_vs_rbf[k]]
+    pooled_vs_rfm = [v for k in law_names for v in rel_vs_rfm[k]]
     return {
-        "per_law_rel_vs_fixed_grammar": {k: bootstrap_ci(rel_vs_grammar[k], seed=301 + j) for j, k in enumerate(law_names)},
+        "per_law_rel_vs_oracle_grammar": {k: bootstrap_ci(rel_vs_grammar[k], seed=301 + j) for j, k in enumerate(law_names)},
         "per_law_rel_vs_matched_rbf": {k: bootstrap_ci(rel_vs_rbf[k], seed=311 + j) for j, k in enumerate(law_names)},
-        "pooled_rel_vs_fixed_grammar": bootstrap_ci(pooled_vs_gram, seed=320),
+        "per_law_rel_vs_rfm_kernel": {k: bootstrap_ci(rel_vs_rfm[k], seed=331 + j) for j, k in enumerate(law_names)},
+        "pooled_rel_vs_oracle_grammar": bootstrap_ci(pooled_vs_gram, seed=320),
         "pooled_rel_vs_matched_rbf": bootstrap_ci(pooled_vs_rbf, seed=321),
+        "pooled_rel_vs_rfm_kernel": bootstrap_ci(pooled_vs_rfm, seed=322),
         "efu_promotion_rates": {k: float(efu_prom[k] / n_roots) for k in law_names},
         "fixed_grammar_promotion_rates": {k: float(gram_prom[k] / n_roots) for k in law_names},
         "opt_fail_false_spawn_rate": float(optfail_false_spawn / n_roots),
@@ -414,10 +469,15 @@ def _descendants(learners: Sequence, root: str) -> set:
 
 def run_study_5(n_roots: int = 24, seed_base: int = 999721, null_seed_base: int = 999751) -> Dict[str, object]:
     """U3B-5: integrated 5-era loop (512 transitions per split) with same-path causal ablations and a null world."""
-    keys = ("e1_memless", "e2_norec", "e3_norec", "e2_shuf", "e3_shuf", "e4_norec", "all_norec", "e2_grammar", "e4_ffl")
+    keys = (
+        "e1_memless", "e1_base", "e2_norec", "e3_norec", "e2_shuf", "e3_shuf", "e4_norec", "e5_norec", "all_norec",
+        "e2_grammar", "e4_ffl",
+    )
     rel: Dict[str, List[float]] = {k: [] for k in keys}
     era1_prom = 0
-    rec_constr = 0
+    any_parent = 0
+    chain2 = 0
+    chain3 = 0
     depth3 = 0
     per_era_prom = np.zeros(5)
     state_dims = []
@@ -435,14 +495,20 @@ def run_study_5(n_roots: int = 24, seed_base: int = 999721, null_seed_base: int 
         rel["e2_shuf"].append(_rel(m["full"][1], m["shuf"][1]))
         rel["e3_shuf"].append(_rel(m["full"][2], m["shuf"][2]))
         rel["e4_norec"].append(_rel(m["full"][3], m["norec"][3]))
+        rel["e5_norec"].append(_rel(m["full"][4], m["norec"][4]))
         rel["all_norec"].append(_rel(float(np.mean(m["full"])), float(np.mean(m["norec"]))))
         rel["e2_grammar"].append(_rel(m["full"][1], m["grammar"][1]))
         rel["e4_ffl"].append(_rel(m["full"][3], m["ffl"][3]))
 
         core = runs["full"][0]
-        era1_prom += int(core.traces[0].promoted_learner_id is not None)
-        per_era_prom += np.array([t.promoted_learner_id is not None for t in core.traces], dtype=np.float64)
-        rec_constr += int(any(ln.parents for ln in core.constructed_learners))
+        rel["e1_base"].append(_rel(m["full"][0], core.traces[0].extra["base_test_mse"]))
+        admitted = [t.promoted_learner_id is not None and t.promoted_learner_id in t.active_learner_ids for t in core.traces]
+        era1_prom += int(admitted[0])
+        per_era_prom += np.array(admitted, dtype=np.float64)
+        parents = {ln.learner_id: ln.parents for ln in core.constructed_learners}
+        chain2 += int(admitted[1] and "L_era1" in parents.get("L_era2", ()))
+        chain3 += int(admitted[2] and "L_era2" in parents.get("L_era3", ()))
+        any_parent += int(any(ln.parents for ln in core.constructed_learners))
         depth3 += int(any(ln.depth >= 3 for ln in core.constructed_learners))
         state_dims.append(len(core.coord_ids))
 
@@ -467,18 +533,22 @@ def run_study_5(n_roots: int = 24, seed_base: int = 999721, null_seed_base: int 
 
     return {
         "era1_rel_vs_memoryless_raw": bootstrap_ci(rel["e1_memless"], seed=505),
+        "era1_rel_vs_same_state_linear_base": bootstrap_ci(rel["e1_base"], seed=511),
         "era2_rel_vs_no_recursive_feedback": bootstrap_ci(rel["e2_norec"], seed=501),
         "era3_rel_vs_no_recursive_feedback": bootstrap_ci(rel["e3_norec"], seed=502),
         "era2_rel_vs_shuffled_content": bootstrap_ci(rel["e2_shuf"], seed=503),
         "era3_rel_vs_shuffled_content": bootstrap_ci(rel["e3_shuf"], seed=504),
         "era4_rel_vs_no_recursive_feedback": bootstrap_ci(rel["e4_norec"], seed=509),
+        "era5_rel_vs_no_recursive_feedback": bootstrap_ci(rel["e5_norec"], seed=512),
         "all_era_mean_rel_vs_no_recursive_feedback": bootstrap_ci(rel["all_norec"], seed=510),
         "era2_rel_vs_fixed_grammar_core": bootstrap_ci(rel["e2_grammar"], seed=506),
         "descriptive_era4_rel_vs_convex_ffl": bootstrap_ci(rel["e4_ffl"], seed=507),
-        "era1_promotion_rate": float(era1_prom / n_roots),
-        "recursive_construction_rate": float(rec_constr / n_roots),
+        "era1_admitted_promotion_rate": float(era1_prom / n_roots),
+        "chain_depth2_rate_L_era2_from_L_era1": float(chain2 / n_roots),
+        "chain_depth3_rate_L_era3_from_L_era2": float(chain3 / n_roots),
+        "descriptive_any_library_parent_rate": float(any_parent / n_roots),
         "descriptive_depth3_rate": float(depth3 / n_roots),
-        "descriptive_per_era_promotion_rate": [float(x / n_roots) for x in per_era_prom],
+        "descriptive_per_era_admitted_promotion_rate": [float(x / n_roots) for x in per_era_prom],
         "descriptive_mean_coord_dim": float(np.mean(state_dims)),
         "descriptive_external_quarantine_bookkeeping_correct": f"{dag_ok}/{dag_elig}",
         "null_false_promotion_rate_per_era": float(null_prom / max(null_eras, 1)),
@@ -489,7 +559,9 @@ def run_study_5(n_roots: int = 24, seed_base: int = 999721, null_seed_base: int 
 def evaluate_phase_b_verdicts(s1: Dict, s2: Dict, s3: Dict, s4: Dict, s5: Dict) -> Dict[str, str]:
     """Preregistered Phase B verdicts U3B-H1..H13; every clause is a measured quantity, none is constant."""
     ok = {
-        "U3B-H1_predictive_state_necessity_in_pomdp": s1["pomdp_state_rel_vs_raw"]["ci_hi"] < -0.25,
+        "U3B-H1_memory_needed_and_predictive_state_noninferior_to_lag_window": (
+            s1["pomdp_state_rel_vs_raw"]["ci_hi"] < -0.25 and s1["pomdp_state_rel_vs_lag_window"]["ci_hi"] <= 0.10
+        ),
         "U3B-H2_predictive_state_noninferior_when_raw_suffices": s1["markov_control_state_rel_vs_raw"]["ci_hi"] <= 0.10,
         "U3B-H3_cooperation_noninferior_to_ols_with_claim_quarantine": (
             s2["complementary_rel_vs_ols_stacking"]["ci_hi"] <= 0.05
@@ -498,9 +570,10 @@ def evaluate_phase_b_verdicts(s1: Dict, s2: Dict, s3: Dict, s4: Dict, s5: Dict) 
             and s2["poison_quarantine_rate"] >= 0.90
             and s2["valid_sublearner_false_quarantine_rate"] <= 0.05
         ),
-        "U3B-H4_knowledge_conditioned_efu_beats_grammar_and_matched_rbf": (
-            s3["pooled_rel_vs_fixed_grammar"]["ci_hi"] < -0.35
+        "U3B-H4_ambient_direction_efu_beats_oracle_grammar_and_rbf_noninferior_to_rfm": (
+            s3["pooled_rel_vs_oracle_grammar"]["ci_hi"] < -0.35
             and s3["pooled_rel_vs_matched_rbf"]["ci_hi"] < -0.35
+            and s3["pooled_rel_vs_rfm_kernel"]["ci_hi"] <= 0.10
             and all(r >= 0.85 for r in s3["efu_promotion_rates"].values())
         ),
         "U3B-H5_construct_certify_gate_controls": (
@@ -509,10 +582,14 @@ def evaluate_phase_b_verdicts(s1: Dict, s2: Dict, s3: Dict, s4: Dict, s5: Dict) 
             and s3["null_false_promotion_rate"] <= 0.05
             and s3["mixed_refine_and_construct_rate"] >= 0.80
         ),
-        "U3B-H6_integrated_era1_construction_from_formed_state": (
-            s5["era1_promotion_rate"] >= 0.80 and s5["era1_rel_vs_memoryless_raw"]["ci_hi"] < -0.15
+        "U3B-H6_integrated_era1_admitted_construction_beyond_same_state_linear": (
+            s5["era1_admitted_promotion_rate"] >= 0.80
+            and s5["era1_rel_vs_memoryless_raw"]["ci_hi"] < -0.15
+            and s5["era1_rel_vs_same_state_linear_base"]["ci_hi"] < -0.15
         ),
-        "U3B-H7_recursive_construction_occurs": s5["recursive_construction_rate"] >= 0.50,
+        "U3B-H7_designed_recursive_chain_construction": (
+            s5["chain_depth2_rate_L_era2_from_L_era1"] >= 0.50 and s5["chain_depth3_rate_L_era3_from_L_era2"] >= 0.50
+        ),
         "U3B-H8_constructed_knowledge_content_causally_improves_later_learning": (
             s5["era2_rel_vs_no_recursive_feedback"]["ci_hi"] < -0.15
             and s5["era3_rel_vs_no_recursive_feedback"]["ci_hi"] < -0.15
@@ -520,8 +597,9 @@ def evaluate_phase_b_verdicts(s1: Dict, s2: Dict, s3: Dict, s4: Dict, s5: Dict) 
             and s5["era3_rel_vs_shuffled_content"]["ci_hi"] < -0.15
         ),
         "U3B-H9_constructed_knowledge_reuse_in_complementary_era": s5["era4_rel_vs_no_recursive_feedback"]["ci_hi"] < -0.15,
-        "U3B-H10_no_net_negative_transfer_and_null_control": (
+        "U3B-H10_no_negative_transfer_incl_fresh_era5_and_null_control": (
             s5["all_era_mean_rel_vs_no_recursive_feedback"]["ci_hi"] <= 0.03
+            and s5["era5_rel_vs_no_recursive_feedback"]["ci_hi"] <= 0.05
             and s5["null_false_promotion_rate_per_era"] <= 0.05
             and s5["null_all_era_mean_rel_vs_no_recursive_feedback"]["ci_hi"] <= 0.03
         ),
@@ -584,11 +662,12 @@ def main() -> None:
             "U3B_4.dag_sibling_preservation_rate": "constant ('c3','c4') by construction",
             "U3B_2.descriptive_bookkeeping_*": "parent-map names only",
             "U3B_5.descriptive_external_quarantine_bookkeeping_correct": "evaluator-injected quarantine of L_era1",
+            "U3B_5.null_all_era_mean_rel_vs_no_recursive_feedback": "exactly 0 when the null world promotes nothing",
         },
         "preregistration": {
             "criteria": "evaluate_phase_b_verdicts in this file",
             "freeze_commit": "records/EXECUTION_STATE.json phase_b.freeze_commit",
-            "design_log": "records/DESIGN_LOG.md D-006",
+            "design_log": "records/DESIGN_LOG.md D-006, D-007",
         },
     }
     if args.smoke:

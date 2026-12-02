@@ -57,15 +57,13 @@ class CooperationResult:
 class DeficitVerdict:
     """Tangent refine test: is the residual predictable inside the span of existing knowledge?
 
-    `residual_cal` / `residual_val` are the remainders after the cal-fitted tangent projection; construction
-    is attempted on them. The Core reports SYNTHESIZE_NEW only when a constructed learner is certified.
+    Construction is certified separately, relative to that same span (partially linear certification).
+    The Core reports SYNTHESIZE_NEW only when a constructed learner is certified.
     """
 
     action: str  # "ADEQUATE" | "REFINE_EXISTING"
     tangent_gain: float
     tangent_e_value: float
-    residual_cal: np.ndarray
-    residual_val: np.ndarray
 
 
 @dataclass
