@@ -46,19 +46,29 @@ from mixdog_phase1_single_tool.experiments.g05_authority_ledger import (
 from mixdog_phase1_single_tool.experiments.run_g_mixdog_05 import G5_PREREGISTERED_PLAN
 
 
-def test_production_ledger_is_locked_with_zero_steps() -> None:
-    """Authoritative on-disk ledger must remain locked with 0 steps prior to freeze & audit PASS."""
+def test_production_ledger_is_locked_and_within_caps() -> None:
+    """Authoritative on-disk ledger must remain locked (pending freeze or permanently completed) within caps."""
     assert g5_core.GRADIENT_LOCK_G_MIXDOG_05 is True
     assert g5_core.EXECUTED_GRADIENT_STEPS_G_MIXDOG_05 == 0
     ledger = G05AuthorityLedger(DEFAULT_LEDGER_PATH)
     data = ledger.load()
-    assert data["state"] == STATE_LOCKED_PENDING
-    assert data["pre_execution_audit_verdict"] == "PENDING"
-    assert G05AuthorityLedger.total_charged_steps(data) == 0
-    assert G05AuthorityLedger.total_cpu_hours(data) == 0.0
+    assert data["state"] in (STATE_LOCKED_PENDING, STATE_COMPLETED_LOCKED)
+    assert data["in_flight"] == {}
     assert data["budget_contract"]["hard_total_steps_cap"] == 320000
     assert data["budget_contract"]["hard_cpu_hours_cap"] == 0.85
     assert data["budget_contract"]["full_root_rerun_steps"] == 12600
+    if data["state"] == STATE_LOCKED_PENDING:
+        assert data["pre_execution_audit_verdict"] == "PENDING"
+        assert G05AuthorityLedger.total_charged_steps(data) == 0
+        assert G05AuthorityLedger.total_cpu_hours(data) == 0.0
+    else:
+        assert data["pre_execution_audit_verdict"] == "PASS"
+        assert G05AuthorityLedger.total_charged_steps(data) <= 320000
+        assert G05AuthorityLedger.total_cpu_hours(data) <= 0.85
+        with pytest.raises(PermissionError):
+            ledger.assert_authorized_for_mode(data, "smoke")
+        with pytest.raises(PermissionError):
+            ledger.assert_authorized_for_mode(data, "dev")
 
 
 def test_authority_ledger_invariants_across_restart_crash_duplicate_and_relock(tmp_path: Path) -> None:

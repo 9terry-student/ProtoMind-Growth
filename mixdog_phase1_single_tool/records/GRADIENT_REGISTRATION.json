@@ -2,7 +2,7 @@
   "study": "NOUS-JEPA-PHASE1-SINGLE-TOOL-001",
   "study_code": "P1ST-001",
   "date_kst": "2026-12-02",
-  "status": "P1ST001_PHASE1A_NONGRAD_AUTHORIZED_G05_LOCKED_PENDING_APPROVAL",
+  "status": "P1ST001_PHASE1A_NONGRAD_COMPLETED_G05_COMPLETED_PERMANENTLY_LOCKED",
   "inherited_prior_gradient_authority": false,
   "prior_paths_permanently_closed": {
     "G-MIXDOG-01": "CLOSED_DO_NOT_EXECUTE (UFR-001)",
@@ -20,8 +20,10 @@
       "runner": "mixdog_phase1_single_tool/experiments/run_g_mixdog_05.py",
       "authority_ledger": "mixdog_phase1_single_tool/records/G_MIXDOG_05_AUTHORITY_LEDGER.json",
       "preregistration_contract_doc": "mixdog_phase1_single_tool/docs/07_G_MIXDOG_05_PREREGISTRATION_AND_EXECUTION_CONTRACT_KO.md",
+      "final_report_doc": "mixdog_phase1_single_tool/docs/08_G_MIXDOG_05_FINAL_REPORT_AND_AUDITS_KO.md",
       "lock_enforced": true,
-      "approval_state": "CONDITIONAL_APPROVAL_PRE_AUDIT_PASS_FROZEN_READY_TO_ACTIVATE",
+      "approval_state": "COMPLETED_LOCKED_DO_NOT_REEXECUTE",
+      "freeze_commit_sha": "806422be393e2763780753308c8e9af619ba0fe1",
       "pre_execution_audit": {
         "verdict": "PASS",
         "reviewer_tag": "g05-pre-audit",
@@ -30,8 +32,20 @@
         "p2_hardening_applied": 7,
         "pytest_passed": "19/19"
       },
+      "post_execution_audit": {
+        "execution_integrity_verdict": "PASS",
+        "scientific_verdict": "2/5 SUPPORTED (H4, H5 SUPPORTED; H1, H2, H3 NOT_SUPPORTED)",
+        "reviewer_tag": "g05-post-audit",
+        "p0_count": 0,
+        "p1_count": 0,
+        "p2_count": 0,
+        "checkpoints_sha_verified": "450/450",
+        "checkpoints_zero_step_reeval_matched": "450/450",
+        "max_reeval_abs_diff": 6.2e-15
+      },
       "baseline_preapproval_commit": "69006411165115daf7498a5fdb3d02bc6838f3c4",
-      "executed_gradient_steps": 0,
+      "executed_gradient_steps": 315000,
+      "measured_cpu_hours": 0.29112413,
       "objective": "Test whether an end-to-end ResidualSiLU Neural DEH-CO-JEPA encoder (Dual-Excitation Squared Hinges on exact ridge Danskin E_null and E_no_state + affine-invariant upper kurtosis cap kappa_max=6.5) resolves Phase 1A H8 (SOW-3 boundary flattening from 10D RBF nuisance dilution) and H10 (sigma=0.08 Stage 2 1D RBF distortion), maintains SOW-4 self-falsification, and outperforms matched-budget neural competitors (SIGReg-JEPA, EP-IDM-JEPA, Direct MLP) and NO_KURT ablation.",
       "gradient_ownership": {
         "encoder_and_operator_params": "owned exclusively by opt_cojepa (ResidualSiLUEncoder and Aff+(1) operator params {raw_slopes, intercepts}, 1,464 params); trained solely on observable transition episodes (x_t, a_t); ZERO evaluator latent (s_t, u_t, nu_t), ZERO ground-truth (gamma_a, delta_a), ZERO protected seeds"
