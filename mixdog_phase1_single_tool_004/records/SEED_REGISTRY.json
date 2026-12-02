@@ -15,21 +15,25 @@
     "design_and_math_probes": "2400100-2400299",
     "kill_probes": "2400300-2400499",
     "development_runs": "2400500-2400699",
+    "kill_probe_control_pools": "2400700-2400999, 2402000-2402299",
     "independent_reviewer_probes": "2409001-2409999"
   },
   "kill_probe_assignments": {
     "H-AF_W1-AF": "2400300-2400311",
     "H-AF_W0-AF": "2400312-2400317",
     "H-AF_W1-ANC": "2400318-2400323",
-    "KILL-CR_main_lifetimes": "2400330-2400353",
-    "KILL-CR_wrong_lifetime_library_control": "2400360-2400383 (make_lifetime(seed + 30)['old'])",
-    "KILL-CR_bootstrap": "2400390",
-    "KILL-CR_inconclusive_followup_RESERVED_NOT_ACTIVATED": "2400400-2400423 (wrong-lifetime 2400430-2400453, bootstrap 2400460); used only after an INCONCLUSIVE verdict"
+    "KILL-CR_SUPERSEDED_UNRUN_ON_BLIND": "2400330-2400353 (superseded by I-007 before blind execution; code preserved at b58ed5d)",
+    "KILL-TR_main_lifetimes": "2400330-2400353",
+    "KILL-TR_control_pools_same_and_diff_family": "2400700-2400987 (12 candidates per lifetime j: 2400700+12j .. +11)",
+    "KILL-TR_bootstrap": "2400390",
+    "KILL-TR_inconclusive_followup_RESERVED_NOT_ACTIVATED": "2400400-2400423 (control pools 2402000-2402287 = 2402000+12j .. +11, bootstrap 2400460); used only once after an INCONCLUSIVE verdict"
   },
   "development_assignments": {
     "KILL-CR_selftest": "2400001",
     "KILL-CR_blind_interface_validation": "2400500-2400507",
-    "KILL-CR_dev_smoke": "2400510-2400517 (control library seed + 30 = 2400540-2400547: random maps in the first draft, wrong-lifetime library after the section-4 revision)"
+    "KILL-CR_dev_smoke": "2400510-2400517 (control library seed + 30 = 2400540-2400547: random maps in first draft, wrong-lifetime library after audit §4)",
+    "KILL-TR_selftest": "2400001",
+    "KILL-TR_dev_smoke": "2400510-2400517 (control pools 2400600-2400695 = 2400600+12j .. +11)"
   },
   "reviewer_probe_assignments": {
     "H-AF_exact_koenigs_mechanism_check": "2409001-2409024 (W1-AF 2409001-2409012, W0-AF 2409013-2409018, W1-ANC 2409019-2409024)"
