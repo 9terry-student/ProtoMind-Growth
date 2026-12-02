@@ -2,9 +2,18 @@
   "study": "NOUS-JEPA-MIXDOG-UNIFIED-003 (NOUS-RKC)",
   "branch": "research/nous-jepa-mixdog-unified-003",
   "base_commit_ufr002": "eb6fa514c31d68358904060ca437d0c55e0d9ef0",
-  "last_pushed_commit": "ae5e82cb17d0b89e74d1e3029263b55d24941b6c",
-  "last_updated_utc": "2026-12-02T04:20:00Z",
-  "phase": "PRE_RUN_A_AUDIT",
+  "last_pushed_commit": "1ece8504cf7b5521d8c3b08742ec0aa236bfe180",
+  "last_updated_utc": "2026-12-02T04:40:00Z",
+  "phase": "RUN_A_COMPLETE_PHASE_B_DESIGN",
+  "run_a": {
+    "code_commit": "1ece8504cf7b5521d8c3b08742ec0aa236bfe180",
+    "results": "records/UFR003_NONGRAD_RESULTS.json",
+    "supported": "6/10 (H1,H3,H4,H5,H6,H7)",
+    "not_supported": "H2,H8,H9,H10",
+    "key_caveats": "H9/H10: zero promotions in integrated Core (gate never fires); H3 support is vs convex FFL only (worse than OLS stacking, descriptive); H7 linear-Gaussian design is open-loop; non-evidential clauses listed in results JSON",
+    "cpu_h": 0.00273,
+    "wall_sec": 9.21
+  },
   "gradient_lock": {
     "G-MIXDOG-01": "CLOSED_DO_NOT_EXECUTE",
     "G-MIXDOG-02": "COMPLETED_DO_NOT_EXECUTE",
@@ -19,11 +28,10 @@
     "Diagnosis: integrated loop never synthesizes (deficit gate witness class blind to (|c1|-E|c1|)c2; variance-PCA Hankel filter loses predictive state); U3-5 world underpowered (n=176/split)"
   ],
   "in_progress": [
-    "Independent pre-run adversarial audit (reviewer tag ufr003-prerun-audit)"
+    "Phase B implementation (replaces mechanisms in place; RUN-A reproducible from commit 1ece850)"
   ],
   "pending": [
-    "Fix measurement/execution defects from audit (no mechanism or criteria changes), freeze commit, run RUN-A preregistered DEV (seeds 999001-999474)",
-    "Phase B: predictive-state filter, knowledge-conditioned RFM subspace discovery, construct-then-certify gate, id-keyed learner inputs, powered U3-5B world on fresh seeds; preregister before run",
+    "Phase B: predictive-state filter, knowledge-conditioned RFM subspace discovery, construct-then-certify gate, id-keyed learner inputs, cooperator admission/quarantine fixes, powered U3-5B world on fresh seeds; preregister before run",
     "Phase B independent audit, G-MIXDOG-04 proposal/freeze, KO docs, SHA256SUMS, Drive preservation"
   ],
   "local_repo_integrity_note": "Local .git has 134 history objects missing (pre-existing, 14 tmp_pack garbage files); HEAD tree complete; remote fresh clone fsck clean. Do not run gc/repack/prune on local repo.",

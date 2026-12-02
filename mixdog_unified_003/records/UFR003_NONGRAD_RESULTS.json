@@ -1,0 +1,309 @@
+{
+  "cpu_h": 0.00273,
+  "cpu_sec": 9.828,
+  "executed_gradient_steps": 0,
+  "non_evidential_clauses": {
+    "U3-H10.selective_dag": "evaluator-injected quarantine; propagation is deterministic bookkeeping",
+    "U3-H4.poison_dag_revalidation_rate/sibling": "L_child_of_poison and L_sibling_valid exist only as parent-map names (bookkeeping)",
+    "U3-H7.param_logdet_wins_vs_random_same_menu": "equals the greedy policy's own summed EIG objective; linear-Gaussian design is observation-independent (open-loop)",
+    "U3-H8.dag_sibling_preservation_rate": "preserved_siblings is constant ('c3','c4') by construction"
+  },
+  "preregistration": {
+    "criteria_commit": "ae5e82cb17d0b89e74d1e3029263b55d24941b6c",
+    "pre_run_amendments": "records/DESIGN_LOG.md D-005 (audit-driven, before any DEV result)"
+  },
+  "run_kind": "PREREGISTERED_DEV",
+  "studies": {
+    "U3_1_persistent_state_and_range_spectral": {
+      "markov_control_state_rel_vs_raw": {
+        "ci_hi": 0.5424490337075828,
+        "ci_lo": 0.41365653212573006,
+        "mean": 0.47623158001762306,
+        "median": 0.44141197474685157,
+        "n": 24,
+        "std": 0.1685803612694145
+      },
+      "max_gl_range_invariance_err": 1.3100631690576847e-14,
+      "max_o20_invariance_err": 1.7319479184152442e-14,
+      "mean_effective_rank_detected": 16.0,
+      "overcomplete_y2_rel_vs_unif": {
+        "ci_hi": 0.164058676265135,
+        "ci_lo": -0.1790884485899415,
+        "mean": -0.011304422990550933,
+        "median": -0.15097990127852182,
+        "n": 24,
+        "std": 0.4421960481881072
+      },
+      "overcomplete_ybg_rel_vs_unif": {
+        "ci_hi": 1.4243681321480495,
+        "ci_lo": 0.3314147996979594,
+        "mean": 0.8277158034261939,
+        "median": 0.23412533740005215,
+        "n": 24,
+        "std": 1.4274294838447337
+      },
+      "overcomplete_ybg_rel_vs_unreg_whitening": {
+        "ci_hi": -0.13371103095548972,
+        "ci_lo": -0.2790307074289522,
+        "mean": -0.20159706109763595,
+        "median": -0.13591092326948176,
+        "n": 24,
+        "std": 0.1905998090627109
+      },
+      "pomdp_state_rel_vs_raw": {
+        "ci_hi": -0.7595055908262437,
+        "ci_lo": -0.8614526396899436,
+        "mean": -0.8141445272452849,
+        "median": -0.8666381361417057,
+        "n": 24,
+        "std": 0.12906890677040603
+      }
+    },
+    "U3_2_structural_cooperation": {
+      "competing_rel_vs_best_single": {
+        "ci_hi": 0.02638538242645974,
+        "ci_lo": -0.03934715640578105,
+        "mean": -0.007483680456116336,
+        "median": -0.0005509585745303661,
+        "n": 24,
+        "std": 0.08254846121374594
+      },
+      "complementary_regime_accuracy": 0.9583333333333334,
+      "complementary_rel_vs_convex_ffl": {
+        "ci_hi": -0.8010291016601546,
+        "ci_lo": -0.950284794157811,
+        "mean": -0.8996964758875036,
+        "median": -0.9491795031166823,
+        "n": 24,
+        "std": 0.2395694522531685
+      },
+      "descriptive_complementary_rel_vs_ols_stacking": {
+        "ci_hi": 2.6170287611659697,
+        "ci_lo": -0.007305518555303145,
+        "mean": 0.8689517386426046,
+        "median": -0.0016275060514674322,
+        "n": 24,
+        "std": 4.278647897590097
+      },
+      "poison_dag_revalidation_rate": 1.0,
+      "poison_mse_ratio_vs_clean": {
+        "ci_hi": 1.0,
+        "ci_lo": 1.0,
+        "mean": 1.0,
+        "median": 1.0,
+        "n": 24,
+        "std": 0.0
+      },
+      "poison_quarantine_rate": 1.0,
+      "poison_sibling_preservation_rate": 1.0
+    },
+    "U3_3_nongrammar_efu_synthesis": {
+      "efu_promotion_rates": {
+        "abs_mul": 1.0,
+        "hinge_mul": 0.9583333333333334,
+        "sin_mul": 1.0
+      },
+      "fixed_grammar_promotion_rates": {
+        "abs_mul": 0.0,
+        "hinge_mul": 0.5,
+        "sin_mul": 0.875
+      },
+      "null_false_promotion_rate": 0.0,
+      "opt_fail_false_spawn_rate": 0.0,
+      "opt_fail_refine_rate": 1.0,
+      "per_law_rel_vs_ambient_rbf": {
+        "abs_mul": {
+          "ci_hi": -0.45916773720645826,
+          "ci_lo": -0.6275965453600606,
+          "mean": -0.5516061795569807,
+          "median": -0.5975948358509229,
+          "n": 24,
+          "std": 0.22095609633670993
+        },
+        "hinge_mul": {
+          "ci_hi": -0.1592459882446918,
+          "ci_lo": -0.4131098222095303,
+          "mean": -0.30491390685002623,
+          "median": -0.41155015363427894,
+          "n": 24,
+          "std": 0.340458619522414
+        },
+        "sin_mul": {
+          "ci_hi": -0.5057725363955964,
+          "ci_lo": -0.5911391322020999,
+          "mean": -0.5502228860400739,
+          "median": -0.5649435543272622,
+          "n": 24,
+          "std": 0.11226168085867423
+        }
+      },
+      "per_law_rel_vs_fixed_grammar": {
+        "abs_mul": {
+          "ci_hi": -0.5834246486392045,
+          "ci_lo": -0.6951517051741876,
+          "mean": -0.6469141883945029,
+          "median": -0.6663755052660874,
+          "n": 24,
+          "std": 0.15184087832813326
+        },
+        "hinge_mul": {
+          "ci_hi": -0.4194311180629338,
+          "ci_lo": -0.582491184455282,
+          "mean": -0.5044453607857039,
+          "median": -0.5543155156909378,
+          "n": 24,
+          "std": 0.21158590243839384
+        },
+        "sin_mul": {
+          "ci_hi": -0.4884346637975874,
+          "ci_lo": -0.5836705327446459,
+          "mean": -0.5357530800948532,
+          "median": -0.5515025162588274,
+          "n": 24,
+          "std": 0.12194248044601652
+        }
+      },
+      "pooled_rel_vs_ambient_rbf": {
+        "ci_hi": -0.3991061892473501,
+        "ci_lo": -0.5245300727615142,
+        "mean": -0.46891432414902695,
+        "median": -0.5115814313534652,
+        "n": 72,
+        "std": 0.26661730792617766
+      },
+      "pooled_rel_vs_fixed_grammar": {
+        "ci_hi": -0.5178888495858389,
+        "ci_lo": -0.601734968009587,
+        "mean": -0.5623708764250199,
+        "median": -0.5919291177043868,
+        "n": 72,
+        "std": 0.1748658077668742
+      }
+    },
+    "U3_4_closed_loop_shannon_eig_and_dag": {
+      "dag_acc_diff_vs_passive_bulk": {
+        "ci_hi": 0.4583333333333333,
+        "ci_lo": 0.041666666666666664,
+        "mean": 0.25,
+        "median": 0.0,
+        "n": 24,
+        "std": 0.531609533071195
+      },
+      "dag_acc_diff_vs_random_same_menu": {
+        "ci_hi": 0.4166666666666667,
+        "ci_lo": 0.0,
+        "mean": 0.20833333333333334,
+        "median": 0.0,
+        "n": 24,
+        "std": 0.5089773777040515
+      },
+      "dag_accuracy_active_bayesian_eig": 0.9583333333333334,
+      "dag_accuracy_passive_bulk": 0.7083333333333334,
+      "dag_accuracy_random_same_menu": 0.75,
+      "dag_sibling_preservation_rate": 1.0,
+      "param_logdet_wins_vs_random_same_menu": "24/24",
+      "param_rel_mse_vs_passive_bulk": {
+        "ci_hi": -0.8835795527879432,
+        "ci_lo": -0.9502177648428328,
+        "mean": -0.9206269611590878,
+        "median": -0.9485677016954026,
+        "n": 24,
+        "std": 0.08333228676760512
+      },
+      "param_rel_mse_vs_random_same_menu": {
+        "ci_hi": -0.736704649603796,
+        "ci_lo": -0.8953020974197338,
+        "mean": -0.827196538321357,
+        "median": -0.8868259767477484,
+        "n": 24,
+        "std": 0.20264224456761668
+      }
+    },
+    "U3_5_integrated_recursive_five_era_loop": {
+      "depth2_promotion_rate": 0.0,
+      "depth3_promotion_rate": 0.0,
+      "era1_rel_vs_memoryless_raw": {
+        "ci_hi": -0.0026196749597636126,
+        "ci_lo": -0.1232952178183804,
+        "mean": -0.06460751298695176,
+        "median": -0.04676187198090118,
+        "n": 24,
+        "std": 0.15969681644927788
+      },
+      "era2_depth2_rel_vs_no_recursive_feedback": {
+        "ci_hi": 0.0,
+        "ci_lo": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "n": 24,
+        "std": 0.0
+      },
+      "era2_depth2_rel_vs_shuffled_content": {
+        "ci_hi": 0.0,
+        "ci_lo": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "n": 24,
+        "std": 0.0
+      },
+      "era2_rel_vs_fixed_grammar": {
+        "ci_hi": 0.0,
+        "ci_lo": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "n": 24,
+        "std": 0.0
+      },
+      "era3_depth3_rel_vs_no_recursive_feedback": {
+        "ci_hi": 0.0,
+        "ci_lo": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "n": 24,
+        "std": 0.0
+      },
+      "era3_depth3_rel_vs_shuffled_content": {
+        "ci_hi": 0.0,
+        "ci_lo": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "n": 24,
+        "std": 0.0
+      },
+      "era4_complementary_rel_vs_convex_ffl": {
+        "ci_hi": 1.0994592850943949e-05,
+        "ci_lo": 4.902971585621068e-06,
+        "mean": 7.756284442991716e-06,
+        "median": 5.998586712428552e-06,
+        "n": 24,
+        "std": 7.722837247701422e-06
+      },
+      "null_false_promotion_rate_per_era": 0.0,
+      "null_rel_mse_vs_no_recursive_feedback": {
+        "ci_hi": 0.0,
+        "ci_lo": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "n": 24,
+        "std": 0.0
+      },
+      "selective_dag_eligible_roots": 0,
+      "selective_dag_sibling_preservation_rate": 0.0
+    }
+  },
+  "study": "NOUS-JEPA-MIXDOG-UNIFIED-003",
+  "timestamp_utc": "2026-12-02T04:14:30.250236+00:00",
+  "verdicts": {
+    "U3-H10_no_shared_structure_negative_control_and_selective_revision": "NOT_SUPPORTED",
+    "U3-H1_persistent_state_necessity_in_pomdp": "SUPPORTED",
+    "U3-H2_range_stabilized_spectral_transport_fixes_overcomplete_ybg": "NOT_SUPPORTED",
+    "U3-H3_structural_cooperation_fixes_convex_ffl_shrinkage": "SUPPORTED",
+    "U3-H4_competing_non_double_counting_and_poison_dag_quarantine": "SUPPORTED",
+    "U3-H5_nongrammar_efu_breaks_fixed_grammar_and_ambient_rbf": "SUPPORTED",
+    "U3-H6_zero_false_spawn_under_opt_fail_and_pure_null": "SUPPORTED",
+    "U3-H7_closed_loop_true_shannon_eig_beats_random_same_menu": "SUPPORTED",
+    "U3-H8_closed_loop_bayesian_dag_attribution_under_subtle_poison": "NOT_SUPPORTED",
+    "U3-H9_integrated_recursive_depth3_growth_and_content_causality": "NOT_SUPPORTED"
+  },
+  "wall_sec": 9.213
+}
