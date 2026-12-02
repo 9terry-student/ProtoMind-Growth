@@ -1,0 +1,54 @@
+{
+  "study": "NOUS-JEPA-MIXDOG-UNIFIED-003",
+  "date_kst": "2026-12-02",
+  "status": "UFR003_NONGRAD_AUTHORIZED_G04_PENDING_USER_APPROVAL",
+  "inherited_prior_gradient_authority": false,
+  "prior_paths_permanently_closed": {
+    "G-MIXDOG-01": "CLOSED_DO_NOT_EXECUTE (UFR-001)",
+    "G-MIXDOG-02": "COMPLETED_DO_NOT_EXECUTE (UFR-001)",
+    "G-MIXDOG-03": "COMPLETED_DO_NOT_EXECUTE (UFR-002)"
+  },
+  "registered_paths": [
+    {
+      "path_id": "G-MIXDOG-04",
+      "module": "mixdog_unified_003/core/neural_rkc_g4.py",
+      "class": "NeuralRKCG4",
+      "runner": "mixdog_unified_003/experiments/run_g_mixdog_04.py",
+      "world_module": "mixdog_unified_003/eval/neural_worlds_g4.py",
+      "baseline_module": "mixdog_unified_003/eval/neural_baselines_g4.py",
+      "arms": [
+        "NOUS_RKC_G4",
+        "NOUS_RKC_G4_FINETUNE",
+        "PASSIVE_SSM_G4",
+        "TUNED_MULTISTEP_GRU"
+      ],
+      "zero_step_controls": [
+        "UNTRAINED_RKC_G4",
+        "MEMORYLESS_RAW",
+        "LINEAR_SUBSPACE_BASE"
+      ],
+      "authority_ledger": "mixdog_unified_003/records/G_MIXDOG_04_AUTHORITY_LEDGER.jsonl",
+      "lock_enforced": true,
+      "approval_state": "PENDING_USER_APPROVAL",
+      "executed_gradient_steps": 0,
+      "objective": "Verify true multi-step (T=16) persistent-state neural representation in a partially observable nonlinear world, range-stabilized spectral transport without y_bg regression, bidirectional neural-to-EFU nonlinear learner construction on learned z_t, and state-conditioned adapter vs selective fine-tuning & true multi-step GRU / linear subspace baselines",
+      "gradient_ownership": {
+        "state_grounded_params": "owned by opt_enc (in_proj, rnn, obs_decoder, base_predictor, innov_head); observable streams only, ZERO context_ids or evaluator y labels",
+        "state_adapter_params": "owned by opt_adapter on detached (z_t, base_pred, a_t); ZERO grad into shared encoder",
+        "y_readout_params": "closed-form RangeStabilizedSpectralLearner + EmpiricalFunctionalSynthesizer + optional detached linear readout; ZERO grad into shared encoder"
+      },
+      "information_boundary": "Strictly observable multi-step (O_t, A_t) sequences with ZERO context_ids, ZERO evaluator latent variables, and ZERO protected seeds",
+      "proposed_dev_seeds": "999501-999524",
+      "proposed_smoke_seed_non_reporting": 999525,
+      "proposed_total_roots": 24,
+      "proposed_step_cap_per_model": 600,
+      "proposed_steps_per_model_planned": 540,
+      "proposed_total_steps_cap": 54480,
+      "step_budget_breakdown": "1 smoke root (480 steps) + 24 DEV roots x 4 arms x 540 steps (51,840 steps) + 1 conservative crash reserve root (2,160 steps) = 54,480 steps; torch.set_num_threads(1); COMMIT anchors root_json_sha256 & checkpoint_sha256 inside hash chain; LF canonical JSON; approval snapshot archived prior to execution",
+      "estimated_cpu_hours": 0.45,
+      "proposed_cpu_hours_cap": 1.20,
+      "protected_seeds_allowed": false,
+      "official_confirmation_allowed": false
+    }
+  ]
+}
