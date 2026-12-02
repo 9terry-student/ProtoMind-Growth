@@ -5,7 +5,7 @@
   - LC2 v2 확증 DEV: H1·H2·H3 SUPPORTED, H4 NOT_SUPPORTED, H5 INCONCLUSIVE. 사후 감사 PASS.
   - G07: 보류.
   - Q7: K1 축소 프로브에서 사전 등록 kill이 발동했고, 독립 검토도 REJECT를 유지했다.
-  - 남은 일은 보존(GitHub·Drive) 검증이다.
+  - 보존(GitHub·Drive) 검증까지 마쳤다. P1ST-003은 종료 상태이며, 다음 연구는 사용자 지시를 기다린다.
 - **권한·경사 경계**:
   - 신규 gradient step 0.
   - `G-MIXDOG-01/02/03` 영구 잠금, `04` 잠금, `05` `COMPLETED_LOCKED_DO_NOT_REEXECUTE`, `06` `OBJECTIVE_REJECTED_CLOSED_LOCKED`, `07` `ON_HOLD_NOT_REQUESTED_LOCKED`.
@@ -32,8 +32,8 @@
 | 11. Q7·Q8 현황 분석, FTISL 자문, 수학 검토 2회 | `COMPLETED` | E-027, E-029, E-031, 감사 9·10절(FAIL) |
 | 12. K1 축소 프로브와 독립 검토 | `COMPLETED` | `results/k1_dynamics_transfer_nonreporting.json`, 감사 12절 |
 | 13. 최종 보고서와 기록부 | `COMPLETED` | `docs/04_P1ST003_FINAL_REPORT_KO.md`, `records/` |
-| 14. GitHub 커밋·push·`ls-remote` | `IN_PROGRESS` | `RESUME_HANDOFF.md` 보존 절 |
-| 15. Drive 로컬 미러·ZIP·원격 업로드·재읽기 | `IN_PROGRESS` | `RESUME_HANDOFF.md` 보존 절 |
+| 14. GitHub 커밋·push·`ls-remote` | `COMPLETED` | `747309d` push, `ls-remote` 일치. 이 기록 커밋도 push한 뒤 확인한다 |
+| 15. Drive 로컬 미러·ZIP·원격 업로드·재읽기 | `COMPLETED` | 미러 4,613파일과 ZIP 4,613항목 모두 SHA 일치. 원격 매니페스트와 보고서는 재읽기 결과가 일치했다(`RESUME_HANDOFF.md`) |
 
 - **실행 중인 작업**: 없음. DEV, 프로브, 감사가 모두 끝났다.
 - **자원**: 계측 `2.076`, 추정 포함 상한 `≤3.077 CPU-h` / 상한 `4.0`.

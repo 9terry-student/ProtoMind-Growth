@@ -37,4 +37,16 @@
 - **GitHub**: `https://github.com/9terry-student/ProtoMind-Growth`, 브랜치 `research/nous-jepa-phase1-single-tool-003`
 - **Drive 로컬 미러**: `G:\내 드라이브\Claude outputs\MIXDOG\NOUS_JEPA_PHASE1_SINGLE_TOOL_003\`
 - **Drive 원격**: 계정 `qazwdx2929@gmail.com`, 상위 폴더 `1sw7zjAhl20UvIJ8Bs4uDtTaSG2pQish6`
+- **GitHub 검증**: `747309ddf34f03a1b9847e831d48b5fbc5584dc2`를 push했고, `ls-remote` 결과가 로컬 HEAD와 일치했다.
+  - 이전 스냅샷 `e029bdc`도 push와 `ls-remote` 확인을 마쳤다. 다만 최종 보고서의 H5 문구가 틀려(식별 세계 7곳, 20–39%) `747309d`에서 정정했다.
+  - 이 보존 결과를 담은 후속 기록 커밋은 커밋 로그로 확인한다.
+- **Drive 로컬 미러(동기화 폴더) 검증**:
+  - `FINAL/P1ST003_LC2_FINAL_747309d/`: 4,613파일, SHA256SUMS 불일치 0.
+  - `FINAL/P1ST003_LC2_FINAL_747309d.zip`: 8,096,086 B, SHA-256 `a0ed3bb4406558b4e135ce6fd0fa354f03eaed080c28e56d46cdc1c53bf49aa5`, 4,613항목 SHA 일치.
+  - 대체된 스냅샷 `FINAL/P1ST003_LC2_FINAL_e029bdc(.zip)`: SHA-256 `efabbe12e1b9710c97cb2dc3724f12e5c27116607451e314b5b8d3998d621c51`, 8,096,043 B. 정정 전 보고서가 들어 있으며 보존만 한다.
+- **Drive 원격(API) 업로드와 재읽기**: 계정 `qazwdx2929@gmail.com`, 폴더 `1sw7zjAhl20UvIJ8Bs4uDtTaSG2pQish6`.
+  - `P1ST-003_FINAL_747309d_MANIFEST.json`: fileId `1ksEdzGA6reOyVxBTlUbsP0vtOFkuVMQU`.
+  - `P1ST-003_FINAL_747309d_04_FINAL_REPORT_KO.md`: fileId `1Utp3DkkjRbwkmFjfxzQFz-N7NBfBhFqp`. 로컬 원본 SHA-256은 `55b2f1e8f12e0afa8cbac2cd0ee514b1a9f895c26dfc6496cb696053052a43c5`다.
+  - 두 파일 모두 재읽기 내용이 전송본과 일치했다. 원격 사본의 바이트 해시는 계산하지 않았다.
+  - ZIP 같은 바이너리는 API 도구로 올릴 수 없어 동기화 폴더로만 보존했다. 원격 존재는 이 도구로 확인하지 못했다.
 - **SHA256SUMS 기준**: `records/SHA256SUMS.txt`는 Windows 작업 트리 바이트 기준이다. 저장소는 `core.autocrlf=true`이므로 Git 체크아웃에서는 줄바꿈 설정에 따라 일부 파일의 SHA가 다를 수 있다. GitHub 사본의 무결성은 커밋 해시로 확인한다.
