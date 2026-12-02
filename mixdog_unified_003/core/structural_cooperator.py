@@ -20,10 +20,10 @@ def odd_monotone_tanh_evalue(
     etas: Sequence[float] = (0.15, 0.35, 0.65),
     cal_scale: Optional[float] = None,
 ) -> float:
-    """Exact finite-sample odd-monotone multi-scale betting e-value (U2-M2).
+    """Finite-sample odd-monotone multi-scale betting e-value (U2-M2).
 
-    Under null conditional symmetry E[d_i] <= 0 with symmetric noise component, E[tanh(d_i / s)] <= 0
-    for any fixed D_cal-measurable positive scale s > 0, giving exact E[E_n] <= 1.
+    Valid (E[E_n] <= 1) when, conditionally on D_cal, the d_i are independent and each is symmetric
+    about a non-positive centre; E[d_i] <= 0 alone does not imply E[tanh(d_i / s)] <= 0.
     """
     d = np.asarray(d_val, dtype=np.float64).reshape(-1)
     if d.size == 0:

@@ -71,20 +71,28 @@ def _rel(a: float, b: float) -> float:
     return float((a - b) / max(abs(b), 1e-12))
 
 
-def _ambient_rbf_predict(X_tr: np.ndarray, y_tr: np.ndarray, X_te: np.ndarray) -> np.ndarray:
-    """Global 16D RBF kernel ridge baseline (suffers ambient curse of dimensionality)."""
+def _matched_rbf_predict(X_tr: np.ndarray, y_tr: np.ndarray, X_te: np.ndarray) -> np.ndarray:
+    """RBF kernel ridge on the same inputs the EFU receives; lengthscale and ridge chosen by closed-form LOO on X_tr."""
     xm = X_tr.mean(axis=0)
     xs = np.maximum(X_tr.std(axis=0), 1e-6)
     Ztr = (X_tr - xm) / xs
     Zte = (X_te - xm) / xs
     d2_tr = np.sum((Ztr[:, None, :] - Ztr[None, :, :]) ** 2, axis=-1)
-    ell = max(float(np.sqrt(np.median(d2_tr[d2_tr > 0]))), 1.0)
-    K_tr = np.exp(-d2_tr / (2.0 * ell * ell))
     d2_te = np.sum((Zte[:, None, :] - Ztr[None, :, :]) ** 2, axis=-1)
-    K_te = np.exp(-d2_te / (2.0 * ell * ell))
+    ell0 = float(np.sqrt(np.median(d2_tr[d2_tr > 0])))
     ym = float(np.mean(y_tr))
-    alpha = np.linalg.solve(K_tr + 0.1 * np.eye(K_tr.shape[0]), y_tr - ym)
-    return K_te @ alpha + ym
+    yc = y_tr - ym
+    best = None
+    for ell in (0.25 * ell0, 0.5 * ell0, ell0, 2.0 * ell0):
+        K_tr = np.exp(-d2_tr / (2.0 * ell * ell))
+        for lam in (1e-3, 1e-2, 1e-1, 1.0):
+            A_inv = np.linalg.inv(K_tr + lam * np.eye(K_tr.shape[0]))
+            a = A_inv @ yc
+            loo = float(np.mean((a / np.diag(A_inv)) ** 2))
+            if best is None or loo < best[0]:
+                best = (loo, ell, a)
+    _, ell, a = best
+    return np.exp(-d2_te / (2.0 * ell * ell)) @ a + ym
 
 
 def _ridge_eval(X_tr: np.ndarray, y_tr: np.ndarray, X_te: np.ndarray, y_te: np.ndarray, ridge: float = 1e-2) -> float:
@@ -172,7 +180,9 @@ def run_study_1(n_roots: int = 24, seed_base: int = 999001) -> Dict[str, object]
         Zr_f = (oc["Z_f"] - stab._x_mean) @ stab._U_r
         Zr_t = (oc["Z_t"] - stab._x_mean) @ stab._U_r
         r_dim = Zr_u.shape[1]
-        G = rng_inv.normal(0.0, 1.0, size=(r_dim, r_dim)) + 2.5 * np.eye(r_dim)
+        Q_a, _ = np.linalg.qr(rng_inv.normal(0.0, 1.0, size=(r_dim, r_dim)))
+        Q_b, _ = np.linalg.qr(rng_inv.normal(0.0, 1.0, size=(r_dim, r_dim)))
+        G = Q_a @ np.diag(np.exp(rng_inv.uniform(-0.7, 0.7, size=r_dim))) @ Q_b
         s_a = RangeStabilizedSpectralLearner(rel_rank_tol=0.0).fit_spectrum(Zr_u, oc["E_u"]).fit_target(Zr_f, oc["y2_f"])
         s_b = RangeStabilizedSpectralLearner(rel_rank_tol=0.0).fit_spectrum(Zr_u @ G, oc["E_u"]).fit_target(Zr_f @ G, oc["y2_f"])
         gl16_errs.append(float(np.max(np.abs(s_a.predict(Zr_t) - s_b.predict(Zr_t @ G)))))
@@ -192,6 +202,7 @@ def run_study_1(n_roots: int = 24, seed_base: int = 999001) -> Dict[str, object]
 def run_study_2(n_roots: int = 24, seed_base: int = 999101) -> Dict[str, object]:
     """Study U3-2: Structural Cooperation (Complementary vs Competing vs Poison + DAG Revalidation)."""
     comp_rel_vs_ffl = []
+    comp_rel_vs_ols = []
     comp_regime_ok = 0
     competing_rel_vs_best = []
     poison_quarantine_ok = 0
@@ -210,6 +221,11 @@ def run_study_2(n_roots: int = 24, seed_base: int = 999101) -> Dict[str, object]
         ffl = ConvexFFLBaseline().fit(pc, yc)
         mse_ffl = float(np.mean((yt - ffl.predict(pt)) ** 2))
         comp_rel_vs_ffl.append(_rel(mse_coop, mse_ffl))
+        ids_c = list(pc.keys())
+        mse_ols = _ridge_eval(
+            np.column_stack([pc[k] for k in ids_c]), yc, np.column_stack([pt[k] for k in ids_c]), yt, ridge=1e-6
+        )
+        comp_rel_vs_ols.append(_rel(mse_coop, mse_ols))
         if coop._result.regime == "complementary_additive" and "L_noise_irrel" not in coop._result.active_ids:
             comp_regime_ok += 1
 
@@ -244,6 +260,7 @@ def run_study_2(n_roots: int = 24, seed_base: int = 999101) -> Dict[str, object]
 
     return {
         "complementary_rel_vs_convex_ffl": bootstrap_ci(comp_rel_vs_ffl, seed=201),
+        "descriptive_complementary_rel_vs_ols_stacking": bootstrap_ci(comp_rel_vs_ols, seed=204),
         "complementary_regime_accuracy": float(comp_regime_ok / n_roots),
         "competing_rel_vs_best_single": bootstrap_ci(competing_rel_vs_best, seed=202),
         "poison_quarantine_rate": float(poison_quarantine_ok / n_roots),
@@ -299,7 +316,7 @@ def run_study_3(n_roots: int = 24, seed_base: int = 999201) -> Dict[str, object]
             else:
                 mse_gram = float(np.mean(rt ** 2))
 
-            mse_rbf = float(np.mean((rt - _ambient_rbf_predict(Xc, rc, Xt)) ** 2))
+            mse_rbf = float(np.mean((rt - _matched_rbf_predict(Cc, rc, Ct)) ** 2))
             rel_vs_grammar[lname].append(_rel(mse_efu, mse_gram))
             rel_vs_rbf[lname].append(_rel(mse_efu, mse_rbf))
 
@@ -582,6 +599,8 @@ def evaluate_ufr003_nongrad_verdicts(s1: Dict, s2: Dict, s3: Dict, s4: Dict, s5:
             and s5["era1_rel_vs_memoryless_raw"]["ci_hi"] < -0.15
             and s5["era2_rel_vs_fixed_grammar"]["ci_hi"] < -0.15
             and s5["era4_complementary_rel_vs_convex_ffl"]["ci_hi"] < -0.35
+            and s5["depth2_promotion_rate"] >= 0.5
+            and s5["depth3_promotion_rate"] >= 0.5
         )
         else "NOT_SUPPORTED"
     )
@@ -641,6 +660,16 @@ def main() -> None:
             "U3_5_integrated_recursive_five_era_loop": s5,
         },
         "verdicts": verdicts,
+        "non_evidential_clauses": {
+            "U3-H7.param_logdet_wins_vs_random_same_menu": "equals the greedy policy's own summed EIG objective; linear-Gaussian design is observation-independent (open-loop)",
+            "U3-H8.dag_sibling_preservation_rate": "preserved_siblings is constant ('c3','c4') by construction",
+            "U3-H4.poison_dag_revalidation_rate/sibling": "L_child_of_poison and L_sibling_valid exist only as parent-map names (bookkeeping)",
+            "U3-H10.selective_dag": "evaluator-injected quarantine; propagation is deterministic bookkeeping",
+        },
+        "preregistration": {
+            "criteria_commit": "ae5e82cb17d0b89e74d1e3029263b55d24941b6c",
+            "pre_run_amendments": "records/DESIGN_LOG.md D-005 (audit-driven, before any DEV result)",
+        },
     }
     if args.smoke:
         if args.smoke_out is None:
