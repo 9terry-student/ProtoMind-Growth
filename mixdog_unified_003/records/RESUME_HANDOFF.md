@@ -15,9 +15,10 @@
 |---|---|---|
 | RUN-A (U3-H1..H10, 원설계) | 완료, 6/10 SUPPORTED | 코드 `1ece850`, 결과 `records/UFR003_NONGRAD_RESULTS.json` |
 | Phase B 구현·사전등록 (D-006) | 완료 | `6ad0e51` |
-| Phase B 2차 사전 감사 반영 (D-007) | 완료, 동결 커밋 | `DESIGN_LOG.md` D-007 |
-| Phase B DEV (U3B-H1..H13, 시드 999601–999774) | 미실행 | 결과 파일 `records/UFR003_PHASE_B_RESULTS.json` 없음 |
-| 사후 감사, `HYPOTHESES_AND_VERDICTS`, docs/00·04, SHA256SUMS, Drive FINAL | 미완료 | |
+| Phase B 2차 사전 감사 반영 (D-007) | 완료, 동결 커밋 | `b1dd12c`, `DESIGN_LOG.md` D-007 |
+| Phase B DEV (U3B-H1..H13, 시드 999601–999774) | 완료(1회), 3/13 SUPPORTED(H6, H11, H12) | `records/UFR003_PHASE_B_RESULTS.json`, 0.159544 CPU-h |
+| 사후 독립 감사 | 진행 중 | |
+| `HYPOTHESES_AND_VERDICTS`, docs/00·04, SHA256SUMS, Drive FINAL | 미완료 | |
 
 ## 재개 절차
 
@@ -25,7 +26,7 @@
 2. `EXECUTION_STATE.json`의 `phase`, `in_progress`, `pending`을 확인한다.
 3. `python -m pytest mixdog_unified_003/tests -q -p no:cacheprovider`로 계약 테스트를 확인한다.
 4. `records/UFR003_NONGRAD_RESULTS.json`(RUN-A)과 `records/UFR003_PHASE_B_RESULTS.json`(Phase B)은 이미 있으면 다시 실행하지 않는다. 스위트는 기존 결과 덮어쓰기를 거부한다.
-5. Phase B DEV가 미실행이면 D-007 동결 커밋 이후 코드에서 `$env:OMP_NUM_THREADS=4; python mixdog_unified_003/experiments/run_ufr003_nongrad_suite.py`를 한 번 실행한다(예상 수 분, 약 0.2 CPU-h 이하).
+5. Phase B DEV는 이미 실행됐다. 다시 실행하지 않는다(재현 확인이 필요하면 `b1dd12c`에서 결과를 스크래치 경로로 따로 쓴다).
 
 ## 이미 확인된 사실
 
