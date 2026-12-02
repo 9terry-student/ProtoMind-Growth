@@ -3,8 +3,8 @@ from __future__ import annotations
 """Persistent-state representation and range-stabilized spectral transport (U3-M1).
 
 Implements:
-1. ObservableHankelStateFilter: Non-gradient (0 optimizer steps) lag-stacking observable
-   subspace state representation from raw (O_t, A_t) trajectories only.
+1. PredictiveStateFilter: Non-gradient (0 optimizer steps) linear predictive state from raw
+   (O_t, A_t) trajectories only: the past subspace that predicts future observations.
 2. RangeStabilizedSpectralLearner: Projects overcomplete representations onto their
    empirically identifiable effective range (lambda_k >= rel_tol * lambda_1) before
    applying coordinate-free canonical innovation spectrum transport, eliminating G-MIXDOG-03's
@@ -28,21 +28,23 @@ class SpectralFitSummary:
     top_eigenvalue_ratio: float
 
 
-class ObservableHankelStateFilter:
-    """Unsupervised observable-subspace persistent state filter (0 gradient steps).
+class PredictiveStateFilter:
+    """Linear predictive-state filter (oblique projection, 0 gradient steps, observable streams only).
 
-    Builds a lag-L Hankel history feature h_lag(t) = [O_t, O_{t-1}, A_{t-1}, ..., O_{t-L+1}, A_{t-L+1}]
-    and extracts an identifiable persistent state subspace via SVD on training trajectories
-    (strictly observable streams; zero evaluator latent variables or labels).
+    Past window p_t = [O_t, O_{t-1}, A_{t-1}, ..., O_{t-L+1}, A_{t-L+1}], future f_t = [O_{t+1}, ..., O_{t+H}],
+    future actions u_t = [A_t, ..., A_{t+H-1}]. Regress f_t on (p_t, u_t); the state is the rank-r principal
+    subspace of the past-attributable prediction p_t B_p. The representation is chosen by what it predicts
+    about the future, not by input variance; r minimises episode-fold cross-validated future error.
     """
 
-    def __init__(self, lag: int = 4, max_state_dim: Optional[int] = None, rel_tol: float = 1e-3) -> None:
+    def __init__(self, lag: int = 4, horizon: int = 3, ridge: float = 1e-2, n_folds: int = 2) -> None:
         self.lag = max(1, int(lag))
-        self.max_state_dim = max_state_dim
-        self.rel_tol = float(rel_tol)
+        self.horizon = max(1, int(horizon))
+        self.ridge = float(ridge)
+        self.n_folds = max(2, int(n_folds))
         self._mean: Optional[np.ndarray] = None
         self._proj: Optional[np.ndarray] = None  # (D_lag, r_s)
-        self._singular_values: Optional[np.ndarray] = None
+        self.cv_error: Optional[np.ndarray] = None
 
     def build_lag_matrix(self, obs_seq: np.ndarray, act_seq: np.ndarray) -> np.ndarray:
         """Convert (B, T, d_o) and (B, T, d_a) into (B, T, D_lag) strictly causally (past only)."""
@@ -64,26 +66,56 @@ class ObservableHankelStateFilter:
             feats.append(a_prev)
         return np.concatenate(feats, axis=-1)
 
-    def fit(self, obs_seq: np.ndarray, act_seq: np.ndarray, burn_in: Optional[int] = None) -> "ObservableHankelStateFilter":
-        lag_mat = self.build_lag_matrix(obs_seq, act_seq)
+    def _stack(
+        self, obs_seq: np.ndarray, act_seq: np.ndarray, burn_in: int
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        obs_seq = np.asarray(obs_seq, dtype=np.float64)
+        act_seq = np.asarray(act_seq, dtype=np.float64)
+        past = self.build_lag_matrix(obs_seq, act_seq)
+        B, T, _ = obs_seq.shape
+        if T - self.horizon <= burn_in:
+            raise ValueError(f"sequence length T={T} too short for burn_in={burn_in} and horizon={self.horizon}")
+        P, Uf, F, ep = [], [], [], []
+        for t in range(burn_in, T - self.horizon):
+            P.append(past[:, t, :])
+            Uf.append(np.concatenate([act_seq[:, t + k, :] for k in range(self.horizon)], axis=-1))
+            F.append(np.concatenate([obs_seq[:, t + 1 + k, :] for k in range(self.horizon)], axis=-1))
+            ep.append(np.arange(B))
+        return np.concatenate(P), np.concatenate(Uf), np.concatenate(F), np.concatenate(ep)
+
+    def _oblique(self, P: np.ndarray, Uf: np.ndarray, F: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        X = np.hstack([P, Uf])
+        W = np.linalg.solve(X.T @ X + self.ridge * np.eye(X.shape[1]), X.T @ F)
+        return W[: P.shape[1]], W[P.shape[1]:]
+
+    def fit(self, obs_seq: np.ndarray, act_seq: np.ndarray, burn_in: Optional[int] = None) -> "PredictiveStateFilter":
         b_in = (self.lag - 1) if burn_in is None else int(burn_in)
-        valid = lag_mat[:, b_in:, :].reshape(-1, lag_mat.shape[-1])
-        self._mean = valid.mean(axis=0)
-        centered = valid - self._mean
-        _, s, vt = np.linalg.svd(centered, full_matrices=False)
-        s_sq = s * s
-        keep = s_sq >= (self.rel_tol * max(float(s_sq[0]), 1e-12))
-        r = int(np.sum(keep))
-        if self.max_state_dim is not None:
-            r = min(r, int(self.max_state_dim))
-        r = max(1, r)
-        self._proj = vt[:r].T
-        self._singular_values = s[:r]
+        P, Uf, F, ep = self._stack(obs_seq, act_seq, b_in)
+        self._mean = P.mean(axis=0)
+        Pc, Uc, Fc = P - self._mean, Uf - Uf.mean(axis=0), F - F.mean(axis=0)
+        r_max = min(Pc.shape[1], Fc.shape[1])
+        err = np.zeros(r_max, dtype=np.float64)
+        fold = ep % self.n_folds
+        for k in range(self.n_folds):
+            tr, te = fold != k, fold == k
+            mp, mu, mf = Pc[tr].mean(axis=0), Uc[tr].mean(axis=0), Fc[tr].mean(axis=0)
+            Bp, Bu = self._oblique(Pc[tr] - mp, Uc[tr] - mu, Fc[tr] - mf)
+            _, _, vt = np.linalg.svd((Pc[tr] - mp) @ Bp, full_matrices=False)
+            resid_te = Fc[te] - mf - (Uc[te] - mu) @ Bu
+            ph = (Pc[te] - mp) @ Bp
+            for r in range(1, r_max + 1):
+                V = vt[:r].T
+                err[r - 1] += float(np.sum((resid_te - ph @ V @ V.T) ** 2))
+        self.cv_error = err
+        r_star = int(np.argmin(err)) + 1
+        Bp, _ = self._oblique(Pc, Uc, Fc)
+        _, _, vt = np.linalg.svd(Pc @ Bp, full_matrices=False)
+        self._proj = Bp @ vt[:r_star].T
         return self
 
     def transform(self, obs_seq: np.ndarray, act_seq: np.ndarray) -> np.ndarray:
         if self._mean is None or self._proj is None:
-            raise RuntimeError("ObservableHankelStateFilter must be fit before transform")
+            raise RuntimeError("PredictiveStateFilter must be fit before transform")
         squeeze = obs_seq.ndim == 2
         lag_mat = self.build_lag_matrix(obs_seq, act_seq)
         z = (lag_mat - self._mean) @ self._proj

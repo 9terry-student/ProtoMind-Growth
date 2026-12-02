@@ -124,5 +124,5 @@ def test_cooperation_study_executes_end_to_end():
     from mixdog_unified_003.experiments.run_ufr003_nongrad_suite import run_study_2
 
     s2 = run_study_2(n_roots=1, seed_base=999861)
-    for k in ("complementary_regime_accuracy", "poison_quarantine_rate", "poison_sibling_preservation_rate"):
+    for k in ("complementary_regime_accuracy", "poison_quarantine_rate", "valid_sublearner_false_quarantine_rate"):
         assert 0.0 <= s2[k] <= 1.0

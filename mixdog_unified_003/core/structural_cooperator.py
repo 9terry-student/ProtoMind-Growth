@@ -16,22 +16,20 @@ from .types import CooperationResult
 
 def odd_monotone_tanh_evalue(
     d_val: np.ndarray,
+    cal_scale: float,
     scales: Sequence[float] = (0.25, 1.0, 4.0),
     etas: Sequence[float] = (0.15, 0.35, 0.65),
-    cal_scale: Optional[float] = None,
 ) -> float:
     """Finite-sample odd-monotone multi-scale betting e-value (U2-M2).
 
     Valid (E[E_n] <= 1) when, conditionally on D_cal, the d_i are independent and each is symmetric
     about a non-positive centre; E[d_i] <= 0 alone does not imply E[tanh(d_i / s)] <= 0.
+    `cal_scale` must be D_cal-measurable; scaling by the tested data would break validity.
     """
     d = np.asarray(d_val, dtype=np.float64).reshape(-1)
     if d.size == 0:
         return 1.0
-    if cal_scale is None or not np.isfinite(cal_scale) or cal_scale <= 1e-12:
-        base_scale = max(float(np.std(d)), float(np.median(np.abs(d))), 1e-6)
-    else:
-        base_scale = float(cal_scale)
+    base_scale = float(cal_scale)
 
     log_es: List[float] = []
     for s_mult in scales:
@@ -86,8 +84,15 @@ class StructuralCooperator:
         preds_val: Mapping[str, np.ndarray],
         y_val: np.ndarray,
         parent_map: Optional[Mapping[str, Tuple[str, ...]]] = None,
+        feature_ids: Sequence[str] = (),
     ) -> CooperationResult:
-        """Select structural cooperation regime, weights, and quarantines using disjoint cal/val."""
+        """Select structural cooperation regime, weights, and quarantines using disjoint cal/val.
+
+        A learner is a claim about y unless listed in `feature_ids`. Only claims can be falsified
+        (quarantined): a claim is quarantined when its own raw output is significantly worse on D_val than
+        predicting the D_cal mean. A rescaled version of a falsified claim is a different claim and does not
+        rescue it. Features (e.g. learners built for another era's residual) are only admitted or not.
+        """
         ids = list(preds_cal.keys())
         if not ids:
             raise ValueError("preds_cal must contain at least one learner")
@@ -120,8 +125,7 @@ class StructuralCooperator:
             cal_s = max(float(np.std(d_harm_cal)), 1e-4)
             eh = odd_monotone_tanh_evalue(d_harm_val, cal_scale=cal_s)
             harm_e[k] = eh
-            # Quarantine if raw prediction is severely harmful AND calibrated prediction fails to beat mean on val
-            if eh >= (K / self.alpha_quarantine) and val_mses[k] >= float(np.mean(base_val_sq)) * 0.98:
+            if k not in feature_ids and eh >= (K / self.alpha_quarantine):
                 quarantined.append(k)
 
         eligible = [k for k in ids if k not in quarantined]
@@ -147,36 +151,19 @@ class StructuralCooperator:
         thresh_admit = max(K, 1) / self.alpha_admit
 
         while remaining:
-            best_cand = None
-            best_cand_cal_mse = float("inf")
-            best_cand_eval = 0.0
+            round_e: Dict[str, float] = {}
             for cand in remaining:
-                trial = selected + [cand]
-                _, _, pc_tr, pv_tr = _fit_and_eval(trial)
-                mse_c = float(np.mean((yc - pc_tr) ** 2))
-                if mse_c < best_cand_cal_mse:
-                    d_cal = (yc - pred_c_cur) ** 2 - (yc - pc_tr) ** 2
-                    d_val = (yv - pred_v_cur) ** 2 - (yv - pv_tr) ** 2
-                    cal_s = max(float(np.std(d_cal)), 1e-4)
-                    ev = odd_monotone_tanh_evalue(d_val, cal_scale=cal_s)
-                    best_cand = cand
-                    best_cand_cal_mse = mse_c
-                    best_cand_eval = ev
-            if best_cand is not None:
-                orth_e_values[best_cand] = best_cand_eval
-            if best_cand is not None and best_cand_eval >= thresh_admit:
-                selected.append(best_cand)
-                remaining.remove(best_cand)
-                w_cur, b_cur, pred_c_cur, pred_v_cur = _fit_and_eval(selected)
-            else:
-                # Record e-values for remaining candidates too
-                for cand in remaining:
-                    if cand not in orth_e_values:
-                        _, _, pc_tr, pv_tr = _fit_and_eval(selected + [cand])
-                        d_cal = (yc - pred_c_cur) ** 2 - (yc - pc_tr) ** 2
-                        d_val = (yv - pred_v_cur) ** 2 - (yv - pv_tr) ** 2
-                        orth_e_values[cand] = odd_monotone_tanh_evalue(d_val, cal_scale=max(float(np.std(d_cal)), 1e-4))
+                _, _, pc_tr, pv_tr = _fit_and_eval(selected + [cand])
+                d_cal = (yc - pred_c_cur) ** 2 - (yc - pc_tr) ** 2
+                d_val = (yv - pred_v_cur) ** 2 - (yv - pv_tr) ** 2
+                round_e[cand] = odd_monotone_tanh_evalue(d_val, cal_scale=max(float(np.std(d_cal)), 1e-4))
+            orth_e_values.update(round_e)
+            best_cand = max(remaining, key=lambda c: round_e[c])
+            if round_e[best_cand] < thresh_admit:
                 break
+            selected.append(best_cand)
+            remaining.remove(best_cand)
+            w_cur, b_cur, pred_c_cur, pred_v_cur = _fit_and_eval(selected)
 
         # Step 3: Leave-one-out harm check among unselected vs selected & competing BMA detection
         regime = "complementary_additive" if len(selected) >= 2 else "single"
@@ -214,18 +201,6 @@ class StructuralCooperator:
                     final_ids = tuple(competing)
                     final_w = bma_w
                     final_b = np.zeros(1, dtype=np.float64)
-
-        # Also flag any rejected learner whose inclusion strictly worsens val MSE under harm e-process
-        for k in eligible:
-            if k in final_ids:
-                continue
-            # Test direct poison relative to active predictor
-            d_cal_harm = (yc - P_cal[k]) ** 2 - (yc - pred_c_cur) ** 2
-            d_val_harm = (yv - P_val[k]) ** 2 - (yv - pred_v_cur) ** 2
-            eh = odd_monotone_tanh_evalue(d_val_harm, cal_scale=max(float(np.std(d_cal_harm)), 1e-4))
-            harm_e[k] = max(harm_e.get(k, 1.0), eh)
-            if eh >= (K / self.alpha_quarantine) and float(np.mean((yv - P_val[k]) ** 2)) > 1.5 * float(np.mean((yv - pred_v_cur) ** 2)):
-                quarantined.append(k)
 
         # Step 4: Propagate DAG revalidation triggers to any downstream learner depending on a quarantined parent
         revalidated: List[str] = []

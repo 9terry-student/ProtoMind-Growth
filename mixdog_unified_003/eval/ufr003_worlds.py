@@ -340,7 +340,9 @@ def generate_closed_loop_inquiry_world(seed: int) -> Dict[str, object]:
     }
 
 
-def generate_recursive_five_era_world(seed: int, shared_structure: bool = True) -> Dict[str, object]:
+def generate_recursive_five_era_world(
+    seed: int, shared_structure: bool = True, n_eps: Tuple[int, int, int] = (22, 22, 24)
+) -> Dict[str, object]:
     """Study U3-5: Integrated 5-Era persistent-state recursive compositional ladder (+ Negative Control).
 
     All eras share the SAME partially observable persistent-state dynamical environment (d_h=12, d_o=8, d_a=4),
@@ -385,9 +387,10 @@ def generate_recursive_five_era_world(seed: int, shared_structure: bool = True) 
 
     eras = []
     for era_idx in range(1, 6):
-        H_c, O_c, A_c = _simulate_pomdp_trajectories(rng, n_eps=22, T=11, A_dyn=A, B_dyn=B, C_obs=C_obs)
-        H_v, O_v, A_v = _simulate_pomdp_trajectories(rng, n_eps=22, T=11, A_dyn=A, B_dyn=B, C_obs=C_obs)
-        H_t, O_t, A_t = _simulate_pomdp_trajectories(rng, n_eps=24, T=11, A_dyn=A, B_dyn=B, C_obs=C_obs)
+        nl = 0.15 if shared_structure else 0.0
+        H_c, O_c, A_c = _simulate_pomdp_trajectories(rng, n_eps=n_eps[0], T=11, A_dyn=A, B_dyn=B, C_obs=C_obs, nonlinear_obs_scale=nl)
+        H_v, O_v, A_v = _simulate_pomdp_trajectories(rng, n_eps=n_eps[1], T=11, A_dyn=A, B_dyn=B, C_obs=C_obs, nonlinear_obs_scale=nl)
+        H_t, O_t, A_t = _simulate_pomdp_trajectories(rng, n_eps=n_eps[2], T=11, A_dyn=A, B_dyn=B, C_obs=C_obs, nonlinear_obs_scale=nl)
 
         w_lin = rng.normal(0.0, 0.35, size=12)
 

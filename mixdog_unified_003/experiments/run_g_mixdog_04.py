@@ -188,7 +188,8 @@ def _evaluate_phase1_neural_functional(
         c_ids, c_depths, C_cal, ynl_tr[:n_half] - lin_cal, C_val, ynl_tr[n_half:] - lin_val, "efu_neural_ynl"
     )
     if efu_ln is not None:
-        ynl_efu_mse = float(np.mean((ynl_te - (lin_te + efu_ln.predict_fn(C_te))) ** 2))
+        in_cols = [c_ids.index(i) for i in efu_ln.input_ids]
+        ynl_efu_mse = float(np.mean((ynl_te - (lin_te + efu_ln.predict_fn(C_te[:, in_cols]))) ** 2))
         efu_promoted = 1.0
     else:
         ynl_efu_mse = ynl_linear_mse

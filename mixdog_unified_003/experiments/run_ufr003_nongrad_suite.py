@@ -1,22 +1,24 @@
 from __future__ import annotations
 
-"""Preregistered Non-Gradient Integrated Verification Suite for UFR-003 (NOUS-RKC).
+"""Preregistered Non-Gradient Verification Suite for UFR-003 Phase B (NOUS-RKC Phase B mechanisms).
 
-Executes 5 independent studies (n=24 roots each, 0 neural gradient steps, local CPU only):
-- Study U3-1 (999001-999024): Persistent-state necessity (POMDP vs Markov control) & Range-Stabilized Spectral Transport
-- Study U3-2 (999101-999124): Structural Cooperation (Complementary vs Competing vs Poison + DAG revalidation)
-- Study U3-3 (999201-999224): Non-Grammar Empirical Functional Learner Construction + Opt-Fail & Null controls
-- Study U3-4 (999301-999324): True Closed-Loop Shannon EIG & Bayesian Hypothesis-Discrimination DAG Attribution
-- Study U3-5 (999401-999424, null 999451-999474): Integrated 5-Era Recursive Growth inside NOUSRKCCore + Causal Content & Negative Controls
+RUN-A (U3-H1..H10, seeds 999001-999474) was executed at commit 1ece850 and is reproducible only from that
+commit; its results are records/UFR003_NONGRAD_RESULTS.json. This suite evaluates U3B-H1..H13 on fresh seeds
+(n=24 roots each, 0 neural gradient steps, local CPU only):
+- U3B-1 (999601-999624): predictive-state necessity (POMDP) and non-inferiority when raw observation suffices
+- U3B-2 (999631-999654): structural cooperation vs OLS stacking, competing, claim quarantine
+- U3B-3 (999661-999684): knowledge-conditioned EFU vs grammar / matched RBF; opt-fail, null and mixed gate controls
+- U3B-4 (999691-999714): replication of the EIG design and Bayesian DAG attribution study (modules unchanged)
+- U3B-5 (999721-999744, null 999751-999774): integrated 5-era loop, n=512 transitions per split
 
-Evaluates preregistered hypotheses U3-H1..U3-H10 and writes LF-canonical records/UFR003_NONGRAD_RESULTS.json.
+Writes LF-canonical records/UFR003_PHASE_B_RESULTS.json.
 """
 
 from datetime import datetime, timezone
 from pathlib import Path
 import sys
 import time
-from typing import Dict, List, Sequence
+from typing import Dict, List, Sequence, Tuple
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -34,11 +36,7 @@ from mixdog_unified_003.core.functional_learner_synthesis import (
 )
 from mixdog_unified_003.core.gradient_ledger_v3 import atomic_write_lf_json
 from mixdog_unified_003.core.nous_rkc_core import NOUSRKCCore, NOUSRKCCoreConfig
-from mixdog_unified_003.core.state_representation import (
-    ObservableHankelStateFilter,
-    RangeStabilizedSpectralLearner,
-    UniformIsotropicRidgeLearner,
-)
+from mixdog_unified_003.core.state_representation import PredictiveStateFilter
 from mixdog_unified_003.core.structural_cooperator import ConvexFFLBaseline, StructuralCooperator
 from mixdog_unified_003.eval.ufr003_worlds import (
     generate_closed_loop_inquiry_world,
@@ -105,107 +103,46 @@ def _ridge_eval(X_tr: np.ndarray, y_tr: np.ndarray, X_te: np.ndarray, y_te: np.n
     return float(np.mean((y_te - pred) ** 2))
 
 
-def run_study_1(n_roots: int = 24, seed_base: int = 999001) -> Dict[str, object]:
-    """Study U3-1: Persistent-state necessity (POMDP vs Markov control) + Range-Stabilized Spectral Transport."""
+def run_study_1(n_roots: int = 24, seed_base: int = 999601) -> Dict[str, object]:
+    """U3B-1: predictive-state necessity in a POMDP and its cost when the raw observation already suffices."""
     pomdp_rel = []
     markov_rel = []
-    oc_y2_rel_vs_unif = []
-    oc_ybg_rel_vs_unif = []
-    oc_ybg_rel_vs_unreg = []
-    eff_ranks = []
-    o20_errs = []
-    gl16_errs = []
+    state_dims = []
+    burn = 3
+
+    def _state_vs_raw(d: Dict[str, np.ndarray], raw_cols: int) -> Tuple[float, int]:
+        filt = PredictiveStateFilter(lag=4).fit(d["O_tr"], d["A_tr"], burn_in=burn)
+        S_tr = filt.transform(d["O_tr"], d["A_tr"])[:, burn:, :].reshape(-1, filt.state_dim)
+        S_te = filt.transform(d["O_te"], d["A_te"])[:, burn:, :].reshape(-1, filt.state_dim)
+        R_tr = np.concatenate([d["O_tr"], d["A_tr"]], axis=-1)[:, burn:, :raw_cols].reshape(-1, raw_cols)
+        R_te = np.concatenate([d["O_te"], d["A_te"]], axis=-1)[:, burn:, :raw_cols].reshape(-1, raw_cols)
+        y_tr = d["y_tr"][:, burn:].reshape(-1)
+        y_te = d["y_te"][:, burn:].reshape(-1)
+        return _rel(_ridge_eval(S_tr, y_tr, S_te, y_te), _ridge_eval(R_tr, y_tr, R_te, y_te)), filt.state_dim
 
     for i in range(n_roots):
-        seed = seed_base + i
-        w = generate_persistent_state_world(seed)
-
-        # 1a. POMDP hidden state recovery vs memoryless raw O_t
-        p = w["pomdp"]
-        burn = 3
-        filt = ObservableHankelStateFilter(lag=4, max_state_dim=16).fit(p["O_tr"], p["A_tr"], burn_in=burn)
-        S_tr = filt.transform(p["O_tr"], p["A_tr"])[:, burn:, :].reshape(-1, filt.state_dim)
-        S_te = filt.transform(p["O_te"], p["A_te"])[:, burn:, :].reshape(-1, filt.state_dim)
-        R_tr = np.concatenate([p["O_tr"], p["A_tr"]], axis=-1)[:, burn:, :].reshape(-1, 12)
-        R_te = np.concatenate([p["O_te"], p["A_te"]], axis=-1)[:, burn:, :].reshape(-1, 12)
-        y_tr = p["y_tr"][:, burn:].reshape(-1)
-        y_te = p["y_te"][:, burn:].reshape(-1)
-
-        mse_state = _ridge_eval(S_tr, y_tr, S_te, y_te)
-        mse_raw = _ridge_eval(R_tr, y_tr, R_te, y_te)
-        pomdp_rel.append(_rel(mse_state, mse_raw))
-
-        # 1a-ctrl. Markovian full-obs control (raw O_t suffices!)
-        mk = w["markov_control"]
-        filt_m = ObservableHankelStateFilter(lag=4, max_state_dim=16).fit(mk["O_tr"], mk["A_tr"], burn_in=burn)
-        Sm_tr = filt_m.transform(mk["O_tr"], mk["A_tr"])[:, burn:, :].reshape(-1, filt_m.state_dim)
-        Sm_te = filt_m.transform(mk["O_te"], mk["A_te"])[:, burn:, :].reshape(-1, filt_m.state_dim)
-        Rm_tr = mk["O_tr"][:, burn:, :].reshape(-1, 8)
-        Rm_te = mk["O_te"][:, burn:, :].reshape(-1, 8)
-        ym_tr = mk["y_tr"][:, burn:].reshape(-1)
-        ym_te = mk["y_te"][:, burn:].reshape(-1)
-        markov_rel.append(_rel(_ridge_eval(Sm_tr, ym_tr, Sm_te, ym_te), _ridge_eval(Rm_tr, ym_tr, Rm_te, ym_te)))
-
-        # 1b. Overcomplete 20D (effective rank 16 + 4 near-null dirs): Range-Stabilized vs Unregularized vs Uniform
-        oc = w["overcomplete"]
-        stab = RangeStabilizedSpectralLearner(rel_rank_tol=1e-2).fit_spectrum(oc["Z_u"], oc["E_u"])
-        unreg = RangeStabilizedSpectralLearner(rel_rank_tol=0.0).fit_spectrum(oc["Z_u"], oc["E_u"])
-
-        stab.fit_target(oc["Z_f"], oc["y2_f"])
-        eff_ranks.append(float(stab.summary.effective_rank))
-        mse_y2_stab = float(np.mean((oc["y2_t"] - stab.predict(oc["Z_t"])) ** 2))
-        unif_y2 = UniformIsotropicRidgeLearner().fit(oc["Z_f"], oc["y2_f"])
-        mse_y2_unif = float(np.mean((oc["y2_t"] - unif_y2.predict(oc["Z_t"])) ** 2))
-        oc_y2_rel_vs_unif.append(_rel(mse_y2_stab, mse_y2_unif))
-
-        stab.fit_target(oc["Z_f"], oc["ybg_f"])
-        pred_bg_stab = stab.predict(oc["Z_t"])
-        mse_bg_stab = float(np.mean((oc["ybg_t"] - pred_bg_stab) ** 2))
-        unreg.fit_target(oc["Z_f"], oc["ybg_f"])
-        mse_bg_unreg = float(np.mean((oc["ybg_t"] - unreg.predict(oc["Z_t"])) ** 2))
-        unif_bg = UniformIsotropicRidgeLearner().fit(oc["Z_f"], oc["ybg_f"])
-        mse_bg_unif = float(np.mean((oc["ybg_t"] - unif_bg.predict(oc["Z_t"])) ** 2))
-        oc_ybg_rel_vs_unif.append(_rel(mse_bg_stab, mse_bg_unif))
-        oc_ybg_rel_vs_unreg.append(_rel(mse_bg_stab, mse_bg_unreg))
-
-        # Verify exact O(20) ambient rotation invariance & GL(16) range invariance
-        rng_inv = np.random.default_rng(seed + 50000)
-        Q20, _ = np.linalg.qr(rng_inv.normal(0.0, 1.0, size=(20, 20)))
-        stab_rot = RangeStabilizedSpectralLearner(rel_rank_tol=1e-2).fit_spectrum(oc["Z_u"] @ Q20, oc["E_u"])
-        stab_rot.fit_target(oc["Z_f"] @ Q20, oc["ybg_f"])
-        o20_errs.append(float(np.max(np.abs(pred_bg_stab - stab_rot.predict(oc["Z_t"] @ Q20)))))
-
-        # GL(16) directly on identifiable 16D subspace
-        Zr_u = (oc["Z_u"] - stab._x_mean) @ stab._U_r
-        Zr_f = (oc["Z_f"] - stab._x_mean) @ stab._U_r
-        Zr_t = (oc["Z_t"] - stab._x_mean) @ stab._U_r
-        r_dim = Zr_u.shape[1]
-        Q_a, _ = np.linalg.qr(rng_inv.normal(0.0, 1.0, size=(r_dim, r_dim)))
-        Q_b, _ = np.linalg.qr(rng_inv.normal(0.0, 1.0, size=(r_dim, r_dim)))
-        G = Q_a @ np.diag(np.exp(rng_inv.uniform(-0.7, 0.7, size=r_dim))) @ Q_b
-        s_a = RangeStabilizedSpectralLearner(rel_rank_tol=0.0).fit_spectrum(Zr_u, oc["E_u"]).fit_target(Zr_f, oc["y2_f"])
-        s_b = RangeStabilizedSpectralLearner(rel_rank_tol=0.0).fit_spectrum(Zr_u @ G, oc["E_u"]).fit_target(Zr_f @ G, oc["y2_f"])
-        gl16_errs.append(float(np.max(np.abs(s_a.predict(Zr_t) - s_b.predict(Zr_t @ G)))))
+        w = generate_persistent_state_world(seed_base + i)
+        rel_p, dim_p = _state_vs_raw(w["pomdp"], raw_cols=12)
+        rel_m, _ = _state_vs_raw(w["markov_control"], raw_cols=8)
+        pomdp_rel.append(rel_p)
+        markov_rel.append(rel_m)
+        state_dims.append(dim_p)
 
     return {
         "pomdp_state_rel_vs_raw": bootstrap_ci(pomdp_rel, seed=101),
         "markov_control_state_rel_vs_raw": bootstrap_ci(markov_rel, seed=102),
-        "overcomplete_y2_rel_vs_unif": bootstrap_ci(oc_y2_rel_vs_unif, seed=103),
-        "overcomplete_ybg_rel_vs_unif": bootstrap_ci(oc_ybg_rel_vs_unif, seed=104),
-        "overcomplete_ybg_rel_vs_unreg_whitening": bootstrap_ci(oc_ybg_rel_vs_unreg, seed=105),
-        "mean_effective_rank_detected": float(np.mean(eff_ranks)),
-        "max_o20_invariance_err": float(np.max(o20_errs)),
-        "max_gl_range_invariance_err": float(np.max(gl16_errs)),
+        "descriptive_mean_cv_state_dim_pomdp": float(np.mean(state_dims)),
     }
 
 
-def run_study_2(n_roots: int = 24, seed_base: int = 999101) -> Dict[str, object]:
-    """Study U3-2: Structural Cooperation (Complementary vs Competing vs Poison + DAG Revalidation)."""
+def run_study_2(n_roots: int = 24, seed_base: int = 999631) -> Dict[str, object]:
+    """U3B-2: cooperation vs OLS stacking, competing hypotheses, and claim quarantine without valid casualties."""
     comp_rel_vs_ffl = []
     comp_rel_vs_ols = []
     comp_regime_ok = 0
     competing_rel_vs_best = []
     poison_quarantine_ok = 0
+    valid_false_q = 0
     poison_reval_ok = 0
     poison_sibling_ok = 0
     poison_mse_ratio = []
@@ -253,25 +190,30 @@ def run_study_2(n_roots: int = 24, seed_base: int = 999101) -> Dict[str, object]
 
         if "L_poison_gross" in res_p.quarantined_ids and "L_poison_gross" not in res_p.active_ids and "L_poison_subtle" not in res_p.active_ids:
             poison_quarantine_ok += 1
+        if any(k in res_p.quarantined_ids for k in ("L_sub1", "L_sub2", "L_sub3")) or any(
+            k in coop._result.quarantined_ids for k in ("L_sub1", "L_sub2", "L_sub3")
+        ):
+            valid_false_q += 1
         if "L_child_of_poison" in res_p.revalidated_ids:
             poison_reval_ok += 1
         if "L_sibling_valid" not in res_p.revalidated_ids and "L_sibling_valid" not in res_p.quarantined_ids:
             poison_sibling_ok += 1
 
     return {
-        "complementary_rel_vs_convex_ffl": bootstrap_ci(comp_rel_vs_ffl, seed=201),
-        "descriptive_complementary_rel_vs_ols_stacking": bootstrap_ci(comp_rel_vs_ols, seed=204),
+        "complementary_rel_vs_ols_stacking": bootstrap_ci(comp_rel_vs_ols, seed=204),
+        "descriptive_complementary_rel_vs_convex_ffl": bootstrap_ci(comp_rel_vs_ffl, seed=201),
         "complementary_regime_accuracy": float(comp_regime_ok / n_roots),
         "competing_rel_vs_best_single": bootstrap_ci(competing_rel_vs_best, seed=202),
         "poison_quarantine_rate": float(poison_quarantine_ok / n_roots),
-        "poison_dag_revalidation_rate": float(poison_reval_ok / n_roots),
-        "poison_sibling_preservation_rate": float(poison_sibling_ok / n_roots),
+        "valid_sublearner_false_quarantine_rate": float(valid_false_q / n_roots),
+        "descriptive_bookkeeping_dag_revalidation_rate": float(poison_reval_ok / n_roots),
+        "descriptive_bookkeeping_sibling_preservation_rate": float(poison_sibling_ok / n_roots),
         "poison_mse_ratio_vs_clean": bootstrap_ci(poison_mse_ratio, seed=203),
     }
 
 
-def run_study_3(n_roots: int = 24, seed_base: int = 999201) -> Dict[str, object]:
-    """Study U3-3: Non-Grammar EFU vs Fixed Grammar vs Ambient RBF + Opt-Fail & Null controls."""
+def run_study_3(n_roots: int = 24, seed_base: int = 999661) -> Dict[str, object]:
+    """U3B-3: knowledge-conditioned EFU vs grammar / matched RBF; opt-fail, null and mixed gate controls."""
     law_names = ("abs_mul", "sin_mul", "hinge_mul")
     rel_vs_grammar: Dict[str, List[float]] = {k: [] for k in law_names}
     rel_vs_rbf: Dict[str, List[float]] = {k: [] for k in law_names}
@@ -280,6 +222,10 @@ def run_study_3(n_roots: int = 24, seed_base: int = 999201) -> Dict[str, object]
     optfail_false_spawn = 0
     optfail_refine_ok = 0
     null_false_prom = 0
+    mixed_ok = 0
+
+    def _apply(ln, C: np.ndarray, ids: List[str]) -> np.ndarray:
+        return ln.predict_fn(C[:, [ids.index(i) for i in ln.input_ids]])
 
     for i in range(n_roots):
         w = generate_nongrammar_world(seed_base + i)
@@ -306,13 +252,13 @@ def run_study_3(n_roots: int = 24, seed_base: int = 999201) -> Dict[str, object]
 
             if ln_efu is not None:
                 efu_prom[lname] += 1
-                mse_efu = float(np.mean((rt - ln_efu.predict_fn(Ct)) ** 2))
+                mse_efu = float(np.mean((rt - _apply(ln_efu, Ct, c_ids)) ** 2))
             else:
                 mse_efu = float(np.mean(rt ** 2))
 
             if ln_gram is not None:
                 gram_prom[lname] += 1
-                mse_gram = float(np.mean((rt - ln_gram.predict_fn(Ct)) ** 2))
+                mse_gram = float(np.mean((rt - _apply(ln_gram, Ct, c_ids)) ** 2))
             else:
                 mse_gram = float(np.mean(rt ** 2))
 
@@ -320,37 +266,43 @@ def run_study_3(n_roots: int = 24, seed_base: int = 999201) -> Dict[str, object]
             rel_vs_grammar[lname].append(_rel(mse_efu, mse_gram))
             rel_vs_rbf[lname].append(_rel(mse_efu, mse_rbf))
 
-        # Optimization failure control
-        ec, ev, _ = w["opt_fail_residual"]
-        vd = det.diagnose(Xc, ec, Xv, ev)
-        if vd.action == "SYNTHESIZE_NEW":
-            optfail_false_spawn += 1
-        if vd.action == "REFINE_EXISTING":
-            optfail_refine_ok += 1
+        def _gate(e_cal: np.ndarray, e_val: np.ndarray, tag: str) -> Tuple[str, bool]:
+            vd = det.diagnose(Xc, e_cal, Xv, e_val)
+            ln, _ = efu_s.synthesize(c_ids, c_depths, Cc, vd.residual_cal, Cv, vd.residual_val, tag)
+            return vd.action, ln is not None
 
-        # Pure null control
+        ec, ev, _ = w["opt_fail_residual"]
+        action, spawned = _gate(ec, ev, "efu_optfail")
+        optfail_refine_ok += int(action == "REFINE_EXISTING")
+        optfail_false_spawn += int(spawned)
+
         nc, nv, _ = w["null_residual"]
-        ln_null, _ = efu_s.synthesize(c_ids, c_depths, Cc, nc, Cv, nv, "efu_null")
-        if ln_null is not None:
-            null_false_prom += 1
+        _, spawned = _gate(nc, nv, "efu_null")
+        null_false_prom += int(spawned)
+
+        mc = ec + 1.3 * np.abs(Cc[:, 0]) * Cc[:, 1]
+        mv = ev + 1.3 * np.abs(Cv[:, 0]) * Cv[:, 1]
+        action, spawned = _gate(mc, mv, "efu_mixed")
+        mixed_ok += int(action == "REFINE_EXISTING" and spawned)
 
     pooled_vs_gram = [v for k in law_names for v in rel_vs_grammar[k]]
     pooled_vs_rbf = [v for k in law_names for v in rel_vs_rbf[k]]
     return {
         "per_law_rel_vs_fixed_grammar": {k: bootstrap_ci(rel_vs_grammar[k], seed=301 + j) for j, k in enumerate(law_names)},
-        "per_law_rel_vs_ambient_rbf": {k: bootstrap_ci(rel_vs_rbf[k], seed=311 + j) for j, k in enumerate(law_names)},
+        "per_law_rel_vs_matched_rbf": {k: bootstrap_ci(rel_vs_rbf[k], seed=311 + j) for j, k in enumerate(law_names)},
         "pooled_rel_vs_fixed_grammar": bootstrap_ci(pooled_vs_gram, seed=320),
-        "pooled_rel_vs_ambient_rbf": bootstrap_ci(pooled_vs_rbf, seed=321),
+        "pooled_rel_vs_matched_rbf": bootstrap_ci(pooled_vs_rbf, seed=321),
         "efu_promotion_rates": {k: float(efu_prom[k] / n_roots) for k in law_names},
         "fixed_grammar_promotion_rates": {k: float(gram_prom[k] / n_roots) for k in law_names},
         "opt_fail_false_spawn_rate": float(optfail_false_spawn / n_roots),
         "opt_fail_refine_rate": float(optfail_refine_ok / n_roots),
         "null_false_promotion_rate": float(null_false_prom / n_roots),
+        "mixed_refine_and_construct_rate": float(mixed_ok / n_roots),
     }
 
 
-def run_study_4(n_roots: int = 24, seed_base: int = 999301) -> Dict[str, object]:
-    """Study U3-4: Closed-Loop True Shannon EIG vs Random-Same-Menu & Bayesian DAG Attribution."""
+def run_study_4(n_roots: int = 24, seed_base: int = 999691) -> Dict[str, object]:
+    """U3B-4: replication of EIG-greedy design (open-loop-equivalent in this linear-Gaussian model) and DAG attribution."""
     rel_mse_vs_rand = []
     rel_mse_vs_passive = []
     eig_logdet_wins = 0
@@ -437,184 +389,151 @@ def _run_core_on_world(world: Dict[str, object], cfg: NOUSRKCCoreConfig) -> Tupl
     return core, mses
 
 
-def run_study_5(n_roots: int = 24, seed_base: int = 999401, null_seed_base: int = 999451) -> Dict[str, object]:
-    """Study U3-5: Integrated 5-Era Recursive Growth inside NOUSRKCCore + Causal & Negative Controls."""
-    rel_e2_vs_norec = []
-    rel_e3_vs_norec = []
-    rel_e2_vs_shuf = []
-    rel_e3_vs_shuf = []
-    rel_e1_vs_memless = []
-    rel_e2_vs_gram = []
-    rel_e4_vs_ffl = []
-    depth2_reached = 0
-    depth3_reached = 0
-    dag_reval_ok = 0
-    dag_reval_elig = 0
+PHASE_B_N_EPS = (64, 64, 64)
+PHASE_B_ARMS = {
+    "full": {},
+    "norec": {"recursive_feedback": False},
+    "shuf": {"shuffle_constructed_content": True},
+    "memless": {"memoryless_raw": True},
+    "grammar": {"use_fixed_grammar": True},
+    "ffl": {"use_convex_ffl": True},
+}
+
+
+def _descendants(learners: Sequence, root: str) -> set:
+    desc: set = set()
+    changed = True
+    while changed:
+        changed = False
+        for ln in learners:
+            if ln.learner_id not in desc and any(p == root or p in desc for p in ln.parents):
+                desc.add(ln.learner_id)
+                changed = True
+    return desc
+
+
+def run_study_5(n_roots: int = 24, seed_base: int = 999721, null_seed_base: int = 999751) -> Dict[str, object]:
+    """U3B-5: integrated 5-era loop (512 transitions per split) with same-path causal ablations and a null world."""
+    keys = ("e1_memless", "e2_norec", "e3_norec", "e2_shuf", "e3_shuf", "e4_norec", "all_norec", "e2_grammar", "e4_ffl")
+    rel: Dict[str, List[float]] = {k: [] for k in keys}
+    era1_prom = 0
+    rec_constr = 0
+    depth3 = 0
+    per_era_prom = np.zeros(5)
+    state_dims = []
+    dag_elig = 0
+    dag_ok = 0
 
     for i in range(n_roots):
         seed = seed_base + i
-        w = generate_recursive_five_era_world(seed, shared_structure=True)
+        w = generate_recursive_five_era_world(seed, shared_structure=True, n_eps=PHASE_B_N_EPS)
+        runs = {a: _run_core_on_world(w, NOUSRKCCoreConfig(seed=seed, **kw)) for a, kw in PHASE_B_ARMS.items()}
+        m = {a: r[1] for a, r in runs.items()}
+        rel["e1_memless"].append(_rel(m["full"][0], m["memless"][0]))
+        rel["e2_norec"].append(_rel(m["full"][1], m["norec"][1]))
+        rel["e3_norec"].append(_rel(m["full"][2], m["norec"][2]))
+        rel["e2_shuf"].append(_rel(m["full"][1], m["shuf"][1]))
+        rel["e3_shuf"].append(_rel(m["full"][2], m["shuf"][2]))
+        rel["e4_norec"].append(_rel(m["full"][3], m["norec"][3]))
+        rel["all_norec"].append(_rel(float(np.mean(m["full"])), float(np.mean(m["norec"]))))
+        rel["e2_grammar"].append(_rel(m["full"][1], m["grammar"][1]))
+        rel["e4_ffl"].append(_rel(m["full"][3], m["ffl"][3]))
 
-        core_full, m_full = _run_core_on_world(w, NOUSRKCCoreConfig(seed=seed))
-        _, m_norec = _run_core_on_world(w, NOUSRKCCoreConfig(recursive_feedback=False, seed=seed))
-        _, m_shuf = _run_core_on_world(w, NOUSRKCCoreConfig(shuffle_constructed_content=True, seed=seed))
-        _, m_memless = _run_core_on_world(w, NOUSRKCCoreConfig(memoryless_raw=True, seed=seed))
-        _, m_gram = _run_core_on_world(w, NOUSRKCCoreConfig(use_fixed_grammar=True, seed=seed))
-        _, m_ffl = _run_core_on_world(w, NOUSRKCCoreConfig(use_convex_ffl=True, seed=seed))
+        core = runs["full"][0]
+        era1_prom += int(core.traces[0].promoted_learner_id is not None)
+        per_era_prom += np.array([t.promoted_learner_id is not None for t in core.traces], dtype=np.float64)
+        rec_constr += int(any(ln.parents for ln in core.constructed_learners))
+        depth3 += int(any(ln.depth >= 3 for ln in core.constructed_learners))
+        state_dims.append(len(core.coord_ids))
 
-        rel_e2_vs_norec.append(_rel(m_full[1], m_norec[1]))
-        rel_e3_vs_norec.append(_rel(m_full[2], m_norec[2]))
-        rel_e2_vs_shuf.append(_rel(m_full[1], m_shuf[1]))
-        rel_e3_vs_shuf.append(_rel(m_full[2], m_shuf[2]))
-        rel_e1_vs_memless.append(_rel(m_full[0], m_memless[0]))
-        rel_e2_vs_gram.append(_rel(m_full[1], m_gram[1]))
-        rel_e4_vs_ffl.append(_rel(m_full[3], m_ffl[3]))
+        lib_ids = {ln.learner_id for ln in core.constructed_learners}
+        if "L_era1" in lib_ids:
+            dag_elig += 1
+            truth = _descendants(core.constructed_learners, "L_era1")
+            reval, pres = core.quarantine_and_revalidate(["L_era1"])
+            dag_ok += int(set(reval) == truth and set(pres) == lib_ids - truth - {"L_era1"})
 
-        depths = [tr.promoted_depth for tr in core_full.traces]
-        if any(d >= 2 for d in depths):
-            depth2_reached += 1
-        if any(d >= 3 for d in depths):
-            depth3_reached += 1
-
-        # Upstream poison shock on L_era1 -> verify recursive descendants revalidated & independent L_era5 preserved
-        promoted_ids = {ln.learner_id for ln in core_full.constructed_learners}
-        if "L_era1" in promoted_ids and "L_era5" in promoted_ids:
-            dag_reval_elig += 1
-            reval, pres = core_full.quarantine_and_revalidate(["L_era1"])
-            # Check L_era2 (if child of L_era1) revalidated and L_era5 preserved (when not depending on L_era1)
-            l5 = next(ln for ln in core_full.constructed_learners if ln.learner_id == "L_era5")
-            l5_indep = "L_era1" not in l5.parents and not any(p in reval for p in l5.parents)
-            if l5_indep and "L_era5" in pres:
-                dag_reval_ok += 1
-
-    # Negative Control: No shared nonlinear structure (seeds 999451-999474)
-    null_prom_count = 0
-    null_total_eras = 0
-    null_rel_vs_norec = []
+    null_prom = 0
+    null_eras = 0
+    null_rel = []
     for i in range(n_roots):
         seed = null_seed_base + i
-        w_null = generate_recursive_five_era_world(seed, shared_structure=False)
-        c_full_n, mf_n = _run_core_on_world(w_null, NOUSRKCCoreConfig(seed=seed))
-        _, mn_n = _run_core_on_world(w_null, NOUSRKCCoreConfig(recursive_feedback=False, seed=seed))
-        null_prom_count += len(c_full_n.constructed_learners)
-        null_total_eras += len(w_null["eras"])
-        null_rel_vs_norec.append(_rel(float(np.mean(mf_n)), float(np.mean(mn_n))))
+        w0 = generate_recursive_five_era_world(seed, shared_structure=False, n_eps=PHASE_B_N_EPS)
+        c_full, mf = _run_core_on_world(w0, NOUSRKCCoreConfig(seed=seed))
+        _, mn = _run_core_on_world(w0, NOUSRKCCoreConfig(recursive_feedback=False, seed=seed))
+        null_prom += len(c_full.constructed_learners)
+        null_eras += len(w0["eras"])
+        null_rel.append(_rel(float(np.mean(mf)), float(np.mean(mn))))
 
     return {
-        "era2_depth2_rel_vs_no_recursive_feedback": bootstrap_ci(rel_e2_vs_norec, seed=501),
-        "era3_depth3_rel_vs_no_recursive_feedback": bootstrap_ci(rel_e3_vs_norec, seed=502),
-        "era2_depth2_rel_vs_shuffled_content": bootstrap_ci(rel_e2_vs_shuf, seed=503),
-        "era3_depth3_rel_vs_shuffled_content": bootstrap_ci(rel_e3_vs_shuf, seed=504),
-        "era1_rel_vs_memoryless_raw": bootstrap_ci(rel_e1_vs_memless, seed=505),
-        "era2_rel_vs_fixed_grammar": bootstrap_ci(rel_e2_vs_gram, seed=506),
-        "era4_complementary_rel_vs_convex_ffl": bootstrap_ci(rel_e4_vs_ffl, seed=507),
-        "depth2_promotion_rate": float(depth2_reached / n_roots),
-        "depth3_promotion_rate": float(depth3_reached / n_roots),
-        "selective_dag_sibling_preservation_rate": float(dag_reval_ok / max(dag_reval_elig, 1)),
-        "selective_dag_eligible_roots": int(dag_reval_elig),
-        "null_false_promotion_rate_per_era": float(null_prom_count / max(null_total_eras, 1)),
-        "null_rel_mse_vs_no_recursive_feedback": bootstrap_ci(null_rel_vs_norec, seed=508),
+        "era1_rel_vs_memoryless_raw": bootstrap_ci(rel["e1_memless"], seed=505),
+        "era2_rel_vs_no_recursive_feedback": bootstrap_ci(rel["e2_norec"], seed=501),
+        "era3_rel_vs_no_recursive_feedback": bootstrap_ci(rel["e3_norec"], seed=502),
+        "era2_rel_vs_shuffled_content": bootstrap_ci(rel["e2_shuf"], seed=503),
+        "era3_rel_vs_shuffled_content": bootstrap_ci(rel["e3_shuf"], seed=504),
+        "era4_rel_vs_no_recursive_feedback": bootstrap_ci(rel["e4_norec"], seed=509),
+        "all_era_mean_rel_vs_no_recursive_feedback": bootstrap_ci(rel["all_norec"], seed=510),
+        "era2_rel_vs_fixed_grammar_core": bootstrap_ci(rel["e2_grammar"], seed=506),
+        "descriptive_era4_rel_vs_convex_ffl": bootstrap_ci(rel["e4_ffl"], seed=507),
+        "era1_promotion_rate": float(era1_prom / n_roots),
+        "recursive_construction_rate": float(rec_constr / n_roots),
+        "descriptive_depth3_rate": float(depth3 / n_roots),
+        "descriptive_per_era_promotion_rate": [float(x / n_roots) for x in per_era_prom],
+        "descriptive_mean_coord_dim": float(np.mean(state_dims)),
+        "descriptive_external_quarantine_bookkeeping_correct": f"{dag_ok}/{dag_elig}",
+        "null_false_promotion_rate_per_era": float(null_prom / max(null_eras, 1)),
+        "null_all_era_mean_rel_vs_no_recursive_feedback": bootstrap_ci(null_rel, seed=508),
     }
 
 
-def evaluate_ufr003_nongrad_verdicts(s1: Dict, s2: Dict, s3: Dict, s4: Dict, s5: Dict) -> Dict[str, str]:
-    """Frozen preregistered verdict evaluator for U3-H1..U3-H10 (zero hardcoded-True items)."""
-    v = {}
-    v["U3-H1_persistent_state_necessity_in_pomdp"] = (
-        "SUPPORTED" if s1["pomdp_state_rel_vs_raw"]["ci_hi"] < -0.25 else "NOT_SUPPORTED"
-    )
-    v["U3-H2_range_stabilized_spectral_transport_fixes_overcomplete_ybg"] = (
-        "SUPPORTED"
-        if (
-            s1["overcomplete_y2_rel_vs_unif"]["ci_hi"] < -0.15
-            and s1["overcomplete_ybg_rel_vs_unif"]["ci_hi"] <= 0.03
-            and s1["overcomplete_ybg_rel_vs_unreg_whitening"]["ci_hi"] < -0.10
-            and s1["max_o20_invariance_err"] < 1e-10
-            and s1["max_gl_range_invariance_err"] < 1e-10
-        )
-        else "NOT_SUPPORTED"
-    )
-    v["U3-H3_structural_cooperation_fixes_convex_ffl_shrinkage"] = (
-        "SUPPORTED"
-        if (
-            s2["complementary_rel_vs_convex_ffl"]["ci_hi"] < -0.50
+def evaluate_phase_b_verdicts(s1: Dict, s2: Dict, s3: Dict, s4: Dict, s5: Dict) -> Dict[str, str]:
+    """Preregistered Phase B verdicts U3B-H1..H13; every clause is a measured quantity, none is constant."""
+    ok = {
+        "U3B-H1_predictive_state_necessity_in_pomdp": s1["pomdp_state_rel_vs_raw"]["ci_hi"] < -0.25,
+        "U3B-H2_predictive_state_noninferior_when_raw_suffices": s1["markov_control_state_rel_vs_raw"]["ci_hi"] <= 0.10,
+        "U3B-H3_cooperation_noninferior_to_ols_with_claim_quarantine": (
+            s2["complementary_rel_vs_ols_stacking"]["ci_hi"] <= 0.05
             and s2["complementary_regime_accuracy"] >= 0.90
-        )
-        else "NOT_SUPPORTED"
-    )
-    v["U3-H4_competing_non_double_counting_and_poison_dag_quarantine"] = (
-        "SUPPORTED"
-        if (
-            s2["competing_rel_vs_best_single"]["ci_hi"] <= 0.03
+            and s2["competing_rel_vs_best_single"]["ci_hi"] <= 0.03
             and s2["poison_quarantine_rate"] >= 0.90
-            and s2["poison_dag_revalidation_rate"] >= 0.90
-            and s2["poison_sibling_preservation_rate"] == 1.0
-            and s2["poison_mse_ratio_vs_clean"]["ci_hi"] <= 1.05
-        )
-        else "NOT_SUPPORTED"
-    )
-    v["U3-H5_nongrammar_efu_breaks_fixed_grammar_and_ambient_rbf"] = (
-        "SUPPORTED"
-        if (
+            and s2["valid_sublearner_false_quarantine_rate"] <= 0.05
+        ),
+        "U3B-H4_knowledge_conditioned_efu_beats_grammar_and_matched_rbf": (
             s3["pooled_rel_vs_fixed_grammar"]["ci_hi"] < -0.35
-            and s3["pooled_rel_vs_ambient_rbf"]["ci_hi"] < -0.35
+            and s3["pooled_rel_vs_matched_rbf"]["ci_hi"] < -0.35
             and all(r >= 0.85 for r in s3["efu_promotion_rates"].values())
-        )
-        else "NOT_SUPPORTED"
-    )
-    v["U3-H6_zero_false_spawn_under_opt_fail_and_pure_null"] = (
-        "SUPPORTED"
-        if (
+        ),
+        "U3B-H5_construct_certify_gate_controls": (
             s3["opt_fail_false_spawn_rate"] <= 0.05
             and s3["opt_fail_refine_rate"] >= 0.95
             and s3["null_false_promotion_rate"] <= 0.05
-        )
-        else "NOT_SUPPORTED"
-    )
-    v["U3-H7_closed_loop_true_shannon_eig_beats_random_same_menu"] = (
-        "SUPPORTED"
-        if (
-            s4["param_rel_mse_vs_random_same_menu"]["ci_hi"] < -0.25
-            and s4["param_logdet_wins_vs_random_same_menu"] == "24/24"
-        )
-        else "NOT_SUPPORTED"
-    )
-    v["U3-H8_closed_loop_bayesian_dag_attribution_under_subtle_poison"] = (
-        "SUPPORTED"
-        if (
+            and s3["mixed_refine_and_construct_rate"] >= 0.80
+        ),
+        "U3B-H6_integrated_era1_construction_from_formed_state": (
+            s5["era1_promotion_rate"] >= 0.80 and s5["era1_rel_vs_memoryless_raw"]["ci_hi"] < -0.15
+        ),
+        "U3B-H7_recursive_construction_occurs": s5["recursive_construction_rate"] >= 0.50,
+        "U3B-H8_constructed_knowledge_content_causally_improves_later_learning": (
+            s5["era2_rel_vs_no_recursive_feedback"]["ci_hi"] < -0.15
+            and s5["era3_rel_vs_no_recursive_feedback"]["ci_hi"] < -0.15
+            and s5["era2_rel_vs_shuffled_content"]["ci_hi"] < -0.15
+            and s5["era3_rel_vs_shuffled_content"]["ci_hi"] < -0.15
+        ),
+        "U3B-H9_constructed_knowledge_reuse_in_complementary_era": s5["era4_rel_vs_no_recursive_feedback"]["ci_hi"] < -0.15,
+        "U3B-H10_no_net_negative_transfer_and_null_control": (
+            s5["all_era_mean_rel_vs_no_recursive_feedback"]["ci_hi"] <= 0.03
+            and s5["null_false_promotion_rate_per_era"] <= 0.05
+            and s5["null_all_era_mean_rel_vs_no_recursive_feedback"]["ci_hi"] <= 0.03
+        ),
+        "U3B-H11_efu_core_beats_fixed_grammar_core_era2": s5["era2_rel_vs_fixed_grammar_core"]["ci_hi"] < -0.15,
+        "U3B-H12_replication_eig_design_beats_random_same_menu": s4["param_rel_mse_vs_random_same_menu"]["ci_hi"] < -0.25,
+        "U3B-H13_replication_bayesian_dag_attribution": (
             s4["dag_accuracy_active_bayesian_eig"] >= 0.80
             and s4["dag_acc_diff_vs_random_same_menu"]["ci_lo"] > 0.10
             and s4["dag_acc_diff_vs_passive_bulk"]["ci_lo"] > 0.10
-            and s4["dag_sibling_preservation_rate"] == 1.0
-        )
-        else "NOT_SUPPORTED"
-    )
-    v["U3-H9_integrated_recursive_depth3_growth_and_content_causality"] = (
-        "SUPPORTED"
-        if (
-            s5["era2_depth2_rel_vs_no_recursive_feedback"]["ci_hi"] < -0.15
-            and s5["era3_depth3_rel_vs_no_recursive_feedback"]["ci_hi"] < -0.15
-            and s5["era2_depth2_rel_vs_shuffled_content"]["ci_hi"] < -0.15
-            and s5["era3_depth3_rel_vs_shuffled_content"]["ci_hi"] < -0.15
-            and s5["era1_rel_vs_memoryless_raw"]["ci_hi"] < -0.15
-            and s5["era2_rel_vs_fixed_grammar"]["ci_hi"] < -0.15
-            and s5["era4_complementary_rel_vs_convex_ffl"]["ci_hi"] < -0.35
-            and s5["depth2_promotion_rate"] >= 0.5
-            and s5["depth3_promotion_rate"] >= 0.5
-        )
-        else "NOT_SUPPORTED"
-    )
-    v["U3-H10_no_shared_structure_negative_control_and_selective_revision"] = (
-        "SUPPORTED"
-        if (
-            s5["null_false_promotion_rate_per_era"] <= 0.05
-            and s5["null_rel_mse_vs_no_recursive_feedback"]["ci_hi"] <= 0.03
-            and s5["selective_dag_eligible_roots"] >= 18
-            and s5["selective_dag_sibling_preservation_rate"] >= 0.90
-        )
-        else "NOT_SUPPORTED"
-    )
-    return v
+        ),
+    }
+    return {k: ("SUPPORTED" if bool(val) else "NOT_SUPPORTED") for k, val in ok.items()}
 
 
 def main() -> None:
@@ -629,23 +548,23 @@ def main() -> None:
     t0_cpu = time.process_time()
     if args.smoke:
         n = 2
-        s1 = run_study_1(n, seed_base=999801)
-        s2 = run_study_2(n, seed_base=999811)
-        s3 = run_study_3(n, seed_base=999821)
-        s4 = run_study_4(n, seed_base=999831)
-        s5 = run_study_5(n, seed_base=999841, null_seed_base=999851)
+        s1 = run_study_1(n, seed_base=999871)
+        s2 = run_study_2(n, seed_base=999875)
+        s3 = run_study_3(n, seed_base=999879)
+        s4 = run_study_4(n, seed_base=999883)
+        s5 = run_study_5(n, seed_base=999887, null_seed_base=999891)
     else:
         s1 = run_study_1(24)
         s2 = run_study_2(24)
         s3 = run_study_3(24)
         s4 = run_study_4(24)
         s5 = run_study_5(24)
-    verdicts = evaluate_ufr003_nongrad_verdicts(s1, s2, s3, s4, s5)
+    verdicts = evaluate_phase_b_verdicts(s1, s2, s3, s4, s5)
     wall_s = time.perf_counter() - t0_wall
     cpu_s = time.process_time() - t0_cpu
 
     out = {
-        "study": "NOUS-JEPA-MIXDOG-UNIFIED-003",
+        "study": "NOUS-JEPA-MIXDOG-UNIFIED-003 PHASE B",
         "run_kind": "SMOKE_NON_REPORTING" if args.smoke else "PREREGISTERED_DEV",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "executed_gradient_steps": 0,
@@ -653,22 +572,23 @@ def main() -> None:
         "cpu_sec": round(cpu_s, 3),
         "cpu_h": round(cpu_s / 3600.0, 6),
         "studies": {
-            "U3_1_persistent_state_and_range_spectral": s1,
-            "U3_2_structural_cooperation": s2,
-            "U3_3_nongrammar_efu_synthesis": s3,
-            "U3_4_closed_loop_shannon_eig_and_dag": s4,
-            "U3_5_integrated_recursive_five_era_loop": s5,
+            "U3B_1_predictive_state": s1,
+            "U3B_2_structural_cooperation": s2,
+            "U3B_3_construct_certify_synthesis": s3,
+            "U3B_4_eig_design_and_dag_replication": s4,
+            "U3B_5_integrated_recursive_five_era_loop": s5,
         },
         "verdicts": verdicts,
-        "non_evidential_clauses": {
-            "U3-H7.param_logdet_wins_vs_random_same_menu": "equals the greedy policy's own summed EIG objective; linear-Gaussian design is observation-independent (open-loop)",
-            "U3-H8.dag_sibling_preservation_rate": "preserved_siblings is constant ('c3','c4') by construction",
-            "U3-H4.poison_dag_revalidation_rate/sibling": "L_child_of_poison and L_sibling_valid exist only as parent-map names (bookkeeping)",
-            "U3-H10.selective_dag": "evaluator-injected quarantine; propagation is deterministic bookkeeping",
+        "non_evidential_metrics": {
+            "U3B_4.param_logdet_wins_vs_random_same_menu": "equals the greedy policy's own summed EIG; linear-Gaussian design is observation-independent",
+            "U3B_4.dag_sibling_preservation_rate": "constant ('c3','c4') by construction",
+            "U3B_2.descriptive_bookkeeping_*": "parent-map names only",
+            "U3B_5.descriptive_external_quarantine_bookkeeping_correct": "evaluator-injected quarantine of L_era1",
         },
         "preregistration": {
-            "criteria_commit": "ae5e82cb17d0b89e74d1e3029263b55d24941b6c",
-            "pre_run_amendments": "records/DESIGN_LOG.md D-005 (audit-driven, before any DEV result)",
+            "criteria": "evaluate_phase_b_verdicts in this file",
+            "freeze_commit": "records/EXECUTION_STATE.json phase_b.freeze_commit",
+            "design_log": "records/DESIGN_LOG.md D-006",
         },
     }
     if args.smoke:
@@ -676,12 +596,12 @@ def main() -> None:
             raise SystemExit("--smoke requires --smoke-out outside records/")
         out_path = args.smoke_out
     else:
-        out_path = PKG_ROOT / "records" / "UFR003_NONGRAD_RESULTS.json"
+        out_path = PKG_ROOT / "records" / "UFR003_PHASE_B_RESULTS.json"
         if out_path.exists():
             raise SystemExit(f"refusing to overwrite preregistered results: {out_path}")
     sha = atomic_write_lf_json(out_path, out)
     n_sup = sum(1 for val in verdicts.values() if val == "SUPPORTED")
-    print(f"UFR003_NONGRAD_COMPLETE supported={n_sup}/{len(verdicts)} wall_s={wall_s:.2f} cpu_h={cpu_s/3600.0:.6f} sha={sha[:12]}")
+    print(f"UFR003_PHASE_B_COMPLETE supported={n_sup}/{len(verdicts)} wall_s={wall_s:.2f} cpu_h={cpu_s/3600.0:.6f} sha={sha[:12]}")
     for k, val in verdicts.items():
         print(f"  {k}: {val}")
 

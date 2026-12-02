@@ -13,7 +13,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from mixdog_unified_003.core.gradient_ledger_v3 import ActiveLease, require_active_lease
-from mixdog_unified_003.core.state_representation import ObservableHankelStateFilter
+from mixdog_unified_003.core.state_representation import PredictiveStateFilter
 
 
 class TunedMultiStepGRUBaselineG4(nn.Module):
@@ -84,10 +84,10 @@ class TunedMultiStepGRUBaselineG4(nn.Module):
 
 
 class LinearSubspaceBaselineG4:
-    """Strong non-neural Hankel state-space ridge baseline (0 gradient steps) for honest comparison."""
+    """Strong non-neural linear predictive-state ridge baseline (0 gradient steps) for honest comparison."""
 
     def __init__(self, lag: int = 4, ridge: float = 1e-2) -> None:
-        self.filter = ObservableHankelStateFilter(lag=lag, max_state_dim=16)
+        self.filter = PredictiveStateFilter(lag=lag)
         self.ridge = float(ridge)
         self._xm: Optional[np.ndarray] = None
         self._ym: Optional[np.ndarray] = None

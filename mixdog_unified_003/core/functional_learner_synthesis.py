@@ -1,16 +1,16 @@
 from __future__ import annotations
 
-"""Tangent-Space Deficit Discrimination and Experience-Induced Empirical Functional Unit (EFU)
-Learner Construction (Theorem U3-M3).
+"""Construct-then-certify functional learner synthesis (UFR-003 Phase B).
 
-Key advance over UFR-002:
-- Removes the fixed human symbolic grammar {*, tanh*} ceiling!
-- Constructs callable Empirical Functional Learners (Nystrom/anchor local kernel operators)
-  directly in 1D/2D subspaces of the Core's discovered active concepts (which include both
-  base state concepts AND previously constructed EFU learners -> arbitrary-depth recursive chaining!).
-- Strictly separates optimization failure (REFINE_EXISTING, 0% false spawn) from genuine
-  structural novelty (SYNTHESIZE_NEW) via tangent-space orthogonal projection + Stein PHD/SAVE +
-  Bonferroni-corrected finite-sample odd-monotone tanh e-process.
+- TangentDeficitDetector: certifies whether a residual is predictable inside the linear span of existing
+  knowledge (REFINE_EXISTING) and returns the remainder on which construction is attempted.
+- knowledge_conditioned_directions: recursive-feature-machine AGOP directions of the residual over the
+  state coordinates, computed in coordinates augmented by the outputs of existing learners, so discovered
+  directions are conditioned on what the Core already knows.
+- EmpiricalFunctionalSynthesizer: fits experience-anchored kernel units (EFUs) on candidate 1D/2D subspaces
+  (discovered directions, existing atoms, atom pairs, atom x direction) on D_cal and promotes only under a
+  Bonferroni-corrected e-value on D_val. The same function class both detects the deficit and constructs.
+- FixedGrammarESLSBaseline: the UFR-002 bounded grammar {c_a c_b, tanh(c_a) c_b} over the same inputs.
 """
 
 from dataclasses import dataclass
@@ -32,54 +32,11 @@ def _ridge_predict(X_tr: np.ndarray, y_tr: np.ndarray, X_te: np.ndarray, ridge: 
 
 
 class TangentDeficitDetector:
-    """Separates linear/class optimization failure from genuine orthogonal nonlinear novelty."""
+    """Certifies whether the residual is predictable inside the linear span of existing knowledge."""
 
     def __init__(self, alpha: float = 0.02, refine_gain_thresh: float = 0.05) -> None:
         self.alpha = float(alpha)
         self.refine_gain_thresh = float(refine_gain_thresh)
-
-    @staticmethod
-    def _stein_phd_save_dirs(Z_cal: np.ndarray, r_cal: np.ndarray, n_dirs: int = 4) -> np.ndarray:
-        """Compute unsupervised residual-guided nonlinear witness directions via PHD + SAVE on D_cal."""
-        n, d = Z_cal.shape
-        Zc = Z_cal - Z_cal.mean(axis=0)
-        cov = (Zc.T @ Zc) / max(n - 1, 1)
-        eigvals, eigvecs = np.linalg.eigh(0.5 * (cov + cov.T))
-        eigvals = np.maximum(eigvals, 1e-6 * max(float(eigvals.max()), 1.0))
-        W_white = eigvecs @ np.diag(1.0 / np.sqrt(eigvals)) @ eigvecs.T
-        Zw = Zc @ W_white
-
-        r = r_cal.reshape(-1)
-        r_std = max(float(np.std(r)), 1e-8)
-        rn = (r - float(np.mean(r))) / r_std
-
-        # Stein Principal Hessian Direction matrix H_PHD = E[r_n (z z^T - I)]
-        H_phd = (Zw.T * rn[None, :]) @ Zw / max(n, 1) - float(np.mean(rn)) * np.eye(d)
-        H_phd = 0.5 * (H_phd + H_phd.T)
-
-        # Sliced Average Variance Estimation (SAVE) across 4 quantile slices of residual
-        qs = np.quantile(rn, [0.25, 0.5, 0.75])
-        slices = [
-            rn <= qs[0],
-            (rn > qs[0]) & (rn <= qs[1]),
-            (rn > qs[1]) & (rn <= qs[2]),
-            rn > qs[2],
-        ]
-        M_save = np.zeros((d, d), dtype=np.float64)
-        for mask in slices:
-            if int(np.sum(mask)) >= max(4, d // 2):
-                Zs = Zw[mask]
-                Zs = Zs - Zs.mean(axis=0)
-                Cs = (Zs.T @ Zs) / max(Zs.shape[0] - 1, 1)
-                diff = np.eye(d) - Cs
-                M_save += (Zs.shape[0] / max(n, 1)) * (diff @ diff)
-
-        M_comb = H_phd @ H_phd + M_save
-        ev, Q = np.linalg.eigh(0.5 * (M_comb + M_comb.T))
-        top_idx = np.argsort(ev)[::-1][: min(n_dirs, d)]
-        dirs = W_white @ Q[:, top_idx]
-        norms = np.linalg.norm(dirs, axis=0, keepdims=True) + 1e-12
-        return dirs / norms
 
     def diagnose(
         self,
@@ -88,75 +45,79 @@ class TangentDeficitDetector:
         Phi_val: np.ndarray,
         e_val: np.ndarray,
     ) -> DeficitVerdict:
-        """Test whether residual e belongs to tangent space span(Phi) or orthogonal nonlinear complement."""
-        Phi_c = np.asarray(Phi_cal, dtype=np.float64)
-        Phi_v = np.asarray(Phi_val, dtype=np.float64)
         ec = np.asarray(e_cal, dtype=np.float64).reshape(-1)
         ev = np.asarray(e_val, dtype=np.float64).reshape(-1)
+        Phi_c = np.asarray(Phi_cal, dtype=np.float64)
+        if Phi_c.ndim != 2 or Phi_c.shape[1] == 0:
+            return DeficitVerdict("ADEQUATE", 0.0, 1.0, ec.copy(), ev.copy())
+        Phi_v = np.asarray(Phi_val, dtype=np.float64)
+        t_cal = _ridge_predict(Phi_c, ec, Phi_c, ridge=1e-3)
+        t_val = _ridge_predict(Phi_c, ec, Phi_v, ridge=1e-3)
+        d_cal = ec ** 2 - (ec - t_cal) ** 2
+        d_val = ev ** 2 - (ev - t_val) ** 2
+        e_tan = odd_monotone_tanh_evalue(d_val, cal_scale=max(float(np.std(d_cal)), 1e-4))
+        gain = 1.0 - float(np.mean((ev - t_val) ** 2)) / max(float(np.mean(ev ** 2)), 1e-12)
+        if e_tan >= 1.0 / self.alpha and gain >= self.refine_gain_thresh:
+            return DeficitVerdict("REFINE_EXISTING", float(gain), float(e_tan), ec - t_cal, ev - t_val)
+        return DeficitVerdict("ADEQUATE", float(gain), float(e_tan), ec.copy(), ev.copy())
 
-        # 1. Tangent-space projection (checks optimization/regularization failure inside current class)
-        e_tan_cal = _ridge_predict(Phi_c, ec, Phi_c, ridge=1e-3)
-        e_tan_val = _ridge_predict(Phi_c, ec, Phi_v, ridge=1e-3)
-        mse_val_raw = max(float(np.mean(ev ** 2)), 1e-12)
-        mse_val_after_tan = float(np.mean((ev - e_tan_val) ** 2))
-        tan_gain = (mse_val_raw - mse_val_after_tan) / mse_val_raw
 
-        # 2. Orthogonal residual e_perp = e - Pi_{T_B}(e)
-        r_cal = ec - e_tan_cal
-        r_val = ev - e_tan_val
-        r_val_mse = max(float(np.mean(r_val ** 2)), 1e-12)
+def _sqdist(X: np.ndarray, Y: np.ndarray) -> np.ndarray:
+    return np.maximum(np.sum(X * X, axis=1)[:, None] + np.sum(Y * Y, axis=1)[None, :] - 2.0 * X @ Y.T, 0.0)
 
-        # 3. Extract PHD+SAVE witness directions on cal & build orthogonalized local RBF + quadratic witness
-        dirs = self._stein_phd_save_dirs(Phi_c, r_cal, n_dirs=min(4, Phi_c.shape[1]))
-        Uc = Phi_c @ dirs
-        Uv = Phi_v @ dirs
 
-        # Build compact orthogonalized nonlinear witness features (pairwise products + local radial anchors)
-        def _witness_feats(U: np.ndarray, anchors: np.ndarray, ell: float) -> np.ndarray:
-            cols = [U[:, i] * U[:, j] for i in range(U.shape[1]) for j in range(i, U.shape[1])]
-            dists = np.sum((U[:, None, :] - anchors[None, :, :]) ** 2, axis=-1)
-            K = np.exp(-dists / (2.0 * ell * ell))
-            return np.hstack([np.column_stack(cols), K])
+def _kernel_agop(X: np.ndarray, r: np.ndarray, M: np.ndarray, ridge_grid: Sequence[float]) -> np.ndarray:
+    """Average gradient outer product of a LOO-tuned Mahalanobis-RBF kernel ridge fit (one RFM step)."""
+    L = np.linalg.cholesky(M + 1e-9 * np.eye(M.shape[0]))
+    Xm = X @ L
+    D2 = _sqdist(Xm, Xm)
+    ell2 = float(np.median(D2[D2 > 0]))
+    K = np.exp(-D2 / (2.0 * ell2))
+    rc = r - float(np.mean(r))
+    best_loo, best_a = float("inf"), np.zeros_like(rc)
+    for lam in ridge_grid:
+        A_inv = np.linalg.inv(K + float(lam) * np.eye(K.shape[0]))
+        a = A_inv @ rc
+        loo = float(np.mean((a / np.diag(A_inv)) ** 2))
+        if loo < best_loo:
+            best_loo, best_a = loo, a
+    KA = K * best_a[None, :]
+    G = ((KA @ Xm - KA.sum(axis=1, keepdims=True) * Xm) / ell2) @ L.T
+    M_new = G.T @ G / X.shape[0]
+    return M_new * (X.shape[1] / max(float(np.trace(M_new)), 1e-12))
 
-        rng = np.random.default_rng(17)
-        m_anc = min(16, Uc.shape[0])
-        anc_idx = rng.choice(Uc.shape[0], size=m_anc, replace=False)
-        anchors = Uc[anc_idx]
-        pdist = np.sqrt(np.maximum(np.sum((Uc[:, None, :] - anchors[None, :, :]) ** 2, axis=-1), 1e-8))
-        ell = max(float(np.median(pdist)), 0.5)
 
-        Wc = _witness_feats(Uc, anchors, ell)
-        Wv = _witness_feats(Uv, anchors, ell)
-        # Orthogonalize nonlinear witness strictly against linear Phi_c on cal
-        W_proj_c = _ridge_predict(Phi_c, Wc, Phi_c, ridge=1e-3)
-        W_proj_v = _ridge_predict(Phi_c, Wc, Phi_v, ridge=1e-3)
-        Wc_orth = Wc - W_proj_c
-        Wv_orth = Wv - W_proj_v
+def knowledge_conditioned_directions(
+    X: np.ndarray,
+    r: np.ndarray,
+    coord_idx: Sequence[int],
+    n_dirs: int = 2,
+    iters: int = 3,
+    max_n: int = 600,
+    seed: int = 0,
+    ridge_grid: Sequence[float] = (1e-3, 1e-2, 1e-1, 1.0),
+) -> np.ndarray:
+    """Top AGOP directions of r restricted to the coordinate block, from an RFM over all columns of X.
 
-        # Fit witness predictor on cal, evaluate exact odd-monotone tanh e-process on disjoint val
-        pred_orth_c = _ridge_predict(Wc_orth, r_cal, Wc_orth, ridge=1.0)
-        pred_orth_v = _ridge_predict(Wc_orth, r_cal, Wv_orth, ridge=1.0)
-
-        d_cal = r_cal ** 2 - (r_cal - pred_orth_c) ** 2
-        d_val = r_val ** 2 - (r_val - pred_orth_v) ** 2
-        cal_s = max(float(np.std(d_cal)), 1e-4)
-        e_orth = odd_monotone_tanh_evalue(d_val, cal_scale=cal_s)
-        orth_gain = (r_val_mse - float(np.mean((r_val - pred_orth_v) ** 2))) / r_val_mse
-
-        if e_orth >= (1.0 / self.alpha) and orth_gain > 0.03:
-            action = "SYNTHESIZE_NEW"
-        elif tan_gain >= self.refine_gain_thresh:
-            action = "REFINE_EXISTING"
-        else:
-            action = "ADEQUATE"
-
-        return DeficitVerdict(
-            action=action,
-            tangent_gain=float(tan_gain),
-            orth_gain=float(orth_gain),
-            orth_e_value=float(e_orth),
-            witness_dirs=dirs,
-        )
+    Columns outside `coord_idx` (existing learner outputs) take part in the kernel fit, so the
+    coordinate-block directions describe what the residual needs beyond existing knowledge.
+    Returns a (X.shape[1], k) matrix that is zero outside `coord_idx`.
+    """
+    X = np.asarray(X, dtype=np.float64)
+    r = np.asarray(r, dtype=np.float64).reshape(-1)
+    idx = np.arange(X.shape[0])
+    if idx.size > max_n:
+        idx = np.random.default_rng(int(seed)).choice(idx.size, size=int(max_n), replace=False)
+    Xs, rs = X[idx], r[idx]
+    M = np.eye(X.shape[1])
+    for _ in range(int(iters) + 1):
+        M = _kernel_agop(Xs, rs, M, ridge_grid)
+    ci = np.asarray(list(coord_idx), dtype=int)
+    _, V = np.linalg.eigh(M[np.ix_(ci, ci)])
+    k = min(int(n_dirs), ci.size)
+    D = np.zeros((X.shape[1], k), dtype=np.float64)
+    D[ci, :] = V[:, ::-1][:, :k]
+    return D
 
 
 def _select_farthest_anchors(U: np.ndarray, n_anchors: int) -> np.ndarray:
@@ -179,35 +140,34 @@ def _select_farthest_anchors(U: np.ndarray, n_anchors: int) -> np.ndarray:
 
 @dataclass
 class EFUModel:
-    """Experience-induced local kernel functional unit operating on a 1D/2D discovered concept subspace."""
+    """Experience-anchored kernel unit on a 1D/2D linear projection of its named inputs."""
 
-    parent_indices: Tuple[int, ...]
-    parent_ids: Tuple[str, ...]
+    input_ids: Tuple[str, ...]
+    in_mean: np.ndarray
+    in_std: np.ndarray
+    proj: np.ndarray  # (len(input_ids), k)
     u_mean: np.ndarray
     u_std: np.ndarray
-    anchors: np.ndarray  # (M, r)
+    anchors: np.ndarray  # (M, k)
     lengthscales: Tuple[float, ...]
-    weights: np.ndarray  # (M * len(lengthscales) + r + 1,)
+    weights: np.ndarray
 
-    def _design(self, U_raw: np.ndarray) -> np.ndarray:
-        U = (U_raw - self.u_mean) / self.u_std
-        d2 = np.sum((U[:, None, :] - self.anchors[None, :, :]) ** 2, axis=-1)
+    def _design(self, X_in: np.ndarray) -> np.ndarray:
+        U = (((np.asarray(X_in, dtype=np.float64) - self.in_mean) / self.in_std) @ self.proj - self.u_mean) / self.u_std
+        d2 = _sqdist(U, self.anchors)
         blocks = [np.exp(-d2 / (2.0 * ell * ell)) for ell in self.lengthscales]
-        blocks.append(U)
-        blocks.append(np.ones((U.shape[0], 1), dtype=np.float64))
-        return np.hstack(blocks)
+        return np.hstack(blocks + [U, np.ones((U.shape[0], 1), dtype=np.float64)])
 
-    def __call__(self, C_mat: np.ndarray) -> np.ndarray:
-        U_raw = C_mat[:, list(self.parent_indices)]
-        return self._design(U_raw) @ self.weights
+    def __call__(self, X_in: np.ndarray) -> np.ndarray:
+        return self._design(X_in) @ self.weights
 
 
 class EmpiricalFunctionalSynthesizer:
-    """Constructs callable nonlinear functional learners WITHOUT a fixed symbolic grammar (Theorem U3-M3).
+    """Construct-then-certify synthesis of EFUs without a fixed symbolic grammar.
 
-    Screens 1D and 2D subspaces of currently active concepts (including previously constructed EFUs)
-    on D_cal, fits an experience-anchored multi-scale local RBF functional unit (EFU), and promotes
-    ONLY if it passes a Bonferroni-corrected finite-sample odd-monotone tanh e-process on D_val.
+    Candidate subspaces: each discovered direction, the discovered pair, each atom, each atom pair, and
+    each atom x direction. Every candidate is fitted on D_cal (ridge by LOO) and scored by the odd-monotone
+    e-value on D_val; the best is promoted only if it clears the Bonferroni threshold n_candidates / alpha.
     """
 
     def __init__(
@@ -216,58 +176,57 @@ class EmpiricalFunctionalSynthesizer:
         n_anchors: int = 18,
         lengthscales: Tuple[float, ...] = (0.65, 1.5),
         ridge_grid: Tuple[float, ...] = (1e-2, 1e-1, 1.0),
+        n_dirs: int = 2,
+        rfm_iters: int = 3,
+        rfm_max_n: int = 600,
     ) -> None:
         self.alpha = float(alpha)
         self.n_anchors = int(n_anchors)
         self.lengthscales = tuple(float(x) for x in lengthscales)
         self.ridge_grid = tuple(float(x) for x in ridge_grid)
+        self.n_dirs = int(n_dirs)
+        self.rfm_iters = int(rfm_iters)
+        self.rfm_max_n = int(rfm_max_n)
 
-    def _fit_efu_on_subspace(
+    def _fit_efu(
         self,
         C_cal: np.ndarray,
         r_cal: np.ndarray,
-        idx_tuple: Tuple[int, ...],
-        parent_ids: Tuple[str, ...],
-    ) -> Tuple[EFUModel, float]:
-        U_raw = C_cal[:, list(idx_tuple)]
-        u_mean = U_raw.mean(axis=0)
-        u_std = np.maximum(U_raw.std(axis=0), 1e-6)
-        U = (U_raw - u_mean) / u_std
-        anchors = _select_farthest_anchors(U, self.n_anchors)
-        d2 = np.sum((U[:, None, :] - anchors[None, :, :]) ** 2, axis=-1)
-        Phi = np.hstack([np.exp(-d2 / (2.0 * ell * ell)) for ell in self.lengthscales] + [U, np.ones((U.shape[0], 1))])
-        n, p = Phi.shape
-
-        # Fast leave-one-out GCV ridge selection strictly inside D_cal (zero D_val leakage!)
-        PtP = Phi.T @ Phi
-        Pty = Phi.T @ r_cal
-        best_gcv = float("inf")
-        best_w = np.zeros(p, dtype=np.float64)
-        I_p = np.eye(p)
-        I_p[-1, -1] = 1e-6  # minimal penalty on intercept
-        for reg in self.ridge_grid:
-            A = PtP + reg * I_p
-            w = np.linalg.solve(A, Pty)
-            pred = Phi @ w
-            res = r_cal - pred
-            # Hat diagonal diag(Phi A^{-1} Phi^T)
-            A_inv_Pt = np.linalg.solve(A, Phi.T)
-            h_diag = np.clip(np.sum(Phi * A_inv_Pt.T, axis=1), 0.0, 0.99)
-            loo_mse = float(np.mean((res / (1.0 - h_diag)) ** 2))
-            if loo_mse < best_gcv:
-                best_gcv = loo_mse
-                best_w = w
-
+        rows: np.ndarray,
+        proj: np.ndarray,
+        ids: Sequence[str],
+        mean: np.ndarray,
+        std: np.ndarray,
+    ) -> EFUModel:
+        U = ((C_cal[:, rows] - mean[rows]) / std[rows]) @ proj
+        u_mean = U.mean(axis=0)
+        u_std = np.maximum(U.std(axis=0), 1e-6)
+        anchors = _select_farthest_anchors((U - u_mean) / u_std, self.n_anchors)
         model = EFUModel(
-            parent_indices=idx_tuple,
-            parent_ids=parent_ids,
+            input_ids=tuple(ids[i] for i in rows),
+            in_mean=mean[rows].copy(),
+            in_std=std[rows].copy(),
+            proj=proj.copy(),
             u_mean=u_mean,
             u_std=u_std,
             anchors=anchors,
             lengthscales=self.lengthscales,
-            weights=best_w,
+            weights=np.zeros(0),
         )
-        return model, best_gcv
+        Phi = model._design(C_cal[:, rows])
+        I_p = np.eye(Phi.shape[1])
+        I_p[-1, -1] = 1e-6
+        PtP, Pty = Phi.T @ Phi, Phi.T @ r_cal
+        best_loo, best_w = float("inf"), np.zeros(Phi.shape[1])
+        for reg in self.ridge_grid:
+            A = PtP + reg * I_p
+            w = np.linalg.solve(A, Pty)
+            h = np.clip(np.sum(Phi * np.linalg.solve(A, Phi.T).T, axis=1), 0.0, 0.99)
+            loo = float(np.mean(((r_cal - Phi @ w) / (1.0 - h)) ** 2))
+            if loo < best_loo:
+                best_loo, best_w = loo, w
+        model.weights = best_w
+        return model
 
     def synthesize(
         self,
@@ -278,74 +237,79 @@ class EmpiricalFunctionalSynthesizer:
         C_val: np.ndarray,
         r_val: np.ndarray,
         new_learner_id: str,
-        max_top_screen: int = 8,
+        coord_ids: Optional[Sequence[str]] = None,
+        atom_ids: Optional[Sequence[str]] = None,
+        seed: int = 0,
     ) -> Tuple[Optional[ConceptLearner], Dict[str, float]]:
-        """Screen 1D & 2D concept subspaces on D_cal and test Bonferroni e-process on disjoint D_val."""
+        """`coord_ids`: columns searched for oblique directions; `atom_ids`: existing units usable as axes.
+
+        Both default to all columns. Parents of the new learner are the atoms among its inputs.
+        """
+        ids = list(concept_ids)
         C_c = np.asarray(C_cal, dtype=np.float64)
         C_v = np.asarray(C_val, dtype=np.float64)
         rc = np.asarray(r_cal, dtype=np.float64).reshape(-1)
         rv = np.asarray(r_val, dtype=np.float64).reshape(-1)
-        m = C_c.shape[1]
-        if m == 0:
-            return None, {"n_candidates": 0, "best_e_value": 1.0}
+        p = len(ids)
+        coord = list(range(p)) if coord_ids is None else [ids.index(c) for c in coord_ids]
+        atoms = list(range(p)) if atom_ids is None else [ids.index(a) for a in atom_ids]
+        mean = C_c.mean(axis=0)
+        std = np.maximum(C_c.std(axis=0), 1e-6)
 
-        # Enumerate all 1D and 2D concept combinations
-        cand_specs: List[Tuple[int, ...]] = [(i,) for i in range(m)]
-        for i in range(m):
-            for j in range(i + 1, m):
-                cand_specs.append((i, j))
-        n_total_cands = len(cand_specs)
+        eye = np.eye(p)
+        cands: List[np.ndarray] = []
+        if coord:
+            D = knowledge_conditioned_directions(
+                (C_c - mean) / std, rc, coord, n_dirs=self.n_dirs, iters=self.rfm_iters, max_n=self.rfm_max_n, seed=seed
+            )
+            cands += [D[:, [j]] for j in range(D.shape[1])]
+            if D.shape[1] >= 2:
+                cands.append(D[:, :2])
+        else:
+            D = np.zeros((p, 0))
+        for i, a in enumerate(atoms):
+            cands.append(eye[:, [a]])
+            cands += [eye[:, [a, b]] for b in atoms[i + 1:]]
+            cands += [np.column_stack([eye[:, a], D[:, j]]) for j in range(D.shape[1])]
 
-        # Fit EFU strictly on D_cal and rank by internal D_cal LOO-GCV
-        scored: List[Tuple[float, EFUModel]] = []
-        for idx_tuple in cand_specs:
-            p_ids = tuple(concept_ids[k] for k in idx_tuple)
-            efu, gcv = self._fit_efu_on_subspace(C_c, rc, idx_tuple, p_ids)
-            scored.append((gcv, efu))
-        scored.sort(key=lambda x: x[0])
-
-        # Evaluate top-K on disjoint D_val with FULL Bonferroni penalty over all n_total_cands
-        top_cands = scored[: min(max_top_screen, len(scored))]
-        bonf_thresh = float(n_total_cands) / self.alpha
-        best_efu: Optional[EFUModel] = None
-        best_e = 0.0
-        best_val_mse = float("inf")
-
-        for _, efu in top_cands:
-            pred_c = efu(C_c)
-            pred_v = efu(C_v)
-            d_cal = rc ** 2 - (rc - pred_c) ** 2
-            d_val = rv ** 2 - (rv - pred_v) ** 2
-            cal_s = max(float(np.std(d_cal)), 1e-4)
-            e_val = odd_monotone_tanh_evalue(d_val, cal_scale=cal_s)
-            v_mse = float(np.mean((rv - pred_v) ** 2))
-            if e_val > best_e or (abs(e_val - best_e) < 1e-9 and v_mse < best_val_mse):
-                best_e = e_val
-                best_efu = efu
-                best_val_mse = v_mse
+        thresh = float(len(cands)) / self.alpha
+        null_mse = float(np.mean(rv ** 2))
+        best: Optional[Tuple[float, float, EFUModel, np.ndarray]] = None
+        for P in cands:
+            rows = np.flatnonzero(np.any(np.abs(P) > 0.0, axis=1))
+            model = self._fit_efu(C_c, rc, rows, P[rows], ids, mean, std)
+            pc, pv = model(C_c[:, rows]), model(C_v[:, rows])
+            d_cal = rc ** 2 - (rc - pc) ** 2
+            d_val = rv ** 2 - (rv - pv) ** 2
+            e = odd_monotone_tanh_evalue(d_val, cal_scale=max(float(np.std(d_cal)), 1e-4))
+            v_mse = float(np.mean((rv - pv) ** 2))
+            if best is None or e > best[0] or (e == best[0] and v_mse < best[1]):
+                best = (e, v_mse, model, rows)
 
         info = {
-            "n_candidates": float(n_total_cands),
-            "bonferroni_threshold": float(bonf_thresh),
-            "best_e_value": float(best_e),
-            "best_val_mse": float(best_val_mse),
-            "null_val_mse": float(np.mean(rv ** 2)),
+            "n_candidates": float(len(cands)),
+            "bonferroni_threshold": thresh,
+            "best_e_value": 1.0 if best is None else float(best[0]),
+            "best_val_mse": float("inf") if best is None else float(best[1]),
+            "null_val_mse": null_mse,
         }
-        if best_efu is None or best_e < bonf_thresh or best_val_mse >= float(np.mean(rv ** 2)) * 0.97:
+        if best is None or best[0] < thresh or best[1] >= 0.97 * null_mse:
             return None, info
 
-        new_depth = 1 + max(concept_depths.get(pid, 0) for pid in best_efu.parent_ids)
+        e_best, _, model, rows = best
+        parents = tuple(ids[i] for i in rows if i in atoms)
         learner = ConceptLearner(
             learner_id=new_learner_id,
             kind="efu_nonlinear",
             provenance=Provenance.CORE_GENERATED,
-            depth=int(new_depth),
-            parents=best_efu.parent_ids,
-            predict_fn=best_efu,
-            eval_signature=best_efu(C_v).copy(),
-            e_value=float(best_e),
+            depth=1 + max((int(concept_depths.get(pid, 0)) for pid in parents), default=0),
+            parents=parents,
+            input_ids=model.input_ids,
+            predict_fn=model,
+            eval_signature=model(C_v[:, rows]).copy(),
+            e_value=float(e_best),
             status="active",
-            meta={"parent_indices": best_efu.parent_indices, "n_anchors": int(best_efu.anchors.shape[0])},
+            meta={"subspace_dim": int(model.proj.shape[1]), "n_candidates": len(cands)},
         )
         return learner, info
 
@@ -365,18 +329,24 @@ class FixedGrammarESLSBaseline:
         C_val: np.ndarray,
         r_val: np.ndarray,
         new_learner_id: str,
+        atom_ids: Optional[Sequence[str]] = None,
     ) -> Tuple[Optional[ConceptLearner], Dict[str, float]]:
+        """Grammar cells over all column pairs; parents are the atoms among the two inputs (default: all)."""
+        ids = list(concept_ids)
+        atoms = set(ids if atom_ids is None else atom_ids)
         C_c = np.asarray(C_cal, dtype=np.float64)
         C_v = np.asarray(C_val, dtype=np.float64)
         rc = np.asarray(r_cal, dtype=np.float64).reshape(-1)
         rv = np.asarray(r_val, dtype=np.float64).reshape(-1)
         m = C_c.shape[1]
-        cands: List[Tuple[Tuple[int, int], str, Callable[[np.ndarray], np.ndarray]]] = []
+        ops: Dict[str, Callable[[np.ndarray], np.ndarray]] = {
+            "mul": lambda U: U[:, 0] * U[:, 1],
+            "tanh_mul": lambda U: np.tanh(U[:, 0]) * U[:, 1],
+        }
+        cands: List[Tuple[Tuple[int, int], str]] = []
         for i in range(m):
             for j in range(i + 1, m):
-                cands.append(((i, j), "mul", lambda M, a=i, b=j: M[:, a] * M[:, b]))
-                cands.append(((i, j), "tanh_mul", lambda M, a=i, b=j: np.tanh(M[:, a]) * M[:, b]))
-                cands.append(((j, i), "tanh_mul_rev", lambda M, a=j, b=i: np.tanh(M[:, a]) * M[:, b]))
+                cands += [((i, j), "mul"), ((i, j), "tanh_mul"), ((j, i), "tanh_mul")]
         if not cands:
             return None, {"n_candidates": 0.0, "best_e_value": 1.0}
 
@@ -384,9 +354,10 @@ class FixedGrammarESLSBaseline:
         best = None
         best_e = 0.0
         best_vmse = float("inf")
-        for (i, j), op_name, fn in cands:
-            fc = fn(C_c)
-            fv = fn(C_v)
+        for (i, j), op_name in cands:
+            fn = ops[op_name]
+            fc = fn(C_c[:, [i, j]])
+            fv = fn(C_v[:, [i, j]])
             X_c = np.column_stack([fc, np.ones_like(fc)])
             X_v = np.column_stack([fv, np.ones_like(fv)])
             w = np.linalg.solve(X_c.T @ X_c + 1e-3 * np.eye(2), X_c.T @ rc)
@@ -405,16 +376,17 @@ class FixedGrammarESLSBaseline:
         if best is None or best_e < bonf or best_vmse >= float(np.mean(rv ** 2)) * 0.97:
             return None, info
         (i, j), op_name, fn, w = best
-        p_ids = (concept_ids[i], concept_ids[j])
-        new_depth = 1 + max(concept_depths.get(pid, 0) for pid in p_ids)
+        in_ids = (ids[i], ids[j])
+        parents = tuple(pid for pid in in_ids if pid in atoms)
         learner = ConceptLearner(
             learner_id=new_learner_id,
             kind="fixed_grammar_cell",
             provenance=Provenance.CORE_GENERATED,
-            depth=int(new_depth),
-            parents=p_ids,
-            predict_fn=lambda M, f=fn, ww=w.copy(): f(M) * ww[0] + ww[1],
-            eval_signature=fn(C_v) * w[0] + w[1],
+            depth=1 + max((int(concept_depths.get(pid, 0)) for pid in parents), default=0),
+            parents=parents,
+            input_ids=in_ids,
+            predict_fn=lambda U, f=fn, ww=w.copy(): f(U) * ww[0] + ww[1],
+            eval_signature=fn(C_v[:, [i, j]]) * w[0] + w[1],
             e_value=float(best_e),
             status="active",
             meta={"op": op_name},

@@ -20,18 +20,19 @@ class Provenance(str, Enum):
 
 @dataclass
 class ConceptLearner:
-    """A callable functional unit constructed or discovered by the Core.
+    """A callable functional unit constructed by the Core.
 
-    Can represent a linear/state concept projection (depth=0) or an experience-induced
-    nonlinear Empirical Functional Unit (EFU, depth>=1) built atop prior ConceptLearners.
+    `predict_fn` maps the (N, len(input_ids)) matrix of its named inputs, in `input_ids` order, to (N,).
+    `parents` are the constructed learners among the inputs (state coordinates are not parents).
     """
 
     learner_id: str
-    kind: str  # "linear_concept" | "efu_nonlinear" | "fixed_grammar_cell"
+    kind: str  # "efu_nonlinear" | "fixed_grammar_cell"
     provenance: Provenance
     depth: int
     parents: Tuple[str, ...]
-    predict_fn: Callable[[np.ndarray], np.ndarray]  # maps augmented state/concept dict or array -> (N,)
+    input_ids: Tuple[str, ...]
+    predict_fn: Callable[[np.ndarray], np.ndarray]
     eval_signature: Optional[np.ndarray] = None
     e_value: float = 1.0
     status: str = "active"  # "active" | "quarantined"
@@ -54,13 +55,17 @@ class CooperationResult:
 
 @dataclass
 class DeficitVerdict:
-    """Outcome of tangent-space orthogonal deficit discrimination."""
+    """Tangent refine test: is the residual predictable inside the span of existing knowledge?
 
-    action: str  # "ADEQUATE" | "REFINE_EXISTING" | "SYNTHESIZE_NEW"
+    `residual_cal` / `residual_val` are the remainders after the cal-fitted tangent projection; construction
+    is attempted on them. The Core reports SYNTHESIZE_NEW only when a constructed learner is certified.
+    """
+
+    action: str  # "ADEQUATE" | "REFINE_EXISTING"
     tangent_gain: float
-    orth_gain: float
-    orth_e_value: float
-    witness_dirs: Optional[np.ndarray] = None
+    tangent_e_value: float
+    residual_cal: np.ndarray
+    residual_val: np.ndarray
 
 
 @dataclass
