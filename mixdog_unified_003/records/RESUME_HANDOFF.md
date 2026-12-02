@@ -17,8 +17,13 @@
 | Phase B 구현·사전등록 (D-006) | 완료 | `6ad0e51` |
 | Phase B 2차 사전 감사 반영 (D-007) | 완료, 동결 커밋 | `b1dd12c`, `DESIGN_LOG.md` D-007 |
 | Phase B DEV (U3B-H1..H13, 시드 999601–999774) | 완료(1회), 3/13 SUPPORTED(H6, H11, H12) | `records/UFR003_PHASE_B_RESULTS.json`, 0.159544 CPU-h |
-| 사후 독립 감사 | 진행 중 | |
-| `HYPOTHESES_AND_VERDICTS`, docs/00·04, SHA256SUMS, Drive FINAL | 미완료 | |
+| 사후 독립 감사 | 완료, 판정 무효화 결함 없음 | `docs/04`, `DESIGN_LOG.md` D-008 |
+| `HYPOTHESES_AND_VERDICTS`, docs/00·02(P7)·04 | 작성 완료, P7·문서 독립 검토 중 | |
+| SHA256SUMS, 최종 커밋, Drive FINAL·원격 매니페스트 | 미완료 | |
+
+## 다음 연구 후보
+
+`docs/04` §6에 있다. 모두 사후 탐색이며, 새 시드로 별도 사전등록하기 전에는 실행하지 않는다.
 
 ## 재개 절차
 

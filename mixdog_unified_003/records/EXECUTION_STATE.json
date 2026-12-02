@@ -2,9 +2,9 @@
   "study": "NOUS-JEPA-MIXDOG-UNIFIED-003 (NOUS-RKC)",
   "branch": "research/nous-jepa-mixdog-unified-003",
   "base_commit_ufr002": "eb6fa514c31d68358904060ca437d0c55e0d9ef0",
-  "last_pushed_commit": "b7b36a38eaf414a935b458f69a1681d70daf78d9",
-  "last_updated_utc": "2026-12-02T05:02:00Z",
-  "phase": "PHASE_B_DEV_COMPLETE_POSTRUN_AUDIT_PENDING",
+  "last_pushed_commit": "c9f449f15e2923ab52c9db4b0454fef5706ff8c3",
+  "last_updated_utc": "2026-12-02T05:20:00Z",
+  "phase": "UFR003_FINALIZING",
   "phase_b": {
     "candidate_commit": "6ad0e51b9c6db87485f37fea105c87a433b03b1f",
     "freeze_commit": "b1dd12c0d0c856b5f424868758f43f9dadff82f6",
@@ -15,7 +15,8 @@
     "dev_cost": "wall 310.52 s, cpu 0.159544 CPU-h, 0 gradient steps",
     "prerun_audit": "reviewer ufr003-phaseb-prerun-audit completed: no leakage/math error/broken caller; H1,H4,H6,H7,H10 mislabelled; era-5 cause misattributed. All addressed before DEV in DESIGN_LOG D-007",
     "smoke": "non-reporting seeds 999871-999892: #1 (6ad0e51) 15.8 s; #2 (D-007) 26.1 s, 0.013103 CPU-h, end-to-end OK",
-    "tests": "12 passed (incl. partially linear certification regression)"
+    "tests": "12 passed (incl. partially linear certification regression)",
+    "postrun_audit": "reviewer ufr003-phaseb-postrun-audit completed: all 13 verdicts reproduce from JSON under frozen criteria; no invalidating defect; demonstrated failures H1,H2,H4,H5; insufficient evidence H3,H9,H10,H13; mixed H7,H8; H11/H12 weak tests. Probe seeds 7300001-7300551 (~0.03 CPU-h). See docs/04, DESIGN_LOG D-008"
   },
   "g_mixdog_04_assessment": {
     "status": "NOT_SUBMITTED_FOR_APPROVAL_REDESIGN_REQUIRED",
@@ -47,16 +48,18 @@
     "Phase B pre-run audit addressed (D-007): partially linear certification, direction union, e-value cap e^700, fixed shuffle normalisation, fixed law standardisation; H1/H4/H6/H7/H10 redefined",
     "b1dd12c Phase B D-007 freeze pushed (ls-remote match)",
     "Phase B DEV executed once: 3/13 SUPPORTED, records/UFR003_PHASE_B_RESULTS.json",
+    "cfe9cee DEV results; c9f449f HYPOTHESES_AND_VERDICTS, docs/03 sync, docs/05 section 6 (pushed, ls-remote match)",
+    "Drive local-mirror interim snapshot SNAP_003_c9f449f (sha256 1b9e89ae8719d328306b6edad7c9769fb6fcd230e3522e97b693fbd56300d3b4, 112746 B)",
+    "Post-run audit integrated: docs/02 P7 + U3B-C8..C12 + O6..O8, docs/04, docs/00, DESIGN_LOG D-008, F-011",
     "ae5e82c WIP snapshot of all UFR-003 code authored before usage-limit interruption pushed; ls-remote match; fresh remote clone fsck clean",
     "Non-reporting smoke (seeds 999801-999852) executed end-to-end after Study U3-2 crash fix",
     "Contract tests: 7 passed (P0 core/eval boundary, ledger v3 pending-denial/tamper/truncation/artifact-hash anchoring/protected seeds, LF JSON, Shannon EIG = 0.5 logdet reduction, Study U3-2 end-to-end)",
     "Diagnosis: integrated loop never synthesizes (deficit gate witness class blind to (|c1|-E|c1|)c2; variance-PCA Hankel filter loses predictive state); U3-5 world underpowered (n=176/split)"
   ],
   "in_progress": [
-    "Phase B post-run independent audit"
+    "Independent review of docs/02 P7 propositions and docs/00/04 factual accuracy"
   ],
   "pending": [
-    "records/HYPOTHESES_AND_VERDICTS.md; docs/00 master summary; docs/04 Phase B results and audit",
     "records/SHA256SUMS.txt (LF); final commit/push with ls-remote match",
     "Drive FINAL folder + ZIP in local mirror (separate from INTERIM_SNAPSHOTS); hash manifest uploaded via Drive API and read back"
   ],
@@ -64,7 +67,7 @@
   "cpu_ledger_nongrad": {
     "authority": "records/CPU_GPU_LEDGER.md",
     "measured_cpu_h": 0.18286,
-    "upper_bound_incl_estimates_cpu_h": 0.34,
+    "upper_bound_incl_estimates_cpu_h": 0.37,
     "gpu_h": 0
   },
   "tooling_notes": "pwsh spawn of the shell tool timed out twice; commands run in the side terminal (cwd repo). Commit with git -c maintenance.auto=false.",
