@@ -51,3 +51,24 @@
 - **Initial Finding**: Code checks 2–5 (`_train_root`, `dev24`, `gradient_ledger.py`, zero gradient steps, GRU checkpoint reload `<All keys matched successfully>`) ALL PASSED; 1 blocking doc-sync item (update `RESEARCH_PLAN.md`, `docs/05`, `GRADIENT_REGISTRATION.json`, and `SHA256SUMS.txt` to match the two added G3-H5 conditions, combined CPU cap, and `.pt` checkpoints).
 - **Resolution**: Synced `RESEARCH_PLAN.md`, `docs/05`, `GRADIENT_REGISTRATION.json`, and regenerated `SHA256SUMS.txt`.
 - **Final Pre-Execution Freeze Verdict (`review-ufr002-prefreeze-final`)**: **`PASS`** — All 5 checks hold, all 38 `SHA256SUMS.txt` entries verified, `run_dry_run_contract(998025)` independently verified (`0` gradient steps, `367,059`-byte Phase-1/Phase-2 checkpoint round-trip, `PENDING_USER_APPROVAL` lock active), zero changes to `mixdog_unified_001/`.
+
+## Post-Execution Independent Audit (`review-ufr002-g03-postaudit`)
+
+- **Scope**: Read-only, `0` additional `optimizer.step()` calls (`step()` monkey-patched to raise during audit) over completed `G-MIXDOG-03` smoke (`998025`) + DEV 24 roots (`998001–998024`) executed from frozen commit `f57f31102b62b2f7ba0e0dfab3b68c71925f2e96`.
+- **Execution & Integrity Verdict**: **`PASS`** (`0` P1, `0` P2, `5` P3 transparent observations).
+- **Verified Checks (6/6 Match)**:
+  1. **Code & Asset Immutability**: Only tracked diff vs `f57f311` is `GRADIENT_REGISTRATION.json` (locked `COMPLETED_DO_NOT_EXECUTE`); all `.py` mtimes precede first ledger entry (`03:00:32Z`); `mixdog_unified_001/` (`94` `SHA256SUMS`, `12` G-01 & `24` G-02 checkpoints) 100% untouched.
+  2. **Ledger & Lock**: `75` records (`25 RESERVE`, `25 COMMIT`, `25 EXTERNAL_PRECOMPUTE`), hash chain & anchor (`f1109e42…`) valid, `0` OPEN/ABORT/CRASH, each seed `998001–998025` reserved once; `175,200 <= 182,400` steps (`<= 1,800 <= 2,000`/model), combined CPU `0.100599 <= 0.90 CPU-h`; `--mode check-lock` blocks execution.
+  3. **Artifact Integrity**: All `24` root JSONs and `25` `.pt` checkpoints match recorded SHA-256s and `G_MIXDOG_03_RESULTS.json`; all mtimes fall within `[RESERVE, COMMIT]`; `0` orphan `.tmp`/`.lock` files.
+  4. **Exhaustive Non-Gradient Re-Evaluation (`25/25` Checkpoints)**: Reloaded Phase-1 & Phase-2 state dicts for all 25 roots (`0` mismatched values; independent non-helper recomputation matched `era3_mse` & inquiry signal exactly and `R²` within `3e-6`).
+  5. **Training Path Proof**: `UNTRAINED` equals init bit-for-bit; `NOUS_ESLS_G3` Phase-1 encoder changed (`~1.0`), Phase-2 encoder is bit-identical to Phase-1 while `live_tilt` updated and `y`-readout stayed unchanged; `NO_TILT` matched `NOUS` after Phase-1 and updated encoder (`~0.39`) in Phase-2; `PASSIVE` `innov_head` stayed at init.
+  6. **Statistical & Root-Cause Verification**: Independently reproduced all bootstrap CIs and verdicts (`H1/H5/H6 SUPPORTED`, `H2/H3 NOT_SUPPORTED`, `H4 DESCRIPTIVE_REPORTED`) and diagnosed mathematical root causes:
+     - `H2` `y_bg` failure: rank-16 code in 20D whitened with 4 near-null directions (`0.03%` variance); top-16 truncation drops `y_bg` `0.827 -> 0.583 < PASSIVE_UNIF 0.752`; raw observations beat trained encoder (`23/24` `y2`, `24/24` `y_bg`).
+     - `H3` Era-3 failure: base predictor Era-2 overfit (`0.58 -> 4.06`) frozen in Phase-2; `live_tilt` missing `z_t` (closed-form linear on `(base_pred, action)` yields `5.28 > NO_TILT 4.48`) and Era-3 overfit (`1.68 -> 7.72`); `NO_TILT` improves `s1_r2_post_era3` (`+0.010`, `24/24`); neural arms data-starved on Era 3 (linear `1.30`).
+     - `H4` GRU caveat: `gru.weight_hh_l0` unchanged from init in `25/25` checkpoints (seq_len=1 from zero hidden state = single-step gated MLP).
+- **Open P3 Observations (No Verdict Impact, Preserved Transparently)**:
+  - `H6` hardcoded `True` in evaluator; `offline_inquiry_mean_eig` equals `1/4 ||Δtilt||²` (tilt magnitude, not EIG); H3 retention metrics logged but unused in verdict.
+  - Approved `GRADIENT_REGISTRATION.json` text (`registration_sha256 = c4916b09…`) not committed before run (approved caps preserved in all 25 `RESERVE` records).
+  - `COMMIT` records omit artifact SHA-256 fields (cross-checked via JSON/results files).
+  - Root/results JSONs written with CRLF (`core.autocrlf=true`); LF checkout alters `root_json_sha256` (`.pt` hashes unaffected).
+  - 22/25 `EXTERNAL_PRECOMPUTE` CPU entries round to `0.0` under Windows timer resolution (total `0.000013 CPU-h`).

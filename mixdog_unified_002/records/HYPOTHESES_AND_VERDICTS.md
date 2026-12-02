@@ -1,7 +1,7 @@
 # UFR-002 Hypotheses and Verdicts Registry
 
-- **Authoritative Raw Evidence**: `records/UFR002_NONGRAD_RESULTS.json` (preregistered, seeds `997001–997424`), `records/UFR002_ADVERSARIAL_DIAGNOSTICS.json` (post-hoc controls, seeds `997501–997524`).
-- **Executed New Gradient Steps**: `0`.
+- **Authoritative Raw Evidence**: `records/UFR002_NONGRAD_RESULTS.json` (preregistered non-grad, seeds `997001–997424`), `records/UFR002_ADVERSARIAL_DIAGNOSTICS.json` (post-hoc controls, seeds `997501–997524`), `records/G_MIXDOG_03_RESULTS.json` & `records/g03_roots/` (DEV 24 roots, seeds `998001–998024`), `records/G_MIXDOG_03_SMOKE_RESULT.json` (non-reporting smoke, seed `998025`), `records/G_MIXDOG_03_AUTHORITY_LEDGER.jsonl`.
+- **Executed New Gradient Steps**: `175,200 / 182,400` (`G-MIXDOG-03` completed & permanently locked `COMPLETED_DO_NOT_EXECUTE`; `0.100599 / 0.90 CPU-h`).
 
 ## Non-Gradient Preregistered Hypotheses (`U2-H1`–`U2-H12`)
 
@@ -20,6 +20,16 @@
 | `U2-H11` | `NOT_SUPPORTED` | Active `95.8%/100%` vs Passive `100%/100%` | **PRESERVED FAILURE + D4**: subtle poison (`0.8*true+0.6*drift`, passive corr `0.775`) gives active `54.2%` < passive `91.7%` (cause unverified) |
 | `U2-H12` | `SUPPORTED` *(prereg)* | Convex FFL `-20.2%` vs best single cell; gross poison `1.000` | **DOWNGRADED (D5)**: loses `+557.4%` vs Joint-Additive Ridge; subtle poison CI upper `1.052` (max `1.076`) exceeds `<= 1.05` threshold |
 
-## Proposed Neural Hypotheses (`G3-H1`–`G3-H6`, `G-MIXDOG-03`)
+## Neural Preregistered Hypotheses (`G3-H1`–`G3-H6`, `G-MIXDOG-03` — `COMPLETED_DO_NOT_EXECUTE`)
 
-- Status: `PENDING_USER_APPROVAL` (`0` gradient steps executed). Frozen criteria and evaluator (`experiments/run_g_mixdog_03.py::evaluate_g3_verdicts`) recorded in `records/RESEARCH_PLAN.md` and `docs/05_G_MIXDOG_03_EXECUTION_PROPOSAL_KO.md`.
+- **Frozen Pre-Execution Commit**: `f57f31102b62b2f7ba0e0dfab3b68c71925f2e96`; **DEV Seeds**: `998001–998024` (`n=24`), **Smoke**: `998025` (`2,400` steps).
+- **Independent Post-Audit (`review-ufr002-g03-postaudit`)**: Execution & Integrity **`PASS`** (`25/25` checkpoints re-evaluated with `0` mismatches, `0` additional gradient steps).
+
+| ID | Preregistered Verdict | Key Metric (`n=24` DEV roots) | Audit Qualification / Root-Cause Diagnosis |
+| --- | --- | --- | --- |
+| `G3-H1` | `SUPPORTED` | `min_source_r2 = 0.9611` (`[0.9579, 0.9638]`), `s1_r2 = 0.9615` | Meets `>= 0.90` threshold (fixes G-02 `s1` collapse); raw 16D obs gives `R²=1.000`, so ~3.9% encoder loss remains |
+| `G3-H2` | `NOT_SUPPORTED` | `y2`: `-55.0%` vs `PASSIVE_UNIF`, `-50.1%` vs `GRU`, `-69.6%` vs `UNTRAINED_SPEC` (`24/24`), `-15.1%` vs `PASSIVE_SPEC` (`20/24`); **`y_bg`: `+15.3%` (`[+0.5%, +30.5%]`, `8/24` — FAIL `<= +3%`)** | **PRESERVED FAILURE**: 20D code has effective rank 16; unregularized spectral whitening amplifies 4 near-null dirs (0.03% var). Top-16 truncation drops `y_bg` `0.827 -> 0.583` (`< PASSIVE_UNIF 0.752`). Raw obs beats trained encoder on `y2` (`23/24`) & `y_bg` (`24/24`). |
+| `G3-H3` | `NOT_SUPPORTED` | vs own base: `-12.3%` (`[-16.3%, -8.1%]`, `22/24` — FAIL `< -10%`); vs `NO_TILT`: **`+71.9%` (`[+65.3%, +78.8%]`, `0/24` — FAIL `<= +5%`)**; `offline_inquiry_mean_eig = 3.170` | **PRESERVED FAILURE**: base overfit Era 2 (`0.58 -> 4.06`) & frozen; tilt lacks `z_t` (optimal linear on `(base_pred, a)` gives `5.28 > NO_TILT 4.48`) & overfits Era 3 (`1.68 -> 7.72`); `NO_TILT` improves `s1_r2_post_era3` (`+0.010`, `24/24`); inquiry metric equals `1/4 ||Δtilt||²`. |
+| `G3-H4` | `DESCRIPTIVE_REPORTED` | P1 `y2`: `0.2820` (spec) / `0.4445` (unif) vs `GRU` `0.6689`; P2 `era3`: `NOUS 7.7183` / `NO_TILT 4.4832` vs `GRU 3.8844` (`+98.6%` / `+15.1%`) | Reported honestly; audit notes `GRU` had seq_len=1 from zero state (`weight_hh_l0` unchanged in 25/25 checkpoints = single-step gated MLP). |
+| `G3-H5` | `SUPPORTED` | `24/24` `max_tilt_to_enc=0.0`, `max_y_to_enc=0.0`, `tilt_grad>0`; `0` OPEN/ABORT/CRASH; combined CPU `0.100599 <= 0.90`; `24/24` COMMIT `7,200` steps | Verified end-to-end by runner & independent post-audit (`25/25` checkpoints matched). |
+| `G3-H6` | `SUPPORTED` | `G3-H2` & `G3-H3` preserved verbatim as `NOT_SUPPORTED` | Audit P3 note: evaluator hardcodes `True`, but unmodified frozen thresholds & raw verdicts independently verified. |

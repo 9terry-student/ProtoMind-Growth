@@ -182,7 +182,7 @@ def test_g3_frozen_dry_run_contract_0_steps(tmp_path: Path) -> None:
     assert res["checkpoint_roundtrip"]["ok"] is True
     assert res["checkpoint_roundtrip"]["bytes"] > 1000
     assert len(res["verdict_keys"]) == 6
-    assert res["approval_state"] == "PENDING_USER_APPROVAL"
+    assert res["approval_state"] == "COMPLETED_DO_NOT_EXECUTE"
     assert res["lock_blocked"] is True
     assert len(res["arms"]) == 4
 
@@ -287,11 +287,11 @@ def test_g3_neural_0_step_ownership_live_tilt_and_lock() -> None:
         gru.train_step(None, "G-MIXDOG-03", "gru", opt_g, o_t, a_t, o_next)
     assert gru.model_gradient_steps == 0
 
-    # 5. Live registration file strictly denies G-MIXDOG-03 execution prior to approval
+    # 5. Live registration file permanently denies G-MIXDOG-03 execution after completion
     reg_path = PKG_ROOT / "records" / "GRADIENT_REGISTRATION.json"
     tmp_ledger = PKG_ROOT / "records" / "_test_lock_unused.jsonl"
     ledger = GradientAuthorityLedger(tmp_ledger, reg_path)
-    with pytest.raises(GradientAuthorizationError, match="PENDING_USER_APPROVAL"):
+    with pytest.raises(GradientAuthorizationError, match="COMPLETED_DO_NOT_EXECUTE"):
         ledger.reserve_lease("G-MIXDOG-03", reserved_steps=10, reserved_cpu_h=0.01, run_kind="SMOKE", root_seed=998025)
     assert not tmp_ledger.exists()
 

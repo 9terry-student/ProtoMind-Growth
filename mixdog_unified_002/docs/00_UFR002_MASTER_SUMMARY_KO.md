@@ -1,9 +1,11 @@
-# UFR-002 (00): 총괄 연구 보고서 — **NOUS-ESLS** 비경사 수학·구현·검증·감사 및 `G-MIXDOG-03` 실행 제안
+# UFR-002 (00): 총괄 연구 보고서 — **NOUS-ESLS** 비경사 검증·`G-MIXDOG-03` 실행 결과 및 독립 사후 감사
 
 - **연구 식별자**: `NOUS-JEPA-MIXDOG-UNIFIED-002` (UFR-002)
-- **브랜치**: `research/nous-jepa-mixdog-unified-002` (기준 커밋 `8854dfaa50e13f375fe0f8aa359d2abbcf1a23d3`, `mixdog_unified_001/` 불변 보존)
-- **실행 권한 및 비용 준수**: 신규 gradient 학습 **`0 steps`** (`G-MIXDOG-03` `PENDING_USER_APPROVAL` 잠금 검증 완료), 총 비경사 CPU 사용량 `~0.0025 CPU-h`, 유료 API/과금 `0원`.
-- **기존 자산 보호**: `G-MIXDOG-01`(`CLOSED_DO_NOT_EXECUTE`), `G-MIXDOG-02`(`COMPLETED_DO_NOT_EXECUTE`), UFR-001 ZIP 4종 전면 불변 유지.
+- **브랜치**: `research/nous-jepa-mixdog-unified-002` (기준 커밋 `8854dfaa50e13f375fe0f8aa359d2abbcf1a23d3`, 실행 전 동결 커밋 `f57f31102b62b2f7ba0e0dfab3b68c71925f2e96`, `mixdog_unified_001/` 불변 보존)
+- **실행 권한 및 비용 준수**:
+  - 비경사 단계: `0 steps`, `~0.0055 CPU-h`.
+  - 사용자 승인 `G-MIXDOG-03` DEV 실행 완료 후 영구 잠금(`COMPLETED_DO_NOT_EXECUTE`): 스모크 `998025` (`2,400` steps) + DEV 24루트 `998001–998024` (`172,800` steps) = 총 **`175,200 / 182,400` steps**, 통합 CPU **`0.100599 / 0.90 CPU-h`** (`0` OPEN/ABORT/CRASH), GPU `0.0`, 유료 API/과금 `0원`.
+- **기존 자산 보호**: `G-MIXDOG-01`(`CLOSED_DO_NOT_EXECUTE`), `G-MIXDOG-02`(`COMPLETED_DO_NOT_EXECUTE`), `G-MIXDOG-03`(`COMPLETED_DO_NOT_EXECUTE`), UFR-001 ZIP 4종 및 UFR-002 사전동결 ZIP 불변 유지.
 
 ---
 
@@ -30,8 +32,13 @@
    - **`U2-H10` (사전등록 기준 통과, D3 교란 확인으로 해석 강등)**: 수동 상관 가우시안 정책 대비 `-78.5%` 이득이 나타났으나, 동일 행동 메뉴 무작위 추출 대조군(`Random-Same-Menu`) 추가 검증(D3)에서 능동 EIG vs 동일 메뉴 무작위는 평균 **`-1.15%`**(중앙값 `-0.47%`, `12/24` 승)로 **이득의 거의 전부가 EIG가 아닌 행동 메뉴 범위(coverage) 효과**임을 확인했다.
    - **`U2-H12` (사전등록 기준 통과, D5 구조적 한계 확인으로 해석 강등)**: 볼록 가중 평균 FFL은 단일 동질 세포 대비 `-20.2%` 및 대형 오염 `100%` 격리를 보였으나, 동일 3개 세포의 **공동 가법 릿지(Joint-Additive Ridge)** 대비 **`+557.4%` 열위**였고, 미세 오염(D5)에서는 MSE 비 CI 상한 `1.052`(최대 `1.076`)로 `<= 1.05` 기준을 초과했다. 볼록 평균 FFL은 *상호 배타적 전체 법칙 후보* 결합에는 적합하나 *상보적 가법 하위 법칙* 결합에는 수축 편향을 일으킨다.
 
-5. **차기 신경 학습 경로 `G-MIXDOG-03` 2차 재감사 결함 전량 해소 및 동결 (승인 대기, 0 steps)**:
-   - 1차 감사(`review-ufr002-nongrad`) 및 2차 재감사(`review-ufr002-reaudit`, 비경사 기록 **`APPROVE`**, G-03 동결 `REJECT` 4건: P1-a, P2-a/b/c)의 모든 지적을 반영해 `experiments/run_g_mixdog_03.py`를 재동결했다(전 4개 비교군 Era-2/Era-3 데이터 매칭, 스펙트럼+등방 양쪽 판독기 및 `0`-step `UNTRAINED_RANDOM_ESLS` 대조군, 동결 판정기 `evaluate_g3_verdicts`, 루트별 원자 체크포인트 `records/g03_roots/root_{seed}.json`, CPU 예약 `0.850 <= 0.90 CPU-h`, `offline_inquiry_mean_eig` 정직 표기). 0-step `--mode dry-run-contract`와 `7/7` 단위·계약 테스트를 통과했다.
+5. **승인된 `G-MIXDOG-03` 신경 학습 DEV 24루트 실행 완료·영구 잠금 및 독립 사후 감사 `PASS` (`3/5` 가설 SUPPORTED + `1` 기술 보고, `G3-H2`·`G3-H3` NOT_SUPPORTED 원판정 보존)**:
+   - 동결 커밋 `f57f311` 기준 스모크(`998025`, `2,400` steps)와 DEV 24루트(`998001–998024`, `172,800` steps)를 `175,200 / 182,400` steps·통합 CPU `0.100599 / 0.90 CPU-h`(`0` OPEN/ABORT/CRASH)로 완주하고 `COMPLETED_DO_NOT_EXECUTE`로 영구 잠금했다.
+   - 독립 사후 감사(`review-ufr002-g03-postaudit`)는 **실행·무결성 `PASS`**(`25/25` 체크포인트 재평가 불일치 `0`, 추가 스텝 `0`)를 확정했다.
+   - **통과 항목**: `G3-H1`(`SUPPORTED`, `min_source_r2 = 0.9611`, `s1_r2 = 0.9615` — 단, 16D 원시 관측 `1.000` 대비 `~3.9%` 손실), `G3-H5`(`SUPPORTED`, `24/24` 3-way 소유권·원장·체크포인트 무결성), `G3-H6`(`SUPPORTED`, 실패 원판정 보존), `G3-H4`(`DESCRIPTIVE_REPORTED`).
+   - **정직하게 보존된 실패 및 규명된 원인**:
+     - **`G3-H2` (`NOT_SUPPORTED`)**: `y2` 3개 기준(`vs PASSIVE_UNIF -55.0%`, `vs GRU -50.1%`, `vs UNTRAINED_SPEC -69.6%`, `24/24` 승; 동일 스펙트럼 `vs PASSIVE_SPEC -15.1%`)은 모두 통과했으나 **`y_bg` 무회귀 기준(`<= +3.0%`)을 `+15.3%`(CI `[+0.5%, +30.5%]`)로 미달**했다. 원인은 20D 코드의 실효 랭크가 16이어서 하위 4개 영공간 방향(분산 `0.03%`)이 비정규화 백색화에 의해 증폭된 것이며(상위 16D 절단 시 `y_bg MSE 0.827 → 0.583`로 `PASSIVE_UNIF 0.752` 추월), 현재 환경에서 원시 관측 직접 입력이 학습 인코더를 앞선다는 한계도 규명되었다.
+     - **`G3-H3` (`NOT_SUPPORTED`)**: 분리 `live_tilt`는 자체 기저 대비 `-12.3%`(CI 상한 `-8.1%`, `< -10%` 미달), 미세조정 `NO_TILT` 대비 **`+71.9%` 열위(`0/24` 승)**, `GRU` 대비 `+98.6%` 열위였다. 원인은 (a) Phase-1 기저 예측기의 Era-2 과적합(`train 0.58` vs `test 4.06`) 동결, (b) `live_tilt`의 상태 표현 `z_t` 미입력 병목(`(base_pred, action)` 최적 선형 보정도 `5.28 > NO_TILT 4.48`), (c) Era-3 과적합(`train 1.68` vs `test 7.72`), (d) 인코더 동결의 보존 이득 부재(`NO_TILT`가 오히려 `s1_r2_post_era3`를 `+0.010` 개선)로 규명되었다.
 
 ---
 
@@ -41,6 +48,8 @@
 - `docs/02_UNIFIED_MATH_COUNTEREXAMPLES_AND_PROOFS_KO.md`: 반례 `U2-C1`–`U2-C5`, 정리 `U2-M1`–`U2-M5` 및 유한표본 $\tanh$ e-과정 증명
 - `docs/03_NOUS_ESLS_ARCHITECTURE_KO.md`: NOUS-ESLS 아키텍처 및 G-MIXDOG-03 설계 명세
 - `docs/04_NONGRAD_VERIFICATION_AND_AUDIT_KO.md`: 12개 가설 정량 결과, 독립 감사 및 D1–D5 보완 진단 보고
-- `docs/05_G_MIXDOG_03_EXECUTION_PROPOSAL_KO.md`: 동결된 `G-MIXDOG-03` 신경 학습 실행 제안서 및 승인 요청 항목
-- `records/UFR002_NONGRAD_RESULTS.json` & `records/UFR002_ADVERSARIAL_DIAGNOSTICS.json`: 원시 실험·진단 JSON
-- `records/INDEPENDENT_AUDIT_UFR002.md`: 독립 적대적 감사 기록 및 전 항목 조치 결과
+- `docs/05_G_MIXDOG_03_EXECUTION_PROPOSAL_KO.md`: 실행 전 동결된 `G-MIXDOG-03` 신경 학습 실행 제안서
+- `docs/06_G_MIXDOG_03_RESULTS_AND_POSTAUDIT_KO.md`: `G-MIXDOG-03` DEV 24루트 최종 결과, 실패 원인 진단 및 독립 사후 감사 보고서
+- `records/UFR002_NONGRAD_RESULTS.json`, `records/UFR002_ADVERSARIAL_DIAGNOSTICS.json`, `records/G_MIXDOG_03_RESULTS.json`, `records/G_MIXDOG_03_SMOKE_RESULT.json`, `records/G_MIXDOG_03_AUTHORITY_LEDGER.jsonl`: 원시 실험·진단·권한 원장
+- `records/g03_roots/` (`24`개 루트 JSON) & `records/g03_checkpoints/` (`25`개 Phase-1/Phase-2 `.pt` 체크포인트)
+- `records/INDEPENDENT_AUDIT_UFR002.md`: 전 라운드 독립 적대적 감사 기록 (사전 4라운드 + 사후 감사 `PASS`)

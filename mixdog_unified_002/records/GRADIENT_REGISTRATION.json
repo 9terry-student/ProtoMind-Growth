@@ -1,7 +1,7 @@
 {
   "study": "NOUS-JEPA-MIXDOG-UNIFIED-002",
   "date_kst": "2026-12-02",
-  "status": "UFR002_NONGRAD_PREPARATION_G_MIXDOG_03_PENDING_APPROVAL",
+  "status": "UFR002_G_MIXDOG_03_COMPLETED_LOCKED_DO_NOT_EXECUTE",
   "inherited_prior_gradient_authority": false,
   "prior_ufr001_paths_closed": {
     "G-MIXDOG-01": "CLOSED_DO_NOT_EXECUTE (UFR-001)",
@@ -27,8 +27,17 @@
       ],
       "authority_ledger": "mixdog_unified_002/records/G_MIXDOG_03_AUTHORITY_LEDGER.jsonl",
       "lock_enforced": true,
-      "approval_state": "PENDING_USER_APPROVAL",
-      "executed_gradient_steps": 0,
+      "approval_state": "COMPLETED_DO_NOT_EXECUTE",
+      "approved_by_user_date_kst": "2026-12-02",
+      "approved_base_commit": "3771d6cdd36bd4b9d99352155cdeebbd38f3c332",
+      "pre_execution_freeze_commit": "f57f31102b62b2f7ba0e0dfab3b68c71925f2e96",
+      "approved_dev_seeds": "998001-998024",
+      "approved_smoke_seed_non_reporting": 998025,
+      "approved_total_roots": 24,
+      "approved_step_cap_per_model": 2000,
+      "approved_total_steps_cap": 182400,
+      "approved_cpu_hours_cap": 0.90,
+      "executed_gradient_steps": 175200,
       "objective": "Verify lossless full-rank neural representation with endogenous coordinate-free Continuous Spectral Metric Transport (controlled against untrained random encoder and matched spectral/uniform readouts), detached live predictive tilt under matched Era-2/Era-3 data with offline inquiry disagreement signal, and matched comparison against a strong tuned residual GRU baseline",
       "gradient_ownership": {
         "encoder_params": "owned by opt_enc (observable-grounded loss + lossless reconstruction/predictive consistency + innovation residual loss); ZERO evaluator context_ids or y labels",

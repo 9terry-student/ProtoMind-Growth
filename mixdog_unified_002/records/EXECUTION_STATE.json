@@ -3,22 +3,48 @@
   "date_kst": "2026-12-02",
   "branch": "research/nous-jepa-mixdog-unified-002",
   "base_commit_ufr001": "8854dfaa50e13f375fe0f8aa359d2abbcf1a23d3",
-  "stage": "NONGRAD_COMPLETE_AUDIT_FIXED_AWAITING_G03_USER_APPROVAL",
-  "executed_new_gradient_steps": 0,
+  "pre_execution_freeze_commit": "f57f31102b62b2f7ba0e0dfab3b68c71925f2e96",
+  "stage": "UFR002_G_MIXDOG_03_COMPLETED_AUDITED_LOCKED",
+  "executed_new_gradient_steps": 175200,
   "prior_paths_locked": {
     "G-MIXDOG-01": "CLOSED_DO_NOT_EXECUTE",
-    "G-MIXDOG-02": "COMPLETED_DO_NOT_EXECUTE"
+    "G-MIXDOG-02": "COMPLETED_DO_NOT_EXECUTE",
+    "G-MIXDOG-03": "COMPLETED_DO_NOT_EXECUTE"
   },
-  "proposed_path_status": {
+  "g_mixdog_03_status": {
     "path_id": "G-MIXDOG-03",
-    "approval_state": "PENDING_USER_APPROVAL",
+    "approval_state": "COMPLETED_DO_NOT_EXECUTE",
     "frozen_runner": "mixdog_unified_002/experiments/run_g_mixdog_03.py",
-    "dry_run_contract_passed": true,
-    "ledger_file_exists": false,
+    "smoke_seed": 998025,
+    "smoke_steps": 2400,
+    "dev_seeds": "998001-998024",
+    "dev_roots_completed": 24,
+    "dev_steps": 172800,
+    "total_steps_executed": 175200,
+    "total_steps_cap": 182400,
+    "max_model_steps_executed": 1800,
+    "max_model_steps_cap": 2000,
+    "total_combined_cpu_h": 0.100599,
+    "cpu_hours_cap": 0.90,
+    "ledger_records": 75,
+    "ledger_tip_sha256": "f1109e42c21c50884c75c69e9f03757ff916a7e28115c507ca5808a2e2809776",
+    "open_leases": 0,
+    "aborted_or_crashed_steps": 0,
+    "checkpoints_saved": 25,
+    "verdicts": {
+      "G3-H1_lossless_fullrank_neural_source_preservation": "SUPPORTED",
+      "G3-H2_coordinate_free_neural_spectral_transport": "NOT_SUPPORTED",
+      "G3-H3_live_tilt_closed_loop_era3_gain": "NOT_SUPPORTED",
+      "G3-H4_strong_gru_matched_comparison": "DESCRIPTIVE_REPORTED",
+      "G3-H5_strict_3way_ownership_and_ledger_integrity": "SUPPORTED",
+      "G3-H6_honest_failure_preservation": "SUPPORTED"
+    },
     "audit_status": {
       "round1_review_ufr002_nongrad": "CONDITIONAL_APPROVE_NONGRAD / REJECT_G03",
-      "round2_review_ufr002_reaudit": "APPROVE_NONGRAD / REJECT_G03_FREEZE (P1-a, P2-a/b/c fixed post-R2)",
-      "round3_review_ufr002_g03_freeze": "FAIL (2 P2 + 2 P3: G3-H5 ledger wiring, save-before-commit order, single-thread torch, Phase-1 Era-2 eval; all fixed & verified by Lead)"
+      "round2_review_ufr002_reaudit": "APPROVE_NONGRAD / REJECT_G03_FREEZE (fixed)",
+      "round3_review_ufr002_g03_freeze": "FAIL (2 P2 + 2 P3 fixed)",
+      "prefreeze_review_ufr002_prefreeze_final": "PASS",
+      "postaudit_review_ufr002_g03_postaudit": "PASS (25/25 checkpoints re-evaluated 0 mismatches, 0 extra steps, 0 P1/P2)"
     }
   },
   "nongrad_results": {
@@ -33,8 +59,7 @@
     ]
   },
   "next_actions": [
-    "Generate SHA256SUMS.txt, commit & push branch research/nous-jepa-mixdog-unified-002 to GitHub",
-    "Sync UFR-002 deliverables + executable ZIP to Google Drive UNIFIED_FOUNDATIONAL_RESEARCH_002 without touching UFR-001 ZIPs",
-    "Await explicit user approval before unlocking G-MIXDOG-03"
+    "All UFR-002 non-gradient and approved G-MIXDOG-03 DEV work is complete, audited, and permanently locked.",
+    "Any follow-up gradient path (e.g. truncated/regularized spectral transport or state-conditioned gated tilt on multi-step nonlinear worlds) requires separate registration, independent pre-freeze audit, and explicit user authorization."
   ]
 }
