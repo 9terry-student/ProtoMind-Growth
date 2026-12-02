@@ -1,0 +1,3099 @@
+{
+  "run": {
+    "schema_version": 1,
+    "mode": "forensics",
+    "reporting_status": "NON_REPORTING",
+    "roots": [
+      2300124,
+      2300125,
+      2300126,
+      2300127,
+      2300128,
+      2300129,
+      2300130,
+      2300131,
+      2300132,
+      2300133,
+      2300134,
+      2300135
+    ],
+    "git_head": "0e8b54b328578e4109cc0c8d0aec6b366ee20159",
+    "frozen_dependencies": {
+      "mixdog_phase1_single_tool": "234d1f50412973fd51d59efcd1d30e8ecdc6dee7",
+      "mixdog_phase1_single_tool_002": "0e8b54b328578e4109cc0c8d0aec6b366ee20159"
+    },
+    "versions": {
+      "python": "3.13.2",
+      "numpy": "2.5.3",
+      "scipy": "1.18.1"
+    },
+    "source_sha256": {
+      "mixdog_phase1_single_tool/core/co_jepa_acor.py": "136218fc7dec879d9a1bf85f7dd5edd13e2cf6d7d7c45ad1a51ed56c0f1b6112",
+      "mixdog_phase1_single_tool/core/types.py": "9695ac5b3bb2cf0051a5722e07e9632c5ff0240dd8a320ad7c556cdff8306127",
+      "mixdog_phase1_single_tool/eval/baselines_nongrad.py": "83183840951cefbebcd1ebbf168003aaf1e5749e864286d4f55eb0e8a89d48b9",
+      "mixdog_phase1_single_tool/eval/metrics.py": "61953b3c6a36301a21fd124ce0b4366cb1241c7556d5e05a05233b629f726ecd",
+      "mixdog_phase1_single_tool/eval/scalar_worlds.py": "6386b44486e8cadaf92fc791b1f99cb5803dba75142dafb84d823e641c336aec",
+      "mixdog_phase1_single_tool_002/core/lc_jepa.py": "24e48fa028929d74f58766e4da447ab09b7cb63a1e3a9889ed98350776fccfe7",
+      "mixdog_phase1_single_tool_002/eval/ngv_eval.py": "3cb94e30001043624be940a68ef91b3ff8b995992376dd5d07f5f1bbb4bdc96b",
+      "mixdog_phase1_single_tool_002/eval/p1st002_worlds.py": "d28f2aecbcc3b592e3a5ca0b5734b33f5e63f24fe85a3f13db6e30e157b2c754",
+      "mixdog_phase1_single_tool_002/experiments/run_p1st002_ngv.py": "a982ab63a8038618e348d4c1eb962d8dabb8515fbd92dcbbecb46edae3657b4e",
+      "mixdog_phase1_single_tool_003/core/lc2.py": "a8f058e9fa7c2013345d2c8de361ac18e93c96f73e5f2c0b6499e43f5c79795b",
+      "mixdog_phase1_single_tool_003/docs/01_LC2_SIMPLIFICATION_IDENTIFIABILITY_AND_MISMATCH_KO.md": "a13f8863f882ab87170df5ae3cba3730637e166634fa8e1c8de9ddbab6e21e45",
+      "mixdog_phase1_single_tool_003/eval/lc2_eval.py": "3c813c13450cfbdaa50d5b3e079dadcda9b92ae5fcc06dbc714bb15a65851fd6",
+      "mixdog_phase1_single_tool_003/eval/lc2_worlds.py": "ab0170dad5a92fce5b75b6344624937888f6212ad4835f24ca28016a300b56c3",
+      "mixdog_phase1_single_tool_003/experiments/f12_geometry_structure.py": "eefdd12983c3ff34fa19c18ae71accca1d016cd9bcecff362ea8db6713b3ea08",
+      "mixdog_phase1_single_tool_003/experiments/run_lc2.py": "27239953f6a8d87a787bc50907e99ea6ca50a0ad826e69997779deac7d89482a",
+      "mixdog_phase1_single_tool_003/records/SEED_REGISTRY.json": "7d6e930ab5faaaef149dda79f47d5c6c1efb65e6cfbcf982df5e9c207c9039e4",
+      "mixdog_phase1_single_tool_003/results/f11_noise_residuals_nonreporting.json": "2c7b0790c4a746864d7bc7d1edb618cea2ad3379c1924d3d87853aa6b23b8827"
+    },
+    "learner_seed": 2300501,
+    "bootstrap_seed": 2300502,
+    "bootstrap_resamples": 2000,
+    "thread_env": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1"
+    },
+    "gradient_steps": 0,
+    "origin": {
+      "architecture": "EXTERNAL_RESEARCH_AGENT",
+      "priors": "HUMAN_SPECIFIED_PRIOR",
+      "fit": "CORE_GENERATED",
+      "scoring": "EVALUATOR_ONLY"
+    },
+    "structure_folds": 5,
+    "penalties": [
+      null,
+      0.1,
+      0.01,
+      0.001,
+      0.0001,
+      1e-05
+    ],
+    "ar1_inference": true
+  },
+  "timing": {
+    "shared_cpu_hours": 0.2671701388888889,
+    "shared_execution_id": "f12-f15"
+  },
+  "worlds": {
+    "SOW1_s001": {
+      "crossfit_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_split_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "crossfit_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "single_split_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "crossfit_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "paired_rejection_rate_difference": {
+        "n_valid": 12,
+        "n_total": 12,
+        "mean": 0.0,
+        "lo": 0.0,
+        "hi": 0.0
+      },
+      "roots": [
+        {
+          "root": 2300124,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.024411754197979408,
+            -0.0009833312596364981,
+            -0.05349209666893954,
+            -0.029418189872166385,
+            -0.009534732462675463,
+            -0.005898094134459681
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.02546115432808636,
+            -0.09653539020792938,
+            -0.14658740246321858,
+            -0.0824026864526024,
+            -0.06365736852228661,
+            -0.029722253550270087
+          ]
+        },
+        {
+          "root": 2300125,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.0746737262483428,
+            -0.008773152620532855,
+            -0.03297378952823295,
+            -0.016973610565866944,
+            -0.03026182985822374,
+            -0.025355806456494514
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.14225464700654836,
+            -0.10919356136120802,
+            -0.06216617191603672,
+            -0.11457006033247731,
+            -0.055814000545874605,
+            -0.008502288761936838
+          ]
+        },
+        {
+          "root": 2300126,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.04499869927349131,
+            -0.08623955721117567,
+            -0.005187350663903234,
+            -0.017228888340497184,
+            -0.08654111930133106,
+            -0.03239780920221916
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.14284988227560125,
+            -0.06470211023207273,
+            -0.16886962420930604,
+            0.001302017183207416,
+            -0.17676641407356578,
+            -0.059758903770731474
+          ]
+        },
+        {
+          "root": 2300127,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.010687998122079672,
+            -0.05896559987875479,
+            -0.028458860853689802,
+            -0.06746334123697414,
+            -0.01525095670764973,
+            -0.009618896006014907
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.02918709254871517,
+            -0.06260249107346522,
+            -0.019431251188756226,
+            -0.10573032830081687,
+            -0.10687428731447046,
+            -0.02059303255853452
+          ]
+        },
+        {
+          "root": 2300128,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.02801310959590638,
+            -0.005845882165662674,
+            -0.08576958273360698,
+            -0.015609310814599025,
+            -0.011652629984396447,
+            -0.007984367930202317
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.02267680569664437,
+            -0.024867667690863283,
+            -0.024296256678644355,
+            0.006271726967279948,
+            -0.17206391174470892,
+            -0.08398181900644668
+          ]
+        },
+        {
+          "root": 2300129,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.01094809077690577,
+            -0.017392378181009617,
+            -0.01882942461821029,
+            -0.01568499869083027,
+            -0.019236715824720165,
+            -0.04557941001042788
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.020782364066393572,
+            -0.0734526396710719,
+            -0.09351757877129753,
+            -0.1903062127026377,
+            -0.08190274020258723,
+            -0.02901282688977238
+          ]
+        },
+        {
+          "root": 2300130,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            0.0036765536508073736,
+            0.006874655336141022,
+            -0.013803440653858697,
+            -0.052764441793051724,
+            -0.05332222609265038,
+            -0.02677208153482746
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.09764254634429186,
+            -0.17778736150922397,
+            -0.007327763298711469,
+            -0.027640818927746405,
+            -0.1356149248717123,
+            -0.03453264671881255
+          ]
+        },
+        {
+          "root": 2300131,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.030967507922635376,
+            -0.03906322518710234,
+            -0.015668166468773885,
+            0.0009079940106595909,
+            -0.12187768018342951,
+            -0.03883590670715751
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.10135658813723242,
+            0.08496012648683614,
+            -0.11293584653452704,
+            -0.012668729166786815,
+            -0.04007417051669729,
+            -0.0015264211902563218
+          ]
+        },
+        {
+          "root": 2300132,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            0.0018336730112954026,
+            -0.034573510512948186,
+            -0.06137707996667154,
+            -0.02917936435343948,
+            -0.05377119613582359,
+            -0.016879612101261415
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.06780164528028192,
+            -0.07085266401046489,
+            -0.09638169618493833,
+            0.02618675452276977,
+            -0.048659182652953964,
+            -0.1570753171196365
+          ]
+        },
+        {
+          "root": 2300133,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.019200719915535305,
+            -0.016996252102705556,
+            -0.006447688402655744,
+            -0.0029731047409851385,
+            -0.03647213504014554,
+            -0.03826702033859902
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.03243095303852487,
+            -0.11792367965399285,
+            -0.0018935349078591217,
+            -0.11220575245610791,
+            -0.17659084676535522,
+            -0.05764697711374465
+          ]
+        },
+        {
+          "root": 2300134,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.038920018144738916,
+            -0.006470773875303036,
+            -0.014155020595983676,
+            -0.027238799447854383,
+            -0.05736574570650772,
+            -0.0270978248270453
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.02961948187755374,
+            -0.10994563124527422,
+            -0.019335944396782524,
+            -0.05422704445479672,
+            -0.013184218698974622,
+            -0.1323573256563981
+          ]
+        },
+        {
+          "root": 2300135,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.054775164170644014,
+            -0.021035840569878204,
+            -0.0590371087542427,
+            -0.0612637665692095,
+            -0.03148975510471578,
+            -0.00855237372657471
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.2639105814052351,
+            -0.12165292762335833,
+            -0.227253084438863,
+            0.0033565829599253205,
+            -0.1261539903131155,
+            -0.03775800603729289
+          ]
+        }
+      ]
+    },
+    "SOW1_s008": {
+      "crossfit_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_split_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "crossfit_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "single_split_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "crossfit_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "paired_rejection_rate_difference": {
+        "n_valid": 12,
+        "n_total": 12,
+        "mean": 0.0,
+        "lo": 0.0,
+        "hi": 0.0
+      },
+      "roots": [
+        {
+          "root": 2300124,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.020515933861383836,
+            -0.022529150690523914,
+            -0.05113569531880249,
+            -0.04145216387350629,
+            -0.022635580067661563,
+            -0.09757671496361878
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.10186376267838966,
+            -0.08575810881603702,
+            -0.2627481063381572,
+            -0.1529146486029733,
+            -0.03246775617859916,
+            -0.1304090944660432
+          ]
+        },
+        {
+          "root": 2300125,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.04037739560916193,
+            -0.03926798545808508,
+            -0.10588654696358273,
+            -0.09447775560507758,
+            -0.05475955985760275,
+            -0.04569692360596926
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.19921130973578513,
+            -0.1659140192608349,
+            -0.02106238832230194,
+            -0.08269470212198336,
+            -0.060265674791322846,
+            -0.10266164129838896
+          ]
+        },
+        {
+          "root": 2300126,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.07689906521548966,
+            -0.0465134659714714,
+            -0.08262212071217702,
+            -0.084615813579994,
+            -0.08834936513467434,
+            -0.07092743044836675
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.04316357791952744,
+            -0.050925598830275816,
+            -0.23833717329777881,
+            -0.08410937605089383,
+            -0.20705706312640598,
+            -0.23465683669148782
+          ]
+        },
+        {
+          "root": 2300127,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.006152797460994412,
+            -0.04725143055690689,
+            -0.06615707323800227,
+            -0.0426714529391677,
+            -0.03174375316184905,
+            -0.05648058829681194
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.09024521567565635,
+            -0.058091385997244,
+            -0.03460743382072788,
+            -0.018404898911123468,
+            -0.07109089886878446,
+            -0.001783534836592509
+          ]
+        },
+        {
+          "root": 2300128,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.1047256088125932,
+            -0.07461850729806112,
+            -0.04345984904829478,
+            -0.08795805301255537,
+            -0.06441967643795057,
+            -0.014389172718256234
+          ],
+          "single_per_action_log_ratio_lo": [
+            0.014580575994094847,
+            -0.03137065351758802,
+            -0.04498073552166126,
+            -0.06410858906282994,
+            -0.022090532737654305,
+            -0.070473572964114
+          ]
+        },
+        {
+          "root": 2300129,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.03732303975098192,
+            -0.08631524779825393,
+            -0.053858640539735936,
+            -0.047498193398247124,
+            -0.022192986431922208,
+            -0.07330864017697447
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.16043704354660582,
+            -0.018628085925711316,
+            -0.1910734514041742,
+            -0.06753609780501323,
+            -0.08532295815737245,
+            -0.042881574628003814
+          ]
+        },
+        {
+          "root": 2300130,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.022111196914639274,
+            -0.011374487871678716,
+            -0.04946090672540378,
+            -0.051961716787931135,
+            0.00047796524710106184,
+            -0.036425634823677784
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.02072948812362087,
+            -0.15230088870891761,
+            -0.1292500506879464,
+            -0.025516086629844194,
+            -0.04042575122090462,
+            -0.09762785769019877
+          ]
+        },
+        {
+          "root": 2300131,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.02474955994572856,
+            -0.025220134486531372,
+            -0.04379331724948653,
+            -0.10026717383912657,
+            -0.030023043892496135,
+            -0.0556323323945994
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.054674190869463735,
+            -0.06972598035521672,
+            -0.0378226682475327,
+            -0.04751303443293898,
+            -0.06936329107862108,
+            -0.1190901018051079
+          ]
+        },
+        {
+          "root": 2300132,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.04866570865017521,
+            -0.015260338960419272,
+            -0.04424607209782041,
+            -0.06905202148819116,
+            -0.08929726843366201,
+            -0.058583672917700974
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.02361884785341241,
+            0.004931018649792092,
+            -0.03167045792227184,
+            -0.09282832215042862,
+            -0.1425615007146421,
+            -0.009857681790616595
+          ]
+        },
+        {
+          "root": 2300133,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.05342800329059848,
+            -0.04060169317557446,
+            -0.0451489400301288,
+            -0.03582045021392485,
+            -0.01596754591606095,
+            -0.014832734406756453
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.03382215439365147,
+            -0.06330165662499326,
+            -0.05902058118098498,
+            -0.036529969677927786,
+            -0.05431362618173017,
+            -0.09016752669960561
+          ]
+        },
+        {
+          "root": 2300134,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.013118275440991607,
+            -0.06422250289711909,
+            -0.0425602765991529,
+            -0.02064116041204855,
+            -0.034293188042753116,
+            -0.03635986364999939
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.1530576079566746,
+            -0.014568530487794405,
+            -0.12503304677349997,
+            -0.06550456760582134,
+            -0.3660193806503158,
+            -0.36722114076387796
+          ]
+        },
+        {
+          "root": 2300135,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.04821216218453745,
+            -0.11191880197906105,
+            -0.058859502544014994,
+            -0.052834968048814344,
+            -0.029714719609701377,
+            -0.03629209895538091
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.12151516083773209,
+            -0.20410554928342073,
+            0.045273398776859534,
+            -0.27719213625240713,
+            -0.10193139081857043,
+            -0.16870158369423152
+          ]
+        }
+      ]
+    },
+    "SOW2_s001": {
+      "crossfit_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_split_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "crossfit_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "single_split_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "crossfit_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "paired_rejection_rate_difference": {
+        "n_valid": 12,
+        "n_total": 12,
+        "mean": 0.0,
+        "lo": 0.0,
+        "hi": 0.0
+      },
+      "roots": [
+        {
+          "root": 2300124,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.06923708180256034,
+            -0.06801821570500494,
+            -0.04090139273492845,
+            -0.07073901436335872,
+            -0.03455263485506612,
+            -0.042808025554126584
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.08905810645056779,
+            -0.1856411420211196,
+            -0.17738226864952583,
+            -0.13387353171299785,
+            -0.028838876796948167,
+            -0.09227217787691783
+          ]
+        },
+        {
+          "root": 2300125,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.08778980399592834,
+            -0.15303950729023189,
+            -0.07724123533052943,
+            -0.04400180951988015,
+            -0.15843935066507295,
+            -0.0138438714903949
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.11668173077796529,
+            -0.2038332758899921,
+            -0.20596973321941361,
+            -0.081322762448222,
+            -0.3276865599167078,
+            -0.05795829833744341
+          ]
+        },
+        {
+          "root": 2300126,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.10865995790164233,
+            -0.11655335463670156,
+            -0.04755238996203296,
+            -0.05870951979387633,
+            -0.04242772876583159,
+            -0.031821952030440664
+          ],
+          "single_per_action_log_ratio_lo": [
+            0.003295940706808583,
+            -0.21281177524804648,
+            -0.16924694101456472,
+            -0.06552947156455874,
+            -0.06325554777920575,
+            -0.05395486589716776
+          ]
+        },
+        {
+          "root": 2300127,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.02119905846591139,
+            -0.10907484173380895,
+            -0.004292848281827126,
+            -0.1281118773711668,
+            -0.022754624547426057,
+            -0.01814952866102336
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.019311533378745853,
+            -0.02351098170105393,
+            -0.02660395537868031,
+            -0.028427966098809584,
+            -0.027893836633749853,
+            -0.02580195495767331
+          ]
+        },
+        {
+          "root": 2300128,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.21185064140235996,
+            -0.09737610571022191,
+            -0.005243767819131318,
+            -0.06386740873480781,
+            -0.04981826284617126,
+            -0.021604677655698908
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.29203164971176454,
+            -0.07713298904890452,
+            -0.01806218447846393,
+            -0.3630345403225926,
+            -0.019890140551834128,
+            -0.08434249084942588
+          ]
+        },
+        {
+          "root": 2300129,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.1484727549209239,
+            -0.01918431985106275,
+            -0.06958011186500075,
+            -0.04094326585146846,
+            -0.015131795457718695,
+            -0.026453469763956166
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.09039046431448006,
+            -0.008846452902616904,
+            -0.21963539364483492,
+            -0.04237526250778967,
+            -0.020729532710076062,
+            -0.11443390613764733
+          ]
+        },
+        {
+          "root": 2300130,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.0795767452829782,
+            -0.11302890380296603,
+            -0.01570604901598903,
+            -0.1579492986805612,
+            -0.06365877635191301,
+            -0.06668714906234716
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.01205633663574152,
+            -0.05048811578378766,
+            -0.026889960963503136,
+            -0.23294496659045014,
+            -0.12472355809232179,
+            -0.10494018295938808
+          ]
+        },
+        {
+          "root": 2300131,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.0530298264811979,
+            -0.036810171307199956,
+            -0.07642704536546333,
+            -0.02492599819987779,
+            -0.0056837001388585886,
+            -0.04629669917216139
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.28455408095915063,
+            -0.03512503141485269,
+            -0.05712483916787593,
+            -0.01301490963373138,
+            -0.2338766757257362,
+            -0.109584206083689
+          ]
+        },
+        {
+          "root": 2300132,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.05332141136895324,
+            -0.16530545309270142,
+            -0.06366709013700877,
+            -0.06888756824748896,
+            -0.013746327284932872,
+            0.016558316555474527
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.04583513396111664,
+            -0.47169294232386705,
+            -0.17634888787835376,
+            -0.21787184144726507,
+            -0.019131837744644404,
+            -0.034726107690239066
+          ]
+        },
+        {
+          "root": 2300133,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.019742380838384255,
+            -0.020290151382749807,
+            -0.04838802436386945,
+            -0.060008747291453564,
+            -0.04406746988444235,
+            -0.11469238011127665
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.03798889780297617,
+            -0.18127224013212964,
+            -0.3331079643301905,
+            -0.21173705881358854,
+            0.013258904493760099,
+            -0.20253553511990913
+          ]
+        },
+        {
+          "root": 2300134,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.03500134518067846,
+            -0.06682412021985437,
+            -0.03765501953505832,
+            -0.051725006114371634,
+            -0.024909138201343165,
+            -0.05091096126825608
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.1845072442118752,
+            -0.2139730316736995,
+            -0.01095370659564255,
+            -0.07023352530577286,
+            -0.06313841634044277,
+            0.008657350913507588
+          ]
+        },
+        {
+          "root": 2300135,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.06076465800933385,
+            -0.032832268207599886,
+            -0.021083988147280318,
+            -0.10339498949928044,
+            -0.08264028975924413,
+            -0.07640314729641037
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.1285654628695408,
+            -0.00921608566827404,
+            -0.041646643884257366,
+            -0.32025606526732203,
+            -0.061487452852511046,
+            -0.1704117474085642
+          ]
+        }
+      ]
+    },
+    "SOW3_s001": {
+      "crossfit_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_split_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "crossfit_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "single_split_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "crossfit_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "paired_rejection_rate_difference": {
+        "n_valid": 12,
+        "n_total": 12,
+        "mean": 0.0,
+        "lo": 0.0,
+        "hi": 0.0
+      },
+      "roots": [
+        {
+          "root": 2300124,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.1515679982666554,
+            -0.06825081250087027,
+            0.015449129676583724,
+            -0.039387734440263646,
+            -0.31304763516739087,
+            -0.04680827125896304
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.03849224717184801,
+            -0.0948273150386073,
+            -0.05342215924356839,
+            -0.15070931180763025,
+            -0.26193489069925724,
+            -0.05293919468979673
+          ]
+        },
+        {
+          "root": 2300125,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.011407607006462112,
+            -0.0875197095642719,
+            -0.02416287471972506,
+            -0.13255825815161423,
+            -0.1336809161348433,
+            -0.13156010011775615
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.04299371858095267,
+            -0.03679533579282227,
+            -0.07328662680188697,
+            -0.2075584797146369,
+            -0.23226106697996457,
+            -0.1977652022827476
+          ]
+        },
+        {
+          "root": 2300126,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.052011616083032584,
+            -0.16949893786616196,
+            -0.1834266881189372,
+            -0.07193245790041074,
+            -0.09780247424384887,
+            -0.05900868390304505
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.11279332479898797,
+            -0.05264747520662316,
+            -0.20359379953745743,
+            -0.10900797312273487,
+            0.06755492863745653,
+            -0.2683621673453682
+          ]
+        },
+        {
+          "root": 2300127,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.1081019176624468,
+            -0.19665391916219666,
+            -0.04144818785200815,
+            -0.24000809195883474,
+            -0.13394666359837548,
+            -0.15184375953428675
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.09082327101051457,
+            -0.5527971977750413,
+            -0.13616260165182661,
+            -0.09672680399325811,
+            -0.46177256877277784,
+            -0.018497566944365555
+          ]
+        },
+        {
+          "root": 2300128,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.015054772726051819,
+            -0.03097850771866454,
+            -0.1164355894608872,
+            -0.311059135005023,
+            -0.05356232414912961,
+            -0.06680961104127629
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.30718616801969295,
+            -0.10653163005761451,
+            -0.13572262800563087,
+            -0.24298453499092368,
+            -0.15234511844509616,
+            -0.6989300326666249
+          ]
+        },
+        {
+          "root": 2300129,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.18630778547871973,
+            -0.07842231020892682,
+            -0.07547823583823833,
+            -0.07323279783885883,
+            -0.11199858456812511,
+            -0.19500738203464968
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.564287477250297,
+            -0.1219835212919196,
+            -0.313641659904687,
+            -0.1168036315156221,
+            -0.3127284554856306,
+            -0.9282563267796328
+          ]
+        },
+        {
+          "root": 2300130,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.04331934547816898,
+            -0.057332310673717336,
+            -0.24613862718290927,
+            -0.19444769207099916,
+            -0.08050963782084565,
+            -0.07933235690296667
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.016320192310605084,
+            -0.053890618864852635,
+            -0.26467992507732624,
+            -0.0034836023325697037,
+            -0.29376781180320444,
+            -0.570875950713877
+          ]
+        },
+        {
+          "root": 2300131,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            0.06743661635269542,
+            -0.3234108620901171,
+            -0.22300628151545246,
+            -0.06330597281705497,
+            -0.10262065146555212,
+            -0.12371059773144635
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.44934688536651446,
+            -0.08742231095076498,
+            -0.20577354795013775,
+            -0.36411086293560996,
+            -0.3357286318770327,
+            -0.9137519497967854
+          ]
+        },
+        {
+          "root": 2300132,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.1699776894760695,
+            -0.02791389787807071,
+            -0.10759194924007495,
+            -0.05651058686131143,
+            -0.04954772262386034,
+            -0.14811975541188402
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.0720578970460153,
+            -0.06319352628452529,
+            -0.13021914825482575,
+            -0.11151963319587856,
+            -0.6047823858367456,
+            -0.27453032860176885
+          ]
+        },
+        {
+          "root": 2300133,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.05988556880424881,
+            -0.07571084182778158,
+            0.006096863896571738,
+            -0.11136920522578539,
+            -0.06553836513613207,
+            -0.12341896776575623
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.27425739782811775,
+            -0.1377797700809386,
+            -0.04875704536974482,
+            -0.5506006068697453,
+            -0.17209334374367713,
+            -0.42409525537066955
+          ]
+        },
+        {
+          "root": 2300134,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.10501732387872119,
+            -0.1215309516896071,
+            -0.2998851493238881,
+            -0.08632732944473556,
+            -0.11864073987244887,
+            -0.18918239894154668
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.022388350554046678,
+            -0.35052555225273174,
+            -0.3067243764077182,
+            -0.3128745368293281,
+            -0.01981424481977275,
+            -0.43664320972577364
+          ]
+        },
+        {
+          "root": 2300135,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.08224621907307822,
+            -0.10262043712518179,
+            -0.14559005981957854,
+            -0.0993088442933777,
+            -0.04962889895769325,
+            -0.009172710662286318
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.02659721219795871,
+            -0.1788758422325273,
+            -0.7360116341208924,
+            -0.02849083290947168,
+            -0.1628876962951107,
+            -0.13943412488634144
+          ]
+        }
+      ]
+    },
+    "SOW5_k1_s001": {
+      "crossfit_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_split_rejection": {
+        "k": 4,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.3333333333333333,
+        "lo": 0.09924609114958328,
+        "hi": 0.6511244935811844
+      },
+      "crossfit_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "single_split_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "crossfit_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_rejection_given_test_ran": {
+        "k": 4,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.3333333333333333,
+        "lo": 0.09924609114958328,
+        "hi": 0.6511244935811844
+      },
+      "paired_rejection_rate_difference": {
+        "n_valid": 12,
+        "n_total": 12,
+        "mean": -0.3333333333333333,
+        "lo": -0.5833333333333334,
+        "hi": -0.08333333333333333
+      },
+      "roots": [
+        {
+          "root": 2300124,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.15863257626453614,
+            0.08593423156578964,
+            -0.04741300701128597,
+            -0.12208211551830327,
+            -0.0685215764263142,
+            -0.09220011925563175
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.25058803231028043,
+            -0.11984478249521706,
+            -0.10422528639545611,
+            -0.3086369551807417,
+            -0.06685821594770705,
+            -0.15028935696995233
+          ]
+        },
+        {
+          "root": 2300125,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.01979955782196803,
+            -0.21485663273978303,
+            -0.025050836756673068,
+            -0.02475370009568294,
+            -0.07556425184515914,
+            -0.07001616156409984
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.07127598859274685,
+            -0.27996393831434296,
+            -0.11518315045996237,
+            0.026667802300353954,
+            -0.22715198178909213,
+            -0.38794401295034026
+          ]
+        },
+        {
+          "root": 2300126,
+          "cross_status": "APPROVED",
+          "single_status": "STRUCTURE_REJECTED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.04796716450487954,
+            -0.14799446352263743,
+            -0.08346774836366685,
+            -0.11008929725658079,
+            -0.045819119919518564,
+            -0.030024522983373235
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.0959209725663845,
+            0.3629150997973323,
+            -0.4848452955001593,
+            -0.10419545031964601,
+            -0.21796031898686746,
+            -0.024399527045547997
+          ]
+        },
+        {
+          "root": 2300127,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.021276082934794417,
+            -0.04138708550326688,
+            -0.09843881237094061,
+            -0.08582268891999612,
+            -0.2153903291827781,
+            -0.06820460369103602
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.20305387734936495,
+            -0.0837405519716347,
+            -0.4200979067025466,
+            0.042176790650522496,
+            -0.21990493775395367,
+            -0.26550523429911776
+          ]
+        },
+        {
+          "root": 2300128,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.22820804701162928,
+            -0.16657703400943574,
+            -0.16694833898204342,
+            -0.13042246805484303,
+            -0.03425943422452735,
+            -0.10347578054121653
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.5158330766908178,
+            0.21070269679366424,
+            -0.00014249453605837928,
+            -0.04533754002147488,
+            -0.10613956472414116,
+            -0.07043511095067216
+          ]
+        },
+        {
+          "root": 2300129,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.046520935778772976,
+            -0.05322995006964005,
+            -0.1048444491098985,
+            -0.24234667369725907,
+            -0.027825358159528822,
+            -0.08455355924256641
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.09384301246881166,
+            -0.2423408209479888,
+            -0.12636776495840016,
+            -0.024807057168407226,
+            -0.03846040428279995,
+            -0.02687435461895576
+          ]
+        },
+        {
+          "root": 2300130,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.28150292955493855,
+            -0.22285476664235013,
+            0.02650666674563012,
+            -0.01740358821391142,
+            -0.05391607041351264,
+            -0.09743294644201225
+          ],
+          "single_per_action_log_ratio_lo": [
+            -1.1206530044610914,
+            0.03692554954318076,
+            -0.13600205845739005,
+            0.007275998676821567,
+            -0.03064511083793334,
+            -0.17391815336160973
+          ]
+        },
+        {
+          "root": 2300131,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.03236973347088531,
+            -0.03816158503591883,
+            -0.08087255923802227,
+            -0.18436201991959542,
+            -0.06795345667108837,
+            -0.08948115286601344
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.02188234502443247,
+            -0.2323535177228969,
+            -0.26016703963614973,
+            -0.15780631725463504,
+            0.10011612004684006,
+            -0.12258879272453946
+          ]
+        },
+        {
+          "root": 2300132,
+          "cross_status": "APPROVED",
+          "single_status": "STRUCTURE_REJECTED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.11138279346084261,
+            -0.09733265422057302,
+            -0.0229031019023715,
+            -0.04385780751534003,
+            -0.05420819188037842,
+            -0.09272179856909335
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.07711203897717965,
+            0.03425565574050181,
+            -0.07468942165796802,
+            -0.25369574666546646,
+            -0.0883716792231551,
+            0.5485421008342002
+          ]
+        },
+        {
+          "root": 2300133,
+          "cross_status": "APPROVED",
+          "single_status": "STRUCTURE_REJECTED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.03973618699505112,
+            -0.02558349286768569,
+            -0.08837966255998644,
+            0.0075420511362324655,
+            -0.257696720386992,
+            -0.09550552632207285
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.3573806020138228,
+            -0.05049342625816229,
+            -0.3526252069456172,
+            0.0880752832084452,
+            0.47062827128930196,
+            0.05868463740736195
+          ]
+        },
+        {
+          "root": 2300134,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.06400557747310631,
+            -0.07283770498730345,
+            -0.10648776756255168,
+            -0.005867144559243673,
+            -0.2330991456155982,
+            -0.19755104569331347
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.059997188284545935,
+            -0.0603005739890346,
+            -0.08622162642413346,
+            0.16365703027573833,
+            -0.3354826032825076,
+            -0.07560655826386495
+          ]
+        },
+        {
+          "root": 2300135,
+          "cross_status": "APPROVED",
+          "single_status": "STRUCTURE_REJECTED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            0.00222133647933465,
+            -0.2403794472881654,
+            -0.13497889479812258,
+            -0.11689243450609213,
+            -0.06950713873806415,
+            -0.007448591770694827
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.09549700775139386,
+            -0.4481708191322004,
+            -0.2856299938119614,
+            0.5772306456919235,
+            -0.08249265251697009,
+            -0.0911467776345418
+          ]
+        }
+      ]
+    },
+    "SOW5_k4_s001": {
+      "crossfit_rejection": {
+        "k": 2,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.16666666666666666,
+        "lo": 0.020862525460092384,
+        "hi": 0.48413774868596704
+      },
+      "single_split_rejection": {
+        "k": 5,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.4166666666666667,
+        "lo": 0.15165222980843013,
+        "hi": 0.7233303143178942
+      },
+      "crossfit_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "single_split_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "crossfit_rejection_given_test_ran": {
+        "k": 2,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.16666666666666666,
+        "lo": 0.020862525460092384,
+        "hi": 0.48413774868596704
+      },
+      "single_rejection_given_test_ran": {
+        "k": 5,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.4166666666666667,
+        "lo": 0.15165222980843013,
+        "hi": 0.7233303143178942
+      },
+      "paired_rejection_rate_difference": {
+        "n_valid": 12,
+        "n_total": 12,
+        "mean": -0.25,
+        "lo": -0.5833333333333334,
+        "hi": 0.08333333333333333
+      },
+      "roots": [
+        {
+          "root": 2300124,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            0.042818431940251894,
+            -0.034451614686503776,
+            -0.053715434150717195,
+            -0.2577003415417294,
+            -0.13749055229958357,
+            0.013622755401997842
+          ],
+          "single_per_action_log_ratio_lo": [
+            0.15329181423609747,
+            -0.15412931980908745,
+            -0.0036360569037154327,
+            -0.03909381837451387,
+            -0.019079605473266165,
+            -0.0889656092960249
+          ]
+        },
+        {
+          "root": 2300125,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.051847586577304115,
+            -0.11036714555458567,
+            0.18507589036116395,
+            0.015594496075843275,
+            -0.10222032282478728,
+            -0.07590323923011617
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.14162569195321453,
+            -0.1069953860891737,
+            0.21184291503672617,
+            -0.11992987813475205,
+            -0.43361671262004164,
+            -0.5322991539260337
+          ]
+        },
+        {
+          "root": 2300126,
+          "cross_status": "STRUCTURE_REJECTED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            0.25291264377608796,
+            -0.32420874192496574,
+            -0.1388744604549179,
+            -0.03441264033668286,
+            -0.060857473715715996,
+            -0.03926753556199324
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.10830799189393912,
+            -0.31962510330928345,
+            -0.2327919368828623,
+            -0.07347005552810194,
+            0.00980244957149881,
+            -0.44724606689585417
+          ]
+        },
+        {
+          "root": 2300127,
+          "cross_status": "APPROVED",
+          "single_status": "STRUCTURE_REJECTED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.17760697217586002,
+            -0.1903417118124723,
+            -0.05508679248898509,
+            -0.20200089573769,
+            -0.06389198253051383,
+            0.11041200329255163
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.0867218530624849,
+            -0.3510460664554697,
+            -0.18558406852764384,
+            0.027864646778832162,
+            -0.11963257704135845,
+            0.6586907683043136
+          ]
+        },
+        {
+          "root": 2300128,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.09536335120698816,
+            -0.018041931216073146,
+            -0.06940856087552698,
+            0.22018357106396402,
+            -0.04943440123120861,
+            -0.24398000290081898
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.5349098417223361,
+            -0.08832624552173603,
+            -0.25783263296948317,
+            0.10608750104744002,
+            -0.1558203432436082,
+            -0.38130588800166904
+          ]
+        },
+        {
+          "root": 2300129,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.013900822567992003,
+            -0.05052461518872342,
+            -0.07511870603417273,
+            -0.18790560570657697,
+            -0.10659283283122246,
+            -0.03388293743042705
+          ],
+          "single_per_action_log_ratio_lo": [
+            0.15922822289002778,
+            -0.04125361991920464,
+            -0.620009674703961,
+            -0.8276622352904535,
+            0.17313831690854667,
+            -0.042702866155338776
+          ]
+        },
+        {
+          "root": 2300130,
+          "cross_status": "APPROVED",
+          "single_status": "STRUCTURE_REJECTED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.23108859864367737,
+            -0.17232383034212492,
+            -0.04640391299998544,
+            -0.02892346506082361,
+            -0.0596117028544477,
+            0.11699850865519684
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.7059492535047681,
+            -0.20040465240690772,
+            0.11381306517132031,
+            -0.13349045924452907,
+            -0.3270265327845035,
+            0.30523213887806605
+          ]
+        },
+        {
+          "root": 2300131,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.012785005686481003,
+            -0.012180753974839297,
+            -0.17303387659687983,
+            0.006222110987694335,
+            -0.10677523959741331,
+            -0.04031530440281274
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.06902278263817162,
+            -0.015424309717670094,
+            -0.585733176669941,
+            -0.2927573914021822,
+            -0.11952077893767557,
+            -0.4918818093979288
+          ]
+        },
+        {
+          "root": 2300132,
+          "cross_status": "APPROVED",
+          "single_status": "STRUCTURE_REJECTED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.09442194101215086,
+            0.21495939653167453,
+            -0.14257316581411553,
+            -0.07760286101958035,
+            -0.12134946077071476,
+            -0.06471197425034893
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.2100464598904772,
+            0.5997589954832048,
+            -0.23793800125765005,
+            0.06998907811333444,
+            -0.27540792196044117,
+            -0.19367723102443266
+          ]
+        },
+        {
+          "root": 2300133,
+          "cross_status": "APPROVED",
+          "single_status": "STRUCTURE_REJECTED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.172582757496493,
+            0.17248583514918836,
+            -0.037248452615443205,
+            -0.07326785600920811,
+            -0.2144316359613636,
+            -0.012156872993903493
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.2855319405680093,
+            0.3916215566826162,
+            -0.25866339344046496,
+            -0.4979956898864146,
+            -0.3621483395502629,
+            0.08939466312454049
+          ]
+        },
+        {
+          "root": 2300134,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.06988431331491575,
+            -0.12028695370773518,
+            -0.15154477627691965,
+            -0.0006282655475861826,
+            -0.19211801502164402,
+            -0.12683093277226476
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.11993184379792647,
+            -0.19886739591839894,
+            -0.1944412155126739,
+            -0.048256284615207826,
+            0.10967867008450946,
+            -0.11618244293882929
+          ]
+        },
+        {
+          "root": 2300135,
+          "cross_status": "STRUCTURE_REJECTED",
+          "single_status": "STRUCTURE_REJECTED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            0.37632934593286577,
+            0.05461747285090503,
+            -0.22170086759739638,
+            -0.14981756972272342,
+            -0.01706311558639513,
+            -0.09549582884099592
+          ],
+          "single_per_action_log_ratio_lo": [
+            0.6383982310338259,
+            -0.6511238356555179,
+            -0.491266780584683,
+            0.20836623784749236,
+            -0.2718967087881518,
+            -0.13934357208473871
+          ]
+        }
+      ]
+    },
+    "SOW6_abelian_s001": {
+      "crossfit_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_split_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "crossfit_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "single_split_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "crossfit_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "paired_rejection_rate_difference": {
+        "n_valid": 12,
+        "n_total": 12,
+        "mean": 0.0,
+        "lo": 0.0,
+        "hi": 0.0
+      },
+      "roots": [
+        {
+          "root": 2300124,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.01035668765825027,
+            -0.0727035181659747,
+            -0.028383798801915404,
+            -0.033950110041190355,
+            0.004342923706593115,
+            -0.06427663349769516
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.013440645847255359,
+            -0.10074355397483584,
+            -0.12132488427914015,
+            -0.06553330209723658,
+            0.026874367732562323,
+            -0.11134055151122031
+          ]
+        },
+        {
+          "root": 2300125,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            0.005555084489155707,
+            -0.016280327468363026,
+            -0.050376435771846535,
+            -0.007875547718018764,
+            -0.021906991263342744,
+            -0.04000234728701142
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.040058948281749336,
+            -0.1792327779851729,
+            -0.0031945896245986877,
+            -0.06056389907844047,
+            -0.1411970880795543,
+            -0.03912272547690629
+          ]
+        },
+        {
+          "root": 2300126,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.03052330899359284,
+            -0.016461171468558636,
+            -0.022390592844746683,
+            0.0026220537490939623,
+            -0.028713487449980327,
+            -0.04394309592453992
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.03804398352133725,
+            -0.14279959138599005,
+            -0.006555449091360936,
+            -0.08122293765161236,
+            -0.15965906925105228,
+            -0.12441041451826926
+          ]
+        },
+        {
+          "root": 2300127,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.02382578902056035,
+            -0.12163725051110219,
+            -0.0345568885146031,
+            -0.07466627881424005,
+            -0.0336431301903033,
+            -0.041128498216040484
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.16346769712696368,
+            -0.07456482096182385,
+            -0.15977238098435598,
+            -0.1539524493031488,
+            -0.03749216617918438,
+            -0.060440970468389
+          ]
+        },
+        {
+          "root": 2300128,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            0.001713125549835882,
+            -0.02057310781377293,
+            -0.00900531340582403,
+            -0.008658389077412336,
+            -0.02564801957816142,
+            -0.04007849876911471
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.0178539094848214,
+            -0.05770591520885952,
+            -0.07411749043578386,
+            -0.03451672341380438,
+            -0.1489282304113219,
+            -0.08990045918048802
+          ]
+        },
+        {
+          "root": 2300129,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.06686339999383807,
+            -0.02631603393949104,
+            -0.012502389052724461,
+            -0.05117758114132352,
+            -0.0438626847469089,
+            -0.016146420938673536
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.05906562887014189,
+            -0.01862809081964412,
+            -0.030113847630171293,
+            -0.1698551420015812,
+            -0.005984025973007498,
+            -0.13499691652389761
+          ]
+        },
+        {
+          "root": 2300130,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.02105277235581379,
+            -0.03333367792931588,
+            -0.037506350199707786,
+            -0.03371506290270674,
+            0.04334683384099434,
+            -0.04702821393670995
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.049562173498848,
+            -0.06273174970129523,
+            -0.09818145866891163,
+            -0.20670634975708085,
+            -0.11264636516579372,
+            -0.03686886299429518
+          ]
+        },
+        {
+          "root": 2300131,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.020732961955990545,
+            -0.02889584781259439,
+            -0.033810973929717415,
+            -0.03207273014268128,
+            0.06548230044646045,
+            -0.05657362241167832
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.06148318651976583,
+            -0.06990889471566653,
+            -0.11869354316412721,
+            -0.051095636545447666,
+            -0.16458379231457135,
+            -0.008591571870579833
+          ]
+        },
+        {
+          "root": 2300132,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.043827733790969034,
+            -0.030985105957784805,
+            -0.01811578644372326,
+            -0.02857676043293191,
+            -0.027479784506548102,
+            -0.017189436664034736
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.03175971160283044,
+            -0.009600063411832926,
+            -0.12585774156471904,
+            -0.024547980844403586,
+            -0.009014600827116803,
+            -0.15348753813667707
+          ]
+        },
+        {
+          "root": 2300133,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.04739484594182523,
+            -0.06425080988896041,
+            -0.06154878619518621,
+            -0.04364705646072674,
+            -0.01223628100214312,
+            -0.07323052633088711
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.062367680536636244,
+            -0.03872643951132749,
+            -0.015160035149681408,
+            -0.04863076193249249,
+            -0.07148871136536827,
+            -0.34887726081755716
+          ]
+        },
+        {
+          "root": 2300134,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.09546634181862516,
+            -0.013005617189560255,
+            -0.05385139971948543,
+            -0.05183193024645359,
+            -0.03321760487314349,
+            -0.015185211279869812
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.008818997535212796,
+            -0.009446346036951598,
+            -0.10728269202486022,
+            -0.08024123667130882,
+            -0.12338007324596581,
+            -0.0453999776351708
+          ]
+        },
+        {
+          "root": 2300135,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.03554394055024301,
+            -0.029268206893258968,
+            -0.04856853389287147,
+            -0.022475370475849004,
+            -0.055286763886319264,
+            -0.06297882283358251
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.06517635541596264,
+            -0.0024375783068420294,
+            -0.1609835557494156,
+            -0.22576566401491838,
+            -0.1318734447107219,
+            -0.16244391395009555
+          ]
+        }
+      ]
+    },
+    "SOW7_abelian_s001": {
+      "crossfit_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_split_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "crossfit_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "single_split_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "crossfit_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "paired_rejection_rate_difference": {
+        "n_valid": 12,
+        "n_total": 12,
+        "mean": 0.0,
+        "lo": 0.0,
+        "hi": 0.0
+      },
+      "roots": [
+        {
+          "root": 2300124,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.03846409292140581,
+            -0.03325517068410031,
+            -0.027575045429178005,
+            -0.021659178716855153,
+            -0.028206799349754064,
+            -0.03540442904043408
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.01344442834422653,
+            -0.1753168530297641,
+            -0.1538382926578995,
+            -0.08375251866959917,
+            -0.0566766498186072,
+            -0.23890802952661533
+          ]
+        },
+        {
+          "root": 2300125,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.09121893751701,
+            -0.01217163760195977,
+            -0.04363695029307105,
+            0.0031420945492931147,
+            -0.051630220073334156,
+            -0.02089835561156026
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.10381287782580075,
+            -0.05623561569898096,
+            -0.06908313584761351,
+            -0.11550654416239722,
+            -0.023292202458051126,
+            -0.021221013873081403
+          ]
+        },
+        {
+          "root": 2300126,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.04997420624073233,
+            -0.06493692390906872,
+            -0.01975927570503824,
+            -0.05801518592185311,
+            -0.01887530207093461,
+            -0.039288112069133165
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.202598406581647,
+            -0.07680284728085021,
+            -0.07072330287288672,
+            0.046599355799310786,
+            -0.020449108635460383,
+            -0.01525064577115175
+          ]
+        },
+        {
+          "root": 2300127,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.06369540874325783,
+            -0.11718377260073336,
+            -0.06581024150963175,
+            -0.03748123840235077,
+            0.012028595955896063,
+            -0.022181467180245676
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.23686886723213144,
+            -0.15042307423196305,
+            -0.045751327635246725,
+            -0.09934677665258829,
+            -0.08422095453362938,
+            -0.0074426823710633545
+          ]
+        },
+        {
+          "root": 2300128,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.049228379544201735,
+            -0.01922915994563385,
+            -0.10755462536299773,
+            -0.02008229042029182,
+            -0.15291783230863204,
+            -0.34302777333507783
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.04897794076128872,
+            -0.08593534413684842,
+            0.0013196202941511853,
+            -0.08759298048058806,
+            -0.2107887147748668,
+            -0.2137443884712678
+          ]
+        },
+        {
+          "root": 2300129,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.03733506457719727,
+            -0.039081540680186884,
+            -0.024514556738978573,
+            -0.08727194706429613,
+            -0.035206115120319875,
+            -0.025524262661049506
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.15537611408483426,
+            -0.1154661004298421,
+            -0.02025224491611383,
+            -0.07569853022934693,
+            -0.10171284403803112,
+            -0.10479004509827909
+          ]
+        },
+        {
+          "root": 2300130,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.05417303844468303,
+            -0.011659148129912651,
+            -0.013514006915899374,
+            -0.04120214996798591,
+            -0.06617250794340812,
+            -0.01862595547812277
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.02656733969702142,
+            -0.0686225559086329,
+            -0.13270612052603714,
+            -0.08265056567188007,
+            -0.003845798293589879,
+            -0.11945486762362227
+          ]
+        },
+        {
+          "root": 2300131,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.06375694551891992,
+            -0.03775709805050543,
+            -0.04813472542570671,
+            -0.07596941935630713,
+            -0.025885424277617655,
+            -0.04587618915854228
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.17799068119798536,
+            -0.08180842088322929,
+            -0.0643555683164975,
+            -0.0826508084946066,
+            -0.09818107441394555,
+            -0.014286338257919133
+          ]
+        },
+        {
+          "root": 2300132,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.06792180123380852,
+            -0.03768394570216413,
+            -0.07114620115312319,
+            -0.040237927905929685,
+            -0.03230952067060252,
+            -0.05488270249245741
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.1694846348200733,
+            -0.04576426399900468,
+            -0.10503079451038531,
+            -0.08865293849083564,
+            -0.14450527749139064,
+            -0.11353879452437507
+          ]
+        },
+        {
+          "root": 2300133,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.06990922179546628,
+            -0.013483714131896179,
+            -0.023889520285746077,
+            -0.045127975761562876,
+            -0.05471782044982968,
+            -0.01649041499745986
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.03244036667970616,
+            -0.017666792769190965,
+            -0.11799378890266973,
+            -0.042733460832655265,
+            -0.21200276326063142,
+            -0.20499464159188002
+          ]
+        },
+        {
+          "root": 2300134,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.08957464867848385,
+            -0.038544764686610195,
+            -0.06127030280861344,
+            -0.1196942758566705,
+            -0.01456739258921585,
+            -0.022202978027601863
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.30379609300843474,
+            -0.03780272854917258,
+            -0.3631678538878103,
+            -0.07899430359111168,
+            -0.009080405524687751,
+            -0.005428089052131683
+          ]
+        },
+        {
+          "root": 2300135,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.049756440992768096,
+            -0.04694442713094741,
+            0.008481603368230133,
+            -0.11729459524910026,
+            -0.05112699111090192,
+            -0.11150563706823736
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.11468043860284811,
+            -0.19765215272785713,
+            -0.04084258735372724,
+            -0.07627745647332156,
+            -0.008172946936826584,
+            -0.36456075319724146
+          ]
+        }
+      ]
+    },
+    "SOW8_abelian_s001": {
+      "crossfit_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_split_rejection": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "crossfit_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "single_split_gate_and_test_coverage": {
+        "k": 12,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 1.0,
+        "lo": 0.7353515306029488,
+        "hi": 1.0
+      },
+      "crossfit_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "single_rejection_given_test_ran": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "paired_rejection_rate_difference": {
+        "n_valid": 12,
+        "n_total": 12,
+        "mean": 0.0,
+        "lo": 0.0,
+        "hi": 0.0
+      },
+      "roots": [
+        {
+          "root": 2300124,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.0776815142549246,
+            -0.05048651548968036,
+            -0.036881765014894416,
+            -0.017108811008703324,
+            -0.004247028402651608,
+            -0.020997539949747006
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.24618107754441548,
+            -0.494059202623182,
+            -0.1091954879959689,
+            -0.07906376733198194,
+            -0.20862940470778107,
+            -0.09098116834533283
+          ]
+        },
+        {
+          "root": 2300125,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.021154548369931737,
+            -0.020602616010429124,
+            -0.03475018843818899,
+            -0.03189481496391581,
+            -0.018826256914694025,
+            -0.02842630427733205
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.08961698942485956,
+            -0.06879868693022642,
+            -0.14356554506557842,
+            -0.06948685281938846,
+            -0.029093576583392473,
+            -0.07517241965546631
+          ]
+        },
+        {
+          "root": 2300126,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.015104447759519387,
+            -0.032379606720237125,
+            0.012296905781415738,
+            0.0016241983940918727,
+            -0.00567595400637829,
+            -0.03775123181696397
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.06316573503092862,
+            -0.05472955714767736,
+            -0.24134184498454792,
+            -0.04400982984929509,
+            -0.2463573953569263,
+            -0.05689978720036594
+          ]
+        },
+        {
+          "root": 2300127,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.030908147306021753,
+            -0.07237972153368279,
+            -0.039291870793805694,
+            -0.05061722291645613,
+            -0.06143886462299635,
+            -0.02171353252680739
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.017783841320406706,
+            -0.022641097718956518,
+            -0.05957865105688303,
+            -0.23571477941819888,
+            -0.06245116548199682,
+            0.021111170053454146
+          ]
+        },
+        {
+          "root": 2300128,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.05663560698472192,
+            -0.03891583733233326,
+            -0.022644036981624774,
+            -0.028179012672477025,
+            -0.016145765808865238,
+            -0.006453653014768435
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.07512971768982431,
+            -0.015489140333242783,
+            -0.07221339672289473,
+            -0.038431832571147254,
+            -0.11909708261570584,
+            -0.03238342132274454
+          ]
+        },
+        {
+          "root": 2300129,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.068609962887811,
+            -0.010716963864579024,
+            0.0021970122995557044,
+            -0.05389860623700843,
+            0.0534338937054824,
+            -0.0074850277759268375
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.22571931599115122,
+            -0.03084206031405965,
+            0.05919956289436208,
+            -0.34268068705159854,
+            -0.10253922204291048,
+            0.002671874083850001
+          ]
+        },
+        {
+          "root": 2300130,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.06783091989562724,
+            -0.013075665918868648,
+            -0.029203538808670115,
+            -0.07327774555234055,
+            -0.03012259047742817,
+            -0.06588766591411609
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.07618946446953656,
+            -0.03424433675962687,
+            -0.04693112434264375,
+            -0.3217065014967873,
+            -0.07387816351629105,
+            -0.462532968011486
+          ]
+        },
+        {
+          "root": 2300131,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            0.0026691295139532364,
+            -0.07816696665130624,
+            -0.0033808297949809037,
+            -0.025509487206581704,
+            -0.03849564930479254,
+            -0.04950796913545037
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.14431702353777787,
+            -0.18666053474425487,
+            -0.047101695053734356,
+            -0.07554754694797663,
+            -0.03380919560795144,
+            -0.08095698132290549
+          ]
+        },
+        {
+          "root": 2300132,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.01653276549158544,
+            -0.026092339244474207,
+            -0.01619190209050941,
+            0.003979901895648485,
+            -0.07238975047135195,
+            -0.10917164144041858
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.05660187959388022,
+            0.000249209132568674,
+            -0.08536703677975531,
+            -0.06984427450777583,
+            -0.07836420091863071,
+            0.027656122938455572
+          ]
+        },
+        {
+          "root": 2300133,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.04896039800529004,
+            -0.038388615550974725,
+            -0.01897050720361602,
+            -0.008258679124755804,
+            -0.06414810194927886,
+            -0.010162201674587172
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.012713492678959088,
+            -0.00700366096508196,
+            -0.01969909878198921,
+            -0.03532793381100814,
+            -0.05786000341843549,
+            -0.061302760067207224
+          ]
+        },
+        {
+          "root": 2300134,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.02485544175859527,
+            -0.061135189265925205,
+            -0.02591159923258638,
+            -0.063219042804337,
+            -0.0700131148653438,
+            -0.021254719542036813
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.009153044518197243,
+            -0.013875238641149071,
+            -0.05961596772060085,
+            -0.08542863130161239,
+            -0.04766791596858736,
+            -0.02246492026998396
+          ]
+        },
+        {
+          "root": 2300135,
+          "cross_status": "APPROVED",
+          "single_status": "APPROVED",
+          "cross_n_holdout": 180,
+          "single_n_holdout": 36,
+          "cross_per_action_log_ratio_lo": [
+            -0.01589771967214318,
+            -0.04233760977782243,
+            -0.0707226367085423,
+            -0.0495462234526788,
+            -0.02309213029409349,
+            -0.01655090211967959
+          ],
+          "single_per_action_log_ratio_lo": [
+            -0.22664532456753833,
+            -0.07762444040148614,
+            -0.0346973615691706,
+            -0.2504442806000451,
+            -0.1754320264131164,
+            -0.11784835121568307
+          ]
+        }
+      ]
+    }
+  }
+}

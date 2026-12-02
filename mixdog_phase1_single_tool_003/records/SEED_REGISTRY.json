@@ -1,0 +1,54 @@
+{
+  "study": "NOUS-JEPA-PHASE1-SINGLE-TOOL-003",
+  "study_code": "P1ST-003",
+  "branch": "research/nous-jepa-phase1-single-tool-003",
+  "baseline_p1st002_commit": "0e8b54b328578e4109cc0c8d0aec6b366ee20159",
+  "frozen_dependencies": {
+    "mixdog_phase1_single_tool": "234d1f50412973fd51d59efcd1d30e8ecdc6dee7",
+    "mixdog_phase1_single_tool_002": "0e8b54b328578e4109cc0c8d0aec6b366ee20159"
+  },
+  "protected_confirmation_seeds_DO_NOT_USE": [
+    63083277394004022,
+    7917379207594146228,
+    824433268663013618,
+    2911887205455775606,
+    5054589877160319998
+  ],
+  "prior_reserved_ranges_DO_NOT_REUSE": [
+    "957001-959999", "988901-988930", "990001-991999", "995001-995999", "996001-996037",
+    "997001-997999", "998001-998025", "999001-999899", "1100001-1109999", "2200001-2209999",
+    "3133701-3135052", "4410001-4410010", "7300001-7300551", "8100001-8500001"
+  ],
+  "collision_check": {
+    "checked_range": "2300000-2309999",
+    "repo_grep_py_json_md_matches": 0,
+    "verified_utc": "2026-12-02T13:05Z"
+  },
+  "p1st003_non_reporting_ranges": {
+    "unit_and_contract_tests": "2300001-2300099",
+    "forensics_and_math_counterexample_probes": "2300100-2300199",
+    "lc2_design_validation_devtune": "2300200-2300299",
+    "neural_opportunity_nongrad_probes": "2300400-2300499",
+    "fixed_learner_rng_seed_constant": 2300501,
+    "bootstrap_seed_constant": 2300502,
+    "neural_path_synthetic_verification": "2302100-2302199",
+    "knowledge_use_and_structure_revision_dev_probes_q7_q8": "2303100-2303999",
+    "independent_reviewer_probes": "2309001-2309999"
+  },
+  "g07_constants": {
+    "phase_a_pilot_roots": "2302100-2302117 (A1 2302100-2302105, A2 2302106-2302117; A3 uses pilot roots within this range)",
+    "bootstrap_seed_constant": 2302198,
+    "episode_split_and_b2_learner_seed": 2300498,
+    "rc128_random_conv_seed": 2309901,
+    "torch_init_seed_rule": "3*root+start; derived range 6906000-6906399 reserved, no other use",
+    "note": "2300498 and 2309901 are deliberate reuses: the N01-range learner constant and the opportunity auditor's rc128 comparator; neither is a data root"
+  },
+  "p1st003_reserved_reporting": {
+    "lc2_dev_reporting_roots": "2300301-2300324",
+    "lc2_smoke_root_non_reporting": 2300325,
+    "neural_path_dev_roots_LOCKED": "2302001-2302024",
+    "neural_path_smoke_root_LOCKED": 2302025,
+    "q7_q8_reporting_roots_RESERVED_NOT_ACTIVATED": "2303001-2303099",
+    "rule": "reporting roots are activated only by a frozen preregistration; each DEV set runs exactly once"
+  }
+}

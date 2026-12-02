@@ -1,0 +1,29 @@
+{
+  "study_code": "P1ST-003",
+  "user_decision_2026_12_02": "G-MIXDOG-06 research direction kept; objective and implementation not accepted; no gradient execution before separate approval",
+  "optimizer_steps_executed": 0,
+  "training_backward_passes_executed": 0,
+  "paths": {
+    "G-MIXDOG-01": "PERMANENTLY_LOCKED",
+    "G-MIXDOG-02": "PERMANENTLY_LOCKED",
+    "G-MIXDOG-03": "PERMANENTLY_LOCKED",
+    "G-MIXDOG-04": "LOCKED",
+    "G-MIXDOG-05": "COMPLETED_LOCKED_DO_NOT_REEXECUTE",
+    "G-MIXDOG-06": {
+      "status": "OBJECTIVE_REJECTED_CLOSED_LOCKED",
+      "team_decision_2026_12_02": "spectral objective rejected (DESIGN_LOG E-010); per user clarification (P18 reaffirmed) neural measurement learning is not a mandatory follow-up (E-026)",
+      "executed_steps": 0,
+      "budget_inherited": false,
+      "note": "P1ST-003 may redesign or replace the objective; any successor path gets its own id and approval request"
+    },
+    "G-MIXDOG-07": {
+      "status": "ON_HOLD_NOT_REQUESTED_LOCKED",
+      "team_decision_2026_12_02": "held, no approval request (DESIGN_LOG E-026); design docs/02, code and audits AUDIT_RECORDS 4,6,7 preserved as locked research assets",
+      "principle": "DC-JEPA v2 (DESIGN_LOG E-015, E-020, E-023, E-025): scalar conv encoder, shared affine operators, k=1..3 latent rollout + action-contrastive + ep_ac state-contrastive",
+      "executed_steps": 0,
+      "backward_passes": 0,
+      "approved_budget_cpu_h": 0,
+      "note": "non-gradient implementation, forward-only timing and untrained comparators are permitted; any backward or optimizer.step requires a separate user approval naming this id"
+    }
+  }
+}

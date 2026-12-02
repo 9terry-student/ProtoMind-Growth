@@ -1,0 +1,1235 @@
+{
+  "run": {
+    "schema_version": 1,
+    "mode": "forensics",
+    "reporting_status": "NON_REPORTING",
+    "roots": [
+      2300124,
+      2300125,
+      2300126,
+      2300127,
+      2300128,
+      2300129,
+      2300130,
+      2300131,
+      2300132,
+      2300133,
+      2300134,
+      2300135
+    ],
+    "git_head": "0e8b54b328578e4109cc0c8d0aec6b366ee20159",
+    "frozen_dependencies": {
+      "mixdog_phase1_single_tool": "234d1f50412973fd51d59efcd1d30e8ecdc6dee7",
+      "mixdog_phase1_single_tool_002": "0e8b54b328578e4109cc0c8d0aec6b366ee20159"
+    },
+    "versions": {
+      "python": "3.13.2",
+      "numpy": "2.5.3",
+      "scipy": "1.18.1"
+    },
+    "source_sha256": {
+      "mixdog_phase1_single_tool/core/co_jepa_acor.py": "136218fc7dec879d9a1bf85f7dd5edd13e2cf6d7d7c45ad1a51ed56c0f1b6112",
+      "mixdog_phase1_single_tool/core/types.py": "9695ac5b3bb2cf0051a5722e07e9632c5ff0240dd8a320ad7c556cdff8306127",
+      "mixdog_phase1_single_tool/eval/baselines_nongrad.py": "83183840951cefbebcd1ebbf168003aaf1e5749e864286d4f55eb0e8a89d48b9",
+      "mixdog_phase1_single_tool/eval/metrics.py": "61953b3c6a36301a21fd124ce0b4366cb1241c7556d5e05a05233b629f726ecd",
+      "mixdog_phase1_single_tool/eval/scalar_worlds.py": "6386b44486e8cadaf92fc791b1f99cb5803dba75142dafb84d823e641c336aec",
+      "mixdog_phase1_single_tool_002/core/lc_jepa.py": "24e48fa028929d74f58766e4da447ab09b7cb63a1e3a9889ed98350776fccfe7",
+      "mixdog_phase1_single_tool_002/eval/ngv_eval.py": "3cb94e30001043624be940a68ef91b3ff8b995992376dd5d07f5f1bbb4bdc96b",
+      "mixdog_phase1_single_tool_002/eval/p1st002_worlds.py": "d28f2aecbcc3b592e3a5ca0b5734b33f5e63f24fe85a3f13db6e30e157b2c754",
+      "mixdog_phase1_single_tool_002/experiments/run_p1st002_ngv.py": "a982ab63a8038618e348d4c1eb962d8dabb8515fbd92dcbbecb46edae3657b4e",
+      "mixdog_phase1_single_tool_003/core/lc2.py": "a8f058e9fa7c2013345d2c8de361ac18e93c96f73e5f2c0b6499e43f5c79795b",
+      "mixdog_phase1_single_tool_003/docs/01_LC2_SIMPLIFICATION_IDENTIFIABILITY_AND_MISMATCH_KO.md": "a13f8863f882ab87170df5ae3cba3730637e166634fa8e1c8de9ddbab6e21e45",
+      "mixdog_phase1_single_tool_003/eval/lc2_eval.py": "3c813c13450cfbdaa50d5b3e079dadcda9b92ae5fcc06dbc714bb15a65851fd6",
+      "mixdog_phase1_single_tool_003/eval/lc2_worlds.py": "ab0170dad5a92fce5b75b6344624937888f6212ad4835f24ca28016a300b56c3",
+      "mixdog_phase1_single_tool_003/experiments/f12_geometry_structure.py": "eefdd12983c3ff34fa19c18ae71accca1d016cd9bcecff362ea8db6713b3ea08",
+      "mixdog_phase1_single_tool_003/experiments/run_lc2.py": "27239953f6a8d87a787bc50907e99ea6ca50a0ad826e69997779deac7d89482a",
+      "mixdog_phase1_single_tool_003/records/SEED_REGISTRY.json": "7d6e930ab5faaaef149dda79f47d5c6c1efb65e6cfbcf982df5e9c207c9039e4",
+      "mixdog_phase1_single_tool_003/results/f11_noise_residuals_nonreporting.json": "2c7b0790c4a746864d7bc7d1edb618cea2ad3379c1924d3d87853aa6b23b8827"
+    },
+    "learner_seed": 2300501,
+    "bootstrap_seed": 2300502,
+    "bootstrap_resamples": 2000,
+    "thread_env": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1"
+    },
+    "gradient_steps": 0,
+    "origin": {
+      "architecture": "EXTERNAL_RESEARCH_AGENT",
+      "priors": "HUMAN_SPECIFIED_PRIOR",
+      "fit": "CORE_GENERATED",
+      "scoring": "EVALUATOR_ONLY"
+    },
+    "structure_folds": 5,
+    "penalties": [
+      null,
+      0.1,
+      0.01,
+      0.001,
+      0.0001,
+      1e-05
+    ],
+    "ar1_inference": true
+  },
+  "timing": {
+    "shared_cpu_hours": 0.2671701388888889,
+    "shared_execution_id": "f12-f15"
+  },
+  "worlds": {
+    "SOW1_s001": {
+      "eligible_rate": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "conditional": {
+        "k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "k8": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "ood_k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        }
+      },
+      "roots": []
+    },
+    "SOW1_s008": {
+      "eligible_rate": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "conditional": {
+        "k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "k8": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "ood_k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        }
+      },
+      "roots": []
+    },
+    "SOW2_s001": {
+      "eligible_rate": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "conditional": {
+        "k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "k8": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "ood_k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        }
+      },
+      "roots": []
+    },
+    "SOW3_s001": {
+      "eligible_rate": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "conditional": {
+        "k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "k8": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "ood_k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        }
+      },
+      "roots": []
+    },
+    "SOW5_k1_s001": {
+      "eligible_rate": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "conditional": {
+        "k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "k8": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "ood_k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        }
+      },
+      "roots": []
+    },
+    "SOW5_k4_s001": {
+      "eligible_rate": {
+        "k": 2,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.16666666666666666,
+        "lo": 0.020862525460092384,
+        "hi": 0.48413774868596704
+      },
+      "conditional": {
+        "k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": 0.002576749587759123,
+            "lo": 0.002095019971483486,
+            "hi": 0.00305847920403476
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": 0.0038321630360052166,
+            "lo": 0.00348594303973828,
+            "hi": 0.004178383032272154
+          },
+          "measurement_log_ratio": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": -0.4105910290118301,
+            "lo": -0.6903612510559498,
+            "hi": -0.1308208069677104
+          },
+          "fallback_state_nmse": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": 0.0027845355337866853,
+            "lo": 0.0027276898487482337,
+            "hi": 0.002841381218825137
+          },
+          "state_log_ratio": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": -0.9612359293259656,
+            "lo": -1.03441511839955,
+            "hi": -0.8880567402523812
+          }
+        },
+        "k8": {
+          "fallback_measurement_nmse": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": 0.01008864356009511,
+            "lo": 0.006378133619742298,
+            "hi": 0.013799153500447922
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": 0.013807970742394315,
+            "lo": 0.009914040828411961,
+            "hi": 0.017701900656376668
+          },
+          "measurement_log_ratio": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": -0.3450706325877375,
+            "lo": -1.0207964970618548,
+            "hi": 0.3306552318863798
+          },
+          "fallback_state_nmse": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": 0.06237826967005604,
+            "lo": 0.04536897479263185,
+            "hi": 0.07938756454748024
+          },
+          "state_log_ratio": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": -0.023860028283619803,
+            "lo": -0.035325263529316454,
+            "hi": -0.012394793037923152
+          }
+        },
+        "ood_k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": 0.011728277549479922,
+            "lo": 0.006011005311076225,
+            "hi": 0.017445549787883617
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": 0.01302096057272575,
+            "lo": 0.008028081075154056,
+            "hi": 0.018013840070297445
+          },
+          "measurement_log_ratio": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": -0.1607046439585197,
+            "lo": -0.28935352231454065,
+            "hi": -0.03205576560249873
+          },
+          "fallback_state_nmse": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": 0.02347604794592866,
+            "lo": 0.00818762901610464,
+            "hi": 0.03876446687575268
+          },
+          "state_log_ratio": {
+            "n_valid": 2,
+            "n_total": 12,
+            "mean": -0.07412793012075086,
+            "lo": -0.07734598911977499,
+            "hi": -0.07090987112172673
+          }
+        }
+      },
+      "roots": [
+        {
+          "root": 2300126,
+          "metrics": {
+            "k5_fallback_measurement_nmse": 0.00305847920403476,
+            "k5_unrejected_affine_measurement_nmse": 0.00348594303973828,
+            "k5_unrejected_affine_nmse": 0.007994113009682832,
+            "k5_nmse": 0.002841381218825137,
+            "k8_fallback_measurement_nmse": 0.013799153500447922,
+            "k8_unrejected_affine_measurement_nmse": 0.009914040828411961,
+            "k8_unrejected_affine_nmse": 0.04593481332712175,
+            "k8_nmse": 0.04536897479263185,
+            "ood_k5_fallback_measurement_nmse": 0.017445549787883617,
+            "ood_k5_unrejected_affine_measurement_nmse": 0.018013840070297445,
+            "ood_k5_unrejected_affine_nmse": 0.041881743415768516,
+            "ood_k5_nmse": 0.03876446687575268
+          }
+        },
+        {
+          "root": 2300135,
+          "metrics": {
+            "k5_fallback_measurement_nmse": 0.002095019971483486,
+            "k5_unrejected_affine_measurement_nmse": 0.004178383032272154,
+            "k5_unrejected_affine_nmse": 0.00662938329126349,
+            "k5_nmse": 0.0027276898487482337,
+            "k8_fallback_measurement_nmse": 0.006378133619742298,
+            "k8_unrejected_affine_measurement_nmse": 0.017701900656376668,
+            "k8_unrejected_affine_nmse": 0.08224207247574009,
+            "k8_nmse": 0.07938756454748024,
+            "ood_k5_fallback_measurement_nmse": 0.006011005311076225,
+            "ood_k5_unrejected_affine_measurement_nmse": 0.008028081075154056,
+            "ood_k5_unrejected_affine_nmse": 0.008789292591283157,
+            "ood_k5_nmse": 0.00818762901610464
+          }
+        }
+      ]
+    },
+    "SOW6_abelian_s001": {
+      "eligible_rate": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "conditional": {
+        "k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "k8": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "ood_k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        }
+      },
+      "roots": []
+    },
+    "SOW7_abelian_s001": {
+      "eligible_rate": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "conditional": {
+        "k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "k8": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "ood_k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        }
+      },
+      "roots": []
+    },
+    "SOW8_abelian_s001": {
+      "eligible_rate": {
+        "k": 0,
+        "n_valid": 12,
+        "n_total": 12,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.2646484693970512
+      },
+      "conditional": {
+        "k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "k8": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        },
+        "ood_k5": {
+          "fallback_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "unrejected_affine_measurement_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "measurement_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "fallback_state_nmse": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          },
+          "state_log_ratio": {
+            "n_valid": 0,
+            "n_total": 12,
+            "mean": null,
+            "lo": null,
+            "hi": null
+          }
+        }
+      },
+      "roots": []
+    }
+  }
+}

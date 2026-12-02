@@ -1,0 +1,221 @@
+{
+  "run": {
+    "schema_version": 4,
+    "mode": "forensics",
+    "reporting_status": "NON_REPORTING",
+    "roots": [
+      2300156,
+      2300157
+    ],
+    "git_head": "0e8b54b328578e4109cc0c8d0aec6b366ee20159",
+    "frozen_dependencies": {
+      "mixdog_phase1_single_tool": "234d1f50412973fd51d59efcd1d30e8ecdc6dee7",
+      "mixdog_phase1_single_tool_002": "0e8b54b328578e4109cc0c8d0aec6b366ee20159"
+    },
+    "versions": {
+      "python": "3.13.2",
+      "numpy": "2.5.3",
+      "scipy": "1.18.1"
+    },
+    "source_sha256": {
+      "mixdog_phase1_single_tool/core/co_jepa_acor.py": "136218fc7dec879d9a1bf85f7dd5edd13e2cf6d7d7c45ad1a51ed56c0f1b6112",
+      "mixdog_phase1_single_tool/core/types.py": "9695ac5b3bb2cf0051a5722e07e9632c5ff0240dd8a320ad7c556cdff8306127",
+      "mixdog_phase1_single_tool/eval/baselines_nongrad.py": "83183840951cefbebcd1ebbf168003aaf1e5749e864286d4f55eb0e8a89d48b9",
+      "mixdog_phase1_single_tool/eval/metrics.py": "61953b3c6a36301a21fd124ce0b4366cb1241c7556d5e05a05233b629f726ecd",
+      "mixdog_phase1_single_tool/eval/scalar_worlds.py": "6386b44486e8cadaf92fc791b1f99cb5803dba75142dafb84d823e641c336aec",
+      "mixdog_phase1_single_tool_002/core/lc_jepa.py": "24e48fa028929d74f58766e4da447ab09b7cb63a1e3a9889ed98350776fccfe7",
+      "mixdog_phase1_single_tool_002/eval/ngv_eval.py": "3cb94e30001043624be940a68ef91b3ff8b995992376dd5d07f5f1bbb4bdc96b",
+      "mixdog_phase1_single_tool_002/eval/p1st002_worlds.py": "d28f2aecbcc3b592e3a5ca0b5734b33f5e63f24fe85a3f13db6e30e157b2c754",
+      "mixdog_phase1_single_tool_002/experiments/run_p1st002_ngv.py": "a982ab63a8038618e348d4c1eb962d8dabb8515fbd92dcbbecb46edae3657b4e",
+      "mixdog_phase1_single_tool_003/core/lc2.py": "ad7ff8f850dc32c8e23b21d0a6739cf357bbeb2b9abbce75e492e787bf81daac",
+      "mixdog_phase1_single_tool_003/docs/01_LC2_V2_PROFILE_CLAIMS_AND_STRUCTURE_KO.md": "a45aaebd462449a8907bf049bf3ccfd09a8095fb56dd8fcaa1de5dceef5b0d23",
+      "mixdog_phase1_single_tool_003/eval/lc2_eval.py": "b440910f4150bba42cb7b7e3fed6088d5703e3bfe9ef4be1976514d766ccf7cc",
+      "mixdog_phase1_single_tool_003/eval/lc2_worlds.py": "acb83f8940aa142d4fab143384c046aaacc17771ec2c124383b6b5896d6e1e2f",
+      "mixdog_phase1_single_tool_003/experiments/f19_sow9_amplitude_grid.py": "d0998ab63303fad0bb97b31822265e941a5de837da4683abfc0024dd63c0dcbe",
+      "mixdog_phase1_single_tool_003/experiments/run_lc2.py": "054f86b6ff1c888d015b8699e40817a4d08012d986ee352c055d5eee485cd5df",
+      "mixdog_phase1_single_tool_003/records/SEED_REGISTRY.json": "7d6e930ab5faaaef149dda79f47d5c6c1efb65e6cfbcf982df5e9c207c9039e4"
+    },
+    "learner_seed": 2300501,
+    "bootstrap_seed": 2300502,
+    "bootstrap_resamples": 2000,
+    "thread_env": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1"
+    },
+    "gradient_steps": 0,
+    "origin": {
+      "architecture": "EXTERNAL_RESEARCH_AGENT",
+      "priors": "HUMAN_SPECIFIED_PRIOR",
+      "fit": "CORE_GENERATED",
+      "scoring": "EVALUATOR_ONLY"
+    },
+    "decision_layer": "LC2_V2_ANCHORED",
+    "prediction_penalties": [
+      null,
+      0.1,
+      0.001,
+      1e-05
+    ],
+    "lc2_config": {
+      "n_rho_interior": 6,
+      "chart_grid": 2001,
+      "fit_caps": [
+        [
+          "selection",
+          60
+        ],
+        [
+          "free",
+          120
+        ],
+        [
+          "anchor",
+          60
+        ],
+        [
+          "profile",
+          80
+        ],
+        [
+          "structure",
+          60
+        ],
+        [
+          "translation",
+          120
+        ],
+        [
+          "refit",
+          120
+        ]
+      ],
+      "infer_iters": 30,
+      "alpha": 0.05,
+      "profile_penalty": 1e-06,
+      "profile_log_step": 0.125,
+      "profile_slope_domain": [
+        0.5,
+        2.0
+      ],
+      "structure_tolerance": 0.0001
+    },
+    "outer_episode_split": [
+      0.6,
+      0.2,
+      0.2
+    ],
+    "worlds": null,
+    "arms": null,
+    "compare_postdecision_refit": false
+  },
+  "parent_grid": "mixdog_phase1_single_tool_003/results/lc2_devtune_v2_sow9_amplitude_grid_conditioned.json",
+  "parent_sha256": "6c6147d4014850fa9f30661d737bde44d7d16f185fb02f01a49c02bcebe583e8",
+  "prior_verification_stdout_sha256": "7f551389c4f4ccea837642660a746f05589575af3d04aef127a65c6273337ca6",
+  "prior_verification_cpu_seconds": 37.65625,
+  "se": 9.588576004804613e-05,
+  "one_sided_alpha": 0.025,
+  "quadrature_checks": [
+    {
+      "amplitude": 0.43,
+      "global_min_derivative": 0.255,
+      "affine_nmse": 0.0017988636370798014,
+      "nonlinear_nmse": 0.00143245225622963,
+      "delta": 0.00036641138085017136,
+      "measured_state_variance": 0.5676753393127296,
+      "initializer_nodes": 17,
+      "affine_converged": true,
+      "nonlinear_converged": true,
+      "affine_nfev": 168,
+      "nonlinear_nfev": 69,
+      "affine_message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "nonlinear_message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "power": 0.7708117115949094
+    },
+    {
+      "amplitude": 0.44,
+      "global_min_derivative": 0.24,
+      "affine_nmse": 0.0018656482873376907,
+      "nonlinear_nmse": 0.0014903728918347248,
+      "delta": 0.0003752753955029659,
+      "measured_state_variance": 0.5723715492992703,
+      "initializer_nodes": 17,
+      "affine_converged": true,
+      "nonlinear_converged": true,
+      "affine_nfev": 101,
+      "nonlinear_nfev": 60,
+      "affine_message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "nonlinear_message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "power": 0.7971092895300773
+    },
+    {
+      "amplitude": 0.45,
+      "global_min_derivative": 0.22499999999999998,
+      "affine_nmse": 0.0019320658633301495,
+      "nonlinear_nmse": 0.001546229135740032,
+      "delta": 0.0003858367275901176,
+      "measured_state_variance": 0.5771067879648552,
+      "initializer_nodes": 17,
+      "affine_converged": true,
+      "nonlinear_converged": true,
+      "affine_nfev": 192,
+      "nonlinear_nfev": 58,
+      "affine_message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "nonlinear_message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "power": 0.8259679660168477
+    }
+  ],
+  "smallest_amplitude_with_17_node_verification": 0.45,
+  "gate": [
+    {
+      "root": 2300156,
+      "gate_passed": true,
+      "diagnostics": {
+        "status": "APPROVED",
+        "reason": "passed_observable_cert_gate",
+        "active_subspace_dim": 35,
+        "feature_dim": 40,
+        "selected_reg": 0.001,
+        "selected_start": "s1_spec_5",
+        "monotonic_descent_verified": true,
+        "n_acor_iters": 45,
+        "select_score": -1.4762325377030294,
+        "cert_r2_act": 0.9742986209052635,
+        "cert_r2_state": 0.9968026764667136,
+        "cert_r2_comp2": 0.9748819680889804,
+        "cert_e_act": 0.004998713836774071,
+        "cert_e_null": 0.19449204723017294,
+        "cert_e_no_state": 1.5634057000281396,
+        "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+        "extra": {}
+      }
+    },
+    {
+      "root": 2300157,
+      "gate_passed": true,
+      "diagnostics": {
+        "status": "APPROVED",
+        "reason": "passed_observable_cert_gate",
+        "active_subspace_dim": 35,
+        "feature_dim": 40,
+        "selected_reg": 0.0001,
+        "selected_start": "s1_unit_slopes",
+        "monotonic_descent_verified": true,
+        "n_acor_iters": 24,
+        "select_score": -1.4521326573190296,
+        "cert_r2_act": 0.9581812879087197,
+        "cert_r2_state": 0.991006292442252,
+        "cert_r2_comp2": 0.9578479759526579,
+        "cert_e_act": 0.0064197511273203466,
+        "cert_e_null": 0.15351384120361128,
+        "cert_e_no_state": 0.7138047447173032,
+        "provenance": "CORE_GENERATED_INDEPENDENT_PROTOTYPE",
+        "extra": {}
+      }
+    }
+  ],
+  "cpu_seconds": 22.015625
+}

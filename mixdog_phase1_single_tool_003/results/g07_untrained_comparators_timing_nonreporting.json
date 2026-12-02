@@ -1,0 +1,620 @@
+{
+  "study": "P1ST-003",
+  "path_id": "G-MIXDOG-07",
+  "nonreporting": true,
+  "protocol": {
+    "world": "retina IID stream 1",
+    "episode_split": {
+      "train": 108,
+      "select": 36,
+      "cert": 36
+    },
+    "b2_fit": "B2 uses its own internal train/select/cert splits within outer train only.",
+    "selection": "Choose the maximum eligible D_select on outer select, using the same three arms for each seed.",
+    "cert_metrics": "Raw held-out absolute canonical correlation and 5-step NMSE, including fitted ABSTAIN arms; rollout gauge fitted on outer train only."
+  },
+  "run_metadata": {
+    "started_utc": "2026-12-02T15:03:24.968547+00:00",
+    "git_head": "0e8b54b328578e4109cc0c8d0aec6b366ee20159",
+    "git_branch": "research/nous-jepa-phase1-single-tool-003",
+    "source_sha256": {
+      "mixdog_phase1_single_tool_003/core/dc_jepa.py": "716e5427bf4705c13997d178c33fe5b123f8a235533cd370274029222412cd58",
+      "mixdog_phase1_single_tool_003/experiments/run_dcjepa.py": "847b459dfcb8677473fc918ed7e86904a4e91e520664fed705c99fe409b8c905",
+      "mixdog_phase1_single_tool_003/eval/n03_retina_worlds.py": "07f1891663370ca6c5ebe2335e7d6d15791b3a3dc35cb2ec19ec021c951d305a",
+      "mixdog_phase1_single_tool_003/eval/opportunity_worlds.py": "1b45260e831f5b55d8c783a525b4d63f8ed5c7cd2d85b74fd26f9eb90f869d8d",
+      "mixdog_phase1_single_tool_003/experiments/n01_measurement_opportunity.py": "71d1f57dd6bb40f40e237a2b2e972977431246599440085f972155e3499665cf",
+      "mixdog_phase1_single_tool_003/experiments/n03_measurement_confirmation.py": "8069707b6069e366e6a59c2eeaa4170139b90c0eff380bbd9d3780c98dc79537",
+      "mixdog_phase1_single_tool/core/co_jepa_acor.py": "136218fc7dec879d9a1bf85f7dd5edd13e2cf6d7d7c45ad1a51ed56c0f1b6112",
+      "mixdog_phase1_single_tool/core/types.py": "9695ac5b3bb2cf0051a5722e07e9632c5ff0240dd8a320ad7c556cdff8306127",
+      "mixdog_phase1_single_tool/eval/scalar_worlds.py": "6386b44486e8cadaf92fc791b1f99cb5803dba75142dafb84d823e641c336aec",
+      "mixdog_phase1_single_tool/eval/metrics.py": "61953b3c6a36301a21fd124ce0b4366cb1241c7556d5e05a05233b629f726ecd"
+    },
+    "versions": {
+      "python": "3.13.2",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "torch": "2.12.1",
+      "numpy": "2.5.3",
+      "threadpoolctl": "3.7.0"
+    },
+    "thread_env": {
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1"
+    },
+    "effective_thread_counts": {
+      "torch_intraop": 1,
+      "torch_interop": 1,
+      "pools": [
+        {
+          "user_api": "openmp",
+          "internal_api": "openmp",
+          "num_threads": 1,
+          "prefix": "libiomp",
+          "filepath": "C:\\Users\\Home1\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\torch\\lib\\libiomp5md.dll",
+          "version": null
+        },
+        {
+          "user_api": "openmp",
+          "internal_api": "openmp",
+          "num_threads": 1,
+          "prefix": "libiomp",
+          "filepath": "C:\\Users\\Home1\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\torch\\lib\\libiompstubs5md.dll",
+          "version": null
+        },
+        {
+          "user_api": "blas",
+          "internal_api": "openblas",
+          "num_threads": 1,
+          "prefix": "libscipy_openblas",
+          "filepath": "C:\\Users\\Home1\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\numpy.libs\\libscipy_openblas64_-ed4f167a5330424524f45258e7ca2c8d.dll",
+          "version": "0.3.34.106.0",
+          "threading_layer": "pthreads",
+          "architecture": "Haswell"
+        },
+        {
+          "user_api": "blas",
+          "internal_api": "openblas",
+          "num_threads": 1,
+          "prefix": "libscipy_openblas",
+          "filepath": "C:\\Users\\Home1\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\scipy.libs\\libscipy_openblas-197ee2fc9b4d071f7e048078cac74115.dll",
+          "version": "0.3.31.dev",
+          "threading_layer": "pthreads",
+          "architecture": "Haswell"
+        }
+      ]
+    },
+    "seeds": [
+      2302100,
+      2302101,
+      2302102,
+      2302103,
+      2302104,
+      2302105,
+      2302106,
+      2302107,
+      2302108,
+      2302109,
+      2302110,
+      2302111
+    ],
+    "cpu_seconds": 16.390625,
+    "backward_passes": 0,
+    "optimizer_steps": 0
+  },
+  "per_seed": [
+    {
+      "root": 2302100,
+      "arms": {
+        "dcjepa_init_C32_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.9803152724600439,
+          "cert_abs_corr": 0.8885645512220742,
+          "cert_k5_nmse": 0.23479539396331742
+        },
+        "audit_randconv128_b2_192": {
+          "status": "ABSTAIN",
+          "D_select": 1.1033536181984502,
+          "cert_abs_corr": 0.937016792856948,
+          "cert_k5_nmse": 0.12613094433287048
+        },
+        "fixed_B2": {
+          "status": "ABSTAIN",
+          "D_select": -0.32588211280740575,
+          "cert_abs_corr": 0.48333735491024626,
+          "cert_k5_nmse": 0.7949372404970863
+        }
+      },
+      "selected": "audit_randconv128_b2_192",
+      "warm_start": {
+        "fit_abs_corr": 0.9960323693016269,
+        "select_abs_corr": 0.9970787441244353,
+        "select_gauge_rmse": 0.08362572756044284,
+        "max_gain_error": 9.462859917874766e-08,
+        "gains_at_floor": 0
+      },
+      "process_time_seconds": 1.328125,
+      "backward_passes": 0,
+      "optimizer_steps": 0
+    },
+    {
+      "root": 2302101,
+      "arms": {
+        "dcjepa_init_C32_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.7670269235418811,
+          "cert_abs_corr": 0.8700141861651756,
+          "cert_k5_nmse": 0.22110440132158987
+        },
+        "audit_randconv128_b2_192": {
+          "status": "APPROVED",
+          "D_select": 1.127764719515957,
+          "cert_abs_corr": 0.9650512391550701,
+          "cert_k5_nmse": 0.09838196272608893
+        },
+        "fixed_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.9125872789634367,
+          "cert_abs_corr": 0.8389629306576241,
+          "cert_k5_nmse": 0.3914650670209261
+        }
+      },
+      "selected": "audit_randconv128_b2_192",
+      "warm_start": {
+        "fit_abs_corr": 0.9958144046825032,
+        "select_abs_corr": 0.9946369439354802,
+        "select_gauge_rmse": 0.08909286317940074,
+        "max_gain_error": 4.602465497605124e-08,
+        "gains_at_floor": 0
+      },
+      "process_time_seconds": 1.03125,
+      "backward_passes": 0,
+      "optimizer_steps": 0
+    },
+    {
+      "root": 2302102,
+      "arms": {
+        "dcjepa_init_C32_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.8656203079110959,
+          "cert_abs_corr": 0.9163058678631164,
+          "cert_k5_nmse": 0.2507843483336261
+        },
+        "audit_randconv128_b2_192": {
+          "status": "ABSTAIN",
+          "D_select": 1.1310368595284406,
+          "cert_abs_corr": 0.972977548760137,
+          "cert_k5_nmse": 0.08100641198539237
+        },
+        "fixed_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.7747226297921911,
+          "cert_abs_corr": 0.8974365932061188,
+          "cert_k5_nmse": 0.3018332369596478
+        }
+      },
+      "selected": "audit_randconv128_b2_192",
+      "warm_start": {
+        "fit_abs_corr": 0.9964371881660379,
+        "select_abs_corr": 0.9967403674957951,
+        "select_gauge_rmse": 0.08128433004562297,
+        "max_gain_error": 3.6738193931462604e-08,
+        "gains_at_floor": 0
+      },
+      "process_time_seconds": 1.0,
+      "backward_passes": 0,
+      "optimizer_steps": 0
+    },
+    {
+      "root": 2302103,
+      "arms": {
+        "dcjepa_init_C32_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.7237778673056791,
+          "cert_abs_corr": 0.8048175027787237,
+          "cert_k5_nmse": 0.41379815774412304
+        },
+        "audit_randconv128_b2_192": {
+          "status": "APPROVED",
+          "D_select": 1.0866528932228785,
+          "cert_abs_corr": 0.9403713179898051,
+          "cert_k5_nmse": 0.14282615385032424
+        },
+        "fixed_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.7042822568192422,
+          "cert_abs_corr": 0.8163208807962283,
+          "cert_k5_nmse": 0.4256630724881748
+        }
+      },
+      "selected": "audit_randconv128_b2_192",
+      "warm_start": {
+        "fit_abs_corr": 0.9988958034159118,
+        "select_abs_corr": 0.9980077590324857,
+        "select_gauge_rmse": 0.04936146371003587,
+        "max_gain_error": 1.4907312118062066e-07,
+        "gains_at_floor": 0
+      },
+      "process_time_seconds": 1.03125,
+      "backward_passes": 0,
+      "optimizer_steps": 0
+    },
+    {
+      "root": 2302104,
+      "arms": {
+        "dcjepa_init_C32_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.6848114663861098,
+          "cert_abs_corr": 0.905348522992264,
+          "cert_k5_nmse": 0.2440000047907562
+        },
+        "audit_randconv128_b2_192": {
+          "status": "ABSTAIN",
+          "D_select": 0.9465369641717399,
+          "cert_abs_corr": 0.9297304906375731,
+          "cert_k5_nmse": 0.1087370177330385
+        },
+        "fixed_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.6772098051893234,
+          "cert_abs_corr": 0.8671256589543042,
+          "cert_k5_nmse": 0.33861979556224187
+        }
+      },
+      "selected": "audit_randconv128_b2_192",
+      "warm_start": {
+        "fit_abs_corr": 0.9980776236913154,
+        "select_abs_corr": 0.9987202048838129,
+        "select_gauge_rmse": 0.059409362354851294,
+        "max_gain_error": 8.037941401362048e-08,
+        "gains_at_floor": 0
+      },
+      "process_time_seconds": 1.15625,
+      "backward_passes": 0,
+      "optimizer_steps": 0
+    },
+    {
+      "root": 2302105,
+      "arms": {
+        "dcjepa_init_C32_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.819108868088449,
+          "cert_abs_corr": 0.8945573891243541,
+          "cert_k5_nmse": 0.18349602790010025
+        },
+        "audit_randconv128_b2_192": {
+          "status": "APPROVED",
+          "D_select": 1.0739307820940442,
+          "cert_abs_corr": 0.9451266825832979,
+          "cert_k5_nmse": 0.07787494840334387
+        },
+        "fixed_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.6633177394107739,
+          "cert_abs_corr": 0.8888531167878478,
+          "cert_k5_nmse": 0.2956490646395287
+        }
+      },
+      "selected": "audit_randconv128_b2_192",
+      "warm_start": {
+        "fit_abs_corr": 0.9976760848647623,
+        "select_abs_corr": 0.9973246018592903,
+        "select_gauge_rmse": 0.07017157008455398,
+        "max_gain_error": 7.05487039898145e-08,
+        "gains_at_floor": 0
+      },
+      "process_time_seconds": 1.09375,
+      "backward_passes": 0,
+      "optimizer_steps": 0
+    },
+    {
+      "root": 2302106,
+      "arms": {
+        "dcjepa_init_C32_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.742931090752571,
+          "cert_abs_corr": 0.9064300493260503,
+          "cert_k5_nmse": 0.1909580990234538
+        },
+        "audit_randconv128_b2_192": {
+          "status": "ABSTAIN",
+          "D_select": 1.128087485728019,
+          "cert_abs_corr": 0.9586863488701355,
+          "cert_k5_nmse": 0.10939707086478975
+        },
+        "fixed_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.8006273198493394,
+          "cert_abs_corr": 0.8511118642406443,
+          "cert_k5_nmse": 0.32125546179661857
+        }
+      },
+      "selected": "audit_randconv128_b2_192",
+      "warm_start": {
+        "fit_abs_corr": 0.9982351735613887,
+        "select_abs_corr": 0.9985804973619233,
+        "select_gauge_rmse": 0.05655185031411072,
+        "max_gain_error": 4.6157980770900053e-08,
+        "gains_at_floor": 0
+      },
+      "process_time_seconds": 1.109375,
+      "backward_passes": 0,
+      "optimizer_steps": 0
+    },
+    {
+      "root": 2302107,
+      "arms": {
+        "dcjepa_init_C32_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.9245427767070328,
+          "cert_abs_corr": 0.8706858903842205,
+          "cert_k5_nmse": 0.2514381593123382
+        },
+        "audit_randconv128_b2_192": {
+          "status": "APPROVED",
+          "D_select": 1.1675151792536131,
+          "cert_abs_corr": 0.9419316924218657,
+          "cert_k5_nmse": 0.1304580480985649
+        },
+        "fixed_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.8965470967106385,
+          "cert_abs_corr": 0.8096013479857167,
+          "cert_k5_nmse": 0.3687812987494121
+        }
+      },
+      "selected": "audit_randconv128_b2_192",
+      "warm_start": {
+        "fit_abs_corr": 0.9941196444714702,
+        "select_abs_corr": 0.9929422479107889,
+        "select_gauge_rmse": 0.12794818390984766,
+        "max_gain_error": 9.773646514332768e-08,
+        "gains_at_floor": 0
+      },
+      "process_time_seconds": 1.15625,
+      "backward_passes": 0,
+      "optimizer_steps": 0
+    },
+    {
+      "root": 2302108,
+      "arms": {
+        "dcjepa_init_C32_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.9720799714807804,
+          "cert_abs_corr": 0.8832092534446063,
+          "cert_k5_nmse": 0.24688312328771436
+        },
+        "audit_randconv128_b2_192": {
+          "status": "ABSTAIN",
+          "D_select": 1.0693579055816131,
+          "cert_abs_corr": 0.9338526758710674,
+          "cert_k5_nmse": 0.09681583034456835
+        },
+        "fixed_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.9098071945030846,
+          "cert_abs_corr": 0.7510946639977599,
+          "cert_k5_nmse": 0.6156661919094991
+        }
+      },
+      "selected": "audit_randconv128_b2_192",
+      "warm_start": {
+        "fit_abs_corr": 0.9960283198527968,
+        "select_abs_corr": 0.9946036581355734,
+        "select_gauge_rmse": 0.09719766839048918,
+        "max_gain_error": 9.553784718896452e-08,
+        "gains_at_floor": 0
+      },
+      "process_time_seconds": 1.21875,
+      "backward_passes": 0,
+      "optimizer_steps": 0
+    },
+    {
+      "root": 2302109,
+      "arms": {
+        "dcjepa_init_C32_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.8739982025732987,
+          "cert_abs_corr": 0.9044045275288978,
+          "cert_k5_nmse": 0.2607088405961464
+        },
+        "audit_randconv128_b2_192": {
+          "status": "ABSTAIN",
+          "D_select": 1.0536357113510382,
+          "cert_abs_corr": 0.9578691966557871,
+          "cert_k5_nmse": 0.09605419214528159
+        },
+        "fixed_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.7864074110690871,
+          "cert_abs_corr": 0.869434354430684,
+          "cert_k5_nmse": 0.3122133222571117
+        }
+      },
+      "selected": "audit_randconv128_b2_192",
+      "warm_start": {
+        "fit_abs_corr": 0.9960491433899724,
+        "select_abs_corr": 0.9958825489078558,
+        "select_gauge_rmse": 0.08920389650029577,
+        "max_gain_error": 3.8730347484694505e-08,
+        "gains_at_floor": 0
+      },
+      "process_time_seconds": 1.125,
+      "backward_passes": 0,
+      "optimizer_steps": 0
+    },
+    {
+      "root": 2302110,
+      "arms": {
+        "dcjepa_init_C32_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.9131995609837723,
+          "cert_abs_corr": 0.843320176719254,
+          "cert_k5_nmse": 0.22637871721745162
+        },
+        "audit_randconv128_b2_192": {
+          "status": "APPROVED",
+          "D_select": 0.9686720944207676,
+          "cert_abs_corr": 0.9285838193357152,
+          "cert_k5_nmse": 0.09971296761645801
+        },
+        "fixed_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.6849484120753563,
+          "cert_abs_corr": 0.7346587996490644,
+          "cert_k5_nmse": 0.3506637182576084
+        }
+      },
+      "selected": "audit_randconv128_b2_192",
+      "warm_start": {
+        "fit_abs_corr": 0.9960903949409523,
+        "select_abs_corr": 0.9967039297575367,
+        "select_gauge_rmse": 0.08175951503861792,
+        "max_gain_error": 3.697041806027812e-08,
+        "gains_at_floor": 0
+      },
+      "process_time_seconds": 1.0,
+      "backward_passes": 0,
+      "optimizer_steps": 0
+    },
+    {
+      "root": 2302111,
+      "arms": {
+        "dcjepa_init_C32_B2": {
+          "status": "ABSTAIN",
+          "D_select": 0.9805183839480693,
+          "cert_abs_corr": 0.875528357332534,
+          "cert_k5_nmse": 0.24029909400874
+        },
+        "audit_randconv128_b2_192": {
+          "status": "APPROVED",
+          "D_select": 1.1063285179746425,
+          "cert_abs_corr": 0.959357544776915,
+          "cert_k5_nmse": 0.10256313421584035
+        },
+        "fixed_B2": {
+          "status": "ABSTAIN",
+          "D_select": -0.29319412780887566,
+          "cert_abs_corr": 0.2885644101043223,
+          "cert_k5_nmse": 1.1487390847337455
+        }
+      },
+      "selected": "audit_randconv128_b2_192",
+      "warm_start": {
+        "fit_abs_corr": 0.9985891376758326,
+        "select_abs_corr": 0.9984356014299711,
+        "select_gauge_rmse": 0.05410604280356695,
+        "max_gain_error": 5.74675287356996e-08,
+        "gains_at_floor": 0
+      },
+      "process_time_seconds": 1.125,
+      "backward_passes": 0,
+      "optimizer_steps": 0
+    }
+  ],
+  "summary": {
+    "comparators": {
+      "dcjepa_init_C32_B2": {
+        "available": 12,
+        "selected": 0,
+        "cert_abs_corr": 0.8802655229067726,
+        "cert_k5_nmse": 0.2470536972916131
+      },
+      "audit_randconv128_b2_192": {
+        "available": 12,
+        "selected": 12,
+        "cert_abs_corr": 0.9475462791595264,
+        "cert_k5_nmse": 0.10582989019304678
+      },
+      "fixed_B2": {
+        "available": 12,
+        "selected": 0,
+        "cert_abs_corr": 0.7580418313100468,
+        "cert_k5_nmse": 0.4721238795726334
+      }
+    },
+    "timing": {
+      "batch_shape": [
+        108,
+        6,
+        48
+      ],
+      "forward_plus_loss": {
+        "32": {
+          "median_seconds": 0.0087890625,
+          "max_seconds": 0.0087890625,
+          "blocks": 5,
+          "forwards_per_block": 16,
+          "block_cpu_seconds_per_forward": [
+            0.0078125,
+            0.0087890625,
+            0.0087890625,
+            0.0087890625,
+            0.0078125
+          ],
+          "block_cpu_seconds": [
+            0.125,
+            0.140625,
+            0.140625,
+            0.140625,
+            0.125
+          ]
+        },
+        "128": {
+          "median_seconds": 0.0283203125,
+          "max_seconds": 0.029296875,
+          "blocks": 5,
+          "forwards_per_block": 16,
+          "block_cpu_seconds_per_forward": [
+            0.029296875,
+            0.02734375,
+            0.0283203125,
+            0.0283203125,
+            0.0283203125
+          ],
+          "block_cpu_seconds": [
+            0.46875,
+            0.4375,
+            0.453125,
+            0.453125,
+            0.453125
+          ]
+        }
+      },
+      "backward_passes": 0,
+      "optimizer_steps": 0,
+      "root": 2302100,
+      "warmup_forwards_per_channel": 1,
+      "clock": "time.process_time"
+    },
+    "warm_start": {
+      "available": 12,
+      "fit_abs_corr": 0.9968371073345476,
+      "select_abs_corr": 0.9966380920695791,
+      "select_gauge_rmse": 0.07830937282431966,
+      "max_gain_error": 1.4907312118062066e-07,
+      "gains_at_floor": 0
+    },
+    "budget": {
+      "kind": "planning upper estimate, not a runtime guarantee",
+      "main_steps": 21600,
+      "sanity_steps_two_worlds_one_seed_each": 3600,
+      "ablation_steps_two_full_repeats": 43200,
+      "assumed_backward_to_forward_factor": 2,
+      "assumed_optimizer_overhead_in_forwards": 1,
+      "setup_cpu_seconds_allowance_per_full_repeat": 13.375,
+      "cpu_h_by_channels": {
+        "32": 0.6828298611111111,
+        "128": 2.241423611111111
+      },
+      "setup_allowance_multiplier": 4,
+      "step_cost_multiplier": 4,
+      "formula": "(total_steps * max_block_cpu_seconds_per_forward * step_cost_multiplier + setup_allowance_multiplier * setup_cpu_seconds_allowance_per_full_repeat) / 3600"
+    },
+    "process_time_seconds": 16.390625,
+    "backward_passes": 0,
+    "optimizer_steps": 0
+  }
+}

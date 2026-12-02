@@ -1,0 +1,283 @@
+{
+  "run": {
+    "schema_version": 4,
+    "mode": "forensics",
+    "reporting_status": "NON_REPORTING",
+    "roots": [
+      2300156,
+      2300157
+    ],
+    "git_head": "0e8b54b328578e4109cc0c8d0aec6b366ee20159",
+    "frozen_dependencies": {
+      "mixdog_phase1_single_tool": "234d1f50412973fd51d59efcd1d30e8ecdc6dee7",
+      "mixdog_phase1_single_tool_002": "0e8b54b328578e4109cc0c8d0aec6b366ee20159"
+    },
+    "versions": {
+      "python": "3.13.2",
+      "numpy": "2.5.3",
+      "scipy": "1.18.1"
+    },
+    "source_sha256": {
+      "mixdog_phase1_single_tool/core/co_jepa_acor.py": "136218fc7dec879d9a1bf85f7dd5edd13e2cf6d7d7c45ad1a51ed56c0f1b6112",
+      "mixdog_phase1_single_tool/core/types.py": "9695ac5b3bb2cf0051a5722e07e9632c5ff0240dd8a320ad7c556cdff8306127",
+      "mixdog_phase1_single_tool/eval/baselines_nongrad.py": "83183840951cefbebcd1ebbf168003aaf1e5749e864286d4f55eb0e8a89d48b9",
+      "mixdog_phase1_single_tool/eval/metrics.py": "61953b3c6a36301a21fd124ce0b4366cb1241c7556d5e05a05233b629f726ecd",
+      "mixdog_phase1_single_tool/eval/scalar_worlds.py": "6386b44486e8cadaf92fc791b1f99cb5803dba75142dafb84d823e641c336aec",
+      "mixdog_phase1_single_tool_002/core/lc_jepa.py": "24e48fa028929d74f58766e4da447ab09b7cb63a1e3a9889ed98350776fccfe7",
+      "mixdog_phase1_single_tool_002/eval/ngv_eval.py": "3cb94e30001043624be940a68ef91b3ff8b995992376dd5d07f5f1bbb4bdc96b",
+      "mixdog_phase1_single_tool_002/eval/p1st002_worlds.py": "d28f2aecbcc3b592e3a5ca0b5734b33f5e63f24fe85a3f13db6e30e157b2c754",
+      "mixdog_phase1_single_tool_002/experiments/run_p1st002_ngv.py": "a982ab63a8038618e348d4c1eb962d8dabb8515fbd92dcbbecb46edae3657b4e",
+      "mixdog_phase1_single_tool_003/core/lc2.py": "ad7ff8f850dc32c8e23b21d0a6739cf357bbeb2b9abbce75e492e787bf81daac",
+      "mixdog_phase1_single_tool_003/docs/01_LC2_V2_PROFILE_CLAIMS_AND_STRUCTURE_KO.md": "a45aaebd462449a8907bf049bf3ccfd09a8095fb56dd8fcaa1de5dceef5b0d23",
+      "mixdog_phase1_single_tool_003/eval/lc2_eval.py": "b440910f4150bba42cb7b7e3fed6088d5703e3bfe9ef4be1976514d766ccf7cc",
+      "mixdog_phase1_single_tool_003/eval/lc2_worlds.py": "acb83f8940aa142d4fab143384c046aaacc17771ec2c124383b6b5896d6e1e2f",
+      "mixdog_phase1_single_tool_003/experiments/f19_sow9_amplitude_grid.py": "c99840c142f63b14afc462f76cd9f8217935b835ba5dfc0c73e52f640b6ec4cb",
+      "mixdog_phase1_single_tool_003/experiments/run_lc2.py": "054f86b6ff1c888d015b8699e40817a4d08012d986ee352c055d5eee485cd5df",
+      "mixdog_phase1_single_tool_003/records/SEED_REGISTRY.json": "7d6e930ab5faaaef149dda79f47d5c6c1efb65e6cfbcf982df5e9c207c9039e4"
+    },
+    "learner_seed": 2300501,
+    "bootstrap_seed": 2300502,
+    "bootstrap_resamples": 2000,
+    "thread_env": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1"
+    },
+    "gradient_steps": 0,
+    "origin": {
+      "architecture": "EXTERNAL_RESEARCH_AGENT",
+      "priors": "HUMAN_SPECIFIED_PRIOR",
+      "fit": "CORE_GENERATED",
+      "scoring": "EVALUATOR_ONLY"
+    },
+    "decision_layer": "LC2_V2_ANCHORED",
+    "prediction_penalties": [
+      null,
+      0.1,
+      0.001,
+      1e-05
+    ],
+    "lc2_config": {
+      "n_rho_interior": 6,
+      "chart_grid": 2001,
+      "fit_caps": [
+        [
+          "selection",
+          60
+        ],
+        [
+          "free",
+          120
+        ],
+        [
+          "anchor",
+          60
+        ],
+        [
+          "profile",
+          80
+        ],
+        [
+          "structure",
+          60
+        ],
+        [
+          "translation",
+          120
+        ],
+        [
+          "refit",
+          120
+        ]
+      ],
+      "infer_iters": 30,
+      "alpha": 0.05,
+      "profile_penalty": 1e-06,
+      "profile_log_step": 0.125,
+      "profile_slope_domain": [
+        0.5,
+        2.0
+      ],
+      "structure_tolerance": 0.0001
+    },
+    "outer_episode_split": [
+      0.6,
+      0.2,
+      0.2
+    ],
+    "worlds": null,
+    "arms": null,
+    "compare_postdecision_refit": false
+  },
+  "world": "SOW9_confirmation_s001",
+  "method": "Numerically integrated finite-amplitude oracle population contrast: enumerate all 7776 action words; exact nonlinear recursion; Gaussian expected SSE at a known noiseless start. Optimize affine paths with a monotone spline chart, then tanh\u00b2/tanh\u00b3 paths on that fixed chart. Response noise cancels from the contrast and enters measured-state variance. No sample-trained LC2, no Taylor expansion.",
+  "distinction": "This is an oracle-start population power calculation, not the actual LC2 fitted-measurement and noisy-initial-state risk. Optimizers are local, not globally certified.",
+  "sensor_sigma": 0.01,
+  "measurement_sd": 0.010307764064044152,
+  "cert_episodes": 36,
+  "se": 9.588576004804613e-05,
+  "se_source": "mixdog_phase1_single_tool_003/results/lc2_devtune_v2_fix_2300212-2300219.json",
+  "se_root_world_count": 88,
+  "se_source_sha256": "c22eaae4fdef33ea74436a58a9f36e29c8114906f8cc4b88ef12298543acdd04",
+  "one_sided_alpha": 0.025,
+  "tau": 0.0001,
+  "grid": [
+    {
+      "amplitude": 0.15,
+      "global_min_derivative": 0.675,
+      "affine_nmse": 0.00029094200477677824,
+      "nonlinear_nmse": 0.00022163694048917194,
+      "delta": 6.93050642876063e-05,
+      "measured_state_variance": 0.45296846020531395,
+      "initializer_nodes": 5,
+      "affine_converged": false,
+      "nonlinear_converged": true,
+      "affine_nfev": 132,
+      "nonlinear_nfev": 66,
+      "power": 0.01155938010369586,
+      "reaches_target": false
+    },
+    {
+      "amplitude": 0.2,
+      "global_min_derivative": 0.6,
+      "affine_nmse": 0.0005007901623706578,
+      "nonlinear_nmse": 0.00038485623765987425,
+      "delta": 0.00011593392471078356,
+      "measured_state_variance": 0.4709919170928676,
+      "initializer_nodes": 5,
+      "affine_converged": false,
+      "nonlinear_converged": true,
+      "affine_nfev": 137,
+      "nonlinear_nfev": 54,
+      "power": 0.03606621569702414,
+      "reaches_target": false
+    },
+    {
+      "amplitude": 0.25,
+      "global_min_derivative": 0.525,
+      "affine_nmse": 0.0007519332921212907,
+      "nonlinear_nmse": 0.0005846216947474706,
+      "delta": 0.00016731159737382007,
+      "measured_state_variance": 0.49010766154101787,
+      "initializer_nodes": 5,
+      "affine_converged": false,
+      "nonlinear_converged": true,
+      "affine_nfev": 136,
+      "nonlinear_nfev": 71,
+      "power": 0.10079364835848031,
+      "reaches_target": false
+    },
+    {
+      "amplitude": 0.3,
+      "global_min_derivative": 0.45000000000000007,
+      "affine_nmse": 0.0010361970443582942,
+      "nonlinear_nmse": 0.0008091570965451998,
+      "delta": 0.00022703994781309435,
+      "measured_state_variance": 0.5102994285281105,
+      "initializer_nodes": 5,
+      "affine_converged": false,
+      "nonlinear_converged": true,
+      "affine_nfev": 138,
+      "nonlinear_nfev": 79,
+      "power": 0.25102633540054026,
+      "reaches_target": false
+    },
+    {
+      "amplitude": 0.35,
+      "global_min_derivative": 0.3750000000000001,
+      "affine_nmse": 0.0013469860286033442,
+      "nonlinear_nmse": 0.0010692094573646067,
+      "delta": 0.0002777765712387375,
+      "measured_state_variance": 0.5315480617768142,
+      "initializer_nodes": 5,
+      "affine_converged": false,
+      "nonlinear_converged": true,
+      "affine_nfev": 136,
+      "nonlinear_nfev": 82,
+      "power": 0.4376883505751553,
+      "reaches_target": false
+    },
+    {
+      "amplitude": 0.4,
+      "global_min_derivative": 0.29999999999999993,
+      "affine_nmse": 0.0016758362517270535,
+      "nonlinear_nmse": 0.0013425782553220943,
+      "delta": 0.0003332579964049592,
+      "measured_state_variance": 0.553830853057289,
+      "initializer_nodes": 5,
+      "affine_converged": false,
+      "nonlinear_converged": true,
+      "affine_nfev": 136,
+      "nonlinear_nfev": 89,
+      "power": 0.6574623750322238,
+      "reaches_target": false
+    },
+    {
+      "amplitude": 0.45,
+      "global_min_derivative": 0.22499999999999998,
+      "affine_nmse": 0.0020156673297996117,
+      "nonlinear_nmse": 0.0016331807038001982,
+      "delta": 0.00038248662599941357,
+      "measured_state_variance": 0.5771202663275381,
+      "initializer_nodes": 5,
+      "affine_converged": false,
+      "nonlinear_converged": true,
+      "affine_nfev": 137,
+      "nonlinear_nfev": 92,
+      "power": 0.8171102828435677,
+      "reaches_target": false
+    },
+    {
+      "amplitude": 0.5,
+      "global_min_derivative": 0.15000000000000002,
+      "affine_nmse": 0.0023682345505307086,
+      "nonlinear_nmse": 0.0019322300702870076,
+      "delta": 0.00043600448024370096,
+      "measured_state_variance": 0.6013833191240443,
+      "initializer_nodes": 5,
+      "affine_converged": false,
+      "nonlinear_converged": true,
+      "affine_nfev": 137,
+      "nonlinear_nfev": 100,
+      "power": 0.9259932717323061,
+      "reaches_target": false
+    },
+    {
+      "amplitude": 0.55,
+      "global_min_derivative": 0.07499999999999996,
+      "affine_nmse": 0.0027624364832779004,
+      "nonlinear_nmse": 0.002245606723558992,
+      "delta": 0.0005168297597189083,
+      "measured_state_variance": 0.6265828272170957,
+      "initializer_nodes": 5,
+      "affine_converged": false,
+      "nonlinear_converged": true,
+      "affine_nfev": 131,
+      "nonlinear_nfev": 110,
+      "power": 0.988247142527444,
+      "reaches_target": false
+    },
+    {
+      "amplitude": 0.59,
+      "global_min_derivative": 0.015000000000000013,
+      "affine_nmse": 0.0030490867810956967,
+      "nonlinear_nmse": 0.0025604151058967527,
+      "delta": 0.000488671675198944,
+      "measured_state_variance": 0.6473901032889333,
+      "initializer_nodes": 5,
+      "affine_converged": false,
+      "nonlinear_converged": true,
+      "affine_nfev": 135,
+      "nonlinear_nfev": 99,
+      "power": 0.9761478034651059,
+      "reaches_target": false
+    }
+  ],
+  "quadrature_checks": [],
+  "smallest_amplitude": null,
+  "gate": [],
+  "cpu_seconds": 31.796875
+}
