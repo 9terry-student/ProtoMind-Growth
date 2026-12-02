@@ -1,0 +1,45 @@
+{
+  "study": "NOUS-JEPA-PHASE1-SINGLE-TOOL-001",
+  "study_code": "P1ST-001",
+  "date_kst": "2026-12-02",
+  "status": "P1ST001_PHASE1A_NONGRAD_AUTHORIZED_G05_LOCKED_PENDING_APPROVAL",
+  "inherited_prior_gradient_authority": false,
+  "prior_paths_permanently_closed": {
+    "G-MIXDOG-01": "CLOSED_DO_NOT_EXECUTE (UFR-001)",
+    "G-MIXDOG-02": "COMPLETED_DO_NOT_EXECUTE (UFR-001)",
+    "G-MIXDOG-03": "COMPLETED_DO_NOT_EXECUTE (UFR-002)",
+    "G-MIXDOG-04": "NOT_SUBMITTED_REDESIGN_REQUIRED_DO_NOT_EXECUTE (UFR-003)"
+  },
+  "registered_paths": [
+    {
+      "path_id": "G-MIXDOG-05",
+      "name": "Phase 1B Neural CO-JEPA (Single Scalar Operational Tool)",
+      "module": "mixdog_phase1_single_tool/core/neural_co_jepa_g5.py",
+      "class": "NeuralCOJEPAG5",
+      "runner": "mixdog_phase1_single_tool/experiments/run_g_mixdog_05.py",
+      "lock_enforced": true,
+      "approval_state": "PROPOSED_PENDING_PHASE1A_EVIDENCE_AND_USER_APPROVAL",
+      "executed_gradient_steps": 0,
+      "objective": "Test whether a neural MLP encoder trained end-to-end with the CO-JEPA causal-persistent operator loss generalizes beyond the local kernel support boundary (Counterexample C5) on SOW-1..SOW-4 and beats strong direct neural MLP & standard neural VICReg-JEPA baselines.",
+      "gradient_ownership": {
+        "encoder_and_operator_params": "owned by opt_cojepa (encoder MLP E_theta and affine operator parameters {A_a, b_a}); trained exclusively on observable transition sequences (x_t, a_t, x_{t+1}, ..., x_{t+k}); ZERO evaluator latent s, ZERO ground-truth (gamma_a, delta_a), ZERO protected seeds"
+      },
+      "information_boundary": "Strictly observable sensory vectors x_t and uninterpreted action indices a_t; ZERO evaluator labels or latent variables",
+      "proposed_dev_seeds": "1102001-1102024",
+      "proposed_smoke_seed_non_reporting": 1102025,
+      "proposed_total_roots": 24,
+      "proposed_arms": [
+        "NEURAL_CO_JEPA",
+        "NEURAL_STANDARD_JEPA_VICREG",
+        "NEURAL_DIRECT_PREDICTOR",
+        "NEURAL_CO_JEPA_NO_PARALLEL_DENOM"
+      ],
+      "proposed_steps_per_arm_per_root": 600,
+      "proposed_total_steps_cap": 60000,
+      "estimated_cpu_hours": 0.35,
+      "proposed_cpu_hours_cap": 0.90,
+      "protected_seeds_allowed": false,
+      "official_confirmation_allowed": false
+    }
+  ]
+}
