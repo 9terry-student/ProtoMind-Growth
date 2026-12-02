@@ -1,0 +1,136 @@
+{
+  "schema_version": 5,
+  "mode": "smoke",
+  "reporting_status": "NON_REPORTING",
+  "roots": [
+    2300325
+  ],
+  "git_head": "05f82875007be9864ba88767a772788de6e569a2",
+  "frozen_dependencies": {
+    "mixdog_phase1_single_tool": "234d1f50412973fd51d59efcd1d30e8ecdc6dee7",
+    "mixdog_phase1_single_tool_002": "0e8b54b328578e4109cc0c8d0aec6b366ee20159"
+  },
+  "versions": {
+    "python": "3.13.2",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1"
+  },
+  "source_sha256": {
+    "mixdog_phase1_single_tool/core/co_jepa_acor.py": "136218fc7dec879d9a1bf85f7dd5edd13e2cf6d7d7c45ad1a51ed56c0f1b6112",
+    "mixdog_phase1_single_tool/core/types.py": "9695ac5b3bb2cf0051a5722e07e9632c5ff0240dd8a320ad7c556cdff8306127",
+    "mixdog_phase1_single_tool/eval/baselines_nongrad.py": "83183840951cefbebcd1ebbf168003aaf1e5749e864286d4f55eb0e8a89d48b9",
+    "mixdog_phase1_single_tool/eval/metrics.py": "61953b3c6a36301a21fd124ce0b4366cb1241c7556d5e05a05233b629f726ecd",
+    "mixdog_phase1_single_tool/eval/scalar_worlds.py": "6386b44486e8cadaf92fc791b1f99cb5803dba75142dafb84d823e641c336aec",
+    "mixdog_phase1_single_tool_002/core/lc_jepa.py": "24e48fa028929d74f58766e4da447ab09b7cb63a1e3a9889ed98350776fccfe7",
+    "mixdog_phase1_single_tool_002/eval/ngv_eval.py": "3cb94e30001043624be940a68ef91b3ff8b995992376dd5d07f5f1bbb4bdc96b",
+    "mixdog_phase1_single_tool_002/eval/p1st002_worlds.py": "d28f2aecbcc3b592e3a5ca0b5734b33f5e63f24fe85a3f13db6e30e157b2c754",
+    "mixdog_phase1_single_tool_002/experiments/run_p1st002_ngv.py": "a982ab63a8038618e348d4c1eb962d8dabb8515fbd92dcbbecb46edae3657b4e",
+    "mixdog_phase1_single_tool_003/core/lc2.py": "2a8b90ab64a534a7dd5d5141ad67bceac9cb5df544ec2ece009de2a3193ddef0",
+    "mixdog_phase1_single_tool_003/docs/01_LC2_V2_PROFILE_CLAIMS_AND_STRUCTURE_KO.md": "d9e4ad20ce19b9098acc9296e1615ce2ce13dbca29bcf747c227c5ee4e4b98de",
+    "mixdog_phase1_single_tool_003/docs/03_LC2_PREREGISTRATION_KO.md": "3eaebace46d496e3583bdcc63698c38c798b4245388bee8a615495443dd32825",
+    "mixdog_phase1_single_tool_003/eval/lc2_eval.py": "90ce993d4e783edfa4dc5f44f886381e58bf305b7e7ad4c4637bb3e62a2a77c4",
+    "mixdog_phase1_single_tool_003/eval/lc2_worlds.py": "0a0d98f134f5b64d26175dc9177b85ff9adbc40d5fd2c55a1bfc60ded1316604",
+    "mixdog_phase1_single_tool_003/experiments/lc2_verdicts.py": "ba3b2d266b7e0575d7f7c5053d15c9f2af5c1869168b152033b0dd2db5622da2",
+    "mixdog_phase1_single_tool_003/experiments/run_lc2.py": "76b4d141c17b085b5817cda42234298307e29ae4892f482358de4449bbbf722d",
+    "mixdog_phase1_single_tool_003/records/SEED_REGISTRY.json": "666be82cb11c84f63545f4dee0182b64ce79e0569445fe6e1edb19133e5c9c48"
+  },
+  "learner_seed": 2300501,
+  "bootstrap_seed": 2300502,
+  "bootstrap_resamples": 2000,
+  "thread_env": {
+    "OPENBLAS_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "BLIS_NUM_THREADS": "1",
+    "VECLIB_MAXIMUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1"
+  },
+  "gradient_steps": 0,
+  "origin": {
+    "architecture": "EXTERNAL_RESEARCH_AGENT",
+    "priors": "HUMAN_SPECIFIED_PRIOR",
+    "fit": "CORE_GENERATED",
+    "scoring": "EVALUATOR_ONLY"
+  },
+  "decision_layer": "LC2_V2_ANCHORED",
+  "prediction_penalties": [
+    null,
+    0.1,
+    0.001,
+    1e-05
+  ],
+  "lc2_config": {
+    "n_rho_interior": 6,
+    "chart_grid": 2001,
+    "fit_caps": [
+      [
+        "selection",
+        60
+      ],
+      [
+        "free",
+        120
+      ],
+      [
+        "anchor",
+        60
+      ],
+      [
+        "profile",
+        80
+      ],
+      [
+        "structure",
+        60
+      ],
+      [
+        "translation",
+        120
+      ],
+      [
+        "refit",
+        120
+      ]
+    ],
+    "infer_iters": 30,
+    "alpha": 0.05,
+    "profile_penalty": 1e-06,
+    "profile_log_step": 0.125,
+    "profile_slope_domain": [
+      0.5,
+      2.0
+    ],
+    "structure_tolerance": 0.0001
+  },
+  "outer_episode_split": [
+    0.6,
+    0.2,
+    0.2
+  ],
+  "worlds": [
+    "SOW1_s001",
+    "SOW1_s008",
+    "SOW2_s001",
+    "SOW3_s001",
+    "SOW4_s001",
+    "SOW5_k1_s001",
+    "SOW5_k4_s001",
+    "SOW6_abelian_s001",
+    "SOW7_abelian_s001",
+    "SOW8_abelian_s001",
+    "SOW6t_tanh_s001",
+    "SOW6inc_s001",
+    "SOW8i_s001",
+    "SOW6_abelian_s008",
+    "SOW9_confirmation_s001"
+  ],
+  "arms": [
+    "LC2",
+    "LC_P1ST002",
+    "LC2_CLOSED",
+    "B2",
+    "ACOR_V3",
+    "DIRECT_KERNEL"
+  ],
+  "compare_postdecision_refit": false
+}

@@ -1,0 +1,10 @@
+{
+  "slot": [
+    2300302,
+    "SOW4_s001",
+    "LC2_CLOSED"
+  ],
+  "error": "Traceback (most recent call last):\n  File \"C:\\Users\\Home1\\NOUS_MIXDOG_UNIFIED_001\\repo\\mixdog_phase1_single_tool_003\\experiments\\run_lc2.py\", line 224, in _collect_frozen\n    event[\"world\"] = evaluate(*slot)\n                     ~~~~~~~~^^^^^^^\n  File \"C:\\Users\\Home1\\NOUS_MIXDOG_UNIFIED_001\\repo\\mixdog_phase1_single_tool_003\\experiments\\run_lc2.py\", line 280, in evaluate\n    return _world_record(bundle, {arm: _evaluate_arm(bundle, world, arm)})\n                                       ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\Home1\\NOUS_MIXDOG_UNIFIED_001\\repo\\mixdog_phase1_single_tool_003\\eval\\lc2_eval.py\", line 152, in _evaluate_arm\n    diag = model.fit(bundle.train.batch)\n  File \"C:\\Users\\Home1\\NOUS_MIXDOG_UNIFIED_001\\repo\\mixdog_phase1_single_tool_002\\core\\lc_jepa.py\", line 351, in fit\n    sol = solve_cocycle(m0, a0, self.maps_, knots, n_act, pen)\n  File \"C:\\Users\\Home1\\NOUS_MIXDOG_UNIFIED_001\\repo\\mixdog_phase1_single_tool_002\\core\\lc_jepa.py\", line 157, in solve_cocycle\n    blocks.append(np.concatenate([BSpline.design_matrix(fx, knots, 3).toarray() - BSpline.design_matrix(x, knots, 3).toarray(), ca], 1))\n                                  ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Users\\Home1\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\scipy\\interpolate\\_bsplines.py\", line 860, in design_matrix\n    return xp_bspline_cls.design_matrix(\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        xp_internal.asarray(x), xp_internal.asarray(t), k, extrapolate=extrapolate\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"C:\\Users\\Home1\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\scipy\\interpolate\\_bsplines.py\", line 185, in design_matrix\n    (min(x) < t[k]) or (max(x) > t[t.shape[0] - k - 1])\n     ~~~^^^\nValueError: min() iterable argument is empty\n",
+  "cpu_seconds": 0.296875,
+  "wall_seconds": 0.29157999996095896
+}
