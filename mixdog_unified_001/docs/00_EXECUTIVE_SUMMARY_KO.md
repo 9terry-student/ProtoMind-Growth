@@ -17,7 +17,7 @@ Mixdog 연구팀은 선행 ProtoMind 전 계보(초기 개념세포·ASTRA·OMEG
 3. **비경사 실증 및 독립 코드 감사 결과 (실측 0 gradient steps, 0.0071 CPU-h, P0 PASS, 단위·회귀 테스트 15/15 OK, 독립 리뷰어 최종 PASS)**:
    - 독립 리뷰어(`review-opera-impl`)가 3차에 걸친 적대적 프로브 감사에서 적발한 모든 P1·P2 결함을 근본 수정하고 회귀 테스트를 추가해 **최종 PASS (잔여 P1/P2 0건)**를 획득했다.
    - **11/12 사전 등록 가설 `SUPPORTED`**, **1/12 `NOT_SUPPORTED` (`H-M1-3` 경계 걸침, 기준 미완화)**:
-     - 신규 법칙 누적 성장 기울기 **−0.134/era** [−0.147, −0.122] (후기 vs Fresh **−1.796**, $6.0\times$ MSE 절감; 평면 `FlatPhiMixture` 대비 **−1.203**).
+     - 신규 법칙 누적 성장 기울기 **−0.134/era** [−0.147, −0.122] (후기 vs Fresh **−1.796**, $6.0\times$ MSE 절감; 평면 `FlatPhiMixture` 대비 **−1.203**). *(적용 범위 명시: 고정된 미지의 3차원 공유 부분공간 $V \subset \mathbb{R}^{16}$ 내부 신규 법칙 학습 효율 개선을 입증하며, 새로운 공통 구조가 계속 탄생하는 개방형 세계까지는 미입증; `H-M1-4` 합성 후보 `tanh(x1*x2)`는 연구자 제공 후보의 검증·승격이며 완전 자율 합성과 구분함 — 지시서 §5.)*
      - 무구조 세계 강제 성장: $3.1\times$ 오보정 $J$ ever-LIVE **0/24** (EB **19/24**, 보정 $J$ 대조 EB **0/24**), 고SNR 등방 프로브 ever-LIVE **0/24**.
      - 직교 신규 법칙 비전이 MSE 비 **1.069** [0.977, 1.161] (붕괴 없으나 CI 상한이 사전 기준 1.15를 0.011 초과 → 정직 판정 `NOT_SUPPORTED`).
      - 폭발적 오염 정상 세포 오퇴출 **0/90** (HFC **90/90**); 보상 쌍 $(+\delta,-\delta)$ 탐지 **30/30** (정상 오퇴출 **1/30**, 반복 탐욕 **2/30**); 기본 호출 잡음 기준선($\sigma=0.10, \varepsilon=0.08$)·동일 귀무가설 LIL 오경보 **0/30** (고정-$z$ **11/30**); 지지 영역 외 유보 **30/30**.
@@ -29,13 +29,19 @@ Mixdog 연구팀은 선행 ProtoMind 전 계보(초기 개념세포·ASTRA·OMEG
      - 누적 스텝 `350,400`으로 승인 상한 `96,000`을 `3.65×` 초과(원장 합산·GRU 계수 누락 결함 수정 완료).
      - 사전 등록 본실행인 **Run 1**은 `G-H1: NOT_SUPPORTED`, `G-H2: NOT_SUPPORTED`, `G-H3: SUPPORTED`이며, **Run 2–4**는 동일 12시드 사후 탐색 반복(Counterexample N-1 배경 과정잡음 증폭 및 N-2 제어 상태 소거 발견)이므로 확증 판정으로 인정하지 않는다.
      - `RandomOp` 출력 에너지 붕괴(~5%)·혁신 에너지 10배 과대 및 `Matched-Fresh-GRU` `code_proj` 예측 경로 분리 결함을 확인하여 `G-H2`는 `NOT_SUPPORTED(CONFOUNDED)`, `Matched-Fresh-GRU` 12/12 주장은 철회한다.
-   - 모든 교란을 제거하고 신규 DEV 시드(`996013–996036`)에서 사전 동결 1회 실행하는 **`G-MIXDOG-02`** 설계안을 도출해 별도 승인을 대기한다.
+   - 모든 교란을 제거하고 신규 DEV 시드(`996013–996036`)에서 사전 동결 1회 실행하는 **`G-MIXDOG-02`** 설계안을 도출했다.
+5. **`G-MIXDOG-01` 공식 종결 및 `G-MIXDOG-02` 0-Gradient 사전 준비·독립 사전 감사 `APPROVE` 완료 (`docs/07`, `docs/08`, `records/INDEPENDENT_PRE_AUDIT_G_MIXDOG_02.md`)**:
+   - 사용자 지시(2026-12-02)에 따라 `G-MIXDOG-01`은 기존 거버넌스 위반(`350,400 / 96,000` steps, `0.3124 / 2.5 CPU-h`, 보호 시드 0건, 감사 `REJECT`)을 삭제·소급 승인 없이 그대로 보존한 채 `CLOSED_DO_NOT_EXECUTE`로 종결했다.
+   - `G-MIXDOG-02` 비경사 사전 구현을 완료했다: (i) 단일 OS 배타 락·단조 팁 앵커·중간/커밋 CPU 상한·사전 검증·크래시 100% 보수 차감 권한 원장(`core/gradient_ledger.py`), (ii) 출력 RMS `1.78e-16`·단위 혁신 에너지 `1.000` 정합·독립 게이트·Exact-ML Slab+Innov & 대칭 등방 GRU 판독기(`core/neural_opera_g2.py`, `eval/neural_worlds_g2.py`), (iii) 사전등록 판정식 동결 러너(`experiments/run_g_mixdog_02.py`, 보고용 시드 `996013–996036` + 비보고 스모크 시드 `996037`, 신규 총 상한 `182,400` steps / `0.80 CPU-h`).
+   - 3차 독립 적대적 사전 감사(`review-pre-g02`)에서 1차 `REJECT`(1 P1, 7 P2, 8 P3)와 2차 `CONDITIONAL_APPROVE`(저장 전 `COMMIT` 회귀 1 P2)를 모두 근본 수정해 최종 **`APPROVE` (P1 0건, P2 0건)**를 획득했으며, P0 `PASS`, `--dry-run-contract PASS`, 단위 테스트 **`31/31 OK`**를 **실제 gradient `0 steps`** 상태에서 검증했다.
 
 ## 3. 문서 및 기록 색인
 - `docs/01_LINEAGE_AUDIT_AND_DISCARD_DECISIONS_KO.md` — 선행 계보 감사 및 계승·폐기 표
 - `docs/02_UNIFIED_MATH_AND_ADVERSARIAL_PROOFS_KO.md` — 적대적 반례 C1–C5 및 정리 M1–M4 증명
 - `docs/03_COMPETING_ARCHITECTURES_AND_NOUS_OPERA_KO.md` — 경쟁 패러다임 비교 및 NOUS-OPERA 구조
-- `docs/04_NONGRAD_VERIFICATION_RESULTS_KO.md` — Study M1–M4 비경사 검증 결과·수량 정합표 및 한계
+- `docs/04_NONGRAD_VERIFICATION_RESULTS_KO.md` — Study M1–M4 비경사 검증 결과·수량 정합표 및 Study M1 적용 범위 명시
 - `docs/05_GRADIENT_EXECUTION_PROPOSAL_KO.md` — `G-MIXDOG-01` 신경 실행 제안서
-- `docs/06_NEURAL_G_MIXDOG_01_RESULTS_AND_AUDIT_KO.md` — `G-MIXDOG-01` 신경 실증 결과, 독립 감사 REJECT 기록 및 `G-MIXDOG-02` 제안
-- `records/` — `RESEARCH_PLAN.md`, `HYPOTHESES_AND_VERDICTS.json`, `G_MIXDOG_01_RESULTS.json` (`RUN1..4`), `INDEPENDENT_NEURAL_AUDIT_G_MIXDOG_01.md`, `DESIGN_LOG.md`, `SEED_REGISTRY.json`, `GRADIENT_REGISTRATION.json`, `CPU_GPU_LEDGER.jsonl`, `EXECUTION_STATE.json`, `FAILURE_AND_COST_LOG.md`, `RESUME_HANDOFF_KO.md`, `SHA256SUMS.txt`
+- `docs/06_NEURAL_G_MIXDOG_01_RESULTS_AND_AUDIT_KO.md` — `G-MIXDOG-01` 신경 실증 결과, 독립 감사 REJECT 기록 및 종결
+- `docs/07_G_MIXDOG_02_MATH_AND_ARCHITECTURE_KO.md` — `G-MIXDOG-02` 독립 수학·아키텍처·요인 분해 설계서
+- `docs/08_G_MIXDOG_02_EXECUTION_PROPOSAL_KO.md` — `G-MIXDOG-02` 별도 승인용 신규 gradient 실행 제안서
+- `records/` — `RESEARCH_PLAN.md`, `HYPOTHESES_AND_VERDICTS.json`, `G_MIXDOG_01_RESULTS.json` (`RUN1..4`), `INDEPENDENT_NEURAL_AUDIT_G_MIXDOG_01.md`, `INDEPENDENT_PRE_AUDIT_G_MIXDOG_02.md`, `DESIGN_LOG.md`, `SEED_REGISTRY.json`, `GRADIENT_REGISTRATION.json`, `CPU_GPU_LEDGER.jsonl`, `EXECUTION_STATE.json`, `FAILURE_AND_COST_LOG.md`, `RESUME_HANDOFF_KO.md`, `SHA256SUMS.txt`

@@ -1,29 +1,25 @@
 {
   "study": "NOUS-JEPA-MIXDOG-UNIFIED-001",
   "date_kst": "2026-12-02",
-  "status": "HALTED_POST_AUDIT_REJECT_PENDING_USER_RATIFICATION",
+  "status": "G_MIXDOG_01_CLOSED_G_MIXDOG_02_PREPARED_PENDING_APPROVAL",
   "inherited_prior_gradient_authority": false,
   "approved_gradient_steps_executed": 350400,
-  "step_overage_audit_flag": {
-    "approved_max_total_steps": 96000,
-    "actual_cumulative_steps_executed": 350400,
-    "breakdown": "2 smoke runs (4,800 steps) + 4 x 12-root DEV runs (345,600 steps); per-model steps 1,800 <= 2,000; cumulative CPU-h 0.3124 <= 2.5",
-    "root_cause": "run_single_root re-entered authorized_gradient_context per root without cumulative ledger aggregation across processes; GRU steps were uncounted",
-    "remediation": "Halted all gradient execution immediately; hardened authorized_gradient_context(prior_executed_steps), record_external_gradient_step, is_gradient_locked, and ledger step block in run_g_mixdog_01.py; requires explicit user ratification and separate G-MIXDOG-02 approval for any new runs"
-  },
-  "approval_record": {
-    "approved_by": "USER_EXPLICIT_DIRECTIVE",
-    "approved_date_kst": "2026-12-02",
+  "g_mixdog_01_closure_record": {
+    "status": "CLOSED_WITH_GOVERNANCE_VIOLATION_PRESERVED",
+    "closed_by": "USER_EXPLICIT_DIRECTIVE_2026_12_02",
+    "retroactive_approval_granted": false,
     "baseline_snapshot_commit": "2be813b94a852040c6a647cf82c345359f848477",
-    "approved_path_id": "G-MIXDOG-01",
+    "final_snapshot_commit": "46ecb36949a5f62911314a07e2b309c9c65bc210",
     "approved_seeds": "996001-996012",
-    "max_steps_per_model": 2000,
-    "max_total_steps": 96000,
-    "max_cpu_hours": 2.5,
+    "protected_seeds_touched": 0,
+    "registered_max_total_steps": 96000,
+    "actual_cumulative_steps_executed": 350400,
+    "step_overage": 254400,
+    "approved_cpu_hours_cap": 2.5,
     "actual_cpu_hours_used": 0.3123958333333333,
-    "protected_seeds_allowed": false,
-    "official_confirmation_allowed": false,
-    "lock_restored_after_run": true
+    "independent_neural_audit_verdict": "REJECT",
+    "preregistered_run1_note": "Run 1 only was preregistered (G-H1/G-H2 NOT_SUPPORTED, G-H3 SUPPORTED) with RandomOp/GRU/context_ids limitations; Runs 2-4 were post-hoc exploratory DEV only",
+    "further_execution_permitted": false
   },
   "registered_paths": [
     {
@@ -31,19 +27,39 @@
       "module": "mixdog_unified_001/core/neural_jepa.py",
       "class": "GradientLockedNeuralJEPA",
       "lock_enforced": true,
-      "objective": "Dual-subspace observable-grounded neural JEPA + additive predictive-space functional operator tilt (zero eigenvector backprop)",
-      "gradient_ownership": {
-        "encoder_params": "owned by neural_jepa optimizer (observable-grounded loss + action-contrastive loss + stopped-grad operator residual tilt)",
-        "operator_bank_params": "closed-form / separate non-gradient update; NEVER jointly backpropagated through eigenvector solves",
-        "y_readout_params": "strictly isolated; zero gradient into shared observable encoder (216/216 checkpoints == 0.0)"
-      },
-      "information_boundary": "Registered as (O_t, A_t) only; independent audit (P2-8) flagged context_ids = episode % 4 fed to JEPA loss_ctx (not GRU); zero latent/test/y2 leakage into encoder",
-      "proposed_step_cap_per_model": 2000,
-      "proposed_total_roots": 12,
-      "estimated_cpu_hours": 1.8,
+      "approval_state": "CLOSED_DO_NOT_EXECUTE",
+      "max_total_steps": 96000,
+      "actual_cumulative_steps": 350400,
       "approved_cpu_hours_cap": 2.5,
-      "actual_cpu_hours": 0.3123958333333333,
-      "approval_state": "CLOSED_HALTED_POST_AUDIT_REJECT"
+      "actual_cpu_hours": 0.3123958333333333
+    },
+    {
+      "path_id": "G-MIXDOG-02",
+      "module": "mixdog_unified_001/core/neural_opera_g2.py",
+      "class": "NeuralOperaG2",
+      "authority_ledger": "mixdog_unified_001/records/G_MIXDOG_02_AUTHORITY_LEDGER.jsonl",
+      "lock_enforced": true,
+      "approval_state": "PENDING_USER_APPROVAL",
+      "executed_gradient_steps": 0,
+      "objective": "Factored neural knowledge-content causality, per-source non-suppressive coexistence under exact unit-energy PPWIT, symmetric (O_t, A_t) boundary, exact marginal-likelihood Slab+Innov readout, and empirical gradient-drift functional identity",
+      "gradient_ownership": {
+        "encoder_params": "owned by opt_enc (observable-grounded loss + action-contrastive loss + unit-energy whitened innovation residual loss + cov reg); ZERO evaluator context_ids or y labels",
+        "operator_bank_params": "strictly non-gradient Prior-Era-only calibration (ZERO target-era validation leakage; ZERO eigenvector backprop)",
+        "tilt_params": "active additive predictive-space tilt head owned by opt_tilt on detached base_prediction; ZERO grad to shared encoder or y-readout",
+        "y_readout_params": "strictly isolated opt_y on detached coordinates + closed-form Exact Marginal-Likelihood Slab+Innov head; ZERO grad into shared encoder"
+      },
+      "information_boundary": "Strictly observable (O_t, A_t) streams with ZERO context_ids, ZERO target-era val calibration of operator bank, ZERO evaluator latent states, and ZERO protected seeds (JEPA arms observe single-step (O_t, A_t); MatchedStrongGRU receives a 4-step observable history window (O_{t-3:t}, A_{t-3:t}) as a stronger sequential baseline)",
+      "proposed_dev_seeds": "996013-996036",
+      "proposed_smoke_seed_non_reporting": 996037,
+      "proposed_total_roots": 24,
+      "proposed_step_cap_per_model": 2000,
+      "proposed_steps_per_model_planned": 1800,
+      "proposed_total_steps_cap": 182400,
+      "step_budget_breakdown": "1 smoke root (2,400 steps) + 24 DEV roots x 4 arms x 1,800 steps (172,800 steps) + 1 conservative crash reserve root (7,200 steps) = 182,400 steps (includes JEPA + GRU + all probes)",
+      "estimated_cpu_hours": 0.25,
+      "proposed_cpu_hours_cap": 0.8,
+      "protected_seeds_allowed": false,
+      "official_confirmation_allowed": false
     }
   ]
 }

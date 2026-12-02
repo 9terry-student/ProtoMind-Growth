@@ -58,6 +58,14 @@ from .inquiry import (
     StructuralHypothesis,
     UnidentifiabilityQuery,
 )
+from .gradient_ledger import (
+    ActiveLease,
+    GradientAuthorityLedger,
+    LedgerSummary,
+    PathAuthorization,
+    is_authority_locked,
+    require_active_lease,
+)
 from .neural_jepa import (
     GRADIENT_EXECUTION_LOCK,
     GradientLockedNeuralJEPA,
@@ -68,6 +76,14 @@ from .neural_jepa import (
     get_executed_gradient_steps,
     is_gradient_locked,
     record_external_gradient_step,
+)
+from .neural_opera_g2 import (
+    EnergyMatchedOperatorBank,
+    ExactMarginalLikelihoodSlabReadout,
+    G2OwnershipAudit,
+    MarginalLikelihoodFit,
+    NeuralOperaG2,
+    OperaG2Outputs,
 )
 from .opera_core import NOUSOperaCore
 
