@@ -1,0 +1,40 @@
+{
+  "study": "NOUS-JEPA-MIXDOG-UNIFIED-002",
+  "date_kst": "2026-12-02",
+  "branch": "research/nous-jepa-mixdog-unified-002",
+  "base_commit_ufr001": "8854dfaa50e13f375fe0f8aa359d2abbcf1a23d3",
+  "stage": "NONGRAD_COMPLETE_AUDIT_FIXED_AWAITING_G03_USER_APPROVAL",
+  "executed_new_gradient_steps": 0,
+  "prior_paths_locked": {
+    "G-MIXDOG-01": "CLOSED_DO_NOT_EXECUTE",
+    "G-MIXDOG-02": "COMPLETED_DO_NOT_EXECUTE"
+  },
+  "proposed_path_status": {
+    "path_id": "G-MIXDOG-03",
+    "approval_state": "PENDING_USER_APPROVAL",
+    "frozen_runner": "mixdog_unified_002/experiments/run_g_mixdog_03.py",
+    "dry_run_contract_passed": true,
+    "ledger_file_exists": false,
+    "audit_status": {
+      "round1_review_ufr002_nongrad": "CONDITIONAL_APPROVE_NONGRAD / REJECT_G03",
+      "round2_review_ufr002_reaudit": "APPROVE_NONGRAD / REJECT_G03_FREEZE (P1-a, P2-a/b/c fixed post-R2)",
+      "round3_review_ufr002_g03_freeze": "FAIL (2 P2 + 2 P3: G3-H5 ledger wiring, save-before-commit order, single-thread torch, Phase-1 Era-2 eval; all fixed & verified by Lead)"
+    }
+  },
+  "nongrad_results": {
+    "preregistered_supported": 11,
+    "preregistered_total": 12,
+    "preregistered_not_supported": ["U2-H11_dag_causal_attribution_under_correlated_poison"],
+    "audit_qualified_or_downgraded": [
+      "U2-H2 (D1: parity vs OPERA-v1 2-block without human block indices)",
+      "U2-H6 (D2: bounded to {*, tanh*} grammar; loses to RBF on |c1|*c2)",
+      "U2-H10 (D3: confounded by action-menu coverage; -1.15% vs random-same-menu)",
+      "U2-H12 (D5: convex FFL loses +557.4% vs joint-additive ridge; subtle-poison CI upper 1.052 > 1.05)"
+    ]
+  },
+  "next_actions": [
+    "Generate SHA256SUMS.txt, commit & push branch research/nous-jepa-mixdog-unified-002 to GitHub",
+    "Sync UFR-002 deliverables + executable ZIP to Google Drive UNIFIED_FOUNDATIONAL_RESEARCH_002 without touching UFR-001 ZIPs",
+    "Await explicit user approval before unlocking G-MIXDOG-03"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "study": "NOUS-JEPA-MIXDOG-UNIFIED-002",
+  "date_kst": "2026-12-02",
+  "status": "UFR002_NONGRAD_PREPARATION_G_MIXDOG_03_PENDING_APPROVAL",
+  "inherited_prior_gradient_authority": false,
+  "prior_ufr001_paths_closed": {
+    "G-MIXDOG-01": "CLOSED_DO_NOT_EXECUTE (UFR-001)",
+    "G-MIXDOG-02": "COMPLETED_DO_NOT_EXECUTE (UFR-001)"
+  },
+  "registered_paths": [
+    {
+      "path_id": "G-MIXDOG-03",
+      "module": "mixdog_unified_002/core/neural_esls_g3.py",
+      "class": "NeuralESLSG3",
+      "runner": "mixdog_unified_002/experiments/run_g_mixdog_03.py",
+      "world_module": "mixdog_unified_002/eval/neural_worlds_g3.py",
+      "baseline_module": "mixdog_unified_002/eval/neural_baselines_g3.py",
+      "arms": [
+        "NOUS_ESLS_G3",
+        "NOUS_ESLS_G3_NO_TILT",
+        "PASSIVE_JEPA_FULLRANK",
+        "TUNED_RESIDUAL_GRU"
+      ],
+      "zero_step_readout_controls": [
+        "UNTRAINED_RANDOM_ESLS",
+        "dual ContinuousSpectralMetricLearner and UniformIsotropicMLLearner evaluation on all neural arms"
+      ],
+      "authority_ledger": "mixdog_unified_002/records/G_MIXDOG_03_AUTHORITY_LEDGER.jsonl",
+      "lock_enforced": true,
+      "approval_state": "PENDING_USER_APPROVAL",
+      "executed_gradient_steps": 0,
+      "objective": "Verify lossless full-rank neural representation with endogenous coordinate-free Continuous Spectral Metric Transport (controlled against untrained random encoder and matched spectral/uniform readouts), detached live predictive tilt under matched Era-2/Era-3 data with offline inquiry disagreement signal, and matched comparison against a strong tuned residual GRU baseline",
+      "gradient_ownership": {
+        "encoder_params": "owned by opt_enc (observable-grounded loss + lossless reconstruction/predictive consistency + innovation residual loss); ZERO evaluator context_ids or y labels",
+        "live_tilt_params": "owned by opt_tilt on detached base_prediction, actively feeding evaluated Era-3 predictive output and offline inquiry disagreement signal (offline_inquiry_mean_eig); ZERO grad into shared encoder",
+        "y_readout_params": "closed-form Continuous Spectral Metric Learner + optional detached linear head (opt_y); ZERO grad into shared encoder"
+      },
+      "information_boundary": "Strictly observable (O_t, A_t) streams with ZERO context_ids, ZERO evaluator latent variables, ZERO target-era validation calibration, and ZERO protected seeds",
+      "proposed_dev_seeds": "998001-998024",
+      "proposed_smoke_seed_non_reporting": 998025,
+      "proposed_total_roots": 24,
+      "proposed_step_cap_per_model": 2000,
+      "proposed_steps_per_model_planned": 1800,
+      "proposed_total_steps_cap": 182400,
+      "step_budget_breakdown": "1 smoke root (2,400 steps) + 24 DEV roots x 4 arms x 1,800 steps (172,800 steps) + 1 conservative crash reserve root (7,200 steps) = 182,400 steps; external pre-compute CPU logged separately in ledger",
+      "estimated_cpu_hours": 0.30,
+      "proposed_cpu_hours_cap": 0.90,
+      "protected_seeds_allowed": false,
+      "official_confirmation_allowed": false
+    }
+  ]
+}

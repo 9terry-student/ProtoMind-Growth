@@ -1,0 +1,152 @@
+{
+  "study": "UFR-002_POST_HOC_ADVERSARIAL_DIAGNOSTICS",
+  "note": "Post-hoc diagnostics on separate seeds 997501-997524 (0 gradient steps). Does NOT modify preregistered U2-H1..H12 verdicts.",
+  "timestamp_utc": "2026-12-02T02:22:42.808616+00:00",
+  "seeds": [
+    997501,
+    997502,
+    997503,
+    997504,
+    997505,
+    997506,
+    997507,
+    997508,
+    997509,
+    997510,
+    997511,
+    997512,
+    997513,
+    997514,
+    997515,
+    997516,
+    997517,
+    997518,
+    997519,
+    997520,
+    997521,
+    997522,
+    997523,
+    997524
+  ],
+  "executed_gradient_steps": 0,
+  "D1_esls_vs_opera_2block_y2": {
+    "rel_mse_vs_opera_2block": {
+      "mean": 0.027751002948054843,
+      "std": 0.14447819519813812,
+      "median": 0.0002258641345151914,
+      "ci_lo": -0.006005402631061688,
+      "ci_hi": 0.08891287729190213,
+      "min": -0.06388628639548317,
+      "max": 0.7027749823845154,
+      "n": 24
+    },
+    "esls_wins": "7/24",
+    "interpretation": "Coordinate-free ESLS matches human-block-indexed OPERA-v1 2-block Exact-ML without needing human block indices (parity, not superiority)."
+  },
+  "D2_out_of_grammar_stress": {
+    "sin2_c1_c2": {
+      "promotion_rate": 0.08333333333333333,
+      "rel_mse_vs_rbf": {
+        "mean": -0.04083916127345972,
+        "std": 0.10975012690992472,
+        "median": -0.008978903187355582,
+        "ci_lo": -0.09055554653376967,
+        "ci_hi": -0.0075734335926439,
+        "min": -0.4866523278263481,
+        "max": 0.007776112629713234,
+        "n": 24
+      },
+      "rel_mse_vs_raw_quad": {
+        "mean": -0.09516086277162551,
+        "std": 0.09647054083401499,
+        "median": -0.06636854543371318,
+        "ci_lo": -0.13803886987523628,
+        "ci_hi": -0.06481973222525238,
+        "min": -0.47662998269204354,
+        "max": -0.013420417856338782,
+        "n": 24
+      }
+    },
+    "abs_c1_c2": {
+      "promotion_rate": 0.16666666666666666,
+      "rel_mse_vs_rbf": {
+        "mean": 0.5706501081095585,
+        "std": 0.40107589914278685,
+        "median": 0.6884867751700625,
+        "ci_lo": 0.4151487115640656,
+        "ci_hi": 0.7255057669880721,
+        "min": -0.28142210957628877,
+        "max": 1.0303828620690219,
+        "n": 24
+      },
+      "rel_mse_vs_raw_quad": {
+        "mean": 0.009914675607180947,
+        "std": 0.24596796961651707,
+        "median": 0.09761260819813446,
+        "ci_lo": -0.0845418145876072,
+        "ci_hi": 0.09685926798412174,
+        "min": -0.565450837246568,
+        "max": 0.22382274622930273,
+        "n": 24
+      }
+    }
+  },
+  "D3_u2_h10_matched_action_menu_control": {
+    "active_eig_vs_random_same_menu_rel_mse": {
+      "mean": -0.01146180844095318,
+      "std": 0.21549252160906504,
+      "median": -0.004736633734677334,
+      "ci_lo": -0.09799915897672966,
+      "ci_hi": 0.05930221681159767,
+      "min": -0.917805741554376,
+      "max": 0.3269504646176824,
+      "n": 24
+    },
+    "random_same_menu_vs_passive_gaussian_rel_mse": {
+      "mean": -0.49680797876056576,
+      "std": 1.561236336727683,
+      "median": -0.9114152580143866,
+      "ci_lo": -0.8798953952347358,
+      "ci_hi": 0.16183581369891575,
+      "min": -0.9360678173985384,
+      "max": 6.734009520925474,
+      "n": 24
+    },
+    "active_eig_wins_vs_random_menu": "12/24",
+    "interpretation": "Confound confirmed: nearly all of U2-H10's gain over passive correlated Gaussian comes from action-menu coverage, not from EIG over random-menu selection."
+  },
+  "D4_u2_h11_subtle_poison_and_closed_loop": {
+    "actual_passive_parent_corr_mean": 0.7752972360711383,
+    "subtle_poison_active_quarantine_rate": 0.5416666666666666,
+    "subtle_poison_active_preserve_rate": 0.9583333333333334,
+    "subtle_poison_passive_quarantine_rate": 0.9166666666666666,
+    "subtle_poison_passive_preserve_rate": 1.0,
+    "autonomous_failing_cell_detection_rate": 1.0,
+    "step_era_closed_loop_promotion_rate": 0.9583333333333334,
+    "interpretation": "Under subtle poison (0.8*true + 0.6*drift), current EIG action selection underperforms passive attribution because extreme corner probes inflate variance of counterfactual ridge."
+  },
+  "D5_u2_h12_convex_ffl_vs_joint_additive": {
+    "convex_ffl_vs_joint_additive_ridge_rel_mse": {
+      "mean": 5.573938168902885,
+      "std": 1.4037867046683397,
+      "median": 5.516525346130853,
+      "ci_lo": 4.971697764838897,
+      "ci_hi": 6.068135010626641,
+      "min": 0.5781822892221349,
+      "max": 7.687634140506901,
+      "n": 24
+    },
+    "subtle_borderline_poison_mse_ratio": {
+      "mean": 1.0451304196743567,
+      "std": 0.016389748129171794,
+      "median": 1.04293004447713,
+      "ci_lo": 1.0390185000259051,
+      "ci_hi": 1.0517620724813594,
+      "min": 1.0210221370912211,
+      "max": 1.0757842898242287,
+      "n": 24
+    },
+    "interpretation": "Convex FFL averaging shrinks complementary additive components and loses severely to joint-additive ridge on the same 3 cells."
+  },
+  "wall_sec": 1.9703
+}

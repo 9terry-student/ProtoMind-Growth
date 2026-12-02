@@ -1,0 +1,10 @@
+# UFR-002 Design Log (`NOUS-ESLS`)
+
+1. **UFR-001 `OPERA-v1` → UFR-002 `NOUS-ESLS`**: Replaced lossy 10D+4D bottleneck and human block indices with full-rank lossless coordinates and `GL(d)`-invariant `ContinuousSpectralMetricLearner`.
+2. **Exact $O(d)$-Invariant Isotropic Baseline**: Removed coordinate-wise `std` division from `UniformIsotropicMLLearner(cov_x=None)` so orthogonal rotation invariance holds to `< 1e-12` (verified `2.89e-14`).
+3. **Stein Principal Hessian + SAVE & Exact Odd-Monotone $\tanh$ E-Process**: First test run revealed isotropic-X PCA missed hidden bilinear subspaces and `max(|d_cal|)` crushed power on 4th-moment heavy tails. Upgraded `core/structural_deficit.py` to `cal`-estimated Stein PHD + SAVE witness directions and exact finite-sample odd-monotone multi-scale $\tanh$ supermartingale (`E[1 + eta*tanh(d_i/s)] <= 1` under symmetric zero-mean noise).
+4. **Strictly Observable Counterfactual DAG Revision**: Removed oracle `parent_targets` branch from `core/dag_revision.py`; added `build_causal_attribution_hypotheses` and `NOUSESLSCore.detect_failing_composite_cell`.
+5. **Independent Audit Rounds 1–2 Hardening (`review-ufr002-nongrad`, `review-ufr002-reaudit`)**:
+   - Hardened `core/gradient_ledger.py` with `VALID_RUN_KINDS`, historical `max_steps_per_model` immutability, `PROTECTED_CONFIRMATION_SEEDS` & seed-range enforcement, and strict explicit `approved_*` cap enforcement.
+   - Added separate-seed post-hoc adversarial diagnostics (`D1–D5`) to expose OPERA 2-block parity, out-of-grammar boundaries, U2-H10 coverage confound, U2-H11 subtle-poison failure, and U2-H12 convex-vs-joint shrinkage.
+   - Re-froze `experiments/run_g_mixdog_03.py` after Round-2 audit (`P1-a`, `P2-a/b/c`): matched Phase-1 Era-2 (`1,200`) + Phase-2 Era-3 (`600`) data across all 4 arms, dual spectral+uniform readouts + `0`-step `UNTRAINED_RANDOM_ESLS` control, frozen `evaluate_g3_verdicts` with explicit relative MSE CIs, atomic per-root checkpointing (`records/g03_roots/root_{seed}.json`), `0.032 CPU-h`/root reservation (`0.850 <= 0.90 CPU-h`), and honest `offline_inquiry_mean_eig` naming.
