@@ -18,8 +18,12 @@
 | Phase B 2차 사전 감사 반영 (D-007) | 완료, 동결 커밋 | `b1dd12c`, `DESIGN_LOG.md` D-007 |
 | Phase B DEV (U3B-H1..H13, 시드 999601–999774) | 완료(1회), 3/13 SUPPORTED(H6, H11, H12) | `records/UFR003_PHASE_B_RESULTS.json`, 0.159544 CPU-h |
 | 사후 독립 감사 | 완료, 판정 무효화 결함 없음 | `docs/04`, `DESIGN_LOG.md` D-008 |
-| `HYPOTHESES_AND_VERDICTS`, docs/00·02(P7)·04 | 작성 완료, P7·문서 독립 검토 중 | |
-| SHA256SUMS, 최종 커밋, Drive FINAL·원격 매니페스트 | 미완료 | |
+| `HYPOTHESES_AND_VERDICTS`, docs/00·02(P7)·04 | 완료, 최종 수학·문서 검토 PASS | `DESIGN_LOG.md` D-009 |
+| SHA256SUMS, 최종 커밋, Drive FINAL·원격 매니페스트 | 진행 중 | `EXECUTION_STATE.json`의 `final_package`, `in_progress` |
+
+## 무결성 확인
+
+`records/SHA256SUMS.txt`는 `mixdog_unified_003/` 아래 모든 파일의 git blob(LF) 해시를 담는다. 제외 대상은 자기 자신과, 계속 갱신되는 상태 기록 두 개(`records/EXECUTION_STATE.json`, `records/RESUME_HANDOFF.md`)다. 로컬 작업 트리는 `core.autocrlf` 때문에 CRLF일 수 있으므로, `git clone -c core.autocrlf=false`로 받은 사본에서 확인한다.
 
 ## 다음 연구 후보
 

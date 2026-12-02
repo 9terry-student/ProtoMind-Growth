@@ -38,7 +38,7 @@
 ## 반증되거나 입증되지 않은 가설
 
 - **RUN-A**: H2(범위 안정 스펙트럼 수송, 실패 입증), H8(DAG 귀속, 무작위·수동 대비 차이 미입증), H9·H10(통합 루프 승격 0).
-- **Phase B 실패 입증**: H1·H2(예측 상태 랭크가 과제 정보를 버림), H4·H5(16D·n=160에서 방향 발견 실패. abs·sin 법칙에서는 참 방향을 주면 함수군과 인증이 작동하고, hinge에서는 함수군도 RFM보다 약함).
+- **Phase B 실패 입증**: H1·H2(예측 상태 랭크가 과제 정보를 버림), H4·H5(16D·n=160에서 방향 발견 실패. abs·sin 법칙에서는 참 방향을 주면 함수군과 인증이 작동하고, hinge에서는 D_cal만 쓴 EFU가 cal+val로 적합한 RFM에 짐. 표본 수와 함수군 효과는 미분리).
 - **Phase B 혼합**: H7·H8(시대 2 연쇄·효과는 실패 입증, 시대 3은 증거 부족).
 - **Phase B 증거 부족**: H3, H9, H10(시대 5), H13.
 - **약한 시험**: H11(비교군 거의 빈 문법 Core), H12(open-loop).
@@ -61,7 +61,7 @@
 | 결과 | `records/UFR003_NONGRAD_RESULTS.json`(RUN-A), `records/UFR003_PHASE_B_RESULTS.json`(Phase B) |
 | 상태·인계 | `records/EXECUTION_STATE.json`(권위), `records/RESUME_HANDOFF.md` |
 | 설계·실패·시드·경사·비용 | `records/DESIGN_LOG.md`, `FAILURE_AND_COST_LOG.md`, `SEED_REGISTRY.json`, `GRADIENT_REGISTRATION.json`, `CPU_GPU_LEDGER.md` |
-| 무결성 | `records/SHA256SUMS.txt`(패키지 파일 해시, LF) |
+| 무결성 | `records/SHA256SUMS.txt`(패키지 파일의 git blob 해시, LF). 자기 자신과 계속 갱신되는 상태 기록 `EXECUTION_STATE.json`, `RESUME_HANDOFF.md`는 제외 |
 | Drive | `Claude outputs/MIXDOG/UNIFIED_FOUNDATIONAL_RESEARCH_003/` 아래 `INTERIM_SNAPSHOTS/`(중간)와 `FINAL/`(최종) |
 
 ## 문서
