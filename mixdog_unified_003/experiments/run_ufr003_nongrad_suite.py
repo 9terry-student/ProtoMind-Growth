@@ -97,7 +97,7 @@ def _ridge_eval(X_tr: np.ndarray, y_tr: np.ndarray, X_te: np.ndarray, y_te: np.n
     return float(np.mean((y_te - pred) ** 2))
 
 
-def run_study_1(n_roots: int = 24) -> Dict[str, object]:
+def run_study_1(n_roots: int = 24, seed_base: int = 999001) -> Dict[str, object]:
     """Study U3-1: Persistent-state necessity (POMDP vs Markov control) + Range-Stabilized Spectral Transport."""
     pomdp_rel = []
     markov_rel = []
@@ -109,7 +109,7 @@ def run_study_1(n_roots: int = 24) -> Dict[str, object]:
     gl16_errs = []
 
     for i in range(n_roots):
-        seed = 999001 + i
+        seed = seed_base + i
         w = generate_persistent_state_world(seed)
 
         # 1a. POMDP hidden state recovery vs memoryless raw O_t
@@ -189,7 +189,7 @@ def run_study_1(n_roots: int = 24) -> Dict[str, object]:
     }
 
 
-def run_study_2(n_roots: int = 24) -> Dict[str, object]:
+def run_study_2(n_roots: int = 24, seed_base: int = 999101) -> Dict[str, object]:
     """Study U3-2: Structural Cooperation (Complementary vs Competing vs Poison + DAG Revalidation)."""
     comp_rel_vs_ffl = []
     comp_regime_ok = 0
@@ -200,11 +200,12 @@ def run_study_2(n_roots: int = 24) -> Dict[str, object]:
     poison_mse_ratio = []
 
     for i in range(n_roots):
-        w = generate_cooperation_world(999101 + i)
+        w = generate_cooperation_world(seed_base + i)
 
         # Regime A: Complementary
         pc, yc, pv, yv, pt, yt = w["complementary"]
-        coop = StructuralCooperator().fit(pc, yc, pv, yv)
+        coop = StructuralCooperator()
+        coop.fit(pc, yc, pv, yv)
         mse_coop = float(np.mean((yt - coop.predict(pt)) ** 2))
         ffl = ConvexFFLBaseline().fit(pc, yc)
         mse_ffl = float(np.mean((yt - ffl.predict(pt)) ** 2))
@@ -214,21 +215,23 @@ def run_study_2(n_roots: int = 24) -> Dict[str, object]:
 
         # Regime B: Competing hypotheses
         pc_b, yc_b, pv_b, yv_b, pt_b, yt_b = w["competing"]
-        coop_b = StructuralCooperator().fit(pc_b, yc_b, pv_b, yv_b)
+        coop_b = StructuralCooperator()
+        coop_b.fit(pc_b, yc_b, pv_b, yv_b)
         mse_b = float(np.mean((yt_b - coop_b.predict(pt_b)) ** 2))
         best_single_mse = min(float(np.mean((yt_b - pt_b[k]) ** 2)) for k in pt_b)
         competing_rel_vs_best.append(_rel(mse_b, best_single_mse))
 
         # Regime C: Poison + DAG revalidation
         pc_p, yc_p, pv_p, yv_p, pt_p, yt_p = w["poison"]
-        coop_p = StructuralCooperator().fit(pc_p, yc_p, pv_p, yv_p, parent_map=w["parent_map"])
-        res_p = coop_p._result
+        coop_p = StructuralCooperator()
+        res_p = coop_p.fit(pc_p, yc_p, pv_p, yv_p, parent_map=w["parent_map"])
         mse_p = float(np.mean((yt_p - coop_p.predict(pt_p)) ** 2))
         # Clean oracle subset MSE (L_sub1, L_sub2, L_sub3 only)
         clean_pc = {k: pc_p[k] for k in ("L_sub1", "L_sub2", "L_sub3")}
         clean_pv = {k: pv_p[k] for k in ("L_sub1", "L_sub2", "L_sub3")}
         clean_pt = {k: pt_p[k] for k in ("L_sub1", "L_sub2", "L_sub3")}
-        coop_clean = StructuralCooperator().fit(clean_pc, yc_p, clean_pv, yv_p)
+        coop_clean = StructuralCooperator()
+        coop_clean.fit(clean_pc, yc_p, clean_pv, yv_p)
         mse_clean = float(np.mean((yt_p - coop_clean.predict(clean_pt)) ** 2))
         poison_mse_ratio.append(float(mse_p / max(mse_clean, 1e-12)))
 
@@ -250,7 +253,7 @@ def run_study_2(n_roots: int = 24) -> Dict[str, object]:
     }
 
 
-def run_study_3(n_roots: int = 24) -> Dict[str, object]:
+def run_study_3(n_roots: int = 24, seed_base: int = 999201) -> Dict[str, object]:
     """Study U3-3: Non-Grammar EFU vs Fixed Grammar vs Ambient RBF + Opt-Fail & Null controls."""
     law_names = ("abs_mul", "sin_mul", "hinge_mul")
     rel_vs_grammar: Dict[str, List[float]] = {k: [] for k in law_names}
@@ -262,7 +265,7 @@ def run_study_3(n_roots: int = 24) -> Dict[str, object]:
     null_false_prom = 0
 
     for i in range(n_roots):
-        w = generate_nongrammar_world(999201 + i)
+        w = generate_nongrammar_world(seed_base + i)
         Xc, Xv, Xt = w["X"]
         Cc, Cv, Ct = w["C"]
         c_ids = [f"c{k}" for k in range(Cc.shape[1])]
@@ -329,7 +332,7 @@ def run_study_3(n_roots: int = 24) -> Dict[str, object]:
     }
 
 
-def run_study_4(n_roots: int = 24) -> Dict[str, object]:
+def run_study_4(n_roots: int = 24, seed_base: int = 999301) -> Dict[str, object]:
     """Study U3-4: Closed-Loop True Shannon EIG vs Random-Same-Menu & Bayesian DAG Attribution."""
     rel_mse_vs_rand = []
     rel_mse_vs_passive = []
@@ -340,7 +343,7 @@ def run_study_4(n_roots: int = 24) -> Dict[str, object]:
     dag_sib_pres = 0
 
     for i in range(n_roots):
-        seed = 999301 + i
+        seed = seed_base + i
         w = generate_closed_loop_inquiry_world(seed)
 
         # Part 4a: Closed-loop parameter EIG
@@ -417,7 +420,7 @@ def _run_core_on_world(world: Dict[str, object], cfg: NOUSRKCCoreConfig) -> Tupl
     return core, mses
 
 
-def run_study_5(n_roots: int = 24) -> Dict[str, object]:
+def run_study_5(n_roots: int = 24, seed_base: int = 999401, null_seed_base: int = 999451) -> Dict[str, object]:
     """Study U3-5: Integrated 5-Era Recursive Growth inside NOUSRKCCore + Causal & Negative Controls."""
     rel_e2_vs_norec = []
     rel_e3_vs_norec = []
@@ -432,7 +435,7 @@ def run_study_5(n_roots: int = 24) -> Dict[str, object]:
     dag_reval_elig = 0
 
     for i in range(n_roots):
-        seed = 999401 + i
+        seed = seed_base + i
         w = generate_recursive_five_era_world(seed, shared_structure=True)
 
         core_full, m_full = _run_core_on_world(w, NOUSRKCCoreConfig(seed=seed))
@@ -472,7 +475,7 @@ def run_study_5(n_roots: int = 24) -> Dict[str, object]:
     null_total_eras = 0
     null_rel_vs_norec = []
     for i in range(n_roots):
-        seed = 999451 + i
+        seed = null_seed_base + i
         w_null = generate_recursive_five_era_world(seed, shared_structure=False)
         c_full_n, mf_n = _run_core_on_world(w_null, NOUSRKCCoreConfig(seed=seed))
         _, mn_n = _run_core_on_world(w_null, NOUSRKCCoreConfig(recursive_feedback=False, seed=seed))
@@ -596,19 +599,35 @@ def evaluate_ufr003_nongrad_verdicts(s1: Dict, s2: Dict, s3: Dict, s4: Dict, s5:
 
 
 def main() -> None:
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--smoke", action="store_true", help="non-reporting smoke run on unit/contract seeds 999801-999899")
+    ap.add_argument("--smoke-out", type=Path, default=None)
+    args = ap.parse_args()
+
     t0_wall = time.perf_counter()
     t0_cpu = time.process_time()
-    s1 = run_study_1(24)
-    s2 = run_study_2(24)
-    s3 = run_study_3(24)
-    s4 = run_study_4(24)
-    s5 = run_study_5(24)
+    if args.smoke:
+        n = 2
+        s1 = run_study_1(n, seed_base=999801)
+        s2 = run_study_2(n, seed_base=999811)
+        s3 = run_study_3(n, seed_base=999821)
+        s4 = run_study_4(n, seed_base=999831)
+        s5 = run_study_5(n, seed_base=999841, null_seed_base=999851)
+    else:
+        s1 = run_study_1(24)
+        s2 = run_study_2(24)
+        s3 = run_study_3(24)
+        s4 = run_study_4(24)
+        s5 = run_study_5(24)
     verdicts = evaluate_ufr003_nongrad_verdicts(s1, s2, s3, s4, s5)
     wall_s = time.perf_counter() - t0_wall
     cpu_s = time.process_time() - t0_cpu
 
     out = {
         "study": "NOUS-JEPA-MIXDOG-UNIFIED-003",
+        "run_kind": "SMOKE_NON_REPORTING" if args.smoke else "PREREGISTERED_DEV",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "executed_gradient_steps": 0,
         "wall_sec": round(wall_s, 3),
@@ -623,7 +642,14 @@ def main() -> None:
         },
         "verdicts": verdicts,
     }
-    out_path = PKG_ROOT / "records" / "UFR003_NONGRAD_RESULTS.json"
+    if args.smoke:
+        if args.smoke_out is None:
+            raise SystemExit("--smoke requires --smoke-out outside records/")
+        out_path = args.smoke_out
+    else:
+        out_path = PKG_ROOT / "records" / "UFR003_NONGRAD_RESULTS.json"
+        if out_path.exists():
+            raise SystemExit(f"refusing to overwrite preregistered results: {out_path}")
     sha = atomic_write_lf_json(out_path, out)
     n_sup = sum(1 for val in verdicts.values() if val == "SUPPORTED")
     print(f"UFR003_NONGRAD_COMPLETE supported={n_sup}/{len(verdicts)} wall_s={wall_s:.2f} cpu_h={cpu_s/3600.0:.6f} sha={sha[:12]}")

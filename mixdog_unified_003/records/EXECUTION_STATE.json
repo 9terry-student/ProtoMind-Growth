@@ -1,0 +1,38 @@
+{
+  "study": "NOUS-JEPA-MIXDOG-UNIFIED-003 (NOUS-RKC)",
+  "branch": "research/nous-jepa-mixdog-unified-003",
+  "base_commit_ufr002": "eb6fa514c31d68358904060ca437d0c55e0d9ef0",
+  "last_pushed_commit": "ae5e82cb17d0b89e74d1e3029263b55d24941b6c",
+  "last_updated_utc": "2026-12-02T04:20:00Z",
+  "phase": "PRE_RUN_A_AUDIT",
+  "gradient_lock": {
+    "G-MIXDOG-01": "CLOSED_DO_NOT_EXECUTE",
+    "G-MIXDOG-02": "COMPLETED_DO_NOT_EXECUTE",
+    "G-MIXDOG-03": "COMPLETED_DO_NOT_EXECUTE",
+    "G-MIXDOG-04": "PENDING_USER_APPROVAL",
+    "new_optimizer_steps_executed": 0
+  },
+  "completed": [
+    "ae5e82c WIP snapshot of all UFR-003 code authored before usage-limit interruption pushed; ls-remote match; fresh remote clone fsck clean",
+    "Non-reporting smoke (seeds 999801-999852) executed end-to-end after Study U3-2 crash fix",
+    "Contract tests: 7 passed (P0 core/eval boundary, ledger v3 pending-denial/tamper/truncation/artifact-hash anchoring/protected seeds, LF JSON, Shannon EIG = 0.5 logdet reduction, Study U3-2 end-to-end)",
+    "Diagnosis: integrated loop never synthesizes (deficit gate witness class blind to (|c1|-E|c1|)c2; variance-PCA Hankel filter loses predictive state); U3-5 world underpowered (n=176/split)"
+  ],
+  "in_progress": [
+    "Independent pre-run adversarial audit (reviewer tag ufr003-prerun-audit)"
+  ],
+  "pending": [
+    "Fix measurement/execution defects from audit (no mechanism or criteria changes), freeze commit, run RUN-A preregistered DEV (seeds 999001-999474)",
+    "Phase B: predictive-state filter, knowledge-conditioned RFM subspace discovery, construct-then-certify gate, id-keyed learner inputs, powered U3-5B world on fresh seeds; preregister before run",
+    "Phase B independent audit, G-MIXDOG-04 proposal/freeze, KO docs, SHA256SUMS, Drive preservation"
+  ],
+  "local_repo_integrity_note": "Local .git has 134 history objects missing (pre-existing, 14 tmp_pack garbage files); HEAD tree complete; remote fresh clone fsck clean. Do not run gc/repack/prune on local repo.",
+  "cpu_ledger_nongrad": {
+    "smoke_runs_cpu_h": 0.0005,
+    "scratch_diagnostics_cpu_h_estimate": 0.01
+  },
+  "next_commands": [
+    "python -m pytest mixdog_unified_003/tests -q -p no:cacheprovider",
+    "python mixdog_unified_003/experiments/run_ufr003_nongrad_suite.py   # RUN-A, only after audit fixes are committed"
+  ]
+}
