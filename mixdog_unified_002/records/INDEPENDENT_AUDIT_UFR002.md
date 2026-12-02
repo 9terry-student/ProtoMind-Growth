@@ -44,3 +44,10 @@
   - **P2 (Commit-before-save gap in `_train_root` / `dev24`)**: Moved Phase-2 evaluation AND `_atomic_write_json(out_file, root_res)` INSIDE `with ledger.execution_lease(...)` BEFORE `commit_lease`, making it impossible for a committed ROOT seed to exist without its persisted JSON file.
   - **P3 (8-thread `time.process_time` CPU inflation)**: Added `torch.set_num_threads(1)` in `_train_root`, `run_dry_run_contract`, and `main()` (matching UFR-001 `run_g_mixdog_02.py`).
   - **P3 (Phase-2 Era-3 drift confound in `G3-H1`/`G3-H2`)**: Added `_evaluate_phase1_era2_zero_grad` snapshot right after Phase 1 (Era 2, 1,200 matched steps across all 4 arms, before Era 3) for `G3-H1`/`G3-H2`, while tracking `s1_r2_post_era3` and `y2_mse_spectral_post_era3` separately for Phase-2 retention.
+
+## Pre-Execution Final Freeze Verification (`review-ufr002-prefreeze-final`)
+
+- **Scope**: Operational pre-execution additions requested in user approval §3 (Phase-1/Phase-2 `.pt` checkpoints + hashes before `COMMIT`, combined `EXTERNAL_PRECOMPUTE` + lease CPU enforcement against `0.90 CPU-h`, and ledger-COMMIT + checkpoint SHA-256 cross-verification rejecting uncommitted orphan JSONs).
+- **Initial Finding**: Code checks 2–5 (`_train_root`, `dev24`, `gradient_ledger.py`, zero gradient steps, GRU checkpoint reload `<All keys matched successfully>`) ALL PASSED; 1 blocking doc-sync item (update `RESEARCH_PLAN.md`, `docs/05`, `GRADIENT_REGISTRATION.json`, and `SHA256SUMS.txt` to match the two added G3-H5 conditions, combined CPU cap, and `.pt` checkpoints).
+- **Resolution**: Synced `RESEARCH_PLAN.md`, `docs/05`, `GRADIENT_REGISTRATION.json`, and regenerated `SHA256SUMS.txt`.
+- **Final Pre-Execution Freeze Verdict (`review-ufr002-prefreeze-final`)**: **`PASS`** — All 5 checks hold, all 38 `SHA256SUMS.txt` entries verified, `run_dry_run_contract(998025)` independently verified (`0` gradient steps, `367,059`-byte Phase-1/Phase-2 checkpoint round-trip, `PENDING_USER_APPROVAL` lock active), zero changes to `mixdog_unified_001/`.

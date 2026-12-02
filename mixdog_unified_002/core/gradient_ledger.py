@@ -85,6 +85,11 @@ class LedgerSummary:
     open_lease_ids: Tuple[str, ...]
     tip_sha256: str
 
+    @property
+    def total_combined_cpu_h(self) -> float:
+        """Total CPU-h across gradient leases (committed/aborted/open) PLUS EXTERNAL_PRECOMPUTE."""
+        return float(self.total_charged_cpu_h + self.external_precompute_cpu_h)
+
 
 class ActiveLease:
     def __init__(
@@ -395,6 +400,30 @@ class GradientAuthorityLedger:
             records, tip = self._read_and_verify_records_unlocked()
             return self._summarize_unlocked(records, path_id, tip)
 
+    def committed_roots(self, path_id: str) -> Dict[int, Dict[str, object]]:
+        """Return mapping root_seed -> COMMIT metadata for all committed ROOT leases on path_id."""
+        with self._exclusive_file_lock():
+            records, _ = self._read_and_verify_records_unlocked()
+            reserves: Dict[str, Dict[str, object]] = {}
+            committed: Dict[int, Dict[str, object]] = {}
+            for rec in records:
+                if rec.get("path_id") != path_id:
+                    continue
+                ev = str(rec.get("event"))
+                if ev == "RESERVE" and rec.get("run_kind") == "ROOT" and rec.get("root_seed") is not None:
+                    reserves[str(rec["lease_id"])] = rec
+                elif ev == "COMMIT":
+                    lid = str(rec["lease_id"])
+                    if lid in reserves:
+                        sd = int(reserves[lid]["root_seed"])
+                        committed[sd] = {
+                            "lease_id": lid,
+                            "actual_steps": int(rec["actual_steps"]),
+                            "actual_cpu_h": float(rec["actual_cpu_h"]),
+                            "per_model_steps": dict(rec.get("per_model_steps", {})),
+                        }
+            return committed
+
     def record_external_precompute(
         self,
         path_id: str,
@@ -407,7 +436,14 @@ class GradientAuthorityLedger:
         if cpu_h < 0.0 or wall_sec < 0.0:
             raise GradientAuthorizationError("negative external precompute timing is invalid")
         with self._exclusive_file_lock():
+            auth = self.load_path_authorization(path_id)
             records, tip = self._read_and_verify_records_unlocked()
+            pre = self._summarize_unlocked(records, path_id, tip)
+            if auth.max_cpu_hours > 0.0 and (pre.total_combined_cpu_h + float(cpu_h) > auth.max_cpu_hours + 1e-9):
+                raise GradientAuthorizationError(
+                    f"combined CPU cap exceeded by EXTERNAL_PRECOMPUTE: "
+                    f"{pre.total_combined_cpu_h:.6f} + {float(cpu_h):.6f} > {auth.max_cpu_hours:.4f}"
+                )
             return self._append_record_unlocked(
                 {
                     "event": "EXTERNAL_PRECOMPUTE",
@@ -488,9 +524,9 @@ class GradientAuthorityLedger:
                 raise GradientAuthorizationError(
                     f"step cap exceeded: {summary.total_charged_steps} + {reserved_steps} > {auth.max_total_steps}"
                 )
-            if summary.total_charged_cpu_h + reserved_cpu_h > auth.max_cpu_hours + 1e-9:
+            if summary.total_combined_cpu_h + reserved_cpu_h > auth.max_cpu_hours + 1e-9:
                 raise GradientAuthorizationError(
-                    f"CPU cap exceeded: {summary.total_charged_cpu_h:.4f} + {reserved_cpu_h:.4f} > {auth.max_cpu_hours:.4f}"
+                    f"combined CPU cap exceeded: {summary.total_combined_cpu_h:.4f} + {reserved_cpu_h:.4f} > {auth.max_cpu_hours:.4f}"
                 )
 
             lease_id = f"{path_id}_{run_kind}_{uuid.uuid4().hex[:12]}"
@@ -511,7 +547,7 @@ class GradientAuthorityLedger:
                 prev_hash=tip,
                 current_count=len(records),
             )
-            rem_cpu = max(0.0, auth.max_cpu_hours - summary.total_charged_cpu_h)
+            rem_cpu = max(0.0, auth.max_cpu_hours - summary.total_combined_cpu_h)
             return ActiveLease(
                 lease_id=lease_id,
                 path_id=path_id,
@@ -551,8 +587,8 @@ class GradientAuthorityLedger:
             if actual_cpu > r_cpu + 1e-9:
                 raise GradientAuthorizationError(f"commit CPU {actual_cpu:.6f}h > reserved {r_cpu:.6f}h")
             pre = self._summarize_unlocked(records, lease.path_id, tip)
-            if (pre.total_charged_cpu_h - r_cpu) + actual_cpu > auth.max_cpu_hours + 1e-9:
-                raise GradientAuthorizationError("commit exceeds path CPU cap")
+            if (pre.total_combined_cpu_h - r_cpu) + actual_cpu > auth.max_cpu_hours + 1e-9:
+                raise GradientAuthorizationError("commit exceeds combined path CPU cap")
             entry = self._append_record_unlocked(
                 {
                     "event": "COMMIT",
@@ -560,6 +596,7 @@ class GradientAuthorityLedger:
                     "path_id": lease.path_id,
                     "actual_steps": int(lease.executed_steps),
                     "actual_cpu_h": float(actual_cpu),
+                    "per_model_steps": dict(lease.per_model_steps),
                 },
                 prev_hash=tip,
                 current_count=len(records),

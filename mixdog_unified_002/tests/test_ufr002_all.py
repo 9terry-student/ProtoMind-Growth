@@ -40,7 +40,11 @@ from mixdog_unified_002.eval import (
 )
 from mixdog_unified_002.core.gradient_ledger import LedgerSummary
 from mixdog_unified_002.eval.neural_baselines_g3 import TunedResidualGRUBaselineG3
-from mixdog_unified_002.experiments.run_g_mixdog_03 import evaluate_g3_verdicts, run_dry_run_contract
+from mixdog_unified_002.experiments.run_g_mixdog_03 import (
+    _verify_committed_root_artifacts,
+    evaluate_g3_verdicts,
+    run_dry_run_contract,
+)
 
 PKG_ROOT = Path(__file__).resolve().parents[1]
 
@@ -168,20 +172,23 @@ def test_dag_observable_attribution_closed_loop_and_ffl_quarantine() -> None:
     assert w_ffl["poison"] == 0.0
 
 
-def test_g3_frozen_dry_run_contract_0_steps() -> None:
-    """Verify frozen 4-arm G-MIXDOG-03 runner passes 0-step contract, Era-3/Phase-1 schema, G3-H5 ledger check, and lock."""
+def test_g3_frozen_dry_run_contract_0_steps(tmp_path: Path) -> None:
+    """Verify frozen 4-arm G-MIXDOG-03 runner passes 0-step contract, checkpoint round-trip, G3-H5 combined CPU & root-ledger checks, and lock."""
     res = run_dry_run_contract(998025)
     assert res["executed_gradient_steps"] == 0
     assert res["ownership_audit"]["ok"] is True
     assert res["live_tilt_wiring"]["offline_inquiry_mean_eig"] > 0.0
     assert res["live_tilt_wiring"]["notilt_era3_mse"] > 0.0
+    assert res["checkpoint_roundtrip"]["ok"] is True
+    assert res["checkpoint_roundtrip"]["bytes"] > 1000
     assert len(res["verdict_keys"]) == 6
     assert res["approval_state"] == "PENDING_USER_APPROVAL"
     assert res["lock_blocked"] is True
     assert len(res["arms"]) == 4
 
-    # G3-H5 regression: must require clean ledger (0 OPEN, 0 ABORT/CRASH, EXTERNAL_PRECOMPUTE > 0)
+    # G3-H5 regression: must require clean ledger, combined CPU <= cap, and matching committed roots
     fake_root = {
+        "root_seed": 998001,
         "NOUS_ESLS_G3": {
             "min_source_r2": 0.95, "s1_r2": 0.95,
             "y2_mse_spectral": 1.0, "ybg_mse_spectral": 1.0,
@@ -206,6 +213,13 @@ def test_g3_frozen_dry_run_contract_0_steps() -> None:
         total_charged_cpu_h=0.2, external_precompute_cpu_h=0.001, external_precompute_wall_sec=0.5,
         open_lease_ids=(), tip_sha256="a" * 64,
     )
+    over_combined_cpu_ledger = LedgerSummary(
+        path_id="G-MIXDOG-03", record_count=50, committed_steps=172800,
+        aborted_or_crashed_steps=0, open_reserved_steps=0, total_charged_steps=172800,
+        committed_cpu_h=0.85, aborted_or_crashed_cpu_h=0.0, open_reserved_cpu_h=0.0,
+        total_charged_cpu_h=0.85, external_precompute_cpu_h=0.10, external_precompute_wall_sec=360.0,
+        open_lease_ids=(), tip_sha256="c" * 64,
+    )
     crashed_ledger = LedgerSummary(
         path_id="G-MIXDOG-03", record_count=52, committed_steps=172800,
         aborted_or_crashed_steps=7200, open_reserved_steps=0, total_charged_steps=180000,
@@ -213,9 +227,23 @@ def test_g3_frozen_dry_run_contract_0_steps() -> None:
         total_charged_cpu_h=0.232, external_precompute_cpu_h=0.001, external_precompute_wall_sec=0.5,
         open_lease_ids=(), tip_sha256="b" * 64,
     )
-    assert evaluate_g3_verdicts([fake_root], ledger_summary=clean_ledger)["verdicts"]["G3-H5_strict_3way_ownership_and_ledger_integrity"] == "SUPPORTED"
-    assert evaluate_g3_verdicts([fake_root], ledger_summary=crashed_ledger)["verdicts"]["G3-H5_strict_3way_ownership_and_ledger_integrity"] == "NOT_SUPPORTED"
+    ok_committed = {998001: {"actual_steps": 7200, "actual_cpu_h": 0.01, "lease_id": "L1"}}
+    bad_committed = {998001: {"actual_steps": 100, "actual_cpu_h": 0.01, "lease_id": "L1"}}
+    assert evaluate_g3_verdicts([fake_root], ledger_summary=clean_ledger, committed_roots=ok_committed)["verdicts"]["G3-H5_strict_3way_ownership_and_ledger_integrity"] == "SUPPORTED"
+    assert evaluate_g3_verdicts([fake_root], ledger_summary=over_combined_cpu_ledger, committed_roots=ok_committed)["verdicts"]["G3-H5_strict_3way_ownership_and_ledger_integrity"] == "NOT_SUPPORTED"
+    assert evaluate_g3_verdicts([fake_root], ledger_summary=clean_ledger, committed_roots=bad_committed)["verdicts"]["G3-H5_strict_3way_ownership_and_ledger_integrity"] == "NOT_SUPPORTED"
+    assert evaluate_g3_verdicts([fake_root], ledger_summary=crashed_ledger, committed_roots=ok_committed)["verdicts"]["G3-H5_strict_3way_ownership_and_ledger_integrity"] == "NOT_SUPPORTED"
     assert evaluate_g3_verdicts([fake_root], ledger_summary=None)["verdicts"]["G3-H5_strict_3way_ownership_and_ledger_integrity"] == "NOT_SUPPORTED"
+
+    # Root-ledger cross-verification: never accept uncommitted orphan JSON or corrupted checkpoint hash
+    orphan_json = tmp_path / "root_998001.json"
+    orphan_ckpt = tmp_path / "root_998001.pt"
+    orphan_json.write_text(json.dumps({"root_seed": 998001, "checkpoint_sha256": "deadbeef", "ownership_audit": {"ok": True}}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="Uncommitted orphan artifact"):
+        _verify_committed_root_artifacts(998001, orphan_json, orphan_ckpt, committed_map={})
+    orphan_ckpt.write_bytes(b"fake-checkpoint")
+    with pytest.raises(RuntimeError, match="Checkpoint SHA-256 mismatch"):
+        _verify_committed_root_artifacts(998001, orphan_json, orphan_ckpt, committed_map=ok_committed)
 
 
 def test_g3_neural_0_step_ownership_live_tilt_and_lock() -> None:
@@ -307,11 +335,16 @@ def test_ledger_safety_invariants_in_tmp(tmp_path: Path) -> None:
     with pytest.raises(GradientAuthorizationError, match="missing mandatory cap field"):
         GradientAuthorityLedger(tmp_path / "bad_l.jsonl", bad_reg_path).load_path_authorization("G-BAD")
 
-    # External precompute logging
+    # External precompute logging & combined CPU cap enforcement
     ledger.record_external_precompute("G-TEST-03", stage="bank_build", cpu_h=0.012, wall_sec=4.5, details={"n": 10})
     s0 = ledger.inspect_summary("G-TEST-03")
     assert abs(s0.external_precompute_cpu_h - 0.012) < 1e-12
+    assert abs(s0.total_combined_cpu_h - 0.012) < 1e-12
     assert s0.total_charged_steps == 0
+    with pytest.raises(GradientAuthorizationError, match="combined CPU cap exceeded"):
+        ledger.record_external_precompute("G-TEST-03", stage="too_big", cpu_h=0.99, wall_sec=1.0)
+    with pytest.raises(GradientAuthorizationError, match="combined CPU cap exceeded"):
+        ledger.reserve_lease("G-TEST-03", reserved_steps=10, reserved_cpu_h=0.495, run_kind="ROOT", root_seed=1)
 
     # Normal lease reserve + consume + commit
     with ledger.execution_lease("G-TEST-03", reserved_steps=40, reserved_cpu_h=0.1, run_kind="ROOT", root_seed=1) as lease:
@@ -319,6 +352,8 @@ def test_ledger_safety_invariants_in_tmp(tmp_path: Path) -> None:
             lease.consume_step("enc")
     s1 = ledger.inspect_summary("G-TEST-03")
     assert s1.committed_steps == 15
+    c_roots = ledger.committed_roots("G-TEST-03")
+    assert 1 in c_roots and c_roots[1]["actual_steps"] == 15 and c_roots[1]["per_model_steps"]["enc"] == 15
 
     # P2-1 regression check: raising per-model step cap mid-campaign must be rejected
     tampered_reg = json.loads(reg_path.read_text(encoding="utf-8"))

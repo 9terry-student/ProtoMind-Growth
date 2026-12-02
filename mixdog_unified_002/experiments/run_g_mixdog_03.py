@@ -23,10 +23,12 @@ Strictly refuses any gradient execution while GRADIENT_REGISTRATION.json approva
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
 import sys
+import tempfile
 import time
 from typing import Dict, List, Optional, Tuple
 import numpy as np
@@ -62,6 +64,7 @@ PKG_ROOT = Path(__file__).resolve().parents[1]
 REG_PATH = PKG_ROOT / "records" / "GRADIENT_REGISTRATION.json"
 LEDGER_PATH = PKG_ROOT / "records" / "G_MIXDOG_03_AUTHORITY_LEDGER.jsonl"
 ROOTS_DIR = PKG_ROOT / "records" / "g03_roots"
+CKPTS_DIR = PKG_ROOT / "records" / "g03_checkpoints"
 ARMS = ("NOUS_ESLS_G3", "NOUS_ESLS_G3_NO_TILT", "PASSIVE_JEPA_FULLRANK", "TUNED_RESIDUAL_GRU")
 RESERVED_CPU_H_SMOKE = 0.05
 RESERVED_CPU_H_ROOT = 0.032  # 0.05 + 24*0.032 + 0.032 crash reserve = 0.850 <= 0.90 CPU-h
@@ -105,7 +108,15 @@ def _bootstrap_ci(values: List[float], n_boot: int = 2000, seed: int = 20261203)
     }
 
 
-def _atomic_write_json(path: Path, payload: Dict[str, object]) -> None:
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _atomic_write_json(path: Path, payload: Dict[str, object]) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     with tmp.open("w", encoding="utf-8") as f:
@@ -113,6 +124,63 @@ def _atomic_write_json(path: Path, payload: Dict[str, object]) -> None:
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
+    return _file_sha256(path)
+
+
+def _snapshot_state_dict(module: torch.nn.Module) -> Dict[str, torch.Tensor]:
+    return {k: v.detach().cpu().clone() for k, v in module.state_dict().items()}
+
+
+def _atomic_save_torch(path: Path, payload: Dict[str, object]) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("wb") as f:
+        torch.save(payload, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    return _file_sha256(path)
+
+
+def _verify_committed_root_artifacts(
+    root_seed: int,
+    root_file: Path,
+    ckpt_file: Path,
+    committed_map: Dict[int, Dict[str, object]],
+    expected_steps: int = 7200,
+) -> Optional[Dict[str, object]]:
+    """Cross-verify root JSON + checkpoint SHA-256 against ledger COMMIT record (never trust JSON alone)."""
+    if root_seed not in committed_map:
+        if root_file.exists() or ckpt_file.exists():
+            raise RuntimeError(
+                f"Uncommitted orphan artifact detected for ROOT seed {root_seed} "
+                f"(json_exists={root_file.exists()}, ckpt_exists={ckpt_file.exists()}): "
+                "refusing to treat uncommitted files as completed."
+            )
+        return None
+
+    meta = committed_map[root_seed]
+    if int(meta["actual_steps"]) != int(expected_steps):
+        raise RuntimeError(
+            f"Committed ROOT seed {root_seed} has actual_steps={meta['actual_steps']} != expected {expected_steps}"
+        )
+    if not root_file.exists():
+        raise RuntimeError(f"Committed ROOT seed {root_seed} missing root JSON {root_file}")
+    if not ckpt_file.exists():
+        raise RuntimeError(f"Committed ROOT seed {root_seed} missing checkpoint {ckpt_file}")
+
+    rec = json.loads(root_file.read_text(encoding="utf-8"))
+    if int(rec.get("root_seed", -1)) != int(root_seed):
+        raise RuntimeError(f"Root JSON seed mismatch in {root_file}: got {rec.get('root_seed')}, expected {root_seed}")
+    expected_sha = str(rec.get("checkpoint_sha256", ""))
+    actual_sha = _file_sha256(ckpt_file)
+    if not expected_sha or actual_sha != expected_sha:
+        raise RuntimeError(
+            f"Checkpoint SHA-256 mismatch for ROOT seed {root_seed}: expected {expected_sha!r}, got {actual_sha!r}"
+        )
+    if "ownership_audit" not in rec:
+        raise RuntimeError(f"Root JSON {root_file} missing ownership_audit")
+    return rec
 
 
 def _evaluate_era3_and_inquiry(model: NeuralESLSG3, world: NeuralG3WorldData, use_live_tilt: bool) -> Dict[str, float]:
@@ -268,8 +336,11 @@ def _assemble_root_result_zero_grad(
 def evaluate_g3_verdicts(
     roots: List[Dict[str, object]],
     ledger_summary: Optional[LedgerSummary] = None,
+    committed_roots: Optional[Dict[int, Dict[str, object]]] = None,
+    max_cpu_hours: float = 0.90,
+    expected_steps_per_root: int = 7200,
 ) -> Dict[str, object]:
-    """Frozen preregistered verdict evaluator for G3-H1..G3-H6 (relative MSE CIs + ledger integrity)."""
+    """Frozen preregistered verdict evaluator for G3-H1..G3-H6 (relative MSE CIs + combined CPU & ledger integrity)."""
     min_r2 = [float(r["NOUS_ESLS_G3"]["min_source_r2"]) for r in roots]
     s1_r2 = [float(r["NOUS_ESLS_G3"]["s1_r2"]) for r in roots]
 
@@ -290,26 +361,40 @@ def evaluate_g3_verdicts(
     # G3-H4: Matched Era-3 & Phase-1 y2 comparison vs TunedResidualGRUBaselineG3
     e3_vs_gru = [_rel_diff(float(r["NOUS_ESLS_G3"]["era3_mse"]), float(r["TUNED_RESIDUAL_GRU"]["era3_mse"])) for r in roots]
 
-    # G3-H5: 3-way ownership audit across all roots AND ledger integrity (0 OPEN, 0 ABORT/CRASH, EXTERNAL_PRECOMPUTE logged)
+    # G3-H5: 3-way ownership audit + ledger integrity (0 OPEN, 0 ABORT/CRASH, EXTERNAL_PRECOMPUTE logged, combined CPU <= cap, committed roots)
     own_ok = all(bool(r["ownership_audit"]["ok"]) for r in roots)
+    roots_committed_ok = True
+    if committed_roots is not None:
+        roots_committed_ok = all(
+            int(r["root_seed"]) in committed_roots
+            and int(committed_roots[int(r["root_seed"])]["actual_steps"]) == int(expected_steps_per_root)
+            for r in roots
+        )
     if ledger_summary is None:
         ledger_ok = False
         ledger_check: Dict[str, object] = {"ledger_provided": False}
     else:
+        combined_cpu_h = float(ledger_summary.total_combined_cpu_h)
         ledger_ok = (
             len(ledger_summary.open_lease_ids) == 0
             and int(ledger_summary.aborted_or_crashed_steps) == 0
             and float(ledger_summary.aborted_or_crashed_cpu_h) == 0.0
             and float(ledger_summary.external_precompute_wall_sec) > 0.0
             and int(ledger_summary.record_count) > 0
+            and combined_cpu_h <= float(max_cpu_hours) + 1e-9
+            and roots_committed_ok
         )
         ledger_check = {
             "ledger_provided": True,
             "open_leases": len(ledger_summary.open_lease_ids),
             "aborted_or_crashed_steps": int(ledger_summary.aborted_or_crashed_steps),
             "aborted_or_crashed_cpu_h": float(ledger_summary.aborted_or_crashed_cpu_h),
+            "lease_charged_cpu_h": float(ledger_summary.total_charged_cpu_h),
             "external_precompute_cpu_h": float(ledger_summary.external_precompute_cpu_h),
+            "total_combined_cpu_h": combined_cpu_h,
+            "max_cpu_hours_cap": float(max_cpu_hours),
             "external_precompute_wall_sec": float(ledger_summary.external_precompute_wall_sec),
+            "committed_roots_verified": bool(roots_committed_ok),
             "record_count": int(ledger_summary.record_count),
             "tip_sha256": ledger_summary.tip_sha256,
         }
@@ -368,8 +453,53 @@ def evaluate_g3_verdicts(
     }
 
 
+def _build_checkpoint_payload(
+    root_seed: int,
+    run_kind: str,
+    steps_per_arm: int,
+    p1_steps: int,
+    p2_steps: int,
+    batch_sz: int,
+    W_e1: np.ndarray,
+    b_e1: np.ndarray,
+    phase1_states: Dict[str, Dict[str, torch.Tensor]],
+    phase2_states: Dict[str, Dict[str, torch.Tensor]],
+) -> Dict[str, object]:
+    return {
+        "path_id": PATH_ID,
+        "root_seed": int(root_seed),
+        "run_kind": str(run_kind),
+        "steps_per_arm": int(steps_per_arm),
+        "p1_steps": int(p1_steps),
+        "p2_steps": int(p2_steps),
+        "batch_size": int(batch_sz),
+        "model_configs": {
+            "NeuralESLSG3": {
+                "obs_dim": 16,
+                "action_dim": 4,
+                "latent_dim": 40,
+                "code_dim": 20,
+                "y_dim": 1,
+                "seed": int(root_seed),
+            },
+            "TunedResidualGRUBaselineG3": {
+                "obs_dim": 16,
+                "action_dim": 4,
+                "hidden_dim": 48,
+                "seed": int(root_seed),
+            },
+        },
+        "prior_era1_bank": {
+            "W_e1": np.asarray(W_e1, dtype=np.float64),
+            "b_e1": np.asarray(b_e1, dtype=np.float64),
+        },
+        "phase1_state_dicts": phase1_states,
+        "phase2_state_dicts": phase2_states,
+    }
+
+
 def run_dry_run_contract(seed: int = 998025) -> Dict[str, object]:
-    """0-gradient-step contract verification of all 4 frozen arms, evaluation schema, verdicts & lock."""
+    """0-gradient-step contract verification of all 4 frozen arms, checkpoint save/reload, verdicts & lock."""
     torch.set_num_threads(1)
     world = generate_neural_g3_world(seed)
     W_e1, b_e1 = _fit_prior_era1_operator(world)
@@ -383,12 +513,47 @@ def run_dry_run_contract(seed: int = 998025) -> Dict[str, object]:
     m_gru = TunedResidualGRUBaselineG3(seed=seed)
 
     phase1_eval = _evaluate_phase1_era2_zero_grad(world, innov_e2, m_esls, m_notilt, m_passive, m_gru, m_untrained)
+    phase1_states = {
+        "NOUS_ESLS_G3": _snapshot_state_dict(m_esls),
+        "NOUS_ESLS_G3_NO_TILT": _snapshot_state_dict(m_notilt),
+        "PASSIVE_JEPA_FULLRANK": _snapshot_state_dict(m_passive),
+        "TUNED_RESIDUAL_GRU": _snapshot_state_dict(m_gru),
+        "UNTRAINED_RANDOM_ESLS": _snapshot_state_dict(m_untrained),
+    }
     # Perturb live tilt bias purely in no_grad to verify downstream wiring into Era-3 MSE & offline EIG
     with torch.no_grad():
         m_esls.live_tilt.net[-1].bias.fill_(0.15)
+    phase2_states = {
+        "NOUS_ESLS_G3": _snapshot_state_dict(m_esls),
+        "NOUS_ESLS_G3_NO_TILT": _snapshot_state_dict(m_notilt),
+        "PASSIVE_JEPA_FULLRANK": _snapshot_state_dict(m_passive),
+        "TUNED_RESIDUAL_GRU": _snapshot_state_dict(m_gru),
+    }
     root_eval = _assemble_root_result_zero_grad(
         world, innov_e2, phase1_eval, m_esls, m_notilt, m_passive, m_gru, m_untrained
     )
+
+    # Verify Phase-1 & Phase-2 checkpoint round-trip in an isolated temp dir (0 files left in records/)
+    with tempfile.TemporaryDirectory() as td:
+        tmp_ckpt = Path(td) / f"dry_run_{seed}.pt"
+        ckpt_payload = _build_checkpoint_payload(
+            seed, "DRY_RUN", 0, 0, 0, 64, W_e1, b_e1, phase1_states, phase2_states
+        )
+        ckpt_sha = _atomic_save_torch(tmp_ckpt, ckpt_payload)
+        ckpt_bytes = tmp_ckpt.stat().st_size
+        loaded = torch.load(tmp_ckpt, map_location="cpu", weights_only=False)
+        m_reload = NeuralESLSG3(**loaded["model_configs"]["NeuralESLSG3"])
+        m_reload.load_state_dict(loaded["phase2_state_dicts"]["NOUS_ESLS_G3"])
+        m_reload.eval()
+        o3_t = torch.from_numpy(world.O_e3_test[:8])
+        a3_t = torch.from_numpy(world.A_e3_test[:8])
+        with torch.no_grad():
+            diff = float(
+                (m_reload.forward(o3_t, a3_t, use_live_tilt=True)["live_pred"]
+                 - m_esls.forward(o3_t, a3_t, use_live_tilt=True)["live_pred"]).abs().max().item()
+            )
+        assert diff < 1e-6, f"Checkpoint reload mismatch: {diff}"
+
     with torch.no_grad():
         m_esls.live_tilt.net[-1].bias.zero_()
 
@@ -429,6 +594,11 @@ def run_dry_run_contract(seed: int = 998025) -> Dict[str, object]:
             "notilt_era3_mse": root_eval["NOUS_ESLS_G3_NO_TILT"]["era3_mse"],
             "offline_inquiry_mean_eig": root_eval["NOUS_ESLS_G3"]["offline_inquiry_mean_eig"],
         },
+        "checkpoint_roundtrip": {
+            "ok": True,
+            "bytes": int(ckpt_bytes),
+            "sha256_prefix": ckpt_sha[:16],
+        },
         "verdict_keys": sorted(verdict_check["verdicts"].keys()),
         "approval_state": auth.approval_state,
         "lock_blocked": lock_blocked,
@@ -442,12 +612,13 @@ def _train_root(
     run_kind: str,
     reserved_cpu_h: float,
     out_file: Optional[Path] = None,
+    ckpt_file: Optional[Path] = None,
 ) -> Dict[str, object]:
     """Frozen 4-arm matched-data training & evaluation routine (callable ONLY inside an APPROVED lease).
 
-    Evaluates Phase-1 Era-2 representations before Phase-2 Era-3 fine-tuning (eliminating Era-3 drift
-    confound in G3-H1/H2) and writes `out_file` atomically INSIDE the active lease before COMMIT so
-    a committed ROOT seed can never exist on disk without its persisted JSON result.
+    Evaluates & snapshots Phase-1 Era-2 representations/weights before Phase-2 Era-3 fine-tuning,
+    then writes BOTH the Phase-1+Phase-2 checkpoint (`ckpt_file`) and root JSON (`out_file`)
+    atomically INSIDE the active lease BEFORE `COMMIT` (counting save CPU inside the lease).
     """
     torch.set_num_threads(1)
     t_pre_w0 = time.perf_counter()
@@ -481,6 +652,25 @@ def _train_root(
     m_untrained = NeuralESLSG3(seed=root_seed)  # 0-step control
     m_gru = TunedResidualGRUBaselineG3(seed=root_seed)
 
+    def _persist_artifacts(
+        root_res: Dict[str, object],
+        phase1_states: Dict[str, Dict[str, torch.Tensor]],
+        phase2_states: Dict[str, Dict[str, torch.Tensor]],
+    ) -> None:
+        if ckpt_file is not None:
+            ckpt_payload = _build_checkpoint_payload(
+                root_seed, run_kind, steps_per_arm, p1_steps, p2_steps, batch_sz, W_e1, b_e1, phase1_states, phase2_states
+            )
+            ckpt_sha = _atomic_save_torch(ckpt_file, ckpt_payload)
+            try:
+                rel_ckpt = ckpt_file.relative_to(PKG_ROOT).as_posix()
+            except ValueError:
+                rel_ckpt = ckpt_file.name
+            root_res["checkpoint_path"] = rel_ckpt
+            root_res["checkpoint_sha256"] = ckpt_sha
+        if out_file is not None:
+            _atomic_write_json(out_file, root_res)
+
     if total_steps > 0:
         with ledger.execution_lease(
             PATH_ID,
@@ -504,8 +694,15 @@ def _train_root(
                 m_passive.train_step(lease, PATH_ID, "PASSIVE_JEPA_FULLRANK", OWNER_GROUNDED, opt_passive, o2[idx], a2[idx], on2[idx], innov_target=None)
                 m_gru.train_step(lease, PATH_ID, "TUNED_RESIDUAL_GRU", opt_gru, o2[idx], a2[idx], on2[idx])
 
-            # Snapshot Phase-1 Era-2 representations BEFORE Phase-2 Era-3 fine-tuning (zero drift confound)
+            # Snapshot Phase-1 Era-2 representations & model states BEFORE Phase-2 Era-3 fine-tuning
             phase1_eval = _evaluate_phase1_era2_zero_grad(world, innov_e2, m_esls, m_notilt, m_passive, m_gru, m_untrained)
+            phase1_states = {
+                "NOUS_ESLS_G3": _snapshot_state_dict(m_esls),
+                "NOUS_ESLS_G3_NO_TILT": _snapshot_state_dict(m_notilt),
+                "PASSIVE_JEPA_FULLRANK": _snapshot_state_dict(m_passive),
+                "TUNED_RESIDUAL_GRU": _snapshot_state_dict(m_gru),
+                "UNTRAINED_RANDOM_ESLS": _snapshot_state_dict(m_untrained),
+            }
 
             # Phase 2 (Era 3): matched data & steps across ALL 4 arms (NO data confound!)
             for _ in range(p2_steps):
@@ -515,20 +712,37 @@ def _train_root(
                 m_passive.train_step(lease, PATH_ID, "PASSIVE_JEPA_FULLRANK", OWNER_GROUNDED, opt_passive, o3[idx], a3[idx], on3[idx], innov_target=None)
                 m_gru.train_step(lease, PATH_ID, "TUNED_RESIDUAL_GRU", opt_gru, o3[idx], a3[idx], on3[idx])
 
+            phase2_states = {
+                "NOUS_ESLS_G3": _snapshot_state_dict(m_esls),
+                "NOUS_ESLS_G3_NO_TILT": _snapshot_state_dict(m_notilt),
+                "PASSIVE_JEPA_FULLRANK": _snapshot_state_dict(m_passive),
+                "TUNED_RESIDUAL_GRU": _snapshot_state_dict(m_gru),
+            }
             root_res = _assemble_root_result_zero_grad(
                 world, innov_e2, phase1_eval, m_esls, m_notilt, m_passive, m_gru, m_untrained
             )
-            # Persist atomically BEFORE lease COMMIT so a committed ROOT seed always has its result on disk
-            if out_file is not None:
-                _atomic_write_json(out_file, root_res)
+            # Persist checkpoint + root JSON atomically BEFORE lease COMMIT (save CPU counted inside lease)
+            _persist_artifacts(root_res, phase1_states, phase2_states)
             return root_res
 
     phase1_eval = _evaluate_phase1_era2_zero_grad(world, innov_e2, m_esls, m_notilt, m_passive, m_gru, m_untrained)
+    phase1_states = {
+        "NOUS_ESLS_G3": _snapshot_state_dict(m_esls),
+        "NOUS_ESLS_G3_NO_TILT": _snapshot_state_dict(m_notilt),
+        "PASSIVE_JEPA_FULLRANK": _snapshot_state_dict(m_passive),
+        "TUNED_RESIDUAL_GRU": _snapshot_state_dict(m_gru),
+        "UNTRAINED_RANDOM_ESLS": _snapshot_state_dict(m_untrained),
+    }
+    phase2_states = {
+        "NOUS_ESLS_G3": _snapshot_state_dict(m_esls),
+        "NOUS_ESLS_G3_NO_TILT": _snapshot_state_dict(m_notilt),
+        "PASSIVE_JEPA_FULLRANK": _snapshot_state_dict(m_passive),
+        "TUNED_RESIDUAL_GRU": _snapshot_state_dict(m_gru),
+    }
     root_res = _assemble_root_result_zero_grad(
         world, innov_e2, phase1_eval, m_esls, m_notilt, m_passive, m_gru, m_untrained
     )
-    if out_file is not None:
-        _atomic_write_json(out_file, root_res)
+    _persist_artifacts(root_res, phase1_states, phase2_states)
     return root_res
 
 
@@ -554,6 +768,7 @@ def main() -> None:
         print(json.dumps(res, indent=2))
         assert res["executed_gradient_steps"] == 0
         assert res["ownership_audit"]["ok"] is True
+        assert res["checkpoint_roundtrip"]["ok"] is True
         assert res["lock_blocked"] is True
         print("G03_DRY_RUN_CONTRACT_OK")
         return
@@ -573,29 +788,53 @@ def main() -> None:
             run_kind="SMOKE",
             reserved_cpu_h=RESERVED_CPU_H_SMOKE,
             out_file=out_dir / "G_MIXDOG_03_SMOKE_RESULT.json",
+            ckpt_file=CKPTS_DIR / "smoke_998025.pt",
         )
         print("G03_SMOKE_COMPLETE")
     elif args.mode == "dev24":
+        pre_summary = ledger.inspect_summary(PATH_ID)
+        if pre_summary.open_lease_ids:
+            raise GradientAuthorizationError(
+                f"Refusing dev24 while OPEN leases exist: {pre_summary.open_lease_ids}. Reconcile crashed leases first."
+            )
+        committed_map = ledger.committed_roots(PATH_ID)
         roots: List[Dict[str, object]] = []
+        artifact_hashes: Dict[str, Dict[str, str]] = {}
         for sd in range(998001, 998025):
             root_file = ROOTS_DIR / f"root_{sd}.json"
-            if root_file.exists():
-                roots.append(json.loads(root_file.read_text(encoding="utf-8")))
-                continue
-            r = _train_root(
-                ledger,
-                root_seed=sd,
-                steps_per_arm=1800,
-                run_kind="ROOT",
-                reserved_cpu_h=RESERVED_CPU_H_ROOT,
-                out_file=root_file,
-            )
-            roots.append(r)
+            ckpt_file = CKPTS_DIR / f"root_{sd}.pt"
+            verified = _verify_committed_root_artifacts(sd, root_file, ckpt_file, committed_map, expected_steps=7200)
+            if verified is None:
+                _train_root(
+                    ledger,
+                    root_seed=sd,
+                    steps_per_arm=1800,
+                    run_kind="ROOT",
+                    reserved_cpu_h=RESERVED_CPU_H_ROOT,
+                    out_file=root_file,
+                    ckpt_file=ckpt_file,
+                )
+                committed_map = ledger.committed_roots(PATH_ID)
+                verified = _verify_committed_root_artifacts(sd, root_file, ckpt_file, committed_map, expected_steps=7200)
+                assert verified is not None
+            artifact_hashes[str(sd)] = {
+                "root_json_sha256": _file_sha256(root_file),
+                "checkpoint_sha256": str(verified["checkpoint_sha256"]),
+            }
+            roots.append(verified)
         ledger_summary = ledger.inspect_summary(PATH_ID)
-        summary = evaluate_g3_verdicts(roots, ledger_summary=ledger_summary)
+        final_committed = ledger.committed_roots(PATH_ID)
+        summary = evaluate_g3_verdicts(
+            roots,
+            ledger_summary=ledger_summary,
+            committed_roots=final_committed,
+            max_cpu_hours=auth.max_cpu_hours,
+            expected_steps_per_root=7200,
+        )
         payload = {
             "path_id": PATH_ID,
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "artifact_hashes": artifact_hashes,
             "summary": summary,
             "roots": roots,
         }
