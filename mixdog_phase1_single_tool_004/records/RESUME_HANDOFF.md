@@ -25,4 +25,5 @@
 - **단계 D (KILL-REC, I-013–I-018)**: `docs/05` 개정 2판 READY_TO_IMPLEMENT(`b4b5ad6`, 감사 §20). 세 번째 블라인드 생성기 봉인(`4498a8d`, 감사 OK·비공개 validate OK, **미열람**). `L-REC`(준비 384 + 과제 16×16 = 640질의, 순차 편입) 대 `G-GEN@48`(768질의). 하네스 검토 1차 NOT_READY(P1 2·P2 3), 2차 재확인 NOT_READY(P1 1·P2 1)를 모두 고쳤다(감사 §22, I-018·I-019). 기동 전 INVALID 선공개, selftest 9/9 OK(`7.23 s`), DEV 4차 `81.734 s`(과학 수치 불변, 후보 U = 466 s).
   하네스 3차 재확인 READY_TO_PREREGISTER(`4f0bd58`), 사전등록 완료(H-REC, 하네스 `8d7aef8f…3d71879f`, `U = 466.0 s`).
   블라인드 주 실행 **INCONCLUSIVE**(H-REC, 원시 `48996ebd…`, `kill_rec_main_2406000_*`로 보존), 독립 결과 검토 VALID(감사 §23). 사전 고정 후속 1회(`RUN_BASE = 2407000`, 하네스 `e854ef26…`)는 **PASS**(원시 `eecc11dd…`, `kill_rec_main_output.txt`/`kill_rec_main_raw.json`).
-- **다음**: 후속 독립 결과 검토(봉인 개봉 허용) → 개봉 분석(§7.3 span 특성화) → 최종 보고·GitHub/Drive 보존 → 독립 결과 검토 → 최종 보고·GitHub/Drive 보존.
+  후속 결과 검토 VALID(감사 §24). 그러나 개봉한 세 번째 생성기는 생애당 매개변수 하나로, 과제 연산 대부분이 준비 연산 span 안에 바닥 아래 잔차로 놓였다. 판정은 `quadratic` 생애 수가 정했고 회당 KILL 확률은 0이었다. **과학적 무게 낮음**(I-020).
+- **P1ST-004 종료 상태**: 최종 보고 `docs/06_P1ST004_FINAL_REPORT_KO.md`. 다음 연구는 새 지시나 새 계획 아래에서 시작한다. 그때 I-020의 두 조건(블라인드 판정 도달 가능성 감사, span 밖 과제 점검)과 §5.2 PASS 후속(동결 예측 반증·수정, 적응적 중단)을 출발점으로 삼는다. → 독립 결과 검토 → 최종 보고·GitHub/Drive 보존.
