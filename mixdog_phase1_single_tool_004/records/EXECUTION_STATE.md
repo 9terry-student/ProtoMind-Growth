@@ -1,6 +1,6 @@
 # P1ST-004 실행 상태 (`EXECUTION_STATE`)
 
-- **갱신 시점**: 2026-12-03 UTC. KILL-TR을 사전등록(`38444f5`)한 뒤 블라인드 주 실행을 했고 판정은 INCONCLUSIVE다. 결과 독립 검토를 기다리고 있으며, 생성기는 봉인되어 있다.
+- **갱신 시점**: 2026-12-03 UTC. KILL-TR 주 실행과 후속 1회가 모두 INCONCLUSIVE여서, 계열을 "입증되지 않음"으로 닫았다. 생성기 봉인을 풀고 탐색 분석을 시작한다.
 - **블라인드 규칙**: `experiments/kill_probes/blind_tool_worlds.py`(SHA-256 `b29de0a9…cada538`)는 KILL-TR 주 실행(및 INCONCLUSIVE 시 후속 1회)이 끝날 때까지 Lead와 검토자 모두 열지 않는다. 인터페이스 점검 출력(8/8 OK)만 확인했다.
 - **브랜치·HEAD**: `research/nous-jepa-phase1-single-tool-004`. 이 파일을 갱신하기 전에 마지막으로 확인한 원격 일치 HEAD는 `a5b20fa`이다. 그 이후 기록 커밋은 `git log`와 `ls-remote`로 확인한다. 분기점은 `cb89ff4`(P1ST-003 최종)이다.
 - **단계**: A–C(설계)에 머물러 있다. 단계 D(구현)에는 들어가지 않았다.
@@ -21,9 +21,10 @@
 | v3 개정 4판(정확 유리수 판정, 주장 문구 분리, P-1 일관화) | selftest(경계 회귀 3건 추가)·DEV smoke(`50.66 s`) 완료. 하네스 SHA-256 `f31aee04…b344f6`. 재확인 **READY_TO_PREREGISTER**(P2 문구 1건 반영) | 감사 §7, I-009 |
 | KILL-TR 사전등록 | 완료 (`38444f5`, 원격 일치) | `HYPOTHESES_AND_VERDICTS.md` H-TR, `docs/03` §5 |
 | KILL-TR 주 실행 | 완료. **INCONCLUSIVE** (142.58 s) | `kill_tr_main_output.txt`, H-TR |
-| KILL-TR 결과 독립 검토 | 의뢰 (새 검토자). 생성기 봉인 유지 | — |
-| KILL-TR INCONCLUSIVE 후속 1회 | 결과 검토 후 실행 여부 결정 | `docs/03` §5 |
+| KILL-TR 결과 독립 검토 | 완료. INCONCLUSIVE 유효 | 감사 §8 |
+| KILL-TR INCONCLUSIVE 후속 1회 | 완료. **INCONCLUSIVE** (140.06 s). 계열은 "입증되지 않음"으로 닫힘. D로 가지 않음 | `kill_tr_followup_output.txt`, H-TR |
+| 블라인드 생성기 개봉·탐색 분석 | 진행 (후속 종료로 봉인 해제) | — |
 | 단계 D–E, 최종 보고, Drive 보존 | 시작 안 함 | — |
 
-- **자원**: 계측 0.150825 CPU-h, 추정 ≤0.015, 예약 ≤0.05 (조건부 후속). 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
+- **자원**: 계측 0.189731 CPU-h, 추정 ≤0.015, 예약 0. 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
 - **환경 장애**: 기본 셸 도구가 간헐적으로 시작에 실패한다(`pwsh.exe` spawn 30초 시간 초과). 수치 실행은 Lead가 세션 터미널에서 대신하고, 에이전트는 읽기·문서·코드 작성만 수행한다.
