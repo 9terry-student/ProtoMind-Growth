@@ -30,8 +30,10 @@
 | KILL-REP 사전등록 | 완료(`1c93064`, 원격 일치) | `HYPOTHESES_AND_VERDICTS.md` H-REP, `docs/04` §6.7 |
 | KILL-REP 주 실행 | 완료. **PASS** (G +2.544, D +2.618, I +2.386, NULL −0.006, 해악 0/96·1/64) | `kill_rep_main_output.txt`, H-REP |
 | KILL-REP 결과 독립 검토 | 완료. **VALID** (근사 재사용에 유리한 분포, 구성상 보장은 아님) | 감사 §18 |
-| 단계 D 설계 | 초안·개정 1판 NOT_READY(감사 §19–§20) 뒤 개정 2판(`H-REC`/`KILL-REC`) 작성, 같은 검토자 재검토 중 | `docs/05`, I-013–I-015 |
+| 단계 D 설계 | 완료. 개정 2판 READY_TO_IMPLEMENT(`b4b5ad6`, 감사 §20) | `docs/05`, I-013–I-015 |
+| 세 번째 블라인드 생성기 | 봉인 완료(감사 OK, 비공개 validate OK). `blind_tool_worlds_d.py` `180daa06…11b4`, 근거서 `e6928138…a573` | 감사 §21 |
+| KILL-REC 하네스 | Lead 구현, selftest OK. 다음: DEV 전체 실측, 독립 하네스 검토 | `kill_rec_query_recovery.py`, I-016 |
 | 단계 D–E, 최종 보고, Drive 보존 | 시작 안 함 | — |
 
-- **자원**: 계측 0.286244 CPU-h, 추정 ≤0.048, 예약 0. 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
+- **자원**: 계측 0.290241 CPU-h, 추정 ≤0.054, 예약 0. 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
 - **환경 장애**: 기본 셸 도구가 간헐적으로 시작에 실패한다(`pwsh.exe` spawn 30초 시간 초과). 수치 실행은 Lead가 세션 터미널에서 대신하고, 에이전트는 읽기·문서·코드 작성만 수행한다.

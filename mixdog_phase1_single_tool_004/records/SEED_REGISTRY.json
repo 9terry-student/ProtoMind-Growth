@@ -46,6 +46,14 @@
     "KILL-REP_followup_RESERVED": "2404000-2404859 (same layout; only if the main run is INCONCLUSIVE)",
     "KILL-REP_dev_RESERVED": "2405000-2405859 (same layout; dev_tool_worlds_v4 only)"
   },
+  "d_kill_rec_assignments": {
+    "rule": "allocated integers are opaque IDs; the harness passes derive_seed(ID) = SHA-256('P1ST004-D-lifetime|'+ID)[:8] >> 1 to make_lifetime (docs/05 section 8.1)",
+    "selftest": "2400020",
+    "validate_USED": "2400560-2400591 (validate of dev_stream_worlds_d and blind_tool_worlds_d before the seal commit)",
+    "KILL-REC_main_RESERVED": "2406000-2406903 (structured base+j, pools base+24+16j..+15, CTRL-IND sources base+408+6j..+5, NULL sources base+552+22m..+21)",
+    "KILL-REC_followup_RESERVED": "2407000-2407903 (same layout; only if the main run is INCONCLUSIVE)",
+    "KILL-REC_dev_RESERVED": "2408000-2408903 (same layout; dev_stream_worlds_d only)"
+  },
   "p1st004_reserved_reporting": {
     "dev_reporting_roots_RESERVED_NOT_ACTIVATED": "2401001-2401099",
     "rule": "reporting roots are activated only by a frozen preregistration; each DEV set runs exactly once"

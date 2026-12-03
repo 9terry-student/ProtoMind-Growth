@@ -1,0 +1,10 @@
+OK 1 fold refit equality and clipping at k=16 on a rank-6 bank (24 candidates incl. aff_man_6, lin_man_6, rep_gp_rmax, resid_gp_1)
+OK 4a rank expansion: 6 prep members rmax=5, append -> rmax=6; next-task selection completed (chose cheb_3); rep_order(R<=5) equals v4 REP_ORDER order
+OK 2 degenerate preparation bank rmax=0 -> L-REC equals G@16 bitwise on the first task; after one append rmax=1 and selection still runs
+OK 3 causality: (a) perturbing the focal preparation leaves DIFF/SAME/IND, G@16 and G-GEN@48 predictions bitwise unchanged on every task (L-REC changes); (b) perturbing answers 17-48 leaves every 16-answer arm unchanged (G-GEN@48 changes); (c) changing a later task leaves earlier predictions unchanged; (d) changing an observed answer changes L-REC
+OK 4b 9 members re-evaluated from scratch after all appends are bitwise unchanged
+OK 5 accounting at 3 tasks: physical 528, ledgers {'G-GEN@48': 144, 'G@16': 48, 'L-REC': 432, 'L-REC-FIXED': 432, 'CTRL-DIFF': 432, 'CTRL-SAME': 432, 'CTRL-IND': 432}, donor prep 1152; full panel ledgers 640/768/256, physical 1152 per focal lifetime; 16-answer arms receive only the sliced prefix (test 3b)
+OK 6 floor and cap clipping, sub-floor equality, delta additivity
+OK 7 verdict branches (PASS, NOT_IDENTIFIED, boundary -0.5 on TRIV and NI, K1-K4, n_D=17, n_D=5 interval unavailable, harm caps, NOT_IDENTIFIED with K1 reported, NaN); supervisor through this harness: single record, over_budget, cpu_stop, result before kill not published, job quota (1.0 s quota stopped at user 4.86 s), worker exception, raw_prepare_failed, raw_promotion_failed, direct worker refused
+OK 8 seed blocks disjoint, outside prior ranges, derive_seed injective (2745 ids); unset or mismatched seal refused; failed preflight publishes one INVALID record; validate allow-list; a sealed module that warns, prints and raises yields only the harness FAIL line; python -O refused
+SELFTEST: OK cpu_s=7.17
