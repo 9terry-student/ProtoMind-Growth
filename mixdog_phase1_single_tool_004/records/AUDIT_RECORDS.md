@@ -493,3 +493,10 @@
 - **P2 (봉인 검증 침묵의 프로세스 경계 미완)**: Python 스트림 리디렉션과 `except Exception`은 fd 1/2 직접 쓰기와 `SystemExit("detail")`을 막지 못한다.
   - 수정: 봉인 검증을 별도 하위 프로세스(`_validate_sealed`)에서 실행하고 OS 파이프 경계에서 `stdout=DEVNULL, stderr=DEVNULL`로 전부 버린 뒤, 허용 목록 불리언 JSON만 읽어 상태 줄을 출력한다. selftest 8에서 fd-1/fd-2 쓰기·경고·`SystemExit("EXIT_SECRET")` 주입 시 비밀 문자열 0건 노출과 단일 FAIL 줄을 검증했다.
 - **검증**: selftest 9/9 OK(`7.22 s`), `validate dev_stream_worlds_d` OK, 프로세스 경계 `validate blind_tool_worlds_d` OK(진단 비노출), DEV 3차(`83.625 s`, κ = 0.0738, 최대 생애 `3.09 s`)의 모든 과학 수치가 DEV 2차와 동일. 같은 검토자(`p1st004-d-harness-review`)에게 수정분 재확인을 의뢰한다.
+- **2차 재확인** (`9484ad3`): **NOT_READY**. 불완전 패널, 0-오차 동률, 격리·편입 지적은 닫혔다. `python -O main`과 실제 작업 생성 실패도 묵은 PASS를 대체한다. 다만 수정분에 두 건이 남았다.
+  - **P1 (콘솔 오류가 완료된 판정을 덮어쓸 수 있음)**: `run_supervised`가 `h.supervise`의 모든 예외를 기동 실패로 처리했다. 그런데 v4 `publish`는 공식 판정 파일을 교체한 **뒤** stdout에 출력하고, 원시 결과도 이미 승격된 상태다. 그 출력에서 `BrokenPipeError`나 `UnicodeEncodeError`가 나면 유효한 판정이 `worker_launch_failed`로 덮어써진다.
+    - 수정: 넓은 예외 처리기를 없앴다. 대신 `launch`가 기동 **전에** `raw_artifact=not_written` + `VERDICT: INVALID/INCOMPLETE (supervisor_not_completed)`를 먼저 공개하고, 이 기록은 감독 프로세스 자신의 최종 공개로만 교체된다. 그래서 기동 실패(작업 생성 예외, 감독 프로세스 강제 종료 포함)에서는 INVALID가 남고, 최종 공개 뒤의 콘솔 오류는 예외로 전파되지만 공개된 판정을 건드리지 않는다.
+    - 회귀 시험(selftest 7): 작업 생성 실패는 예외가 전파되고 공식 출력에 `supervisor_not_completed` INVALID 하나만 남는다. 모의 작업으로 실제 `launch`를 돌리며 최종 출력에서 `BrokenPipeError`와 `UnicodeEncodeError`를 각각 주입하면, 예외는 전파되고 공식 출력에는 `VERDICT: PASS` 하나와 `raw_artifact=promoted`가 남으며 원시 JSON은 완료 상태다.
+  - **P2 (봉인 검증 침묵 시험이 보호 해제를 잡지 못함)**: 운영 코드의 `DEVNULL` 처리는 맞지만, 시험이 OS 파일 기술자가 아니라 Python `StringIO`를 관찰했다. 자식의 리디렉션을 지워도 시험이 통과했을 것이다.
+    - 수정: 결함 주입 래퍼를 바깥 하위 프로세스(`_validate_fault_probe`)로 돌리고, 그 실제 stdout/stderr를 캡처해 FAIL 한 줄만 있는지, stderr가 비었는지, 비밀 문자열 4종이 없는지 검사한다(selftest 8). 쓰지 않게 된 `contextlib` import를 뺐다.
+  - **검증**: selftest 9/9 OK(`7.23 s`). 최종 하네스로 돌린 DEV 4차(`81.734 s`, κ = 0.0745, 생애당 최대 `2.77 s`)의 과학 수치는 DEV 2·3차와 같고, CPU 줄만 다르다. 같은 검토자에게 다시 확인을 맡긴다.

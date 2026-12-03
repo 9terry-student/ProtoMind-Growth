@@ -1,6 +1,6 @@
 # P1ST-004 실행 상태 (`EXECUTION_STATE`)
 
-- **갱신 시점**: 2026-12-03 UTC. KILL-REC 하네스 1차 독립 검토(감사 §22, `NOT_READY`, P1 2·P2 3)를 전부 반영하고 selftest 9/9·DEV 3차(`83.625 s`, 과학 수치 동일) 확인을 마쳐 같은 검토자에게 재확인을 의뢰한다(I-018).
+- **갱신 시점**: 2026-12-03 UTC. KILL-REC 하네스 2차 재확인(감사 §22, `NOT_READY`, P1 1·P2 1)을 반영했다. 기동 전 INVALID 선공개, 바깥 프로세스 침묵 시험을 넣었고 selftest 9/9·DEV 4차(`81.734 s`, 과학 수치 동일)를 확인했다. 같은 검토자에게 3차 재확인을 맡긴다(I-019).
 - **블라인드 규칙**: 세 번째 블라인드 생성기 `experiments/kill_probes/blind_tool_worlds_d.py`(SHA-256 `180daa06…11b4`)와 `blind_tool_worlds_d_rationale.md`(`e6928138…a573`)는 KILL-REC 주 실행(및 INCONCLUSIVE 시 후속 1회)이 끝날 때까지 Lead와 검토자 모두 열지 않는다. v3 생성기와 v4 생성기는 이미 개봉했고, v4 생성기는 DEV 용도로만 쓴다.
 - **브랜치·HEAD**: `research/nous-jepa-phase1-single-tool-004`. 분기점은 `cb89ff4`(P1ST-003 최종)이다. 실제 최신 커밋과 원격 일치는 `git log`와 `ls-remote`로 확인한다.
 - **단계**: 단계 D(구현·검증) 진행 중 — 하네스 독립 검토 대기. 사전등록·주 실행 전이다.
@@ -32,8 +32,8 @@
 | KILL-REP 결과 독립 검토 | 완료. **VALID** (근사 재사용에 유리한 분포, 구성상 보장은 아님) | 감사 §18 |
 | 단계 D 설계 | 완료. 개정 2판 READY_TO_IMPLEMENT(`b4b5ad6`, 감사 §20) | `docs/05`, I-013–I-015 |
 | 세 번째 블라인드 생성기 | 봉인 완료(감사 OK, 비공개 validate OK). `blind_tool_worlds_d.py` `180daa06…11b4`, 근거서 `e6928138…a573` | 감사 §21 |
-| KILL-REC 하네스 | Lead 구현, DEV 2차(84.484 s) 후 1차 독립 검토 NOT_READY(감사 §22, P1 2·P2 3) → 전부 수정, selftest 9/9 OK(7.22 s), DEV 3차(83.625 s, 과학 수치 동일, 후보 U = 466 s). 다음: 하네스 재확인 → 사전등록 → 블라인드 주 실행 | `kill_rec_query_recovery.py`, `kill_rec_dev_output.txt`, I-016–I-018, 감사 §22 |
+| KILL-REC 하네스 | Lead 구현. 1차 검토 NOT_READY(P1 2·P2 3) → `9484ad3`, 2차 재확인 NOT_READY(P1 1·P2 1) → 기동 전 INVALID 선공개·바깥 프로세스 침묵 시험. selftest 9/9 OK(7.23 s), DEV 4차 81.734 s(과학 수치 동일, 후보 U = 466 s). 다음: 3차 재확인 → 사전등록 → 블라인드 주 실행 | `kill_rec_query_recovery.py`, `kill_rec_dev_output.txt`, I-016–I-019, 감사 §22 |
 | D 사전등록·블라인드 주 실행·결과 검토, 최종 보고, Drive 보존 | 대기 중 | — |
 
-- **자원**: 계측 `0.364581` CPU-h, 추정 `≤0.072`, 예약 `0`. 내부 계획 예산은 `2.0`이다. gradient `0`, GPU `0`, 유료 API `0`.
+- **자원**: 계측 `0.389293` CPU-h, 추정 `≤0.078`, 예약 `0`. 내부 계획 예산은 `2.0`이다. gradient `0`, GPU `0`, 유료 API `0`.
 - **환경 장애**: 기본 셸 도구가 간헐적으로 시작에 실패한다(`pwsh.exe` spawn 30초 시간 초과). 수치 실행은 Lead가 세션 터미널에서 대신하고, 에이전트는 읽기·문서·코드 작성만 수행한다.

@@ -11,7 +11,6 @@ import os
 for _name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ[_name] = "1"
 
-import contextlib
 import hashlib
 import importlib
 import io
@@ -525,6 +524,13 @@ def official_paths(mode):
     return os.path.join(HERE, f"kill_rec_{mode}_output.txt"), os.path.join(HERE, f"kill_rec_{mode}_raw.json")
 
 
+def launch(worker_args, out, raw_out, limit, render_fn, cpu_origin=0.0):
+    """Publish an INVALID placeholder first; only the supervisor's own final publication replaces it."""
+    h.publish(out, ["raw_artifact=not_written", "VERDICT: INVALID/INCOMPLETE (supervisor_not_completed)"])
+    return h.supervise(worker_args, out, limit, h.CPU_EARLY_STOP, h.CPU_PUBLISH_CAP, render_fn,
+                       cpu_origin=cpu_origin, raw_out=raw_out)
+
+
 def run_supervised(mode, out=None, raw_out=None):
     default_out, default_raw = official_paths(mode)
     out = default_out if out is None else out
@@ -532,13 +538,7 @@ def run_supervised(mode, out=None, raw_out=None):
     if mode == "main" and not main_preflight(out, check_seal()):
         return 1
     limit = JOB_USER_LIMIT if mode == "main" else DEV_USER_LIMIT
-    try:
-        res = h.supervise(["worker", mode], out, limit, h.CPU_EARLY_STOP, h.CPU_PUBLISH_CAP,
-                          lambda r: render(r, mode == "dev"), raw_out=raw_out)
-    except Exception as exc:
-        h.publish(out, [f"launch_error={type(exc).__name__}: {exc}",
-                        "VERDICT: INVALID/INCOMPLETE (worker_launch_failed)"])
-        return 1
+    res = launch(["worker", mode], out, raw_out, limit, lambda r: render(r, mode == "dev"))
     return 1 if res["final"].startswith("VERDICT: INVALID") else 0
 
 
@@ -916,7 +916,7 @@ def selftest():
     os.remove(promo["raw"] + ".pending")
     assert prep_fail["final"] == "VERDICT: INVALID/INCOMPLETE (raw_prepare_failed)"
     assert promo["final"] == "VERDICT: INVALID/INCOMPLETE (raw_promotion_failed)"
-    # Launch failure (worker spawn exception) must replace a stale PASS with one INVALID record.
+    # Worker spawn failure: the pre-launch INVALID placeholder replaces a stale PASS and nothing overwrites it.
     spawn_tmp = tempfile.mkdtemp(prefix="kill_rec_spawn_")
     spawn_out = os.path.join(spawn_tmp, "kill_rec_dev_output.txt")
     spawn_raw = os.path.join(spawn_tmp, "kill_rec_dev_raw.json")
@@ -929,14 +929,52 @@ def selftest():
 
     try:
         subprocess.Popen = failing_popen
-        spawn_rc = run_supervised("dev", out=spawn_out, raw_out=spawn_raw)
+        run_supervised("dev", out=spawn_out, raw_out=spawn_raw)
+        raise AssertionError("spawn failure was swallowed")
+    except OSError:
+        pass
     finally:
         subprocess.Popen = real_popen
     with open(spawn_out, encoding="utf-8") as fh:
         spawn_verdicts = [ln for ln in fh.read().splitlines() if ln.startswith("VERDICT:")]
-    assert spawn_rc == 1 and spawn_verdicts == ["VERDICT: INVALID/INCOMPLETE (worker_launch_failed)"]
+    assert spawn_verdicts == ["VERDICT: INVALID/INCOMPLETE (supervisor_not_completed)"]
     assert BLIND_MODULE not in sys.modules
     shutil.rmtree(spawn_tmp, ignore_errors=True)
+
+    # Console echo failure after the supervisor's final publication leaves the published verdict and raw intact.
+    class _EchoFail(io.TextIOBase):
+        def __init__(self, exc):
+            self.exc = exc
+
+        def write(self, s):
+            if "VERDICT: PASS" in s:
+                raise self.exc
+            return len(s)
+
+    for exc in (BrokenPipeError("injected echo failure"),
+                UnicodeEncodeError("cp949", "\u2713", 0, 1, "injected echo failure")):
+        echo_tmp = tempfile.mkdtemp(prefix="kill_rec_echo_")
+        echo_out = os.path.join(echo_tmp, "kill_rec_dev_output.txt")
+        echo_raw = os.path.join(echo_tmp, "kill_rec_dev_raw.json")
+        with open(echo_out, "w", encoding="utf-8") as fh:
+            fh.write("VERDICT: PASS (stale record from an earlier run)\n")
+        real_stdout = sys.stdout
+        try:
+            sys.stdout = _EchoFail(exc)
+            launch(["quick"], echo_out, echo_raw, 60.0, lambda r: ([], r["mock_verdict"]),
+                   cpu_origin=time.process_time())
+            raise AssertionError("echo failure did not propagate")
+        except type(exc):
+            pass
+        finally:
+            sys.stdout = real_stdout
+        with open(echo_out, encoding="utf-8") as fh:
+            echo_text = fh.read()
+        assert [ln for ln in echo_text.splitlines() if ln.startswith("VERDICT:")] == ["VERDICT: PASS"], echo_text
+        assert "raw_artifact=promoted" in echo_text
+        with open(echo_raw, encoding="utf-8") as fh:
+            assert json.load(fh)["complete"] is True
+        shutil.rmtree(echo_tmp, ignore_errors=True)
     direct = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "worker", "dev",
                              os.path.join(tempfile.gettempdir(), "kill_rec_direct.json"), "direct"],
                             capture_output=True, text=True)
@@ -961,8 +999,10 @@ def selftest():
     log.append("OK 7 verdict branches (PASS, NOT_IDENTIFIED, boundary -0.5 on TRIV and NI, K1-K4, n_D=17, n_D=5 "
                "interval unavailable, harm caps, rendered NOT_IDENTIFIED discloses K1, NaN); supervisor through this "
                "harness: single record, over_budget, cpu_stop, result before kill not published, "
-               f"job quota (1.0 s quota stopped at user {quota['user']:.2f} s), worker exception, worker_launch_failed "
-               "over stale PASS, raw_prepare_failed, raw_promotion_failed, direct worker refused")
+               f"job quota (1.0 s quota stopped at user {quota['user']:.2f} s), worker exception, spawn failure leaves "
+               "the pre-launch INVALID over a stale PASS, BrokenPipeError/UnicodeEncodeError on the final console echo "
+               "leave the published PASS and promoted raw intact, raw_prepare_failed, raw_promotion_failed, direct "
+               "worker refused")
 
     # 8. seeds and guards
     n_ids = seed_collision_check()
@@ -982,13 +1022,14 @@ def selftest():
         pre = [ln for ln in fh.read().splitlines() if ln.startswith("VERDICT:")]
     assert len(pre) == 1 and pre[0].startswith("VERDICT: INVALID/INCOMPLETE")
     # Sealed validation runs at the process boundary: fd-1/fd-2 writes, warnings and SystemExit("detail") cannot leak.
-    buf, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(err):
-        raised_ok = validate_sealed_subprocess("__selftest_fault__")
-    assert raised_ok is False and buf.getvalue().strip() == "VALIDATE: FAIL (error inside the sealed module; details withheld)"
-    assert err.getvalue() == ""
+    # The wrapper runs in an outer process so its real OS stdout/stderr are captured.
+    probe = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "_validate_fault_probe"],
+                           capture_output=True, text=True)
+    assert probe.returncode == 0, (probe.returncode, probe.stderr)
+    assert probe.stdout.strip() == "VALIDATE: FAIL (error inside the sealed module; details withheld)", probe.stdout
+    assert probe.stderr == "", probe.stderr
     for secret in ("FD1_SECRET", "FD2_SECRET", "WARN_SECRET", "EXIT_SECRET"):
-        assert secret not in buf.getvalue() and secret not in err.getvalue()
+        assert secret not in probe.stdout and secret not in probe.stderr
     # python -O on main must replace a stale PASS in kill_rec_main_output.txt with one INVALID record and do no blind work.
     opt_dir = tempfile.mkdtemp(prefix="kill_rec_opt_")
     opt_script = os.path.join(opt_dir, "kill_rec_query_recovery.py")
@@ -1077,6 +1118,8 @@ def main(argv):
         return 0 if validate(argv[1]) else 1
     if mode == "_validate_sealed" and len(argv) == 3:
         return _run_validate_sealed_child(argv[1], argv[2])
+    if mode == "_validate_fault_probe" and len(argv) == 1:
+        return 0 if validate_sealed_subprocess("__selftest_fault__") is False else 1
     if mode in ("dev", "main") and len(argv) == 1:
         return run_supervised(mode)
     if mode == "worker" and len(argv) == 4:
