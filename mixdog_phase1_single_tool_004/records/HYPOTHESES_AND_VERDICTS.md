@@ -1,5 +1,17 @@
 # P1ST-004 가설과 판정 (`HYPOTHESES_AND_VERDICTS`)
 
+## H-TR — 자기 경험 연산 지식의 재사용이 새 연산 학습 질의를 줄이는가 (KILL-TR, 비보고, 탐색적 결정 실험)
+
+- **상태**: **사전등록**. 독립 반박 검토 4회(감사 §4–§7)를 거쳐 `READY_TO_PREREGISTER`를 받았다(`8370a66` 기준). 이 항목을 담은 커밋을 push하고 원격 일치를 확인한 뒤에 주 실행을 한다.
+- **판정 규칙의 원본**: `docs/03_P1ST004_FOUNDATION_V3_KO.md` §5(질문, 세계, 경험, 학습기, 측정, 통계, 판정, 배타성 증명, 주장 범위, 결과별 후속). 여기에 다시 쓰지 않는다.
+- **동결 값**:
+  - 하네스 `experiments/kill_probes/kill_tr_tool_knowledge_reuse.py` SHA-256 `f31aee04a7a22f7408f0b2fa9b7ac23e38bb6a18a81bf0705cc11421b6b344f6`.
+  - 블라인드 생성기 `experiments/kill_probes/blind_tool_worlds.py` SHA-256 `b29de0a9f9ad2e95c98e14c361a08a006850ab627f5741d7281c0f866cada538`. Lead와 검토자는 열지 않았다.
+  - 시드: 생애 `2400330–2400353`, 대조 풀 `2400700+12j … +11`(j = 0…23). INCONCLUSIVE 후속(1회)은 `2400400–2400423`, 풀 `2402000+12j`.
+  - 명령: `python -B experiments/kill_probes/kill_tr_tool_knowledge_reuse.py main`. 출력은 `kill_tr_main_output.txt`.
+- **판정 요약** (원본은 §5): PASS는 G.med_hi ≤ ½, G.ci_hi < 1, H_hi ≤ 1/5, n_D ≥ 18, D.med_hi ≤ 2^−1/2, D.ci_hi < 1. KILL은 G.ci_lo ≥ 4/5 또는 (n_D ≥ 18이고 D.ci_lo ≥ 4/5). 그 밖은 INCONCLUSIVE. 비교는 모두 정확한 유리수 연산이다.
+- **Lead 사전 예측**: KILL 또는 INCONCLUSIVE 쪽이다. DEV(Lead 세계)에서 1차원 매끄러운 정확 함수는 G-GEN이 약 8점으로 1e−3에 도달했고, 지식 재사용 이득은 5–10%였다. 블라인드 세계에서도 일반 학습이 충분히 강할 가능성이 크다고 본다. 다만 블라인드 세계의 구조는 모르므로 불확실하다.
+
 ## H-AF — 앵커 제거 시 행동 유래 좌표의 재사용 이득 (kill 프로브, 비보고, 탐색적 결정 실험)
 
 - **상태**: 사전등록은 커밋 `caa399c`로 push하고 원격 일치를 확인했다. 실행은 그 이후에 했다. 판정은 **KILL**이며 독립 검토를 기다리고 있다. 근거는 감사 §2와 설계 로그 I-003·I-004다.

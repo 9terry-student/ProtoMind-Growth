@@ -1,6 +1,6 @@
 # P1ST-004 실행 상태 (`EXECUTION_STATE`)
 
-- **갱신 시점**: 2026-12-03 UTC. KILL-TR 개정 2판 검토(감사 §6, NOT_READY)를 반영해 개정 3판을 만들었다. selftest와 DEV smoke를 끝냈고, 수정분 재검토를 의뢰하기 직전이다.
+- **갱신 시점**: 2026-12-03 UTC. KILL-TR 개정 4판이 독립 재확인에서 `READY_TO_PREREGISTER`를 받았다. 사전등록 커밋 직후, 블라인드 주 실행 직전이다.
 - **블라인드 규칙**: `experiments/kill_probes/blind_tool_worlds.py`(SHA-256 `b29de0a9…cada538`)는 KILL-TR 주 실행(및 INCONCLUSIVE 시 후속 1회)이 끝날 때까지 Lead와 검토자 모두 열지 않는다. 인터페이스 점검 출력(8/8 OK)만 확인했다.
 - **브랜치·HEAD**: `research/nous-jepa-phase1-single-tool-004`. 이 파일을 갱신하기 전에 마지막으로 확인한 원격 일치 HEAD는 `a5b20fa`이다. 그 이후 기록 커밋은 `git log`와 `ls-remote`로 확인한다. 분기점은 `cb89ff4`(P1ST-003 최종)이다.
 - **단계**: A–C(설계)에 머물러 있다. 단계 D(구현)에는 들어가지 않았다.
@@ -18,8 +18,9 @@
 | v3 초안·개정 1판(`KILL-CR`) 및 1·2차 검토(`p1st004-v3-review`) | 완료. 2차 P0(명제 P-1)로 블라인드 미실행 폐기(`b58ed5d` 보존) | 감사 §4·§5, I-007 |
 | v3 개정 2판(`KILL-TR`, `docs/03`, `kill_tr_tool_knowledge_reuse.py`) | 작성·selftest·DEV smoke(`50.17 s`) 완료(`a5b20fa`). 독립 검토 **NOT_READY**(P0 2, P1 2, P2 3) | 감사 §6, I-007 |
 | v3 개정 3판(KILL-TR: 중도절단 구간, 짝지은 D, 순서통계량 구간) | selftest(회귀 5건 포함)·DEV smoke(`57.45 s`) 완료(`df4b2cc`). 재확인 **NOT_READY**(P1 3, P2 1) | 감사 §6·§7, I-008 |
-| v3 개정 4판(정확 유리수 판정, 주장 문구 분리, P-1 일관화) | selftest(경계 회귀 3건 추가)·DEV smoke(`50.66 s`) 완료. 하네스 SHA-256 `f31aee04…b344f6`. **수정분 재확인 의뢰** | 감사 §7, I-009 |
-| KILL-TR 사전등록·주 실행 | 대기 (재검토 통과 후) | `docs/03` §5 |
+| v3 개정 4판(정확 유리수 판정, 주장 문구 분리, P-1 일관화) | selftest(경계 회귀 3건 추가)·DEV smoke(`50.66 s`) 완료. 하네스 SHA-256 `f31aee04…b344f6`. 재확인 **READY_TO_PREREGISTER**(P2 문구 1건 반영) | 감사 §7, I-009 |
+| KILL-TR 사전등록 | 완료 (이 파일을 담은 커밋) | `HYPOTHESES_AND_VERDICTS.md` H-TR, `docs/03` §5 |
+| KILL-TR 주 실행 | 사전등록 커밋 push 확인 후 실행 | `kill_tr_main_output.txt` |
 | 단계 D–E, 최종 보고, Drive 보존 | 시작 안 함 | — |
 
 - **자원**: 계측 0.111219 CPU-h, 추정 ≤0.015, 예약 ≤0.15 (KILL-TR 주 실행). 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
