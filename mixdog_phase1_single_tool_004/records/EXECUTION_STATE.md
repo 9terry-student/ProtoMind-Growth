@@ -24,7 +24,7 @@
 | KILL-TR 결과 독립 검토 | 완료. INCONCLUSIVE 유효 | 감사 §8 |
 | KILL-TR INCONCLUSIVE 후속 1회 | 완료. **INCONCLUSIVE** (140.06 s). 계열은 "입증되지 않음"으로 닫힘. D로 가지 않음 | `kill_tr_followup_output.txt`, H-TR |
 | 블라인드 생성기 개봉·탐색 분석 | 완료. 1차원 아핀 연산 족, r = 1을 48/48 발견, piecewise 실패는 표현 정확도 | H-TR 탐색 분석, I-010 |
-| v4 설계 | 다음 단계 (새 가설, 두 번째 블라인드 설계자, 새 사전등록) | I-010 |
+| v4 설계 | 초안 `docs/04_P1ST004_FOUNDATION_V4_KO.md` 수령(Advisor, `H-REP`/`KILL-REP`, 2입력 도구). 독립 반박 검토 진행 중. 두 번째 블라인드 설계자 의뢰는 검토 통과 후 | I-010 |
 | 단계 D–E, 최종 보고, Drive 보존 | 시작 안 함 | — |
 
 - **자원**: 계측 0.189939 CPU-h, 추정 ≤0.015, 예약 0. 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
