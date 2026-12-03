@@ -1,0 +1,37 @@
+{
+  "study": "PROTOMIND FKC-001 Knowledge Genesis in executable finite algebras",
+  "registered_before_confirmatory_runs": true,
+  "status": "DEV (independent research prototype; not an official ProtoMind Core)",
+  "foundation": {
+    "domain": "finite algebras given only as executable operation tables (universal algebra of one finite operation)",
+    "human_specified": ["carrier size k", "primitive operation tables (opaque, executable)", "term construction", "execution of terms on all assignments", "equality of value vectors", "equational logic (ordered rewriting + bounded e-graph)", "generalisation by subterm->variable with verification", "MDL criterion for concepts", "schema abstraction of operation symbols", "curriculum score = recent law yield per CPU s", "certification rule and statistical saturation threshold", "resource bounds (m_max, vmax, closure_cap, e-graph bounds)"],
+    "core_generated": ["all terms/experiences", "laws (axioms and lemmas)", "concepts (new operations)", "schemas", "level order and time allocation", "certificates and self-assessed saturation states"],
+    "evaluator_only": ["independent semantics (soundness audit)", "held-out canonicity samples", "known bases from the literature", "paper (arXiv 2606.28747) tautologies", "concept names", "capability BFS"]
+  },
+  "instances": {"two_element": ["AND", "XOR", "IMP", "NAND", "NOR", "IMPF"], "three_element": {"Z3": "T3_012120201", "SQUAG": "T3_021210102", "MIN3": "T3_000011012", "RPS": "T3_010112022", "R3_11": "R3_11", "R3_12": "R3_12"}},
+  "seeds": {"range": [1103001, 1103999], "P0": [1103001, 1103010], "E1": [1103101, 1103199], "E2": [1103201, 1103399], "E3": [1103401, 1103499], "E4": [1103501, 1103599], "evaluation": [1103900, 1103999], "collision_check": "PASS against all registry*/ JSON in NOUS_F015_TRACK_O (all prior studies) and this repo, 2026-12-03"},
+  "compute": {"unit": "process CPU seconds (time.process_time), single-threaded BLAS", "workers": 12, "machine": "Ryzen 9 5900HX 8C/16T", "budget_cap_cpu_h": 14, "E1": "12 instances x 3 seeds x 300 s", "E2": "4 instances x 8 conditions x 4 seeds x 180 s", "E3": "5 instances x 3 seeds x 5 knowledge states x 40 s", "E4": "4 instances x 2 law_vmax x 3 seeds x 60 s"},
+  "metrics": {
+    "soundness": "laws_false and concept_tables_false from independent point-wise semantics (must be 0)",
+    "canonicity": "random primitive terms (N=3000, size 1..10) over m variables; rho = tables/normal forms; PC = fraction of semantically equal pairs with equal normal forms; grid m=3..7 (k=2), 2..4 (k=3); m>m_max is never experienced (k=2: 6,7; k=3: 4)",
+    "theory_size": "non-definitional axioms; lemmas; demotions",
+    "certification": "full closure pass with no new class and no gap => normal forms decide every identity of that arity (theorem, docs/02); P0 requires PC=1 on certified levels",
+    "basis": "known complete bases (literature) decided by nf (operational) and proved by the axiom set with a bounded e-graph (deductive)",
+    "capability": "k=2: minimal term size of every 3-ary function with primitives vs primitives+concepts (exhaustive BFS)",
+    "self_assessment": "per-level state from the agent's own records: CERTIFIED_COMPLETE / STATISTICALLY_SATURATED / REPRESENTATION_LIMITED / STILL_LEARNING / STAGNANT_UNCERTIFIED / UNEXPLORED"
+  },
+  "hypotheses": {
+    "H1_genesis": "From an opaque table alone the agent produces verified laws on every instance (laws_false=0) and certifies at least one level on every instance within 300 s.",
+    "H2_generalisation": "On instances that certify all explored levels, PC at never-experienced arity is >= 0.99; NO_GEN lowers held-out PC on the E2 instances.",
+    "H3_unification": "Axiom demotion occurs and the number of explained gaps per non-definitional axiom exceeds 1; NO_EGRAPH yields more axioms (less compression).",
+    "H4_knowledge_to_discovery": "In E3, warm knowledge states reach higher PC at the new level m* than the cold state at equal CPU, and the gap rate per probe is lower.",
+    "H5_failure_use": "NONNEG (zero-yield probes ignored, no certification skipping) certifies fewer levels / never self-recognises saturation and has lower grid PC at equal CPU.",
+    "H6_self_curriculum": "FIXED_CURR (round-robin over all levels) has lower PC on the grid than FULL at equal CPU.",
+    "H7_concepts": "Concepts reduce minimal construction size (capability) on k=2 instances where they are formed; effect of NO_CONCEPT on PC is measured without a predicted direction.",
+    "H8_saturation_recognition": "Every self-assessed CERTIFIED_COMPLETE level has evaluator PC=1 (no false certification); in E4, law_vmax=2 runs on Z3/AND/XOR/SQUAG never certify level >= 3 and report REPRESENTATION_LIMITED or unrepresentable laws, while law_vmax=None runs certify.",
+    "H9_schemas": "Schema transfer adds laws; NO_SCHEMA effect on PC/axioms measured (no predicted direction).",
+    "H10_reference_bridge": "On IMP and IMPF the self-built theory decides the reference paper's Hilbert axioms and theorems (as tautologies) without any of them being supplied."
+  },
+  "statistics": "unit = independent seed run; paired by seed within instance for ablations; per-instance mean difference with 95% t-interval; labels SUPPORT (CI excludes 0 in predicted direction on >= 3/4 instances), PARTIAL, NOT_SUPPORTED, UNRESOLVED; all raw values reported; negative results kept",
+  "non_claims": ["no claim of knowledge new to humanity", "rediscovery of textbook laws is reported as rediscovery", "random 3-element instances are unanticipated by the designers, not novel mathematics"]
+}
