@@ -42,8 +42,11 @@ LS_BANK = np.geomspace(0.05, 5.0, 9)
 LS_ARD = np.array([0.1, 0.3, 1.0, 3.5])
 
 BLIND_MODULE, DEV_MODULE = "blind_tool_worlds_v4", "dev_tool_worlds_v4"
-SEAL_SHA256 = {}
-JOB_USER_LIMIT = None
+SEAL_SHA256 = {
+    "blind_tool_worlds_v4.py": "2bcd5bba53e10de43a362285f12086a15933ef1dfa64fde77d2d4ec37a78180f",
+    "blind_tool_worlds_v4_rationale.md": "df2bc41e419a394453c386262b29ba7c5dc25b6d8c102976a38e1c511028fa87",
+}
+JOB_USER_LIMIT = 471.0
 DEV_USER_LIMIT = 500.0
 CPU_EARLY_STOP, CPU_PUBLISH_CAP = 510.0, 540.0
 MAIN_BASE, FOLLOW_BASE, DEV_BASE = 2403000, 2404000, 2405000

@@ -1,5 +1,53 @@
 # P1ST-004 가설과 판정 (`HYPOTHESES_AND_VERDICTS`)
 
+## H-REP — 경험으로 구축한 옛 응답 은행 전체가 새 연산 학습으로 전이되는가 (KILL-REP, 비보고, 탐색적 결정 실험)
+
+- **상태**: **사전등록**. 검토 경과는 다음과 같다. 이 항목을 담은 커밋을 push하고 원격 일치를 확인한 뒤에 주 실행을 한다.
+  - 설계 검토 5회(감사 §9–§13): `READY_TO_IMPLEMENT`.
+  - 블라인드 난수 계약 감사(§14): OK.
+  - 하네스 검토 4회(§15–§17, 4차 통과): `READY_TO_PREREGISTER`(`306fb93`).
+  - 이후 하네스 변경은 동결 상수 `SEAL_SHA256`과 `JOB_USER_LIMIT` 두 개뿐이다.
+- **판정 규칙의 원본**: `docs/04_P1ST004_FOUNDATION_V4_KO.md` §6(표본·시드·통계 §6.1, 판정 §6.2, 배타성 §6.3, 주장 범위·후속 §6.5, CPU 통제 §6.6). 여기에 다시 쓰지 않는다.
+- **동결 값**:
+  - 하네스 `experiments/kill_probes/kill_rep_response_bank.py` SHA-256 `2a1abdf877bcf2918c520740f045426361562fd38a5823c6433b674a0fddda11`.
+  - 블라인드 생성기 `experiments/kill_probes/blind_tool_worlds_v4.py` SHA-256 `2bcd5bba53e10de43a362285f12086a15933ef1dfa64fde77d2d4ec37a78180f`. 근거서 `blind_tool_worlds_v4_rationale.md` SHA-256 `df2bc41e419a394453c386262b29ba7c5dc25b6d8c102976a38e1c511028fa87`. 봉인 커밋은 `0b5a713`이고, Lead와 검토자는 열지 않았다.
+  - CPU 통제:
+    - Job 사용자 CPU 할당량 `U = 471.0 s`. 두 DEV 중 큰 κ = 0.0737, L = 10 s로 정했다.
+    - 조기 중단 `510.0 s`, 최종 회계 상한 `540.0 s`.
+  - 시드 (주 실행 `RUN_BASE = 2403000`):
+    - 구조 생애 `2403000+j`(j = 0…23).
+    - 대조 풀 `2403100+16j+i`(i = 0…15).
+    - IND `2403500+6j+i`(i = 0…5).
+    - NULL `2403700+10m+i`(m = 0…15, i = 0…9).
+  - INCONCLUSIVE 후속(단독 1회)은 같은 배치에 `RUN_BASE = 2404000`을 쓰고, 바꾸는 것은 시드 상수 하나뿐이다.
+  - 명령: `python -B experiments/kill_probes/kill_rep_response_bank.py main`. 공식 출력 `kill_rep_main_output.txt`, 원시 결과 `kill_rep_main_raw.json`이다. 원시 결과는 유효한 실행일 때만 승격된다.
+- **판정 요약** (원본은 §6.2, 위에서 아래 순서):
+  - INVALID/INCOMPLETE.
+  - CONTROL_FAILURE: NULL.ci_lo ≥ 0.50.
+  - PASS: 다음을 모두 만족.
+    - P1: G.med ≥ 1.00, G.ci_lo > 0.
+    - P2: H_struct ≤ 14/96.
+    - P3: n_D ≥ 18, D.med ≥ 0.60, D.ci_lo > 0.
+    - P4: I.med ≥ 0.60, I.ci_lo > 0.
+    - P5: NULL.med ≥ −0.10, NULL.ci_lo ≥ −0.25.
+    - P6: H_null ≤ 9/64.
+    - P7: NULL.med ≤ 0.25, NULL.ci_hi ≤ 0.50.
+  - KILL: 다음 중 하나.
+    - K1: G.ci_hi ≤ 0.35.
+    - K2: n_D ≥ 18이고 D.ci_hi ≤ 0.25.
+    - K3: I.ci_hi ≤ 0.25.
+    - K4-harm: NULL.ci_hi ≤ −0.25.
+  - INCONCLUSIVE: 그 밖의 경우.
+  - 단위는 bits(ILR)이고, 구간은 정확 순서통계량 95% 구간이다.
+- **DEV 노출 공개**: 미봉인 DEV(`dev_tool_worlds_v4`)의 결과는 다음과 같았고 판정은 INCONCLUSIVE(P7)였다. 이 결과를 본 뒤에 판정 규칙·문턱·NULL 표집·시드는 하나도 바꾸지 않았다(감사 §15 검토자 판단).
+  - G +1.051 [0.271, 3.746], D +1.098, I +1.052, S +0.687, E +0.082.
+  - NULL +0.199 [0.054, 0.560].
+  - 해악 0/96, 1/64.
+- **Lead 사전 예측**: INCONCLUSIVE(P7) 또는 PASS 쪽이다.
+  - DEV 세계에서는 응답 은행 전이 이득이 크고 일관됐다. 따라서 K1–K3 KILL 가능성은 낮다고 본다.
+  - 다만 블라인드 생성기도 가족 수가 적으면, NULL 원천에 같은 가족 연산이 겹친다. 그러면 NULL 상한이 0.50을 넘어 P7이 PASS를 막을 가능성이 크다.
+  - 블라인드 세계의 구조는 모르므로 이 예측은 불확실하다.
+
 ## H-TR — 자기 경험 연산 지식의 재사용이 새 연산 학습 질의를 줄이는가 (KILL-TR, 비보고, 탐색적 결정 실험)
 
 - **상태**: **사전등록**. 독립 반박 검토 4회(감사 §4–§7)를 거쳐 `READY_TO_PREREGISTER`를 받았다(`8370a66` 기준). 이 항목을 담은 커밋을 push하고 원격 일치를 확인한 뒤에 주 실행을 한다.
