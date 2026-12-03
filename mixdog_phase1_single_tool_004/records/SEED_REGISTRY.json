@@ -38,6 +38,14 @@
   "reviewer_probe_assignments": {
     "H-AF_exact_koenigs_mechanism_check": "2409001-2409024 (W1-AF 2409001-2409012, W0-AF 2409013-2409018, W1-ANC 2409019-2409024)"
   },
+  "v4_kill_rep_assignments": {
+    "rule": "allocated integers are opaque IDs; the harness passes derive_seed(ID) = SHA-256('P1ST004-v4-lifetime|'+ID)[:8] >> 1 to make_lifetime (docs/04 section 6.1)",
+    "selftest": "2400010",
+    "validate_USED": "2400520-2400535 (validate of dev_tool_worlds_v4 and blind_tool_worlds_v4 before the seal commit)",
+    "KILL-REP_main_RESERVED": "2403000-2403859 (structured base+j, pools base+100+16j..+15, CTRL-IND sources base+500+6j..+5, NULL sources base+700+10m..+9)",
+    "KILL-REP_followup_RESERVED": "2404000-2404859 (same layout; only if the main run is INCONCLUSIVE)",
+    "KILL-REP_dev_RESERVED": "2405000-2405859 (same layout; dev_tool_worlds_v4 only)"
+  },
   "p1st004_reserved_reporting": {
     "dev_reporting_roots_RESERVED_NOT_ACTIVATED": "2401001-2401099",
     "rule": "reporting roots are activated only by a frozen preregistration; each DEV set runs exactly once"
