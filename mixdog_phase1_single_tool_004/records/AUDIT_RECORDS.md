@@ -478,3 +478,18 @@
   - `blind_tool_worlds_d.py`: `180daa068d67d786ead4dd2176b4c3b6fe9980379d71251838e050bb7ab911b4`
   - `blind_tool_worlds_d_rationale.md`: `e6928138cc63e6835a32bde13cf27f591f45bc700b85e5a0b2700b38633fa573`
 - 주 실행이 끝날 때까지 Lead와 검토자는 두 파일을 열지 않는다.
+
+## 22. KILL-REC 하네스 1차 독립 검토 (`p1st004-d-harness-review`, `f512868`) — **NOT_READY**
+
+- **확인된 것**: P0 없음. 물리 호출(46,080)·공여 준비(27,264)·정책 장부(640/768/256) 일치. 16질의 복사, 순차 스냅샷 편입, 랭크 6 선택, 유한성 검사, 배타적 판정 분기, 감독 프로세스 `h.__file__` 재지정·Job Object 할당·원자적 승격 확인. DEV 2차 CPU 84.484 s(≤ 360 s), 최대 κ = 0.0814 기준 후보 `U = 466 s` 확인. 봉인 파일 미열람.
+- **P1 (실패한 기동이 묵은 과학 판정을 남길 수 있음)**: `python -O … main`이 INVALID를 공개하지 않고 stderr로 종료하고, `h.supervise`의 작업 생성 예외도 INVALID 공개 경로 전에 발생해 기존 공식 출력이 남을 수 있다.
+  - 수정: `not __debug__`에서 `dev`/`main` 공식 출력에 `VERDICT: INVALID/INCOMPLETE (python -O is not allowed)`를 먼저 공개한다. `run_supervised`에서 `h.supervise` 예외를 잡아 `VERDICT: INVALID/INCOMPLETE (worker_launch_failed)`를 공개한다. selftest 7·8에서 둘 다 묵은 `VERDICT: PASS`로 시작해 단일 INVALID 대체와 블라인드 미실행을 확인한다.
+- **P1 (불완전 과제 패널 허용)**: `summarize`/`verdict`/`render`가 생애당 과제 수 16개와 질의 합계를 검사하지 않았다(selftest 9의 3과제·질의 0 패널이 KILL을 렌더링함).
+  - 수정: `validate_panel(records, queries)`를 추가해 `summarize`와 `render`에서 24+16생애, 생애당 정확히 16과제, 필수 arm·과제 간 arm 일관성·유한성, 물리 호출 46,080·공여 준비·장부를 강제한다. selftest 9에서 3과제 패널과 질의 0 패널 거부(감독 경유 `INVALID/INCOMPLETE (render_error)`)를 검증하고, 미매칭 회귀는 16과제×40생애 완전 규모 표본으로 수행한다.
+- **P2 (0-오차 동률에서 경로 0 대신 은행 선택)**: `cvs[name][0] <= 0.85 * gen["cv"]`가 `0 <= 0`에서 은행을 고른다(`docs/05` §3.1은 경로 0 우선).
+  - 수정: `gen["cv"] <= 0.0`이면 경로 0을 유지한다. selftest 4a에 16점 상수 함수 0-동률 회귀를 추가했다.
+- **P2 (격리·편입·렌더링 시험의 미검증 변이)**: test 3a가 공여 은행 자체를 비교하지 않았고, test 5가 실제 arm 인터페이스로 17번 답 읽기를 시도하지 않았으며, test 2/4b가 과제당 구성원 +1과 편입 전 스냅샷 기준을 검증하지 않았고, test 7이 렌더링된 `NOT_IDENTIFIED`의 K1 공시를 검증하지 않았다.
+  - 수정: `AnswerView`를 도입해 `bank_choose`에 전달하고 test 5에서 인덱스·슬라이스·접두사 17번 접근 거부를 시험한다. test 3a는 공여 준비·최종 은행(`rmax`, `sigma`, `V`, 구성원 `EVAL`)과 예측을 함께 비트 비교한다. test 2/4b는 과제당 구성원 +1(`L-REC-FIXED` 6 고정)과 편입 전 스냅샷 대비 캐시 초기화 후 재평가 일치를 검증한다. test 7은 16과제×40생애 `NOT_IDENTIFIED` 렌더링의 `kill clauses satisfied: K1` 및 `no primary claim:` 출력까지 검증한다.
+- **P2 (봉인 검증 침묵의 프로세스 경계 미완)**: Python 스트림 리디렉션과 `except Exception`은 fd 1/2 직접 쓰기와 `SystemExit("detail")`을 막지 못한다.
+  - 수정: 봉인 검증을 별도 하위 프로세스(`_validate_sealed`)에서 실행하고 OS 파이프 경계에서 `stdout=DEVNULL, stderr=DEVNULL`로 전부 버린 뒤, 허용 목록 불리언 JSON만 읽어 상태 줄을 출력한다. selftest 8에서 fd-1/fd-2 쓰기·경고·`SystemExit("EXIT_SECRET")` 주입 시 비밀 문자열 0건 노출과 단일 FAIL 줄을 검증했다.
+- **검증**: selftest 9/9 OK(`7.22 s`), `validate dev_stream_worlds_d` OK, 프로세스 경계 `validate blind_tool_worlds_d` OK(진단 비노출), DEV 3차(`83.625 s`, κ = 0.0738, 최대 생애 `3.09 s`)의 모든 과학 수치가 DEV 2차와 동일. 같은 검토자(`p1st004-d-harness-review`)에게 수정분 재확인을 의뢰한다.

@@ -131,14 +131,41 @@ def gen_fit(x, y):
     return {"name": name, "cv": cvs[name][0], "model": model}
 
 
-def bank_choose(x, y, bank, gen, gen_member):
+class AnswerView:
+    """Read-only prefix view enforcing that 16-answer arms cannot access answers past `limit`."""
+
+    def __init__(self, x, y, limit=P_TASK):
+        self._x = np.ascontiguousarray(x[:limit], dtype=np.float64).copy()
+        self._y = np.ascontiguousarray(y[:limit], dtype=np.float64).copy()
+        self.limit = int(limit)
+
+    def prefix(self, k=None):
+        k = self.limit if k is None else int(k)
+        if k < 0 or k > self.limit or k > len(self._y):
+            raise RuntimeError(f"16-answer view violation: requested {k} > {self.limit}")
+        return self._x[:k].copy(), self._y[:k].copy()
+
+    def __getitem__(self, idx):
+        if isinstance(idx, slice):
+            stop = self.limit if idx.stop is None else idx.stop
+            if stop > self.limit or (idx.start is not None and idx.start >= self.limit):
+                raise RuntimeError("16-answer view violation: slice past prefix")
+            return self._x[idx].copy(), self._y[idx].copy()
+        if idx < 0 or idx >= self.limit:
+            raise RuntimeError(f"16-answer view violation: index {idx} outside 0..{self.limit - 1}")
+        return self._x[idx].copy(), float(self._y[idx])
+
+
+def bank_choose(view, bank, gen, gen_member):
+    x, y = view.prefix(P_TASK)
     k = len(y)
     fl = h.new_folds(k)
     specs = h.rep_specs(bank["rmax"])
     fq = h.bank_features(bank, x)
     cvs = {s[0]: (h.cv_rmse(s, x, y, fq, fl), s) for s in specs if h.eligible(s, h.min_train(k, fl), bank["rmax"])}
     name = h.best(cvs, rep_order(bank["rmax"]))
-    if name is None or not cvs[name][0] <= h.GAMMA * gen["cv"]:
+    # docs/05 §3.1: path 0 precedes paths 1-3 on ties, so a 0-vs-0 CV tie stays on path 0.
+    if name is None or gen["cv"] <= 0.0 or not cvs[name][0] <= h.GAMMA * gen["cv"]:
         return gen["name"], gen_member
     model = h.fit(cvs[name][1], x, y, fq, False)
     if model is None:
@@ -177,6 +204,8 @@ def run_policies(key, prep_ops, task_ops, donor_preps, with_fixed, n_task=N_TASK
             banks[arm] = donor_prep_bank(list(ops))
             cpu[f"prep:{arm}"] = clock() - c
             aux += N_PREP * h.N_OLD_Q
+    prep_banks = dict(banks) if keep_pred else None
+    pre_append_evals = [m(h.EVAL).copy() for m in banks["L-REC"]["models"]] if keep_pred else None
     ledger = {"G-GEN@48": 0, "G@16": 0, **{arm: N_PREP * h.N_OLD_Q for arm in banks}}
     for name in ["G-GEN@48", "G@16", *banks]:
         cpu.setdefault(name, 0.0)
@@ -187,7 +216,8 @@ def run_policies(key, prep_ops, task_ops, donor_preps, with_fixed, n_task=N_TASK
         if hook is not None:
             y = hook(t, y.copy())
         truth = checked_truth(task_ops[t])
-        x16, y16 = x[:P_TASK].copy(), y[:P_TASK].copy()
+        view16 = AnswerView(x, y, P_TASK)
+        x16, y16 = view16.prefix(P_TASK)
         c = clock()
         g48 = gen_fit(x, y)
         pred = {"G-GEN@48": h.predict_checked(g48["model"], h.EVAL, None)}
@@ -201,18 +231,23 @@ def run_policies(key, prep_ops, task_ops, donor_preps, with_fixed, n_task=N_TASK
         ledger["G@16"] += P_TASK
         route = {"G-GEN@48": g48["name"], "G@16": g16["name"]}
         rmax = {}
+        bank_len = {}
         for arm, bank in list(banks.items()):
             c = clock()
-            name, member = bank_choose(x16, y16, bank, g16, gen_member)
+            name, member = bank_choose(view16, bank, g16, gen_member)
             pred[arm], route[arm], rmax[arm] = member(h.EVAL), name, bank["rmax"]
             if arm != "L-REC-FIXED":
+                if keep_pred and arm == "L-REC":
+                    pre_append_evals.append(pred[arm].copy())
                 banks[arm] = make_bank(bank["models"] + [member])
+            bank_len[arm] = len(banks[arm]["models"])
             cpu[arm] += clock() - c
             ledger[arm] += P_TASK
         rec = {"std": float(truth.std()), "err": {a: h.rmse(p, truth) for a, p in pred.items()},
                "route": route, "rmax": rmax}
         if keep_pred:
             rec["pred"] = pred
+            rec["bank_len"] = bank_len
         tasks.append(rec)
     tool.require_counts([h.N_OLD_Q] * N_PREP + [Q_FULL] * n_task)
     if ledger != expected_ledger([a for a in banks], n_task):
@@ -221,9 +256,13 @@ def run_policies(key, prep_ops, task_ops, donor_preps, with_fixed, n_task=N_TASK
     for arm in banks:
         prep = cpu["prep:L-REC"] if arm in ("L-REC", "L-REC-FIXED") else cpu[f"prep:{arm}"]
         standalone[arm] = prep + cpu["G@16"] + cpu[arm]
-    return {"tasks": tasks, "ledger": ledger, "physical_focal": int(tool.used.sum()), "aux_queries": aux,
-            "rho": rho, "bank_kinds": kinds, "final_rmax": {a: b["rmax"] for a, b in banks.items()},
-            "standalone_cpu_s": standalone, "banks": banks if keep_pred else None}
+    out = {"tasks": tasks, "ledger": ledger, "physical_focal": int(tool.used.sum()), "aux_queries": aux,
+           "rho": rho, "bank_kinds": kinds, "final_rmax": {a: b["rmax"] for a, b in banks.items()},
+           "standalone_cpu_s": standalone, "banks": banks if keep_pred else None}
+    if keep_pred:
+        out["prep_banks"] = prep_banks
+        out["pre_append_evals"] = pre_append_evals
+    return out
 
 
 def assemble_structured(world, base, j):
@@ -315,8 +354,44 @@ def verdict(ni, triv, d, ind, nh, harm_s, harm_n):
     return "KILL" if any(kill_clauses(ni, d, ind, nh).values()) else "INCONCLUSIVE"
 
 
+def validate_panel(records, queries=None):
+    if not isinstance(records, list) or len(records) != N_S + N_N:
+        raise RuntimeError(f"incomplete panel: expected {N_S + N_N} lifetimes, got {len(records) if isinstance(records, list) else None}")
+    by_kind = {"structured": [], "null": []}
+    for r in records:
+        kind = r.get("kind") if isinstance(r, dict) else None
+        if kind not in by_kind:
+            raise RuntimeError(f"invalid lifetime kind: {kind}")
+        tasks = r.get("tasks")
+        if not isinstance(tasks, list) or len(tasks) != N_TASK:
+            raise RuntimeError(f"incomplete task panel at id={r.get('id')}: expected {N_TASK}, got {len(tasks) if isinstance(tasks, list) else None}")
+        req = {"L-REC", "G-GEN@48", "G@16", "CTRL-IND", "L-REC-FIXED"} if kind == "structured" else {"L-REC", "G-GEN@48", "G@16"}
+        arms0 = set(tasks[0]["err"])
+        if not req <= arms0 or set(tasks[0]["route"]) != arms0:
+            raise RuntimeError(f"missing required arms at id={r.get('id')}")
+        for t in tasks:
+            if set(t["err"]) != arms0 or set(t["route"]) != arms0:
+                raise RuntimeError(f"inconsistent arm set across tasks at id={r.get('id')}")
+            if not (np.isfinite(t["std"]) and t["std"] > 0.0):
+                raise RuntimeError(f"invalid task std at id={r.get('id')}")
+            if not all(np.isfinite(v) and v >= 0.0 for v in t["err"].values()):
+                raise RuntimeError(f"invalid task err at id={r.get('id')}")
+        by_kind[kind].append(r)
+    if len(by_kind["structured"]) != N_S or len(by_kind["null"]) != N_N:
+        raise RuntimeError(f"incomplete panel counts: structured={len(by_kind['structured'])} null={len(by_kind['null'])}")
+    if queries is not None:
+        exp_phys = (N_S + N_N) * (N_PREP * h.N_OLD_Q + N_TASK * Q_FULL)
+        exp_aux = sum(1 for r in by_kind["structured"] for a in ("CTRL-DIFF", "CTRL-SAME", "CTRL-IND")
+                      if a in r["tasks"][0]["err"]) * N_PREP * h.N_OLD_Q
+        exp_led = expected_ledger(["L-REC", "L-REC-FIXED", "CTRL-DIFF", "CTRL-SAME", "CTRL-IND"], N_TASK)
+        if (queries.get("physical_focal") != exp_phys or queries.get("aux") != exp_aux
+                or queries.get("ledger_per_lifetime") != exp_led):
+            raise RuntimeError("incomplete or inconsistent query accounting")
+    return by_kind
+
+
 def summarize(records):
-    by_kind = {k: [r for r in records if r["kind"] == k] for k in ("structured", "null")}
+    by_kind = validate_panel(records)
     con = {name: [v for v in (life_delta(r, a, b) for r in by_kind[kind]) if v is not None]
            for name, (kind, a, b) in CONTRASTS.items()}
     harm_s = sum(1 for r in by_kind["structured"] for t in r["tasks"]
@@ -329,7 +404,7 @@ def summarize(records):
                                 and (0 if t["route"][a] in h.GEN_ORDER else h.path_of(t["route"][a])) == p)
                             for p in range(4)] for a in arms}
     position = {name: [float(np.median([task_delta(r["tasks"][t], a, b) for r in by_kind[kind]]))
-                       for t in range(len(by_kind[kind][0]["tasks"]))]
+                       for t in range(N_TASK)]
                 for name, (kind, a, b) in (("NI", CONTRASTS["NI"]), ("REC_vs_G16", CONTRASTS["REC_vs_G16"]),
                                            ("NH", CONTRASTS["NH"]))}
     family = {}
@@ -345,6 +420,7 @@ def summarize(records):
 
 
 def render(result, dev):
+    validate_panel(result["records"], result.get("queries"))
     s, st = result["summary"], result["summary"]["stats"]
     lines = [f"mode={result['mode']} base={result['base']} lifetimes={len(result['records'])}"]
     for r in result["records"]:
@@ -445,13 +521,24 @@ def worker(mode, result_path, token):
     return 0
 
 
-def run_supervised(mode):
-    out = os.path.join(HERE, f"kill_rec_{mode}_output.txt")
+def official_paths(mode):
+    return os.path.join(HERE, f"kill_rec_{mode}_output.txt"), os.path.join(HERE, f"kill_rec_{mode}_raw.json")
+
+
+def run_supervised(mode, out=None, raw_out=None):
+    default_out, default_raw = official_paths(mode)
+    out = default_out if out is None else out
+    raw_out = default_raw if raw_out is None else raw_out
     if mode == "main" and not main_preflight(out, check_seal()):
         return 1
     limit = JOB_USER_LIMIT if mode == "main" else DEV_USER_LIMIT
-    res = h.supervise(["worker", mode], out, limit, h.CPU_EARLY_STOP, h.CPU_PUBLISH_CAP,
-                      lambda r: render(r, mode == "dev"), raw_out=os.path.join(HERE, f"kill_rec_{mode}_raw.json"))
+    try:
+        res = h.supervise(["worker", mode], out, limit, h.CPU_EARLY_STOP, h.CPU_PUBLISH_CAP,
+                          lambda r: render(r, mode == "dev"), raw_out=raw_out)
+    except Exception as exc:
+        h.publish(out, [f"launch_error={type(exc).__name__}: {exc}",
+                        "VERDICT: INVALID/INCOMPLETE (worker_launch_failed)"])
+        return 1
     return 1 if res["final"].startswith("VERDICT: INVALID") else 0
 
 
@@ -463,26 +550,63 @@ def eval_snapshot(world, ids):
     return snap
 
 
+VALIDATE_CHECKS = ("interface_shape_float64", "determinism_in_process", "determinism_cross_process",
+                   "finite_in_unit_interval", "std_min>=0.05", "nonaffine_ratio>=1e-3",
+                   "eval_ms<=100", "distinct_families>=4")
+
+
 def validate(module):
     if module not in (BLIND_MODULE, DEV_MODULE):
         raise SystemExit(f"validate accepts only {BLIND_MODULE} or {DEV_MODULE}")
-    return guarded_validate(lambda: importlib.import_module(module), module, module == BLIND_MODULE)
-
-
-def guarded_validate(get_world, module, private):
-    """For the sealed module, all output it emits (stdout, stderr, warnings) is discarded; only harness lines print."""
-    if not private:
-        passed, lines = validate_world(get_world(), module, False)
-    else:
-        sink = io.StringIO()
-        try:
-            with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink), warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                passed, lines = validate_world(get_world(), module, True)
-        except Exception:
-            passed, lines = False, ["VALIDATE: FAIL (error inside the sealed module; details withheld)"]
+    if module == BLIND_MODULE:
+        return validate_sealed_subprocess(module)
+    passed, lines, _ = validate_world(importlib.import_module(module), module, False)
     print("\n".join(lines))
     return passed
+
+
+def validate_sealed_subprocess(module):
+    """Run sealed validation in an isolated child process; discard all child stdout/stderr at the OS boundary."""
+    tmp = tempfile.mkdtemp(prefix="kill_rec_val_")
+    res_path = os.path.join(tmp, "status.json")
+    try:
+        proc = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "_validate_sealed", module, res_path],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        data = None
+        if proc.returncode == 0 and os.path.exists(res_path):
+            try:
+                with open(res_path, encoding="utf-8") as fh:
+                    data = json.load(fh)
+            except (OSError, ValueError):
+                data = None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if (not isinstance(data, dict) or not isinstance(data.get("passed"), bool)
+            or not isinstance(data.get("checks"), dict)
+            or tuple(data["checks"].keys()) != VALIDATE_CHECKS
+            or not all(isinstance(v, bool) for v in data["checks"].values())):
+        print("VALIDATE: FAIL (error inside the sealed module; details withheld)")
+        return False
+    ids = list(VALIDATE_IDS)
+    lines = [f"validate module={module} ids={ids[0]}-{ids[-1]}"]
+    lines += [f"{'OK' if data['checks'][k] else 'FAIL'} {k}" for k in VALIDATE_CHECKS]
+    lines.append("VALIDATE: OK" if data["passed"] else "VALIDATE: FAIL")
+    print("\n".join(lines))
+    return data["passed"]
+
+
+def _run_validate_sealed_child(module, res_path):
+    if module == "__selftest_fault__":
+        os.write(1, b"FD1_SECRET\n")
+        os.write(2, b"FD2_SECRET\n")
+        warnings.warn("WARN_SECRET")
+        raise SystemExit("EXIT_SECRET")
+    if module != BLIND_MODULE:
+        return 2
+    passed, _, checks = validate_world(importlib.import_module(module), module, True)
+    with open(res_path, "w", encoding="utf-8") as fh:
+        json.dump({"passed": bool(passed), "checks": {k: bool(checks[k]) for k in VALIDATE_CHECKS}}, fh)
+    return 0
 
 
 def validate_world(world, module, private):
@@ -526,7 +650,7 @@ def validate_world(world, module, private):
                      f"distinct_families={families}")
     passed = all(checks.values())
     lines.append("VALIDATE: OK" if passed else "VALIDATE: FAIL")
-    return passed, lines
+    return passed, lines, checks
 
 
 def seed_collision_check():
@@ -599,8 +723,15 @@ def selftest():
     y = task_fn(x)
     x16, y16 = x[:P_TASK], y[:P_TASK]
     g16 = gen_fit(x16, y16)
-    name6, member6 = bank_choose(x16, y16, grown, g16, Member(g16["model"], None))
+    name6, member6 = bank_choose(AnswerView(x16, y16, P_TASK), grown, g16, Member(g16["model"], None))
     member6(h.EVAL)
+    # Zero-error cross-path tie: flat values on the 16 queried points must keep path 0 (docs/05 §3.1).
+    y_flat = np.full(P_TASK, 0.5, dtype=np.float64)
+    g_flat = gen_fit(x16, y_flat)
+    assert g_flat["cv"] == 0.0, g_flat["cv"]
+    flat_member = Member(g_flat["model"], None)
+    flat_name, flat_chosen = bank_choose(AnswerView(x16, y_flat, P_TASK), grown, g_flat, flat_member)
+    assert flat_name == g_flat["name"] and flat_chosen is flat_member, flat_name
     fl = h.new_folds(P_TASK)
     fq = h.bank_features(grown, x16)
     checked, ran = 0, set()
@@ -623,17 +754,25 @@ def selftest():
     log.append(f"OK 1 fold refit equality and clipping at k=16 on a rank-6 bank ({checked} candidates incl. aff_man_6, "
                f"lin_man_6, rep_gp_rmax, resid_gp_1)")
     log.append(f"OK 4a rank expansion: 6 prep members rmax=5, append -> rmax=6; next-task selection completed "
-               f"(chose {name6}); rep_order(R<=5) equals v4 REP_ORDER order")
+               f"(chose {name6}); zero-error tie kept path 0 ({flat_name}); rep_order(R<=5) equals v4 REP_ORDER order")
 
-    # 2. degenerate preparation bank
+    # 2. degenerate preparation bank and per-task member count
     deg = run_policies("selftest|degenerate", [diverse[0]] * N_PREP, [task_fn] * N_TASK, {}, False, n_task=2,
                        keep_pred=True)
     assert deg["tasks"][0]["rmax"]["L-REC"] == 0 and deg["tasks"][0]["route"]["L-REC"] in h.GEN_ORDER
     assert np.array_equal(deg["tasks"][0]["pred"]["L-REC"], deg["tasks"][0]["pred"]["G@16"])
+    assert [t["bank_len"]["L-REC"] for t in deg["tasks"]] == [N_PREP + 1, N_PREP + 2]
+    assert len(deg["banks"]["L-REC"]["models"]) == N_PREP + 2
     log.append("OK 2 degenerate preparation bank rmax=0 -> L-REC equals G@16 bitwise on the first task; "
-               f"after one append rmax={deg['tasks'][1]['rmax']['L-REC']} and selection still runs")
+               f"bank grows by 1 member/task (6->7->8); after one append rmax={deg['tasks'][1]['rmax']['L-REC']} "
+               "and selection still runs")
 
-    # 3. causality and the 16-answer prefix
+    # 3. causality and the 16-answer prefix (banks + predictions)
+    def assert_banks_equal(b1, b2):
+        assert b1["rmax"] == b2["rmax"] and len(b1["models"]) == len(b2["models"])
+        assert np.array_equal(b1["sigma"], b2["sigma"]) and np.array_equal(b1["V"], b2["V"])
+        assert all(np.array_equal(m1(h.EVAL), m2(h.EVAL)) for m1, m2 in zip(b1["models"], b2["models"]))
+
     world = _SelftestWorld()
     life, dp, meta = assemble_structured(world, SELFTEST_ID, 0)
     assert meta["diff"] and meta["diff"][1] != life["family"] and meta["same"] and meta["same"][1] == life["family"]
@@ -644,6 +783,9 @@ def selftest():
     assert meta_p == meta
     run_a = run_policies("selftest|causal", life_p["ops"][:N_PREP], tasks, dp_p, True, n_task=n3, keep_pred=True)
     controls = ("CTRL-DIFF", "CTRL-SAME", "CTRL-IND")
+    for arm in controls:
+        assert_banks_equal(base_run["prep_banks"][arm], run_a["prep_banks"][arm])
+        assert_banks_equal(base_run["banks"][arm], run_a["banks"][arm])
     for t in range(n3):
         for arm in controls + ("G-GEN@48", "G@16"):
             assert np.array_equal(base_run["tasks"][t]["pred"][arm], run_a["tasks"][t]["pred"][arm]), (t, arm)
@@ -673,28 +815,38 @@ def selftest():
         return y
     run_d = run_policies("selftest|causal", prep, tasks, dp, True, n_task=n3, hook=observed_hook, keep_pred=True)
     assert not np.array_equal(base_run["tasks"][1]["pred"]["L-REC"], run_d["tasks"][1]["pred"]["L-REC"])
-    log.append("OK 3 causality: (a) perturbing the focal preparation leaves DIFF/SAME/IND, G@16 and G-GEN@48 "
-               "predictions bitwise unchanged on every task (L-REC changes); (b) perturbing answers 17-48 leaves every "
-               "16-answer arm unchanged (G-GEN@48 changes); (c) changing a later task leaves earlier predictions "
-               "unchanged; (d) changing an observed answer changes L-REC")
+    log.append("OK 3 causality: (a) perturbing the focal preparation leaves DIFF/SAME/IND prep+final banks and "
+               "predictions (and G@16, G-GEN@48) bitwise unchanged on every task (L-REC changes); (b) perturbing "
+               "answers 17-48 leaves every 16-answer arm unchanged (G-GEN@48 changes); (c) changing a later task "
+               "leaves earlier predictions unchanged; (d) changing an observed answer changes L-REC")
 
-    # 4b. member immutability after appends
+    # 4b. member immutability: compare against pre-append snapshots after all appends and cache clear
     members = base_run["banks"]["L-REC"]["models"]
-    before = [m(h.EVAL).copy() for m in members]
+    assert [t["bank_len"]["L-REC"] for t in base_run["tasks"]] == [N_PREP + 1, N_PREP + 2, N_PREP + 3]
+    assert [t["bank_len"]["L-REC-FIXED"] for t in base_run["tasks"]] == [N_PREP] * n3
+    assert len(members) == len(base_run["pre_append_evals"]) == N_PREP + n3
     _clear_caches(members)
-    assert all(np.array_equal(p, m(h.EVAL)) for p, m in zip(before, members))
-    log.append(f"OK 4b {len(members)} members re-evaluated from scratch after all appends are bitwise unchanged")
+    assert all(np.array_equal(p, m(h.EVAL)) for p, m in zip(base_run["pre_append_evals"], members))
+    log.append(f"OK 4b {len(members)} members (1 new/task, L-REC-FIXED constant at {N_PREP}) match their pre-append "
+               "snapshots bitwise after all appends and full cache clear")
 
-    # 5. accounting
+    # 5. accounting and 16-answer view enforcement
     exp = expected_ledger(["L-REC", "L-REC-FIXED", "CTRL-DIFF", "CTRL-SAME", "CTRL-IND"], n3)
     assert base_run["ledger"] == exp and base_run["physical_focal"] == N_PREP * h.N_OLD_Q + n3 * Q_FULL
     assert base_run["aux_queries"] == 3 * N_PREP * h.N_OLD_Q
     full = expected_ledger(["L-REC"], N_TASK)
     assert full == {"G-GEN@48": 768, "G@16": 256, "L-REC": 640}
     assert N_PREP * h.N_OLD_Q + N_TASK * Q_FULL == 1152
+    view16 = AnswerView(x, y, P_TASK)
+    for bad in (lambda: view16[P_TASK], lambda: view16.prefix(P_TASK + 1), lambda: view16[:P_TASK + 1]):
+        try:
+            bad()
+            raise AssertionError("AnswerView permitted access to answer 17")
+        except RuntimeError:
+            pass
     log.append(f"OK 5 accounting at {n3} tasks: physical {base_run['physical_focal']}, ledgers {exp}, donor prep "
-               f"{base_run['aux_queries']}; full panel ledgers 640/768/256, physical 1152 per focal lifetime; 16-answer "
-               "arms receive only the sliced prefix (test 3b)")
+               f"{base_run['aux_queries']}; full panel ledgers 640/768/256, physical 1152 per focal lifetime; "
+               "AnswerView refuses answer 17 via index, slice, and prefix")
 
     # 6. metric
     task = {"std": 0.2, "err": {"a": 1e-5, "b": 0.02, "c": 1.0}}
@@ -764,15 +916,53 @@ def selftest():
     os.remove(promo["raw"] + ".pending")
     assert prep_fail["final"] == "VERDICT: INVALID/INCOMPLETE (raw_prepare_failed)"
     assert promo["final"] == "VERDICT: INVALID/INCOMPLETE (raw_promotion_failed)"
+    # Launch failure (worker spawn exception) must replace a stale PASS with one INVALID record.
+    spawn_tmp = tempfile.mkdtemp(prefix="kill_rec_spawn_")
+    spawn_out = os.path.join(spawn_tmp, "kill_rec_dev_output.txt")
+    spawn_raw = os.path.join(spawn_tmp, "kill_rec_dev_raw.json")
+    with open(spawn_out, "w", encoding="utf-8") as fh:
+        fh.write("VERDICT: PASS\n")
+    real_popen = subprocess.Popen
+
+    def failing_popen(*args, **kwargs):
+        raise OSError("injected worker spawn failure")
+
+    try:
+        subprocess.Popen = failing_popen
+        spawn_rc = run_supervised("dev", out=spawn_out, raw_out=spawn_raw)
+    finally:
+        subprocess.Popen = real_popen
+    with open(spawn_out, encoding="utf-8") as fh:
+        spawn_verdicts = [ln for ln in fh.read().splitlines() if ln.startswith("VERDICT:")]
+    assert spawn_rc == 1 and spawn_verdicts == ["VERDICT: INVALID/INCOMPLETE (worker_launch_failed)"]
+    assert BLIND_MODULE not in sys.modules
+    shutil.rmtree(spawn_tmp, ignore_errors=True)
     direct = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "worker", "dev",
                              os.path.join(tempfile.gettempdir(), "kill_rec_direct.json"), "direct"],
                             capture_output=True, text=True)
     assert direct.returncode != 0 and "supervisor job" in direct.stderr
+    # Rendered NOT_IDENTIFIED record must disclose independently satisfied K1 and emit no primary claim.
+    full_arms = ["L-REC", "L-REC-FIXED", "CTRL-DIFF", "CTRL-SAME", "CTRL-IND"]
+    ni_task_s = {"std": 0.2, "err": {"G-GEN@48": 0.01, "G@16": 0.01, "L-REC": 0.04, "L-REC-FIXED": 0.04,
+                                     "CTRL-DIFF": 0.2, "CTRL-SAME": 0.2, "CTRL-IND": 0.2},
+                 "route": {a: "cheb_2" for a in ["G-GEN@48", "G@16"] + full_arms}}
+    ni_task_n = {"std": 0.2, "err": {"G-GEN@48": 0.01, "G@16": 0.01, "L-REC": 0.01},
+                 "route": {"G-GEN@48": "cheb_2", "G@16": "cheb_2", "L-REC": "cheb_2"}}
+    ni_recs = [{"kind": "structured", "id": j, "family": "f0", "final_rmax": {"L-REC": 1},
+                "standalone_cpu_s": {"L-REC": 1.0}, "tasks": [ni_task_s] * N_TASK} for j in range(N_S)]
+    ni_recs += [{"kind": "null", "id": 100 + m, "source_families": ["f0"] * N_OPS, "final_rmax": {"L-REC": 1},
+                 "standalone_cpu_s": {"L-REC": 1.0}, "tasks": [ni_task_n] * N_TASK} for m in range(N_N)]
+    ni_lines, ni_v = render({"mode": "selftest", "base": 0, "records": ni_recs, "summary": summarize(ni_recs),
+                             "queries": {"physical_focal": (N_S + N_N) * 1152, "aux": 3 * N_S * 384,
+                                         "ledger_per_lifetime": expected_ledger(full_arms, N_TASK)},
+                             "worker_process_cpu_s": 0.0, "max_lifetime_cpu_s": 0.0}, False)
+    assert ni_v == "NOT_IDENTIFIED"
+    assert "kill clauses satisfied: K1" in ni_lines and any(ln.startswith("no primary claim:") for ln in ni_lines)
     log.append("OK 7 verdict branches (PASS, NOT_IDENTIFIED, boundary -0.5 on TRIV and NI, K1-K4, n_D=17, n_D=5 "
-               "interval unavailable, harm caps, NOT_IDENTIFIED with K1 reported, NaN); supervisor through this "
+               "interval unavailable, harm caps, rendered NOT_IDENTIFIED discloses K1, NaN); supervisor through this "
                "harness: single record, over_budget, cpu_stop, result before kill not published, "
-               f"job quota (1.0 s quota stopped at user {quota['user']:.2f} s), worker exception, raw_prepare_failed, "
-               "raw_promotion_failed, direct worker refused")
+               f"job quota (1.0 s quota stopped at user {quota['user']:.2f} s), worker exception, worker_launch_failed "
+               "over stale PASS, raw_prepare_failed, raw_promotion_failed, direct worker refused")
 
     # 8. seeds and guards
     n_ids = seed_collision_check()
@@ -785,43 +975,85 @@ def selftest():
         pass
     empty = tempfile.mkdtemp(prefix="kill_rec_selftest_")
     pre_out = os.path.join(empty, "preflight_output.txt")
+    with open(pre_out, "w", encoding="utf-8") as fh:
+        fh.write("VERDICT: PASS\n")
     assert main_preflight(pre_out, False) is False
     with open(pre_out, encoding="utf-8") as fh:
         pre = [ln for ln in fh.read().splitlines() if ln.startswith("VERDICT:")]
     assert len(pre) == 1 and pre[0].startswith("VERDICT: INVALID/INCOMPLETE")
+    # Sealed validation runs at the process boundary: fd-1/fd-2 writes, warnings and SystemExit("detail") cannot leak.
     buf, err = io.StringIO(), io.StringIO()
-    with warnings.catch_warnings(), contextlib.redirect_stdout(buf), contextlib.redirect_stderr(err):
-        warnings.simplefilter("always")
-        raised_ok = guarded_validate(lambda: h._RaisingWorld(), "selftest-raising", True)
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(err):
+        raised_ok = validate_sealed_subprocess("__selftest_fault__")
     assert raised_ok is False and buf.getvalue().strip() == "VALIDATE: FAIL (error inside the sealed module; details withheld)"
     assert err.getvalue() == ""
-    opt = subprocess.run([sys.executable, "-O", "-B", os.path.abspath(__file__), "selftest"], capture_output=True)
-    assert opt.returncode != 0
+    for secret in ("FD1_SECRET", "FD2_SECRET", "WARN_SECRET", "EXIT_SECRET"):
+        assert secret not in buf.getvalue() and secret not in err.getvalue()
+    # python -O on main must replace a stale PASS in kill_rec_main_output.txt with one INVALID record and do no blind work.
+    opt_dir = tempfile.mkdtemp(prefix="kill_rec_opt_")
+    opt_script = os.path.join(opt_dir, "kill_rec_query_recovery.py")
+    shutil.copyfile(os.path.abspath(__file__), opt_script)
+    opt_out = os.path.join(opt_dir, "kill_rec_main_output.txt")
+    with open(opt_out, "w", encoding="utf-8") as fh:
+        fh.write("VERDICT: PASS\n")
+    opt_env = dict(os.environ, PYTHONPATH=HERE + (os.pathsep + os.environ["PYTHONPATH"] if os.environ.get("PYTHONPATH") else ""))
+    opt = subprocess.run([sys.executable, "-O", "-B", opt_script, "main"], capture_output=True, text=True, env=opt_env)
+    with open(opt_out, encoding="utf-8") as fh:
+        opt_verdicts = [ln for ln in fh.read().splitlines() if ln.startswith("VERDICT:")]
+    assert opt.returncode != 0 and opt_verdicts == ["VERDICT: INVALID/INCOMPLETE (python -O is not allowed)"]
+    shutil.rmtree(opt_dir, ignore_errors=True)
+    shutil.rmtree(empty, ignore_errors=True)
     log.append(f"OK 8 seed blocks disjoint, outside prior ranges, derive_seed injective ({n_ids} ids); unset or "
-               "mismatched seal refused; failed preflight publishes one INVALID record; validate allow-list; a sealed "
-               "module that warns, prints and raises yields only the harness FAIL line; python -O refused")
+               "mismatched seal refused; failed preflight and python -O main replace stale PASS with one INVALID "
+               "record; validate allow-list; process-boundary sealed validate suppresses fd-1/fd-2 writes, warnings "
+               "and SystemExit detail")
 
-    # 9. summary and render on a full-size panel where some lifetimes have no DIFF/SAME match
+    # 9. panel completeness enforcement + full 16-task missing-match regression
     def strip(tasks, keep):
         return [dict(t, err={a: v for a, v in t["err"].items() if a in keep},
                      route={a: v for a, v in t["route"].items() if a in keep}) for t in tasks]
     all_arms = set(base_run["tasks"][0]["err"])
+    short_recs = [{"kind": "structured", "id": j, "family": f"f{j % 2}", "final_rmax": base_run["final_rmax"],
+                   "standalone_cpu_s": base_run["standalone_cpu_s"], "tasks": strip(base_run["tasks"], all_arms)}
+                  for j in range(N_S)]
+    short_recs += [{"kind": "null", "id": 100 + m, "source_families": ["f0"] * N_OPS, "final_rmax": {"L-REC": 1},
+                    "standalone_cpu_s": {"L-REC": 1.0},
+                    "tasks": strip(base_run["tasks"], {"L-REC", "G-GEN@48", "G@16"})} for m in range(N_N)]
+    try:
+        summarize(short_recs)
+        raise AssertionError("summarize accepted 3-task lifetimes")
+    except RuntimeError:
+        pass
+    tiled = [base_run["tasks"][i % n3] for i in range(N_TASK)]
     recs = [{"kind": "structured", "id": j, "family": f"f{j % 2}", "final_rmax": base_run["final_rmax"],
              "standalone_cpu_s": base_run["standalone_cpu_s"],
-             "tasks": strip(base_run["tasks"], all_arms - ({"CTRL-SAME"} if j < 7 else set())
+             "tasks": strip(tiled, all_arms - ({"CTRL-SAME"} if j < 7 else set())
                             - ({"CTRL-DIFF"} if j < 2 else set()))} for j in range(N_S)]
     recs += [{"kind": "null", "id": 100 + m, "source_families": ["f0"] * N_OPS, "final_rmax": {"L-REC": 1},
-              "standalone_cpu_s": {"L-REC": 1.0}, "tasks": strip(base_run["tasks"], {"L-REC", "G-GEN@48", "G@16"})}
+              "standalone_cpu_s": {"L-REC": 1.0}, "tasks": strip(tiled, {"L-REC", "G-GEN@48", "G@16"})}
              for m in range(N_N)]
     summary = summarize(recs)
     json.dumps(summary, default=h._jsonable, allow_nan=False)
     assert summary["stats"]["S"]["n"] == N_S - 7 and summary["stats"]["D"]["n"] == N_S - 2
-    _, v9 = render({"mode": "selftest", "base": 0, "records": recs, "summary": summary,
-                    "queries": {"physical_focal": 0, "aux": 0, "ledger_per_lifetime": {}},
+    assert all(len(v) == N_TASK for v in summary["position_median"].values())
+    bad_q = {"mode": "selftest", "base": 0, "records": recs, "summary": summary,
+             "queries": {"physical_focal": 0, "aux": 0, "ledger_per_lifetime": {}},
+             "worker_process_cpu_s": 0.0, "max_lifetime_cpu_s": 0.0}
+    try:
+        render(bad_q, True)
+        raise AssertionError("render accepted zero query totals")
+    except RuntimeError:
+        pass
+    assert (h._mock_supervise("quick", render_fn=lambda _: render(bad_q, True))["final"]
+            == "VERDICT: INVALID/INCOMPLETE (render_error)")
+    good_q = {"physical_focal": (N_S + N_N) * 1152, "aux": ((N_S - 2) + (N_S - 7) + N_S) * 384,
+              "ledger_per_lifetime": expected_ledger(full_arms, N_TASK)}
+    _, v9 = render({"mode": "selftest", "base": 0, "records": recs, "summary": summary, "queries": good_q,
                     "worker_process_cpu_s": 0.0, "max_lifetime_cpu_s": 0.0}, True)
     assert v9.endswith("(DEV, non-binding)")
-    log.append(f"OK 9 summarize + render on 24+16 lifetimes with 7 missing SAME and 2 missing DIFF matches "
-               f"(n_S={summary['stats']['S']['n']}, n_D={summary['stats']['D']['n']}, verdict {v9}); strict JSON")
+    log.append(f"OK 9 incomplete 3-task panel and zero query totals rejected (INVALID/INCOMPLETE); full 16-task "
+               f"24+16 fixture with 7 missing SAME and 2 missing DIFF matches passes (n_S={summary['stats']['S']['n']}, "
+               f"n_D={summary['stats']['D']['n']}, verdict {v9}); strict JSON")
 
     log.append(f"SELFTEST: OK cpu_s={time.process_time() - t0:.2f}")
     with open(os.path.join(HERE, "kill_rec_selftest_output.txt"), "w", encoding="utf-8") as fh:
@@ -832,6 +1064,10 @@ def selftest():
 
 def main(argv):
     if not __debug__:
+        mode = argv[0] if argv else ""
+        if mode in ("dev", "main"):
+            out, _ = official_paths(mode)
+            h.publish(out, ["VERDICT: INVALID/INCOMPLETE (python -O is not allowed)"])
         print("INVALID/INCOMPLETE: python -O is not allowed", file=sys.stderr)
         return 2
     mode = argv[0] if argv else ""
@@ -839,6 +1075,8 @@ def main(argv):
         return selftest()
     if mode == "validate" and len(argv) == 2:
         return 0 if validate(argv[1]) else 1
+    if mode == "_validate_sealed" and len(argv) == 3:
+        return _run_validate_sealed_child(argv[1], argv[2])
     if mode in ("dev", "main") and len(argv) == 1:
         return run_supervised(mode)
     if mode == "worker" and len(argv) == 4:
