@@ -9,13 +9,16 @@ import os
 for _name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ[_name] = "1"
 
+import contextlib
 import ctypes
 import hashlib
+import io
 import importlib
 import itertools
 import json
 import math
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -583,8 +586,18 @@ def persistent(errors, scale):
 
 
 def q_needed(errors, scale, eps):
+    """Interval-censored query count (lo, hi]; hi is None when eps is not reached by the last budget."""
     hit = np.flatnonzero(persistent(errors, scale) <= eps)
-    return float(K_GRID[hit[0]]) if len(hit) else math.inf
+    if not len(hit):
+        return float(K_GRID[-1]), None
+    i = int(hit[0])
+    return (float(K_GRID[i - 1]) if i else 0.0), float(K_GRID[i])
+
+
+def interval_median(pairs):
+    lo = float(np.median([p[0] for p in pairs]))
+    hi = float(np.median([math.inf if p[1] is None else p[1] for p in pairs]))
+    return {"lo": lo, "hi": None if hi == math.inf else hi}
 
 
 def integrated_error(errors, scale):
@@ -682,11 +695,11 @@ def summarize(records):
         for a in ("G-GEN", "L-REP", "L-DIRECT", "CTRL-DIFF", "CTRL-SAME", "CTRL-IND"):
             ops = [op for r in rs for op in r["ops"] if a in op["err"]]
             if ops:
-                q = {f"Q_needed@{eps:g}": float(np.median([q_needed(op["err"][a], op["std"], eps) for op in ops]))
+                q = {f"Q_needed@{eps:g}": interval_median([q_needed(op["err"][a], op["std"], eps) for op in ops])
                      for eps in (3e-2, 1e-2, 1e-3)}
-                q["Q_match_gen48"] = float(np.median([q_needed(op["err"][a], op["std"],
+                q["Q_match_gen48"] = interval_median([q_needed(op["err"][a], op["std"],
                                                                persistent(op["err"]["G-GEN"], op["std"])[-1])
-                                                      for op in ops]))
+                                                      for op in ops])
                 queries[kind][a] = q
     family = {}
     for r in by_kind["structured"]:
@@ -722,8 +735,9 @@ def render(result, dev):
                  f"max_lifetime_cpu_s={result['max_lifetime_cpu_s']:.2f}")
     for kind, arms in s["query_efficiency"].items():
         for arm, q in arms.items():
-            lines.append(f"secondary {kind} {arm}: " + " ".join(
-                f"{key}={'>48' if val == math.inf else f'{val:g}'}" for key, val in q.items()))
+            lines.append(f"secondary {kind} {arm} median interval: " + " ".join(
+                f"{key}=({val['lo']:g}, {'inf)' if val['hi'] is None else format(val['hi'], 'g') + ']'}"
+                for key, val in q.items()))
     lines.append("secondary family median G (evaluator-only): "
                  + " ".join(f"{f}={m:+.3f}" for f, m in s["family_median_G"].items()))
     v = verdict(st["G"], st["D"], st["I"], st["NULL"], s["harm_struct"], s["harm_null"])
@@ -755,20 +769,31 @@ def _jsonable(o):
 
 def write_result(path, payload):
     with open(path + ".tmp", "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, default=_jsonable)
+        json.dump(payload, fh, default=_jsonable, allow_nan=False)
     os.replace(path + ".tmp", path)
 
 
-def check_seal(expected=None):
+def check_seal(expected=None, folder=HERE):
     expected = SEAL_SHA256 if expected is None else expected
     names = {f"{BLIND_MODULE}.py", f"{BLIND_MODULE}_rationale.md"}
     if set(expected) != names:
         return False
     for name in names:
-        with open(os.path.join(HERE, name), "rb") as fh:
-            if hashlib.sha256(fh.read()).hexdigest() != expected[name]:
-                return False
+        try:
+            with open(os.path.join(folder, name), "rb") as fh:
+                if hashlib.sha256(fh.read()).hexdigest() != expected[name]:
+                    return False
+        except OSError:
+            return False
     return True
+
+
+def main_preflight(out, seal_ok):
+    if seal_ok and JOB_USER_LIMIT is not None:
+        return True
+    publish(out, ["VERDICT: INVALID/INCOMPLETE (not preregistered: seal hashes unreadable, unset or mismatched, "
+                  "or job user limit unset)"])
+    return False
 
 
 def worker(mode, result_path, token):
@@ -860,7 +885,7 @@ def publish(out_path, lines):
     print("\n".join(lines), flush=True)
 
 
-def supervise(worker_args, out_path, user_limit, early_stop, publish_cap, render_fn, cpu_origin=0.0):
+def supervise(worker_args, out_path, user_limit, early_stop, publish_cap, render_fn, cpu_origin=0.0, raw_out=None):
     """Start the worker suspended inside a user-CPU-quota job; this process alone publishes one final record.
 
     Supervisor CPU is charged from cpu_origin (0.0 = process start) up to the publication decision.
@@ -917,11 +942,25 @@ def supervise(worker_args, out_path, user_limit, early_stop, publish_cap, render
             reason, detail = "render_error", traceback.format_exc().rstrip("\n").splitlines()
     with open(log_path, encoding="utf-8", errors="replace") as fh:
         lines = fh.read().rstrip("\n").splitlines() + detail
+    pending = raw_out + ".pending" if raw_out and reason is None else None
+    if pending:
+        try:
+            shutil.copyfile(result_path, pending)
+        except OSError:
+            reason, pending = "raw_prepare_failed", None
     sup = time.process_time() - cpu_origin
     total = user + kernel + sup
     if reason is None and total > publish_cap:
         reason = "over_budget"
-    lines += [f"worker_cpu_user_s={user:.3f}", f"worker_cpu_kernel_s={kernel:.3f}",
+    if reason is None and pending:
+        try:
+            os.replace(pending, raw_out)
+        except OSError:
+            reason = "raw_promotion_failed"
+    promoted = reason is None and pending is not None
+    if pending and os.path.exists(pending):
+        os.remove(pending)
+    lines += [f"raw_artifact={'promoted' if promoted else 'not_written'}", f"worker_cpu_user_s={user:.3f}", f"worker_cpu_kernel_s={kernel:.3f}",
               f"kappa={kernel / user if user > 0 else float('nan'):.4f}", f"supervisor_cpu_s={sup:.3f}",
               f"total_cpu_s={total:.3f}", f"job_user_limit_s={user_limit}", f"early_stop_s={early_stop}",
               f"publish_cap_s={publish_cap}"]
@@ -937,15 +976,11 @@ def supervise(worker_args, out_path, user_limit, early_stop, publish_cap, render
 
 def run_supervised(mode):
     out = os.path.join(HERE, f"kill_rep_{mode}_output.txt")
-    if mode == "main" and (not check_seal() or JOB_USER_LIMIT is None):
-        publish(out, ["VERDICT: INVALID/INCOMPLETE (not preregistered: seal hashes or job user limit "
-                      "unset or mismatched)"])
+    if mode == "main" and not main_preflight(out, check_seal()):
         return 1
     limit = JOB_USER_LIMIT if mode == "main" else DEV_USER_LIMIT
     res = supervise(["worker", mode], out, limit, CPU_EARLY_STOP, CPU_PUBLISH_CAP,
-                    lambda r: render(r, mode == "dev"))
-    if res["result"] is not None:
-        write_result(os.path.join(HERE, f"kill_rep_{mode}_raw.json"), res["result"])
+                    lambda r: render(r, mode == "dev"), raw_out=os.path.join(HERE, f"kill_rep_{mode}_raw.json"))
     return 1 if res["final"].startswith("VERDICT: INVALID") else 0
 
 
@@ -970,7 +1005,20 @@ def snapshot_digest(snap, ids):
 def validate(module):
     if module not in (BLIND_MODULE, DEV_MODULE):
         raise SystemExit(f"validate accepts only {BLIND_MODULE} or {DEV_MODULE}")
-    world = importlib.import_module(module)
+    return guarded_validate(lambda: importlib.import_module(module), module, module == BLIND_MODULE)
+
+
+def guarded_validate(get_world, module, private):
+    try:
+        return validate_world(get_world(), module, private)
+    except Exception:
+        if not private:
+            raise
+        print("VALIDATE: FAIL (error inside the sealed module; details withheld)")
+        return False
+
+
+def validate_world(world, module, private):
     ids = list(VALIDATE_IDS)
     a, b = eval_snapshot(world, ids), eval_snapshot(world, ids[::-1])
     ys = [y for i in ids for y in a[i][1]]
@@ -1006,7 +1054,7 @@ def validate(module):
     print(f"validate module={module} ids={ids[0]}-{ids[-1]}")
     for name, ok in checks.items():
         print(f"{'OK' if ok else 'FAIL'} {name}")
-    if module == DEV_MODULE:
+    if not private:
         print(f"diagnostic std_min={std_min:.4f} nonaffine_min={nonaffine:.4f} eval_ms_max={max(eval_ms):.2f} "
               f"distinct_families={len({a[i][0] for i in ids})}")
     passed = all(checks.values())
@@ -1048,11 +1096,18 @@ def _mock_supervise(mode, render_fn=None, **kw):
     out = os.path.join(tempfile.gettempdir(), f"kill_rep_selftest_{mode}_{os.urandom(4).hex()}.txt")
     args = dict(user_limit=60.0, early_stop=30.0, publish_cap=60.0)
     args.update(kw)
+    raw = out[:-4] + "_raw.json"
     res = supervise([mode], out, args["user_limit"], args["early_stop"], args["publish_cap"],
-                    render_fn or (lambda r: ([], r["mock_verdict"])), cpu_origin=time.process_time())
+                    render_fn or (lambda r: ([], r["mock_verdict"])), cpu_origin=time.process_time(), raw_out=raw)
     with open(out, encoding="utf-8") as fh:
         verdict_lines = [ln for ln in fh.read().splitlines() if ln.startswith("VERDICT:")]
     assert len(verdict_lines) == 1 and verdict_lines[0] == res["final"], (mode, verdict_lines)
+    assert not os.path.exists(raw + ".pending")
+    valid = not res["final"].startswith("VERDICT: INVALID")
+    assert os.path.exists(raw) == valid, (mode, res["final"])
+    if valid:
+        with open(raw, encoding="utf-8") as fh:
+            assert json.load(fh)["complete"] is True
     return res
 
 
@@ -1068,12 +1123,23 @@ def _burn_render(seconds):
 class _SelftestWorld:
     """Synthetic two-family world for the assembly test; not a generator draw."""
 
+    def __init__(self, perturb_seed=None):
+        self.perturb_seed = perturb_seed
+
     def make_lifetime(self, seed):
         rng = np.random.default_rng(seed)
         fam = int(rng.integers(2))
         ops = [_analytic(1.0, 0.6, float(c)) if fam == 0 else _analytic(0.3, 1.2, float(c))
                for c in rng.uniform(0.0, 3.0, N_OLD + N_NEW)]
-        return {"old": ops[:N_OLD], "new": ops[N_OLD:], "family": f"f{fam}"}
+        old = ops[:N_OLD]
+        if seed == self.perturb_seed:
+            old = [_analytic(0.2, 1.3, float(c)) for c in rng.uniform(0.0, 3.0, N_OLD)]
+        return {"old": old, "new": ops[N_OLD:], "family": f"f{fam}"}
+
+
+class _RaisingWorld:
+    def make_lifetime(self, seed):
+        raise ValueError("generator-internal detail")
 
 
 def selftest():
@@ -1141,25 +1207,21 @@ def selftest():
     log.append("OK 3 degenerate bank rmax=0 -> L-REP falls back to G-GEN; L-DIRECT runs")
 
     # 4. bank isolation through the structured assembly and evaluation path
-    life, dops, meta = assemble_structured(_SelftestWorld(), SELFTEST_ID, 0)
-    assert meta["diff"] and meta["diff"][1] != life["family"] and meta["same"] and meta["same"][1] == life["family"]
-    assert len(dops["CTRL-IND"]) == N_OLD and not any(op in life["old"] for ops in dops.values() for op in ops)
-    donor_ops = {"CTRL-DIFF": [_analytic(0.4, 1.1, c) for c in (0.0, 0.9, 1.8, 2.7, 3.6, 4.5)],
-                 "CTRL-SAME": [_analytic(1.0, 0.6, c) for c in (0.2, 0.9, 1.6, 2.3, 3.0, 3.7)],
-                 "CTRL-IND": [_analytic(a, b, 0.3) for a, b in ((0.3, 1.2), (1.4, 0.2), (0.8, 0.8), (0.2, 0.5),
-                                                               (1.1, 1.3), (0.6, 0.1))]}
-    life_a = {"old": old, "new": new, "family": "selftest"}
-    life_b = {"old": [_analytic(0.2, 1.3, c) for c in (0.0, 0.7, 1.4, 2.1, 2.8, 3.5)], "new": new, "family": "selftest"}
-    _, donors_a, ops_a = evaluate_structured("selftest|isolation", life_a, donor_ops, n_eval=1, keep_pred=True)
-    _, donors_b, ops_b = evaluate_structured("selftest|isolation", life_b, donor_ops, n_eval=1, keep_pred=True)
+    life_a, dops_a, meta_a = assemble_structured(_SelftestWorld(), SELFTEST_ID, 0)
+    life_b, dops_b, meta_b = assemble_structured(_SelftestWorld(perturb_seed=derive_seed(SELFTEST_ID)), SELFTEST_ID, 0)
+    assert meta_a == meta_b and meta_a["diff"] and meta_a["diff"][1] != life_a["family"]
+    assert meta_a["same"] and meta_a["same"][1] == life_a["family"] and len(dops_a["CTRL-IND"]) == N_OLD
+    _, donors_a, ops_a = evaluate_structured("selftest|isolation", life_a, dops_a, n_eval=1, keep_pred=True)
+    _, donors_b, ops_b = evaluate_structured("selftest|isolation", life_b, dops_b, n_eval=1, keep_pred=True)
     for arm in ("CTRL-DIFF", "CTRL-SAME", "CTRL-IND"):
         fa, fb = eval_features(donors_a[arm]), eval_features(donors_b[arm])
         assert all(np.array_equal(fa[key], fb[key]) for key in ("M", "mbar", "Z")), arm
         assert all(np.array_equal(p, q) for p, q in zip(ops_a[0]["pred"][arm], ops_b[0]["pred"][arm])), arm
         assert ops_a[0]["route"][arm] == ops_b[0]["route"][arm], arm
     assert any(not np.array_equal(p, q) for p, q in zip(ops_a[0]["pred"]["L-REP"], ops_b[0]["pred"]["L-REP"]))
-    log.append("OK 4 donor matching on a synthetic world; DIFF/SAME/IND bank features and full EVAL predictions "
-               "bitwise unchanged when the focal old operations change (L-REP changes)")
+    log.append("OK 4 synthetic world through assemble_structured + evaluate_structured: changing only the focal "
+               "lifetime's old operations leaves the assembled DIFF/SAME/IND bank features and full EVAL predictions "
+               "bitwise unchanged (L-REP changes)")
 
     # 5. ILR invariants
     ones = np.ones(len(K_GRID))
@@ -1169,7 +1231,11 @@ def selftest():
     assert np.isfinite(ceiling) and slow - ceiling > 0
     blow = np.array([1e-3, 0.5, 0.5, 1.5, 0.5, 0.5, 0.5])
     assert integrated_error(blow, 1.0) == integrated_error(np.array([1.5, 1.5, 1.5, 1.5, 0.5, 0.5, 0.5]), 1.0)
-    log.append("OK 5 ILR ceiling finite, floor equality, persistent-tail propagation")
+    hit8 = np.array([0.5, 0.009, 0.008, 0.007, 0.006, 0.005, 0.004])
+    assert q_needed(hit8, 1.0, 1e-2) == (5.0, 8.0) and q_needed(ones * 0.5, 1.0, 1e-2) == (48.0, None)
+    json.dumps(interval_median([(5.0, 8.0), (48.0, None)]), allow_nan=False)
+    log.append("OK 5 ILR ceiling finite, floor equality, persistent-tail propagation; censored Q as (lo, hi] with "
+               "open end, strict JSON")
 
     # 6. verdict branches and supervisor publication
     def st(v, n):
@@ -1205,7 +1271,8 @@ def selftest():
                             capture_output=True, text=True)
     assert direct.returncode != 0 and "supervisor job" in direct.stderr
     log.append("OK 6 verdict branches (PASS, harm block, CONTROL_FAILURE, K1-K4, n_D=17, NaN); single-record "
-               "supervisor publication: normal, render crossing the cap -> over_budget, cap exceeded at entry, "
+               "supervisor publication with the raw artifact promoted only for valid runs: normal, "
+               "render crossing the cap -> over_budget, cap exceeded at entry, "
                "cpu_stop, result written before kill -> not published, job quota -> job_user_quota "
                f"(1.0 s quota terminated at user {quota['user']:.2f} s), worker exception -> worker_exit_1, "
                "direct worker outside the job refused")
@@ -1222,7 +1289,21 @@ def selftest():
         pass
     opt = subprocess.run([sys.executable, "-O", "-B", os.path.abspath(__file__), "selftest"], capture_output=True)
     assert opt.returncode != 0
-    log.append("OK 8 seal mismatch refused, validate allow-list, python -O refused")
+    empty = tempfile.mkdtemp(prefix="kill_rep_selftest_")
+    names = {f"{BLIND_MODULE}.py": "0" * 64, f"{BLIND_MODULE}_rationale.md": "0" * 64}
+    assert check_seal(names, folder=empty) is False
+    pre_out = os.path.join(empty, "preflight_output.txt")
+    assert main_preflight(pre_out, False) is False
+    with open(pre_out, encoding="utf-8") as fh:
+        pre_lines = [ln for ln in fh.read().splitlines() if ln.startswith("VERDICT:")]
+    assert len(pre_lines) == 1 and pre_lines[0].startswith("VERDICT: INVALID/INCOMPLETE")
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        raised_ok = guarded_validate(lambda: _RaisingWorld(), "selftest-raising", True)
+    assert raised_ok is False and "generator-internal" not in buf.getvalue() and "Traceback" not in buf.getvalue()
+    assert buf.getvalue().strip().startswith("VALIDATE: FAIL")
+    log.append("OK 8 seal mismatch and unreadable seal files refused; failed preflight publishes one INVALID record; "
+               "validate allow-list; sealed-module exceptions reported as FAIL only; python -O refused")
 
     log.append(f"SELFTEST: OK cpu_s={time.process_time() - t0:.2f}")
     with open(os.path.join(HERE, "kill_rep_selftest_output.txt"), "w", encoding="utf-8") as fh:

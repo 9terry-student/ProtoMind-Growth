@@ -327,3 +327,32 @@
   - selftest 8항목 OK(본 프로세스 5.12 s). 이번에는 할당량 1.0 s가 사용자 3.41 s에서 종료됐다. 앞선 6.94 s와 함께 지연은 L = 10 s 안이다.
   - DEV 재실행 결과의 생애별 오차 곡선·경로·대조가 `6fdb458` 원시 결과와 **동일**했다.
   - 이번 DEV는 작업 CPU 76.86 s, κ = 0.0677, 감독 0.656 s였다. U는 두 DEV 중 큰 κ(0.0737)로 정한 **471 s**다.
+
+## 16. KILL-REP 하네스 재검토 (`p1st004-v4-harness-review`, `f436d1d`) — **NOT_READY (P1 4건, P2 2건)**
+
+- **검토자 확인**: U = 471 s가 맞다. DEV 판정 INCONCLUSIVE가 유효하고, P7 표시와 "no primary claim"도 정상이다. P7, NULL 표집, 시드, 문턱을 바꿀 근거는 없다. Lead의 selftest·DEV 재현 결과는 재사용했고, 봉인 파일은 열지 않았다.
+- **P1**:
+  - 감독 프로세스가 판정을 공개한 뒤에 공식 원시 파일을 직렬화했다. 실제 DEV 페이로드 직렬화에 0.0112 CPU-s가 든다. 539.995 s 시점에서도 통과할 수 있었고, 원시 파일 쓰기에 실패하면 새 판정 옆에 옛 원시 파일이 남거나 원시 파일이 아예 없을 수 있었다.
+  - 보조 지표가 공식 JSON에 `Infinity`를 넣었다. 커밋된 `kill_rep_dev_raw.json`을 엄격 파서가 거부했다. 또 5에서 실패하고 8에서 처음 도달한 경우를 구간 `(5,8]`가 아니라 `8`로 적었다.
+  - 봉인 파일이 없거나 읽히지 않으면 `check_seal`이 `publish`보다 먼저 예외를 냈다(공개 0회).
+  - selftest 4가 조립된 `dops`를 버리고 손으로 만든 공여자를 썼다. focal 생애를 CTRL-SAME으로 바꿔치기해도 통과했다. 현재 DEV에 누출이 있다는 증거는 아니다.
+- **P2**: 봉인 모듈 `validate`의 예외가 traceback으로 새어 나올 수 있었다. 문서 §6.6의 κ = 0.10 예시가 456이 아니라 455여야 했다.
+- **처리** (전부 수용, Lead 수정):
+  - 감독 프로세스는 작업자가 이미 쓴 결과 파일을 최종 CPU 측정 **전에** `.pending` 사본으로 준비한다. 유효한 실행이면 `os.replace`로 공식 원시 파일로 승격한 뒤 판정을 마지막에 공개한다. 실패 사유는 `raw_prepare_failed`, `raw_promotion_failed`이다. 무효 실행은 원시 파일을 쓰지 않고, 공개 기록에 `raw_artifact=promoted|not_written`을 적는다. 다시 직렬화하지 않는다.
+  - `q_needed`는 `(lo, hi]` 구간을 돌려준다. 끝까지 도달하지 못하면 `hi = None`이다. 요약은 생애별 구간 하한·상한의 중앙값(`interval_median`)이다. 중앙값은 각 원소에 단조이므로 참 중앙값의 구간이다. `write_result`는 `allow_nan=False`로 쓴다.
+  - `check_seal(expected, folder)`는 `OSError`가 나면 False를 돌려준다. `main_preflight`가 INVALID 기록 하나를 원자적으로 공개한다.
+  - selftest 4는 합성 세계에서 `assemble_structured`가 돌려준 공여자로 두 경로를 평가한다. focal 생애의 옛 연산만 바꾸고(`_SelftestWorld(perturb_seed)`), 세 공여 은행 특징과 EVAL 예측이 비트 단위로 같고 L-REP만 달라지는지 확인한다.
+  - `validate`는 `guarded_validate`로 감싼다. 봉인 모듈에서 예외가 나면 FAIL만 출력하고 진단은 숨긴다. selftest 8에서 `_RaisingWorld`로 확인한다.
+  - selftest에 다음 점검을 더했다.
+    - selftest 5: 구간 표기와 엄격 JSON.
+    - selftest 6: 모의 감독 실행마다 유효하면 원시 파일이 승격되고, 무효면 원시 파일이 없고 `.pending`도 남지 않는다.
+    - selftest 8: 읽을 수 없는 봉인 파일, preflight의 INVALID 단일 기록.
+  - 문서 예시를 455/465로 정정했다.
+- **검증** (Lead, 기본 셸·세션 터미널):
+  - selftest 8/8 OK(본 프로세스 5.03 s). 할당량 1.0 s는 사용자 3.67 s에서 종료됐다.
+  - 첫 두 번의 시도는 하네스 결함이 아니라 테스트·실행 방식 오류로 실패했다. 하나는 FAIL 문구의 "details"가 금지 문자열 "detail"과 겹친 것이고(검사 문자열을 `generator-internal`·`Traceback`으로 정정), 다른 하나는 콘솔 리디렉션이 selftest 출력 파일과 충돌한 것이다.
+  - **변이 시험** (scratch `mutation_probe_st4.py`): 올바른 조립은 통과했다. focal 생애를 CTRL-SAME으로 바꿔치기하면 CTRL-SAME에서 **잡혔다**.
+  - **DEV 재실행**: 새 `kill_rep_dev_raw.json`이 엄격 파싱(`parse_constant` 거부)을 통과했다.
+    - 40개 기록이 `6fdb458`과 같다(CPU 키 제외 차이 없음). `contrasts`, `stats`, `harm_struct`, `harm_null`, `routes`도 같다.
+    - 가족 중앙값 G가 `f436d1d`와 같다.
+    - 작업 사용자 74.469 + 커널 5.281 + 감독 0.688 = 80.438 s, κ = 0.0709. U는 여전히 최대 κ 0.0737로 정해 471 s다.

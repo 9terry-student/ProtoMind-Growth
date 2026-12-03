@@ -1,8 +1,8 @@
 # P1ST-004 실행 상태 (`EXECUTION_STATE`)
 
-- **갱신 시점**: 2026-12-03 UTC. KILL-TR 주 실행과 후속 1회가 모두 INCONCLUSIVE여서, 계열을 "입증되지 않음"으로 닫았다. 생성기 봉인을 풀고 탐색 분석을 시작한다.
-- **블라인드 규칙**: `experiments/kill_probes/blind_tool_worlds.py`(SHA-256 `b29de0a9…cada538`)는 KILL-TR 주 실행(및 INCONCLUSIVE 시 후속 1회)이 끝날 때까지 Lead와 검토자 모두 열지 않는다. 인터페이스 점검 출력(8/8 OK)만 확인했다.
-- **브랜치·HEAD**: `research/nous-jepa-phase1-single-tool-004`. 이 파일을 갱신하기 전에 마지막으로 확인한 원격 일치 HEAD는 `a5b20fa`이다. 그 이후 기록 커밋은 `git log`와 `ls-remote`로 확인한다. 분기점은 `cb89ff4`(P1ST-003 최종)이다.
+- **갱신 시점**: 2026-12-03 UTC. v4 KILL-REP 하네스가 감사 §15·§16 지적을 반영했고, 하네스 재검토를 기다린다. 사전등록과 블라인드 실행은 아직 하지 않았다.
+- **블라인드 규칙**: `experiments/kill_probes/blind_tool_worlds_v4.py`(SHA-256 `2bcd5bba…78180f`)와 `blind_tool_worlds_v4_rationale.md`(`df2bc41e…028fa87`)는 KILL-REP 주 실행(및 INCONCLUSIVE 시 후속 1회)이 끝날 때까지 Lead와 검토자 모두 열지 않는다. v3 생성기 `blind_tool_worlds.py`는 이미 개봉했다(I-010).
+- **브랜치·HEAD**: `research/nous-jepa-phase1-single-tool-004`. 이 파일을 갱신하기 전에 마지막으로 확인한 원격 일치 HEAD는 `f436d1d`이다. 그 이후 기록 커밋은 `git log`와 `ls-remote`로 확인한다. 분기점은 `cb89ff4`(P1ST-003 최종)이다.
 - **단계**: A–C(설계)에 머물러 있다. 단계 D(구현)에는 들어가지 않았다.
 
 | 항목 | 상태 | 근거 |
@@ -26,8 +26,8 @@
 | 블라인드 생성기 개봉·탐색 분석 | 완료. 1차원 아핀 연산 족, r = 1을 48/48 발견, piecewise 실패는 표현 정확도 | H-TR 탐색 분석, I-010 |
 | v4 설계 | `docs/04` 개정 4판 READY_TO_IMPLEMENT(감사 §9–§13) | 감사 §13 |
 | 두 번째 블라인드 생성기 | 작성, 블라인드 감사 OK, `validate` OK, 봉인 해시 동결(열람 금지) | 감사 §14 |
-| KILL-REP 하네스 | 구현 완료, selftest OK, DEV 76.3 s(κ = 0.0737, U 후보 472 s, DEV 판정 INCONCLUSIVE·비구속). 다음: 독립 하네스 검토(P7 문제 포함), 사전등록(봉인 해시·U·하네스 해시) | I-011 |
+| KILL-REP 하네스 | 구현 완료. DEV 판정 INCONCLUSIVE(P7, 비구속). 하네스 검토 1차 NOT_READY(감사 §15) → `f436d1d`, 2차 NOT_READY(감사 §16) → 수정·selftest 8/8·DEV 재현 완료. U = 471 s(최대 κ 0.0737). P7·NULL·시드·문턱은 바꾸지 않음. 다음: 재검토, 사전등록(봉인 해시·`JOB_USER_LIMIT = 471.0`·하네스 해시) | I-011, 감사 §15·§16 |
 | 단계 D–E, 최종 보고, Drive 보존 | 시작 안 함 | — |
 
-- **자원**: 계측 0.189939 CPU-h, 추정 ≤0.015, 예약 0. 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
+- **자원**: 계측 0.261719 CPU-h, 추정 ≤0.036, 예약 0. 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
 - **환경 장애**: 기본 셸 도구가 간헐적으로 시작에 실패한다(`pwsh.exe` spawn 30초 시간 초과). 수치 실행은 Lead가 세션 터미널에서 대신하고, 에이전트는 읽기·문서·코드 작성만 수행한다.
