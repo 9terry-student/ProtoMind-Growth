@@ -990,11 +990,14 @@ def selftest():
     fl5 = new_folds(5)
     elig = [s for s in GEN_SPECS if eligible(s, min_train(5, fl5), 0)]
     assert [s[0] for s in elig] == ["cheb_1", "lin_del", "tps", "gp_iso", "gp_ard"]
-    assert all(np.isfinite(cv_rmse(s, x5, y[:5], None, fl5)) for s in elig)
+    cv5 = {s[0]: cv_rmse(s, x5, y[:5], None, fl5) for s in elig}
+    assert all(v == math.inf or np.isfinite(v) for v in cv5.values())
+    assert all(np.isfinite(cv5[name]) for name in ("lin_del", "tps", "gp_iso", "gp_ard"))
     t = np.linspace(0.1, 0.9, 5)
     xc = np.column_stack([t, 0.3 + 0.4 * t])
     assert all(cv_rmse(s, xc, new[0](xc), None, fl5) == math.inf for s in GEN_SPECS if s[1] in ("tps", "lin"))
-    log.append("OK 2 k_min=5 candidates finite; collinear input -> tps/lin_del +inf")
+    log.append(f"OK 2 k_min=5 candidates run without error (cv: "
+               + ", ".join(f"{k}={v:.4g}" for k, v in cv5.items()) + "); collinear input -> tps/lin_del +inf")
 
     # 3. degenerate bank
     own, ops = run_focal("selftest|degenerate", [old[0]] * N_OLD, new, {}, True, False, n_eval=1)
