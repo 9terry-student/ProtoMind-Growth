@@ -1,9 +1,9 @@
 # P1ST-004 실행 상태 (`EXECUTION_STATE`)
 
-- **갱신 시점**: 2026-12-03 UTC. KILL-REP 블라인드 주 실행 **PASS**(78.17 s)가 독립 결과 검토에서 **VALID**로 확인됐다(감사 §18). 사전 규칙에 따라 단계 D 설계에 들어간다(I-012). v4 블라인드 생성기는 개봉되었고, 이제 개발 세계로만 쓴다.
-- **블라인드 규칙**: `experiments/kill_probes/blind_tool_worlds_v4.py`(SHA-256 `2bcd5bba…78180f`)와 `blind_tool_worlds_v4_rationale.md`(`df2bc41e…028fa87`)는 KILL-REP 주 실행(및 INCONCLUSIVE 시 후속 1회)이 끝날 때까지 Lead와 검토자 모두 열지 않는다. v3 생성기 `blind_tool_worlds.py`는 이미 개봉했다(I-010).
-- **브랜치·HEAD**: `research/nous-jepa-phase1-single-tool-004`. 이 파일을 갱신하기 전에 마지막으로 확인한 원격 일치 HEAD는 `f9cfbb7`이다. 그 이후 기록 커밋은 `git log`와 `ls-remote`로 확인한다. 분기점은 `cb89ff4`(P1ST-003 최종)이다.
-- **단계**: A–C(설계)에 머물러 있다. 단계 D(구현)에는 들어가지 않았다.
+- **갱신 시점**: 2026-12-03 UTC. 단계 D(`KILL-REC`) DEV 2차 전체 파이프라인 실측(84.484 s, 비구속 PASS, 후보 U = 466 s)을 마치고 독립 하네스 검토에 들어간다(I-017).
+- **블라인드 규칙**: 세 번째 블라인드 생성기 `experiments/kill_probes/blind_tool_worlds_d.py`(SHA-256 `180daa06…11b4`)와 `blind_tool_worlds_d_rationale.md`(`e6928138…a573`)는 KILL-REC 주 실행(및 INCONCLUSIVE 시 후속 1회)이 끝날 때까지 Lead와 검토자 모두 열지 않는다. v3 생성기와 v4 생성기는 이미 개봉했고, v4 생성기는 DEV 용도로만 쓴다.
+- **브랜치·HEAD**: `research/nous-jepa-phase1-single-tool-004`. 분기점은 `cb89ff4`(P1ST-003 최종)이다. 실제 최신 커밋과 원격 일치는 `git log`와 `ls-remote`로 확인한다.
+- **단계**: 단계 D(구현·검증) 진행 중 — 하네스 독립 검토 대기. 사전등록·주 실행 전이다.
 
 | 항목 | 상태 | 근거 |
 |---|---|---|
@@ -32,8 +32,8 @@
 | KILL-REP 결과 독립 검토 | 완료. **VALID** (근사 재사용에 유리한 분포, 구성상 보장은 아님) | 감사 §18 |
 | 단계 D 설계 | 완료. 개정 2판 READY_TO_IMPLEMENT(`b4b5ad6`, 감사 §20) | `docs/05`, I-013–I-015 |
 | 세 번째 블라인드 생성기 | 봉인 완료(감사 OK, 비공개 validate OK). `blind_tool_worlds_d.py` `180daa06…11b4`, 근거서 `e6928138…a573` | 감사 §21 |
-| KILL-REC 하네스 | Lead 구현, selftest OK. 다음: DEV 전체 실측, 독립 하네스 검토 | `kill_rec_query_recovery.py`, I-016 |
-| 단계 D–E, 최종 보고, Drive 보존 | 시작 안 함 | — |
+| KILL-REC 하네스 | Lead 구현, DEV 1차 실패(`KeyError` on unmatched SAME) 수정·회귀 selftest 9/9 OK(7.14 s), DEV 2차 전체 실측 84.484 s(비구속 PASS, 후보 U = 466 s). 다음: 독립 하네스 검토 → 사전등록 → 블라인드 주 실행 | `kill_rec_query_recovery.py`, `kill_rec_dev_output.txt`, I-016–I-017 |
+| D 사전등록·블라인드 주 실행·결과 검토, 최종 보고, Drive 보존 | 대기 중 | — |
 
-- **자원**: 계측 0.290241 CPU-h, 추정 ≤0.054, 예약 0. 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
+- **자원**: 계측 `0.339346` CPU-h, 추정 `≤0.061`, 예약 `0`. 내부 계획 예산은 `2.0`이다. gradient `0`, GPU `0`, 유료 API `0`.
 - **환경 장애**: 기본 셸 도구가 간헐적으로 시작에 실패한다(`pwsh.exe` spawn 30초 시간 초과). 수치 실행은 Lead가 세션 터미널에서 대신하고, 에이전트는 읽기·문서·코드 작성만 수행한다.

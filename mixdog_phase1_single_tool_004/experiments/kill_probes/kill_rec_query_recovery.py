@@ -325,11 +325,11 @@ def summarize(records):
     routes = {}
     for kind, rs in by_kind.items():
         arms = sorted({a for r in rs for a in r["tasks"][0]["route"] if a not in ("G-GEN@48", "G@16")})
-        routes[kind] = {a: [sum(1 for r in rs for t in r["tasks"]
-                                if (0 if t["route"][a] in h.GEN_ORDER else h.path_of(t["route"][a])) == p)
+        routes[kind] = {a: [sum(1 for r in rs for t in r["tasks"] if a in t["route"]
+                                and (0 if t["route"][a] in h.GEN_ORDER else h.path_of(t["route"][a])) == p)
                             for p in range(4)] for a in arms}
     position = {name: [float(np.median([task_delta(r["tasks"][t], a, b) for r in by_kind[kind]]))
-                       for t in range(N_TASK)]
+                       for t in range(len(by_kind[kind][0]["tasks"]))]
                 for name, (kind, a, b) in (("NI", CONTRASTS["NI"]), ("REC_vs_G16", CONTRASTS["REC_vs_G16"]),
                                            ("NH", CONTRASTS["NH"]))}
     family = {}
@@ -800,6 +800,28 @@ def selftest():
     log.append(f"OK 8 seed blocks disjoint, outside prior ranges, derive_seed injective ({n_ids} ids); unset or "
                "mismatched seal refused; failed preflight publishes one INVALID record; validate allow-list; a sealed "
                "module that warns, prints and raises yields only the harness FAIL line; python -O refused")
+
+    # 9. summary and render on a full-size panel where some lifetimes have no DIFF/SAME match
+    def strip(tasks, keep):
+        return [dict(t, err={a: v for a, v in t["err"].items() if a in keep},
+                     route={a: v for a, v in t["route"].items() if a in keep}) for t in tasks]
+    all_arms = set(base_run["tasks"][0]["err"])
+    recs = [{"kind": "structured", "id": j, "family": f"f{j % 2}", "final_rmax": base_run["final_rmax"],
+             "standalone_cpu_s": base_run["standalone_cpu_s"],
+             "tasks": strip(base_run["tasks"], all_arms - ({"CTRL-SAME"} if j < 7 else set())
+                            - ({"CTRL-DIFF"} if j < 2 else set()))} for j in range(N_S)]
+    recs += [{"kind": "null", "id": 100 + m, "source_families": ["f0"] * N_OPS, "final_rmax": {"L-REC": 1},
+              "standalone_cpu_s": {"L-REC": 1.0}, "tasks": strip(base_run["tasks"], {"L-REC", "G-GEN@48", "G@16"})}
+             for m in range(N_N)]
+    summary = summarize(recs)
+    json.dumps(summary, default=h._jsonable, allow_nan=False)
+    assert summary["stats"]["S"]["n"] == N_S - 7 and summary["stats"]["D"]["n"] == N_S - 2
+    _, v9 = render({"mode": "selftest", "base": 0, "records": recs, "summary": summary,
+                    "queries": {"physical_focal": 0, "aux": 0, "ledger_per_lifetime": {}},
+                    "worker_process_cpu_s": 0.0, "max_lifetime_cpu_s": 0.0}, True)
+    assert v9.endswith("(DEV, non-binding)")
+    log.append(f"OK 9 summarize + render on 24+16 lifetimes with 7 missing SAME and 2 missing DIFF matches "
+               f"(n_S={summary['stats']['S']['n']}, n_D={summary['stats']['D']['n']}, verdict {v9}); strict JSON")
 
     log.append(f"SELFTEST: OK cpu_s={time.process_time() - t0:.2f}")
     with open(os.path.join(HERE, "kill_rec_selftest_output.txt"), "w", encoding="utf-8") as fh:
