@@ -24,6 +24,7 @@ import sys
 import tempfile
 import time
 import traceback
+import warnings
 
 import numpy as np
 from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
@@ -947,7 +948,7 @@ def supervise(worker_args, out_path, user_limit, early_stop, publish_cap, render
         try:
             shutil.copyfile(result_path, pending)
         except OSError:
-            reason, pending = "raw_prepare_failed", None
+            reason = "raw_prepare_failed"
     sup = time.process_time() - cpu_origin
     total = user + kernel + sup
     if reason is None and total > publish_cap:
@@ -959,7 +960,10 @@ def supervise(worker_args, out_path, user_limit, early_stop, publish_cap, render
             reason = "raw_promotion_failed"
     promoted = reason is None and pending is not None
     if pending and os.path.exists(pending):
-        os.remove(pending)
+        try:
+            os.remove(pending)
+        except OSError:
+            lines.append(f"raw_pending_cleanup_failed={pending}")
     lines += [f"raw_artifact={'promoted' if promoted else 'not_written'}", f"worker_cpu_user_s={user:.3f}", f"worker_cpu_kernel_s={kernel:.3f}",
               f"kappa={kernel / user if user > 0 else float('nan'):.4f}", f"supervisor_cpu_s={sup:.3f}",
               f"total_cpu_s={total:.3f}", f"job_user_limit_s={user_limit}", f"early_stop_s={early_stop}",
@@ -1009,13 +1013,18 @@ def validate(module):
 
 
 def guarded_validate(get_world, module, private):
-    try:
-        return validate_world(get_world(), module, private)
-    except Exception:
-        if not private:
-            raise
-        print("VALIDATE: FAIL (error inside the sealed module; details withheld)")
-        return False
+    """For the sealed module, all output it emits (stdout, stderr, warnings) is discarded; only harness lines print."""
+    if not private:
+        passed, lines = validate_world(get_world(), module, False)
+    else:
+        sink = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+                passed, lines = validate_world(get_world(), module, True)
+        except Exception:
+            passed, lines = False, ["VALIDATE: FAIL (error inside the sealed module; details withheld)"]
+    print("\n".join(lines))
+    return passed
 
 
 def validate_world(world, module, private):
@@ -1051,15 +1060,14 @@ def validate_world(world, module, private):
         "nonaffine_ratio>=1e-3": nonaffine >= 1e-3,
         "eval_ms<=50": max(eval_ms) <= 50.0,
     }
-    print(f"validate module={module} ids={ids[0]}-{ids[-1]}")
-    for name, ok in checks.items():
-        print(f"{'OK' if ok else 'FAIL'} {name}")
+    lines = [f"validate module={module} ids={ids[0]}-{ids[-1]}"]
+    lines += [f"{'OK' if ok else 'FAIL'} {name}" for name, ok in checks.items()]
     if not private:
-        print(f"diagnostic std_min={std_min:.4f} nonaffine_min={nonaffine:.4f} eval_ms_max={max(eval_ms):.2f} "
-              f"distinct_families={len({a[i][0] for i in ids})}")
+        lines.append(f"diagnostic std_min={std_min:.4f} nonaffine_min={nonaffine:.4f} eval_ms_max={max(eval_ms):.2f} "
+                     f"distinct_families={len({a[i][0] for i in ids})}")
     passed = all(checks.values())
-    print("VALIDATE: OK" if passed else "VALIDATE: FAIL")
-    return passed
+    lines.append("VALIDATE: OK" if passed else "VALIDATE: FAIL")
+    return passed, lines
 
 
 def _registry_ranges(obj):
@@ -1092,17 +1100,21 @@ def _analytic(a, b, c):
     return lambda q: 0.5 + 0.35 * np.sin(np.pi * (a * q[:, 0] + b * q[:, 1]) + c)
 
 
-def _mock_supervise(mode, render_fn=None, **kw):
+def _mock_supervise(mode, render_fn=None, pending_left=False, **kw):
     out = os.path.join(tempfile.gettempdir(), f"kill_rep_selftest_{mode}_{os.urandom(4).hex()}.txt")
     args = dict(user_limit=60.0, early_stop=30.0, publish_cap=60.0)
     args.update(kw)
     raw = out[:-4] + "_raw.json"
+    publish(out, ["VERDICT: PASS (stale record from an earlier run)"])
     res = supervise([mode], out, args["user_limit"], args["early_stop"], args["publish_cap"],
                     render_fn or (lambda r: ([], r["mock_verdict"])), cpu_origin=time.process_time(), raw_out=raw)
     with open(out, encoding="utf-8") as fh:
-        verdict_lines = [ln for ln in fh.read().splitlines() if ln.startswith("VERDICT:")]
+        text = fh.read()
+    verdict_lines = [ln for ln in text.splitlines() if ln.startswith("VERDICT:")]
     assert len(verdict_lines) == 1 and verdict_lines[0] == res["final"], (mode, verdict_lines)
-    assert not os.path.exists(raw + ".pending")
+    assert os.path.exists(raw + ".pending") == pending_left
+    assert ("raw_pending_cleanup_failed=" in text) == pending_left
+    res["raw"] = raw
     valid = not res["final"].startswith("VERDICT: INVALID")
     assert os.path.exists(raw) == valid, (mode, res["final"])
     if valid:
@@ -1139,6 +1151,9 @@ class _SelftestWorld:
 
 class _RaisingWorld:
     def make_lifetime(self, seed):
+        warnings.warn("generator-internal warning", RuntimeWarning)
+        print("generator-internal stdout")
+        print("generator-internal stderr", file=sys.stderr)
         raise ValueError("generator-internal detail")
 
 
@@ -1266,12 +1281,42 @@ def selftest():
     quota = _mock_supervise("burn", user_limit=1.0, early_stop=30.0)
     assert quota["final"] == "VERDICT: INVALID/INCOMPLETE (job_user_quota)"
     assert _mock_supervise("crash")["final"] == "VERDICT: INVALID/INCOMPLETE (worker_exit_1)"
+    real_copy, real_replace, real_remove = shutil.copyfile, os.replace, os.remove
+
+    def partial_copy(src, dst):
+        with open(dst, "w", encoding="utf-8") as fh:
+            fh.write('{"partial')
+        raise OSError("injected copy failure")
+
+    def pending_replace(src, dst):
+        if str(src).endswith(".pending"):
+            raise OSError("injected replace failure")
+        return real_replace(src, dst)
+
+    def pending_remove(path):
+        if str(path).endswith(".pending"):
+            raise OSError("injected remove failure")
+        return real_remove(path)
+
+    try:
+        shutil.copyfile = partial_copy
+        prep = _mock_supervise("quick")
+        shutil.copyfile = real_copy
+        os.replace, os.remove = pending_replace, pending_remove
+        promo = _mock_supervise("quick", pending_left=True)
+    finally:
+        shutil.copyfile, os.replace, os.remove = real_copy, real_replace, real_remove
+    os.remove(promo["raw"] + ".pending")
+    assert prep["final"] == "VERDICT: INVALID/INCOMPLETE (raw_prepare_failed)"
+    assert promo["final"] == "VERDICT: INVALID/INCOMPLETE (raw_promotion_failed)"
     direct = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "worker", "dev",
                              os.path.join(tempfile.gettempdir(), "kill_rep_direct.json"), "direct"],
                             capture_output=True, text=True)
     assert direct.returncode != 0 and "supervisor job" in direct.stderr
     log.append("OK 6 verdict branches (PASS, harm block, CONTROL_FAILURE, K1-K4, n_D=17, NaN); single-record "
-               "supervisor publication with the raw artifact promoted only for valid runs: normal, "
+               "supervisor publication replacing a stale verdict, raw artifact promoted only for valid runs "
+               "(injected partial copy -> raw_prepare_failed with staging file removed; injected replace+delete "
+               "failure -> raw_promotion_failed, cleanup failure logged, INVALID still published): normal, "
                "render crossing the cap -> over_budget, cap exceeded at entry, "
                "cpu_stop, result written before kill -> not published, job quota -> job_user_quota "
                f"(1.0 s quota terminated at user {quota['user']:.2f} s), worker exception -> worker_exit_1, "
@@ -1297,13 +1342,17 @@ def selftest():
     with open(pre_out, encoding="utf-8") as fh:
         pre_lines = [ln for ln in fh.read().splitlines() if ln.startswith("VERDICT:")]
     assert len(pre_lines) == 1 and pre_lines[0].startswith("VERDICT: INVALID/INCOMPLETE")
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
+    buf, err = io.StringIO(), io.StringIO()
+    with warnings.catch_warnings(), contextlib.redirect_stdout(buf), contextlib.redirect_stderr(err):
+        warnings.simplefilter("always")
         raised_ok = guarded_validate(lambda: _RaisingWorld(), "selftest-raising", True)
-    assert raised_ok is False and "generator-internal" not in buf.getvalue() and "Traceback" not in buf.getvalue()
-    assert buf.getvalue().strip().startswith("VALIDATE: FAIL")
+    shown = buf.getvalue() + err.getvalue()
+    assert raised_ok is False and "generator-internal" not in shown and "Traceback" not in shown
+    assert buf.getvalue().strip() == "VALIDATE: FAIL (error inside the sealed module; details withheld)"
+    assert err.getvalue() == ""
     log.append("OK 8 seal mismatch and unreadable seal files refused; failed preflight publishes one INVALID record; "
-               "validate allow-list; sealed-module exceptions reported as FAIL only; python -O refused")
+               "validate allow-list; a sealed module that warns and prints to stdout/stderr before raising yields only "
+               "the harness FAIL line on stdout and nothing on stderr; python -O refused")
 
     log.append(f"SELFTEST: OK cpu_s={time.process_time() - t0:.2f}")
     with open(os.path.join(HERE, "kill_rep_selftest_output.txt"), "w", encoding="utf-8") as fh:

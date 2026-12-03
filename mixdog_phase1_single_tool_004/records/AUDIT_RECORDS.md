@@ -356,3 +356,24 @@
     - 40개 기록이 `6fdb458`과 같다(CPU 키 제외 차이 없음). `contrasts`, `stats`, `harm_struct`, `harm_null`, `routes`도 같다.
     - 가족 중앙값 G가 `f436d1d`와 같다.
     - 작업 사용자 74.469 + 커널 5.281 + 감독 0.688 = 80.438 s, κ = 0.0709. U는 여전히 최대 κ 0.0737로 정해 471 s다.
+
+## 17. KILL-REP 하네스 3차 검토 (`p1st004-v4-harness-review`, `f9cfbb7`) — **NOT_READY (P1 1건, P2 1건)**
+
+- **검토자 확인**: 다음은 만족스럽다고 판정했다. 중도절단 구간, 엄격 JSON, 공여자 격리 테스트, 읽을 수 없는 봉인 파일의 preflight 처리, U = 471 s. DEV 판정은 바뀌지 않는다. P7·NULL·시드·문턱도 바꾸지 않는다. 검토자의 추가 fault-injection 프로브는 PowerShell 시작 시간 초과(2회)로 실행되지 못했다.
+- **P1**: `supervise`의 원시 파일 승격 오류 경로.
+  - Windows 공유 위반으로 `.pending` 교체가 실패하면 같은 원인으로 삭제도 실패할 수 있다. 이때 `os.remove` 예외가 `publish` 앞에서 빠져나가 옛 판정이 그대로 남는다.
+  - `copyfile`이 대상 파일을 일부만 쓰고 실패하면 `pending`이 지워져 부분 파일이 정리되지 않는다.
+- **P2**: `guarded_validate`는 traceback은 숨기지만, 예외 **전에** 봉인 모듈이 내보낸 경고나 stderr 출력은 숨기지 못한다. NumPy `RuntimeWarning` 같은 경고는 파일명과 소스 줄을 드러낼 수 있다. selftest 8은 stdout만 확인했다.
+- **처리** (전부 수용, Lead 수정):
+  - 복사가 실패해도 staging 경로를 유지해 부분 파일을 정리한다.
+  - 정리 실패는 진단 줄 `raw_pending_cleanup_failed=<경로>`로만 남긴다. INVALID 단일 공개는 막지 않는다.
+  - `validate_world`는 출력하지 않고 `(passed, lines)`를 돌려준다. 봉인 모듈일 때 `guarded_validate`는 가져오기와 검증 전체 구간에서 stdout과 stderr를 버퍼로 돌려 버린다. 하네스가 만든 줄만 출력한다.
+  - selftest를 보강했다.
+    - selftest 6: 모든 모의 감독 실행 전에 묵은 판정 `VERDICT: PASS (stale …)`을 먼저 공개해 두고, 실행 뒤 판정 기록이 정확히 하나로 교체되는지 확인한다.
+    - selftest 6: 부분 복사 주입은 `raw_prepare_failed`가 되고 staging 파일이 제거된다.
+    - selftest 6: 교체와 삭제 동시 실패 주입은 `raw_promotion_failed`가 되고, 정리 실패가 기록되며, INVALID는 여전히 공개된다.
+    - selftest 8: `_RaisingWorld`가 경고, stdout 출력, stderr 출력을 낸 뒤 예외를 던진다(`warnings.simplefilter("always")`). stdout에는 하네스 FAIL 줄 하나만 나오고 stderr는 비어 있어야 한다.
+- **검증** (Lead, 세션 터미널):
+  - selftest 8/8 OK(본 프로세스 5.00 s). 할당량 1.0 s는 사용자 6.67 s에서 종료돼 L = 10 s 안이다.
+  - `validate dev_tool_worlds_v4`는 OK이고 진단 줄도 나온다. `validate blind_tool_worlds_v4`는 OK이며, 계약 점검 7개 줄과 `VALIDATE: OK`만 나오고 진단은 없다.
+  - 성공 경로의 계산은 바뀌지 않았다. 승격 성공 조건이 같고, 바뀐 것은 실패 경로와 `validate` 출력 경로뿐이다. 그래서 DEV는 다시 돌리지 않았다. DEV 증거는 `f9cfbb7` 실행분이다.
