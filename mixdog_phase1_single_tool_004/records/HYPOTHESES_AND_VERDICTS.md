@@ -1,5 +1,42 @@
 # P1ST-004 가설과 판정 (`HYPOTHESES_AND_VERDICTS`)
 
+## H-REC — 경험으로 만든 응답 은행이 생애 전체에서 질의 비용을 회수하는가 (KILL-REC, 단계 D, 비보고 결정 실험)
+
+- **상태**: **사전등록**. 이 항목을 담은 커밋을 push하고 원격 일치를 확인한 뒤에 주 실행을 한다.
+  - 설계 검토 3회(감사 §19–§20): `READY_TO_IMPLEMENT`(`b4b5ad6`).
+  - 세 번째 블라인드 생성기: 블라인드 감사 OK, 비공개 `validate` OK, 봉인 커밋 `4498a8d`(감사 §21). Lead와 검토자는 열지 않았다.
+  - 하네스 검토 3회(감사 §22): 1차 NOT_READY → `9484ad3`, 2차 NOT_READY → `4f0bd58`, 3차 `READY_TO_PREREGISTER`.
+  - 이후 하네스 변경은 동결 상수 `JOB_USER_LIMIT = 466.0` 하나뿐이다.
+- **판정 규칙의 원본**: `docs/05_P1ST004_STAGE_D_KO.md` §2(질의 장부), §3(정책), §4(지표), §5(판정·배타성), §5.1(주장 범위), §5.2(후속), §8(시드·CPU). 여기에 다시 쓰지 않는다.
+- **동결 값**:
+  - 하네스 `experiments/kill_probes/kill_rec_query_recovery.py` SHA-256 `8d7aef8f8ad1b928cdbca4c86b495f2382aeb0ff62926191253a4ce33d71879f`.
+  - 가져와 쓰는 v4 하네스 `kill_rep_response_bank.py` SHA-256 `2a1abdf877bcf2918c520740f045426361562fd38a5823c6433b674a0fddda11`(v4 사전등록 값과 같고 바꾸지 않았다).
+  - 블라인드 생성기 `blind_tool_worlds_d.py` SHA-256 `180daa068d67d786ead4dd2176b4c3b6fe9980379d71251838e050bb7ab911b4`, 근거서 `blind_tool_worlds_d_rationale.md` SHA-256 `e6928138cc63e6835a32bde13cf27f591f45bc700b85e5a0b2700b38633fa573`.
+  - CPU 통제: Job 사용자 CPU 할당량 `U = 466.0 s`. DEV 네 번 중 큰 κ = 0.0814(DEV 1차), L = 10 s로 $\lfloor 535 / (1 + 1.5 \times 0.0814) - 10 \rfloor = 466$이다. 조기 중단 `510.0 s`, 최종 회계 상한 `540.0 s`.
+  - 시드(주 실행 `RUN_BASE = 2406000`): 구조 `2406000+j`, 대조 풀 `2406024+16j+i`, IND `2406408+6j+i`, NULL `2406552+22m+i`. 생성기에는 `derive_seed(ID)`를 넘긴다.
+  - INCONCLUSIVE 후속(단독 1회, 합산 금지)은 같은 배치에 `RUN_BASE = 2407000`을 쓰고, 바꾸는 것은 시드 상수 하나뿐이다.
+  - 명령: `python -B experiments/kill_probes/kill_rec_query_recovery.py main`. 공식 출력 `kill_rec_main_output.txt`, 원시 결과 `kill_rec_main_raw.json`(유효한 실행일 때만 승격).
+- **판정 요약** (원본은 `docs/05` §5, 위에서 아래 순서, 단위는 생애 평균 클리핑 log2 오차 bits):
+  - INVALID/INCOMPLETE.
+  - NOT_IDENTIFIED: TRIV.ci_lo > −0.50. 이때도 K1–K4를 따로 보고한다.
+  - PASS: 다음을 모두 만족.
+    - P1: NI.ci_lo > −0.50.
+    - P2: TRIV.ci_hi < −0.50.
+    - P3: n_D ≥ 18, D.med ≥ 0.50, D.ci_lo > 0.
+    - P4: I.med ≥ 0.50, I.ci_lo > 0.
+    - P5: NH.med ≥ −0.10, NH.ci_lo ≥ −0.25.
+    - P6: 구조 해악 ≤ 57/384. P7: NULL 해악 ≤ 38/256.
+  - KILL(NOT_IDENTIFIED가 아닐 때): K1 NI.ci_hi < −0.50, K2 n_D ≥ 18이고 D.ci_hi ≤ 0.10, K3 I.ci_hi ≤ 0.10, K4 NH.ci_hi ≤ −0.25 중 하나.
+  - INCONCLUSIVE: 그 밖의 경우.
+- **DEV 노출 공개**: 비구속 DEV(`dev_stream_worlds_d`, 개봉된 v4 기제 확장) 결과는 다음과 같고 판정은 PASS(DEV)였다. 이 결과를 본 뒤 판정 규칙·문턱·정책·시드는 하나도 바꾸지 않았다(`docs/05` §9-5).
+  - NI +0.009 [−0.099, +0.291], TRIV −2.680 [−3.000, −1.847], D +2.569, I +2.442, S +1.901(n = 23), NH +0.143 [+0.009, +0.237], FIX +0.000, NULL_vs_G48 −2.396.
+  - 해악 18/384, 11/256.
+- **Lead 사전 예측** (실행 전 기록):
+  - NOT_IDENTIFIED 가능성은 낮다고 본다. 블라인드 지시문이 std ≥ 0.05와 비아핀을 요구하고, v4·DEV 모두에서 `G-GEN`은 16질의로 48질의보다 2.5 bits 이상 나빴다.
+  - 핵심 불확실성은 P1(비열등)이다. DEV에서도 NI 하한이 −0.10으로 문턱 −0.50과의 여유가 0.4 bits뿐이었다. DEV 세계는 근사 재사용에 유리한 v4 기제를 확장한 것이다. 세 번째 세계의 지시문에서는 span 계약을 뺐으므로, 과제 연산이 준비 은행으로 잘 근사되지 않으면 NI가 떨어져 INCONCLUSIVE나 K1 KILL이 될 수 있다.
+  - D·I(준비 내용 특이성)는 은행이 쓰이는 한 크게 양수일 가능성이 높다고 본다.
+  - 종합: PASS와 INCONCLUSIVE가 비슷하게 가능하고, K1 KILL도 배제하지 못한다. 블라인드 세계의 구조를 모르므로 이 예측은 불확실하다.
+
 ## H-REP — 경험으로 구축한 옛 응답 은행 전체가 새 연산 학습으로 전이되는가 (KILL-REP, 비보고, 탐색적 결정 실험)
 
 - **상태**: **사전등록**. 검토 경과는 다음과 같다. 이 항목을 담은 커밋을 push하고 원격 일치를 확인한 뒤에 주 실행을 한다.
