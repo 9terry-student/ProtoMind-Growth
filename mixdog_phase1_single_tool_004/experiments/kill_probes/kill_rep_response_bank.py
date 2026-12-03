@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 
 import numpy as np
 from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
@@ -353,10 +354,17 @@ def min_train(k, fl):
     return k - max(len(te) for te in fl)
 
 
+def predict_checked(model, q, g):
+    raw = np.asarray(model(q, g), dtype=np.float64)
+    if raw.shape != (len(q),) or not np.all(np.isfinite(raw)):
+        raise RuntimeError("non-finite or misshapen prediction")
+    return np.clip(raw, 0.0, 1.0)
+
+
 def fold_predict(spec, x, y, f, te):
     tr = np.setdiff1d(np.arange(len(y)), te)
     m = fit(spec, x[tr], y[tr], subset(f, tr), True)
-    return None if m is None else np.clip(m(x[te], subset(f, te)), 0.0, 1.0)
+    return None if m is None else predict_checked(m, x[te], subset(f, te))
 
 
 def fold_predictions(spec, x, y, f, fl):
@@ -366,7 +374,7 @@ def fold_predictions(spec, x, y, f, fl):
         if p is None:
             return None
         out[te] = p
-    return out if np.all(np.isfinite(out)) else None
+    return out
 
 
 def cv_rmse(spec, x, y, f, fl):
@@ -379,7 +387,10 @@ def best(cvs, order):
 
 
 def rmse(pred, truth):
-    return float(np.sqrt(np.mean((pred - truth) ** 2)))
+    e = float(np.sqrt(np.mean((pred - truth) ** 2)))
+    if not np.isfinite(e):
+        raise RuntimeError("non-finite error")
+    return e
 
 
 def build_bank(query):
@@ -410,14 +421,14 @@ def build_bank(query):
         models.append(model)
         rho.append(cvs[name][0])
         kinds.append(name)
-    resp = np.column_stack([np.clip(m(XREF, None), 0.0, 1.0) for m in models])
+    resp = np.column_stack([predict_checked(m, XREF, None) for m in models])
     _, sig, vt = np.linalg.svd(resp - resp.mean(1, keepdims=True), full_matrices=False)
     rmax = 0 if sig[0] <= 1e-10 else int(np.sum(sig > 1e-4 * sig[0]))
     return {"models": models, "rho": rho, "kinds": kinds, "sigma": sig, "V": vt.T, "rmax": rmax, "cache": {}}
 
 
 def bank_features(bank, q):
-    m = np.column_stack([np.clip(f(q, None), 0.0, 1.0) for f in bank["models"]])
+    m = np.column_stack([predict_checked(f, q, None) for f in bank["models"]])
     mbar = m.mean(1)
     r = bank["rmax"]
     z = (m - mbar[:, None]) @ bank["V"][:, :r] * (math.sqrt(len(XREF)) / bank["sigma"][:r])
@@ -439,7 +450,7 @@ def gen_path(x, y):
         model = fit(cvs[name][1], x[:k], y[:k], None, False)
         if not np.isfinite(cvs[name][0]) or model is None:
             raise RuntimeError("G-GEN has no usable candidate")
-        out.append({"name": name, "cv": cvs[name][0], "pred": np.clip(model(EVAL, None), 0.0, 1.0)})
+        out.append({"name": name, "cv": cvs[name][0], "pred": predict_checked(model, EVAL, None)})
     return out
 
 
@@ -463,11 +474,11 @@ def choose(step, gen, x, y, fq, fe, allow, order, cache):
         model = fit(cvs[name][1], x[:k], y[:k], subset(fq, np.arange(k)), False)
         if model is None:
             raise RuntimeError(f"final fit failed for {name}")
-        cache[name] = np.clip(model(EVAL, fe), 0.0, 1.0)
+        cache[name] = predict_checked(model, EVAL, fe)
     return name, cache[name]
 
 
-def run_focal(key, old_ops, new_ops, donors, with_direct, ablate, n_eval=N_NEW):
+def run_focal(key, old_ops, new_ops, donors, with_direct, ablate, n_eval=N_NEW, keep_pred=False):
     tool = ExactTool(list(old_ops) + list(new_ops)[:n_eval])
     own = build_bank(tool.query)
     arms = [("L-REP", own, "rep")] + ([("L-DIRECT", own, "dir")] if with_direct else [])
@@ -477,11 +488,13 @@ def run_focal(key, old_ops, new_ops, donors, with_direct, ablate, n_eval=N_NEW):
         x = new_points(f"{key}|new{o}")
         y = tool.query(N_OLD + o, x)
         truth = np.asarray(new_ops[o](EVAL), dtype=np.float64)
-        if truth.shape != (len(EVAL),) or not np.all(np.isfinite(truth)):
-            raise RuntimeError("invalid evaluator truth")
+        if (truth.shape != (len(EVAL),) or not np.all(np.isfinite(truth)) or truth.min() < 0.0 or truth.max() > 1.0
+                or truth.std() < 0.05):
+            raise RuntimeError("scored operation violates the tool contract")
         gen = gen_path(x, y)
         err = {"G-GEN": [rmse(g["pred"], truth) for g in gen]}
         route = {"G-GEN": [g["name"] for g in gen]}
+        pred = {"G-GEN": [g["pred"] for g in gen]}
         for name, bank, menu in arms:
             fq, fe = bank_features(bank, x), eval_features(bank)
             specs, order = (rep_specs(bank["rmax"]), REP_ORDER) if menu == "rep" else (DIR_SPECS, DIR_ORDER)
@@ -494,7 +507,8 @@ def run_focal(key, old_ops, new_ops, donors, with_direct, ablate, n_eval=N_NEW):
                 picks = [choose(st, gen[i], x, y, fq, fe, allow, order, cache[i]) for i, st in enumerate(steps)]
                 err[vname] = [rmse(p, truth) for _, p in picks]
                 route[vname] = [nm for nm, _ in picks]
-        ops.append({"std": float(truth.std()), "err": err, "route": route})
+                pred[vname] = [p for _, p in picks]
+        ops.append({"std": float(truth.std()), "err": err, "route": route, **({"pred": pred} if keep_pred else {})})
     tool.require_counts([N_OLD_Q] * N_OLD + [N_NEW_Q] * n_eval)
     return own, ops
 
@@ -515,7 +529,8 @@ def donor_bank(ops):
     return bank
 
 
-def run_structured(world, base, j):
+def assemble_structured(world, base, j):
+    """Evaluator-side assembly: focal lifetime plus the operations of the three donor banks."""
     ident = base + j
     life = load(world, ident)
     diff = same = None
@@ -528,14 +543,26 @@ def run_structured(world, base, j):
             same = (pid, fam)
         if diff and same:
             break
-    donors = {arm: (donor_bank(load(world, m[0])["old"]) if m else None)
-              for arm, m in (("CTRL-DIFF", diff), ("CTRL-SAME", same))}
     ind = [load(world, base + 500 + 6 * j + i) for i in range(N_OLD)]
-    donors["CTRL-IND"] = donor_bank([lf["old"][0] for lf in ind])
-    own, ops = run_focal(f"S{ident}", life["old"], life["new"], donors, True, True)
-    return {"kind": "structured", "id": ident, "family": life["family"],
-            "diff": list(diff) if diff else None, "same": list(same) if same else None,
-            "ind_families": [lf["family"] for lf in ind], "rmax": own["rmax"], "rho": own["rho"],
+    donor_ops = {"CTRL-DIFF": load(world, diff[0])["old"] if diff else None,
+                 "CTRL-SAME": load(world, same[0])["old"] if same else None,
+                 "CTRL-IND": [lf["old"][0] for lf in ind]}
+    meta = {"diff": list(diff) if diff else None, "same": list(same) if same else None,
+            "ind_families": [lf["family"] for lf in ind]}
+    return life, donor_ops, meta
+
+
+def evaluate_structured(key, life, donor_ops, n_eval=N_NEW, keep_pred=False):
+    donors = {arm: (donor_bank(ops) if ops is not None else None) for arm, ops in donor_ops.items()}
+    own, ops = run_focal(key, life["old"], life["new"], donors, True, True, n_eval=n_eval, keep_pred=keep_pred)
+    return own, donors, ops
+
+
+def run_structured(world, base, j):
+    ident = base + j
+    life, donor_ops, meta = assemble_structured(world, base, j)
+    own, donors, ops = evaluate_structured(f"S{ident}", life, donor_ops)
+    return {"kind": "structured", "id": ident, "family": life["family"], **meta, "rmax": own["rmax"], "rho": own["rho"],
             "bank_kinds": own["kinds"], "donor_rmax": {a: b["rmax"] for a, b in donors.items() if b is not None},
             "focal_queries": N_OLD * N_OLD_Q + N_NEW * N_NEW_Q,
             "aux_queries": N_OLD * N_OLD_Q * sum(b is not None for b in donors.values()), "ops": ops}
@@ -551,14 +578,22 @@ def run_null(world, base, m):
             "aux_queries": 0, "ops": ops}
 
 
+def persistent(errors, scale):
+    return np.maximum.accumulate((np.asarray(errors, dtype=np.float64) / scale)[::-1])[::-1]
+
+
+def q_needed(errors, scale, eps):
+    hit = np.flatnonzero(persistent(errors, scale) <= eps)
+    return float(K_GRID[hit[0]]) if len(hit) else math.inf
+
+
 def integrated_error(errors, scale):
     errors = np.asarray(errors, dtype=np.float64)
     if errors.shape != (len(K_GRID),) or not np.all(np.isfinite(errors)) or np.any(errors < 0):
         raise RuntimeError("invalid error curve")
     if not np.isfinite(scale) or scale <= 0:
         raise RuntimeError("invalid scale")
-    persistent = np.maximum.accumulate((errors / scale)[::-1])[::-1]
-    logs = np.log2(np.clip(persistent, 1e-3, 2.0))
+    logs = np.log2(np.clip(persistent(errors, scale), 1e-3, 2.0))
     t = np.log2(np.asarray(K_GRID, dtype=np.float64))
     return float(np.sum((logs[:-1] + logs[1:]) * np.diff(t) / 2) / (t[-1] - t[0]))
 
@@ -641,8 +676,25 @@ def summarize(records):
                 for i, name in enumerate(op["route"]["L-REP"]):
                     counts[i][0 if name in GEN_ORDER else path_of(name)] += 1
         routes[kind] = counts
+    queries = {}
+    for kind, rs in by_kind.items():
+        queries[kind] = {}
+        for a in ("G-GEN", "L-REP", "L-DIRECT", "CTRL-DIFF", "CTRL-SAME", "CTRL-IND"):
+            ops = [op for r in rs for op in r["ops"] if a in op["err"]]
+            if ops:
+                q = {f"Q_needed@{eps:g}": float(np.median([q_needed(op["err"][a], op["std"], eps) for op in ops]))
+                     for eps in (3e-2, 1e-2, 1e-3)}
+                q["Q_match_gen48"] = float(np.median([q_needed(op["err"][a], op["std"],
+                                                               persistent(op["err"]["G-GEN"], op["std"])[-1])
+                                                      for op in ops]))
+                queries[kind][a] = q
+    family = {}
+    for r in by_kind["structured"]:
+        family.setdefault(r["family"], []).append(life_delta(r, "L-REP", "G-GEN"))
     return {"stats": {k: statistics(v) for k, v in con.items()}, "contrasts": con,
-            "harm_struct": harm(by_kind["structured"]), "harm_null": harm(by_kind["null"]), "routes": routes}
+            "harm_struct": harm(by_kind["structured"]), "harm_null": harm(by_kind["null"]), "routes": routes,
+            "query_efficiency": queries,
+            "family_median_G": {f: float(np.median(v)) for f, v in sorted(family.items())}}
 
 
 def fmt(s):
@@ -668,17 +720,27 @@ def render(result, dev):
     lines.append(f"queries focal={result['queries']['focal']} auxiliary={result['queries']['aux']}")
     lines.append(f"worker_process_cpu_s={result['worker_process_cpu_s']:.2f} "
                  f"max_lifetime_cpu_s={result['max_lifetime_cpu_s']:.2f}")
+    for kind, arms in s["query_efficiency"].items():
+        for arm, q in arms.items():
+            lines.append(f"secondary {kind} {arm}: " + " ".join(
+                f"{key}={'>48' if val == math.inf else f'{val:g}'}" for key, val in q.items()))
+    lines.append("secondary family median G (evaluator-only): "
+                 + " ".join(f"{f}={m:+.3f}" for f, m in s["family_median_G"].items()))
     v = verdict(st["G"], st["D"], st["I"], st["NULL"], s["harm_struct"], s["harm_null"])
-    if st["NULL"]["med"] > 0.25 and v != "CONTROL_FAILURE":
+    if v != "CONTROL_FAILURE" and not (st["NULL"]["med"] <= 0.25 and st["NULL"]["ci_hi"] <= 0.50):
         lines.append("flag: NULL_UPPER_BLOCKED_PASS")
-    sm, em = st["S"], st["E"]
-    lifetime_specific = sm["n"] >= 18 and sm["ci_lo"] is not None and sm["ci_lo"] > 0 and sm["med"] >= 0.25
-    lines.append("claim scope: lifetime-specific gain supported" if lifetime_specific else
-                 "claim scope: self bank beat a different-family bank (and an independent bank); "
-                 "lifetime specificity unresolved")
-    menu = em["ci_lo"] is not None and em["ci_lo"] > 0 and em["med"] >= 0.25
-    lines.append("menu comparison: the specified REP readout menu beat the specified DIRECT menu on the same bank"
-                 if menu else "menu comparison: REP menu not shown better than DIRECT menu")
+    if v.startswith("PASS"):
+        sm, em = st["S"], st["E"]
+        lifetime_specific = sm["n"] >= 18 and sm["ci_lo"] is not None and sm["ci_lo"] > 0 and sm["med"] >= 0.25
+        lines.append("claim: whole-pipeline transfer from the experience-built response bank (docs/04 §6.5)")
+        lines.append("claim scope: lifetime-specific gain supported" if lifetime_specific else
+                     "claim scope: self bank beat a different-family bank and an independent bank; "
+                     "lifetime specificity unresolved")
+        menu = em["ci_lo"] is not None and em["ci_lo"] > 0 and em["med"] >= 0.25
+        lines.append("menu comparison: the specified REP readout menu beat the specified DIRECT menu on the same bank"
+                     if menu else "menu comparison: REP menu not shown better than DIRECT menu")
+    else:
+        lines.append("no primary claim: verdict is not PASS; S and E above are secondary comparisons only")
     lines.append("embedding necessity: not tested")
     return lines, v + (" (DEV, non-binding)" if dev else "")
 
@@ -711,6 +773,10 @@ def check_seal(expected=None):
 
 def worker(mode, result_path, token):
     t0 = time.process_time()
+    expected = {"main": JOB_USER_LIMIT, "dev": DEV_USER_LIMIT}.get(mode)
+    limit = own_job_user_limit()
+    if expected is None or limit is None or abs(limit - expected) > 1e-6:
+        raise RuntimeError("worker must run inside the supervisor job with the frozen user-CPU quota")
     if mode == "main":
         if not check_seal():
             raise RuntimeError("seal hash mismatch")
@@ -737,11 +803,21 @@ def worker(mode, result_path, token):
 
 
 def mock_worker(mode, result_path, token):
+    if mode == "crash":
+        raise RuntimeError("non-finite or misshapen prediction")
     if mode in ("quick", "late"):
         write_result(result_path, {"token": token, "complete": True, "mock_verdict": "PASS"})
     while mode in ("burn", "late"):
         pass
     return 0
+
+
+def own_job_user_limit():
+    k32 = _kernel32()
+    info, size = _JobLimits(), ctypes.c_uint32()
+    if not k32.QueryInformationJobObject(None, 2, ctypes.byref(info), ctypes.sizeof(info), ctypes.byref(size)):
+        return None
+    return info.PerJobUserTimeLimit * 1e-7 if info.LimitFlags & 0x4 else None
 
 
 class _JobLimits(ctypes.Structure):
@@ -760,6 +836,8 @@ def _kernel32():
     k.GetProcessTimes.argtypes = [ctypes.c_void_p] + [ctypes.POINTER(ctypes.c_ulonglong)] * 4
     k.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint]
     k.CloseHandle.argtypes = [ctypes.c_void_p]
+    k.QueryInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32,
+                                            ctypes.POINTER(ctypes.c_uint32)]
     return k
 
 
@@ -770,27 +848,46 @@ def _process_cpu(k32, handle):
     return t[3].value * 1e-7, t[2].value * 1e-7
 
 
-def supervise(worker_args, out_path, user_limit, early_stop, publish_cap, render_fn):
-    """Run the worker under a kernel-enforced user-CPU job quota; this process alone publishes the verdict."""
+STATUS_QUOTA_EXCEEDED = 0xC0000044
+
+
+def publish(out_path, lines):
+    with open(out_path + ".tmp", "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(out_path + ".tmp", out_path)
+    print("\n".join(lines), flush=True)
+
+
+def supervise(worker_args, out_path, user_limit, early_stop, publish_cap, render_fn, cpu_origin=0.0):
+    """Start the worker suspended inside a user-CPU-quota job; this process alone publishes one final record.
+
+    Supervisor CPU is charged from cpu_origin (0.0 = process start) up to the publication decision.
+    """
     k32 = _kernel32()
-    sup0 = time.process_time()
+    ntdll = ctypes.WinDLL("ntdll")
+    ntdll.NtResumeProcess.argtypes = [ctypes.c_void_p]
+    ntdll.NtResumeProcess.restype = ctypes.c_long
     token = os.urandom(16).hex()
     result_path = os.path.join(tempfile.gettempdir(), f"kill_rep_{token}.json")
     log_path = os.path.join(tempfile.gettempdir(), f"kill_rep_{token}.log")
     with open(log_path, "w", encoding="utf-8") as log:
         proc = subprocess.Popen([sys.executable, "-B", os.path.abspath(__file__)] + list(worker_args)
-                                + [result_path, token], stdout=log, stderr=subprocess.STDOUT)
+                                + [result_path, token], stdout=log, stderr=subprocess.STDOUT,
+                                creationflags=0x00000004)
     handle = int(proc._handle)
     job = k32.CreateJobObjectW(None, None)
     limits = _JobLimits(PerJobUserTimeLimit=int(round(user_limit * 1e7)), LimitFlags=0x4)
-    reason = None
+    reason, present_at_kill = None, None
     if not (job and k32.SetInformationJobObject(job, 2, ctypes.byref(limits), ctypes.sizeof(limits))
-            and k32.AssignProcessToJobObject(job, handle)):
+            and k32.AssignProcessToJobObject(job, handle) and ntdll.NtResumeProcess(handle) == 0):
         k32.TerminateProcess(handle, 3)
         reason = "job_assignment_failed"
     while reason is None and proc.poll() is None:
         user, kernel = _process_cpu(k32, handle)
-        if user + kernel + time.process_time() - sup0 >= early_stop:
+        if user + kernel + time.process_time() - cpu_origin >= early_stop:
+            present_at_kill = os.path.exists(result_path)
             k32.TerminateProcess(handle, 3)
             reason = "cpu_stop"
             break
@@ -800,7 +897,9 @@ def supervise(worker_args, out_path, user_limit, early_stop, publish_cap, render
     if job:
         k32.CloseHandle(job)
     result = None
-    if reason is None and proc.returncode != 0:
+    if reason is None and proc.returncode == STATUS_QUOTA_EXCEEDED:
+        reason = "job_user_quota"
+    elif reason is None and proc.returncode != 0:
         reason = f"worker_exit_{proc.returncode}"
     if reason is None:
         try:
@@ -810,49 +909,51 @@ def supervise(worker_args, out_path, user_limit, early_stop, publish_cap, render
             result = None
         if not result or result.get("token") != token or result.get("complete") is not True:
             reason, result = "result_missing", None
-    sup = time.process_time() - sup0
+    body, v, detail = [], None, []
+    if reason is None:
+        try:
+            body, v = render_fn(result)
+        except Exception:
+            reason, detail = "render_error", traceback.format_exc().rstrip("\n").splitlines()
+    with open(log_path, encoding="utf-8", errors="replace") as fh:
+        lines = fh.read().rstrip("\n").splitlines() + detail
+    sup = time.process_time() - cpu_origin
     total = user + kernel + sup
     if reason is None and total > publish_cap:
         reason = "over_budget"
-    with open(log_path, encoding="utf-8", errors="replace") as fh:
-        lines = fh.read().rstrip("\n").splitlines()
     lines += [f"worker_cpu_user_s={user:.3f}", f"worker_cpu_kernel_s={kernel:.3f}",
               f"kappa={kernel / user if user > 0 else float('nan'):.4f}", f"supervisor_cpu_s={sup:.3f}",
               f"total_cpu_s={total:.3f}", f"job_user_limit_s={user_limit}", f"early_stop_s={early_stop}",
               f"publish_cap_s={publish_cap}"]
     if reason is None:
-        body, v = render_fn(result)
         lines += body
         final = f"VERDICT: {v}"
     else:
         final = f"VERDICT: INVALID/INCOMPLETE ({reason})"
-    lines.append(final)
-    with open(out_path, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines) + "\n")
-        fh.flush()
-        os.fsync(fh.fileno())
-    print("\n".join(lines), flush=True)
-    return final, result
+    publish(out_path, lines + [final])
+    return {"final": final, "result": result if reason is None else None, "user": user, "kernel": kernel,
+            "present_at_kill": present_at_kill}
 
 
 def run_supervised(mode):
+    out = os.path.join(HERE, f"kill_rep_{mode}_output.txt")
     if mode == "main" and (not check_seal() or JOB_USER_LIMIT is None):
-        print("INVALID/INCOMPLETE: main requires the frozen seal hashes and job user limit", file=sys.stderr)
+        publish(out, ["VERDICT: INVALID/INCOMPLETE (not preregistered: seal hashes or job user limit "
+                      "unset or mismatched)"])
         return 1
     limit = JOB_USER_LIMIT if mode == "main" else DEV_USER_LIMIT
-    final, result = supervise(["worker", mode], os.path.join(HERE, f"kill_rep_{mode}_output.txt"), limit,
-                              CPU_EARLY_STOP, CPU_PUBLISH_CAP, lambda res: render(res, mode == "dev"))
-    if result is not None:
-        write_result(os.path.join(HERE, f"kill_rep_{mode}_raw.json"), result)
-    return 1 if final.startswith("VERDICT: INVALID") else 0
+    res = supervise(["worker", mode], out, limit, CPU_EARLY_STOP, CPU_PUBLISH_CAP,
+                    lambda r: render(r, mode == "dev"))
+    if res["result"] is not None:
+        write_result(os.path.join(HERE, f"kill_rep_{mode}_raw.json"), res["result"])
+    return 1 if res["final"].startswith("VERDICT: INVALID") else 0
 
 
 def eval_snapshot(world, ids):
     snap = {}
     for ident in ids:
         life = load(world, ident)
-        snap[ident] = (life["family"], [np.asarray(f(EVAL), dtype=np.float64)
-                                        for f in list(life["old"]) + list(life["new"])])
+        snap[ident] = (life["family"], [np.asarray(f(EVAL)) for f in list(life["old"]) + list(life["new"])])
     return snap
 
 
@@ -876,7 +977,7 @@ def validate(module):
     other = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "digest", module],
                            capture_output=True, text=True)
     design = np.column_stack([np.ones(len(EVAL)), EVAL])
-    shapes = all(y.shape == (len(EVAL),) for y in ys)
+    shapes = all(y.shape == (len(EVAL),) and y.dtype == np.float64 for y in ys)
     finite = shapes and all(np.all(np.isfinite(y)) and y.min() >= 0.0 and y.max() <= 1.0 for y in ys)
     std_min = min(float(y.std()) for y in ys) if finite else float("nan")
     nonaffine = min(float(np.std(y - design @ np.linalg.lstsq(design, y, rcond=None)[0]) / y.std())
@@ -893,19 +994,21 @@ def validate(module):
             best_t = min(best_t, time.perf_counter() - t)
         eval_ms.append(1e3 * best_t)
     checks = {
-        "interface_and_shape": shapes,
+        "interface_shape_float64": shapes,
         "determinism_in_process": all(a[i][0] == b[i][0] and all(np.array_equal(p, q) for p, q in zip(a[i][1], b[i][1]))
                                       for i in ids),
         "determinism_cross_process": other.returncode == 0 and other.stdout.strip() == snapshot_digest(a, ids),
         "finite_in_unit_interval": finite,
-        f"std_min>=0.05 (std_min={std_min:.4f})": std_min >= 0.05,
-        f"nonaffine_ratio>=1e-3 (min={nonaffine:.4f})": nonaffine >= 1e-3,
-        f"eval_ms<=50 (max={max(eval_ms):.2f})": max(eval_ms) <= 50.0,
+        "std_min>=0.05": std_min >= 0.05,
+        "nonaffine_ratio>=1e-3": nonaffine >= 1e-3,
+        "eval_ms<=50": max(eval_ms) <= 50.0,
     }
     print(f"validate module={module} ids={ids[0]}-{ids[-1]}")
     for name, ok in checks.items():
         print(f"{'OK' if ok else 'FAIL'} {name}")
-    print(f"diagnostic distinct_families={len({a[i][0] for i in ids})}")
+    if module == DEV_MODULE:
+        print(f"diagnostic std_min={std_min:.4f} nonaffine_min={nonaffine:.4f} eval_ms_max={max(eval_ms):.2f} "
+              f"distinct_families={len({a[i][0] for i in ids})}")
     passed = all(checks.values())
     print("VALIDATE: OK" if passed else "VALIDATE: FAIL")
     return passed
@@ -923,6 +1026,9 @@ def seed_collision_check():
                  for r in _registry_ranges(val)]
     prior_assigned = [r for key in ("kill_probe_assignments", "development_assignments", "reviewer_probe_assignments",
                                     "p1st004_reserved_reporting") for r in _registry_ranges(reg.get(key, {}))]
+    for b in (MAIN_BASE, FOLLOW_BASE, DEV_BASE):
+        flat = list(itertools.chain(*panel_ids(b).values()))
+        assert len(flat) == len(set(flat)), "duplicate id across roles within a panel"
     panels = [set(itertools.chain(*panel_ids(b).values())) for b in (MAIN_BASE, FOLLOW_BASE, DEV_BASE)]
     small = {SELFTEST_ID, *VALIDATE_IDS}
     sets = panels + [small]
@@ -938,16 +1044,36 @@ def _analytic(a, b, c):
     return lambda q: 0.5 + 0.35 * np.sin(np.pi * (a * q[:, 0] + b * q[:, 1]) + c)
 
 
-def _mock_supervise(mode, **kw):
+def _mock_supervise(mode, render_fn=None, **kw):
     out = os.path.join(tempfile.gettempdir(), f"kill_rep_selftest_{mode}_{os.urandom(4).hex()}.txt")
     args = dict(user_limit=60.0, early_stop=30.0, publish_cap=60.0)
     args.update(kw)
-    final, _ = supervise([mode], out, args["user_limit"], args["early_stop"], args["publish_cap"],
-                         lambda res: ([], res["mock_verdict"]))
+    res = supervise([mode], out, args["user_limit"], args["early_stop"], args["publish_cap"],
+                    render_fn or (lambda r: ([], r["mock_verdict"])), cpu_origin=time.process_time())
     with open(out, encoding="utf-8") as fh:
         verdict_lines = [ln for ln in fh.read().splitlines() if ln.startswith("VERDICT:")]
-    assert len(verdict_lines) == 1 and verdict_lines[0] == final, (mode, verdict_lines)
-    return final
+    assert len(verdict_lines) == 1 and verdict_lines[0] == res["final"], (mode, verdict_lines)
+    return res
+
+
+def _burn_render(seconds):
+    def render_fn(res):
+        t = time.process_time()
+        while time.process_time() - t < seconds:
+            pass
+        return [], res["mock_verdict"]
+    return render_fn
+
+
+class _SelftestWorld:
+    """Synthetic two-family world for the assembly test; not a generator draw."""
+
+    def make_lifetime(self, seed):
+        rng = np.random.default_rng(seed)
+        fam = int(rng.integers(2))
+        ops = [_analytic(1.0, 0.6, float(c)) if fam == 0 else _analytic(0.3, 1.2, float(c))
+               for c in rng.uniform(0.0, 3.0, N_OLD + N_NEW)]
+        return {"old": ops[:N_OLD], "new": ops[N_OLD:], "family": f"f{fam}"}
 
 
 def selftest():
@@ -955,13 +1081,12 @@ def selftest():
     log = []
     old = [_analytic(1.0, 0.6, c) for c in (0.0, 0.7, 1.4, 2.1, 2.8, 3.5)]
     new = [_analytic(1.0, 0.6, c) for c in (0.35, 1.05, 1.75, 2.45)]
-    bank = donor_bank([_analytic(0.4, 1.1, c) for c in (0.0, 0.9, 1.8, 2.7, 3.6, 4.5)])
     own_bank = donor_bank(old)
 
-    # 1. fold isolation, brute-force refit equality, common clipping
+    # 1. fold isolation, brute-force refit equality, common clipping, non-finite predictions
     x = new_points(f"selftest{SELFTEST_ID}|folds")
     y = new[0](x)
-    checked = 0
+    checked, ran = 0, set()
     for k in (8, 12):
         fl = new_folds(k)
         fk = subset(bank_features(own_bank, x), np.arange(k))
@@ -983,7 +1108,16 @@ def selftest():
                 y2[te] += 0.37
                 assert np.array_equal(fold_predict(spec, x[:k], y2, f_in, te), p[te]), spec[0]
             checked += 1
-    log.append(f"OK 1 fold isolation + brute-force refit + clipping ({checked} candidate x budget cases)")
+            ran.add(spec[0])
+    required = {"gp_iso", "gp_ard", "dir_gp", "dir_resid", "rep_gp_1", "resid_gp_1"}
+    assert required <= ran, f"required GP candidates did not run: {sorted(required - ran)}"
+    try:
+        predict_checked(lambda q, g: np.full(len(q), np.inf), x[:3], None)
+        raise AssertionError("infinite prediction accepted")
+    except RuntimeError:
+        pass
+    log.append(f"OK 1 fold isolation + brute-force refit + clipping ({checked} candidate x budget cases, "
+               f"incl. {sorted(required)}); +inf prediction raises before clipping")
 
     # 2. first budget and non-collinearity
     x5 = x[:5]
@@ -1006,14 +1140,26 @@ def selftest():
     assert len(ops[0]["err"]["L-DIRECT"]) == len(K_GRID)
     log.append("OK 3 degenerate bank rmax=0 -> L-REP falls back to G-GEN; L-DIRECT runs")
 
-    # 4. bank isolation
-    _, ops_a = run_focal("selftest|isolation", old, new, {"CTRL-IND": bank}, False, False, n_eval=1)
-    perturbed = [(lambda f: (lambda q: 0.2 + 0.6 * f(q)))(f) for f in old]
-    _, ops_b = run_focal("selftest|isolation", perturbed, new, {"CTRL-IND": bank}, False, False, n_eval=1)
-    assert ops_a[0]["err"]["CTRL-IND"] == ops_b[0]["err"]["CTRL-IND"]
-    assert ops_a[0]["route"]["CTRL-IND"] == ops_b[0]["route"]["CTRL-IND"]
-    assert ops_a[0]["err"]["L-REP"] != ops_b[0]["err"]["L-REP"]
-    log.append("OK 4 donor-arm curves bitwise unchanged when focal old operations change")
+    # 4. bank isolation through the structured assembly and evaluation path
+    life, dops, meta = assemble_structured(_SelftestWorld(), SELFTEST_ID, 0)
+    assert meta["diff"] and meta["diff"][1] != life["family"] and meta["same"] and meta["same"][1] == life["family"]
+    assert len(dops["CTRL-IND"]) == N_OLD and not any(op in life["old"] for ops in dops.values() for op in ops)
+    donor_ops = {"CTRL-DIFF": [_analytic(0.4, 1.1, c) for c in (0.0, 0.9, 1.8, 2.7, 3.6, 4.5)],
+                 "CTRL-SAME": [_analytic(1.0, 0.6, c) for c in (0.2, 0.9, 1.6, 2.3, 3.0, 3.7)],
+                 "CTRL-IND": [_analytic(a, b, 0.3) for a, b in ((0.3, 1.2), (1.4, 0.2), (0.8, 0.8), (0.2, 0.5),
+                                                               (1.1, 1.3), (0.6, 0.1))]}
+    life_a = {"old": old, "new": new, "family": "selftest"}
+    life_b = {"old": [_analytic(0.2, 1.3, c) for c in (0.0, 0.7, 1.4, 2.1, 2.8, 3.5)], "new": new, "family": "selftest"}
+    _, donors_a, ops_a = evaluate_structured("selftest|isolation", life_a, donor_ops, n_eval=1, keep_pred=True)
+    _, donors_b, ops_b = evaluate_structured("selftest|isolation", life_b, donor_ops, n_eval=1, keep_pred=True)
+    for arm in ("CTRL-DIFF", "CTRL-SAME", "CTRL-IND"):
+        fa, fb = eval_features(donors_a[arm]), eval_features(donors_b[arm])
+        assert all(np.array_equal(fa[key], fb[key]) for key in ("M", "mbar", "Z")), arm
+        assert all(np.array_equal(p, q) for p, q in zip(ops_a[0]["pred"][arm], ops_b[0]["pred"][arm])), arm
+        assert ops_a[0]["route"][arm] == ops_b[0]["route"][arm], arm
+    assert any(not np.array_equal(p, q) for p, q in zip(ops_a[0]["pred"]["L-REP"], ops_b[0]["pred"]["L-REP"]))
+    log.append("OK 4 donor matching on a synthetic world; DIFF/SAME/IND bank features and full EVAL predictions "
+               "bitwise unchanged when the focal old operations change (L-REP changes)")
 
     # 5. ILR invariants
     ones = np.ones(len(K_GRID))
@@ -1043,13 +1189,26 @@ def selftest():
         raise AssertionError("NaN accepted")
     except RuntimeError:
         pass
-    assert _mock_supervise("quick") == "VERDICT: PASS"
-    assert _mock_supervise("burn", early_stop=1.5) == "VERDICT: INVALID/INCOMPLETE (cpu_stop)"
-    assert _mock_supervise("late", early_stop=1.5) == "VERDICT: INVALID/INCOMPLETE (cpu_stop)"
-    assert _mock_supervise("burn", user_limit=1.0, early_stop=30.0).startswith("VERDICT: INVALID/INCOMPLETE (worker_exit_")
-    assert _mock_supervise("quick", publish_cap=0.0) == "VERDICT: INVALID/INCOMPLETE (over_budget)"
-    log.append("OK 6 verdict branches (PASS, harm block, CONTROL_FAILURE, K1-K4, n_D=17, NaN) and single-record "
-               "supervisor publication (normal, cpu_stop, late result, job quota, over_budget)")
+    assert _mock_supervise("quick")["final"] == "VERDICT: PASS"
+    assert _mock_supervise("quick", render_fn=_burn_render(0.0), publish_cap=2.0)["final"] == "VERDICT: PASS"
+    assert (_mock_supervise("quick", render_fn=_burn_render(2.5), publish_cap=2.0)["final"]
+            == "VERDICT: INVALID/INCOMPLETE (over_budget)")
+    assert _mock_supervise("quick", publish_cap=0.0)["final"] == "VERDICT: INVALID/INCOMPLETE (over_budget)"
+    assert _mock_supervise("burn", early_stop=1.5)["final"] == "VERDICT: INVALID/INCOMPLETE (cpu_stop)"
+    late = _mock_supervise("late", early_stop=1.5)
+    assert late["final"] == "VERDICT: INVALID/INCOMPLETE (cpu_stop)" and late["present_at_kill"] is True
+    quota = _mock_supervise("burn", user_limit=1.0, early_stop=30.0)
+    assert quota["final"] == "VERDICT: INVALID/INCOMPLETE (job_user_quota)"
+    assert _mock_supervise("crash")["final"] == "VERDICT: INVALID/INCOMPLETE (worker_exit_1)"
+    direct = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "worker", "dev",
+                             os.path.join(tempfile.gettempdir(), "kill_rep_direct.json"), "direct"],
+                            capture_output=True, text=True)
+    assert direct.returncode != 0 and "supervisor job" in direct.stderr
+    log.append("OK 6 verdict branches (PASS, harm block, CONTROL_FAILURE, K1-K4, n_D=17, NaN); single-record "
+               "supervisor publication: normal, render crossing the cap -> over_budget, cap exceeded at entry, "
+               "cpu_stop, result written before kill -> not published, job quota -> job_user_quota "
+               f"(1.0 s quota terminated at user {quota['user']:.2f} s), worker exception -> worker_exit_1, "
+               "direct worker outside the job refused")
 
     # 7. seeds
     log.append(f"OK 7 seed blocks disjoint, outside prior assignments, derive_seed injective ({seed_collision_check()} ids)")
@@ -1089,7 +1248,7 @@ def main(argv):
         ids = list(VALIDATE_IDS)
         print(snapshot_digest(eval_snapshot(importlib.import_module(argv[1]), ids), ids))
         return 0
-    if mode in ("burn", "quick", "late") and len(argv) == 3:
+    if mode in ("burn", "quick", "late", "crash") and len(argv) == 3:
         return mock_worker(mode, *argv[1:])
     print(__doc__, file=sys.stderr)
     return 2
