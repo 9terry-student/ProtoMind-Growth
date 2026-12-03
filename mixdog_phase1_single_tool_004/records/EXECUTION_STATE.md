@@ -30,7 +30,7 @@
 | KILL-REP 사전등록 | 완료(`1c93064`, 원격 일치) | `HYPOTHESES_AND_VERDICTS.md` H-REP, `docs/04` §6.7 |
 | KILL-REP 주 실행 | 완료. **PASS** (G +2.544, D +2.618, I +2.386, NULL −0.006, 해악 0/96·1/64) | `kill_rep_main_output.txt`, H-REP |
 | KILL-REP 결과 독립 검토 | 완료. **VALID** (근사 재사용에 유리한 분포, 구성상 보장은 아님) | 감사 §18 |
-| 단계 D 설계 | 초안 NOT_READY(감사 §19) 뒤 개정 1판(`H-REC`/`KILL-REC`) 작성, 같은 검토자 재검토 중 | `docs/05`, I-013, I-014 |
+| 단계 D 설계 | 초안·개정 1판 NOT_READY(감사 §19–§20) 뒤 개정 2판(`H-REC`/`KILL-REC`) 작성, 같은 검토자 재검토 중 | `docs/05`, I-013–I-015 |
 | 단계 D–E, 최종 보고, Drive 보존 | 시작 안 함 | — |
 
 - **자원**: 계측 0.286244 CPU-h, 추정 ≤0.048, 예약 0. 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
