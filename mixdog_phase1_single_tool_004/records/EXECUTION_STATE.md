@@ -38,7 +38,7 @@
 | KILL-REC 주 실행 독립 결과 검토 | 완료. **VALID**(원시 재계산 일치) | 감사 §23 |
 | KILL-REC 후속 1회(`2407000`) | 완료. **PASS**(NI +0.000 [0, 0.417], TRIV −1.966 [−2.380, −1.634], D +1.924 [1.078, 2.124], I +0.667 [0.027, 1.610], NH +0.798, 해악 3/384·10/256). 독립 결과 검토 **VALID**, 과학적 무게 낮음(회당 KILL 확률 0) | H-REC, 감사 §24 |
 | 개봉 분석(§7.3 span 특성화) | 완료. 잔차비 중앙값 D 7.6e−14·2.7e−11, v4 6.5e−5 | `span_characterization_d_output.txt` |
-| 최종 보고, GitHub·Drive 보존 | 최종 보고 작성, `SHA256SUMS.txt` 생성, 이 파일을 담은 커밋을 push한다. Drive 미러·ZIP(`FINAL/P1ST004_FINAL_<커밋>`)의 대조 결과는 미러 직후 빈 기록 커밋 메시지에 남긴다(패키지 바이트를 미러와 같게 유지) | `docs/06_P1ST004_FINAL_REPORT_KO.md`, `records/SHA256SUMS.txt` |
+| 최종 보고, GitHub·Drive 보존 | 1차 보존 `f28a3f6`의 원격 대조에서 줄바꿈 변환으로 출력 파일 14개가 GitHub 사본과 바이트가 달랐다(Z-017). 패키지 `.gitattributes`(`* -text`)로 바이트 그대로 다시 저장하고 `SHA256SUMS.txt`를 다시 만들었다. 이 파일을 담은 커밋을 push하고, GitHub 새 사본 대조와 Drive 미러·ZIP(`FINAL/P1ST004_FINAL_<커밋>`) 대조 결과는 미러 직후 빈 기록 커밋 메시지에 남긴다. `FINAL/P1ST004_FINAL_f28a3f6`(및 ZIP)은 대체된 1차 미러로 보존한다 | `docs/06_P1ST004_FINAL_REPORT_KO.md`, `records/SHA256SUMS.txt`, Z-017 |
 
-- **자원**: 계측 `0.434796` CPU-h, 추정 `≤0.086`, 예약 `0`. 내부 계획 예산은 `2.0`이다. gradient `0`, GPU `0`, 유료 API `0`.
+- **자원**: 계측 `0.434827` CPU-h, 추정 `≤0.089`, 예약 `0`. 내부 계획 예산은 `2.0`이다. gradient `0`, GPU `0`, 유료 API `0`.
 - **환경 장애**: 기본 셸 도구가 간헐적으로 시작에 실패한다(`pwsh.exe` spawn 30초 시간 초과). 수치 실행은 Lead가 세션 터미널에서 대신하고, 에이전트는 읽기·문서·코드 작성만 수행한다.

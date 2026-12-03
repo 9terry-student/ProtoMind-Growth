@@ -153,18 +153,18 @@ PROJECT PROTOMIND · NOUS-JEPA · 2026-12-03 (UTC)
 | 항목 | 값 |
 |---|---|
 | 계측 CPU (원장 `records/CPU_GPU_LEDGER.md`) | **0.434827 CPU-h** |
-| 추정 (계측 장치 없는 프로브, 하위 프로세스) | ≤ 0.086 CPU-h |
+| 추정 (계측 장치 없는 프로브, 하위 프로세스, 보존 검증) | ≤ 0.089 CPU-h |
 | 내부 계획 예산 (사용자 승인 아님) | 2.0 CPU-h |
 | 사용자 하드 상한 | 변경·사용 없음 |
 | gradient step / GPU / 유료 API | 0 / 0 / 0 |
 
-- 실패, 중단, 재시도, 실패한 DEV(KILL-REC DEV 1차 INVALID 0.024 CPU-h 등)는 모두 원장과 `records/FAILURE_AND_COST_LOG.md`(Z-001–Z-016)에 남겼다.
+- 실패, 중단, 재시도, 실패한 DEV(KILL-REC DEV 1차 INVALID 0.024 CPU-h 등)는 모두 원장과 `records/FAILURE_AND_COST_LOG.md`(Z-001–Z-017)에 남겼다.
 
 ## 10. 보존과 재현
 
 - **GitHub**: `https://github.com/9terry-student/ProtoMind-Growth`, 브랜치 `research/nous-jepa-phase1-single-tool-004`. 이 보고서 직전 HEAD는 `496a434`이고, 보고서를 담은 커밋은 `git log`로 확인한다.
 - **Drive**: `Claude outputs/MIXDOG/NOUS_JEPA_PHASE1_SINGLE_TOOL_004/FINAL/`에 이 보고서를 담은 커밋의 패키지 미러와 실행 가능한 ZIP을 둔다. 폴더 이름에 커밋 해시를 붙인다. 미러와 패키지 바이트를 같게 유지하려고, 파일 대조 결과는 패키지 파일을 고치지 않고 미러 직후의 빈 기록 커밋 메시지에 남긴다.
-- **무결성**: `records/SHA256SUMS.txt`가 패키지 전체 파일의 SHA-256을 담는다.
+- **무결성**: `records/SHA256SUMS.txt`가 패키지 전체 파일의 SHA-256을 담는다. 패키지의 `.gitattributes`(`* -text`)로 줄바꿈 변환을 끄고, 파일을 쓰인 바이트 그대로 GitHub에 저장한다. 1차 보존 대조에서 출력 파일 14개가 CRLF/LF 변환으로 GitHub 사본과 어긋난 것을 발견해 고쳤다(Z-017).
 - **주요 동결 해시**:
   - D 하네스 사전등록본 `8d7aef8f…3d71879f`(`a48332b`), 후속본 `e854ef26…03871544`(`f496ecf`, 시드 한 줄만 다름).
   - v4 하네스 `2a1abdf8…ddda11`.
