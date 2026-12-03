@@ -24,6 +24,7 @@ import json
 import math
 import sys
 import time
+from fractions import Fraction
 
 import numpy as np
 from scipy.interpolate import PchipInterpolator
@@ -40,7 +41,10 @@ X_OLD = np.linspace(0.0, 1.0, N_OLD)
 K_GRID = (2, 3, 4, 5, 6, 8, 10, 12, 16)
 EPS, EPS_SECONDARY = 1e-3, 1e-2
 Q_BEYOND = K_GRID[-1] + 1
-N_MIN_CTRL, SPECIFIC = 18, 2.0 ** -0.5
+N_MIN_CTRL = 18
+# Thresholds c are stored as exact c**2 so that discrete-budget ties are judged without rounding.
+HALF2, ONE2, KILL2, SPECIFIC2 = Fraction(1, 4), Fraction(1), Fraction(16, 25), Fraction(1, 2)
+HARM, H_MAX = Fraction(3, 2), Fraction(1, 5)
 MAX_POLY = 10
 EVAL = np.linspace(0.0, 1.0, 401)
 DENSE = np.linspace(0.0, 1.0, 2001)
@@ -311,17 +315,23 @@ def q_needed(curve, eps):
     return q
 
 
-def log_ratio_bounds(qa, qb):
-    """Bounds on log(Q_a/Q_b) over every completion of censored values beyond the grid."""
-    return np.log(min(qa, Q_BEYOND)) - np.log(qb), np.log(qa) - np.log(min(qb, Q_BEYOND))
+def ratio_bounds(qa, qb):
+    """Exact bounds on Q_a/Q_b over every completion of censored values beyond the grid."""
+    lo = Fraction(min(qa, Q_BEYOND), qb) if math.isfinite(qb) else Fraction(0)
+    hi = Fraction(qa, min(qb, Q_BEYOND)) if math.isfinite(qa) else math.inf
+    return lo, hi
 
 
 def lifetime_bounds(life, a, b, eps):
-    """(lo, hi) of the lifetime's geometric mean of Q_a/Q_b; None when either arm is absent."""
+    """Exact (lo, hi) of R = prod over the lifetime's m new ops of Q_a/Q_b, i.e. g**m for the
+    geometric mean g; None when either arm is absent."""
     if a not in life["ops"][0] or b not in life["ops"][0]:
         return None
-    lr = np.array([log_ratio_bounds(q_needed(op[a], eps), q_needed(op[b], eps)) for op in life["ops"]])
-    return np.exp(lr.mean(axis=0))
+    lo, hi = Fraction(1), Fraction(1)
+    for op in life["ops"]:
+        rl, rh = ratio_bounds(q_needed(op[a], eps), q_needed(op[b], eps))
+        lo, hi = lo * rl, hi * rh
+    return lo, hi
 
 
 def median_ci_rank(n):
@@ -336,40 +346,68 @@ def median_ci_rank(n):
 
 
 def contrast(lives, a, b, eps):
-    """Paired lifetime contrast Q_a/Q_b: medians and CI ends from the lower bounds (lo) and the
-    upper bounds (hi); PASS-type gates read hi, KILL-type gates read lo."""
+    """Paired lifetime contrast Q_a/Q_b kept exact: sorted lifetime values R = g**m from the
+    lower (lo) and upper (hi) bounds; PASS-type gates read hi, KILL-type gates read lo."""
     v = [x for x in (lifetime_bounds(l, a, b, eps) for l in lives) if x is not None]
-    n, k = len(v), median_ci_rank(len(v))
-    if k == 0:
-        return {"n": n, "med_lo": np.nan, "med_hi": np.nan, "ci_lo": 0.0, "ci_hi": np.inf}
-    lo, hi = np.sort([x[0] for x in v]), np.sort([x[1] for x in v])
-    return {"n": n, "med_lo": float(np.median(lo)), "med_hi": float(np.median(hi)),
-            "ci_lo": float(lo[k - 1]), "ci_hi": float(hi[n - k])}
+    return {"n": len(v), "k": median_ci_rank(len(v)), "m": len(lives[0]["ops"]),
+            "lo": sorted(x[0] for x in v), "hi": sorted(x[1] for x in v)}
+
+
+def _mid(v):
+    """Product of the two middle values: the squared log-scale midpoint, i.e. median**2 in R."""
+    return v[(len(v) - 1) // 2] * v[len(v) // 2]
+
+
+def median_le(c, c2):
+    return c["n"] > 0 and _mid(c["hi"]) <= c2 ** c["m"]
+
+
+def ci_hi_lt(c, c2):
+    return c["k"] > 0 and c["hi"][c["n"] - c["k"]] ** 2 < c2 ** c["m"]
+
+
+def ci_lo_ge(c, c2):
+    return c["k"] > 0 and c["lo"][c["k"] - 1] ** 2 >= c2 ** c["m"]
+
+
+def readable(c):
+    """Float view of a contrast on the geometric-mean scale g, for reports only."""
+    n, k, m = c["n"], c["k"], c["m"]
+    if n == 0:
+        return {"n": 0}
+    g = lambda r, p: float(r) ** (1.0 / p)
+    return {"n": n, "med_lo": g(_mid(c["lo"]), 2 * m), "med_hi": g(_mid(c["hi"]), 2 * m),
+            "ci_lo": g(c["lo"][k - 1], m) if k else 0.0, "ci_hi": g(c["hi"][n - k], m) if k else math.inf}
 
 
 def summarize(lives, eps):
     ops = [op for l in lives for op in l["ops"]]
-    q = {a: np.array([q_needed(op[a], eps) for op in ops]) for a in ("gen", "know")}
-    lr = np.array([log_ratio_bounds(qa, qb) for qa, qb in zip(q["know"], q["gen"])])
+    q = {a: [q_needed(op[a], eps) for op in ops] for a in ("gen", "know")}
+    r = [ratio_bounds(qa, qb) for qa, qb in zip(q["know"], q["gen"])]
     return {"eps": eps,
             "know_vs_gen": contrast(lives, "know", "gen", eps),
             "know_vs_diff": contrast(lives, "know", "know_diff", eps),
             "know_vs_same": contrast(lives, "know", "know_same", eps),
             "know_vs_noeq": contrast(lives, "know", "noeq", eps),
-            "H_hi": float(np.mean(lr[:, 1] >= np.log(1.5))),
-            "H_lo": float(np.mean(lr[:, 0] >= np.log(1.5))),
+            "H_hi": Fraction(sum(hi >= HARM for _, hi in r), len(r)),
+            "H_lo": Fraction(sum(lo >= HARM for lo, _ in r), len(r)),
             "median_Q_gen": float(np.median(q["gen"])), "median_Q_know": float(np.median(q["know"])),
             "censored_gen": float(np.mean(np.isinf(q["gen"]))),
             "censored_know": float(np.mean(np.isinf(q["know"])))}
 
 
+def readable_summary(s):
+    return {key: readable(v) if isinstance(v, dict) else float(v) if isinstance(v, Fraction) else v
+            for key, v in s.items()}
+
+
 def verdict(s):
     g, d = s["know_vs_gen"], s["know_vs_diff"]
     covered = d["n"] >= N_MIN_CTRL
-    if (g["med_hi"] <= 0.5 and g["ci_hi"] < 1.0 and s["H_hi"] <= 0.2
-            and covered and d["med_hi"] <= SPECIFIC and d["ci_hi"] < 1.0):
+    if (median_le(g, HALF2) and ci_hi_lt(g, ONE2) and s["H_hi"] <= H_MAX
+            and covered and median_le(d, SPECIFIC2) and ci_hi_lt(d, ONE2)):
         return "PASS"
-    if g["ci_lo"] >= 0.8 or (covered and d["ci_lo"] >= 0.8):
+    if ci_lo_ge(g, KILL2) or (covered and ci_lo_ge(d, KILL2)):
         return "KILL"
     return "INCONCLUSIVE"
 
@@ -383,14 +421,12 @@ def report(lives, registered):
             err, kind, name = op["know"][i]
             print(f"  new{j}", json.dumps(qs), f"know@k={K_GRID[i]}", kind, name, f"{err:.2e}")
     for eps in (EPS, EPS_SECONDARY):
-        print("PRIMARY" if eps == EPS else "SECONDARY", json.dumps(summarize(lives, eps)))
+        print("PRIMARY" if eps == EPS else "SECONDARY", json.dumps(readable_summary(summarize(lives, eps))))
         for f in sorted({l["family"] for l in lives}):
             sub = [l for l in lives if l["family"] == f]
-            med = {}
-            for a in ("know", "noeq", "know_same", "know_diff"):
-                v = [x for x in (lifetime_bounds(l, a, "gen", eps) for l in sub) if x is not None]
-                med[a] = [round(float(np.median(c)), 4) for c in zip(*v)] if v else None
-            print(" family", eps, f, "n", len(sub), "median [lo, hi] vs gen", json.dumps(med))
+            med = {a: readable(contrast(sub, a, "gen", eps)) for a in ("know", "noeq", "know_same", "know_diff")}
+            print(" family", eps, f, "n", len(sub), "median [lo, hi] vs gen", json.dumps(
+                {a: [round(c["med_lo"], 4), round(c["med_hi"], 4)] if c["n"] else None for a, c in med.items()}))
     for i, k in enumerate(K_GRID):
         kinds = [op["know"][i][1] for l in lives for op in l["ops"]]
         print(" know_selected_kinds k", k, json.dumps({c: kinds.count(c) for c in sorted(set(kinds))}))
@@ -449,7 +485,9 @@ def selftest():
     assert median_ci_rank(24) == 7 and median_ci_rank(18) == 5 and median_ci_rank(5) == 0
 
     def life(**qs):
-        return {"ops": [{a: [(0.0 if k >= q else 1.0, "", "") for k in K_GRID] for a, q in qs.items()}] * 4}
+        per_op = {a: q if isinstance(q, list) else [q] * 4 for a, q in qs.items()}
+        return {"ops": [{a: [(0.0 if k >= q[j] else 1.0, "", "") for k in K_GRID] for a, q in per_op.items()}
+                        for j in range(4)]}
 
     def judged(lives):
         return verdict(summarize(lives, 1e-3))
@@ -460,6 +498,10 @@ def selftest():
     assert judged([life(gen=8, know=2, know_diff=4)] * 24) == "PASS"
     assert judged([life(gen=8, know=8)] * 24) == "KILL"
     assert judged([life(gen=8, know=2, know_diff=4)] * 17 + [life(gen=8, know=2)] * 7) == "INCONCLUSIVE"
+    # inclusive boundaries on exact ties: G = 1/2 and D = 2**-1/2 pass, G = 4/5 kills
+    assert judged([life(gen=8, know=4, know_diff=[8, 8, 4, 4])] * 24) == "PASS"
+    assert judged([life(gen=5, know=4)] * 24) == "KILL"
+    assert judged([life(gen=8, know=4, know_diff=[8, 6, 4, 4])] * 24) == "INCONCLUSIVE"
     print("selftest OK")
 
 
