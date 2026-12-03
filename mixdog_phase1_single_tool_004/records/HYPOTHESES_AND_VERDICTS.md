@@ -11,6 +11,17 @@
   - 명령: `python -B experiments/kill_probes/kill_tr_tool_knowledge_reuse.py main`. 출력은 `kill_tr_main_output.txt`.
 - **판정 요약** (원본은 §5): PASS는 G.med_hi ≤ ½, G.ci_hi < 1, H_hi ≤ 1/5, n_D ≥ 18, D.med_hi ≤ 2^−1/2, D.ci_hi < 1. KILL은 G.ci_lo ≥ 4/5 또는 (n_D ≥ 18이고 D.ci_lo ≥ 4/5). 그 밖은 INCONCLUSIVE. 비교는 모두 정확한 유리수 연산이다.
 - **Lead 사전 예측**: KILL 또는 INCONCLUSIVE 쪽이다. DEV(Lead 세계)에서 1차원 매끄러운 정확 함수는 G-GEN이 약 8점으로 1e−3에 도달했고, 지식 재사용 이득은 5–10%였다. 블라인드 세계에서도 일반 학습이 충분히 강할 가능성이 크다고 본다. 다만 블라인드 세계의 구조는 모르므로 불확실하다.
+- **주 실행**: 사전등록 커밋 `38444f5`(원격 일치 확인) 이후 Lead 터미널에서 실행했다. 하네스 해시가 등록값과 같음을 실행 직전에 확인했다. exit 0, CPU 142.58 s. 원시 출력은 `experiments/kill_probes/kill_tr_main_output.txt`이고 SHA-256은 `e4ebe49ad7c387ac1e09bc0a2826b3887994bb3769756e1783ed1a196978a034`이다. 생애마다 질의 396회, 대조 24/24생애.
+- **판정: INCONCLUSIVE** (코드가 등록 규칙으로 산출)
+  - 주 ε = 1e−3: G med [0.0, 0.8], ci [0, ∞). D med [0.0, 0.8], ci [0, ∞). S med [0.0, 0.8]. H_hi 0.406, H_lo 0.
+  - Q 중앙값: G-GEN 16, L-KNOW 5. 중도절단 비율: G-GEN 0.448, L-KNOW 0.406.
+  - C(L-KNOW, L-NOEQ) = 1.0. 등식(pure_chain)은 필요 질의 수를 바꾼 연산이 하나도 없었다.
+  - PASS 실패 조건: G.med_hi 0.8 > ½, G.ci_hi = ∞, H_hi 0.406 > 0.2. KILL 실패 조건: G.ci_lo = 0, D.ci_lo = 0.
+- **보조 보고** (사전 고정된 판정 무관 항목, 판정을 바꾸지 않는다):
+  - ε = 1e−2: G med [0.375, 0.457], ci [0.201, 0.783]. D med [0.371, 0.474], ci [0.201, 0.728]. S med [0.358, 0.579], ci [0.201, 0.931]. H_hi 0.104, H_lo 0. Q 중앙값 10 / 4. 중도절단 0.240 / 0.104.
+  - 가족별(`EVALUATOR_ONLY`) 1e−3 중앙값 [lo, hi] vs G-GEN: piecewise(10생애) L-KNOW [0, ∞), power(6) [0.8, 0.8], wave(8) [0.323, 0.323]. KNOW-SAME과 KNOW-DIFF는 세 가족 모두 약 1.0이다.
+  - 예산별 L-KNOW 선택 유형: k ≥ 4에서 `feature`(학습한 연산 1–2개의 아핀·GP 판독)가 96개 연산 중 81–96개다.
+- **결과별 후속** (사전 고정, `docs/03` §5): D로 가지 않는다. 후속 1회(시드 `2400400–2400423`)를 할지는 결과 독립 검토 후 결정한다. 그때까지 생성기 봉인을 유지한다.
 
 ## H-AF — 앵커 제거 시 행동 유래 좌표의 재사용 이득 (kill 프로브, 비보고, 탐색적 결정 실험)
 
