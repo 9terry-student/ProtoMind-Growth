@@ -1,6 +1,6 @@
 # P1ST-004 실행 상태 (`EXECUTION_STATE`)
 
-- **갱신 시점**: 2026-12-03 UTC. KILL-REP 하네스가 4차 검토에서 READY_TO_PREREGISTER를 받았다. H-REP 사전등록(하네스 SHA-256 `2a1abdf8…ddda11`)을 커밋한다. 원격 일치를 확인한 뒤 블라인드 주 실행을 한다.
+- **갱신 시점**: 2026-12-03 UTC. H-REP 사전등록 `1c93064` 뒤 KILL-REP 블라인드 주 실행이 **PASS**(78.17 s)로 끝났다. 새 검토자의 독립 결과 검토를 기다린다. 사전 규칙에 따라 PASS면 단계 D로 간다.
 - **블라인드 규칙**: `experiments/kill_probes/blind_tool_worlds_v4.py`(SHA-256 `2bcd5bba…78180f`)와 `blind_tool_worlds_v4_rationale.md`(`df2bc41e…028fa87`)는 KILL-REP 주 실행(및 INCONCLUSIVE 시 후속 1회)이 끝날 때까지 Lead와 검토자 모두 열지 않는다. v3 생성기 `blind_tool_worlds.py`는 이미 개봉했다(I-010).
 - **브랜치·HEAD**: `research/nous-jepa-phase1-single-tool-004`. 이 파일을 갱신하기 전에 마지막으로 확인한 원격 일치 HEAD는 `f9cfbb7`이다. 그 이후 기록 커밋은 `git log`와 `ls-remote`로 확인한다. 분기점은 `cb89ff4`(P1ST-003 최종)이다.
 - **단계**: A–C(설계)에 머물러 있다. 단계 D(구현)에는 들어가지 않았다.
@@ -27,9 +27,10 @@
 | v4 설계 | `docs/04` 개정 4판 READY_TO_IMPLEMENT(감사 §9–§13) | 감사 §13 |
 | 두 번째 블라인드 생성기 | 작성, 블라인드 감사 OK, `validate` OK, 봉인 해시 동결(열람 금지) | 감사 §14 |
 | KILL-REP 하네스 | 구현 완료. DEV 판정 INCONCLUSIVE(P7, 비구속). 하네스 검토 1차 NOT_READY(감사 §15) → `f436d1d`, 2차 NOT_READY(감사 §16) → `f9cfbb7`(DEV 재현), 3차 NOT_READY(감사 §17) → `306fb93`, 4차 **READY_TO_PREREGISTER**. 동결 상수 반영 후 selftest 8/8, `check_seal() = True`. U = 471 s. P7·NULL·시드·문턱은 바꾸지 않음 | I-011, 감사 §15–§17 |
-| KILL-REP 사전등록 | 커밋 중(H-REP, `docs/04` §6.7) | `HYPOTHESES_AND_VERDICTS.md` H-REP |
-| KILL-REP 주 실행 | 사전등록 원격 일치 확인 뒤 실행 예정(예약 ≤0.15 CPU-h) | — |
+| KILL-REP 사전등록 | 완료(`1c93064`, 원격 일치) | `HYPOTHESES_AND_VERDICTS.md` H-REP, `docs/04` §6.7 |
+| KILL-REP 주 실행 | 완료. **PASS** (G +2.544, D +2.618, I +2.386, NULL −0.006, 해악 0/96·1/64) | `kill_rep_main_output.txt`, H-REP |
+| KILL-REP 결과 독립 검토 | 진행 중(새 검토자) | — |
 | 단계 D–E, 최종 보고, Drive 보존 | 시작 안 함 | — |
 
-- **자원**: 계측 0.264530 CPU-h, 추정 ≤0.047, 예약 0.15(주 실행). 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
+- **자원**: 계측 0.286244 CPU-h, 추정 ≤0.048, 예약 0. 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
 - **환경 장애**: 기본 셸 도구가 간헐적으로 시작에 실패한다(`pwsh.exe` spawn 30초 시간 초과). 수치 실행은 Lead가 세션 터미널에서 대신하고, 에이전트는 읽기·문서·코드 작성만 수행한다.
