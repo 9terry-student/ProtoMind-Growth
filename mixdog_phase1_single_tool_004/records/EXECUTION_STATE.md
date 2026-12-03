@@ -1,8 +1,8 @@
 # P1ST-004 실행 상태 (`EXECUTION_STATE`)
 
-- **갱신 시점**: 2026-12-03 UTC. 2차 검토 P0(감사 §5) 반영으로 `KILL-CR`을 블라인드 미실행 상태로 폐기하고 `KILL-TR`로 재설계·DEV smoke 완료, 독립 반박 검토 의뢰 직전이다.
+- **갱신 시점**: 2026-12-03 UTC. KILL-TR 개정 2판 검토(감사 §6, NOT_READY)를 반영해 개정 3판을 만들었다. selftest와 DEV smoke를 끝냈고, 수정분 재검토를 의뢰하기 직전이다.
 - **블라인드 규칙**: `experiments/kill_probes/blind_tool_worlds.py`(SHA-256 `b29de0a9…cada538`)는 KILL-TR 주 실행(및 INCONCLUSIVE 시 후속 1회)이 끝날 때까지 Lead와 검토자 모두 열지 않는다. 인터페이스 점검 출력(8/8 OK)만 확인했다.
-- **브랜치·HEAD**: `research/nous-jepa-phase1-single-tool-004`. 이 파일을 갱신하기 전에 마지막으로 확인한 원격 일치 HEAD는 `b58ed5d`이다. 그 이후 기록 커밋은 `git log`와 `ls-remote`로 확인한다. 분기점은 `cb89ff4`(P1ST-003 최종)이다.
+- **브랜치·HEAD**: `research/nous-jepa-phase1-single-tool-004`. 이 파일을 갱신하기 전에 마지막으로 확인한 원격 일치 HEAD는 `a5b20fa`이다. 그 이후 기록 커밋은 `git log`와 `ls-remote`로 확인한다. 분기점은 `cb89ff4`(P1ST-003 최종)이다.
 - **단계**: A–C(설계)에 머물러 있다. 단계 D(구현)에는 들어가지 않았다.
 
 | 항목 | 상태 | 근거 |
@@ -16,9 +16,10 @@
 | 기초 설계 v3 전환 자문 (`p1st004-pivot-design`) | 실패 2회(502, 무응답), 산출물 없음 | I-006 |
 | 블라인드 세계 생성기 `blind_tool_worlds.py` (`p1st004-blind-worlds`) | 작성 완료, 인터페이스 8/8 OK, SHA-256 고정. **Lead·검토자 미열람** | I-006 |
 | v3 초안·개정 1판(`KILL-CR`) 및 1·2차 검토(`p1st004-v3-review`) | 완료. 2차 P0(명제 P-1)로 블라인드 미실행 폐기(`b58ed5d` 보존) | 감사 §4·§5, I-007 |
-| v3 개정 2판(`KILL-TR`, `docs/03`, `kill_tr_tool_knowledge_reuse.py`) | 작성·selftest·DEV smoke(`50.17 s`) 완료. **독립 반박 검토 의뢰 직전** | I-007 |
-| KILL-TR 사전등록·주 실행 | 대기 (독립 검토 통과 후) | `docs/03` §5 |
+| v3 개정 2판(`KILL-TR`, `docs/03`, `kill_tr_tool_knowledge_reuse.py`) | 작성·selftest·DEV smoke(`50.17 s`) 완료(`a5b20fa`). 독립 검토 **NOT_READY**(P0 2, P1 2, P2 3) | 감사 §6, I-007 |
+| v3 개정 3판(KILL-TR: 중도절단 구간, 짝지은 D, 순서통계량 구간) | selftest(회귀 5건 포함)·DEV smoke(`57.45 s`) 완료. **수정분 재검토 의뢰** | 감사 §6, I-008 |
+| KILL-TR 사전등록·주 실행 | 대기 (재검토 통과 후) | `docs/03` §5 |
 | 단계 D–E, 최종 보고, Drive 보존 | 시작 안 함 | — |
 
-- **자원**: 계측 0.081153 CPU-h, 추정 ≤0.015, 예약 ≤0.15 (KILL-TR 주 실행). 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
+- **자원**: 계측 0.097125 CPU-h, 추정 ≤0.015, 예약 ≤0.15 (KILL-TR 주 실행). 내부 계획 예산은 2.0이다. gradient 0, GPU 0, 유료 API 0.
 - **환경 장애**: 기본 셸 도구가 간헐적으로 시작에 실패한다(`pwsh.exe` spawn 30초 시간 초과). 수치 실행은 Lead가 세션 터미널에서 대신하고, 에이전트는 읽기·문서·코드 작성만 수행한다.

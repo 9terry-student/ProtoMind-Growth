@@ -10,7 +10,7 @@ EVALUATOR_ONLY; "family" is used only to build the control libraries.
 Usage (repo root, never with python -O):
     python -B <this> selftest
     python -B <this> validate <module>   # interface check only, seeds 2400500-2400507
-    python -B <this> dev <module>        # DEV smoke, seeds 2400510-2400517, no verdict
+    python -B <this> dev dev_tool_worlds # DEV smoke, seeds 2400510-2400517, no verdict
     python -B <this> main                # registered run on the frozen blind module
 """
 import os
@@ -21,6 +21,7 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
 import hashlib
 import importlib
 import json
+import math
 import sys
 import time
 
@@ -32,12 +33,14 @@ sys.path.insert(0, HERE)
 
 BLIND_MODULE = "blind_tool_worlds"
 BLIND_SHA256 = "b29de0a9f9ad2e95c98e14c361a08a006850ab627f5741d7281c0f866cada538"
+DEV_MODULE = "dev_tool_worlds"
 
 N_OLD = 33
 X_OLD = np.linspace(0.0, 1.0, N_OLD)
 K_GRID = (2, 3, 4, 5, 6, 8, 10, 12, 16)
 EPS, EPS_SECONDARY = 1e-3, 1e-2
-Q_CENSORED = 32
+Q_BEYOND = K_GRID[-1] + 1
+N_MIN_CTRL, SPECIFIC = 18, 2.0 ** -0.5
 MAX_POLY = 10
 EVAL = np.linspace(0.0, 1.0, 401)
 DENSE = np.linspace(0.0, 1.0, 2001)
@@ -46,7 +49,6 @@ NUGGET = 1e-8
 POOL_PER_LIFE = 12
 MAIN_SEEDS = list(range(2400330, 2400354))
 MAIN_POOL = 2400700
-BOOT_SEED, N_BOOT = 2400390, 10000
 VALIDATE_SEEDS = list(range(2400500, 2400508))
 DEV_SEEDS = list(range(2400510, 2400518))
 DEV_POOL = 2400600
@@ -296,53 +298,78 @@ def run_lifetime(world, seed, ctrl_seeds):
 
 
 def q_needed(curve, eps):
-    """Smallest budget on K_GRID from which every larger budget also reaches RMSE <= eps."""
-    q = Q_CENSORED
-    for k, (err, _, _) in zip(reversed(K_GRID), reversed(curve)):
+    """Smallest budget on K_GRID from which every larger budget also reaches RMSE <= eps;
+    inf when the largest budget misses (censored: only Q >= Q_BEYOND is known)."""
+    errs = np.array([err for err, _, _ in curve])
+    if not np.all(np.isfinite(errs)):
+        raise RuntimeError("nonfinite RMSE on a scored curve")
+    q = np.inf
+    for k, err in zip(reversed(K_GRID), reversed(errs)):
         if err > eps:
             break
         q = k
     return q
 
 
-def lifetime_gm(life, a, b, eps):
-    if a not in life["ops"][0]:
-        return np.nan
-    return float(np.exp(np.mean([np.log(q_needed(op[a], eps) / q_needed(op[b], eps))
-                                 for op in life["ops"]])))
+def log_ratio_bounds(qa, qb):
+    """Bounds on log(Q_a/Q_b) over every completion of censored values beyond the grid."""
+    return np.log(min(qa, Q_BEYOND)) - np.log(qb), np.log(qa) - np.log(min(qb, Q_BEYOND))
+
+
+def lifetime_bounds(life, a, b, eps):
+    """(lo, hi) of the lifetime's geometric mean of Q_a/Q_b; None when either arm is absent."""
+    if a not in life["ops"][0] or b not in life["ops"][0]:
+        return None
+    lr = np.array([log_ratio_bounds(q_needed(op[a], eps), q_needed(op[b], eps)) for op in life["ops"]])
+    return np.exp(lr.mean(axis=0))
+
+
+def median_ci_rank(n):
+    """Largest k with P(Bin(n, 1/2) <= k - 1) <= 0.025, so [x_(k), x_(n-k+1)] is a
+    distribution-free 95% CI for the median; 0 when n is too small for one."""
+    k, cdf = 0, 0
+    while True:
+        cdf += math.comb(n, k)
+        if 40 * cdf > 2 ** n:
+            return k
+        k += 1
+
+
+def contrast(lives, a, b, eps):
+    """Paired lifetime contrast Q_a/Q_b: medians and CI ends from the lower bounds (lo) and the
+    upper bounds (hi); PASS-type gates read hi, KILL-type gates read lo."""
+    v = [x for x in (lifetime_bounds(l, a, b, eps) for l in lives) if x is not None]
+    n, k = len(v), median_ci_rank(len(v))
+    if k == 0:
+        return {"n": n, "med_lo": np.nan, "med_hi": np.nan, "ci_lo": 0.0, "ci_hi": np.inf}
+    lo, hi = np.sort([x[0] for x in v]), np.sort([x[1] for x in v])
+    return {"n": n, "med_lo": float(np.median(lo)), "med_hi": float(np.median(hi)),
+            "ci_lo": float(lo[k - 1]), "ci_hi": float(hi[n - k])}
 
 
 def summarize(lives, eps):
-    g = np.array([lifetime_gm(l, "know", "gen", eps) for l in lives])
-    M = float(np.median(g))
-    rng = np.random.default_rng(BOOT_SEED)
-    boots = np.median(g[rng.integers(0, len(g), size=(N_BOOT, len(g)))], axis=1)
-    lo, hi = np.percentile(boots, [2.5, 97.5])
-    helped = g <= 0.5
-
-    def reproduced(arm):
-        c = np.array([lifetime_gm(l, arm, "gen", eps) for l in lives])
-        m = helped & np.isfinite(c)
-        return (float(np.mean(c[m] <= 0.5)) if m.any() else float("nan")), int(m.sum())
-
-    F_diff, n_diff = reproduced("know_diff")
-    F_same, n_same = reproduced("know_same")
     ops = [op for l in lives for op in l["ops"]]
     q = {a: np.array([q_needed(op[a], eps) for op in ops]) for a in ("gen", "know")}
-    return {"eps": eps, "M": M, "CI_lo": float(min(lo, M)), "CI_hi": float(max(hi, M)),
-            "F_diff": F_diff, "n_helped_with_diff": n_diff, "F_same": F_same,
-            "n_helped_with_same": n_same, "n_helped": int(helped.sum()),
-            "H": float(np.mean(q["know"] >= 1.5 * q["gen"])),
-            "M_know_vs_noeq": float(np.median([lifetime_gm(l, "know", "noeq", eps) for l in lives])),
+    lr = np.array([log_ratio_bounds(qa, qb) for qa, qb in zip(q["know"], q["gen"])])
+    return {"eps": eps,
+            "know_vs_gen": contrast(lives, "know", "gen", eps),
+            "know_vs_diff": contrast(lives, "know", "know_diff", eps),
+            "know_vs_same": contrast(lives, "know", "know_same", eps),
+            "know_vs_noeq": contrast(lives, "know", "noeq", eps),
+            "H_hi": float(np.mean(lr[:, 1] >= np.log(1.5))),
+            "H_lo": float(np.mean(lr[:, 0] >= np.log(1.5))),
             "median_Q_gen": float(np.median(q["gen"])), "median_Q_know": float(np.median(q["know"])),
-            "censored_gen": float(np.mean(q["gen"] == Q_CENSORED)),
-            "censored_know": float(np.mean(q["know"] == Q_CENSORED))}
+            "censored_gen": float(np.mean(np.isinf(q["gen"]))),
+            "censored_know": float(np.mean(np.isinf(q["know"])))}
 
 
 def verdict(s):
-    if s["M"] <= 0.5 and s["CI_hi"] < 1.0 and s["H"] <= 0.2 and s["F_diff"] <= 0.2:
+    g, d = s["know_vs_gen"], s["know_vs_diff"]
+    covered = d["n"] >= N_MIN_CTRL
+    if (g["med_hi"] <= 0.5 and g["ci_hi"] < 1.0 and s["H_hi"] <= 0.2
+            and covered and d["med_hi"] <= SPECIFIC and d["ci_hi"] < 1.0):
         return "PASS"
-    if s["CI_lo"] >= 0.8 or s["F_diff"] >= 0.5:
+    if g["ci_lo"] >= 0.8 or (covered and d["ci_lo"] >= 0.8):
         return "KILL"
     return "INCONCLUSIVE"
 
@@ -356,18 +383,18 @@ def report(lives, registered):
             err, kind, name = op["know"][i]
             print(f"  new{j}", json.dumps(qs), f"know@k={K_GRID[i]}", kind, name, f"{err:.2e}")
     for eps in (EPS, EPS_SECONDARY):
-        s = summarize(lives, eps)
-        print("PRIMARY" if eps == EPS else "SECONDARY", json.dumps(s))
+        print("PRIMARY" if eps == EPS else "SECONDARY", json.dumps(summarize(lives, eps)))
         for f in sorted({l["family"] for l in lives}):
             sub = [l for l in lives if l["family"] == f]
-            print(" family", eps, f, "n", len(sub), json.dumps(
-                {a: round(float(np.nanmedian([lifetime_gm(l, a, "gen", eps) for l in sub])), 4)
-                 for a in ("know", "noeq", "know_same", "know_diff")}))
+            med = {}
+            for a in ("know", "noeq", "know_same", "know_diff"):
+                v = [x for x in (lifetime_bounds(l, a, "gen", eps) for l in sub) if x is not None]
+                med[a] = [round(float(np.median(c)), 4) for c in zip(*v)] if v else None
+            print(" family", eps, f, "n", len(sub), "median [lo, hi] vs gen", json.dumps(med))
     for i, k in enumerate(K_GRID):
         kinds = [op["know"][i][1] for l in lives for op in l["ops"]]
         print(" know_selected_kinds k", k, json.dumps({c: kinds.count(c) for c in sorted(set(kinds))}))
-    s = summarize(lives, EPS)
-    print("VERDICT" if registered else "DEV_ONLY_NO_VERDICT", verdict(s) if registered else json.dumps(s))
+    print("VERDICT " + verdict(summarize(lives, EPS)) if registered else "DEV_ONLY_NO_VERDICT")
 
 
 def validate(world, seeds):
@@ -413,7 +440,26 @@ def selftest():
     assert select(cands, ARM_KINDS["noeq"])["loo"] < 1e-9
     assert select(cands, ARM_KINDS["gen"])["loo"] > 1e-3
     errs = [(1.0, "", ""), (1e-4, "", ""), (1e-2, "", "")] + [(1e-4, "", "")] * 6
-    assert q_needed(errs, 1e-3) == 5 and q_needed(errs[1:] + [(1.0, "", "")], 1e-3) == Q_CENSORED
+    assert q_needed(errs, 1e-3) == 5 and q_needed(errs[1:] + [(1.0, "", "")], 1e-3) == np.inf
+    try:
+        q_needed(errs[:-1] + [(np.nan, "", "")], 1e-3)
+        raise AssertionError("NaN curve scored")
+    except RuntimeError:
+        pass
+    assert median_ci_rank(24) == 7 and median_ci_rank(18) == 5 and median_ci_rank(5) == 0
+
+    def life(**qs):
+        return {"ops": [{a: [(0.0 if k >= q else 1.0, "", "") for k in K_GRID] for a, q in qs.items()}] * 4}
+
+    def judged(lives):
+        return verdict(summarize(lives, 1e-3))
+
+    assert judged([life(gen=np.inf, know=16, know_diff=np.inf)] * 24) == "INCONCLUSIVE"
+    assert judged([life(gen=8, know=4 if j < 13 else 6, know_diff=4 if j < 2 or j >= 13 else 6)
+                   for j in range(24)]) == "INCONCLUSIVE"
+    assert judged([life(gen=8, know=2, know_diff=4)] * 24) == "PASS"
+    assert judged([life(gen=8, know=8)] * 24) == "KILL"
+    assert judged([life(gen=8, know=2, know_diff=4)] * 17 + [life(gen=8, know=2)] * 7) == "INCONCLUSIVE"
     print("selftest OK")
 
 
@@ -430,8 +476,8 @@ def main(argv):
         world = importlib.import_module(BLIND_MODULE)
         report([run_lifetime(world, s, pool(MAIN_POOL, j)) for j, s in enumerate(MAIN_SEEDS)], True)
     elif argv[0] in ("validate", "dev"):
-        if argv[0] == "dev" and argv[1] == BLIND_MODULE:
-            raise SystemExit("DEV never runs the blind module")
+        if argv[0] == "dev" and argv[1] != DEV_MODULE:
+            raise SystemExit(f"DEV runs only {DEV_MODULE}")
         world = importlib.import_module(argv[1])
         if argv[0] == "validate":
             if not validate(world, VALIDATE_SEEDS):
