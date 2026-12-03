@@ -171,7 +171,7 @@ def parse(s, bank, symmap):
             pos[0] += 1
             return vars_.index(c)
         j = pos[0]
-        while s[pos[0]].isalnum():
+        while pos[0] < len(s) and s[pos[0]].isalnum():
             pos[0] += 1
         name = s[j:pos[0]]
         sym = symmap[name]

@@ -11,4 +11,4 @@
 - 분석: `python -m fkc001.analysis.analyze` → `python -m fkc001.analysis.tables` → `fkc001/results/{analysis.json,TABLES.md}`
 - 문서: `fkc001/docs/01..06` (한국어)
 - Drive 목적지: `G:\내 드라이브\Claude outputs\PROTOMIND_FKC_001` (sha256 manifest + 검증)
-- 남은 일: (EXECUTION_STATE.md 참조)
+- 상태: 모든 실험 완료. EXECUTION_STATE.md 참조. 다음 단계 FKC-002는 제안만 함(docs/06 §5).
