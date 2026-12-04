@@ -18,6 +18,7 @@ from .source import PHASE, WORLD, parents
 REG = PHASE / "registry/E2_DIRECTION.json"
 OBSERVE, GENERALIZE = "OBSERVE", "GENERALIZE"
 FIXED = {"BALANCED": (OBSERVE, GENERALIZE),
+         "TEST_FIRST": (GENERALIZE,),
          "OBSERVE_HEAVY": (OBSERVE, OBSERVE, OBSERVE, GENERALIZE),
          "GENERALIZE_HEAVY": (OBSERVE, GENERALIZE, GENERALIZE, GENERALIZE)}
 
@@ -160,5 +161,6 @@ def run(cfg):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("out", type=Path)
+    p.add_argument("--registry", type=Path, default=REG)
     a = p.parse_args()
-    dump(a.out, run(json.loads(REG.read_bytes())["learning"]))
+    dump(a.out, run(json.loads(a.registry.read_bytes())["learning"]))

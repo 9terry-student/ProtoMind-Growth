@@ -1,0 +1,22 @@
+{
+  "study": "Opportunity sensitivity at matched developmental CPU",
+  "status": "Prospective sensitivity study after E2 reached its observation cap in all arms",
+  "e2_archive_sha256": "6de10ffd76a3ceeaa92e28316142200af62a0d6ca4b720f5a8124f1c3c5e313f",
+  "world": "T3_000001022",
+  "learning": {
+    "arms": ["BALANCED", "OBSERVE_HEAVY", "GENERALIZE_HEAVY", "TEST_FIRST", "ADAPT"],
+    "seed": 121286300,
+    "arity": 4,
+    "window": 640,
+    "max_size": 4,
+    "relation_cap": 12000,
+    "initial_proposals": 2500,
+    "blocks": 16,
+    "blocks_cpu_ns": 4800000000,
+    "observe_batch": 48,
+    "min_bindings": 4,
+    "busy_backlog": 128
+  },
+  "protocol": "Use the same developmental actions, costs, closed-family criterion, prospective comparison and independent challenge procedure as E2. Increase only the historical observation ceiling and add TEST_FIRST, a fixed priority for testing whenever unfinished families exist, with the same fallbacks. Use a fresh seed and no prior-arm or evaluation outcomes in the learner. The higher cap diagnoses an artificial opportunity ceiling at the original CPU, without dispatching a larger compute allocation. Keep all original results.",
+  "readout": "Use the locked E2 comparison of adaptive against every fixed arm, record whether any arm reaches the expanded cap, and independently check all archived verdicts and relation transfer to challenge operators. Treat the finite-horizon comparison as a sensitivity result rather than a general answer to adaptive allocation."
+}
