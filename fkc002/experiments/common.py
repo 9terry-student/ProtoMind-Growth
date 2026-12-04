@@ -34,6 +34,7 @@ FKC2_CONDITIONS = {
     "NO_MODELS": dict(certify_models=False),
     "NO_DEDUCE": dict(deduce=False),
     "NO_DIAG": dict(diagnose=False),
+    "CONT": dict(stop_on_stagnation=False),
     "NO_RESTART": dict(restart_every_s=1e9, final_cmp_s=0.0),
     "FOLD": dict(concept_mode="fold"),
     "UNFOLD": dict(concept_mode="unfold"),

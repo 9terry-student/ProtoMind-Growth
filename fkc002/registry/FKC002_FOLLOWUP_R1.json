@@ -1,0 +1,28 @@
+{
+  "study": "FKC-002 follow-up R1 (exploratory, post hoc): does continuing after the stagnation diagnosis, with the diagnosis and its memory routing kept, raise decision capability without enlarging the theory",
+  "status": "EXPLORATORY follow-up, registered 2026-12-04 after every confirmatory FKC-002 result (E1-E5, verdicts H1-H9) had been inspected and before any R1 run. Not part of the confirmatory verdicts; FKC002_PREREGISTRATION.json is unchanged.",
+  "authority": "User instruction 'Proceed with FKC-002' (refine according to the analysis). Non-gradient CPU only, same domain, within the registered 20 CPU h cap.",
+  "motivation": "E1: FKC2 theories are 4-10x smaller than QS but QS has higher seed-mean PC_min on 10 of 15 instances; FKC2 stops itself after 23-65 s (STAGNATION_RECOGNIZED) while QS uses 120 s. E2 NO_DIAG (diagnosis off) raised PC on IMP, NAND, R3_11 but enlarged the theory 5-8x and lost certified levels. Open question (docs/06 section 4): is the gap caused by stopping, or by the decision procedure itself.",
+  "design": {
+    "condition": "CONT = FKC2 with stop_on_stagnation=False (new agent option, default True keeps every registered condition unchanged; fkc002/core/agent.py run loop). STAGNATION_RECOGNIZED no longer ends the run: paused levels resume after their back-off, MEMORIZING levels keep routing unresolved laws to decision memory M (memo_only), and R is not frozen. The run still stops (after the one final completion attempt) when every level is certified or statistically sampled, so no budget is spent idle. The agent records the first exhaustion (time, reason) separately from the actual stop (stop_reason is null when the budget ends the run).",
+    "instances": {"rich": ["IMP", "IMPF", "NAND", "NOR", "R3_11", "R3_12"], "new_descriptive_only": ["T3_000001022", "R3_21", "R3_22"]},
+    "seeds": "E1 paired seeds 1104100 + 10*instance_index + s, s = 0, 1, 2 (same as the E1 FKC2 and QS runs of the instance)",
+    "budget": "120 CPU s per run, 27 runs (fkc002/experiments/exp_r1.py)",
+    "comparisons": "FULL = E1 FKC2 run of the same seed; QS = E1 QS run of the same seed. Allocation is matched; actual CPU use is reported and may differ."
+  },
+  "criteria": {
+    "R1a_manipulation_check": "CONT makes at least one further level probe after its first exhaustion event if the event was STAGNATION_RECOGNIZED, in 3/3 seeds, counted over the 6 rich instances. Not a capability claim.",
+    "R1b_decision_gain": "CONT PC_min > FULL PC_min in 3/3 paired seeds, counted over the 6 rich instances",
+    "R1c_theory_not_enlarged": "CONT theory size <= 1.25 x FULL theory size in 3/3 paired seeds, counted over the 6 rich instances",
+    "R1d_gap_to_QS_closed": "gap instances fixed from E1 before any R1 run: IMPF, NAND, NOR, R3_11 (seed-mean FKC2 PC_min < seed-mean QS PC_min - 0.01; IMP and R3_12 have no such gap). An instance is closed when seed-mean CONT PC_min >= seed-mean QS PC_min - 0.01.",
+    "labels": "R1a-R1c: >= 5 of 6 instances SUPPORT, 3-4 PARTIAL, else NOT_SUPPORTED. R1d: 4/4 closed SUPPORT, 1-3 PARTIAL, 0 NOT_SUPPORTED. Soundness veto: a false law or concept table in any of the 27 CONT runs makes every criterion NOT_SUPPORTED even if other runs are missing. All criteria need all 27 CONT runs; R1b-R1c also need the rich FULL runs, and R1d also needs the gap-instance QS runs; otherwise UNRESOLVED.",
+    "reported_alongside": "paired PC_min change and theory size ratio, CONT - QS seed-mean margin, probe count after stagnation, first exhaustion, actual stop, certified levels, M and M_memory, and measured agent CPU",
+    "metrics": "as in the confirmatory metrics; analysis script fkc002/analysis/followup_r1.py, fixed before the 27 main runs"
+  },
+  "interpretation_fixed_in_advance": {
+    "reporting": "Report R1a-R1d separately. Interpret observed pairs using whether each seed actually continued, measured agent CPU, PC differences and theory ratios. A QS gap and the 25% theory bound can coexist only where both are observed in the same instance.",
+    "limits": "This changes the response to stagnation and the timing of the final completion attempt. It does not identify a pure effect of additional CPU, establish the cause of any residual QS gap, or measure discovery capability."
+  },
+  "compute": {"estimate_cpu_h": 2.0, "basis": "27 jobs at up to approximately 255 CPU s each based on E2, rounded up; includes agent and evaluation. R1 development and checks so far cost approximately 0.10 CPU h.", "stop_rule_check": "cumulative approximately 11.9 CPU h (9.50 measured confirmatory + about 2.4 estimated); 11.9 + 1.3 x 2.0 = 14.5 <= 20"},
+  "non_claims": ["exploratory: not a confirmatory verdict and not combined with H1-H9", "no claim about discovery capability (no warm-start or knowledge-reuse contrast)"]
+}

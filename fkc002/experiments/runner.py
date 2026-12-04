@@ -23,7 +23,8 @@ CODE = ["fkc001/core/bank.py", "fkc001/core/theory.py", "fkc001/core/world.py", 
         "fkc002/core/completion.py", "fkc002/core/knowledge.py", "fkc002/core/models.py",
         "fkc002/core/agent.py", "fkc002/evaluator/assess.py", "fkc002/experiments/common.py",
         "fkc002/experiments/runner.py", "fkc002/experiments/exp_e1.py", "fkc002/experiments/exp_e2.py",
-        "fkc002/experiments/exp_e3.py", "fkc002/experiments/exp_e4.py", "fkc002/experiments/exp_e5.py"]
+        "fkc002/experiments/exp_e3.py", "fkc002/experiments/exp_e4.py", "fkc002/experiments/exp_e5.py",
+        "fkc002/experiments/exp_r1.py"]
 
 
 def code_hashes():

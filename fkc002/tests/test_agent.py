@@ -1,6 +1,9 @@
 """Agent-level regressions found by the independent code review.
 Run: python -m fkc002.tests.test_agent
 """
+from itertools import count
+from unittest.mock import patch
+
 import numpy as np
 
 from fkc001.core.instances import make_prims
@@ -136,6 +139,21 @@ def test_library_respects_test_cap_and_budget():
     print("library cap and budget OK")
 
 
+def test_stagnation_continuation_resumes_probing():
+    _, _, ag = xor_agent(stop_on_stagnation=False, m_max=1, cmp_slice=0.0,
+                         final_cmp_s=0.0, abstraction=False, schemas=False)
+    level = ag.levels[1]
+    level.stagnant = 3
+    level.pause_until = ag.epoch + 1
+    ticks = count()
+    with patch.object(ag, "elapsed", side_effect=lambda: next(ticks) / 1000):
+        result = ag.run(0.1)
+    assert result["first_exhausted"][1] == "STAGNATION_RECOGNIZED"
+    assert result["levels"][1]["probes"] > result["probes_at_first_exhaustion"]
+    assert result["stop_reason"] != "STAGNATION_RECOGNIZED"
+    print("stagnation continuation OK")
+
+
 if __name__ == "__main__":
     test_folded_constant_has_no_false_countermodel()
     test_unfolded_constant_restores_and_probes_arity_one()
@@ -146,3 +164,4 @@ if __name__ == "__main__":
     test_seen_normal_form_is_rechecked_after_procedure_change()
     test_legacy_bridge_without_origin_is_memory()
     test_library_respects_test_cap_and_budget()
+    test_stagnation_continuation_resumes_probing()

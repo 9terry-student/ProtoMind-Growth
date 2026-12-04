@@ -22,9 +22,10 @@
 | 종합 판정 | `verdicts all`: H1·H2·H3·H4·H5a·H6b·H7(SQUAG) SUPPORT; H5b·H6a·H8(재사용)·H8(통제) NOT_SUPPORTED; H9 기술. 라벨 용어 불일치는 docs/05 C3 |
 | 문서 | docs/04(1–7절), docs/05(C3, 비용), docs/06 작성. 결과 문서 독립 검토: 1차 FAIL(해석 과장 9건과 수치 오류), 2차 FAIL(3건). 모두 수용해 수정했고 2차 지적은 Lead가 직접 수정·확인 |
 | 보존 | GitHub: 커밋 `17298f7`(결과·문서·`fkc002/results/`·`fkc002/SHA256SUMS`) push, 원격 해시 일치. Drive(사용자 승인 2026-12-04): `G:\내 드라이브\Claude outputs\PROTOMIND_FKC_002`에 FKC-001 형식(문서, 등록, 결과, `archives/code_fkc002_17298f7.zip`, `archives/raw_runs_fkc002.zip`, `MANIFEST_SHA256.txt`) 23개 파일. 원본 대비 불일치 0, 원자료 zip 472/472 항목·무결성 검사 통과, 다시 읽은 23개 파일 모두 매니페스트와 일치. 검증은 동기화 폴더에서 한 것이며, 클라우드 업로드 완료는 이 환경의 Drive 도구로 확인할 수 없었음(Drive 웹에서 확인 필요) |
-| 다음 단계 | 시작하지 않음. 제안은 docs/06 6절, 새 연구는 사용자 승인 필요 |
+| R1 [탐색적] | 완료: 27/27, 실패 0, 1.894 CPU시간. R1a–c SUPPORT, R1d PARTIAL. 실행 전 파일 해시 6건 일치. 공식 H1–H9는 그대로. 수정본의 독립 재검토는 사용량 한도로 중단 |
+| 다음 단계 | 시작하지 않음. 제안은 docs/06 7절, 새 연구는 사용자 승인 필요 |
 
-총 CPU 약 11.8시간(확증 실측 9.50 + 등록 전 추정 2.2 + 분석), 상한 20시간.
+확증 종료 시 총 CPU 약 11.8시간, R1까지 약 13.8시간. 상한 20시간.
 
 결함 수정 이전 코드로 만든 개발 결과(`smoke1–5`, `pipeline_dev.txt`, `pipeline_dev_v2.txt`, `probe_z3.txt`, `e2e_dev/`)는 보존하지만 다시 해석하지 않음.
 

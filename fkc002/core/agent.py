@@ -58,6 +58,7 @@ FKC2_CFG = dict(
     diag_inference_frac=0.5,
     pause0=4,                # epochs; doubles at every repeated stagnation diagnosis
     stop_after=3,            # stagnation diagnoses before a level counts as exhausted
+    stop_on_stagnation=True,  # False: STAGNATION_RECOGNIZED does not end the run (paused levels resume)
     compact=True,
     demote_each_s=0.3,
     concept_mode="auto",     # auto | fold | unfold
@@ -112,6 +113,8 @@ class Agent(Agent1):
         self.gaplog = []
         self.diaglog = []
         self.stop_reason = None
+        self.first_exhausted = None
+        self.probes_at_first_exhaustion = None
         self.cmp_slice = c["cmp_slice"]
         self._final_done = False
         self._restart_n = 0
@@ -546,7 +549,10 @@ class Agent(Agent1):
             m = self.select_level()
             if m is None:
                 reason = self._exhausted()
-                if reason is not None:
+                if reason is not None and self.first_exhausted is None:
+                    self.first_exhausted = (round(self.elapsed(), 3), reason)
+                    self.probes_at_first_exhaustion = sum(L.probes for L in self.levels.values())
+                if reason is not None and (c["stop_on_stagnation"] or reason != "STAGNATION_RECOGNIZED"):
                     if not self.th.cmp.complete and c["final_cmp_s"] > 0 and not self._final_done:
                         # finish completion once, then freeze R: every level is re-certified
                         # against the new normal forms before the run may stop
@@ -710,7 +716,8 @@ class Agent(Agent1):
         kb = self.th
         return dict(
             t=round(self.elapsed(), 3), epochs=self.epoch, saturated_t=self.saturated_t,
-            stop_reason=self.stop_reason,
+            stop_reason=self.stop_reason, first_exhausted=self.first_exhausted,
+            probes_at_first_exhaustion=self.probes_at_first_exhaustion,
             axioms=len(kb.independent()), axioms_all=len(kb.laws),
             axioms_certified=sum(1 for a in kb.independent() if a.cert or a.gap.startswith("theory")),
             R=len(kb.cmp.active()), R_status=kb.cmp.status(), M=kb.n_bridges(),
