@@ -1,0 +1,24 @@
+# FKC-008 takeover audit and research decision
+
+The clean checkout and the remote FKC-007 branch agreed at `93d068302963aee48e3638659e0d1b93cfe81477`. The seven historical remote phase tips were confirmed and are ancestral. FKC-008 branches from FKC-007 and uses the FKC-007 E2-R1 RAW snapshots as authenticated starting knowledge. The prior execution states, handoffs, registries, result analyses, native admission and proposal code, and independent bounded verifier informed the design.
+
+| Phase | Evidence the new phase carries forward | Boundary |
+| --- | --- | --- |
+| FKC-001 | Autonomous executable experience produced valid identities. Some theories compacted and some concepts shortened construction. | Rich regimes often accumulated gaps. The registered discovery-acceleration result failed. |
+| FKC-002 | Active equations, compiled rules, decision memory and definitions can play different roles. Active theory became smaller and bounded inference was independently audited. | Warm discovery did not reliably accelerate. The exploratory R1 continuation establishes no causal reuse effect. |
+| FKC-003 | The Hall countermodel distinguished missing SQUAG theory from incomplete bounded inference. | The paired live reuse endpoint produced no registered small-model novelty. An unsuccessful countermodel search leaves entailment unresolved. |
+| FKC-004 | SQUAG agents recovered their standard basis and sampled old capability from compacted active theory. | The registered later generalization comparison failed. Murskiĭ retained practical gaps, and no learning episode admitted a new concept. |
+| FKC-005 | Pre-normalization endogenous experience supported executable tool formation. Murskiĭ depended on compiled operational knowledge for some decisions. | Murskiĭ inheritance used old tools but admitted no successor tool under the stock gate, and reduced sampled diversity. |
+| FKC-006 | A relation record improved subsequent confirmable relationship discovery. | The confirmed Murskiĭ relations joined under inherited decision knowledge. Further tool construction failed under stock admission. |
+| FKC-007 | Selection recovered much of the diversity. Behavior-based admission built tools from inherited tools and independently expanded bounded execution. | CPU cost reduced coverage. Tested modes of relation guidance provided no paid or capability advantage. The opportunity repair used the same experience, and development beyond one decision remained untested. |
+
+See the [FKC-003 takeover audit](../fkc003/TAKEOVER_AUDIT.md), [FKC-004](../fkc004/RESULTS.md), [FKC-005](../fkc005/RESULTS.md), [FKC-006](../fkc006/RESULTS.md), and [FKC-007](../fkc007/RESULTS.md).
+
+## Which choices are being tested
+
+- **Epistemic constraints.** Exact validation over the presented finite algebra determines the truth of observed identities and tool tables. The evaluator independently reconstructs the semantics and measures bounded repertoire. Mathematical entailment from a constructed theory is a distinct, currently inactive question.
+- **Stable principles under study.** Generate the learner's own experience, retain construction provenance, test a candidate on later endogenous observations, and let prior tools become building blocks. Reusing the current evaluator and definitions lets the experiment isolate the effect of retaining those tools across cycles.
+- **Contingent choices.** Operator and variable bounds, the sampling distribution, palette score, recent-window policy, choice of 24 proposals, syntactic compression threshold and two-call reuse criterion all shape the observed trajectory. The choice to preserve newly installed symbols until the horizon is a protocol intervention. These choices encode generic preferences, and the learner receives no specific examples, mathematical basis, countermodels, target abstractions, or external evaluation signals.
+- **Criterion evolution.** First test whether the existing behavioral criterion supports a longer autonomous trajectory. Stock scoring as a shadow readout of the same proposals can identify when it rejects tools that later proved useful. Autonomous criterion selection needs a further causal case and a paid control.
+
+Ota, Osa and Harada build a self-discovered library from proof search, use successful proof prefixes as supervision and promote reusable theorems into future generation actions. ProtoMind preserves the alternation of endogenous discovery and reuse, with executable finite semantics in place of the paper's Hilbert proof stack. The paper's goal-conditioned policy and external theorem benchmarks address different mechanisms and do not imply a need to add policy retraining or recursive self-modification to this phase. [Self-Supervised Theorem Discovery in a Formal Axiomatic System, §§3–5](https://arxiv.org/html/2606.28747v1)
