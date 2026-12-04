@@ -1,0 +1,20 @@
+{
+  "study": "FKC-004 E2, live reconstitution from the autonomously consolidated theory",
+  "status": "Prospectively registered after the observed E1 consolidation and retention outcomes",
+  "date_kst": "2026-12-04",
+  "selection": "SQUAG supplied three clear native compaction cases. Murskii supplied operational growth with enlarged decision memory and a retention trade-off. Selection followed the E1 readout.",
+  "worlds": ["T3_021210102", "T3_000001022"],
+  "seed_ids": [0, 1, 2],
+  "seed": 1109700,
+  "arity": 5,
+  "cpu_ns": 6000000000,
+  "workers": 4,
+  "reference": "Final INHERIT checkpoint from E1 in each lineage, including active equations, demoted records, compiled R, M and concepts.",
+  "arms": {
+    "ALL_RECORDS": "Carry every autonomously learned equation record and concept. Clear R, decision memory and experience state.",
+    "ACTIVE_ONLY": "Carry the active equations and any concept definitions, including learned concepts. Clear R, decision memory and experience state."
+  },
+  "protocol": "Use the same stock Agent.run arity-five continuation, same seed and 6 process CPU seconds in each arm inclusive of setup and restoration. Counterbalance order. Both arms may relearn and rebuild. Learning has no access to E1 held-out workloads or any verification result.",
+  "readout": "After live runs, replay both bootstraps and finals on the frozen E1 workloads. For each lineage measure loss of previously joined IDs from the full E1 checkpoint, gains and losses between the arms, and compiled-only coverage. A parity signal requires ACTIVE_ONLY to retain every ALL_RECORDS final old-workload decision in at least two of three pairs with a strictly smaller input equation count. Also report exact recovery of the full checkpoint on all three workloads, regardless of parity. Report observed costs and native certificates separately.",
+  "limits": "Fixed-time operational recoverability is the intervention endpoint. A loss can reflect removal of effective compiled state, missing shortcut equations, bounded recompilation cost or search dynamics. It does not refute logical sufficiency. The shared erasure can depress both arms relative to the originating checkpoint."
+}
