@@ -8,7 +8,6 @@ from time import process_time_ns
 from zipfile import ZipFile
 
 from fkc001.core.instances import make_prims
-from fkc002.evaluator.assess import soundness
 from fkc004.lineage import dump
 from fkc005.construction_readout import learned_ops
 from fkc005.headroom import primitive_ops, reach

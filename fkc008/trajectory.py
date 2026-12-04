@@ -30,16 +30,17 @@ def warm_starts():
             raise ValueError(f"Checksum mismatch for {name}")
         return data
 
-    archive = "e2_r1_learner_raw.zip"
-    summary = "e2_r1_summary.json"
-    paid = json.loads(verified(summary))
-    with ZipFile(BytesIO(verified(archive))) as z:
+    with (ZipFile(BytesIO(verified("e1_learner_raw.zip"))) as prior,
+          ZipFile(BytesIO(verified("e2_r1_learner_raw.zip"))) as current):
         for i in range(3):
-            row = json.loads(z.read(f"abstraction/s{i}.json"))
-            if row["seed_id"] != i:
+            a = json.loads(prior.read(f"learner/s{i}.json"))
+            b = json.loads(current.read(f"abstraction/s{i}.json"))
+            if a["seed_id"] != i or b["seed_id"] != i:
                 raise ValueError("Incorrect source lineage")
-            frozen = row["arms"]["RAW"]["final"]
-            yield i, frozen, paid["seeds"][str(i)]["arms"]["RAW"]["all_in_cpu_ns"]
+            raw = b["arms"]["RAW"]
+            cpu = (a["parent"]["tool_acquisition_ns"] + a["arms"]["ADAPTIVE"]["actual_cpu_ns"]
+                   + raw["admission_cpu_ns"] + raw["search_cpu_ns"])
+            yield i, raw["final"], cpu
 
 
 def generation(agent, seed, cfg, until):

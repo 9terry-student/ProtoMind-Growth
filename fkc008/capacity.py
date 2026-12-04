@@ -41,16 +41,18 @@ def audit(row, archive):
         gain5 = live.keys() - before5.keys()
         gain6 = wide.keys() - before6.keys()
         refs = gain6 & primitive6.keys()
-        exemplar = None
-        if refs:
-            value = min(refs)
-            cost, term = wide[value]
-            if vector_oracle(k, 6, temp)(term).tobytes() != value:
+        witnesses = {}
+        for arity, gained, entries in ((5, gain5, live), (6, refs or gain6, wide)):
+            if not gained:
+                continue
+            value = min(gained)
+            cost, term = entries[value]
+            if vector_oracle(k, arity, temp)(term).tobytes() != value:
                 raise ValueError("Independent capability witness failed")
-            exemplar = {"function": value.hex(), "term": term, "cost": cost, "primitive": primitive6[value]}
+            witnesses[str(arity)] = {"function": value.hex(), "term": term, "cost": cost}
         found.append({"rank": candidate["rank"], "body": body, "original_score": candidate["original_score"],
                       "future_score": candidate["future_score"], "gain5": len(gain5), "gain6": len(gain6),
-                      "gain6_reference": len(refs), "witness": exemplar})
+                      "gain6_reference": len(refs), "witnesses": witnesses})
     return {"seed_id": i, "candidates": found, "assessment_cpu_ns": process_time_ns() - start}
 
 
