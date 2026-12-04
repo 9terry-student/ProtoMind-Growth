@@ -13,6 +13,12 @@ def powers(k, width):
     return np.array([k**j for j in reversed(range(width))])
 
 
+def mask_for_observations(k, states):
+    rows = np.asarray(states)
+    projected = set((rows @ powers(k, rows.shape[1])).tolist())
+    return format(sum(1 << code for code in projected), "x")
+
+
 def partition(k, arity, tables):
     cutoff = E2["parameters"]["holdout_hash_byte_cutoff"]
     keys = [orbit(k, arity, row) for row in tables]
@@ -21,12 +27,9 @@ def partition(k, arity, tables):
 
 
 def factor(k, states, width):
-    codecs = powers(k, width)
     rules = []
     for columns in combinations(range(states.shape[1]), width):
-        projected = set((states[:, columns] @ codecs).tolist())
-        mask = sum(1 << code for code in projected)
-        rules.append({"columns": columns, "observations": format(mask, "x")})
+        rules.append({"columns": columns, "observations": mask_for_observations(k, states[:, columns])})
     return rules
 
 
