@@ -25,6 +25,8 @@ def audit(model, parent, frozen, row):
     if checked["false"] or checked["concept_tables_false"]:
         raise ValueError("Invalid equation or learned tool table")
     before, base_ops = model.repertoire(parent, arity)
+    start_live, _ = model.repertoire(frozen, arity)
+    after_live, _ = model.repertoire(current, arity)
     before_wide, _ = model.repertoire(parent, 6)
     initial_wide, _ = model.repertoire(frozen, 6)
     current_wide, ops = model.repertoire(current, 6)
@@ -38,13 +40,14 @@ def audit(model, parent, frozen, row):
         raise ValueError("Experience allocation deviated")
     hits, duplicates = audit_admission(row, corpus, base_ops, before, model.k, cfg)
     live, short = checked_experience(row["fresh"], model.k, arity, ops)
+    phase_ids = {c["sym"] for c in concepts[len(frozen["concepts"]):]}
+    phase_uses = {fp for fp, ids in short.items() if not ids.isdisjoint(phase_ids)}
     own = set()
     deps = []
     if admitted:
         sid = admitted["sym"]
         own = {fp for fp, ids in short.items() if sid in ids}
-        phase_ids = {c["sym"] for c in parent["concepts"][len(frozen["concepts"]):]}
-        deps = sorted(symbols(admitted["body"]) & phase_ids)
+        deps = sorted(symbols(admitted["body"]) & (phase_ids - {sid}))
     beyond = own - before.keys()
     gain = current_keys - before_keys
     overall_gain = current_keys - initial_wide.keys()
@@ -55,11 +58,13 @@ def audit(model, parent, frozen, row):
         "admitted": admitted, "phase_dependencies": deps,
         "qualified": len(gain) > 0 and len(beyond) >= 5 and admitted is not None,
         "unrestricted_gain6": len(gain), "reference_gain6": len(gain & model.reference.keys()),
+        "unrestricted_gain5": len(after_live.keys() - before.keys()),
         "unrestricted_cumulative_gain6": len(overall_gain),
         "reference_cumulative_gain6": len(overall_gain & model.reference.keys()),
         "preserved_two_call_functions6": len(before_keys),
         "fresh_classes": len(live), "fresh_tool_short_uses": len(own),
         "fresh_qualified_short_uses": len(beyond),
+        "fresh_short_uses_beyond_frozen_with_phase_tools": len(phase_uses - start_live.keys()),
         "candidate_trials": len(raw), "candidate_recurrence": row["admission"]["raw_recurring"],
         "eligible_suffix_classes": row["admission"]["endogenous_opportunities"],
         "cutoff": row["admission"]["deadline_reached"],
