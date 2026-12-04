@@ -4,7 +4,7 @@ from functools import cache
 from fkc007.readout import calls, tuple_key
 
 
-def refactoring(candidate, symbol):
+def refactoring(candidate, symbol, constant=False):
     pattern = tuple_key(candidate)
 
     @cache
@@ -26,7 +26,9 @@ def refactoring(candidate, symbol):
         rebuilt = (t[0], *(transform(c) for c in t[1:]))
         substitutions = {}
         if fits(pattern, t, substitutions):
-            folded = (symbol, *(transform(substitutions[i]) for i in range(len(substitutions))))
+            args = () if constant else tuple(transform(substitutions[i])
+                                             for i in range(len(substitutions)))
+            folded = (symbol, *args)
             if count(folded) < count(rebuilt):
                 return folded
         return rebuilt

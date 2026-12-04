@@ -1,0 +1,9 @@
+# FKC-010 takeover audit
+
+The clean checkout and remote FKC-009 branch matched `76f1cf0435d0ad2fad81e44d03dd331947635064`. The earlier records and protocols remain unchanged. [FKC-009 results](../fkc009/RESULTS.md) · [FKC-009 handoff](../fkc009/RESUME_HANDOFF.md)
+
+FKC-007's behavioral criterion measures novel short-construction utility. It counts distinct future functions a candidate brings within two operations, subtracts the number of operations in its definition, and excludes functions already short or encountered in the proposal corpus. It directly validates executable tables and rejects semantic duplicates before evaluating utility. Its positive score is a statement about sampled demand within that objective. The FKC-008 stall kept representational headroom and the FKC-009 intervention showed partial sensitivity to the experience generator. Neither result alone distinguishes an inadequate estimator from a deliberately narrow objective.
+
+FKC-010 freezes early and late tool libraries along each existing lineage. Candidate definitions come from native recurring fragments in independently generated learner experience. Proof validity, predictions of sampled utility, actual source-program factoring, and exact omission checks are distinct. Fresh validation generators never see any candidate. Single, repeated and mixed evidence estimates receive equal proposal and saved corpus budgets. The result informs whether a criterion warrants further work without teaching it auxiliary targets.
+
+The paper's original discovery-through-reuse program and the FKC-003 source audit provide continuity. This study addresses functional use and organization of acquired definitions in the existing finite algebra. It introduces no policy training, new domains, known mathematical basis, externally supplied discovery target or transfer of evaluator readouts into learning. [Source audit](../fkc003/TAKEOVER_AUDIT.md)

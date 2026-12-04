@@ -119,7 +119,7 @@ def trials_for(stage, snapshot, cfg, carried):
                         or extended(witness).tobytes() != value):
                     raise ValueError("An independently checked future witness failed")
             charge = calls(body)
-            shortened = refactoring(body, len(ops))
+            shortened = refactoring(body, len(ops), is_constant)
             refactor = {context: [measure(r, shortened, extended, charge) for r in rows]
                         for context, rows in future.items()}
             scores = {mode: {"prior_scores": pmap[p], "contexts": {
