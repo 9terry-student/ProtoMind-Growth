@@ -1,0 +1,9 @@
+# FKC-012 takeover audit
+
+The clean checkout and remote FKC-011 branch matched `c485507ae155c23724e1a369f7b8041d3b861fdc`. The authenticated FKC-011 REUSE_FULL histories provide the previously acquired vocabularies used for controlled content changes. Earlier branches and scientific conclusions remain preserved. [FKC-011 results](../fkc011/RESULTS.md) · [FKC-011 handoff](../fkc011/RESUME_HANDOFF.md)
+
+FKC-011 showed that exact organization can make the complete developmental loop cheaper through its effect on candidate supply. The same decision cost too much in a short search-only run. Retaining a checked decision is consequently an opportunity to measure, with invalidation at a vocabulary change. It is a supporting mechanism rather than the criterion by which the research declares further knowledge construction.
+
+The work returns to relations using the endogenous template mechanism of FKC-006. A collision in the learner's own exact executions seeds a structural equation with typed operator roles. Tests over other bindings can support a law over the current vocabulary or give a counterexample to that scope. The new independently composed challenge operators are evaluator-only. They distinguish a finite stock-vocabulary closure from a relationship that survives substitution of fresh tools. The sampled positive transfer remains a claim about this algebra and challenge set. [FKC-006 results](../fkc006/RESULTS.md)
+
+The adaptive intervention chooses among existing actions with a fixed reward for newly closed families. It learns allocation rather than a logic or evaluation criterion. The comparison uses strong fixed policies, matched process CPU, and explicit accounting for hypothesis scarcity, fallback exploration and independent assessment. Failure to improve on those controls is an informative result. No theoretical basis, preselected family, or externally measured transfer enters a learner.
