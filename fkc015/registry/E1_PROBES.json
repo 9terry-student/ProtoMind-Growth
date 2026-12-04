@@ -1,0 +1,22 @@
+{
+  "study": "Proof-premise-guided construction of native counterexamples",
+  "date_kst": "2026-12-05",
+  "status": "Prospective exploratory comparison after an unscored learner-only opportunity audit",
+  "baseline": "d962147158d57c785a834cbc3a14aad08150ca45",
+  "world": "T3_000001022",
+  "learning": {
+    "arms": ["FLAT", "MUTATE", "GUIDED"],
+    "seed": 151505330,
+    "role_arity": 3,
+    "arity": 4,
+    "window": 640,
+    "max_size": 9,
+    "cpu_ns": 1250000000,
+    "batch": 8,
+    "checkpoints": [128,512,2048]
+  },
+  "question": "Can verified premise failures steer operator construction toward further evidence?",
+  "procedure": "Enroll the unique premises actually used in recovered-vocabulary FKC-014 native proof chains. Only the raw learner outputs and definitions enter the learner. Generate new ternary operations in the existing algebra, verify every enrolled applicable premise on each distinct newly constructed permutation orbit, and retain exact negative and positive records. FLAT samples terms directly. MUTATE and GUIDED use the same half-fresh, half-local-composition generator. MUTATE chooses parent constructions uniformly; GUIDED weights a previously verified operator construction by one plus the square root of the number of newly falsified premises it revealed. Previously settled knowledge supplies feedback after a candidate is constructed, with no target operator, desired property or private challenge passed to the learner.",
+  "comparison": "All arms receive 1.25 process CPU seconds including restore, generation, orbit identification, proof tests and selection. Primary success requires strictly more independently witnessed essential-orbit falsified premises for GUIDED than both simpler controls in two lineages. Report all-orbit counterexamples, exact tests, fixed-draw checkpoints, realized novelty and CPU separately. Precision of any individual conjecture is not the objective. The pilot found eight new orbits and 10–19 failed premises per lineage on a disjoint native evidence stream.",
+  "boundary": "One newly constructed representative per permutation orbit counts here. A failed premise is falsified under broader substitution while its old finite-scope evidence remains intact."
+}
