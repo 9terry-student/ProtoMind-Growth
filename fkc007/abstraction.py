@@ -121,8 +121,15 @@ def admission(agent, prefix, suffix, relations, arm, cfg, deadline):
         return details
     shortlist = raw_rank[:cfg["shared_slots"]]
     if arm == "RELATIONS":
-        available = [p for p in rel_rank if p not in shortlist]
-        shortlist.extend(available[:cfg["slots"] - len(shortlist)])
+        if cfg.get("early_relation_slots"):
+            raw_control = set(raw_rank[:cfg["slots"]])
+            available = [p for p in rel_rank if p not in raw_control]
+            slots = cfg["slots"] - cfg["shared_slots"]
+            start = cfg["early_relation_slots"]
+            shortlist[start:start] = available[:slots]
+        else:
+            available = [p for p in rel_rank if p not in shortlist]
+            shortlist.extend(available[:cfg["slots"] - len(shortlist)])
     shortlist.extend(p for p in raw_rank if p not in shortlist)
     best = None
     for p in shortlist[:cfg["slots"]]:
@@ -162,6 +169,8 @@ def run_arm(row, arm, cfg):
                        related, arm, cfg, admission_end)
     admission_cpu = process_time_ns() - start
     search = Search(agent, None, "ADAPTIVE", seed, cfg)
+    if cfg.get("early_relation_slots"):
+        search.first_tools = len(row["parent"]["vocabulary"]["concepts"])
     search_start = process_time_ns()
     search.explore(start + cfg["cpu_ns"])
     search_cpu = process_time_ns() - search_start
@@ -170,8 +179,8 @@ def run_arm(row, arm, cfg):
             "contributing_relations": row["arms"]["RELATIONAL"]["rule_list"] if arm == "RELATIONS" else []}
 
 
-def run(source, out):
-    config = json.loads(E2.read_bytes())
+def run(source, out, registry=E2):
+    config = json.loads(registry.read_bytes())
     if hashlib.sha256(source.read_bytes()).hexdigest() != config["source_sha256"]:
         raise ValueError("Unregistered source archive")
     cfg = config["learning"]
@@ -189,5 +198,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("source", type=Path)
     p.add_argument("out", type=Path)
+    p.add_argument("--registry", type=Path, default=E2)
     args = p.parse_args()
-    run(args.source, args.out)
+    run(args.source, args.out, args.registry)

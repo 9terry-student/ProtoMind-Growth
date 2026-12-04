@@ -1,0 +1,25 @@
+{
+  "study": "Give relationship-derived candidates a realized allocation in E2",
+  "date_kst": "2026-12-04",
+  "status": "Prospective opportunity repair after E2; original run retained",
+  "source_sha256": "87fd8877b2f02162a7aaf423f6ca78068f142e95182f3fdd751543ddb8465342",
+  "motivation": "E2 exhausted its admission CPU before reaching the reserved relation slots in every seed. The unrun intervention cannot support a negative relationship conclusion.",
+  "learning": {
+    "seed_ids": [0, 1, 2],
+    "seed": 71120300,
+    "arms": ["STOCK", "RAW", "RELATIONS"],
+    "arity": 5,
+    "window": 640,
+    "prefix": 400,
+    "slots": 24,
+    "shared_slots": 16,
+    "early_relation_slots": 4,
+    "admission_cpu_ns": 5500000000,
+    "cpu_ns": 7000000000,
+    "max_size": 7,
+    "checkpoints": [4096, 12000, 32000],
+    "batch": 16
+  },
+  "design": "Same source and criteria as E2_ABSTRACTION. RELATIONS uses up to eight supported fragments outside the RAW top 24, placed after the first four common candidates to realize the intervention even under early cutoff. If there are fewer available, fill from RAW. Use a fresh successor seed, a larger but shared CPU ceiling, archived scope and unchanged admission objective. No success claim if fewer than three genuinely additional fragments are evaluated in two of three seeds.",
+  "assessment": "Use E2 independent evaluator and its locked criterion, including independently verified successor use. Report evaluated additional candidates, actual candidate count and timeout, selected candidate provenance, inherited dependency, live reuse, and exact six-variable capability. This is a repair on the same corpora, not a new independent replication."
+}
