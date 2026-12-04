@@ -47,3 +47,5 @@ ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증
 [FKC-004](fkc004/RESUME_HANDOFF.md)는 후속 탐색의 지식 상속 효과와 압축 이론에서의 능력 복원을 시험한다. [결과](fkc004/RESULTS.md)
 
 [FKC-005](fkc005/RESUME_HANDOFF.md)는 에이전트가 직접 생성한 경험으로 실행 가능한 도구를 구성하고, 다음 탐색에서 그 도구를 재사용하는지 시험한다. [결과](fkc005/RESULTS.md)
+
+[FKC-006](fkc006/RESUME_HANDOFF.md)는 에이전트가 만든 도구 사이의 관계를 발견하고, 검증한 관계를 다음 탐색에 활용하는지 시험한다. [결과](fkc006/RESULTS.md)
