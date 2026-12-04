@@ -45,3 +45,5 @@ ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증
 [FKC-001 실행 기록](fkc001/EXECUTION_STATE.md)과 [FKC-002 및 R1 실행 기록](fkc002/EXECUTION_STATE.md)은 각 단계의 원래 등록과 판정을 보존한다. [FKC-003](fkc003/RESUME_HANDOFF.md)은 동일한 유한 대수 도메인에서 결정 기억의 재사용 비용, 기존 능력 보존, 새 법칙의 독립 검증을 조사한다. [인수 감사](fkc003/TAKEOVER_AUDIT.md) · [보존 검증](fkc003/ARCHIVE_VERIFICATION.md) · [후속 결과](fkc003/RESULTS.md)
 
 [FKC-004](fkc004/RESUME_HANDOFF.md)는 후속 탐색의 지식 상속 효과와 압축 이론에서의 능력 복원을 시험한다. [결과](fkc004/RESULTS.md)
+
+[FKC-005](fkc005/RESUME_HANDOFF.md)는 에이전트가 직접 생성한 경험으로 실행 가능한 도구를 구성하고, 다음 탐색에서 그 도구를 재사용하는지 시험한다. [결과](fkc005/RESULTS.md)
