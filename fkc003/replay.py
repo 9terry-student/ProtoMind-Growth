@@ -40,20 +40,24 @@ def sample(world, arity, seed, config, excluded=()):
     ev = Evaluator(domain, bank, arity)
     prim_syms = [s for s, _, _ in domain.prims]
     rng = np.random.default_rng(seed)
-    terms = {}
-    for _ in range(config["terms"]):
-        size = int(rng.integers(1, config["size_max"] + 1))
-        t = random_prim_term(bank, prim_syms, rng, size, arity)
-        terms.setdefault(t, None)
+    terms = set()
     representatives = {}
     positives = []
-    for t in terms:
-        table = ev.ev(t).tobytes()
-        rep = representatives.setdefault(table, t)
-        if t != rep:
-            query = Query(bank.to_nested(rep), bank.to_nested(t), True)
-            if pair_key(query) not in excluded:
-                positives.append(query)
+    for _ in range(config["max_draw_blocks"]):
+        for _ in range(config["terms"]):
+            size = int(rng.integers(1, config["size_max"] + 1))
+            t = random_prim_term(bank, prim_syms, rng, size, arity)
+            if t in terms:
+                continue
+            terms.add(t)
+            table = ev.ev(t).tobytes()
+            rep = representatives.setdefault(table, t)
+            if t != rep:
+                query = Query(bank.to_nested(rep), bank.to_nested(t), True)
+                if pair_key(query) not in excluded:
+                    positives.append(query)
+        if len(representatives) >= 2 and len(positives) >= config["positives"]:
+            break
     classes = list(representatives.values())
     if len(classes) < 2 or len(positives) < config["positives"]:
         raise ValueError(f"Insufficient pairs for {world} arity={arity} seed={seed}")
