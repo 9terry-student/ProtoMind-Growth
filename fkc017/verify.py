@@ -2,7 +2,7 @@
 import argparse
 from collections import Counter
 from hashlib import sha256
-from itertools import combinations, product
+from itertools import combinations, permutations, product
 import json
 from pathlib import Path
 from random import Random
@@ -188,11 +188,85 @@ def check_factors(k, primitive, grid, tables, termset, parent, factor_record):
             subset = ids & values
             summary[name][label] = {"tables": len(subset), "orbits": len({orbit[i] for i in subset})}
     require(factor["example"] == first_example, "Portable obstruction example changed")
+    completions = None
+    if first_example is not None:
+        relation = local_closure(k, primitive, grid, first_example["coordinates"])
+        observed = tuple(first_example["observed"])
+        require(observed not in relation, "Obstruction is realizable in its primitive subpower")
+        completions = []
+        for omitted in range(width):
+            witnesses = sorted(row for row in relation if
+                               row[:omitted] + row[omitted+1:] ==
+                               observed[:omitted] + observed[omitted+1:])
+            require(bool(witnesses), "A proper projection contradicts the certified lower-width result")
+            completions.append(list(witnesses[0]))
     return {"rules": len(cuts), "rules_with_exclusions": sum(bool(x) for x in cuts),
             "selected": chosen, "scopes": summary, "timings": factor_record["timings"],
             "catalogue_bytes": json_bytes(factor["rules"]),
             "compact_bytes": json_bytes([factor["rules"][i] for i in chosen]),
-            "example": first_example, "residual_ids": sorted(rejected - active)}
+            "example": first_example, "example_proper_view_witnesses": completions,
+            "residual_ids": sorted(rejected - active)}
+
+
+def check_symmetry(k, primitive, grid, tables, parent, factors, symmetry):
+    arity = len(grid[0])
+    pos = {row: i for i, row in enumerate(grid)}
+    perms = list(permutations(range(arity)))
+    require([list(p) for p in perms] == symmetry["permutations"], "Renaming inventory changed")
+    addresses = [[pos[tuple(row[i] for i in p)] for row in grid] for p in perms]
+    groups = {}
+    codes = []
+    for row in tables:
+        code = orbit_code(k, arity, row)
+        codes.append(code)
+        groups.setdefault(code, set()).add(row)
+    for code, group in groups.items():
+        representative = tuple(bytes.fromhex(code))
+        require(group == {projected(representative, address) for address in addresses},
+                "The candidate family is not closed under argument permutations")
+
+    rules, chosen = factors["rules"], factors["selected"]
+    key = parent["context"]
+    closed = {}
+    for rid in chosen:
+        coords = [key[j] for j in rules[rid]["columns"]]
+        relation = local_closure(k, primitive, grid, coords)
+        closed[str(rid)] = {"coordinates": coords, "states": len(relation),
+                            "compositions": len(relation)**2, "mask": mask_for(k, relation)}
+    require(closed == symmetry["regenerated"], "Compact recompilation changed")
+
+    rejected = set(parent["verdicts"]["rejected"])
+    result = {}
+    for mode in ("full", "compact"):
+        original = set().union(*(set(s[f"{mode}_rejections"]) for s in factors["scopes"].values()))
+        touched = {codes[i] for i in original}
+        expected = {i for i, code in enumerate(codes) if code in touched}
+        witnessed = symmetry[mode]
+        require(expected <= rejected and [x[0] for x in witnessed] == sorted(expected),
+                "Lifted exclusion set disagrees with the independent orbit closure")
+        for idx, (rid, orientation, observation) in witnessed:
+            require(0 <= rid < len(rules) and 0 <= orientation < len(perms),
+                    "Malformed transport witness")
+            require(mode != "compact" or rid in chosen, "Proof used an unselected rule")
+            positions = [addresses[orientation][key[j]] for j in rules[rid]["columns"]]
+            point = projected(tables[idx], positions)
+            require(list(point) == observation and
+                    not (int(rules[rid]["observations"], 16) & int(mask_for(k, [point]), 16)),
+                    "Lifted obstruction did not replay")
+        by_scope = {}
+        for name, scope in factors["scopes"].items():
+            ids = set(scope["ids"])
+            by_scope[name] = {
+                "excluded": len(ids & expected),
+                "excluded_orbits": len({codes[i] for i in ids & expected}),
+                "additional": len(ids & (expected - original)),
+                "unresolved_gap": len(ids & (rejected - expected)),
+            }
+        result[mode] = {"scopes": by_scope, "excluded": len(expected),
+                        "additional": len(expected-original), "residual_ids": sorted(rejected-expected)}
+    return {**result, "regenerated": closed, "timings": symmetry["timings"],
+            "distinct_compact_relations": len({row["mask"] for row in closed.values()}),
+            "compiled_compact_bytes": json_bytes([row for row in closed.values()])}
 
 
 def timing_report(learner, controls):
@@ -225,7 +299,7 @@ def timing_report(learner, controls):
     return result
 
 
-def report(raw, controls):
+def report(raw, controls, symmetry=None):
     start, wall = process_time_ns(), perf_counter_ns()
     k, operations = make_prims(WORLD)
     name, rank, native = operations[0]
@@ -264,6 +338,9 @@ def report(raw, controls):
                "fixed": fixed, "direct": direct,
                "factor": check_factors(k, primitive, grid, tables, termset, active, raw["factor"]),
                "timings": timing_report(raw, controls)}
+    if symmetry is not None:
+        summary["symmetry"] = check_symmetry(k, primitive, grid, tables, active,
+                                              raw["factor"]["raw"], symmetry)
     summary["assessment"] = {"cpu_ns": process_time_ns()-start, "wall_ns": perf_counter_ns()-wall}
     return summary
 
@@ -271,6 +348,8 @@ def report(raw, controls):
 def archived(path):
     names = ["learner.json", "controls.json"]
     with ZipFile(path) as archive:
+        if "symmetry.json" in archive.namelist():
+            names.append("symmetry.json")
         require(sorted(archive.namelist()) == sorted(names) and archive.testzip() is None,
                 "Malformed FKC-017 archive")
         return [json.loads(archive.read(name)) for name in names]
