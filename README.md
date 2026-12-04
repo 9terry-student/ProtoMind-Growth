@@ -1,41 +1,106 @@
-# ProtoMind-Growth — 장기 연구 기록
+# ProtoMind-Growth
 
-ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증)**와 **Track B(비언어적 자율 경험·개념 형성)**, 실험 증거, 장기 로드맵, 변경 의사결정을 Git 이력으로 보존하는 비공개 연구 저장소.
+**Cold-start autonomous knowledge formation, causal understanding, and Future Knowledge Construction (FKC)**
 
-> 기록 기준일: 2026-11-06 (KST). **이 저장소의 문서는 계획과 기록이며, 제안된 기능을 구현 완료로 간주하지 않는다.**
+정답 개념·과학 이론·표현 좌표를 미리 학습시키는 대신, 제한된 기초 능력과 직접 경험으로 세계를 탐구하고, 내부 지식을 형성·검증·수정하며, 그 지식으로 이후의 학습 능력 자체를 발전시키는 지능을 연구한다. 내부 세계 이해 과정의 관찰 가능성, 인과적 기여, 반증 가능성을 핵심으로 삼는다.
 
-**최상위 설계 철학:** ProtoMind는 모델이 세상을 어떻게 파악·분류·분석하여 내부 개념을 형성하는지 **관찰하고 검증할 수 있는 연구 플랫폼**을 목표로 한다. 단순 최고 성능보다 내부 메커니즘의 추적 가능성과 인과적 해석을 중요시한다. 구조가 나뉘어 있다는 사실만으로 해석 가능성이 자동 보장되지는 않으므로 별도로 검증한다.
+> **연구 현황 기준: 2026-12-05 KST.** 최신 확인 게시물은 FKC-013(12월 5일 KST)이다. 이 README는 연구 브랜치와 증거의 지도이며, 단일 통합 모델의 출시 또는 범용 자율 지능의 달성을 의미하지 않는다. 연구별 판정과 정보 경계를 원문대로 유지한다.
 
-## 읽는 순서
+## 1. 연구 목표
 
-1. [장기 연구 마스터플랜](docs/PROTOMIND_LONG_TERM_MASTER_PLAN.md) — 최상위 목표·철학·설계 헌장·Track A/B 관계·단계별 목표·평가·운영 규범
-2. [Track B Origin 연구 프로그램](docs/TRACK_B_ORIGIN_RESEARCH_PROGRAM.md) — 언어와 시각 없이 경험으로 개념을 형성하는 학습 루프·실험·검증
-3. [Track A 실험 증거 기록](docs/TRACK_A_EVIDENCE_LEDGER.md) — v1.1~v1.7, 실패 및 GPU 복구, 자연 검색 한계, 원시 산출물 링크
-4. [v1.7 검증 상세](docs/TRACK_A_V1_7_VERIFIED_REPORT.md) — CPU/GPU 완료, 256 후보, 자연 검색 실패와 witness 보강의 차이
-5. [연구 결정 및 미해결 질문](docs/RESEARCH_DECISIONS_AND_OPEN_QUESTIONS.md) — 설계 선택의 이유, 대안, 후속 검증 질문
-6. [Track B 실험 증거 원장](docs/TRACK_B_EVIDENCE_LEDGER.md) — Origin v0.1 구현, CPU·GPU 실행, 개념 형성과 개입 증거
-7. [Track B v0.1 독립 검토](docs/TRACK_B_V0_1_INDEPENDENT_REVIEW.md) — 직접 경험과 외부 Hold 검증의 구분, 탐색 신호의 분포 이동, 해석 충실도, 다음 가설
-8. [Track B v0.2 독립 검토](docs/TRACK_B_V0_2_INDEPENDENT_REVIEW.md) — 자기 승인, 세포 기여와 후속 연구 가설
-9. [Track B v0.3 실험 원장](docs/TRACK_B_EVIDENCE_LEDGER.md) — E0~E3, Refit·Split·Merge·Retire, 환경 간 전이, CPU/GPU 결정 불일치
-10. [Track B v0.4 검증 기록](docs/TRACK_B_V0_4_VERIFIED_REPORT.md) — 구조 재현성, Anchored/Action-Effect, E4 정렬과 Negative 반례
-11. [GraphRAG와 ProtoMind 구조 비교](docs/GRAPH_RAG_COMPARISON_AND_RESEARCH_DIRECTION.md) — 사용자의 유사성 관찰, 차이, 경험 기반 개념 관계 그래프의 검증 가설
+- **Cold start:** 정답 관계, 인간의 언어·개념·이론에 의존하지 않고 관측과 행동에서 내부 표현을 구성한다. 외부에서 제공한 연산, 후보 문법, 센서, 목표 및 검증 규칙은 명시한다. 언어의 부재가 편향의 부재를 보장하지 않는다.
+- **Autonomous inquiry:** 자체 경험에서 미해결 문제를 만들고, 경쟁 설명을 구성하며, 추가 개입으로 예측을 검증하거나 유보한다.
+- **Knowledge formation:** 단순 예측기 적합을 넘어 재사용 가능한 관계, 개념, 실행 가능한 도구, 설명 및 이론을 형성하고 잘못된 지식을 개정한다.
+- **Future Knowledge Construction:** 축적한 지식으로 미경험 지식을 더 정확하고 효율적으로 구성할 수 있는지 측정한다. 단순 전이·압축·추론 속도 개선과 학습 능력 자체의 지속적 발전을 구별한다.
+- **Mechanistic interpretability:** 내부 표현과 상태를 실제로 차단·교체·복원하여 행동 및 학습에서의 인과적 역할을 검증한다. 구조의 분리나 설명문 자체는 해석 가능성의 증거가 아니다.
 
-## 기본 위치
+개념적 목표 루프 (통합 구현 완료를 뜻하지 않음):
 
-- 공식 실험 산출물: [Google Drive / ContraMamba-Archive / ProtoMind-TrackA](https://drive.google.com/drive/folders/1_oNITQkQr-flj0yheywvdHAFY6eDdO0R)
-- GitHub: 이 저장소는 연구 계획과 증거의 **텍스트 기록 원본**이며 대형 모델 체크포인트와 ZIP은 기존 Drive에 유지
-- 2026-11-05 Track A **v1.7 CPU 및 Tesla T4×2 실험 완료**. 자연 검색 Recall@8 0/14, witness 보강 Recall@8 12/14 및 GPU 256 후보 정확 실행 11/22.
-- 2026-11-06 Track B **Origin v0.1~v0.3** CPU·Tesla T4×2 검증 결과 보존. v0.3 E0~E3 12/12 확인 실험, 구조 변경·복원 검증 완료. 단, Split 11건 중 3건 독립 감사 실패, E3 기존 세포 직접 전이 악화, CPU/GPU Full 구조 변경 유형 집계 일치 5/12. [Track B 실험 원장](docs/TRACK_B_EVIDENCE_LEDGER.md) 및 [원시 Drive](https://drive.google.com/drive/folders/1h26OEu_xXRcRhk0FsQLwY2xrhwGu8PQ6)를 최종 근거로 사용.
-- 2026-11-06 **Origin v0.4 CPU 및 Tesla T4×2 각 12/12 확인 완료**. 유형별 구조 변경 건수 일치 9/12, 같은 Kaggle 환경의 승인 사건·계보 일치 3/12. E4의 정렬 개선과 E4-Negative의 잘못된 원형 재승인을 모두 보존했다. [검증 보고서](docs/TRACK_B_V0_4_VERIFIED_REPORT.md) · [독립 구현](track_b_v04/README.md)
-- 사용자 확정 방향: 후속 연구는 Git 장기계획과 **내부 세계 이해·분류·분석 과정을 관찰하는 목적**을 기준으로 진행. Track A의 설명·검증 가능성 및 Track B의 자율 경험 학습을 함께 고려.
+```text
+관측·행동 → 내부 상태·표현 → 질문·가설 → 검증 경험
+    ↑                                  ↓
+새 지식 구성 ← 재사용·학습 능력 평가 ← 지식 형성·반증·개정
+```
 
-- 2026-11-06 Track B **Origin v0.4 CPU·Tesla T4×2 검증 완료**. E4 자율 정렬에서 예측 MSE 0.119991→0.006328, E4-Negative 2/10 오인 승인. CPU/GPU 변경 유형 집계 9/12이나 전체 승인·ID 독립 계보는 Kaggle CPU shadow↔GPU 3/12 일치. [검증 보고](docs/TRACK_B_V0_4_VERIFIED_REPORT.md).
-- **비교 연구(제안, 미구현):** GraphRAG와 비슷한 그래프형 지식 검색을 참고하되 비언어적 Core의 직접 경험·행동 효과·검증된 인과 관계를 중심으로 별도 기능 그래프가 실제 계획에 기여하는지 시험.
+## 2. 최신 연구 지도
 
-- 2026-11-06 **Origin v0.5 CPU·Tesla T4×2 각 9/9 완료**. E5 CPU 계획 Node-only 46/90 → Graph 50/90, 고정 전문가 50/90. E5-Null CPU 27개·GPU 27개 승인으로 환경 관계 식별의 한계를 보존했다. [검증 보고](docs/TRACK_B_V0_5_VERIFIED_REPORT.md) · [구현](track_b_v05/README.md).
+아래 링크는 변경 가능한 브랜치 이름 대신 확인한 커밋의 증거 파일에 고정했다. 별도의 공식 확인 계약이나 독립 평가가 없는 DEV 결과는 확증으로 승격하지 않는다.
 
-## 업데이트 규칙
+| 연구 계열 / 최신 확인 단계 | 현재 증거 | 중요한 한계 | 근거 |
+|---|---|---|---|
+| **FKC-013 — 조건부 지식** (12/05 KST) | 미경험 연산자 전이 기준 3/3 계보 충족; 고정 시험 수 기준 탐색 순서 개선 2/3 | 충분조건은 아님. 전체 탐색의 최종 사실 수 동일, 비용 우위 실패 | [결과](https://github.com/9terry-student/ProtoMind-Growth/blob/57f676a9d5727f05c51ddb89bf5e930c6407cc85/fkc013/RESULTS.md) · [상태](https://github.com/9terry-student/ProtoMind-Growth/blob/57f676a9d5727f05c51ddb89bf5e930c6407cc85/fkc013/EXECUTION_STATE.md) |
+| **FKC-002 R1** (12/04) | 이론 압축 20–50배, 정체 진단 및 일부 완비화 인증; R1 탐색 지속으로 표본 결정 능력 개선 5/6 | 재사용에 의한 후속 발견 능력 향상 미지지; R1 탐색적이며 인증 손실 사례 | [종합 판정](https://github.com/9terry-student/ProtoMind-Growth/blob/069cc93fc4d59ed3e2adc645221d0db637022f09/fkc002/docs/06_판정_및_연구질문.md) · [R1 결과](https://github.com/9terry-student/ProtoMind-Growth/blob/069cc93fc4d59ed3e2adc645221d0db637022f09/fkc002/results/followup_r1.md) |
+| **NOUS-JEPA P1ST-004** (12/03) | 자기 경험 응답 은행의 새 연산 전이 KILL-REP PASS; 비용 회수 KILL-REC 주 INCONCLUSIVE, 후속 PASS | 저차원·재사용에 유리한 블라인드 세계; 후속 PASS 증거력 낮음. 편입 이득·자율 발견·생애 간 성장 미입증 | [최종 보고](https://github.com/9terry-student/ProtoMind-Growth/blob/52017f61d8f4309499547214c43f194ce8eaa87a/mixdog_phase1_single_tool_004/docs/06_P1ST004_FINAL_REPORT_KO.md) |
+| **NOUS-JEPA UFR-003 / MIXDOG** (12/02) | 비경사 RUN-A 6/10, Phase B DEV 3/13 지지; 보존 검증 완료 | 통합 루프의 강한 공동 가설 미충족. G-MIXDOG-04 재설계 필요, 잠금 | [인계·판정](https://github.com/9terry-student/ProtoMind-Growth/blob/81cedf351a9f8c124b47a8908bd19136b6832201/mixdog_unified_003/records/RESUME_HANDOFF.md) |
+| **NOUS-JEPA F015-O / LCN-1** (12/01 게시) | 경험에서 형성한 기능 지식이 실제 gradient 표현 학습 및 few-shot 학습에 기여 | 닫힌형 직접 학습 대비 우위 없음; 자유 표현 공존·양방향 순환·반복 구조 성장 미완 | [가설 판정](https://github.com/9terry-student/ProtoMind-Growth/blob/a328e585aab18e0d5a87136f9a441777e2e7e6c4/NOUS_JEPA_F015O_05_VERDICT_AND_NEXT_KO.md) |
+| **PM-ASTRA Research 006 Q3** (11/30) | 국소 갱신 DEV 지지; 영향 lane 위험 8/8 개선, 안정 모드 오갱신 2/116 | 원인 귀속 2/8; RESET 대비 전체 위험 우위 4/8. 새 잠재 설명의 형성 미입증 | [Q3 보고](https://github.com/9terry-student/ProtoMind-Growth/blob/44fadf8de5bdd040e8071d23b6902d153c3fa0f8/docs/protomind-next/rev4-unified/selective-reuse/nske/r006-q3/PM_ASTRA_R006_Q3_DEV_REPORT_KO.md) |
+| **PM-OMEGA v4.2 RPI** (11/29) | 실제 재귀 상태의 인과 기여·편집·복원, 선택적 상태 출생 및 대응 신호 기반 센서 정렬 DEV 지지 | 강한 전체 이력/직접 학습 대비 공동 우위 실패; 생애 비용 회수 반증 | [RPI 결과](https://github.com/9terry-student/ProtoMind-Growth/blob/44fadf8de5bdd040e8071d23b6902d153c3fa0f8/research/omega_v42_rpi_neon/RESULTS_KO.md) |
+| **P18 Core H015** (11/25) | 시간적 잠재 상태의 기능 및 일부 인과 개입 DEV 지지 | GRU 및 균일 탐색 반례; Phase 4 미실행, 독립 확증 없음 | [H015 인계·판정](https://github.com/9terry-student/ProtoMind-Growth/blob/87c832acd2d3445de74b52f7d50d350fdce59bdd/p18_discovery_core_h015/RESUME_KO.md) |
+| **Track B Inquiry-025** (11/25) | 12개 독립 세계의 행동 범위 대응 잠재 모델 검증 완료 | DEVELOPMENT_INCONCLUSIVE; 긍정 개선 기준 미충족, 확증 HOLD | [과학 상태](https://github.com/9terry-student/ProtoMind-Growth/blob/aab260ca2cf7511d6da16a329afbf3ca3d3fc836/inquiry_025/scientific_status.json) |
+| **AI-Edison / WDG-01c16** | 감각이 다른 세계에서 이전 가중치의 실제 행동 기여 DEV 지지, Primary/Replay 40/40 일치 | 동일 예산 공동 우월성 및 비공통 세계 검증 선택 반증; 공식 WDG-01c 미준비 | [WDG 결과](https://github.com/9terry-student/ProtoMind-Growth/blob/79e43aa4ce486811ac85e1899b2ed99ec01d3491/wdg_c16/REPORT_KO.md) |
+| **Track B v0.10.10** (11/23) | 비대각 기본 전이 학습으로 오차·거짓 관계 승인 감소; 실제 거짓 관계 제거로 일부 계획 실패 구제 | 독립 확인 시드 미추출. 계획 일반화·원본 비열등성 미확증 | [v0.10.10 보고](https://github.com/9terry-student/ProtoMind-Growth/blob/e21fa5bb02816df5dd2ea6eb4d9927078783ddac/docs/TRACK_B_V0_10_10_REPORT_KO.md) |
 
-새 실험마다 성공·실패·부분 완료를 구별하고, 데이터/모델 시드·환경·원시 결과·코드 해시·비교 공정성을 기록한다. 반증된 가설은 삭제하거나 성공으로 고치지 않고, 변경 이유와 과거 상태를 Git 역사에 남긴다. 연구 방향을 정하는 사용자의 명시적 철학과 모델이 제안한 가설을 구분한다.
+### FKC: 가장 최근의 연구 진전
 
-**언어 없는 내부 지능을 목표로 하되, 언어 부재가 곧 편향 부재임을 뜻하지 않는다.**
+FKC-001~013은 유한 대수에서 검증 가능한 법칙과 도구의 생성, 이론 조직, 표현, 관계, 탐색 및 지식의 재사용을 연구한 계보이다. [전체 단계별 기록](https://github.com/9terry-student/ProtoMind-Growth/blob/57f676a9d5727f05c51ddb89bf5e930c6407cc85/README.md#future-knowledge-construction)에서 이전 부정적 결과까지 추적할 수 있다.
+
+FKC-013은 성공·실패 사례로 연산자 역할에 대한 실행 가능한 조건을 구성했다. 독립적으로 생성한 미경험 필수 삼항 연산자 패널에서 조건의 정밀도는 세 계보에서 각각 **56.4%, 63.1%, 48.2%**였고, 같은 예측 수의 빈도 기준선은 **34.5%, 35.5%, 31.3%**였다. 실패 사례를 포함한 조건이 선택적으로 유용했지만, 대부분의 후보에는 유보했고 거짓 주장도 남았다. 새 탐색의 첫 48개 시험에서는 21/41/41개를 확인해 빈도 기준선의 15/41/30개와 비교했다. 전체 탐색을 끝내면 같은 사실 집합을 얻었으며 조건군의 CPU 비용이 더 컸다. 그러므로 **조건부 지식의 구성·전이·탐색 활용은 지지되지만 지식 축적에 의한 일반적인 발견 능력이나 비용 효율의 성장까지 입증된 것은 아니다.**
+
+### 통합 방향: OMEGA / ASTRA / NOUS
+
+OMEGA의 지속 상태·기능적 개입, ASTRA의 부모 지식 재사용·국소 개정, NOUS-JEPA의 경험 기반 표현 및 학습기 형성은 서로 연결 가능한 연구 후보이다. 통합 시 운영 상태의 계보·복원, 원인 식별과 예측 위험의 분리, 유료 관측 비용, 새 표현의 생성 및 강한 동일 경험 대조를 공통 계약으로 다뤄야 한다. [OMEGA–ASTRA 통합 요구사항](https://github.com/9terry-student/ProtoMind-Growth/blob/44fadf8de5bdd040e8071d23b6902d153c3fa0f8/docs/protomind-next/rev4-unified/selective-reuse/nske/r006-q3/OMEGA_ASTRA_INTEGRATION_REQUIREMENTS_KO.md).
+
+ASTRA의 기존 A3 과학 실패, Stage 0b HOLD, R4-1 공동 실패 및 R4-2 HOLD는 선택적 재사용 DEV 성과로 변경하지 않는다. [Research 006 상태 원장](https://github.com/9terry-student/ProtoMind-Growth/blob/fc6526cb39323b744a30ac6ad8b1b60c9bd6a6dc/docs/protomind-next/rev4-unified/selective-reuse/STATUS_LEDGER_KO.md). 통합 모델 자체의 성능은 미검증이다.
+
+## 3. 공식 운영 상태와 과학 판정
+
+[공식 통합 상태](https://github.com/9terry-student/ProtoMind-Growth/blob/infrastructure/project-research-status/PROJECT_STATUS_LATEST.md) · [Drive 사본](https://docs.google.com/document/d/1HEJC9ignpM7YKyMJ5yDWP__i_UTiL2ZE/edit) · [교차 증거 및 조회 규칙](https://github.com/9terry-student/ProtoMind-Growth/tree/infrastructure/project-research-status)
+
+통합 상태 문서의 마지막 수집은 2026-12-01 11:19 KST이다. 해당 수집기는 초기 네 연구 스트림을 대상으로 하므로 위 최신 연구 지도와 병행해서 읽어야 한다.
+
+| 공식 스트림 | 마지막 확인된 상태 |
+|---|---|
+| AI-Edison Continuous CPU | revision 194, WAIT_RESOURCE, STALE; 실행 중이라고 주장할 수 없음 |
+| Antigravity E0 | SCIENTIFIC_HOLD; 기존 측정 계약에서 자체 질문과 독립 검증을 계측하지 못함 |
+| P18 Core | v8 동결 확인 자료 검증; 이후 H015 개발 증거는 별도 |
+| Track B v0.10 | v0.10.6 동결 확인 자료 검증; 이후 버전은 수집기에서 미검증 후보, 개별 개발 원장 참조 |
+
+상태 문서의 오래된 시각, 브랜치 게시일, 프로세스 생존 여부는 서로 다른 정보이다. 원격 파일만으로 로컬 연구 프로세스의 현재 실행을 단정하지 않는다.
+
+## 4. 연구의 출발점과 역사
+
+| 초기 계열 | 보존된 결과와 반례 |
+|---|---|
+| Track A v1.7 | CPU 및 Tesla T4×2. 자연 검색 Recall@8 0/14, witness 보강 12/14, GPU 256 후보 정확 실행 11/22. [보고](docs/TRACK_A_V1_7_VERIFIED_REPORT.md) |
+| Origin v0.1–v0.3 | v0.3 확인 12/12; Split 3/11 독립 감사 실패, E3 직접 전이 악화, CPU/GPU 구조 유형 일치 5/12. [원장](docs/TRACK_B_EVIDENCE_LEDGER.md) |
+| Origin v0.4 | CPU/GPU 각 12/12. E4 MSE 0.119991→0.006328, Negative 오인 승인 2/10; 승인·계보 일치 3/12. [보고](docs/TRACK_B_V0_4_VERIFIED_REPORT.md) |
+| Origin v0.5 | CPU/GPU 각 9/9. Node-only 계획 46/90→Graph 50/90, 고정 전문가도 50/90; E5-Null 양쪽 27개 승인. [보고](docs/TRACK_B_V0_5_VERIFIED_REPORT.md) |
+
+### 초기 연구 문서
+
+- [장기 마스터플랜](docs/PROTOMIND_LONG_TERM_MASTER_PLAN.md) · [연구 결정과 열린 질문](docs/RESEARCH_DECISIONS_AND_OPEN_QUESTIONS.md)
+- [Track A 증거 원장](docs/TRACK_A_EVIDENCE_LEDGER.md) · [Track B Origin 프로그램](docs/TRACK_B_ORIGIN_RESEARCH_PROGRAM.md)
+- [Origin v0.1 독립 검토](docs/TRACK_B_V0_1_INDEPENDENT_REVIEW.md) · [v0.2 독립 검토](docs/TRACK_B_V0_2_INDEPENDENT_REVIEW.md)
+- [GraphRAG 비교와 연구 방향](docs/GRAPH_RAG_COMPARISON_AND_RESEARCH_DIRECTION.md) · [v0.4 구현](track_b_v04/README.md) · [v0.5 구현](track_b_v05/README.md)
+
+## 5. 남은 핵심 연구 문제
+
+1. **표현과 가설의 생성:** 고정된 후보 선택 및 매개변수 학습을 넘어 경험이 요구하는 새로운 표현·설명 형식을 스스로 형성하는가?
+2. **반증과 개정:** 오류를 감지하는 것과 정확한 원인을 식별하는 것을 구분하고, 관측으로 식별할 수 없는 설명에 대해서는 유보할 수 있는가?
+3. **지식의 기능과 성장:** 새 지식의 사용이 실제 행동과 새로운 학습을 바꾸는지, 누적 비용을 포함해 처음부터 학습하는 강한 대조보다 유리한지 입증할 수 있는가?
+4. **전이와 부정적 전이:** 서로 다른 센서·물리·도구 사이에서 공유 구조를 찾고, 관계없는 지식의 통합을 거부할 수 있는가?
+5. **독립 검증:** 블라인드 세계의 구조적 다양성과 판정의 반증 도달 가능성을 사전 확인하고, 여러 독립 세계에서 재현할 수 있는가?
+
+이는 공개된 증거로부터 정리한 공통 미해결 문제이며 새 실험 승인이나 기존 연구 판정 변경이 아니다.
+
+## 6. 저장소 이용과 증거 규율
+
+- `main`: 장기 연구 안내 및 초기 문서. 각 최신 연구는 독립 브랜치의 동결 커밋과 증거 원장을 참조한다. 이 README 갱신은 연구 코드의 병합이나 재실행을 수반하지 않는다.
+- [전체 브랜치](https://github.com/9terry-student/ProtoMind-Growth/branches): 연구별 구현과 실험 기록. FKC 최신 계보는 [FKC-013](https://github.com/9terry-student/ProtoMind-Growth/tree/research/protomind-fkc-013-conditional-knowledge), 통합 기반 지능 계보는 [protomind-next](https://github.com/9terry-student/ProtoMind-Growth/tree/research/protomind-next).
+- Google Drive: [초기 Track A](https://drive.google.com/drive/folders/1_oNITQkQr-flj0yheywvdHAFY6eDdO0R) · [초기 Track B](https://drive.google.com/drive/folders/1h26OEu_xXRcRhk0FsQLwY2xrhwGu8PQ6) · [FKC-001](https://drive.google.com/drive/folders/1-eXFnKXqyujQ4Yv3BktZE96h0L9K186I) · [FKC-002](https://drive.google.com/drive/folders/1g4NAU5YaebJ2p0QDIBC0Rbm46ej6mKx5) · [P1ST-004](https://drive.google.com/drive/folders/1dOIy0qQjpucksUHua_fSNGHqleriuwPC). 나머지 아카이브는 각 연구 보고서·게시 영수증을 참조한다.
+
+연구 결과는 원래 등록 계약, 개발/확증 경계, 독립 단위, 시드, 비교군 정보·자원 예산, 원시 자료 및 해시를 함께 보존한다. 실패, 유보, 미실행 및 미식별 판정을 삭제하지 않는다. 인간이 지정한 선험 구조, 외부 연구 에이전트가 제안한 구조, Core가 실제 경험에서 생성한 내용을 구별한다. 기능적 기여와 강한 대조에 대한 우월성, 재현성, 발견 능력 향상은 각각 검증한다.
+
+> **현재 결론:** 제한된 도메인에서 내부 지식의 형성·압축·조건부 재사용·인과적 기능을 지지하는 증거가 축적됐다. 그러나 열린 세계에서 새로운 개념과 이론을 스스로 창조하고, 축적 지식으로 학습 능력을 지속적으로 성장시키는 범용 Core는 아직 입증되지 않았다.
+
+**갱신 범위:** 2026-12-05 KST에 조회 가능한 GitHub 연구 브랜치 목록, 선택된 최신 원천 보고서와 Drive 게시 자료의 문서 대조. 모든 과거 실험 원시 배열·체크포인트의 재감사나 모든 Drive 파일의 해시 재검증은 이 갱신의 범위가 아니다.
