@@ -27,7 +27,7 @@ def source(world, index, *, record=False):
     return arm if record else arm["final"]
 
 
-def run_arm(arm, world, snap, seed, config, raw, initial_families, candidates):
+def run_arm(arm, world, snap, seed, config, raw, initial_families, candidates, prior_rejections=None):
     start = process_time_ns()
     agent = restore(world, snap, seed, config)
     bank = agent.bank
@@ -45,7 +45,7 @@ def run_arm(arm, world, snap, seed, config, raw, initial_families, candidates):
     order = agent.rng.permutation(len(candidates)).tolist()
     families = {shape: set(bindings) for shape, bindings in initial_families.items()}
     observed_support = {shape: len(v) for shape, v in initial_families.items()}
-    rejections = Counter()
+    rejections = Counter(prior_rejections or {})
     experience_routes = []
     agent.experience = deque(maxlen=config["window"] + 2 * config["windows"] * config["window_trials"])
     promoted = set()

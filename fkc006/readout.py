@@ -34,7 +34,7 @@ def has_nonconstant_output(sem, l, r):
     return len({sem.val(l, env) for env in product(range(sem.k), repeat=width)}) > 1
 
 
-def read_lineage(row, capacity, spec):
+def read_lineage(row, capacity, spec, *, prior_by_arm=None, excluded=(), contrast=("FAMILY", "FLAT")):
     world = row["world"]
     parent = row["source"]
     if parent != source(world, row["seed_id"]):
@@ -79,9 +79,15 @@ def read_lineage(row, capacity, spec):
     if counts != expected["reference_counts"] or len(headroom) != expected["eligible_by_seed"][row["seed_id"]]:
         raise ValueError("Registered construction headroom did not reproduce")
     results = {}
+    prohibited = {bank.canonical_law(*(bank.from_nested(x) for x in fact["equation"]))[:2]
+                  for fact in excluded}
     for name, arm in row["arms"].items():
         working = {f: set(binds) for f, binds in learned.items()}
-        seen = set(original_ids)
+        for past in (prior_by_arm or {}).get(name, ()):
+            if past["confirmed"]:
+                working[shape_id(past)].add(tuple(past["binding"]))
+        starting_support = {f: len(binds) for f, binds in working.items()}
+        seen = original_ids | prohibited
         confirms = Counter()
         confirmed_families = set()
         multibase_families = set()
@@ -100,7 +106,7 @@ def read_lineage(row, capacity, spec):
             if f not in working or binding in working[f] or sig in seen:
                 raise ValueError("A proposed relationship was already observed or tested")
             seen.add(sig)
-            if fact["support_at_proposal"] != len(working[f]) or fact["initial_support"] != len(learned[f]):
+            if fact["support_at_proposal"] != len(working[f]) or fact["initial_support"] != starting_support[f]:
                 raise ValueError("The chronological family support trace is inconsistent")
             equal = initial_sem.holds(left, right)
             eligible = equal and has_nonconstant_output(initial_sem, left, right) and kb.expand(l) != kb.expand(r)
@@ -114,11 +120,11 @@ def read_lineage(row, capacity, spec):
                 continue
             working[f].add(binding)
             confirmed_families.add(f)
-            if len(learned[f]) >= 2:
+            if starting_support[f] >= 2:
                 multibase_families.add(f)
             confirms["confirmed"] += 1
             confirms["cross_tool"] += fact["cross_tool"]
-            confirms["from_multibase"] += len(learned[f]) >= 2
+            confirms["from_multibase"] += starting_support[f] >= 2
             confirms["priority_changed"] += fact["priority_changed_by_trials"]
             confirms["prior_transfer_in_support"] += fact["depends_on_newly_confirmed_binding"]
             confirms["already_joined_by_source"] += kb.nf(l) == kb.nf(r)
@@ -169,7 +175,7 @@ def read_lineage(row, capacity, spec):
                          "new_tools": bodies, "parent_relative_gains": len(gains), "examples": examples,
                          "qualifying_tools": sum(x["qualifies"] for x in bodies),
                          "costs": arm["costs"], "total_branch_cpu_ns": arm["total_cpu_ns"]}
-    a, b = results["FAMILY"], results["FLAT"]
+    a, b = (results[m] for m in contrast)
     signal = a.get("confirmed", 0) - b.get("confirmed", 0) >= 4 and a["multibase_families_extended"] >= 3
     return {"prefix": row["prefix"], "observed_relationships": dict(diagnostic), "headroom": len(headroom),
             "family_signal": signal, "arms": results, "parent_acquisition_cpu_ns": row["parent_acquisition_cpu_ns"]}
