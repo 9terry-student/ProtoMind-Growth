@@ -13,11 +13,18 @@
 | 회귀 테스트 | 22건 통과 (`tests/test_completion.py`, `test_agent.py`, `test_assess.py`, `test_experiments.py`). 2·3차 결함 테스트 10건은 수정을 되돌리면 모두 실패함(돌연변이 검사) |
 | 개발 실행 (2차 이후 코드) | `smoke6.txt`, `pipeline_dev_v3.txt`, `e2e_dev2/` (E1→E3→E4→E5→E2 작업 경로 14건 성공), `cost_probe_*.txt` (120초 비용 측정) |
 | 사전 등록 | 고정: 커밋 `1efb492` (사용자 승인, `origin/research/protomind-fkc-002-knowledge-compounding`에 push, 원격 해시 확인) |
-| 판정 스크립트 | `analysis/verdicts.py`, 결과 열람 전 커밋 `bbc7054` (push 확인). 맹검 독립 검토 진행 중 |
-| E1 | 실행 중 (2026-12-04 11:23 시작, 8 작업자, `runs_fkc002/e1_log.txt`, 상태 `runs_fkc002/EXECUTION_STATE_e1.json`) |
-| E3 → E4 → E5 → E2 | 시작 전 (각 실험 시작 전 `compute.stop_rule` 확인) |
-| 분석·판정·보존 | 시작 전 |
+| 판정 스크립트 | `analysis/verdicts.py`, `analysis/tables.py`. 결과 열람 전 커밋(`bbc7054` → `a84c737` → `b57c28b` → `2995f44` → `eb94577`, 모두 push 확인). 맹검 검토 3회의 지적을 모두 반영. 마지막 수정(`2995f44`, H6 해석 순서)은 E2 결과 전 재검토 **PASS**(결과 파일 미열람) |
+| E1 | 완료: 135/135, 실패 0, 4.48 CPU시간. 판정 H1·H2·H3 SUPPORT, H4(E1) 모순 0, H9 기술 |
+| E3 | 완료: 84/84, 실패 0, 1.94 CPU시간. H6a NOT_SUPPORTED, H6b SUPPORT |
+| E4 | 완료: 12/12, 실패 0, 0.28 CPU시간. H7 SQUAG SUPPORT, MURSKII 예측 방향 3/3 [탐색적 라벨] |
+| E5 | 완료: 45/45, 실패 0, 0.38 CPU시간. H8 재사용 NOT_SUPPORTED, H8 통제 NOT_SUPPORTED |
+| E2 | 완료: 105/105, 실패 0, 2.43 CPU시간. H5a SUPPORT, H5b NOT_SUPPORTED |
+| 종합 판정 | `verdicts all`: H1·H2·H3·H4·H5a·H6b·H7(SQUAG) SUPPORT; H5b·H6a·H8(재사용)·H8(통제) NOT_SUPPORTED; H9 기술. 라벨 용어 불일치는 docs/05 C3 |
+| 문서 | docs/04(1–7절), docs/05(C3, 비용), docs/06 작성. 결과 문서 독립 검토: 1차 FAIL(해석 과장 9건과 수치 오류), 2차 FAIL(3건). 모두 수용해 수정했고 2차 지적은 Lead가 직접 수정·확인 |
+| 보존 | 집계 결과 사본 `fkc002/results/`, `fkc002/SHA256SUMS`, 연구 브랜치 커밋·push. Drive 보존(`G:\내 드라이브\Claude outputs\PROTOMIND_FKC_002`)은 사용자 승인(2026-12-04) 후 진행 |
+
+총 CPU 약 11.8시간(확증 실측 9.50 + 등록 전 추정 2.2 + 분석), 상한 20시간.
 
 결함 수정 이전 코드로 만든 개발 결과(`smoke1–5`, `pipeline_dev.txt`, `pipeline_dev_v2.txt`, `probe_z3.txt`, `e2e_dev/`)는 보존하지만 다시 해석하지 않음.
 
-CPU: 등록 전 약 2.2 CPU시간(추정: 이전 1.4 + 스모크·파이프라인 2회 약 0.15 + 테스트·돌연변이 약 0.1 + e2e 2회 약 0.06 + 비용 측정 0.16 + 검토자 실행분 추정 0.3). 상한 20 CPU시간, 실험별 추정과 중단 규칙은 사전 등록 `compute`.
+CPU 세부와 실험별 중단 규칙 확인 값은 docs/05 5절.

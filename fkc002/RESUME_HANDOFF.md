@@ -17,5 +17,6 @@
   끝난 작업은 건너뛰므로 같은 명령으로 이어서 실행됨. 상태: `runs_fkc002/EXECUTION_STATE_<exp>.json`. 각 실험 시작 전 사전 등록 `compute.stop_rule`(누적 실측 CPU + 1.3 × 추정 ≤ 20시간)을 확인할 것.
 - 개발 점검: `python -m fkc002.tests.e2e_dev <폴더>` (모든 실험의 작업 경로를 작은 예산으로 실행), `python -m fkc002.tests.cost_probe WORLD COND BUDGET`.
 - 이 머신에서는 도구 셸(pwsh) 시작이 자주 실패해 보조 터미널로 실행했음.
-- 현재 상태와 다음 단계는 `fkc002/EXECUTION_STATE.md`.
-- 문서: `fkc002/docs/01..03` (한국어). 사전 등록: `fkc002/registry/FKC002_PREREGISTRATION.json`.
+- 판정과 표: `python -m fkc002.analysis.verdicts all`, `python -m fkc002.analysis.tables all runs_fkc002\analysis\TABLES_all.md`. 커밋된 사본은 `fkc002/results/`, 해시는 `fkc002/SHA256SUMS`(원자료 `runs_fkc002/` 포함, 원자료 자체는 git 제외).
+- 확증 실험 5개와 판정은 모두 끝났음. 현재 상태는 `fkc002/EXECUTION_STATE.md`, 결론과 다음 단계 제안은 `fkc002/docs/06`.
+- 문서: `fkc002/docs/01..06` (한국어). 사전 등록: `fkc002/registry/FKC002_PREREGISTRATION.json`.
