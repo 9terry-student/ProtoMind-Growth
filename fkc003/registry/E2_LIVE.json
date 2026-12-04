@@ -1,0 +1,22 @@
+{
+  "study": "FKC-003 E2, prospective live reuse pilot after E1",
+  "registered_kst": "2026-12-04",
+  "status": "Exploratory, locked after E1 inspection and before any E2 probe",
+  "selection": "NAND, R3_11 and R3_12 met E1's individual memory-gain condition. Use their CONT snapshots. Include exploratory Murskii CONT and SQUAG FKC2 as frontier contrasts. These worlds were chosen after E1 and the population is descriptive.",
+  "instances": {
+    "NAND": "CONT",
+    "R3_11": "CONT",
+    "R3_12": "CONT",
+    "T3_000001022": "CONT",
+    "T3_021210102": "FKC2"
+  },
+  "primary_instances": ["NAND", "R3_11", "R3_12"],
+  "seed": 1106600,
+  "arity_by_carrier": {"2": 6, "3": 4},
+  "workers": 4,
+  "probe_cpu_seconds": 4.0,
+  "design": "Three paired seed blocks per world, 30 probe arms total. Restore the same archived E/R/concepts with all archived M or empty prior M. Both arms can create new M and laws during the probe. Intercept completion's run method only during restoration to avoid time-dependent initial processing, and verify both arms' restored theory, active completion and queue counts match. Then use the stock FKC-002 one-level probe. Match world, source seed, continuation RNG seed, requested frontier and allocated process CPU. Counterbalance arm order by world and seed parity. Measure restore, probe and worker CPU independently. Total allocated probe CPU is 120 seconds plus bounded-step overrun, restoration and evaluation.",
+  "endpoint": "Count labeled carrier-2 and carrier-3 models excluded by at least one new sound law, using the union across laws. A model must satisfy the entire common archived equation set E, R, M and the archived demoted laws. This strongest reference is shared regardless of treatment. Independently verify each witness and final snapshot soundness. Report model counts by carrier and law, both-zero pairs, all learned laws and held-out pair gains/losses relative to the full archived starting procedure. Use E1 queries only after each live probe for observational readout.",
+  "readout": "A primary world favors an arm only if it excludes strictly more models in each of its three paired probes after summing per-carrier counts. Two or more of three primary worlds favoring the same arm is a pilot signal. Report ties and apparent null results, distinguishing zero novelty detections from an observed nonzero tie. Median CPU is descriptive. No empirical query result transfers into probe selection or acceptance.",
+  "limits": "Finite small witnesses are a sufficient detector of novelty relative to archived knowledge. A zero count can reflect blindness or a short probe. The model count weights labeled tables and is not an effect size over mathematical theories. Fixed vocabulary and one-arity probes isolate one reuse mechanism rather than modeling broad development."
+}
