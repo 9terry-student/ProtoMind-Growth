@@ -1,0 +1,28 @@
+{
+  "study": "Does knowledge about inherited tools guide semantic construction?",
+  "date_kst": "2026-12-04",
+  "status": "Prospective exploratory study, locked after single-arm and held-out opportunity checks",
+  "world": "T3_000001022",
+  "learning": {
+    "seed_ids": [0, 1, 2],
+    "seed": 1117100,
+    "arms": ["COLD", "UNIFORM", "ADAPTIVE", "RELATIONAL", "COLD_REINVEST"],
+    "cpu_ns": 5000000000,
+    "arity": 5,
+    "max_size": 7,
+    "window": 640,
+    "checkpoints": [4096, 12000, 32000],
+    "relation_limit": 128,
+    "windows": 4,
+    "batch": 16
+  },
+  "mechanism": "Use only same-lineage FKC-006 agent-generated observations and the FKC-005 tool vocabulary. All constructors use the same random term distribution conditional on the chosen symbol palette. UNIFORM uses the full inherited alphabet. ADAPTIVE chooses among primitive-only, full and primitive-plus-single-tool palettes using observed novel-class yield and an exploration bonus, indexed by requested size bins. RELATIONAL uses the same allocator and additionally checks verified inherited equalities before execution to detect redundant proposals. At most 128 shortest safe oriented relations are loaded and rechecked online. COLD has no inherited tools or relations and can use anything it independently constructs. COLD_REINVEST starts identically and receives the measured historical tool and relation acquisition CPU in addition to the successor budget. No opaque synthesis targets enter learning. All arms receive four native concept-scoring opportunities from their prior executed experiences.",
+  "cost": "Inclusive process CPU over restore, relation revalidation, palette selection, construction, execution and abstraction; batches of 16 and concept scoring can cause a measured overrun. The treatment effect is paid search; independent verification and raw serialization are separately timed. Also report paired fixed-proposal milestones, ancestor acquisition, all-in yield and cold cost reinvestment.",
+  "opportunity": "A noncomparative four-variable development exposure approached a smaller plateau. The locked experiment uses five-variable native construction with 3774 classes seen by 32000 proposals in a new cold calibration. Independent six-variable exact enumeration finds 7350 reference functions per lineage that exceed the inherited two-call repertoire.",
+  "readout": {
+    "adaptation_signal": "At least 5 percent more final independently verified semantic classes for ADAPTIVE than UNIFORM in at least two of three seeds. Report whether diversity recovers to the cold arm.",
+    "relational_signal": "At least 5 percent more such classes for RELATIONAL than ADAPTIVE in at least two of three seeds. This compares actual search under equal successor CPU, not acceptance rates on relation tests.",
+    "meaningful_tool_use": "Independently check actually executed tool programs of at most two operation calls. Report how many distinct live semantic classes they realize that are reachable with at most four primitive calls and exceed the primitive two-call repertoire.",
+    "abstraction": "Independently verify final concept tables and earlier-tool dependencies. Count held-out gains beyond the frozen parent at two calls on six-variable environments, relative to the primitive four-call reference. Report observed use of the new vocabulary and exact stock scoring diagnostics. Bounded operation counts do not establish CPU benefit or primitive theory extension."
+  }
+}
