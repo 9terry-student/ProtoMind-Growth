@@ -1,0 +1,25 @@
+{
+  "study": "Do learned relationships provide fragments with reusable computational behavior?",
+  "date_kst": "2026-12-04",
+  "status": "Prospective exploratory follow-up to E1, recorded before E2 execution",
+  "source_sha256": "87fd8877b2f02162a7aaf423f6ca78068f142e95182f3fdd751543ddb8465342",
+  "learning": {
+    "seed_ids": [0, 1, 2],
+    "seed": 71120100,
+    "arms": ["STOCK", "RAW", "RELATIONS"],
+    "arity": 5,
+    "window": 640,
+    "prefix": 400,
+    "slots": 24,
+    "shared_slots": 16,
+    "admission_cpu_ns": 2500000000,
+    "cpu_ns": 4000000000,
+    "max_size": 7,
+    "checkpoints": [4096, 12000, 32000],
+    "batch": 16
+  },
+  "inputs": "All arms use chronological terminal experience from the E1 ADAPTIVE arm, splitting the first 400 executions for proposal from the subsequent 240 for internal utility. RELATIONS may also mine endpoints of the E1 reverified FKC-006 relationships from that same lineage. Independent held-out data are inaccessible to learners.",
+  "comparison": "STOCK applies the unmodified +16-bit stock admission to the prefix. RAW and RELATIONS use native fragments of size and arity already allowed by the learner, require inherited-tool dependency and recurrence in two distinct source expressions, and reject semantically redundant candidates with the native check. Both get 24 slots from deterministic support ordering. RELATIONS reserves up to eight of these for different relationship-derived candidates. Stock scores are also recorded when available.",
+  "admission": "Count previously unseen internal suffix functions outside the exact parent two-call space that each candidate can express within two calls. Subtract one unit per call in the candidate definition as a conservative operation-count proxy. Install the top strict positive candidate, at most one. No score bonus for syntactic nesting or known mathematics. All arms reinvest unspent CPU in a fresh adaptive successor search under the same total time. Report observed use, selection cost, and historical investment separately.",
+  "assessment": "Verify the candidate table, suffix witness equality and exact parent two-call exclusion independently. Assess inherited dependency, reach beyond the frozen parent on the E1 six-variable space, and actual newly reached classes realized with the installed operator. Prefer RELATIONS over RAW only if in at least two seeds RELATIONS has strictly greater held-out gain, independently supported by actual use of its installed tool; license no claim of primitive theory extension or end-to-end CPU improvement based solely on bounded call counts."
+}
