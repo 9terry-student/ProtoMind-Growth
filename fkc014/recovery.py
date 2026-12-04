@@ -51,6 +51,7 @@ def stage(i, raw, cfg):
         return [learn(x["arities"], x["bindings"], vocabulary, ops, cfg["minimum_support"])["SIGNED"]
                 for x in histories]
     fit_start = process_time_ns()
+    old_probe_cpu = fit_start-restored
     thin_rules = fitted(thin)
     refit_cpu = process_time_ns() - fit_start
     split_start = process_time_ns()
@@ -63,6 +64,7 @@ def stage(i, raw, cfg):
             "guards": {"FROZEN": [x["SIGNED"] for x in raw["guards"]],
                        "REFIT": thin_rules, "RECOVER": expanded_rules},
             "distinctions": splits, "prepare_cpu_ns": restored-start,
+            "old_probe_cpu_ns": old_probe_cpu,
             "refit_cpu_ns": refit_cpu, "recover_cpu_ns": recovery_cpu,
             "recover_fit_cpu_ns": process_time_ns()-fit_start}
 

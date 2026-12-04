@@ -43,7 +43,11 @@ def build(subjects, masks, ops, minimum, max_base):
                     continue
                 primitive_rule_keys.add((pair,z))
                 base.append({"premises": pair, "consequent": z, "support": intersection.bit_count(),
-                             "new_extension": intersection not in represented})
+                             "new_extension": intersection not in represented,
+                             "support_subjects": [s for i,s in enumerate(subjects) if intersection & (1<<i)],
+                             "singleton_counterexamples": [
+                                 next(s for i,s in enumerate(subjects) if masks[a] & ~mz & (1<<i))
+                                 for a in pair]})
     # A fixed structural order, with no information about transfer, limits live rule storage.
     base.sort(key=lambda r: (-r["support"], not r["new_extension"], r["premises"], r["consequent"]))
     # Keep one proof premise per observed evidence pattern. This is a storage
@@ -64,6 +68,7 @@ def compose(links, binary, limit, masks=None):
     seen = {(r["premises"], r["consequent"]) for r in binary}
     shortcuts = {(r["premises"][0],r["consequent"]) for r in links}
     result = []
+    patterns = set()
     for j, rule in enumerate(binary):
         p = rule["premises"]
         for i, z in extensions.get(rule["consequent"], ()):
@@ -71,6 +76,11 @@ def compose(links, binary, limit, masks=None):
                 continue
             if masks is not None and any(masks[x] == masks[z] for x in p):
                 continue
+            if masks is not None:
+                sig = (tuple(sorted(masks[x] for x in p)), masks[z])
+                if sig in patterns:
+                    continue
+                patterns.add(sig)
             seen.add((p,z))
             result.append({"premises": p, "consequent": z, "binary_rule": j, "unary_rule": i})
             if len(result) >= limit:
