@@ -251,7 +251,7 @@ def h6(e3):
     Interpretation per world, in this order: TRANSFER when warm has an advantage (earlier on
     the mean, or certified earlier in 3/3 seeds) and needed no new certified axiom in any
     seed; DISCOVERY_CAPABILITY when in 3/3 seeds warm learned >= 1 new axiom and certified
-    earlier than cold; any other mean advantage is WARM_ADVANTAGE_UNCLASSIFIED."""
+    earlier than cold; any other advantage is WARM_ADVANTAGE_UNCLASSIFIED."""
     def ids(agent, st):
         return [f"e3_{w}_{agent}_{st}_s{s}" for w in exp_e3.WORLDS for s in SEEDS]
 
@@ -276,7 +276,7 @@ def h6(e3):
         elif seeds_earlier and learned:
             interp = "DISCOVERY_CAPABILITY"
         else:
-            interp = "WARM_ADVANTAGE_UNCLASSIFIED" if warm_earlier else "NO_ADVANTAGE"
+            interp = "WARM_ADVANTAGE_UNCLASSIFIED" if warm_earlier or seeds_earlier else "NO_ADVANTAGE"
         row.update(warm_earlier_mean=warm_earlier, cold_earlier_mean=cold_earlier, interpretation=interp)
     out = dict(H6_rows=rows)
     out["H6a"] = unresolved(miss_a) if miss_a else dict(
