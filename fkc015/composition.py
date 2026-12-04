@@ -78,7 +78,8 @@ def validate(proofs, model, raw, atoms):
             L=claims[s["left"][0]][s["left"][1]]
             R=claims[s["right"][0]][s["right"][1]]
             mid=tuple(L["consequent"])
-            assert mid in tuple(map(tuple,R["premises"]))
+            if mid not in tuple(map(tuple,R["premises"])):
+                raise ValueError("The proof has no shared middle proposition")
             expected=set(map(tuple,L["premises"])) | (set(map(tuple,R["premises"]))-{mid})
             if sorted(expected)!=s["premises"] or tuple(R["consequent"])!=tuple(s["consequent"]):
                 raise ValueError("Composition changed a premise")
