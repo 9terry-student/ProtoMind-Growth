@@ -1,0 +1,31 @@
+{
+  "study": "Can independently generated recombination experience revive development under an unchanged gate?",
+  "date_kst": "2026-12-05",
+  "status": "Prospective exploratory study fixed after unscored opportunity calibration",
+  "baseline": "821b2b7a221f53958d55331fc249ec33a197b762",
+  "world": "T3_000001022",
+  "learning": {
+    "arms": ["BASE", "COMPOSE", "GUIDED"],
+    "cycles": 3,
+    "seed": 91370600,
+    "arity": 5,
+    "window": 640,
+    "prefix": 400,
+    "suffix": 240,
+    "prefix_draws": 32000,
+    "suffix_draws": 20000,
+    "slots": 24,
+    "shared_slots": 16,
+    "max_size": 7,
+    "admission_end_ns": 12250000000,
+    "cpu_ns": 15000000000,
+    "checkpoints": [12000, 32000],
+    "batch": 16
+  },
+  "source": "Use only exact native definitions and measured past CPU from the authenticated fourth-cycle FKC-008 CARRY snapshots; no D1/D2 candidates or evaluator summaries in learning. Only admitted definitions pass from one new cycle to the next. Feed no relations, target functions, countermodels or independent evidence.",
+  "design": "BASE uses the earlier adaptive palette sampler. COMPOSE and GUIDED share that direct sampler and a recombination route. Recombination takes a bounded-size representative of a distinct function already encountered in that stream, inserts it in a random argument of a primitive or previously acquired operator, and generates the other arguments with the existing sampler. Uniform COMPOSE selects operator roots uniformly. GUIDED uses a size-binned bandit to favor construction routes that have produced novel semantics in that stream. No score, candidate definition or target from admission is accessible to the experience policy.",
+  "independence": "Use matched draw counts, different seeds, and freshly initialized experience-policy state for the proposal prefix and internal validation suffix. Their native evaluation cache can be shared because draw counts are fixed. Use the unchanged positive FKC-007 behavioral gate with the same shortlist, semantic validity check and chronological roles. After it runs, all arms use fresh standard adaptive palette search with a third seed and only the time remaining. New tools must be observed there to qualify. No generator was calibrated on admission success.",
+  "opportunity": "Unscored preflight found 23–54 distinct eligible suffix functions and 23–33 recurring tool fragments across the nine parent-generator cells. Prior frozen capacity in this world extends outside the primitive four-call scope, so the primary exact metric is unrestricted two-call capacity under independently enumerated six-variable assignments. The old primitive reference is secondary and prior verdicts are unchanged. Record actual candidates tried, nonredundancy, time cutoffs and opportunity.",
+  "primary": "A live cycle qualifies if an admitted tool adds positive exact six-variable two-call capacity over its immediate parent and is used in at least five distinct fresh, standard-sampler <=2-call functions outside the immediate parent's exact five-variable <=2-call space. An experiential advantage requires strictly more qualified cycles than BASE in at least two of three paired lineages. The additional benefit of adaptive choice uses the same contrast GUIDED vs COMPOSE. A trajectory shows repeated recursive development only with two qualified cycles and at least one qualified tool directly depending on an earlier FKC-009 tool.",
+  "cost": "Each cycle receives 15 process CPU seconds covering restoration, equal proposal opportunities, fresh validation, candidate scoring and verification, installation, and uncued successor search. Report actual spending and timed cutoff, pool and table growth, retained exact reach, historical acquisition and independently assessed CPU. Compare cumulative verified fresh-search coverage separately from qualification and structure. Retain failures and potential capabilities without live use."
+}
