@@ -1,5 +1,6 @@
 """FKC-003 E1: paired replay of self-generated knowledge on fresh experience."""
 import argparse
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from dataclasses import dataclass
 import hashlib
 import json
@@ -91,34 +92,33 @@ def encode(bank, queries):
     return [(bank.from_nested(q.left), bank.from_nested(q.right), q.equal) for q in queries]
 
 
-def evaluate(kb, queries, repeats, budget_ns):
+def clear_caches(kb):
+    kb._memo.clear()
+    kb._exp.clear()
+    kb.cmp.th.memo.clear()
+    kb.mem.memo.clear()
+
+
+def evaluate(kb, queries, config):
     pairs = encode(kb.bank, queries)
+    answers = [kb.nf(l) == kb.nf(r) for l, r, _ in pairs]
+    timed = pairs[:config["timed_queries"]]
     times = []
     limited = []
-    answers = None
-    for _ in range(repeats):
-        # New term and normalization caches for each timing pass.
-        kb._memo.clear()
-        kb._exp.clear()
-        kb.cmp.th.memo.clear()
-        kb.mem.memo.clear()
+    for _ in range(config["repeats"]):
+        clear_caches(kb)
         start = process_time_ns()
         results = []
-        measured = 0
-        while measured < len(pairs):
-            block_end = min(len(pairs), measured + 16)
-            results.extend(kb.nf(l) == kb.nf(r) for l, r, _ in pairs[measured:block_end])
+        within_budget = 0
+        for offset in range(0, len(timed), 16):
+            results.extend(kb.nf(l) == kb.nf(r) for l, r, _ in timed[offset:offset + 16])
             now = process_time_ns() - start
-            if now <= budget_ns:
-                measured = block_end
-            else:
-                break
-        limited.append({"queries": measured, "equalities": sum(results[:measured])})
-        results.extend(kb.nf(l) == kb.nf(r) for l, r, _ in pairs[len(results):])
+            if now <= config["budget_ns"]:
+                within_budget = len(results)
         times.append(process_time_ns() - start)
-        if answers is not None and answers != results:
+        limited.append({"queries": within_budget, "equalities": sum(results[:within_budget])})
+        if answers[:len(timed)] != results:
             raise ValueError("Replay decisions changed across repeats")
-        answers = results
     if any(ok and not q.equal for ok, q in zip(answers, queries)):
         raise ValueError("False equality in replay")
     return answers, {"cpu_ns": times, "median_cpu_ns": median(times), "budget": limited,
@@ -190,8 +190,7 @@ def replay(world, snapshot, calibration, workloads, config, source, seed):
     for scope, queries in workloads.items():
         data = {}
         for arm in rng.permutation(list(arms)).tolist():
-            answers, metrics = evaluate(build(world, snapshot, arms[arm]), queries,
-                                        config["repeats"], config["budget_ns"])
+            answers, metrics = evaluate(build(world, snapshot, arms[arm]), queries, config)
             data[arm] = dict(metrics, ids=[i for i, ok in enumerate(answers) if ok])
         results[scope] = data
     frontier = workloads["frontier"]
@@ -223,11 +222,22 @@ def dump(path, data):
     path.write_text(json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
 
 
+def run_snapshot(job):
+    world, hist, s, raw, calibration, workloads, config, seed, hashes = job
+    start = process_time_ns()
+    name = f"{'e1/e1' if hist == 'FKC2' else 'r1/r1'}_{world}_{hist}_s{s}.json"
+    snapshot, sha = load_run(raw, name, hashes)
+    result = replay(world, snapshot, calibration, workloads, config, name, seed + 10 + s)
+    return f"{world}_{hist}_s{s}.json", dict(
+        result, snapshot_sha256=sha, worker_cpu_ns=process_time_ns() - start)
+
+
 def run(raw, out):
     config = json.loads(REGISTRY.read_text(encoding="utf-8"))
     hashes = manifest_hashes()
     out.mkdir(parents=True, exist_ok=False)
     start = process_time_ns()
+    jobs = []
     for widx, (world, histories) in enumerate(config["instances"].items()):
         k, _ = make_prims(world)
         seed = config["seed"] + 100 * widx
@@ -239,15 +249,34 @@ def run(raw, out):
         dump(out / f"{world}_queries.json", {s: [vars(q) for q in qs] for s, qs in
              dict(workloads, calibration=calibration).items()})
         for hist in histories:
-            for s in range(3):
-                name = f"{'e1/e1' if hist == 'FKC2' else 'r1/r1'}_{world}_{hist}_s{s}.json"
-                snapshot, sha = load_run(raw, name, hashes)
-                result = replay(world, snapshot, calibration, workloads, config, name, seed + 10 + s)
-                dump(out / f"{world}_{hist}_s{s}.json", dict(result, snapshot_sha256=sha))
-                if process_time_ns() - start > config["stop_cpu_ns"]:
-                    raise RuntimeError("Registered CPU stop limit exceeded")
+            for s in config["condition_seeds"]:
+                jobs.append((world, hist, s, raw, calibration, workloads, config, seed, hashes))
+    job_iter = iter(jobs)
+    worker_cpu = 0
+    completed = 0
+    stop = False
+    workers = config["workers"]
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        active = {pool.submit(run_snapshot, next(job_iter)) for _ in range(workers)}
+        while active:
+            finished, active = wait(active, return_when=FIRST_COMPLETED)
+            for future in finished:
+                name, result = future.result()
+                dump(out / name, result)
+                worker_cpu += result["worker_cpu_ns"]
+                completed += 1
+            stop = stop or worker_cpu + process_time_ns() - start > config["stop_cpu_ns"]
+            if not stop:
+                for _ in finished:
+                    job = next(job_iter, None)
+                    if job is not None:
+                        active.add(pool.submit(run_snapshot, job))
+    if completed != len(jobs):
+        raise RuntimeError(f"Registered CPU stop withheld {len(jobs) - completed} snapshots")
     dump(out / "execution.json", {"python": platform.python_version(), "numpy": np.__version__,
-                                  "platform": platform.platform(), "cpu_ns": process_time_ns() - start})
+                                  "platform": platform.platform(), "workers": workers,
+                                  "worker_cpu_ns": worker_cpu,
+                                  "cpu_ns": worker_cpu + process_time_ns() - start})
 
 
 if __name__ == "__main__":

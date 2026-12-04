@@ -1,6 +1,6 @@
 {
   "study": "FKC-003 E1, archived decision-memory intervention and gap diagnosis",
-  "status": "Exploratory continuation, prospectively locked before any FKC-003 E1 output",
+  "status": "Exploratory continuation. Original protocol locked in efd7a89 before outputs. Timing amendment locked before restarted runs. Four stopped-attempt IMP outputs were preserved and used to diagnose cost, with no evidence thresholds tuned.",
   "registered_kst": "2026-12-04",
   "base_commit": "069cc93fc4d59ed3e2adc645221d0db637022f09",
   "input": "Final snapshot of each selected E1 FKC2 and R1 CONT run, SHA-256 checked against fkc002/SHA256SUMS",
@@ -19,23 +19,25 @@
   "size_max": 10,
   "positives": 160,
   "negatives": 32,
-  "repeats": 5,
+  "repeats": 3,
+  "timed_queries": 64,
+  "workers": 6,
   "budget_ns": 60000000,
   "gap_count": 24,
   "egraph": {"node_limit": 180, "iters": 3, "step_budget": 2400},
-  "stop_cpu_ns": 600000000000,
+  "stop_cpu_ns": 900000000000,
   "plan": {
-    "unit": "Three archived seed histories within each named instance. Query rows and five timing repeats are paired measurements.",
+    "unit": "Three archived seed histories within each named instance. Query rows and three timing repeats are paired measurements.",
     "experience": "Three primitive-only generated streams per instance. Base seed plus 100 times instance index, offsets 0, 1, 2 for calibration, old test and frontier test. Calibration and old use arity 2. Frontier uses arity 6 on two-element and arity 4 on three-element instances. Arity denotes available variables, so sampled terms can use fewer. The first encountered distinct term of a semantic class is its representative. Sample distinct representative pairs after excluding calibration positive pairs from both tests, and sample negative pairs with replacement across distinct classes. Shuffle once. Independently verify every label by exhaustive pointwise execution.",
     "design": "Freeze R, concepts, agenda and archived laws per matched snapshot. Compare no decision memory R, bridge-origin entries BRIDGES, all FULL_M, RANKED top ceil(|M|/4), and three size-matched RANDOM subsets. RANKED sorts by number of times an entry fires under FULL_M while normalizing arity-2 calibration terms, ties by archive order. This is an implemented utility heuristic, with no training on test queries. Rule order within subsets is archived order. Random seed is base plus 10 plus the archived seed index.",
-    "cost": "Five repeats per arm on the identical query agenda with cleared normal-form caches, arm order randomized per snapshot and scope. Report every CPU observation, median batch CPU, and query/decision counts for blocks of 16 completed within a 60 ms process CPU allowance. Paid cost excludes snapshot rebuild and encoding, with calibration CPU separately reported. The batch timing and allowance are machine-local. Primary cost rule uses medians and needs a nonzero FULL_M median.",
+    "cost": "One complete 192-query pass per arm yields coverage. Three repeats per arm on the same first 64 queries with cleared normal-form caches and interned terms retained, arm order randomized per snapshot and scope. Report every CPU observation, median prefix CPU, and query/decision counts for blocks of 16 completed within a 60 ms process CPU allowance. Paid cost excludes snapshot rebuild and encoding, with calibration CPU separately reported. The local process clock is quantized. Primary cost rule uses medians and needs a nonzero FULL_M median. Snapshots are independent worker jobs. CPU accounting sums their process times and driver CPU.",
     "classification": "First 24 true frontier queries missed by R in shuffled order per snapshot, or all when fewer. Run bounded FKC-001 e-graph search on active E unfolded to primitive terms, and enumerate carrier-2 and carrier-3 E models to find witnesses. Independently recheck every witness on the original active axioms and query. E-graph success is proof-search evidence, with no exported derivation. No evidence either way is unresolved. Folded nullary definitions retain their constancy constraint. Archived R COMPLETE contributes context only.",
     "retention": "Report old-test losses and gains for each subset against FULL_M in the same snapshot and for CONT vs paired E1 FKC2 at FULL_M. Pair identity is the endpoint, since equal aggregate counts can hide lost cases. Also report archived certified level IDs as distinct historical evidence.",
-    "integrity": "Any false positive, independently refuted archived law or concept table, disagreeing proof/countermodel pair, mismatched file hash, or missing primary job invalidates the affected study run. Failed attempts and protocol corrections are recorded. Stop at the first snapshot boundary beyond 600 process CPU seconds."
+    "integrity": "Any false positive, independently refuted archived law or concept table, disagreeing proof/countermodel pair, mismatched file hash, or missing primary job invalidates the affected study run. Failed attempts and protocol corrections are recorded. Stop new dispatch at the first completed snapshot checkpoint beyond 900 process CPU seconds; in-flight results remain recorded. The initial run was stopped at about 122 CPU seconds because four early snapshots implied substantially more than the initial 600 second limit. The amended maximum allocation including that attempt is 1022 CPU seconds plus in-flight overshoot."
   },
   "readout": {
     "H1_reuse": "A primary instance passes if FULL_M decides at least eight more of the 160 true frontier pairs than R in all three seeds. Report support for the working hypothesis at four or more of six.",
-    "H2_pruning": "A primary instance passes if, for all three seeds, RANKED decides at least as many true frontier pairs as the median of the random subsets, loses at most three FULL_M-positive frontier pair IDs, and median batch CPU is at most 80% of FULL_M. Report support for the working hypothesis at four or more of six.",
+    "H2_pruning": "A primary instance passes if, for all three seeds, RANKED decides at least as many true frontier pairs as the median of the random subsets, loses at most three FULL_M-positive frontier pair IDs, and median prefix CPU is at most 80% of FULL_M. Report support for the working hypothesis at four or more of six.",
     "secondary": "Report pairwise gains/losses, budget-limited coverage, ranking costs, historical certificates, count and evidence for E-theory and E-inference gaps, and all individual outcomes. Diagnostic controls and retention are descriptive."
   },
   "scope": "Replay measures decision work and cross-arity reuse of already constructed knowledge inside finite algebras. A replay decision is not discovery, a sampled retained pair is not a level certificate, and contact with old-arity calibration is an explicit prior on memory selection."
