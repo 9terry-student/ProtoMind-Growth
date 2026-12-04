@@ -1,0 +1,21 @@
+# FKC-002 RESUME HANDOFF
+
+- 저장소: `C:\Users\Home1\PROTOMIND_FKC_002\repo` (FKC-001 저장소의 로컬 클론, origin = ProtoMind-Growth). 브랜치 `research/protomind-fkc-002-knowledge-compounding`, 기준 커밋 7c50416 (FKC-001 최종).
+- FKC-001 원시 결과는 `C:\Users\Home1\PROTOMIND_FKC_001\repo\runs_fkc001` (Phase 0과 E1 기준선 비교가 읽음, 환경변수 `FKC1_RUNS`).
+- 실행 (저장소 루트에서, `PYTHONPATH`=저장소 루트, `PYTHONUTF8=1`):
+  ```
+  python -m fkc002.tests.test_completion
+  python -m fkc002.tests.test_agent
+  python -m fkc002.tests.test_assess
+  python -m fkc002.tests.test_experiments
+  python -m fkc002.experiments.runner e1 --workers 8
+  python -m fkc002.experiments.runner e3 --workers 8   # E1 스냅숏 필요
+  python -m fkc002.experiments.runner e4 --workers 8
+  python -m fkc002.experiments.runner e5 --workers 8
+  python -m fkc002.experiments.runner e2 --workers 8
+  ```
+  끝난 작업은 건너뛰므로 같은 명령으로 이어서 실행됨. 상태: `runs_fkc002/EXECUTION_STATE_<exp>.json`. 각 실험 시작 전 사전 등록 `compute.stop_rule`(누적 실측 CPU + 1.3 × 추정 ≤ 20시간)을 확인할 것.
+- 개발 점검: `python -m fkc002.tests.e2e_dev <폴더>` (모든 실험의 작업 경로를 작은 예산으로 실행), `python -m fkc002.tests.cost_probe WORLD COND BUDGET`.
+- 이 머신에서는 도구 셸(pwsh) 시작이 자주 실패해 보조 터미널로 실행했음.
+- 현재 상태와 다음 단계는 `fkc002/EXECUTION_STATE.md`.
+- 문서: `fkc002/docs/01..03` (한국어). 사전 등록: `fkc002/registry/FKC002_PREREGISTRATION.json`.
