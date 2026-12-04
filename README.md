@@ -39,3 +39,7 @@ ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증
 새 실험마다 성공·실패·부분 완료를 구별하고, 데이터/모델 시드·환경·원시 결과·코드 해시·비교 공정성을 기록한다. 반증된 가설은 삭제하거나 성공으로 고치지 않고, 변경 이유와 과거 상태를 Git 역사에 남긴다. 연구 방향을 정하는 사용자의 명시적 철학과 모델이 제안한 가설을 구분한다.
 
 **언어 없는 내부 지능을 목표로 하되, 언어 부재가 곧 편향 부재임을 뜻하지 않는다.**
+
+## Future Knowledge Construction
+
+[FKC-001 실행 기록](fkc001/EXECUTION_STATE.md)과 [FKC-002 및 R1 실행 기록](fkc002/EXECUTION_STATE.md)은 각 단계의 원래 등록과 판정을 보존한다. [FKC-003](fkc003/RESUME_HANDOFF.md)은 동일한 유한 대수 도메인에서 결정 기억의 재사용 비용, 기존 능력 보존, 새 법칙의 독립 검증을 조사한다. [인수 감사](fkc003/TAKEOVER_AUDIT.md) · [보존 검증](fkc003/ARCHIVE_VERIFICATION.md) · [후속 결과](fkc003/RESULTS.md)
