@@ -12,8 +12,10 @@
 | 독립 검토 3차 | 코드 FAIL 3건(재발견 시계 재설정, E3/E4 pc_before 대상, 슬라이스 내부 seen) → 수정 후 **PASS**. 수학 FAIL 4건(문서·등록 과장) → 수정 후 **PASS** |
 | 회귀 테스트 | 22건 통과 (`tests/test_completion.py`, `test_agent.py`, `test_assess.py`, `test_experiments.py`). 2·3차 결함 테스트 10건은 수정을 되돌리면 모두 실패함(돌연변이 검사) |
 | 개발 실행 (2차 이후 코드) | `smoke6.txt`, `pipeline_dev_v3.txt`, `e2e_dev2/` (E1→E3→E4→E5→E2 작업 경로 14건 성공), `cost_probe_*.txt` (120초 비용 측정) |
-| 사전 등록 | 문안 확정 (`registry/FKC002_PREREGISTRATION.json`), **고정(커밋) 대기: 사용자 승인 필요** |
-| E1 → E3 → E4 → E5 → E2 | 시작 전 (사전 등록 고정 후) |
+| 사전 등록 | 고정: 커밋 `1efb492` (사용자 승인, `origin/research/protomind-fkc-002-knowledge-compounding`에 push, 원격 해시 확인) |
+| 판정 스크립트 | `analysis/verdicts.py`, 결과 열람 전 커밋 `bbc7054` (push 확인). 맹검 독립 검토 진행 중 |
+| E1 | 실행 중 (2026-12-04 11:23 시작, 8 작업자, `runs_fkc002/e1_log.txt`, 상태 `runs_fkc002/EXECUTION_STATE_e1.json`) |
+| E3 → E4 → E5 → E2 | 시작 전 (각 실험 시작 전 `compute.stop_rule` 확인) |
 | 분석·판정·보존 | 시작 전 |
 
 결함 수정 이전 코드로 만든 개발 결과(`smoke1–5`, `pipeline_dev.txt`, `pipeline_dev_v2.txt`, `probe_z3.txt`, `e2e_dev/`)는 보존하지만 다시 해석하지 않음.

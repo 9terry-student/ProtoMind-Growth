@@ -1,7 +1,10 @@
-"""Pre-registered verdicts H1-H9 (fkc002/registry/FKC002_PREREGISTRATION.json, commit
-1efb492), written before any confirmatory result was inspected.  Where the registration
-gives no rule for combining parts (H5 a/b, H6 a/b), the parts are reported as separate
-verdicts.  Run: python -m fkc002.analysis.verdicts e1|e2|e3|e4|e5|all
+"""Pre-registered verdicts H1-H9 (fkc002/registry/FKC002_PREREGISTRATION.json, registered
+at commit 1efb492, amendments listed there), written before any confirmatory result was
+inspected.  A verdict is SUPPORT (or PARTIAL where registered) when the registered criterion
+holds, NOT_SUPPORTED when it fails, UNRESOLVED when a required run or measurement is
+missing.  Counts in both directions are reported beside it; no unregistered threshold or
+label is applied.  Where the registration gives no rule for combining parts (H5 a/b, H6 a/b)
+the parts are separate verdicts.  Run: python -m fkc002.analysis.verdicts e1|e2|e3|e4|e5|all
 Writes runs_fkc002/analysis/verdicts_<part>.json."""
 import glob
 import json
@@ -13,9 +16,11 @@ import numpy as np
 from fkc001.evaluator import gt
 from fkc002.core.completion import prove
 from fkc002.evaluator.assess import bank_world, known_basis
-from fkc002.experiments import exp_e2, exp_e3, exp_e5
+from fkc002.experiments import exp_e1, exp_e2, exp_e3, exp_e4, exp_e5
 from fkc002.experiments.common import INSTANCES
 from fkc002.experiments.runner import RUNS
+
+MODS = dict(e1=exp_e1, e2=exp_e2, e3=exp_e3, e4=exp_e4, e5=exp_e5)
 
 RICH = ["IMP", "IMPF", "NAND", "NOR", "R3_11", "R3_12"]
 COMPRESSED = ["AND", "XOR", "T3_012120201", "T3_000011012"]
@@ -39,41 +44,55 @@ def ev(runs, exp, w, cond, s):
     return runs[f"{exp}_{w}_{cond}_s{s}"]["evals"][-1]
 
 
-def label(pro, con, need):
-    if pro >= need:
-        return "SUPPORT"
-    if con >= need:
-        return "CONTRARY"
-    return "NOT_SUPPORTED"
+def missing(runs, ids):
+    return [i for i in ids if i not in runs]
 
 
-def ledger(runs, failed):
+def unresolved(miss):
+    return dict(verdict="UNRESOLVED", missing_runs=miss)
+
+
+def ledger(exp, runs, failed):
     ok = sum(r["run_meta"]["cpu"] for r in runs.values())
     bad = sum(f["cpu"] for f in failed)
-    return dict(jobs=len(runs), failed=[f["job"]["id"] for f in failed], cpu_h=round((ok + bad) / 3600, 3))
+    return dict(jobs=len(runs), failed=[f["job"]["id"] for f in failed],
+                absent=missing(runs, [j["id"] for j in MODS[exp].jobs()]), cpu_h=round((ok + bad) / 3600, 3))
+
+
+def unsound(runs):
+    return {jid: e["soundness"] for jid, r in runs.items() for e in r.get("evals", [])
+            if e["soundness"]["false"] or e["soundness"]["concept_tables_false"]}
 
 
 # ---------------------------------------------------------------- E1
 def h1(e1):
+    """Rich instances: FKC2 theory < FKC1 in 3/3 paired seeds on >= 5 of 6 (3-4 PARTIAL);
+    soundness 0 false in every E1 run."""
+    bad = unsound(e1)
+    miss = missing(e1, [f"e1_{w}_{c}_s{s}" for w in RICH for c in ("FKC2", "FKC1") for s in SEEDS])
+    if miss:
+        return dict(unresolved(miss), unsound_runs=bad)
     rows = {}
     for w in RICH:
         f2 = [ev(e1, "e1", w, "FKC2", s)["n_theory"] for s in SEEDS]
         f1 = [ev(e1, "e1", w, "FKC1", s)["n_theory"] for s in SEEDS]
         rows[w] = dict(FKC2=f2, FKC1=f1, smaller_3of3=all(a < b for a, b in zip(f2, f1)),
                        larger_3of3=all(a > b for a, b in zip(f2, f1)))
-    unsound = {jid: e["soundness"] for jid, r in e1.items() for e in r["evals"]
-               if e["soundness"]["false"] or e["soundness"]["concept_tables_false"]}
     pro = sum(r["smaller_3of3"] for r in rows.values())
     con = sum(r["larger_3of3"] for r in rows.values())
-    if any(jid.split("_")[-2] == "FKC2" for jid in unsound):
-        verdict = "REJECTED_UNSOUND"
-    elif pro >= 5:
-        verdict = "SUPPORT"
-    elif pro >= 3:
-        verdict = "PARTIAL"
+    if bad:
+        verdict = "NOT_SUPPORTED"
     else:
-        verdict = label(pro, con, 5)
-    return dict(verdict=verdict, instances_smaller=pro, instances_larger=con, rows=rows, unsound_runs=unsound)
+        verdict = "SUPPORT" if pro >= 5 else "PARTIAL" if pro >= 3 else "NOT_SUPPORTED"
+    return dict(verdict=verdict, instances_smaller_3of3=pro, instances_larger_3of3=con, rows=rows,
+                unsound_runs=bad)
+
+
+def axioms_at(snap, t):
+    """Laws that were axioms at time t: arrived strictly before t (law and diagnosis
+    times share a 1 ms grid, so a tie may be a later arrival) and not yet demoted."""
+    return [L for L in snap["laws"]
+            if L["t"] < t and (L["kind"] == "axiom" or L["demoted_at"] is not None and L["demoted_at"] >= t)]
 
 
 def abbott_at_first_memorizing(r):
@@ -84,13 +103,16 @@ def abbott_at_first_memorizing(r):
     snap = r["snapshots"][-1]
     _, _, bank, w = bank_world("IMP", snap["concepts"])
     symmap = {name: sym for sym, name, _ in w.prims}
-    laws = [(bank.from_nested(L["lhs"]), bank.from_nested(L["rhs"])) for L in snap["laws"] if L["t"] <= t]
+    laws = [(bank.from_nested(L["lhs"]), bank.from_nested(L["rhs"])) for L in axioms_at(snap, t)]
     proved = [prove(bank, laws, gt.parse(l, bank, symmap), gt.parse(rr, bank, symmap), budget_s=2.0) is True
               for l, rr in known_basis("IMP")]
-    return dict(t=t, laws=len(laws), proved=sum(proved), all=all(proved))
+    return dict(t=t, axioms=len(laws), proved=sum(proved), all=all(proved))
 
 
 def h2(e1):
+    miss = missing(e1, [f"e1_{w}_FKC2_s{s}" for w in RICH + COMPRESSED for s in SEEDS])
+    if miss:
+        return unresolved(miss)
     rich = {w: [any(d[2] in ("MEMORIZING", "INFERENCE_LIMITED")
                     for d in e1[f"e1_{w}_FKC2_s{s}"]["summary"]["diaglog"]) for s in SEEDS] for w in RICH}
     alarms = {w: [sum(d[2] == "MEMORIZING" for d in e1[f"e1_{w}_FKC2_s{s}"]["summary"]["diaglog"])
@@ -104,60 +126,72 @@ def h2(e1):
                 imp_validity=validity)
 
 
-def h3(e1):
+def _complete_audit(e):
+    a = e["certificate_audit"]
+    pcs = [c["PC"] for c in e["canon"].values()]
+    return dict(audit=a, pc=pcs, failed=a["unjoined"] > 0,
+                evidence=a["samples"] == 400 and None not in pcs,
+                pc_all_one=None not in pcs and all(p == 1.0 for p in pcs))
+
+
+def h3(e1, others=()):
+    """E1 FKC2: R COMPLETE on the compressed instances in 12/12 runs; every COMPLETE run
+    passes the 400-sample audit and has PC = 1 at every grid arity.  Any audit failure
+    (also in other experiments' COMPLETE runs, when given) rejects H3 and is a defect."""
+    miss = missing(e1, [f"e1_{w}_FKC2_s{s}" for w in INSTANCES for s in SEEDS])
+    if miss:
+        return unresolved(miss)
     status = {w: [ev(e1, "e1", w, "FKC2", s)["R_status"] for s in SEEDS] for w in COMPRESSED}
     n_complete = sum(x == "COMPLETE" for v in status.values() for x in v)
-    audits = {}
-    for w in INSTANCES:
-        for s in SEEDS:
-            e = ev(e1, "e1", w, "FKC2", s)
-            if e["R_status"] == "COMPLETE":
-                pcs = [c["PC"] for c in e["canon"].values() if c["PC"] is not None]
-                audits[f"{w}_s{s}"] = dict(audit=e["certificate_audit"], pc_all_one=all(p == 1.0 for p in pcs),
-                                           pc_min=min(pcs) if pcs else None)
-    failed = [k for k, a in audits.items() if a["audit"]["unjoined"] > 0]
-    if failed:
-        verdict = "REJECTED_DEFECT"
-    elif n_complete == 12 and all(a["pc_all_one"] for a in audits.values()):
-        verdict = "SUPPORT"
-    else:
+    audits = {f"{w}_s{s}": _complete_audit(ev(e1, "e1", w, "FKC2", s)) for w in INSTANCES for s in SEEDS
+              if ev(e1, "e1", w, "FKC2", s)["R_status"] == "COMPLETE"}
+    other = {jid: _complete_audit(r["evals"][-1]) for runs in others for jid, r in runs.items()
+             if r.get("evals") and r["evals"][-1].get("R_status") == "COMPLETE"}
+    defects = [k for k, a in {**audits, **other}.items() if a["failed"]]
+    no_evidence = [k for k, a in audits.items() if not a["evidence"]]
+    if defects or n_complete < 12 or any(a["evidence"] and not a["pc_all_one"] for a in audits.values()):
         verdict = "NOT_SUPPORTED"
+    else:
+        verdict = "UNRESOLVED" if no_evidence else "SUPPORT"
     return dict(verdict=verdict, compressed_complete=n_complete, status=status, audits=audits,
-                audit_failures=failed)
+                audit_defects=defects, missing_evidence=no_evidence,
+                other_complete_runs_audited=len(other))
 
 
-def e1_table(e1):
-    out = {}
-    for w in INSTANCES:
-        for cond in ("FKC2", "FKC1", "QS"):
-            rs = [e1[f"e1_{w}_{cond}_s{s}"] for s in SEEDS]
-            es = [r["evals"][-1] for r in rs]
-            arities = sorted(es[0]["canon"], key=int)
-            out[f"{w}|{cond}"] = dict(
-                n_theory=[e["n_theory"] for e in es],
-                PC={m: [e["canon"][m]["PC"] for e in es] for m in arities},
-                agent_t=[r["summary"]["t"] for r in rs],
-                stop=[r["summary"].get("stop_reason") for r in rs],
-                R_status=[e.get("R_status") for e in es], M=[e.get("M") for e in es],
-                M_memory=[e.get("M_memory") for e in es],
-                basis=[e.get("basis") for e in es], eval_cpu=[e["eval_cpu"] for e in es],
-                rediscovery=[{x: e["rediscovery"][x] for x in ("n", "sampled", "derivable", "new_certified",
-                                                               "unknown", "contradictions")} for e in es])
-    return out
+def run_row(r):
+    """Raw per-run values of a developed lifetime (E1, E2, E5)."""
+    e = r["evals"][-1]
+    s = r["summary"]
+    return dict(n_theory=e["n_theory"], PC={m: c["PC"] for m, c in e["canon"].items()},
+                agent_t=s["t"], tstat=s["tstat"], stop=s.get("stop_reason"), R_status=e.get("R_status"),
+                M=e.get("M"), M_memory=e.get("M_memory"), certified_levels=e["certified_levels"],
+                level_states=e["level_states"], basis=e.get("basis"), eval_cpu=e["eval_cpu"],
+                job_cpu=r["run_meta"]["cpu"],
+                rediscovery={x: e["rediscovery"][x] for x in ("n", "sampled", "derivable", "new_certified",
+                                                             "unknown", "contradictions")})
 
 
-def h9(table):
+def table(runs, exp, worlds, conds):
+    return {f"{w}|{c}|s{s}": (run_row(runs[f"{exp}_{w}_{c}_s{s}"]) if f"{exp}_{w}_{c}_s{s}" in runs else None)
+            for w in worlds for c in conds for s in SEEDS}
+
+
+def h9(e1):
+    """Descriptive: FKC2 vs QS theory size, PC grid, certification (per seed)."""
     rows = {}
     for w in INSTANCES:
-        a, q = table[f"{w}|FKC2"], table[f"{w}|QS"]
-        rows[w] = dict(theory=(float(np.mean(a["n_theory"])), float(np.mean(q["n_theory"]))),
-                       PC_min=tuple(min(p for v in x["PC"].values() for p in v if p is not None) for x in (a, q)),
-                       FKC2_stop=a["stop"], QS_R=q["R_status"])
+        rows[w] = {c: [{x: (run_row(e1[k])[x] if k in e1 else None)
+                        for x in ("n_theory", "PC", "certified_levels", "R_status", "stop")}
+                       for k in (f"e1_{w}_{c}_s{s}" for s in SEEDS)] for c in ("FKC2", "QS")}
     return dict(verdict="DESCRIPTIVE", rows=rows)
 
 
 # ---------------------------------------------------------------- E2
 def h5(e1, e2):
+    miss = missing(e1, [f"e1_{w}_FKC2_s{s}" for w in ("IMP", "NAND") for s in SEEDS]) + missing(
+        e2, [f"e2_{w}_{c}_s{s}" for w in ("IMP", "NAND") for c in ("NO_CONCEPT", "FOLD", "UNFOLD") for s in SEEDS])
+    if miss:
+        return dict(H5a=unresolved(miss), H5b=unresolved(miss))
     a, b = {}, {}
     for w in ("IMP", "NAND"):
         full = [ev(e1, "e1", w, "FKC2", s)["n_theory"] for s in SEEDS]
@@ -173,21 +207,9 @@ def h5(e1, e2):
 
 
 def e2_table(e1, e2):
-    out = {}
-    for w in exp_e2.WORLDS:
-        full = [ev(e1, "e1", w, "FKC2", s) for s in SEEDS]
-        out[f"{w}|FULL"] = _abl_row(full, [e1[f"e1_{w}_FKC2_s{s}"] for s in SEEDS])
-        for cond in exp_e2.CONDS:
-            rs = [e2[f"e2_{w}_{cond}_s{s}"] for s in SEEDS]
-            out[f"{w}|{cond}"] = _abl_row([r["evals"][-1] for r in rs], rs)
+    out = table(e1, "e1", exp_e2.WORLDS, ["FKC2"])
+    out.update(table(e2, "e2", exp_e2.WORLDS, exp_e2.CONDS))
     return out
-
-
-def _abl_row(es, rs):
-    return dict(n_theory=[e["n_theory"] for e in es], R_status=[e["R_status"] for e in es],
-                M=[e["M"] for e in es], stop=[r["summary"]["stop_reason"] for r in rs],
-                agent_t=[r["summary"]["t"] for r in rs],
-                PC_mean=[float(np.mean([c["PC"] for c in e["canon"].values() if c["PC"] is not None])) for e in es])
 
 
 # ---------------------------------------------------------------- E3
@@ -196,75 +218,112 @@ def _e3_time(r):
 
 
 def h6(e3):
+    """a) FKC2 warm mean time < cold mean time (1/64 s tie band) on >= 5 of 7 worlds.
+    b) pooled fraction of FKC2-warm new axioms derivable from prior axioms < FKC1-warm.
+    Interpretation per world: DISCOVERY_CAPABILITY when in 3/3 seeds warm learned >= 1 new
+    axiom and certified earlier than cold; TRANSFER when warm is earlier on the mean and
+    needed no new certified axiom in any seed; any other warm advantage is reported as
+    WARM_ADVANTAGE_UNCLASSIFIED (neither registered case)."""
+    miss = missing(e3, [j["id"] for j in exp_e3.jobs()])
+    if miss:
+        return dict(H6a=unresolved(miss), H6b=unresolved(miss))
     rows, earlier, later = {}, 0, 0
-    pooled = {"FKC2": [0, 0], "FKC1": [0, 0]}
+    pooled = {"FKC2": [0, 0, 0], "FKC1": [0, 0, 0]}
     for w in exp_e3.WORLDS:
         row = {}
         for agent in ("FKC2", "FKC1"):
-            cold = [e3[f"e3_{w}_{agent}_cold_s{s}"] for s in SEEDS]
-            warm = [e3[f"e3_{w}_{agent}_warm_s{s}"] for s in SEEDS]
-            tc, tw = [_e3_time(r) for r in cold], [_e3_time(r) for r in warm]
-            row[agent] = dict(cold_t=tc, warm_t=tw, restore=[r["restore_cpu"] for r in warm],
-                              pc_before=[r["pc_before"] for r in warm], pc_after=[r["pc_after"] for r in warm],
-                              new_axioms_cold=[r["n_new_axioms"] for r in cold],
-                              new_axioms_warm=[r["n_new_axioms"] for r in warm],
-                              derivable=[r["new_derivable_from_prior"] for r in warm],
-                              checked=[r["new_checked"] for r in warm],
-                              closure=[r["probe"]["level"]["classes"] for r in warm])
-            pooled[agent][0] += sum(r["new_derivable_from_prior"] for r in warm)
-            pooled[agent][1] += sum(r["new_checked"] for r in warm)
-        f = row["FKC2"]
-        mc, mw = float(np.mean(f["cold_t"])), float(np.mean(f["warm_t"]))
-        f["warm_earlier"] = mw < mc - TIE
-        f["cold_earlier"] = mc < mw - TIE
-        earlier += f["warm_earlier"]
-        later += f["cold_earlier"]
-        per_seed = [tw < tc - TIE and tw < exp_e3.BUDGET and n >= 1
-                    for tw, tc, n in zip(f["warm_t"], f["cold_t"], f["new_axioms_warm"])]
-        f["interpretation"] = ("DISCOVERY_CAPABILITY" if all(per_seed) else
-                               "TRANSFER" if f["warm_earlier"] else "NO_ADVANTAGE")
+            runs = {st: [e3[f"e3_{w}_{agent}_{st}_s{s}"] for s in SEEDS] for st in ("cold", "warm")}
+            row[agent] = {st: dict(t=[_e3_time(r) for r in rs], certified=[r["cert_t"] is not None for r in rs],
+                                   restore=[r["restore_cpu"] for r in rs], pc_before=[r["pc_before"] for r in rs],
+                                   pc_after=[r["pc_after"] for r in rs], new_axioms=[r["n_new_axioms"] for r in rs],
+                                   new_certified=[r["n_new_certified"] for r in rs],
+                                   derivable=[r["new_derivable_from_prior"] for r in rs],
+                                   checked=[r["new_checked"] for r in rs],
+                                   closure=[r["probe"]["level"]["classes"] for r in rs],
+                                   job_cpu=[r["run_meta"]["cpu"] for r in rs])
+                          for st, rs in runs.items()}
+            wr = row[agent]["warm"]
+            pooled[agent][0] += sum(wr["derivable"])
+            pooled[agent][1] += sum(wr["checked"])
+            pooled[agent][2] += sum(wr["new_axioms"])
+        c, wm = row["FKC2"]["cold"], row["FKC2"]["warm"]
+        mc, mw = float(np.mean(c["t"])), float(np.mean(wm["t"]))
+        warm_earlier, cold_earlier = mw < mc - TIE, mc < mw - TIE
+        earlier += warm_earlier
+        later += cold_earlier
+        discovery = all(cert and tw < tc and n >= 1
+                        for cert, tw, tc, n in zip(wm["certified"], wm["t"], c["t"], wm["new_axioms"]))
+        transfer = warm_earlier and all(n == 0 for n in wm["new_certified"])
+        row["warm_earlier_mean"], row["cold_earlier_mean"] = warm_earlier, cold_earlier
+        row["interpretation"] = ("DISCOVERY_CAPABILITY" if discovery else "TRANSFER" if transfer else
+                                 "WARM_ADVANTAGE_UNCLASSIFIED" if warm_earlier else "NO_ADVANTAGE")
         rows[w] = row
-    frac = {a: (d / n if n else None) for a, (d, n) in pooled.items()}
-    if frac["FKC2"] is None or frac["FKC1"] is None:
+    frac = {a: (d / n if n else None) for a, (d, n, _) in pooled.items()}
+    coverage = all(n == tot for _, n, tot in pooled.values())
+    if frac["FKC2"] is None or frac["FKC1"] is None or not coverage:
         vb = "UNRESOLVED"
     else:
         vb = "SUPPORT" if frac["FKC2"] < frac["FKC1"] else "NOT_SUPPORTED"
-    return dict(H6a=dict(verdict=label(earlier, later, 5), worlds_warm_earlier=earlier, worlds_cold_earlier=later),
-                H6b=dict(verdict=vb, pooled=pooled, fraction=frac), rows=rows)
+    return dict(H6a=dict(verdict="SUPPORT" if earlier >= 5 else "NOT_SUPPORTED", worlds_warm_earlier=earlier,
+                         worlds_cold_earlier=later),
+                H6b=dict(verdict=vb, pooled_derivable_checked_new=pooled, fraction=frac, full_coverage=coverage),
+                H6_rows=rows)
 
 
 # ---------------------------------------------------------------- E4
 def h7(e4, stops):
+    """SQUAG: >= 1 new law and certification at m=4 in 3/3 seeds.  MURSKII (exploratory):
+    new laws at both m=4 and m=5 in >= 2/3 seeds.  Stop reasons of the lifetimes supplied
+    (E3/E4 probes have none) must refer to levels <= m_max only."""
     def step(r, m):
         return next(x for x in r["steps"] if x["m"] == m)
 
+    miss = missing(e4, [f"e4_{w}_s{s}" for w in ("T3_021210102", "T3_000001022") for s in SEEDS])
+    if miss:
+        return dict(SQUAG=unresolved(miss), stop_reasons_checked=len(stops))
     sq = [e4[f"e4_T3_021210102_s{s}"] for s in SEEDS]
     mu = [e4[f"e4_T3_000001022_s{s}"] for s in SEEDS]
     sq_ok = [step(r, 4)["new_laws"] >= 1 and step(r, 4)["certified"] for r in sq]
     mu_ok = [step(r, 4)["new_laws"] >= 1 and step(r, 5)["new_laws"] >= 1 for r in mu]
-    rows = {jid: dict(restore=r["restore_cpu"], pc_before=r["pc_before"],
-                      steps=[{x: st[x] for x in ("m", "certified", "cert_t", "new_laws", "R_status", "pc_after")}
+    rows = {jid: dict(restore=r["restore_cpu"], pc_before=r["pc_before"], job_cpu=r["run_meta"]["cpu"],
+                      steps=[{x: st[x] for x in ("m", "certified", "cert_t", "new_laws", "new_law_gaps", "gaps",
+                                                 "R_status", "pc_after")}
                              for st in r["steps"]]) for jid, r in e4.items()}
     bad = sorted({s for s in stops if s not in STOPS}, key=str)
     return dict(SQUAG=dict(verdict="SUPPORT" if all(sq_ok) else "NOT_SUPPORTED", seeds=sq_ok),
                 MURSKII_exploratory=dict(predicted_direction=sum(mu_ok) >= 2, seeds=mu_ok),
-                global_saturation_claims=bad, rows=rows)
+                unexpected_stop_reasons=bad, stop_reasons_checked=len(stops), rows=rows)
 
 
 # ---------------------------------------------------------------- E5
+def _e5_certified(r):
+    return r["summary"]["stop_reason"] == "ALL_LEVELS_CERTIFIED"
+
+
 def _e5_time(r):
-    s = r["summary"]
-    return s["saturated_t"] if s["stop_reason"] == "ALL_LEVELS_CERTIFIED" else exp_e5.BUDGET
+    return r["summary"]["saturated_t"] if _e5_certified(r) else exp_e5.BUDGET
 
 
 def h8(e5):
+    """LIB reaches ALL_LEVELS_CERTIFIED with less agent CPU than COLD in 3/3 paired seeds on
+    MIN3, Z3P and SQUAGP (time = saturated_t if certified, else 60 s; a faster run must have
+    reached the endpoint).  Discovery capability only if the same holds on R3_21 or MURSKII.
+    LIB_RAND not faster than COLD in >= 2/3 seeds on every test world."""
+    miss = missing(e5, [j["id"] for j in exp_e5.jobs()])
+    if miss:
+        return dict(reuse=unresolved(miss), lib_rand_not_faster=unresolved(miss))
     rows = {}
     for name in exp_e5.TESTS:
-        t = {c: [_e5_time(e5[f"e5_{name}_{c}_s{s}"]) for s in SEEDS] for c in exp_e5.CONDS}
         rs = {c: [e5[f"e5_{name}_{c}_s{s}"] for s in SEEDS] for c in exp_e5.CONDS}
-        rows[name] = dict(time=t,
-                          lib_faster=[a < b for a, b in zip(t["LIB"], t["COLD"])],
-                          rand_faster=[a < b for a, b in zip(t["LIB_RAND"], t["COLD"])],
+        t = {c: [_e5_time(r) for r in rs[c]] for c in exp_e5.CONDS}
+
+        def faster(c):
+            return [_e5_certified(r) and a < b for r, a, b in zip(rs[c], t[c], t["COLD"])]
+
+        rows[name] = dict(time=t, certified={c: [_e5_certified(r) for r in rs[c]] for c in exp_e5.CONDS},
+                          lib_faster=faster("LIB"), rand_faster=faster("LIB_RAND"),
+                          agent_t={c: [r["summary"]["t"] for r in rs[c]] for c in exp_e5.CONDS},
+                          eval_cpu={c: [r["evals"][-1]["eval_cpu"] for r in rs[c]] for c in exp_e5.CONDS},
                           library_size=[r["library_size"] for r in rs["LIB"]],
                           library_build_cpu={c: [r["library_build_cpu"] for r in rs[c]] for c in exp_e5.CONDS},
                           library_tests={c: [r["summary"]["stats"].get("library_tests", 0) for r in rs[c]]
@@ -282,6 +341,9 @@ def h8(e5):
 
 # ---------------------------------------------------------------- H4 (all FKC2 runs)
 def h4(parts):
+    """Runs of the FKC2 agent conditions (E1 FKC2, E2 ablations, E5); QS is a separately
+    named baseline and reported apart, but a QS contradiction is a defect of the shared
+    certificate machinery.  E3/E4 probes have no rediscovery samples (not assessed)."""
     rows, qs = [], []
     for runs in parts:
         for jid, r in runs.items():
@@ -297,7 +359,8 @@ def h4(parts):
                 runs=len(rows), sampled=sum(x[3] for x in rows), sampled_agent_certified=sum(x[2] for x in rows),
                 derivable=sum(x[4] for x in rows), new_certified=sum(x[5] for x in rows),
                 unknown=sum(x[6] for x in rows), offending=[x for x in rows if x[1]],
-                qs_contradictions=sum(x[1] for x in qs))
+                qs_contradictions=sum(x[1] for x in qs), qs_offending=[x for x in qs if x[1]],
+                not_assessed="E3, E4")
 
 
 def stops_of(*parts):
@@ -310,23 +373,26 @@ def main():
     need = {"e1": ["e1"], "e2": ["e1", "e2"], "e3": ["e3"], "e4": ["e1", "e4"], "e5": ["e5"],
             "all": ["e1", "e2", "e3", "e4", "e5"]}[part]
     data = {x: load(x) for x in need}
-    out["ledger"] = {x: ledger(*data[x]) for x in need}
+    out["ledger"] = {x: ledger(x, *data[x]) for x in need}
     runs = {x: data[x][0] for x in need}
     if part in ("e1", "all"):
-        table = e1_table(runs["e1"])
-        out.update(H1=h1(runs["e1"]), H2=h2(runs["e1"]), H3=h3(runs["e1"]), H9=h9(table), E1_table=table,
-                   H4_e1=h4([runs["e1"]]))
+        e1 = runs["e1"]
+        qs = {k: v for k, v in e1.items() if "_QS_" in k}
+        others = [qs] + [runs[x] for x in ("e2", "e5") if x in runs]
+        out.update(H1=h1(e1), H2=h2(e1), H3=h3(e1, others), H9=h9(e1), H4_e1=h4([e1]),
+                   E1_table=table(e1, "e1", INSTANCES, exp_e1.CONDS))
     if part in ("e2", "all"):
         out.update(h5(runs["e1"], runs["e2"]))
         out["E2_table"] = e2_table(runs["e1"], runs["e2"])
     if part in ("e3", "all"):
-        out["H6"] = h6(runs["e3"])
+        out.update(h6(runs["e3"]))
     if part in ("e4", "all"):
         out["H7"] = h7(runs["e4"], stops_of(*[runs[x] for x in ("e1", "e2", "e5") if x in runs]))
     if part in ("e5", "all"):
         out["H8"] = h8(runs["e5"])
     if part == "all":
         out["H4"] = h4([runs["e1"], runs["e2"], runs["e5"]])
+        out["unsound_runs"] = {x: unsound(runs[x]) for x in ("e1", "e2", "e5")}
     d = os.path.join(RUNS, "analysis")
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, f"verdicts_{part}.json"), "w", encoding="utf-8") as f:

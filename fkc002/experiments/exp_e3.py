@@ -2,7 +2,8 @@
 warm = the agent restored from its own E1 final snapshot (same seed), cold = empty agent;
 both explore level m* only for 40 s.  Agents: FKC2 and FKC1.  Measures separate
 transfer (decision at m* before exploring), discovery cost (time to certify m*), and
-rediscovery (laws learned at m* that the warm agent's prior axioms already imply)."""
+rediscovery (new axioms at m* that the warm agent's prior axioms already imply; every new
+axiom is checked, 1 s each)."""
 import json
 import os
 import time
@@ -57,7 +58,7 @@ def run(job):
         ag = A.from_snapshot(k, prims, snap, seed=job["seed"])
         out["restore_cpu"] = round(time.process_time() - t0, 3)
         prior = [(ag.bank.from_nested(L["lhs"]), ag.bank.from_nested(L["rhs"])) for L in snap["laws"]
-                 if L.get("active", True)]
+                 if L.get("active", True) and L.get("kind", "axiom") == "axiom"]
         probe_budget = max(0.0, job["budget"] - out["restore_cpu"])
     else:
         ag = A(k, prims, seed=job["seed"])
@@ -75,11 +76,13 @@ def run(job):
     new = [L for L in new if L.get("active", True) and L["origin"] not in ("def",)
            and L.get("kind", "axiom") == "axiom"]
     out["n_new_axioms"] = len(new)
+    out["n_new_certified"] = (sum(1 for L in new if L["cert"] or L["gap"].startswith("theory"))
+                              if job["agent"] == "FKC2" else None)
     red = 0
     if prior:
-        for L in new[:10]:
+        for L in new:
             l, r = ag.bank.from_nested(L["lhs"]), ag.bank.from_nested(L["rhs"])
             red += int(prove(ag.bank, prior, l, r, budget_s=1.0) is True)
-    out["new_checked"] = min(len(new), 10) if prior else 0
+    out["new_checked"] = len(new) if prior else 0
     out["new_derivable_from_prior"] = red
     return out
