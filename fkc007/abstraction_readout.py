@@ -1,9 +1,12 @@
 """Independently audit the abstraction probe without providing training targets."""
 import argparse
+from itertools import permutations
 import json
 from pathlib import Path
 from time import process_time_ns
 from zipfile import ZipFile
+
+import numpy as np
 
 from fkc001.core.instances import make_prims
 from fkc001.evaluator.gt import IndependentSemantics
@@ -32,13 +35,26 @@ def audit_admission(result, corpus, parent_ops, parent_live, k, config):
     possible = later - early - parent_live.keys()
     if len(possible) != admission["endogenous_opportunities"]:
         raise ValueError("Internal discovery opportunity does not independently reproduce")
-    checked = 0
+    checked = duplicates = 0
     for candidate in admission["candidates"]:
-        if "hits" not in candidate:
-            continue
         body = candidate["body"]
         ar = len(variables(body))
         tab = vector_oracle(k, ar, parent_ops)(body)
+        if candidate.get("rejection") == "duplicate":
+            constant = len(set(tab)) == 1
+            if constant:
+                duplicate = any(n == 0 and list(t)[0] == tab[0] for n, t in parent_ops)
+            else:
+                shape = (k,) * ar
+                duplicate = any(
+                    n == ar and any(np.array_equal(np.asarray(t).reshape(shape).transpose(p).ravel(), tab)
+                                    for p in permutations(range(ar)))
+                    for n, t in parent_ops)
+            if not duplicate:
+                raise ValueError("Rejected duplicate is absent from the parent vocabulary")
+            duplicates += 1
+        if "hits" not in candidate:
+            continue
         op = (0, tab[:1]) if len(set(tab)) == 1 else (ar, tab)
         extended = vector_oracle(k, arity, parent_ops + [op])
         hits = candidate["hits"]
@@ -55,7 +71,7 @@ def audit_admission(result, corpus, parent_ops, parent_live, k, config):
         ranked = [c for c in admission["candidates"] if c.get("score", 0) > 0]
         if not ranked or max(ranked, key=lambda c: c["score"])["body"] != chosen["body"]:
             raise ValueError("Installed tool did not win its endogenous admission test")
-    return checked
+    return checked, duplicates
 
 
 def readout(source, raw, registry=E2):
@@ -91,7 +107,7 @@ def readout(source, raw, registry=E2):
                 sem = IndependentSemantics(k, prims, vocabulary["concepts"])
                 if knowledge != expected or not all(sem.holds(a, b) for a, b in knowledge):
                     raise ValueError("Invalid relationship provenance")
-                checked = audit_admission(r, corpus, parent_ops, parent_live, k, config)
+                checked, duplicates = audit_admission(r, corpus, parent_ops, parent_live, k, config)
                 cpu = r["admission_cpu_ns"] + r["search_cpu_ns"]
                 shaped = dict(r, rule_list=[], actual_cpu_ns=cpu, allocation_ns=config["cpu_ns"],
                               costs={"restore_and_admission_ns": r["admission_cpu_ns"],
@@ -104,12 +120,17 @@ def readout(source, raw, registry=E2):
                 if trained:
                     sym = trained[0]["sym"]
                     run["successor_uses"] = sum(sym in symbols(t) for t in r["record"]["by_class"].values())
+                    run["successor_two_call_gains"] = sum(
+                        sym in symbols(t) and bytes.fromhex(value) not in parent_live
+                        for value, t in r["record"]["two_call_with_tool"].items())
                     ops = prim_ops + learned_ops(r["final"], len(prim_ops))
                     extended, _, _ = reach(k, held_arity, ops, 2)
                     run["unrestricted_heldout_gains"] = len(extended.keys() - parent_held.keys())
                 else:
-                    run["successor_uses"] = run["unrestricted_heldout_gains"] = 0
+                    run["successor_uses"] = run["successor_two_call_gains"] = 0
+                    run["unrestricted_heldout_gains"] = 0
                 run["shortlisted_hit_checks"] = checked
+                run["verified_duplicate_rejections"] = duplicates
                 run["admission"] = r["admission"]
                 run["charged_upstream_cpu_ns"] = (parent["tool_acquisition_ns"]
                     + source_row["arms"]["ADAPTIVE"]["actual_cpu_ns"]
@@ -124,7 +145,10 @@ def readout(source, raw, registry=E2):
             rows[str(i)] = {"arms": outcomes, "relationship_only_evaluated": len(additional),
                             "relational_win": (
                 relational["heldout_gains"] > raw_only["heldout_gains"] and relational["successor_uses"] > 0)}
-    return {"seeds": rows, "relationship_signal": sum(r["relational_win"] for r in rows.values()) >= 2,
+    signal = sum(r["relational_win"] for r in rows.values()) >= 2
+    if config.get("early_relation_slots"):
+        signal = signal and sum(r["relationship_only_evaluated"] >= 3 for r in rows.values()) >= 2
+    return {"seeds": rows, "relationship_signal": signal,
             "assessment_cpu_ns": process_time_ns() - start}
 
 

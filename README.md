@@ -49,3 +49,7 @@ ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증
 [FKC-005](fkc005/RESUME_HANDOFF.md)는 에이전트가 직접 생성한 경험으로 실행 가능한 도구를 구성하고, 다음 탐색에서 그 도구를 재사용하는지 시험한다. [결과](fkc005/RESULTS.md)
 
 [FKC-006](fkc006/RESUME_HANDOFF.md)는 에이전트가 만든 도구 사이의 관계를 발견하고, 검증한 관계를 다음 탐색에 활용하는지 시험한다. [결과](fkc006/RESULTS.md)
+
+## FKC-007 연구 기록
+
+[실행 상태](fkc007/EXECUTION_STATE.md) · [연구 결과](fkc007/RESULTS.md) · [재현 및 인수인계](fkc007/RESUME_HANDOFF.md)
