@@ -1,0 +1,11 @@
+# FKC-016 takeover audit
+
+FKC-016 starts from FKC-015 at verified commit `5530054dea1c2f0fdf0d5fd691309345b4f930ec`. The research branch preserves FKC-001 through FKC-015. The learner continues in the existing three-element algebra `T3_000001022` with its original binary primitive.
+
+The [FKC-015 record](../fkc015/RESULTS.md) supports native falsification, repair, certification, and deductive reuse. Uniform and knowledge-guided mutations tied in distinct premise failures on the three learner histories. Native and independent ternary closure agreed on 64 oriented operation tables, including 37 essential operations. Eight repaired implications certified on the full ternary scope, and four guarded proofs used certified premises. Earlier outcomes depend on their precise scope. Completeness of a term-operation inventory gives no general completeness guarantee for the relationships or explanations the learner has acquired.
+
+The archived FKC-015 learner scope is identical across the three histories. FKC-016 uses that common certificate once. It does not treat the histories or argument permutations as independent experiments. The earlier guarded implications remain scoped to their certified domain. This phase transfers the operation inventory certificate, and does not test migration of the individual repaired premises as predictors.
+
+The prospective opportunity pilot counted 660 quaternary tables with compatible ternary views. Native primitive closure counted 523. All six views were needed as a family to cover every quaternary input over a three-element carrier. In the structural design, each view projects onto a different argument equality, and their overlaps must agree. The 137-table gap gave the experiment a concrete opportunity to find additional structural constraints without assuming that the inherited certificate could characterize every higher-arity operation.
+
+The learner receives authenticated native certificates and uses generic operations on tables and tuples. It receives no classification, desired relation, quaternary reference label, or evaluator counterexample. The independent readout reconstructs the finite universes and checks the learner's results after its record is frozen.

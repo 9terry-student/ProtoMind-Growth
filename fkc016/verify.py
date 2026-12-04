@@ -125,10 +125,29 @@ def exclusion_scan(k, points, candidates):
 
 
 def check_invariants(k, prim, structural, e2):
-    catalogue = [tuple(map(tuple, r["relation"])) for r in e2["rules"]]
-    require(catalogue == sorted(primitive_catalogue(k, prim), key=lambda r: (len(r[0]), len(r), r)),
+    expected = primitive_catalogue(k, prim)
+    frequencies, matrices = check_rows(k, prim, structural, e2, expected)
+    dev = matrices["development"]
+    active = [i for i, rejected in enumerate(dev) if rejected]
+    remaining = set().union(*dev)
+    picked = []
+    while remaining and len(picked) < 8:
+        idx = min(active, key=lambda i: (-len(dev[i] & remaining), i))
+        remaining -= dev[idx]
+        picked.append(idx)
+        active.remove(idx)
+    require(e2["portfolios"] == {"greedy": picked,
+                                 "fixed": [i for i, r in enumerate(dev) if r][:len(picked)]},
+            "Development-only portfolio could not be reconstructed")
+    return frequencies, matrices
+
+
+def check_rows(k, prim, structural, raw, expected_relations):
+    require(set(raw["orbits"]) == {"development", "holdout"}, "Incomplete screening cohorts")
+    catalogue = [tuple(map(tuple, r["relation"])) for r in raw["rules"]]
+    require(catalogue == sorted(expected_relations, key=lambda r: (len(r[0]), len(r), r)),
             "Native carrier relation family mismatch")
-    for rule, relation in zip(e2["rules"], catalogue, strict=True):
+    for rule, relation in zip(raw["rules"], catalogue, strict=True):
         require(closure_of_basis(k, prim, tuple(map(tuple, rule["basis"]))) == set(relation),
                 "A generated relation basis does not produce the advertised relation")
 
@@ -138,7 +157,7 @@ def check_invariants(k, prim, structural, e2):
         partition.setdefault(tuple(representative), []).append(table)
     frequencies = {rep: len(tables) for rep, tables in partition.items()}
     matrices = {}
-    for scope, rows in e2["orbits"].items():
+    for scope, rows in raw["orbits"].items():
         reps = [tuple(row["table"]) for row in rows]
         expected = sorted(rep for rep in partition if
                           (sha256(bytes(rep)).digest()[0] < 128) == (scope == "holdout"))
@@ -169,19 +188,52 @@ def check_invariants(k, prim, structural, e2):
             require(answer == witness["output"] and tuple(answer) not in relation,
                     "Counterexample does not violate the relation")
 
-    dev = matrices["development"]
-    active = [i for i, rejected in enumerate(dev) if rejected]
-    remaining = set().union(*dev)
-    picked = []
-    while remaining and len(picked) < 8:
-        idx = min(active, key=lambda i: (-len(dev[i] & remaining), i))
-        remaining -= dev[idx]
-        picked.append(idx)
-        active.remove(idx)
-    require(e2["portfolios"] == {"greedy": picked,
-                                 "fixed": [i for i, r in enumerate(dev) if r][:len(picked)]},
-            "Development-only portfolio could not be reconstructed")
     return frequencies, matrices
+
+
+def rank_catalogue(k, closure):
+    """Read exact projections of the independent quaternary term universe."""
+    tables = np.array(sorted(closure), dtype=np.uint8)
+    result = set()
+    for width in (2, 3):
+        grid = list(product(range(k), repeat=width))
+        power = np.array([k**j for j in reversed(range(width))])
+        generator_choices = np.array(list(combinations_with_replacement(range(len(grid)), 4)))
+        indices = np.array(grid)[generator_choices].transpose(0, 2, 1) @ np.array([k**3, k**2, k, 1])
+        masks = set()
+        for batch in np.array_split(indices, 64):
+            values = tables[:, batch] @ power
+            masks.update(np.bitwise_or.reduce(np.left_shift(np.uint32(1), values), axis=0).tolist())
+        for mask in masks:
+            if mask == (1 << len(grid)) - 1:
+                continue
+            relation = [row for i, row in enumerate(grid) if mask & (1 << i)]
+            result.add(min(tuple(sorted(tuple(row[i] for i in p) for row in relation))
+                           for p in permutations(range(width))))
+    return result
+
+
+def rank_report(k, prim, structural, closure, original, rank):
+    old = {tuple(map(tuple, rule["relation"])) for rule in original["rules"]}
+    catalogue = rank_catalogue(k, closure)
+    require(old <= catalogue, "Lower rank relation family missing from rank-four reference")
+    raw = rank["diagnostic"]
+    frequencies, matrices = check_rows(k, prim, structural, raw, catalogue - old)
+    cuts = {}
+    for scope, sets in matrices.items():
+        excluded = set().union(*sets)
+        reps = [tuple(row["table"]) for row in raw["orbits"][scope]]
+        require(all(reps[i] not in closure for i in excluded), "Diagnostic falsely rejected a term")
+        old_cuts = {tuple(row["table"]) for row in original["orbits"][scope] if row["failed_rules"]}
+        new_cuts = {reps[i] for i in excluded} - old_cuts
+        cuts[scope] = {"new_excluded_orbits": len(new_cuts),
+                       "new_excluded_tables": sum(frequencies[rep] for rep in new_cuts)}
+    example = next((row for rows in raw["orbits"].values() for row in rows if row["witness"]), None)
+    return {"total_relation_counts": dict(Counter(len(relation[0]) for relation in catalogue)),
+            "additional_relation_counts": dict(Counter(len(relation[0]) for relation in catalogue - old)),
+            "cuts": cuts, "timings": rank["timings"],
+            "example": None if example is None else {**example,
+                                                    "relation": raw["rules"][example["witness"]["rule"]]}}
 
 
 def metric(native, direct):
@@ -210,7 +262,7 @@ def metric(native, direct):
     return result
 
 
-def report(raw, controls, timings):
+def report(raw, controls, timings, rank=None):
     cpu, wall = process_time_ns(), perf_counter_ns()
     k, prims = make_prims(WORLD)
     prim = [(n, np.ravel(p).tolist()) for _, n, p in prims]
@@ -254,7 +306,7 @@ def report(raw, controls, timings):
             }
 
     example = next((row for rows in e2["orbits"].values() for row in rows if row["witness"]), None)
-    return {"source_tables": len(closure3), "quaternary_tables": len(closure4),
+    summary = {"source_tables": len(closure3), "quaternary_tables": len(closure4),
             "closure_layers": {"3": layers3, "4": layers4},
             "views": len(views), "structural_tables": len(structural), "search_nodes": e1["nodes"],
             "local_gap_tables": len(all_gap), "invariant_counts": dict(Counter(widths)),
@@ -265,13 +317,18 @@ def report(raw, controls, timings):
             },
             "remaining_gap_tables": [list(table) for table in sorted(all_gap)
                                      if orbit_code(k, 4, table) not in all_rejections],
-            "timings": metric(timings["samples"], controls["samples"]),
-            "assessment": {"cpu_ns": process_time_ns() - cpu, "wall_ns": perf_counter_ns() - wall}}
+            "timings": metric(timings["samples"], controls["samples"])}
+    if rank is not None:
+        summary["rank_diagnostic"] = rank_report(k, prim, structural, closure4, e2, rank)
+    summary["assessment"] = {"cpu_ns": process_time_ns() - cpu, "wall_ns": perf_counter_ns() - wall}
+    return summary
 
 
 def load_artifacts(archive):
     with ZipFile(archive) as file:
         names = ["learner.json", "direct.json", "learner_timing.json"]
+        if "rank.json" in file.namelist():
+            names.append("rank.json")
         require(sorted(file.namelist()) == sorted(names) and file.testzip() is None,
                 "Run archive has missing or corrupted entries")
         return [json.loads(file.read(name)) for name in names]

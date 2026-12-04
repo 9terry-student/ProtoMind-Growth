@@ -85,3 +85,7 @@ ProtoMind의 연구 철학, **Track A(개념 세포·기억·라우팅의 검증
 ## FKC-015 연구 기록
 
 [실행 상태](fkc015/EXECUTION_STATE.md) · [연구 결과](fkc015/RESULTS.md) · [재현 및 인수인계](fkc015/RESUME_HANDOFF.md)
+
+## FKC-016 연구 기록
+
+[실행 상태](fkc016/EXECUTION_STATE.md) · [연구 결과](fkc016/RESULTS.md) · [재현 및 인수인계](fkc016/RESUME_HANDOFF.md)
