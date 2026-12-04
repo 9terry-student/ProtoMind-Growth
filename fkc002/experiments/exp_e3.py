@@ -79,10 +79,11 @@ def run(job):
     out["n_new_certified"] = (sum(1 for L in new if L["cert"] or L["gap"].startswith("theory"))
                               if job["agent"] == "FKC2" else None)
     red = 0
-    if prior:
+    warm = job["state"] == "warm"
+    if warm:
         for L in new:
             l, r = ag.bank.from_nested(L["lhs"]), ag.bank.from_nested(L["rhs"])
             red += int(prove(ag.bank, prior, l, r, budget_s=1.0) is True)
-    out["new_checked"] = len(new) if prior else 0
+    out["new_checked"] = len(new) if warm else 0
     out["new_derivable_from_prior"] = red
     return out
