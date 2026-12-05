@@ -18,7 +18,8 @@ def begin(seeds, upper, primitive, budget):
 
 def branch(prefix, recipes, use_replay, budget):
     agenda = deepcopy(prefix, {id(prefix.operation):prefix.operation})
-    tried = agenda.replay(recipes,len(agenda.events)+budget//3) if use_replay else []
+    incomplete = agenda.known != agenda.upper and len(agenda.products) != len(agenda.values)**2
+    tried = agenda.replay(recipes,len(agenda.events)+budget//3) if use_replay and incomplete else []
     advance(agenda,budget)
     return read(agenda,tried)
 

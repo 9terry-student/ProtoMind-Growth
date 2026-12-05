@@ -11,6 +11,9 @@ from fkc020.source import ancestors
 
 PHASE = Path(__file__).parent
 PARENT_SHA = "8826f5f273d842903c4d4870d12f2c407d3b1eec71b1753df28614e538918741"
+USE = json.loads((PHASE/"registry/E1_CONTEXTUAL_USE.json").read_bytes())
+PARAMS = json.loads((PHASE/"registry/E2_ACQUIRED_EXPERIENCE.json").read_bytes())["parameters"]
+POLICIES = ("first","upper_gap","knowledge")
 
 
 def inherited():
