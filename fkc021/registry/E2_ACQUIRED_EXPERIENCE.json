@@ -1,0 +1,24 @@
+{
+  "date_kst": "2026-12-05",
+  "status": "Prospective before running contextual acquisition or examining fresh data",
+  "question": "Can knowledge about past recipe usefulness generate more informative subsequent experiences, and does that improve probe transfer across cycles?",
+  "selection": "For each episode generate three new native bases in a fixed pool, with alternating ranks three and four shared across policies. Compare first sampled, greatest theoretical upper gap, and knowledge-conditioned selection under the same episode count and two-action work cap. The knowledge-conditioned policy starts from upper-gap selection. Thereafter it chooses lexicographically by whether there is a positive and nonpositive label among its nine neighbors, the smaller count of those two categories, the minimum neighbor distance, and upper gap. Break remaining ties by pool order. This proposes contexts to investigate, from the learner's own prior evidence, without evaluating unselected actions. All policies fit the same local and global gates to the resulting experience labels.",
+  "evaluation": "Record whether selected experiences actually yielded paired utility contrasts, positive downstream witnesses and new scopes, not just larger upper gaps. Assess training trajectories and held-out utility, including wins/losses, knowledge-conditioned versus matched opportunity and uniform policies. Preserve standard direct closure and a same-kernel exact control. Report independent truth and evaluator effort separately. No learned probe result can flow back to the constructor.",
+  "parameters": {
+    "width": 4,
+    "gate_neighbors": 9,
+    "distance_weights": [32,8,4,1,2,1],
+    "lineage_seeds": [21201,21237,21269],
+    "cycles": 4,
+    "episodes_per_cycle": 16,
+    "alternatives": 3,
+    "train_budget": 24,
+    "probe_budgets": [24,48],
+    "probe_count_per_rank": 64,
+    "probe_seeds": {"3":214031,"4":214041},
+    "pilot_count_per_rank": 24,
+    "pilot_seeds": {"3":211001,"4":211009},
+    "sample_attempt_cap": 30000,
+    "timing_repetitions": 3
+  }
+}
