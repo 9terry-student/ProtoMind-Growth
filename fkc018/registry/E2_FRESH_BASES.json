@@ -1,0 +1,17 @@
+{
+  "date_kst": "2026-12-05",
+  "status": "Prospective before fresh context sampling or evaluation",
+  "question": "Do inherited intensional laws supply sound information and genuine proof reuse on previously unseen bases, including unseen relation types?",
+  "experiences": "Sample 128 ternary and 128 quaternary bases by uniformly drawing distinct input assignments as coordinates. Deduplicate bases up to permutation of generators and tuple coordinates. Exclude any FKC-017 training generator basis, up to those permutations, whether or not its resulting relation differs. Sample without computing closure. Fix a 20000 attempt ceiling per cohort and archive the bases.",
+  "application": "Freeze E1 rule selection before constructing experiences. Generate the upper bound by conjoining the learned laws whose hypotheses all generators obey. Compare with the primitive-only same-grammar theory and the intersection of all inherited extensional relations containing the basis, over all coordinate orientations. Derive a lower certificate using the first 64 derivation DAG nodes of the archived FKC-017 joint certificate; apply to fresh generators, reducing a variable index modulo rank for rank three. Retain a term witness per realized tuple. Certify an exact relation only when constructive lower and sound upper bounds agree. Otherwise preserve the unresolved set.",
+  "evaluation": "Run same-primitive direct closure after freezing the learner. Independently enumerate each fresh scope with scalar composition, verify source-derived laws and support, reproduce the bases, replay every proof, and validate all bounds. Count exact upper matches retrospectively separately from native exact certificates. Report sound excluded tuples, witnessed positives, and unresolved cases by rank and by previously unseen true relation type, defined up to coordinate permutation. Report the number of actual upper-bound laws carrying novel-type exclusions and how many recur across distinct new relation types.",
+  "timing": "Run each native construction, application, and direct control with three sequential repetitions on one process. Compare against the same five CPU-second reference window per complete bulk path. Report actual warm totals and cold source acquisition, separately from scientific evaluator time. Compilation may cache formula truth sets, and both formula and cached sizes must be reported. These controls answer different tasks; exact closure supplies complete membership, and the learned bounds can abstain.",
+  "parameters": {
+    "contexts_per_rank": 128,
+    "seeds": {"3": 18031, "4": 18041},
+    "sample_attempt_cap": 20000,
+    "recipe_nodes": 64,
+    "repetitions": 3,
+    "budget_cpu_ns": 5000000000
+  }
+}
