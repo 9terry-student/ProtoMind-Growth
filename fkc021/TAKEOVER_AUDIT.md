@@ -1,0 +1,9 @@
+# FKC-021 takeover audit
+
+FKC-021 starts from FKC-020 at verified commit `cd06a5b25310646af149e31afd5e178164d71153`. The working tree was clean. The new branch continues in the original three-element algebra on width-four carrier tuples.
+
+FKC-020 established that one retained procedure could supply the missing intermediate on a new construction. It found no durable advantage for recency-based retention with early replay. It also found that native theoretical gaps led to richer experiences across all arms, and that two sound bounds contained unreachable tuples. Exact closure through a matched kernel was cheap and complete. These findings motivated testing schedule before adding any capacity.
+
+The native FKC-021 learner authenticates and reads the FKC-020 `learner.json` entry. It uses the archived 24 recipes and native basis identities, as well as the unchanged inherited formula grammar. It never opens the external verification entries. The pilot used a disjoint set of 48 generated bases. It checked fixed schedules only. At the 24-application budget it showed 18 fresh, 21 early and 23 deferred certificates. At 48 applications it showed 32, 27 and 35, respectively. No deferred loss in the pilot meant that a learned gate was principally tested for retaining the useful outcomes while omitting neutral replay.
+
+The main comparator and acquisition designs were frozen before their cohorts were generated. A separate standalone timing protocol was registered after the independent main result and before the no-clone timing run. It preserves the original outcome criteria and traces. The only material timing change removes the sibling-experiment clone from deployment. The native retained proof terms stay fixed throughout this phase. Contextual experience data come from the learner's own paired native outcomes.

@@ -175,11 +175,6 @@ def choose_expected(policy,rows,memory):
     return min(scores)[-1]
 
 
-def run_check(engine,case,terms,budget,k,action):
-    row,b,actual,u,_ = profile(engine,case,terms,budget,k)
-    return row,reference_action(engine.matrix,b,u,terms,budget,action),actual
-
-
 def verify_pilot(native,prior,origin,engine,terms,k):
     bounds = json.loads((PHASE/"results/opportunity.json").read_bytes())
     check_sampling(k,PARAMS["width"],native["pilot"],origin,
@@ -257,7 +252,10 @@ def check_acquisition(native,prior,origin,engine,terms,k):
                                "memory_payload_bytes":json_bytes(memory),
                                "paid_pair_work_including_all_profiles":common_work+sum(
                                    m["incremental_action_work"] for m in trajectory.values())}
-        output[seed] = {"shared_profile_work":common_work,"policies":scalars}
+        pairs = line["acquisitions"]
+        changed = sum(a["choice"]!=b["choice"] for a,b in zip(pairs["knowledge"],pairs["upper_gap"],strict=True))
+        output[seed] = {"shared_profile_work":common_work,"policies":scalars,
+                        "knowledge_choices_changed_vs_gap":changed}
     return output,trained_types
 
 
@@ -350,7 +348,7 @@ def time_stats(values):
     return {"min":min(values),"median":median(values),"max":max(values)}
 
 
-def timing(native,probes,controls):
+def timing(native,probes,controls,standalone):
     old = json.loads((PHASE.parent/"fkc020/results/summary.json").read_bytes())["timing"]
     values = {}
     for clock in ("cpu_ns","wall_ns"):
@@ -365,7 +363,19 @@ def timing(native,probes,controls):
                        use["24_profiles"]+use[f"24_{seed}_{policy}_{PARAMS['cycles']}_local"])
                 charges[f"{seed}_{policy}"] = {"own_stages":end,
                      "with_source_reconstruction":end+old[clock]["source_reconstruction"]["median"]}
+        visits = standalone["timings"]
+        expected = {"upper_bound_construction"}
+        for b in PARAMS["probe_budgets"]:
+            expected.update(f"{b}_{kind}" for kind in ("fresh","early","deferred"))
+            expected.update(f"{b}_{s}_{p}_{gate}" for s in native["lines"] for p in POLICIES
+                            for gate in ("local","global"))
+        require(len(visits)==PARAMS["timing_repetitions"] and all(set(x)==expected for x in visits),
+                "Standalone measurements do not cover the registered actions")
+        bare = {name:time_stats([r[name][clock] for r in visits]) for name in sorted(expected)}
+        combined = {name:time_stats([r[name][clock]+r["upper_bound_construction"][clock] for r in visits])
+                    for name in sorted(expected-{"upper_bound_construction"})}
         values[clock] = {"learning":learning,"deployment":use,
+                         "standalone":bare,"standalone_plus_upper":combined,
                          "direct_original":time_stats([x["exact_closures"][clock] for x in controls["original"]["timing"]]),
                          "direct_same_kernel":time_stats([x["same_kernel"][clock] for x in controls["same_kernel"]["timing"]]),
                          "prior_recipe_reconstruction":old[clock]["source_reconstruction"]["median"],
@@ -373,7 +383,7 @@ def timing(native,probes,controls):
     return values
 
 
-def report(native,probes,controls):
+def report(native,probes,controls,standalone):
     cpu,elapsed = process_time_ns(),perf_counter_ns()
     origin,formulas,prior,recipes = inherited()
     require(native["recipes"]==recipes,"Native recipe bank changed")
@@ -390,13 +400,13 @@ def report(native,probes,controls):
     train,types = check_acquisition(native,prior,origin,engine,terms,k)
     held = check_probes(native,probes,controls,engine,terms,k,types)
     data = {"recipe_payload_bytes":json_bytes(recipes),"acquisition":train,"probes":held,
-            "timing":timing(native,probes,controls)}
+            "timing":timing(native,probes,controls,standalone)}
     data["assessment"] = {"cpu_ns":process_time_ns()-cpu,"wall_ns":perf_counter_ns()-elapsed}
     return data
 
 
 def archives(path):
-    names = ["learner.json","probes.json","controls.json"]
+    names = ["learner.json","probes.json","controls.json","standalone.json"]
     with ZipFile(path) as data:
         require(sorted(data.namelist())==sorted(names) and data.testzip() is None,"Archive is malformed")
         return [json.loads(data.read(name)) for name in names]
