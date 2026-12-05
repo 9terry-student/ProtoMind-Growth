@@ -53,7 +53,7 @@ def run(directory):
         for b in PARAMS["probe_budgets"]:
             label = str(b)
             old = probes[label]
-            if proofs != [r["upper"] for r in old["profiles"]]:
+            if json.loads(json.dumps(proofs)) != [r["upper"] for r in old["profiles"]]:
                 raise ValueError("The standalone upper-bound proofs changed")
             for kind,results in old["controls"].items():
                 _,realized = measure(clock,f"{b}_{kind}",lambda: deploy(
