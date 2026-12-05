@@ -30,8 +30,7 @@ def edge_relation(k,primitive,law):
     m,extra = learn(rows,2)
     if extra is not None or any(d is None for d in m.defaults):
         raise ValueError("No exact default-completion certificate for the edge relation")
-    require = all(m.domains[i]==set(active) for i in (0,1))
-    if not require:
+    if any(domain!=set(active) for domain in m.domains):
         raise ValueError("The edge projections restrict isolated active witnesses")
     return {"side":law["side"],"active":active,"bottom":min(low),
             "rows":sorted(rows),"completion":serial(m,extra)}

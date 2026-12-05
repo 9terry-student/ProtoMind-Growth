@@ -1,0 +1,9 @@
+# FKC-024 takeover audit
+
+FKC-024 starts from the verified FKC-023 commit `0598bd7f5e124f5fb60b1eb1ba8385bf43212b6d`. The prior branch is preserved. This phase continues in the same finite single-carrier algebra.
+
+FKC-022 induced a factor law that enabled larger exact constructive closures. Its primitive-only arm reconstructed the action law cheaply. FKC-023 used that law's carrier fibers to induce a new compositional conjunction and an exact generative term representation. The structural hypothesis family and the graph proof mechanism were supplied. The actual level observables, feasible truth patterns, and discovered factor were checked against native operations. Both laws were cheaply reconstructed in the cold arm. The 33 later implications obtained from particular obstructions had no held-out exclusions. Rank-six cardinality remained open.
+
+A shape-only archive audit found that all 48 positive queries in FKC-023 paired two different rooted graphs for the same operation. One pair even had different recorded heads. That documented an opportunity for comparing generative descriptions and separating support from output. No target equality, classification, or held-out reference entered the new learner. The native source only uses authenticated FKC-023 proof data and independently acquired FKC-017 relation masks.
+
+The chosen intervention reused a uniform binary projection and witness-fill learner across two sources. Its prerequisites and finite failure evidence are part of the result. The direct comparison runs after native term pairs and answers are frozen. The distinct-head follow-up was registered after observing that the main comparisons produced no same-support, different-output examples. It generated every allowable rerooting under its selection rule before checking outputs.
