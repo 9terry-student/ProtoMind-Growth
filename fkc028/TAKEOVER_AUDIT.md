@@ -1,0 +1,15 @@
+# FKC-028 takeover audit
+
+FKC-028 starts from verified FKC-027 `ff8dbd502fddadb7aa43618ca684e8b3f8cdca6a` in the same three-element algebra. Keep the [permanent charter](../docs/PROTOMIND_LONG_TERM_MASTER_PLAN.md), the [FKC-022 phase-by-phase evidence](../fkc022/TAKEOVER_AUDIT.md), the [later cumulative audit](../fkc027/TAKEOVER_AUDIT.md), and the [FKC-027 result](../fkc027/RESULTS.md) as the predecessor record.
+
+| Evidence | Implication for this investigation |
+| --- | --- |
+| FKC-001–009 | Learned laws and executable tools could extend bounded construction. Retention sometimes helped and normalization could erase discovery evidence. Repeated use and depth alone did not establish a sustained advantage. |
+| FKC-010–017 | Scope, utility and operational context mattered. A general mathematical description could fail outside its measured premises. Counterexamples, distinguishability and exact finite controls reduced ambiguity about the source of failures. |
+| FKC-018–024 | Compound theoretical knowledge and constructive representations opened real computational and deductive possibilities. Direct recomputation often remained stronger, and important prerequisites sometimes reconstructed cheaply from primitives. |
+| FKC-025–026 | Learned limitations could prompt the next investigation, across conditional feasibility and executable dynamics. Exact direct computation remained a strong control. A useful new counting law emerged independently of historical retention. |
+| FKC-027 | Stable discovery supplied genuine cross-window dependency chains and one downstream use with two cross-window links. Literal reuse led matched exploration and attained 2,265 held binary nodes versus 2,267 for live. Warm rebuilding reproduced live at equal paid primitive products. Original-only edits outnumbered actual-only gains, 205 to 190. Exact closure contained 523 rank-four operations, all expressible at size seven or less. |
+
+Another rewrite tournament would test proposal heuristics inside an already cheap, exactly solved function inventory. The opportunity selected here changes the object of inquiry. A failed FKC-027 lift compares two open programs. Its most permissive condition describes an entire family of executable fillers. A reusable induction principle about these families can certify combinations never witnessed in the original history. The primitive rank, grammar and valuation scope for the measured controls stay unchanged. Analytic transfer can be stated independently of rank only if the carrier-level proof warrants it.
+
+This phase assays opportunities before considering a new developmental mechanism. E1 fixes its sampled native contexts and comparisons before classifying families. Its abstract and direct policies share the complete prefix concrete bank and candidate schedule. Exact direct construction and compiled membership remain available without the sample schedule. D1 follows E1's uniform result, uses withheld native events and diagnostic scope variants, and distinguishes a sufficient grammar-level rule from cohort evidence. Neither an assessment answer nor a desired identity enters the FKC-027 learner.
