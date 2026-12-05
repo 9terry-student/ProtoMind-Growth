@@ -42,7 +42,7 @@ def alternative(term, bank, rng, literal, cap):
     return term, None, None
 
 
-def learn(seed, arm):
+def learn(seed, arm, *, cold_execution=True):
     rank, cap = E1["rank"], E1["max_nodes"]
     exact = Exact(E1["world"], rank)
     roots = dict(zip(exact.roots, range(rank), strict=True))
@@ -55,7 +55,8 @@ def learn(seed, arm):
             exact.memo.clear()
             terms, schemas, collisions = roots.copy(), {}, {}
         elif window and arm == "rebuild":
-            exact.memo.clear()
+            if cold_execution:
+                exact.memo.clear()
             schemas = measure(timing, f"{window}_reconstruct", lambda: restore(exact, collisions))
 
         def explore():
