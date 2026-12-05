@@ -20,11 +20,11 @@ class Representation:
                         effect |= 1<<p
                 self.edges[i,j] = effect
 
-    def query(self,positions,values):
+    def query(self,positions,values,heads=None):
         """Return a primitive term or one obstruction for each candidate head."""
         rank = len(self.columns)
         objections = []
-        for head in range(rank):
+        for head in range(rank) if heads is None else heads:
             positive,negative = 0,0
             rejected = False
             for p,v in zip(positions,values,strict=True):
