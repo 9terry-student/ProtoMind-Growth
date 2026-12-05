@@ -1,0 +1,37 @@
+# FKC-025 results
+
+One fixed learner used counterexamples to refine extensional observations and generative projections, discover when universal completion was impossible, and choose new conditional investigations using that discovery. Across 576 frozen partial requests, conditional reuse increased independently verified decisions from 294 to 546. Parent constraints reduced paid oracle calls during child construction. Direct primitive closure and lookup answered all 576 requests with lower measured cost. The experiment supports bounded, knowledge-driven continuation through two levels.
+
+## Registered intervention
+
+The two evidence sources were 18 authenticated FKC-017 relation types, sampled from three native FKC-024 strata, and six new width-six projections of rank-six term operations accessed through the acquired FKC-023 generative law. Both expose the same partial-feasibility question. The learner sees the archived relation or the generative routine, respectively. Independent primitive closure supplies assessment evidence only.
+
+For a feasible condition, the learner recovers coordinate supports from its native oracle and proposes rows in lexical order. An impossible row becomes a forbidden pattern after removing each coordinate whose removal preserves impossibility. Stored patterns prune subsequent proposals. The resulting pattern set gives an exact description when the scan completes. The protocol records every distinct oracle call and allows abstention at the cap. The observed maximum was 357 paid calls for a retained node, against a limit of 1,200.
+
+Given such an exact description, a supported value is a universal default for a coordinate exactly when its literal is absent from every stored deletion-minimal forbidden pattern. Absence makes replacement safe in every feasible row. Presence provides a witness against the default because dropping that literal from a minimal forbidden pattern leaves a feasible partial assignment that the literal would make impossible. Thus defaults can complete any feasible partial assignment when all unpinned coordinates have one. The registered interpreter uses this certificate when the node has a full vector of defaults. Independent assessment checks the rule by attempting each single-coordinate replacement on every true row.
+
+When some positions lack a default, the learner counts which coordinates occur in patterns involving blocked positions and conditions on the highest-scoring coordinate, using a fixed tie rule. It tries each feasible value and applies the same refinement to the child. The constructor, branching rule, evidence interface and resource caps were supplied by the investigators. Specific patterns, pivot choices, conditional laws and completed rows were constructed during the run. The worklist could reach depth two and at most 13 nodes per source.
+
+## Independently verified outcomes
+
+| Native source stratum | Fields | Exact nodes | Root defaults | Root decisions | Conditional decisions | Retained / rebuilt child oracle calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Binary-exact with defaults | 6 | 6 | 6 | 144 / 144 | 144 / 144 | 0 / 0 |
+| Binary-exact without defaults | 6 | 27 | 0 | 39 / 144 | 144 / 144 | 319 / 386 |
+| Inexact under binary projection | 6 | 20 | 2 | 60 / 144 | 144 / 144 | 225 / 285 |
+| Generative projection | 6 | 74 | 0 | 51 / 144 | 114 / 144 | 1,386 / 2,748 |
+| **All** | **24** | **127** | **8** | **294 / 576** | **546 / 576** | **1,930 / 3,419** |
+
+- The independent static projection ladder confirmed that all six sampled binary-inexact extensional relations and all six generative fields needed distinctions above width two. Learned forbidden patterns reached width four. Two binary-inexact extensional fields had universal defaults once their exact descriptions were recovered. All six binary-exact fields originally lacking universal defaults remained blocked at the root. Failure of expressivity and failure of universal completion therefore remained separate.
+- The learner constructed 103 child models, including 56 second-level investigations spanning extensional and generative sources. Sixty-six children supported a full default vector. The conditional program contributed 245 additional feasible observation assignments and seven additional exact exclusions, with no verified decision lost. Thirty generative requests remained open. All completions were checked against independently reconstructed term-operation projections. A completed observation assignment is evidence of realizability in that field, with no primitive term derivation emitted by the compiled program.
+- Retention saved 1,489 paid oracle calls, or 43.6%, on the same child problems. It saved calls at 73 children and tied in 30. The matched control was free to reconstruct all constraints from the same prepared oracle. It produced the same independently checked coordinate supports and safe defaults. Retention therefore contributed to child acquisition even though the knowledge was recoverable.
+
+## Costs and interpretation
+
+Standalone paired child acquisition took 30.2–31.3 ms elapsed with retention and 39.4–42.5 ms with reconstruction across three order-alternating repetitions. CPU timings were quantized at 15.625 ms and do not establish a CPU speedup. Both arms paid for their own pruning, oracle calls, minimization, certification and construction of records. Setup and source acquisition were recorded separately. The native worklist measured 126.2 ms including both child arms; child parity excludes the shared root acquisition and prepared oracle. The root models together required 2,832 paid oracle calls.
+
+The direct control used 17,905 projected primitive pair products, took 16.5 ms to build the exact projections and about 5.5 ms to answer the full query workload. Conditional lookup took 8.3 ms and left some cases open. Compact JSON for the deployed trees occupied 28,137 bytes compared with 6,994 for direct tables. These representation counts omit working memory and archival provenance. The roughly 0.36 ms primitive-only reconstruction of the generative law was again cheap. Archive authentication, extensional source selection, verification and setup timings are in the machine-readable ledger. The original acquisition of the extensional catalogue was performed in earlier phases, so the timings represent neither historical lifetime costs nor a general benchmark of closure implementations.
+
+The result shows that a limitation learned in one investigation can determine a next investigation and carry reusable restrictions into it. The increase over the registered root-only interpreter isolates the contribution of its conditional proof strategy. An exact root model already contains sufficient semantic information for complete search, and direct lookup is the stronger practical control here. The study did not compare the pivot score with other branching rules. Its common feasibility interface covers two evidence routes for finite relations. Broader theory-level transfer, independent invention of a learning mechanism and sustained cumulative development stay open. The full rank-six cardinality remains undetermined.
+
+The [registered protocols](registry/) specify the experiments. The [checksummed archive](results/SHA256SUMS), [independent readout](results/summary.json) and [reproduction instructions](RESUME_HANDOFF.md) preserve raw evidence and timing.
