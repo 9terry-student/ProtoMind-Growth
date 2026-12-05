@@ -17,8 +17,9 @@ from .source import P,Q,adapter,learned_law,native_fields
 
 
 def reconstruct(k,primitive):
-    return next(q for q in (induce(k,primitive,a) for a in discover(k,primitive))
-                if q["status"]=="certified_conjunction")
+    proof = next(q for q in (induce(k,primitive,a) for a in discover(k,primitive))
+                 if q["status"]=="certified_conjunction")
+    return json.loads(json.dumps(proof))
 
 
 def learner(directory):
