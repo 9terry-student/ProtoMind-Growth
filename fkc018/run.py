@@ -106,10 +106,7 @@ def cold_once(k, operations, primitive):
     return {"key": selected, "rules": factored, "proofs": projected["proofs"]}, timing
 
 
-def controls(output):
-    k, operations, primitive = setup()
-    width = E1["parameters"]["tuple_width"]
-    cases = json.loads((output/"learner.json").read_bytes())["raw"]["cases"]
+def direct_bulk(k, primitive, cases):
     grids = {rank: np.array(points(k, rank), dtype=np.intp) for rank in (3, 4)}
 
     def exact():
@@ -119,7 +116,13 @@ def controls(output):
             for row in cases])
         return closures, times
 
-    direct = repeat(exact)
+    return repeat(exact)
+
+
+def controls(output):
+    k, operations, primitive = setup()
+    cases = json.loads((output/"learner.json").read_bytes())["raw"]["cases"]
+    direct = direct_bulk(k, primitive, cases)
     cold = repeat(lambda: cold_once(k, operations, primitive))
     prior = inherited()
     for name, expected in (("key", prior["context"]), ("rules", prior["rules"]), ("proofs", prior["proofs"])):

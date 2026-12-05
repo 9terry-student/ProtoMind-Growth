@@ -17,8 +17,9 @@ def generators(grid, indices):
     return tuple(zip(*(grid[i] for i in indices), strict=True))
 
 
-def sample(k, width, key, source_rules):
-    registered = E2["parameters"]
+def sample(k, width, key, source_rules, registered=None, excluded=()):
+    if registered is None:
+        registered = E2["parameters"]
     four_grid = points(k, 4)
     old_bases = {basis_key(generators(four_grid, [key[i] for i in rule["columns"]]))
                  for rule in source_rules}
@@ -27,7 +28,9 @@ def sample(k, width, key, source_rules):
         rank = int(rank_text)
         rng = Random(seed)
         grid = points(k, rank)
-        seen = set(old_bases) if rank == 4 else set()
+        seen = {basis_key(row["basis"]) for row in excluded if row["rank"] == rank}
+        if rank == 4:
+            seen.update(old_bases)
         for _ in range(registered["sample_attempt_cap"]):
             positions = sorted(rng.sample(range(len(grid)), width))
             basis = generators(grid, positions)
