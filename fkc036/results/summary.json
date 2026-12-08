@@ -1,0 +1,514 @@
+{
+  "phase": "FKC-036",
+  "title": "Standalone ProtoMindCore v1.0.0 and 3-Valued Structural Verification",
+  "core_package": "protomind_core",
+  "core_version": "1.0.0",
+  "scale": 1.0,
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "environment": {
+    "python": "3.13.2",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "git": {
+    "head": "e4e2bc552078715b39c04dbb1981912ba2929449",
+    "branch": "research/protomind-fkc-036-autonomous-expansion-core",
+    "code_or_registry_dirty": false,
+    "dirty_entries": []
+  },
+  "parent_fkc035_archive_sha256": "3d87019c1ea3f6f0229a51a86d16c52b695065936630e3f3f9e89b1e9d6cf37b",
+  "registration_sha256": {
+    "REGISTRATION_SHA256SUMS": "45762214cade65a4f48fc88a2cd61ba3d947c4a489a08ee9ab28f7351299ba80",
+    "E1_RELIABLE_VERIFICATION.json": "119b6dfbafdc873268d0fe5f88745be053cf1139260a5c955f501cbd07d1b47d",
+    "E2_PROTOMIND_CORE_V1.json": "62656a1c5a326dd7cd83bb183187b4d0a05c46294a18b50c00a3ec049d258c5f",
+    "E3_IPC_REFERENCE.json": "6adc1f4fa35f280da0197a5274c33573017bc0c8dbb508e9ed340ed731910213"
+  },
+  "code_sha256": {
+    "protomind_core/__init__.py": "9ba1770132516d37fbfa50230fd356a48ebbbc5653868888d14b94f9cd54100b",
+    "protomind_core/__main__.py": "0435860775772868479329cfb4c950c14f128cb6063d79b8557ceeb1d5118b55",
+    "protomind_core/sk_engine.py": "4782b82659c4c1f8551653f32489efcb2eba54ec311ce3a301355d5c1274deb0",
+    "protomind_core/verifier.py": "ef410e175a1c8a56c28b08dbb00d697e79c6d7b500eef76b4c2a9d44f063097f",
+    "protomind_core/core.py": "02dca45849d2f8bb67863a30a0fad444a0573b622379ec537a42a045f11ccfb1",
+    "fkc036/__init__.py": "2f34ba103398609e1353a9e756f9ba23024fd558d96a528a941540b59b848f9d",
+    "fkc036/run.py": "0d7f353ccb445e371537009dd823b357084f364643b74cfd10640c851eee06ba",
+    "fkc036/verify.py": "40422909e7cd748766dc4bc8a0659d0850b818d5727bed56f93fd48dbbce7feb"
+  },
+  "clocks_sec": {
+    "panels": 0.968,
+    "e1": 2.4444,
+    "e2": 190.4773,
+    "e3": 71.443,
+    "indep_audit": 43.2024,
+    "total": 308.6973
+  },
+  "independent_audit": {
+    "e2_dag_nodes_proved": 1072,
+    "e2_dag_nodes_refuted": 0,
+    "e2_dag_nodes_unresolved": 0,
+    "e2_t_min_laws_proved": 3488,
+    "e2_t_min_laws_refuted": 0,
+    "e2_t_min_laws_unresolved": 0,
+    "e2_law_prim_ks_violations": 0,
+    "e2_simp_traces_proved_structural": 97,
+    "e2_simp_traces_not_proved_structural": 0,
+    "e2_simp_nf_proved": 95,
+    "e2_simp_nf_unresolved": 2,
+    "e2_simp_nf_refuted": 0,
+    "e3_ipc_lemmas_proved": 588,
+    "e3_ipc_lemmas_refuted": 0,
+    "e3_ipc_lemmas_unresolved": 0
+  },
+  "verdict_counts": {
+    "SUPPORTED": 3,
+    "NOT_SUPPORTED": 3,
+    "TOTAL": 6
+  },
+  "verdicts": {
+    "H1a": {
+      "verdict": "SUPPORTED",
+      "criteria_pass": {
+        "protomind_core_zero_fkc_imports": true,
+        "verifier_stdlib_only_imports": true,
+        "sk_engine_raw_sk_7_mismatches": true,
+        "negative_controls_refuted": true,
+        "divergence_terms_nf_unresolved": true,
+        "diverging_rewrites_nf_unresolved_and_struct_proved": true
+      },
+      "metrics": {
+        "verifier_imports": [
+          "enum",
+          "json"
+        ],
+        "raw_sk_7_trees_checked": 20134,
+        "raw_sk_7_mismatches": 0,
+        "u_ext_mismatches": 0,
+        "negative_controls_refuted": 8,
+        "divergence_terms_nf_unresolved": 2,
+        "diverging_rewrites_proved": 2
+      }
+    },
+    "H1b": {
+      "verdict": "SUPPORTED",
+      "criteria_pass": {
+        "fkc035_run_zip_sha256_intact": true,
+        "fkc035_e1_lemmas_proved_all": true,
+        "fkc035_e2_dag_nodes_proved_all": true,
+        "fkc035_e3a_laws_proved_all": true,
+        "fkc035_e3a_prim_ks_violations": true,
+        "fkc035_e3c_nf_refuted": true,
+        "fkc035_e3c_nf_proved": true,
+        "fkc035_e3c_nf_unresolved": true,
+        "fkc035_e3c_structural_proved_all": true
+      },
+      "metrics": {
+        "sha256_intact": true,
+        "e1_lemmas": {
+          "proved": 1176,
+          "refuted": 0,
+          "unresolved": 0
+        },
+        "e2_dag_nodes": {
+          "proved": 1812,
+          "refuted": 0,
+          "unresolved": 0
+        },
+        "e3a_laws": {
+          "proved": 3346,
+          "refuted": 0,
+          "unresolved": 0,
+          "prim_ks_violations": 0
+        },
+        "e3c_nf": {
+          "PROVED": 19,
+          "REFUTED": 0,
+          "UNRESOLVED": 2
+        },
+        "e3c_structural": {
+          "PROVED": 21,
+          "REFUTED": 0,
+          "UNRESOLVED": 0
+        }
+      }
+    },
+    "H2a": {
+      "verdict": "NOT_SUPPORTED",
+      "criteria_pass": {
+        "indep_dag_nodes_not_proved_all_arms": true,
+        "dangling_or_cyclic_errors_all_arms": true,
+        "checkpoint_roundtrip_exact_match": true,
+        "alloc_parity_within_2400_seeds": true,
+        "core_minus_no_reuse_u_hard_gte_6_seeds": false,
+        "wilcoxon_onesided_p_vs_no_reuse": false,
+        "core_untypable_u_hard_gte_6_seeds": false
+      },
+      "metrics": {
+        "indep_dag_nodes_proved": 1072,
+        "indep_dag_nodes_not_proved": 0,
+        "dangling_or_cyclic_errors_all_arms": 0,
+        "checkpoint_roundtrip_exact_match": true,
+        "alloc_diffs_core_minus_no_reuse": [
+          858,
+          352,
+          107,
+          -247,
+          332,
+          326,
+          -181
+        ],
+        "alloc_parity_within_2400_seeds": 7,
+        "core_u_hard": [
+          13,
+          7,
+          10,
+          12,
+          14,
+          9,
+          8
+        ],
+        "no_reuse_u_hard": [
+          12,
+          13,
+          7,
+          9,
+          12,
+          13,
+          9
+        ],
+        "diff_core_minus_no_reuse": [
+          1,
+          -6,
+          3,
+          3,
+          2,
+          -4,
+          -1
+        ],
+        "median_diff": 1,
+        "ratio_sum_diag": 0.973333,
+        "wilcoxon_onesided_p": 0.546875,
+        "core_untypable_u_hard": [
+          10,
+          6,
+          7,
+          7,
+          10,
+          5,
+          5
+        ],
+        "hindsight_u_hard_diag": [
+          20,
+          17,
+          14,
+          16,
+          15,
+          23,
+          19
+        ],
+        "diff_hindsight_minus_uniform_diag": [
+          7,
+          10,
+          4,
+          4,
+          1,
+          14,
+          11
+        ]
+      }
+    },
+    "H2b": {
+      "verdict": "NOT_SUPPORTED",
+      "criteria_pass": {
+        "core_minus_rand_tool_u_hard_gte_10_seeds": false,
+        "wilcoxon_onesided_p_u_hard_vs_rand_tool": true,
+        "indep_t_min_laws_not_proved_all_arms": true,
+        "zero_primitive_ks_atoms_all_laws": true,
+        "full_bank_ground_sub_refuted": true,
+        "core_non_degen_frac_gt_rand_seeds": true,
+        "wilcoxon_onesided_p_non_degen_frac": true,
+        "core_non_degen_ge2var_gte_1_seeds": true,
+        "simplification_traces_not_proved_structural": true,
+        "t_min_over_t_full_retention_gte_0_95_seeds": true
+      },
+      "metrics": {
+        "core_u_hard": [
+          13,
+          7,
+          10,
+          12,
+          14,
+          9,
+          8
+        ],
+        "rand_tool_u_hard": [
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "diff_core_minus_rand_tool": [
+          12,
+          6,
+          10,
+          12,
+          14,
+          9,
+          8
+        ],
+        "wilcoxon_p_u_hard": 0.0078125,
+        "indep_t_min_laws_proved": 3488,
+        "indep_t_min_laws_not_proved": 0,
+        "prim_ks_violations": 0,
+        "full_bank_ground_sub_refuted": 0,
+        "core_t_min_counts": [
+          79,
+          87,
+          50,
+          76,
+          91,
+          83,
+          91
+        ],
+        "rand_t_min_counts": [
+          353,
+          510,
+          399,
+          454,
+          579,
+          282,
+          354
+        ],
+        "core_non_degen_frac": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          0.967033,
+          1.0,
+          0.967033
+        ],
+        "rand_non_degen_frac": [
+          0.790368,
+          0.752941,
+          0.75188,
+          0.682819,
+          0.673575,
+          0.87234,
+          0.677966
+        ],
+        "diff_non_degen_frac": [
+          0.209632,
+          0.247059,
+          0.24812,
+          0.317181,
+          0.293458,
+          0.12766,
+          0.289067
+        ],
+        "core_non_degen_frac_gt_rand_seeds": 7,
+        "wilcoxon_p_non_degen_frac": 0.0078125,
+        "core_non_degen_ge2var": [
+          20,
+          20,
+          1,
+          20,
+          20,
+          1,
+          20
+        ],
+        "core_non_degen_3var": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "simp_traces_proved_structural": 97,
+        "simp_traces_not_proved_structural": 0,
+        "simp_nf_unresolved": 2,
+        "simp_nf_refuted": 0,
+        "retention_random": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "retention_observed": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "retention_ok_seeds": 7
+      }
+    },
+    "H2c": {
+      "verdict": "NOT_SUPPORTED",
+      "criteria_pass": {
+        "core_minus_rand_newly_composed_gte_3_seeds": false,
+        "wilcoxon_onesided_p_vs_rand_tools": true,
+        "core_minus_prim_h15_newly_composed_gte_1_seeds": false,
+        "wilcoxon_onesided_p_vs_prim_h15": false
+      },
+      "metrics": {
+        "with_core_newly_composed": [
+          4,
+          1,
+          6,
+          3,
+          4,
+          2,
+          2
+        ],
+        "with_rand_newly_composed": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "prim_h15_newly_composed": [
+          7,
+          6,
+          4,
+          8,
+          6,
+          5,
+          6
+        ],
+        "prim_h17_diag_newly_composed": [
+          3,
+          2,
+          2,
+          3,
+          4,
+          4,
+          4
+        ],
+        "diff_vs_rand": [
+          4,
+          1,
+          6,
+          3,
+          4,
+          2,
+          2
+        ],
+        "wilcoxon_p_vs_rand": 0.0078125,
+        "diff_vs_prim_h15": [
+          -3,
+          -5,
+          2,
+          -5,
+          -2,
+          -3,
+          -4
+        ],
+        "wilcoxon_p_vs_prim_h15": 0.9921875
+      }
+    },
+    "H3a": {
+      "verdict": "SUPPORTED",
+      "criteria_pass": {
+        "indep_ipc_lemmas_not_proved_all_arms": true,
+        "genuine_ipc_negative_control_refuted": true,
+        "hindsight_high_minus_no_reuse_strict_gte_150_seeds": true,
+        "wilcoxon_onesided_p_hindsight_vs_no_reuse": true,
+        "uniform_high_minus_no_reuse_strict_gte_50_seeds": true,
+        "wilcoxon_onesided_p_uniform_vs_no_reuse": true
+      },
+      "metrics": {
+        "indep_ipc_lemmas_proved": 588,
+        "indep_ipc_lemmas_not_proved": 0,
+        "genuine_ipc_negative_control_refuted": true,
+        "hindsight_high_strict": [
+          336,
+          529,
+          542,
+          895,
+          421,
+          229,
+          697
+        ],
+        "hindsight_low_strict": [
+          317,
+          381,
+          455,
+          430,
+          209,
+          280,
+          493
+        ],
+        "uniform_high_strict": [
+          370,
+          465,
+          122,
+          317,
+          108,
+          465,
+          100
+        ],
+        "no_reuse_strict": [
+          6,
+          12,
+          20,
+          15,
+          12,
+          9,
+          16
+        ],
+        "diff_hindsight_high_minus_no_reuse": [
+          330,
+          517,
+          522,
+          880,
+          409,
+          220,
+          681
+        ],
+        "wilcoxon_p_hindsight_vs_no_reuse": 0.0078125,
+        "diff_uniform_high_minus_no_reuse": [
+          364,
+          453,
+          102,
+          302,
+          96,
+          456,
+          84
+        ],
+        "wilcoxon_p_uniform_vs_no_reuse": 0.0078125,
+        "diag_diff_high_minus_low": [
+          19,
+          148,
+          87,
+          465,
+          212,
+          -51,
+          204
+        ],
+        "diag_wilcoxon_p_high_gt_low": 0.0234375,
+        "diag_diff_hindsight_minus_uniform": [
+          -34,
+          64,
+          420,
+          578,
+          313,
+          -236,
+          597
+        ],
+        "diag_wilcoxon_p_hindsight_gt_uniform": 0.0546875
+      }
+    }
+  }
+}
