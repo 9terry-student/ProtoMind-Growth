@@ -1,26 +1,28 @@
-"""ProtoMindCore v1.0.0 — Minimal standalone autonomous knowledge expansion Core.
+"""ProtoMindCore v1.1.0 — Standalone autonomous knowledge expansion Core.
 
 Operates strictly inside pure {S, K} combinatory logic with ZERO imports from
 any fkc* research phase and ZERO exposure to evaluator panels or target sets.
 
-Design distilled from FKC-001..FKC-035:
-- Minimal primitives: K (eid=0), S (eid=1), binary application APP.
-- Self-generated experience: stack machine with pure allocation budget
-  (zero episode cap; explicit consecutive-cache-hit rollover on saturation).
-- Default explorer: minimal fixed uniform legal-action policy (`policy_mode="uniform"`),
-  with optional `policy_mode="hindsight"` ablation flag.
-- Verified knowledge reuse: promotes intrinsic derived combinators (`compact_rel`)
-  ONLY after transitive DAG integrity check AND independent 3-valued verification
-  (`VerifyStatus.PROVED`) via `protomind_core.verifier`.
-- Equational law consolidation: strict `derived x derived` laws (zero K/S atoms),
-  distinguishing `all_vars_retained` (non-degenerate) vs `var_dropping`, lossless
-  backward subsumption, full-bank ground substitution, and explicit contextual
-  `RewriteTrace` emission.
-- Stateful JSON checkpointing: lossless save / reload (`checkpoint` / `from_checkpoint`).
+Upgrades in v1.1.0:
+- Hardened 4-valued verification (`PROVED`, `REFUTED`, `INVALID_EVIDENCE`, `UNRESOLVED`).
+- Three first-class exploration policies under strict allocation parity:
+  - `survival` (v1.1.0 default): goal-free normalization-survival reinforcement
+    (`c_marg + w_stk * c_stk`, zero goal sampling or goal tables).
+  - `uniform` (v1.0.0 baseline): fixed uniform legal-action sampling.
+  - `hindsight`: goal-conditioned backoff table sampling.
+- Cross-period policy retention (`policy_retain=True`, `policy_retain_decay=0.5`,
+  sparse pruning `< policy_prune_threshold`) with lossless JSON checkpointing and
+  explicit end-of-period partial-batch flush (`flush_final_batch=True`).
+- Optional online verified-law feedback (`online_law_feedback=True`, with optional
+  `charge_theory_to_budget=True` for strict total-allocation parity) emitting
+  independently verifiable contextual `RewriteTrace` records.
+- Structured multi-category `cost_ledger` (exec allocs, policy updates/ops/wall,
+  verification calls/wall, theory allocs/wall, rewrite attempts/wall, compilation).
 """
 
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass, field
+import hashlib
 import random
 import time
 
@@ -28,7 +30,6 @@ from .sk_engine import (
     DEFAULT_LIMITS,
     K_KEY,
     S_KEY,
-    WEAK_NF_LIMITS,
     check_dag_integrity,
     count_dangling_in_term,
     description_length,
@@ -38,16 +39,30 @@ from .sk_engine import (
     is_intrinsic_relevant_tool,
     key_from_json,
     key_to_json,
-    weak_nf,
 )
 from .verifier import (
     VerifyStatus,
+    classify_law_weak_vs_ext,
+    dumps_strict_json,
+    expand_dag_to_sk,
     pat_has_primitive_ks,
     pat_vars,
     verify_open_equiv_db,
     verify_rewrite_trace,
     verify_sk_dag_nodes,
 )
+
+
+def _tuple_to_json(obj):
+    if isinstance(obj, tuple):
+        return [_tuple_to_json(x) for x in obj]
+    return obj
+
+
+def _json_to_tuple(obj):
+    if isinstance(obj, list):
+        return tuple(_json_to_tuple(x) for x in obj)
+    return obj
 
 
 @dataclass
@@ -57,7 +72,11 @@ class CoreConfig:
     allocs_per_period: int = 75000
     max_consec_cached_eps: int = 20000
     horizon: int = 9
-    policy_mode: str = "uniform"  # "uniform" | "hindsight"
+    policy_mode: str = "survival"  # "uniform" | "survival" | "hindsight"
+    policy_retain: bool = True
+    policy_retain_decay: float = 0.5
+    policy_prune_threshold: float = 1e-5
+    flush_final_batch: bool = True
     expand: bool = True
     extract_mode: str = "compact_rel"  # "compact_rel" | "random_any" | "none"
     tool_add_schedule: list = field(default_factory=lambda: [8, 6, 4, 4, 2, 2, 2, 0])
@@ -74,6 +93,12 @@ class CoreConfig:
             "stack_x_exact_goal": 50.0,
         }
     )
+    online_law_feedback: bool = False
+    charge_theory_to_budget: bool = False
+    law_refresh_periods: list = field(default_factory=lambda: [2, 4, 6])
+    online_law_max_tools_2var: int = 12
+    online_law_max_tools_3var: int = 8
+    online_rewrite_max_steps: int = 3
 
     def to_dict(self):
         return {
@@ -83,6 +108,10 @@ class CoreConfig:
             "max_consec_cached_eps": int(self.max_consec_cached_eps),
             "horizon": int(self.horizon),
             "policy_mode": str(self.policy_mode),
+            "policy_retain": bool(self.policy_retain),
+            "policy_retain_decay": float(self.policy_retain_decay),
+            "policy_prune_threshold": float(self.policy_prune_threshold),
+            "flush_final_batch": bool(self.flush_final_batch),
             "expand": bool(self.expand),
             "extract_mode": str(self.extract_mode),
             "tool_add_schedule": [int(x) for x in self.tool_add_schedule],
@@ -93,6 +122,12 @@ class CoreConfig:
             "hindsight_backoff_weights": {
                 k: float(v) for k, v in self.hindsight_backoff_weights.items()
             },
+            "online_law_feedback": bool(self.online_law_feedback),
+            "charge_theory_to_budget": bool(self.charge_theory_to_budget),
+            "law_refresh_periods": [int(x) for x in self.law_refresh_periods],
+            "online_law_max_tools_2var": int(self.online_law_max_tools_2var),
+            "online_law_max_tools_3var": int(self.online_law_max_tools_3var),
+            "online_rewrite_max_steps": int(self.online_rewrite_max_steps),
         }
 
     @classmethod
@@ -302,12 +337,14 @@ def _replace_at(expr, path, val):
 
 
 class ProtoMindCore:
-    """Versioned minimal standalone autonomous knowledge expansion Core (v1.0.0)."""
+    """Versioned standalone autonomous knowledge expansion Core (v1.1.0)."""
 
-    VERSION = "1.0.0"
+    VERSION = "1.1.0"
 
     def __init__(self, config=None):
         self.cfg = CoreConfig() if config is None else config
+        if self.cfg.policy_mode not in ("uniform", "survival", "hindsight"):
+            raise ValueError(f"Unknown policy_mode: {self.cfg.policy_mode!r}")
         self.rng = random.Random(self.cfg.seed)
         self.completed_periods = 0
 
@@ -323,8 +360,6 @@ class ProtoMindCore:
         self.id_derived_mediated = [False, False]
         self.key_id = {K_KEY: 0, S_KEY: 1}
 
-        # First observed tool-level expression tree for multi-tool constructions
-        # Uses action index >= 0 for promoted derived tools (eid -> tree over 0..n_tools-1)
         self.observed_tool_trees = []
         self._observed_tree_keys = set()
 
@@ -342,13 +377,191 @@ class ProtoMindCore:
         self.total_steps = 0
         self.wall_sec = 0.0
 
+        # Structured cost ledger
+        self.policy_table_updates = 0
+        self.policy_weight_ops = 0
+        self.policy_wall_sec = 0.0
+        self.verify_dag_calls = 0
+        self.verify_wall_sec = 0.0
+        self.theory_wall_sec = 0.0
+        self.rewrite_attempts = 0
+        self.rewrite_wall_sec = 0.0
+
+        # Persistent learned policy tables (retained across periods if policy_retain=True)
+        self._pol_na = 0
+        self._pol_marg = None
+        self._pol_stk = {}
+        self._pol_goal = {}
+        self._pol_full = {}
+        self._pol_exact = {}
+
+        # Online verified-law feedback state
+        self.online_law_snapshots = []  # [{"period", "tool_eids", "laws"}]
+        self.online_trace_records = []  # [{"snapshot_idx", "period", "fi", "ai", "resolved_eid", "orig", "rewritten", "trace"}]
+        self.online_law_hits = 0
+        self.online_law_evals_saved = 0
+
         # Promoted action space (starts with K=0, S=1)
         self.actions = [0, 1]
         self.action_depth = [0, 0]
-        self.promoted_meta = []  # dicts for derived tools (eid >= 2)
+        self.action_push_counts = [0, 0]
+        self.promoted_meta = []
         self.discovered = [0, 1]
         self.discovered_set = {0, 1}
         self.period_logs = []
+
+    def _budget_used(self):
+        return (self.exec_allocs + self.theory_allocs) if self.cfg.charge_theory_to_budget else self.exec_allocs
+
+    def cost_ledger(self):
+        return {
+            "exec_allocs": int(self.exec_allocs),
+            "theory_allocs": int(self.theory_allocs),
+            "total_allocs": int(self.exec_allocs + self.theory_allocs),
+            "unique_eval_calls": int(self.unique_eval_calls),
+            "cache_hits": int(self.cache_hits),
+            "policy_table_updates": int(self.policy_table_updates),
+            "policy_weight_ops": int(self.policy_weight_ops),
+            "policy_wall_sec": round(self.policy_wall_sec, 4),
+            "verify_dag_calls": int(self.verify_dag_calls),
+            "verify_wall_sec": round(self.verify_wall_sec, 4),
+            "theory_wall_sec": round(self.theory_wall_sec, 4),
+            "rewrite_attempts": int(self.rewrite_attempts),
+            "rewrite_wall_sec": round(self.rewrite_wall_sec, 4),
+            "online_law_hits": int(self.online_law_hits),
+            "online_law_evals_saved": int(self.online_law_evals_saved),
+            "compilation_nodes": int(len(self.id_key) - 2),
+            "policy_table_entries": {
+                "stk": len(self._pol_stk),
+                "goal": len(self._pol_goal),
+                "full": len(self._pol_full),
+                "exact": len(self._pol_exact),
+            },
+            "total_wall_sec": round(self.wall_sec, 4),
+        }
+
+    def _serialize_policy_state(self):
+        def ser_tbl(tbl):
+            items = [[_tuple_to_json(k), list(v)] for k, v in tbl.items()]
+            items.sort(key=lambda pair: dumps_strict_json(pair[0]))
+            return items
+
+        return {
+            "na": int(self._pol_na),
+            "marg": None if self._pol_marg is None else list(self._pol_marg),
+            "stk": ser_tbl(self._pol_stk),
+            "goal": ser_tbl(self._pol_goal),
+            "full": ser_tbl(self._pol_full),
+            "exact": ser_tbl(self._pol_exact),
+        }
+
+    def _restore_policy_state(self, ps):
+        self._pol_na = int(ps["na"])
+        self._pol_marg = None if ps["marg"] is None else [float(x) for x in ps["marg"]]
+        self._pol_stk = {_json_to_tuple(k): [float(x) for x in v] for k, v in ps["stk"]}
+        self._pol_goal = {_json_to_tuple(k): [float(x) for x in v] for k, v in ps["goal"]}
+        self._pol_full = {_json_to_tuple(k): [float(x) for x in v] for k, v in ps["full"]}
+        self._pol_exact = {_json_to_tuple(k): [float(x) for x in v] for k, v in ps["exact"]}
+
+    def policy_state_digest(self):
+        raw = dumps_strict_json(self._serialize_policy_state(), sort_keys=True, separators=(",", ":")).encode("utf-8")
+        return hashlib.sha256(raw).hexdigest()
+
+    def _prepare_policy_tables(self, na):
+        retain = bool(self.cfg.policy_retain)
+        rdec = float(self.cfg.policy_retain_decay)
+        prune = float(self.cfg.policy_prune_threshold)
+        if self._pol_marg is None or not retain:
+            self._pol_stk = {}
+            self._pol_goal = {}
+            self._pol_full = {}
+            self._pol_exact = {}
+            self._pol_marg = [0.5] * na
+            self._pol_na = na
+            return
+        ext = max(0, na - self._pol_na)
+        self._pol_marg = [0.5 + rdec * (v - 0.5) for v in self._pol_marg] + ([0.5] * ext)
+        for attr in ("_pol_stk", "_pol_goal", "_pol_full", "_pol_exact"):
+            old = getattr(self, attr)
+            nxt = {}
+            for k, vec in old.items():
+                nv = [rdec * v for v in vec]
+                if max(nv) >= prune:
+                    if ext:
+                        nv.extend([0.0] * ext)
+                    nxt[k] = nv
+            setattr(self, attr, nxt)
+        self._pol_na = na
+
+    def _apply_policy_batch(self, batch_obs, na, decay, prune, use_goal):
+        if not batch_obs:
+            return
+        t0 = time.perf_counter()
+        self.policy_table_updates += 1
+        c_marg = self._pol_marg
+        for a in range(na):
+            c_marg[a] = 0.5 + decay * (c_marg[a] - 0.5)
+        tables = (self._pol_stk, self._pol_goal, self._pol_full, self._pol_exact) if use_goal else (self._pol_stk,)
+        for tbl in tables:
+            dead = []
+            for k, vec in tbl.items():
+                mx = 0.0
+                for a in range(na):
+                    v = vec[a] * decay
+                    vec[a] = v
+                    if v > mx:
+                        mx = v
+                if mx < prune:
+                    dead.append(k)
+            for k in dead:
+                del tbl[k]
+        c_stk = self._pol_stk
+        c_goal = self._pol_goal
+        c_full = self._pol_full
+        c_exact = self._pol_exact
+        for achieved, tr in batch_obs:
+            asig = _canon_sig(self.id_key[achieved]) if use_goal else None
+            for ssig, a in tr:
+                c_marg[a] += 1.0
+                vs = c_stk.get(ssig)
+                if vs is None:
+                    vs = [0.0] * na
+                    c_stk[ssig] = vs
+                vs[a] += 1.0
+                if use_goal:
+                    vg = c_goal.get(asig)
+                    if vg is None:
+                        vg = [0.0] * na
+                        c_goal[asig] = vg
+                    vg[a] += 1.0
+                    vf = c_full.get((ssig, asig))
+                    if vf is None:
+                        vf = [0.0] * na
+                        c_full[(ssig, asig)] = vf
+                    vf[a] += 1.0
+                    ve = c_exact.get((ssig, achieved))
+                    if ve is None:
+                        ve = [0.0] * na
+                        c_exact[(ssig, achieved)] = ve
+                    ve[a] += 1.0
+        batch_obs.clear()
+        self.policy_wall_sec += time.perf_counter() - t0
+
+    def _tree_max_tool_idx(self, tree):
+        if isinstance(tree, int):
+            return tree
+        return max(self._tree_max_tool_idx(tree[0]), self._tree_max_tool_idx(tree[1]))
+
+    def _eval_tool_tree_cached(self, tree, teids):
+        if isinstance(tree, int):
+            return teids[tree]
+        lf = self._eval_tool_tree_cached(tree[0], teids)
+        if lf is None:
+            return None
+        rg = self._eval_tool_tree_cached(tree[1], teids)
+        if rg is None:
+            return None
+        return self.app_cache.get((lf, rg))
 
     @property
     def promoted_tool_eids(self):
@@ -367,7 +580,7 @@ class ProtoMindCore:
             self.cache_hits += 1
             return self.app_cache[pk], True, False
         max_allocs = int(self.cfg.limits["max_allocs"])
-        if self.exec_allocs + max_allocs > cap:
+        if self._budget_used() + max_allocs > cap:
             return None, False, False
         expr = (self._atom(fi), self._atom(ai))
         self.dangling_or_cyclic_errors += count_dangling_in_term(expr, self.id_rules)
@@ -463,13 +676,17 @@ class ProtoMindCore:
                 self.dangling_or_cyclic_errors += len(errs)
                 continue
             dag = self.export_minimal_dag([eid])
-            db_map, ref, unr = verify_sk_dag_nodes(dag, max_steps=8000)
-            if ref or unr or eid not in db_map:
+            tv0 = time.perf_counter()
+            self.verify_dag_calls += 1
+            db_map, ref, inv, unr = verify_sk_dag_nodes(dag, max_steps=8000)
+            self.verify_wall_sec += time.perf_counter() - tv0
+            if ref or inv or unr or eid not in db_map:
                 continue
             tool_idx = len(self.actions) - 2
             new_depth = self.id_depth[eid] + 1
             self.actions.append(eid)
             self.action_depth.append(new_depth)
+            self.action_push_counts.append(0)
             meta = {
                 "tool_idx": tool_idx,
                 "label": f"L{tool_idx}",
@@ -494,10 +711,27 @@ class ProtoMindCore:
         cap = period_num * int(self.cfg.allocs_per_period)
         max_allocs = int(self.cfg.limits["max_allocs"])
         horizon = int(self.cfg.horizon)
-        use_hindsight = self.cfg.policy_mode == "hindsight"
+        pmode = self.cfg.policy_mode
+        use_policy = pmode in ("survival", "hindsight")
+        use_goal = pmode == "hindsight"
         max_consec_cached = int(self.cfg.max_consec_cached_eps)
+        use_law_fb = bool(self.cfg.online_law_feedback) and len(self.online_law_snapshots) > 0
+        if use_law_fb:
+            snap_idx = len(self.online_law_snapshots) - 1
+            snap = self.online_law_snapshots[snap_idx]
+            active_teids = snap["tool_eids"]
+            active_n_tools = len(active_teids)
+            active_rules = [(lw["lhs"], lw["rhs"]) for lw in snap["laws"]]
+            rw_max = int(self.cfg.online_rewrite_max_steps)
+        else:
+            snap_idx = -1
+            active_teids = []
+            active_n_tools = 0
+            active_rules = []
+            rw_max = 0
 
         allocs_start = self.exec_allocs
+        theory_start = self.theory_allocs
         evals_start = self.unique_eval_calls
         hits_start = self.cache_hits
         alt_start = self.alternative_constructions
@@ -505,28 +739,33 @@ class ProtoMindCore:
         steps_start = self.total_steps
         disc_start = len(self.discovered)
         bank_start = len(self.id_key)
+        law_hits_start = self.online_law_hits
+        law_saved_start = self.online_law_evals_saved
 
         actions = self.actions
         action_depth = self.action_depth
+        push_counts = self.action_push_counts
         n_act = len(actions)
-        na = 1 + n_act  # 0 = APP, 1..n_act = PUSH actions[a-1]
+        na = 1 + n_act
         rng = self.rng
         rng_rr = rng.randrange
 
-        if use_hindsight:
+        if use_policy:
             upd_every = int(self.cfg.hindsight_update_every_eps)
             decay = float(self.cfg.hindsight_iter_decay)
+            prune = float(self.cfg.policy_prune_threshold)
             eps_exp = float(self.cfg.hindsight_epsilon_explore)
             bw = self.cfg.hindsight_backoff_weights
             w_stk = float(bw["stack_sig"])
             w_goal = float(bw["goal_sig"])
             w_sg = float(bw["stack_x_goal_sig"])
             w_exact = float(bw["stack_x_exact_goal"])
-            c_exact = defaultdict(lambda: [0.0] * na)
-            c_full = defaultdict(lambda: [0.0] * na)
-            c_goal = defaultdict(lambda: [0.0] * na)
-            c_stk = defaultdict(lambda: [0.0] * na)
-            c_marg = [0.5] * na
+            self._prepare_policy_tables(na)
+            c_marg = self._pol_marg
+            c_stk = self._pol_stk
+            c_goal = self._pol_goal
+            c_full = self._pol_full
+            c_exact = self._pol_exact
             batch_obs = []
             rng_rand = rng.random
             gen_hits = 0
@@ -537,22 +776,23 @@ class ProtoMindCore:
         new_derived_mediated = 0
         new_bank_total = 0
 
-        while self.exec_allocs + max_allocs <= cap:
+        while self._budget_used() + max_allocs <= cap:
             gen_eps += 1
             self.total_episodes += 1
             ep_had_uncached = False
             out_of_budget = False
 
-            if use_hindsight:
+            if use_goal:
                 goal = self.discovered[rng_rr(len(self.discovered))]
                 gsig = _canon_sig(self.id_key[goal])
-                traj = []
                 hit = False
+            if use_policy:
+                traj = []
 
             stk = []
             dstk = []
-            mstk = []  # bool: derived-tool mediated
-            tstk = []  # pure-derived tool expression tree (None if contains K/S)
+            mstk = []
+            tstk = []
 
             for t in range(horizon):
                 rem = horizon - t
@@ -563,7 +803,7 @@ class ProtoMindCore:
                 if not can_app and not can_push:
                     break
 
-                if not use_hindsight:
+                if not use_policy:
                     if can_app and can_push:
                         act = rng_rr(na)
                     elif can_app:
@@ -581,10 +821,11 @@ class ProtoMindCore:
                     if rng_rand() < eps_exp or len(legal) == 1:
                         act = legal[rng_rr(len(legal))]
                     else:
-                        ex = c_exact.get((ssig, goal))
-                        fl = c_full.get((ssig, gsig))
-                        gl = c_goal.get(gsig)
+                        tp0 = time.perf_counter()
                         sk = c_stk.get(ssig)
+                        ex = c_exact.get((ssig, goal)) if use_goal else None
+                        fl = c_full.get((ssig, gsig)) if use_goal else None
+                        gl = c_goal.get(gsig) if use_goal else None
                         tot_w = 0.0
                         ws = []
                         for a in legal:
@@ -599,6 +840,7 @@ class ProtoMindCore:
                                 w += w_exact * ex[a]
                             ws.append(w)
                             tot_w += w
+                        self.policy_weight_ops += len(legal)
                         r = rng_rand() * tot_w
                         acc = 0.0
                         act = legal[-1]
@@ -607,6 +849,7 @@ class ProtoMindCore:
                             if acc >= r:
                                 act = a
                                 break
+                        self.policy_wall_sec += time.perf_counter() - tp0
                     traj.append((ssig, act))
 
                 self.total_steps += 1
@@ -620,8 +863,44 @@ class ProtoMindCore:
                     ta = tstk.pop()
                     tf = tstk.pop()
                     used_d = mf or ma
+                    nt = [tf, ta] if (tf is not None and ta is not None) else None
                     prev_bank = len(self.id_key)
-                    eid, ok_b, did_eval = self._apply_ids(fi, ai, df, da, used_d, cap, period_num)
+                    resolved_by_law = False
+                    if (
+                        use_law_fb
+                        and active_rules
+                        and nt is not None
+                        and (fi, ai) not in self.app_cache
+                        and self._tree_max_tool_idx(nt) < active_n_tools
+                    ):
+                        tr0 = time.perf_counter()
+                        self.rewrite_attempts += 1
+                        rw, trace = rewrite_with_trace(nt, active_rules, max_steps=rw_max)
+                        self.rewrite_wall_sec += time.perf_counter() - tr0
+                        if trace and _psize(rw) < _psize(nt):
+                            self.online_law_hits += 1
+                            ceid = self._eval_tool_tree_cached(rw, active_teids)
+                            if ceid is not None:
+                                self.app_cache[(fi, ai)] = ceid
+                                self.alternative_constructions += 1
+                                self.online_law_evals_saved += 1
+                                self.online_trace_records.append({
+                                    "snapshot_idx": snap_idx,
+                                    "period": period_num,
+                                    "fi": int(fi),
+                                    "ai": int(ai),
+                                    "resolved_eid": int(ceid),
+                                    "orig": nt,
+                                    "rewritten": rw,
+                                    "trace": trace,
+                                })
+                                eid = ceid
+                                ok_b = True
+                                did_eval = False
+                                resolved_by_law = True
+                                nt = rw
+                    if not resolved_by_law:
+                        eid, ok_b, did_eval = self._apply_ids(fi, ai, df, da, used_d, cap, period_num)
                     if not ok_b:
                         out_of_budget = True
                         break
@@ -636,25 +915,21 @@ class ProtoMindCore:
                     stk.append(eid)
                     dstk.append(max(df, da))
                     mstk.append(used_d)
-                    nt = [tf, ta] if (tf is not None and ta is not None) else None
                     tstk.append(nt)
                     if nt is not None and did_eval:
                         self._record_observed_tree(nt)
-                    if use_hindsight and len(stk) == 1:
-                        if eid == goal and not hit:
+                    if len(stk) == 1:
+                        if use_goal and eid == goal and not hit:
                             hit = True
                             gen_hits += 1
                         if eid not in self.discovered_set:
                             self.discovered_set.add(eid)
                             self.discovered.append(eid)
-                        if t >= 1:
+                        if use_policy and t >= 1:
                             batch_obs.append((eid, list(traj)))
-                    elif not use_hindsight and len(stk) == 1:
-                        if eid not in self.discovered_set:
-                            self.discovered_set.add(eid)
-                            self.discovered.append(eid)
                 else:
                     idx = act - 1
+                    push_counts[idx] += 1
                     eid = actions[idx]
                     stk.append(eid)
                     dstk.append(action_depth[idx])
@@ -673,28 +948,45 @@ class ProtoMindCore:
                     stop_reason = "cache_saturated"
                     break
 
-            if use_hindsight and (gen_eps % upd_every == 0):
-                for a in range(na):
-                    c_marg[a] = 0.5 + decay * (c_marg[a] - 0.5)
-                for tbl in (c_stk, c_goal, c_full, c_exact):
-                    for vec in tbl.values():
-                        for a in range(na):
-                            vec[a] *= decay
-                for achieved, tr in batch_obs:
-                    asig = _canon_sig(self.id_key[achieved])
-                    for ssig, a in tr:
-                        c_marg[a] += 1.0
-                        c_stk[ssig][a] += 1.0
-                        c_goal[asig][a] += 1.0
-                        c_full[(ssig, asig)][a] += 1.0
-                        c_exact[(ssig, achieved)][a] += 1.0
-                batch_obs.clear()
+            if use_policy and (gen_eps % upd_every == 0):
+                self._apply_policy_batch(batch_obs, na, decay, prune, use_goal)
+
+        if use_policy and self.cfg.flush_final_batch and batch_obs:
+            self._apply_policy_batch(batch_obs, na, decay, prune, use_goal)
 
         k_add = self.cfg.tool_add_schedule[gi] if gi < len(self.cfg.tool_add_schedule) else 0
         promoted = self._promote_tools(period_num, k_add)
         ok_all, errs_all = check_dag_integrity(self.id_pair, self.id_rules, self.promoted_tool_eids)
         if not ok_all:
             self.dangling_or_cyclic_errors += len(errs_all)
+
+        # Optional autonomous online law refresh (independently verified PROVED, size-reducing only)
+        laws_refreshed_count = 0
+        if (
+            self.cfg.online_law_feedback
+            and period_num in self.cfg.law_refresh_periods
+            and len(self.promoted_tool_eids) >= 4
+        ):
+            tt0 = time.perf_counter()
+            lres = self.discover_laws(
+                rng_seed=int(self.cfg.seed) * 100 + period_num,
+                max_tools_2var=int(self.cfg.online_law_max_tools_2var),
+                max_tools_3var=int(self.cfg.online_law_max_tools_3var),
+                rewrite_max_steps=6,
+                ground_sub_samples=0,
+                run_shuffled_ctrl=False,
+            )
+            self.theory_wall_sec += time.perf_counter() - tt0
+            sr_laws = [
+                lw for lw in lres["t_min_laws"]
+                if lw["status"] == VerifyStatus.PROVED.value and lw["rhs_size"] < lw["lhs_size"]
+            ]
+            self.online_law_snapshots.append({
+                "period": int(period_num),
+                "tool_eids": [int(e) for e in lres["tool_eids"]],
+                "laws": sr_laws,
+            })
+            laws_refreshed_count = len(sr_laws)
 
         dt = time.perf_counter() - t0
         self.wall_sec += dt
@@ -706,6 +998,9 @@ class ProtoMindCore:
             "period_target_cap": cap,
             "exec_allocs_cum": self.exec_allocs,
             "exec_allocs_delta": self.exec_allocs - allocs_start,
+            "theory_allocs_cum": self.theory_allocs,
+            "theory_allocs_delta": self.theory_allocs - theory_start,
+            "total_allocs_cum": self.exec_allocs + self.theory_allocs,
             "unique_eval_calls_cum": self.unique_eval_calls,
             "unique_eval_calls_delta": self.unique_eval_calls - evals_start,
             "cache_hits_cum": self.cache_hits,
@@ -729,7 +1024,12 @@ class ProtoMindCore:
             "max_reuse_depth": max((m["reuse_depth"] for m in self.promoted_meta), default=0),
             "max_prim_leaves": max((m["prim_leaves"] for m in self.promoted_meta), default=1),
             "dangling_or_cyclic_errors_cum": self.dangling_or_cyclic_errors,
-            "mean_reprov": round(gen_hits / gen_eps, 6) if (use_hindsight and gen_eps > 0) else None,
+            "mean_reprov": round(gen_hits / gen_eps, 6) if (use_goal and gen_eps > 0) else None,
+            "online_law_hits_delta": self.online_law_hits - law_hits_start,
+            "online_law_evals_saved_delta": self.online_law_evals_saved - law_saved_start,
+            "online_laws_active": laws_refreshed_count if laws_refreshed_count else (
+                len(self.online_law_snapshots[-1]["laws"]) if self.online_law_snapshots else 0
+            ),
             "wall_sec": round(dt, 4),
         }
         self.period_logs.append(rec)
@@ -755,12 +1055,13 @@ class ProtoMindCore:
         tool_eids = self.promoted_tool_eids
         n_tools = len(tool_eids)
         dag = self.export_minimal_dag(tool_eids)
-        db_map, dag_ref, dag_unr = verify_sk_dag_nodes(dag, max_steps=8000)
-        if dag_ref or dag_unr:
-            raise RuntimeError(f"Tool DAG failed independent verification: ref={dag_ref} unr={dag_unr}")
+        db_map, dag_ref, dag_inv, dag_unr = verify_sk_dag_nodes(dag, max_steps=8000)
+        if dag_ref or dag_inv or dag_unr:
+            raise RuntimeError(
+                f"Tool DAG failed independent verification: ref={dag_ref} inv={dag_inv} unr={dag_unr}"
+            )
         lemma_db = [db_map[e] for e in tool_eids]
-        sk_memo = {}
-        lemma_sk = [_expand_dag_sk_bounded(e, self.id_pair, sk_memo)[0] for e in tool_eids]
+        lemma_sk = expand_dag_to_sk(dag, tool_eids, max_leaves=4096)
 
         lim = self.cfg.limits
         alloc_used = 0
@@ -859,32 +1160,26 @@ class ProtoMindCore:
                 if k3 is not None and k3 in t_map:
                     add_eq(p3, t_map[k3], "3var")
 
-        # Independently verify every law with 3-valued de Bruijn verifier
+        # Independently verify every law with 4-valued de Bruijn verifier
         t_full = []
         law_refuted = 0
+        law_invalid = 0
         law_unresolved = 0
         for ol, or_, nv, schema in raw_laws:
             st, _rsn = verify_open_equiv_db(ol, or_, lemma_db, max_steps=8000)
             if st == VerifyStatus.REFUTED:
                 law_refuted += 1
                 continue
+            if st == VerifyStatus.INVALID_EVIDENCE:
+                law_invalid += 1
+                continue
             if st == VerifyStatus.UNRESOLVED:
                 law_unresolved += 1
                 continue
-            # Weak vs extensional_beta_eta classification
+            # Independent weak vs extensional_beta_eta classification via verifier (m2 fix)
             wc = "weak_unresolved"
             if all(s is not None for s in lemma_sk):
-                def _exp(p):
-                    if isinstance(p, int):
-                        return lemma_sk[p]
-                    if isinstance(p, list) and p[0] == "V":
-                        return int(p[1])
-                    return (_exp(p[0]), _exp(p[1]))
-
-                ok1, n1 = weak_nf(_exp(ol), **WEAK_NF_LIMITS)
-                ok2, n2 = weak_nf(_exp(or_), **WEAK_NF_LIMITS)
-                if ok1 and ok2:
-                    wc = "weak_beta" if n1 == n2 else "extensional_beta_eta"
+                wc = classify_law_weak_vs_ext(ol, or_, lemma_sk)
             lvars = pat_vars(ol)
             rvars = pat_vars(or_)
             t_full.append({
@@ -993,6 +1288,7 @@ class ProtoMindCore:
             "theory_allocs": int(alloc_used),
             "raw_candidates": len(raw_laws),
             "raw_refuted": int(law_refuted),
+            "raw_invalid": int(law_invalid),
             "raw_unresolved": int(law_unresolved),
             "t_full_count": len(t_full),
             "t_min_count": n_min,
@@ -1051,10 +1347,14 @@ class ProtoMindCore:
 
     def simplify_corpus_with_traces(self, corpus, t_min_laws, t_full_laws, shuf_laws, max_steps=6):
         """Simplify open expressions and emit verifiable contextual RewriteTraces."""
-        n_tools = len(self.promoted_tool_eids)
-        dag = self.export_minimal_dag(self.promoted_tool_eids)
-        db_map, _, _ = verify_sk_dag_nodes(dag, max_steps=8000)
-        lemma_db = [db_map[e] for e in self.promoted_tool_eids]
+        tool_eids = self.promoted_tool_eids
+        n_tools = len(tool_eids)
+        dag = self.export_minimal_dag(tool_eids)
+        db_map, _, _, _ = verify_sk_dag_nodes(dag, max_steps=8000)
+        lemma_db = [db_map[e] for e in tool_eids]
+        lemma_sk = expand_dag_to_sk(dag, tool_eids, max_leaves=4096)
+        law_cache = {}
+        weak_cache = {}
 
         min_pairs = [(d["lhs"], d["rhs"]) for d in t_min_laws]
         full_pairs = [(d["lhs"], d["rhs"]) for d in t_full_laws]
@@ -1075,7 +1375,11 @@ class ProtoMindCore:
             out_m, tr_m = rewrite_with_trace(expr, min_pairs, max_steps=max_steps)
             if tr_m and _psize(out_m) < sz0:
                 min_simp += 1
-                st_s, rsn_s, _ = verify_rewrite_trace(expr, out_m, tr_m, t_min_laws, n_tools)
+                st_s, rsn_s, _ = verify_rewrite_trace(
+                    expr, out_m, tr_m, t_min_laws, n_tools,
+                    lemma_db=lemma_db, lemma_sk=lemma_sk,
+                    _law_cache=law_cache, _weak_cache=weak_cache,
+                )
                 if st_s == VerifyStatus.PROVED:
                     struct_proved += 1
                 else:
@@ -1121,7 +1425,7 @@ class ProtoMindCore:
         }
 
     def checkpoint(self):
-        """Serialize complete stateful Core into strict-JSON-compatible dict."""
+        """Serialize complete stateful Core (incl. retained policy & online laws) to strict JSON."""
         return {
             "core_version": self.VERSION,
             "config": self.cfg.to_dict(),
@@ -1155,8 +1459,22 @@ class ProtoMindCore:
             "total_episodes": int(self.total_episodes),
             "total_steps": int(self.total_steps),
             "wall_sec": float(self.wall_sec),
+            "policy_table_updates": int(self.policy_table_updates),
+            "policy_weight_ops": int(self.policy_weight_ops),
+            "policy_wall_sec": float(self.policy_wall_sec),
+            "verify_dag_calls": int(self.verify_dag_calls),
+            "verify_wall_sec": float(self.verify_wall_sec),
+            "theory_wall_sec": float(self.theory_wall_sec),
+            "rewrite_attempts": int(self.rewrite_attempts),
+            "rewrite_wall_sec": float(self.rewrite_wall_sec),
+            "policy_state": self._serialize_policy_state(),
+            "online_law_snapshots": list(self.online_law_snapshots),
+            "online_trace_records": list(self.online_trace_records),
+            "online_law_hits": int(self.online_law_hits),
+            "online_law_evals_saved": int(self.online_law_evals_saved),
             "actions": [int(x) for x in self.actions],
             "action_depth": [int(x) for x in self.action_depth],
+            "action_push_counts": [int(x) for x in self.action_push_counts],
             "promoted_meta": list(self.promoted_meta),
             "discovered": [int(x) for x in self.discovered],
             "period_logs": list(self.period_logs),
@@ -1195,8 +1513,23 @@ class ProtoMindCore:
         obj.total_episodes = int(data["total_episodes"])
         obj.total_steps = int(data["total_steps"])
         obj.wall_sec = float(data["wall_sec"])
+        obj.policy_table_updates = int(data.get("policy_table_updates", 0))
+        obj.policy_weight_ops = int(data.get("policy_weight_ops", 0))
+        obj.policy_wall_sec = float(data.get("policy_wall_sec", 0.0))
+        obj.verify_dag_calls = int(data.get("verify_dag_calls", 0))
+        obj.verify_wall_sec = float(data.get("verify_wall_sec", 0.0))
+        obj.theory_wall_sec = float(data.get("theory_wall_sec", 0.0))
+        obj.rewrite_attempts = int(data.get("rewrite_attempts", 0))
+        obj.rewrite_wall_sec = float(data.get("rewrite_wall_sec", 0.0))
+        if "policy_state" in data:
+            obj._restore_policy_state(data["policy_state"])
+        obj.online_law_snapshots = list(data.get("online_law_snapshots", []))
+        obj.online_trace_records = list(data.get("online_trace_records", []))
+        obj.online_law_hits = int(data.get("online_law_hits", 0))
+        obj.online_law_evals_saved = int(data.get("online_law_evals_saved", 0))
         obj.actions = [int(x) for x in data["actions"]]
         obj.action_depth = [int(x) for x in data["action_depth"]]
+        obj.action_push_counts = [int(x) for x in data.get("action_push_counts", [0] * len(obj.actions))]
         obj.promoted_meta = list(data["promoted_meta"])
         obj.discovered = [int(x) for x in data["discovered"]]
         obj.discovered_set = set(obj.discovered)
@@ -1204,26 +1537,29 @@ class ProtoMindCore:
         return obj
 
 
-def run_external_uniform_solver(
+def run_external_solver(
     tool_dag_nodes,
     tool_eids,
     rng_seed,
     horizon,
     max_exec_allocs,
+    policy_mode="uniform",
     max_consec_cached_eps=20000,
     limits=None,
 ):
-    """Independent naive uniform random-stack solver (zero policy, zero evaluator access).
+    """Independent external random-stack solver (zero parent policy, zero evaluator access).
 
-    Receives ONLY {K, S} plus optional compiled tool DAGs reconstructed strictly from
-    minimal transitive {K, S} parent pairs. Returns canonical keys discovered (both
-    total and newly composed excluding supplied tool keys) plus full resource counts.
+    Supports `policy_mode="uniform"` or `"survival"` (learns a fresh goal-free
+    normalization-survival table strictly during the solver budget).
     """
+    if policy_mode not in ("uniform", "survival"):
+        raise ValueError(f"Unsupported external solver policy_mode: {policy_mode!r}")
     t0 = time.perf_counter()
     lim = DEFAULT_LIMITS if limits is None else limits
     max_allocs = int(lim["max_allocs"])
     rng = random.Random(rng_seed)
     rng_rr = rng.randrange
+    rng_rand = rng.random
 
     id_key = [K_KEY, S_KEY]
     id_rules = [None, None]
@@ -1233,7 +1569,6 @@ def run_external_uniform_solver(
     def atom(i):
         return "K" if i == 0 else ("S" if i == 1 else ("D", i))
 
-    # Reconstruct supplied tools from scratch (outside solver search budget)
     supplied_keys = set()
     actions = [0, 1]
     if tool_dag_nodes and tool_eids:
@@ -1273,11 +1608,22 @@ def run_external_uniform_solver(
     stop_reason = "alloc_cap"
     discovered_ids = set(actions)
 
+    use_surv = policy_mode == "survival"
+    if use_surv:
+        c_marg = [0.5] * na
+        c_stk = {}
+        batch_obs = []
+        w_stk = 2.0
+        decay = 0.6
+        eps_exp = 0.15
+        upd_every = 128
+
     while exec_allocs + max_allocs <= max_exec_allocs:
         episodes += 1
         ep_eval = False
         oob = False
         stk = []
+        traj = [] if use_surv else None
         for t in range(horizon):
             rem = horizon - t
             sl = len(stk)
@@ -1285,12 +1631,35 @@ def run_external_uniform_solver(
             can_push = sl + 1 <= rem
             if not can_app and not can_push:
                 break
-            if can_app and can_push:
-                act = rng_rr(na)
-            elif can_app:
-                act = 0
+            if not use_surv:
+                if can_app and can_push:
+                    act = rng_rr(na)
+                elif can_app:
+                    act = 0
+                else:
+                    act = 1 + rng_rr(n_act)
             else:
-                act = 1 + rng_rr(n_act)
+                legal = range(na) if (can_app and can_push) else ((0,) if can_app else range(1, na))
+                ssig = _stack_sig(stk, id_key, rem)
+                if rng_rand() < eps_exp or len(legal) == 1:
+                    act = legal[rng_rr(len(legal))]
+                else:
+                    sk = c_stk.get(ssig)
+                    tot_w = 0.0
+                    ws = []
+                    for a in legal:
+                        w = c_marg[a] + (w_stk * sk[a] if sk is not None else 0.0)
+                        ws.append(w)
+                        tot_w += w
+                    r = rng_rand() * tot_w
+                    acc = 0.0
+                    act = legal[-1]
+                    for a, w in zip(legal, ws):
+                        acc += w
+                        if acc >= r:
+                            act = a
+                            break
+                traj.append((ssig, act))
             steps += 1
             if act == 0:
                 ai = stk.pop()
@@ -1315,9 +1684,7 @@ def run_external_uniform_solver(
                     else:
                         k = (ca, cb)
                         eid = key_id.get(k)
-                        if nid_existing := eid:
-                            eid = nid_existing
-                        elif eid is None:
+                        if eid is None:
                             eid = len(id_key)
                             key_id[k] = eid
                             id_key.append(k)
@@ -1328,6 +1695,8 @@ def run_external_uniform_solver(
                 stk.append(eid)
                 if len(stk) == 1:
                     discovered_ids.add(eid)
+                    if use_surv and t >= 1:
+                        batch_obs.append(list(traj))
             else:
                 stk.append(actions[act - 1])
         if oob:
@@ -1340,6 +1709,30 @@ def run_external_uniform_solver(
             if consec_cached >= max_consec_cached_eps:
                 stop_reason = "cache_saturated"
                 break
+        if use_surv and episodes % upd_every == 0 and batch_obs:
+            for a in range(na):
+                c_marg[a] = 0.5 + decay * (c_marg[a] - 0.5)
+            dead = []
+            for k, vec in c_stk.items():
+                mx = 0.0
+                for a in range(na):
+                    v = vec[a] * decay
+                    vec[a] = v
+                    if v > mx:
+                        mx = v
+                if mx < 1e-5:
+                    dead.append(k)
+            for k in dead:
+                del c_stk[k]
+            for tr in batch_obs:
+                for ssig, a in tr:
+                    c_marg[a] += 1.0
+                    vs = c_stk.get(ssig)
+                    if vs is None:
+                        vs = [0.0] * na
+                        c_stk[ssig] = vs
+                    vs[a] += 1.0
+            batch_obs.clear()
 
     all_keys = {id_key[i] for i in discovered_ids}
     newly_composed_keys = all_keys - supplied_keys - {K_KEY, S_KEY}
@@ -1353,5 +1746,6 @@ def run_external_uniform_solver(
         "episodes": episodes,
         "steps": steps,
         "stop_reason": stop_reason,
+        "policy_mode": policy_mode,
         "wall_sec": round(time.perf_counter() - t0, 4),
     }

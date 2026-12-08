@@ -1,4 +1,4 @@
-"""Minimal standalone CLI for running ProtoMindCore v1.0.0 without any fkc* code."""
+"""Minimal standalone CLI for running ProtoMindCore v1.1.0 without any fkc* code."""
 
 import argparse
 from . import CoreConfig, ProtoMindCore, __version__, dumps_strict_json
@@ -9,7 +9,9 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--periods", type=int, default=4)
     ap.add_argument("--allocs-per-period", type=int, default=50000)
-    ap.add_argument("--policy", choices=("uniform", "hindsight"), default="uniform")
+    ap.add_argument("--policy", choices=("uniform", "survival", "hindsight"), default="survival")
+    ap.add_argument("--no-retain", action="store_true")
+    ap.add_argument("--online-law-feedback", action="store_true")
     ap.add_argument("--checkpoint-out", type=str, default=None)
     args = ap.parse_args()
 
@@ -21,6 +23,8 @@ def main():
         periods=args.periods,
         allocs_per_period=args.allocs_per_period,
         policy_mode=args.policy,
+        policy_retain=(not args.no_retain) and args.policy != "uniform",
+        online_law_feedback=bool(args.online_law_feedback),
         tool_add_schedule=sched,
     )
     core = ProtoMindCore(cfg)
@@ -31,11 +35,16 @@ def main():
     summary = {
         "core_version": __version__,
         "seed": args.seed,
+        "policy_mode": cfg.policy_mode,
+        "policy_retain": cfg.policy_retain,
+        "online_law_feedback": cfg.online_law_feedback,
         "periods": core.completed_periods,
         "exec_allocs": core.exec_allocs,
+        "theory_allocs": core.theory_allocs,
         "discovered_unique": len(core.discovered),
         "bank_size": len(core.id_key),
         "promoted_tools": len(core.promoted_tool_eids),
+        "online_law_evals_saved": core.online_law_evals_saved,
         "dangling_or_cyclic_errors": core.dangling_or_cyclic_errors,
         "wall_sec": round(core.wall_sec, 4),
     }

@@ -1,30 +1,43 @@
-"""Standalone versioned ProtoMind Autonomous Knowledge Expansion Core."""
+"""Standalone versioned ProtoMind Autonomous Knowledge Expansion Core (v1.1.0).
 
-__version__ = "1.0.0"
+Uses PEP 562 lazy attribute loading so importing `protomind_core.verifier`
+never loads `protomind_core.core` or `protomind_core.sk_engine`.
+"""
 
-from .core import CoreConfig, ProtoMindCore, run_external_uniform_solver
-from .verifier import (
-    VerifyStatus,
-    dumps_strict_json,
-    parse_strict_json,
-    run_control_battery,
-    verify_ipc_lemma_library,
-    verify_open_equiv_db,
-    verify_rewrite_trace,
-    verify_sk_dag_nodes,
-)
+import importlib
 
-__all__ = [
-    "__version__",
+__version__ = "1.1.0"
+
+_CORE_EXPORTS = {
     "CoreConfig",
     "ProtoMindCore",
+    "run_external_solver",
+}
+
+_VERIFIER_EXPORTS = {
     "VerifyStatus",
+    "classify_law_weak_vs_ext",
     "dumps_strict_json",
+    "expand_dag_to_sk",
+    "infer_single_step_witness",
     "parse_strict_json",
+    "pat_has_primitive_ks",
     "run_control_battery",
-    "run_external_uniform_solver",
     "verify_ipc_lemma_library",
     "verify_open_equiv_db",
     "verify_rewrite_trace",
     "verify_sk_dag_nodes",
-]
+}
+
+__all__ = ["__version__", *sorted(_CORE_EXPORTS | _VERIFIER_EXPORTS)]
+
+
+def __getattr__(name):
+    if name in _CORE_EXPORTS:
+        mod = importlib.import_module(".core", __name__)
+        return getattr(mod, name)
+    if name in _VERIFIER_EXPORTS:
+        mod = importlib.import_module(".verifier", __name__)
+        return getattr(mod, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
