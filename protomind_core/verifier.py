@@ -191,8 +191,33 @@ def replay_ipc_rpn(tokens, lemma_env=None, max_nodes=128):
     return VerifyStatus.PROVED, indep_norm_type(stack[0])
 
 
-def verify_ipc_lemma_library(lemmas, max_nodes=128):
+def is_type_instance(principal, claimed):
+    """Return True iff `claimed` is a first-order substitution instance of `principal`."""
+    subst = {}
+    stack = [(principal, claimed)]
+    while stack:
+        p, c = stack.pop()
+        if isinstance(p, int):
+            bound = subst.get(p)
+            if bound is None:
+                subst[p] = c
+            elif bound != c:
+                return False
+        elif isinstance(p, tuple) and len(p) == 2 and isinstance(c, tuple) and len(c) == 2:
+            stack.append((p[0], c[0]))
+            stack.append((p[1], c[1]))
+        else:
+            return False
+    return True
+
+
+def verify_ipc_lemma_library(lemmas, max_nodes=128, require_principal=False):
     """Verify every lemma in an IPC(->) library via dag_actions and/or prim_rpn.
+
+    Valid non-principal substitution instances (e.g. SKK : (a->a)->(a->a)) are
+    PROVED by default (`require_principal=False`), or INVALID_EVIDENCE
+    (`*_non_principal_instance`) when `require_principal=True` — never REFUTED.
+    Only non-instances are semantically REFUTED (`*_type_mismatch`).
 
     Returns 4-tuple (proved_count, refuted_list, invalid_evidence_list, unresolved_list).
     """
@@ -225,8 +250,13 @@ def verify_ipc_lemma_library(lemmas, max_nodes=128):
                 invalid_evidence.append((label, "dag_rpn_invalid", res_d))
                 continue
             if res_d != claimed:
-                refuted.append((label, "dag_type_mismatch", (res_d, claimed)))
-                continue
+                if is_type_instance(res_d, claimed):
+                    if require_principal:
+                        invalid_evidence.append((label, "dag_non_principal_instance", (res_d, claimed)))
+                        continue
+                else:
+                    refuted.append((label, "dag_type_mismatch", (res_d, claimed)))
+                    continue
         if prim_rpn is not None:
             st_p, res_p = replay_ipc_rpn(prim_rpn, lemma_env=None, max_nodes=max_nodes)
             if st_p == VerifyStatus.UNRESOLVED:
@@ -236,8 +266,13 @@ def verify_ipc_lemma_library(lemmas, max_nodes=128):
                 invalid_evidence.append((label, "prim_rpn_invalid", res_p))
                 continue
             if res_p != claimed:
-                refuted.append((label, "prim_type_mismatch", (res_p, claimed)))
-                continue
+                if is_type_instance(res_p, claimed):
+                    if require_principal:
+                        invalid_evidence.append((label, "prim_non_principal_instance", (res_p, claimed)))
+                        continue
+                else:
+                    refuted.append((label, "prim_type_mismatch", (res_p, claimed)))
+                    continue
         env[label] = claimed
         proved += 1
     return proved, refuted, invalid_evidence, unresolved
@@ -307,12 +342,13 @@ def _db_has_free(term, idx):
     return False
 
 
-def db_normalize(term, max_steps=6000, max_depth=96, max_ops=8000000):
+def db_normalize(term, max_steps=6000, max_depth=96, max_ops=8000000, stats=None):
     """Independent normal-order beta-eta normalization on de Bruijn terms.
 
     Bounds beta steps (`max_steps`), recursion depth (`max_depth`), and total
     structural traversal/allocation ops (`max_ops`) so exponential duplication
     terminates cleanly as `VerifyStatus.UNRESOLVED` ("db_ops").
+    When `stats` dict is supplied, accumulates exact `db_steps` and `db_ops`.
     """
     steps = [0]
     ops = [0]
@@ -385,11 +421,16 @@ def db_normalize(term, max_steps=6000, max_depth=96, max_ops=8000000):
         return e
 
     try:
-        return VerifyStatus.PROVED, nf(term, 0)
+        out = nf(term, 0)
+        return VerifyStatus.PROVED, out
     except TimeoutError as exc:
         return VerifyStatus.UNRESOLVED, str(exc)
     except RecursionError:
         return VerifyStatus.UNRESOLVED, "recursion_limit"
+    finally:
+        if stats is not None:
+            stats["db_steps"] = stats.get("db_steps", 0) + steps[0]
+            stats["db_ops"] = stats.get("db_ops", 0) + ops[0]
 
 
 def db_to_level_key(db_term):
@@ -479,24 +520,38 @@ def verify_sk_dag_nodes(dag_nodes, max_steps=8000):
                     stack.append((p, 0))
 
     db_map = {0: DB_K, 1: DB_S}
+    unresolved_ids = set()
+    refuted_ids = set()
     for eid in order:
         if eid in bad_ids:
             continue
         rec = dag_nodes[str(eid)]
         lf, rg = rec["left"], rec["right"]
         if lf not in db_map or rg not in db_map:
-            invalid_evidence.append((eid, "unverified_parent", (lf, rg)))
+            missing = [p for p in (lf, rg) if p not in db_map]
+            if any(p in bad_ids or p in refuted_ids for p in missing):
+                invalid_evidence.append((eid, "unverified_parent", (lf, rg)))
+                bad_ids.add(eid)
+            elif any(p in unresolved_ids for p in missing):
+                unresolved.append((eid, "unresolved_parent", (lf, rg)))
+                unresolved_ids.add(eid)
+            else:
+                invalid_evidence.append((eid, "unverified_parent", (lf, rg)))
+                bad_ids.add(eid)
             continue
         st, nf = db_normalize(("a", db_map[lf], db_map[rg]), max_steps=max_steps)
         if st == VerifyStatus.UNRESOLVED:
             unresolved.append((eid, f"normalize_{nf}", None))
+            unresolved_ids.add(eid)
             continue
         if not db_is_closed(nf):
             refuted.append((eid, "not_closed", None))
+            refuted_ids.add(eid)
             continue
         got_key = db_to_level_key(nf)
         if got_key != rec["key"]:
             refuted.append((eid, "canonical_key_mismatch", (got_key, rec["key"])))
+            refuted_ids.add(eid)
             continue
         db_map[eid] = nf
     return db_map, refuted, invalid_evidence, unresolved
@@ -577,7 +632,7 @@ def _pat_to_db(pat, lemma_db):
     return ("a", _pat_to_db(pat[0], lemma_db), _pat_to_db(pat[1], lemma_db))
 
 
-def verify_open_equiv_db(lhs_pat, rhs_pat, lemma_db, max_steps=8000, max_ops=8000000):
+def verify_open_equiv_db(lhs_pat, rhs_pat, lemma_db, max_steps=8000, max_ops=8000000, stats=None):
     """4-valued lambda-beta-eta equivalence check over closed lemma terms.
 
     Returns (VerifyStatus, reason).
@@ -586,16 +641,18 @@ def verify_open_equiv_db(lhs_pat, rhs_pat, lemma_db, max_steps=8000, max_ops=800
     - INVALID_EVIDENCE: malformed pattern or non-closed lemma in env.
     - UNRESOLVED: resource bound reached (never mapped to REFUTED/INVALID_EVIDENCE).
     """
+    if stats is not None:
+        stats["calls"] = stats.get("calls", 0) + 1
     n_tools = len(lemma_db)
     if not is_valid_pat(lhs_pat, n_tools) or not is_valid_pat(rhs_pat, n_tools):
         return VerifyStatus.INVALID_EVIDENCE, "malformed_pattern"
     for term in lemma_db:
         if not db_is_closed(term):
             return VerifyStatus.INVALID_EVIDENCE, "open_lemma_in_env"
-    st1, n1 = db_normalize(_pat_to_db(lhs_pat, lemma_db), max_steps=max_steps, max_ops=max_ops)
+    st1, n1 = db_normalize(_pat_to_db(lhs_pat, lemma_db), max_steps=max_steps, max_ops=max_ops, stats=stats)
     if st1 != VerifyStatus.PROVED:
         return VerifyStatus.UNRESOLVED, f"lhs_{n1}"
-    st2, n2 = db_normalize(_pat_to_db(rhs_pat, lemma_db), max_steps=max_steps, max_ops=max_ops)
+    st2, n2 = db_normalize(_pat_to_db(rhs_pat, lemma_db), max_steps=max_steps, max_ops=max_ops, stats=stats)
     if st2 != VerifyStatus.PROVED:
         return VerifyStatus.UNRESOLVED, f"rhs_{n2}"
     if n1 == n2:
@@ -766,18 +823,19 @@ def verify_rewrite_trace(
     lemma_db=None,
     lemma_sk=None,
     max_law_steps=8000,
-    require_law_recheck=True,
     _law_cache=None,
     _weak_cache=None,
 ):
-    """Independently verify a contextual equational rewrite trace (v1.1.0).
+    """Independently verify a contextual equational rewrite trace (v1.2.0).
 
     Every structural/proof defect returns INVALID_EVIDENCE (NOT REFUTED), because
     an invalid rewrite trace does not certify that `orig != rewritten`.
 
-    When `lemma_db` is supplied (default required via `require_law_recheck=True`),
-    each referenced law equation is independently re-verified via
-    `verify_open_equiv_db` — caller-supplied `"status": "PROVED"` labels are ignored.
+    `lemma_db` is required unconditionally (m1 fix): each referenced law equation
+    is independently re-verified via `verify_open_equiv_db` — caller-supplied
+    `"status": "PROVED"` labels are never trusted. Substitution maps must match
+    the exact variable set of the matched LHS (m2 fix). Private caches are keyed
+    by immutable law/environment content tuples (m8 fix).
 
     When `lemma_sk` is supplied, each referenced law's weak vs extensional status
     is independently computed via `classify_law_weak_vs_ext` — caller-supplied
@@ -789,9 +847,9 @@ def verify_rewrite_trace(
         if orig == rewritten:
             return VerifyStatus.PROVED, "proved_reflexive", {"steps": 0, "weak_classes": []}
         return VerifyStatus.INVALID_EVIDENCE, "empty_trace_distinct_terms", None
-    if lemma_db is None and require_law_recheck:
+    if lemma_db is None:
         return VerifyStatus.INVALID_EVIDENCE, "missing_lemma_db_for_law_recheck", None
-    if lemma_db is not None and len(lemma_db) != n_tools:
+    if len(lemma_db) != n_tools:
         return VerifyStatus.INVALID_EVIDENCE, "lemma_db_length_mismatch", {
             "expected": n_tools,
             "got": len(lemma_db),
@@ -799,6 +857,13 @@ def verify_rewrite_trace(
 
     law_cache = {} if _law_cache is None else _law_cache
     weak_cache = {} if _weak_cache is None else _weak_cache
+
+    def _pat_freeze(p):
+        if type(p) is int:
+            return p
+        if p[0] == "V":
+            return ("V", p[1])
+        return (_pat_freeze(p[0]), _pat_freeze(p[1]))
 
     def _pat_tools(p):
         out = set()
@@ -843,23 +908,23 @@ def verify_rewrite_trace(
                 "extra": sorted(rvars - lvars),
             }
 
-        # Independent law equation re-verification (ignores caller status label)
-        if lemma_db is not None:
-            cached = law_cache.get(lidx)
-            if cached is None:
-                cached = verify_open_equiv_db(law["lhs"], law["rhs"], lemma_db, max_steps=max_law_steps)
-                law_cache[lidx] = cached
-            lst, lrsn = cached
-            if lst != VerifyStatus.PROVED:
-                return VerifyStatus.INVALID_EVIDENCE, "referenced_law_not_proved", {
-                    "step": si,
-                    "law_idx": lidx,
-                    "law_status": lst.value,
-                    "law_reason": lrsn,
-                }
-        else:
-            if law.get("status") not in (VerifyStatus.PROVED.value, VerifyStatus.PROVED):
-                return VerifyStatus.INVALID_EVIDENCE, "unverified_law", {"step": si, "law_idx": lidx}
+        # Independent law equation re-verification (unconditional; content-keyed cache, m1+m8)
+        used = sorted(_pat_tools(law["lhs"]) | _pat_tools(law["rhs"]))
+        f_lhs = _pat_freeze(law["lhs"])
+        f_rhs = _pat_freeze(law["rhs"])
+        db_ck = (f_lhs, f_rhs, max_law_steps, tuple((ti, lemma_db[ti]) for ti in used))
+        cached = law_cache.get(db_ck)
+        if cached is None:
+            cached = verify_open_equiv_db(law["lhs"], law["rhs"], lemma_db, max_steps=max_law_steps)
+            law_cache[db_ck] = cached
+        lst, lrsn = cached
+        if lst != VerifyStatus.PROVED:
+            return VerifyStatus.INVALID_EVIDENCE, "referenced_law_not_proved", {
+                "step": si,
+                "law_idx": lidx,
+                "law_status": lst.value,
+                "law_reason": lrsn,
+            }
 
         path = step.get("path")
         if not isinstance(path, list) or any(type(b) is not int or b not in (0, 1) for b in path):
@@ -869,10 +934,17 @@ def verify_rewrite_trace(
         if not isinstance(sigma, dict):
             return VerifyStatus.INVALID_EVIDENCE, "invalid_subst_map", {"step": si}
         expected_keys = {str(v) for v in lvars}
-        if not expected_keys.issubset(sigma.keys()):
+        sigma_keys = set(sigma.keys())
+        if not expected_keys.issubset(sigma_keys):
             return VerifyStatus.INVALID_EVIDENCE, "missing_subst_var", {
                 "step": si,
-                "missing": sorted(expected_keys - set(sigma.keys())),
+                "missing": sorted(expected_keys - sigma_keys),
+            }
+        extra_keys = sigma_keys - expected_keys
+        if extra_keys:
+            return VerifyStatus.INVALID_EVIDENCE, "extra_subst_var", {
+                "step": si,
+                "extra": sorted(str(k) for k in extra_keys),
             }
         for k in expected_keys:
             if not is_valid_pat(sigma[k], n_tools):
@@ -901,16 +973,16 @@ def verify_rewrite_trace(
         if not ok_rep:
             return VerifyStatus.INVALID_EVIDENCE, "replace_failed", {"step": si, "path": path}
 
-        # Independent weak vs extensional classification (fail closed if absent/unresolved)
+        # Independent weak vs extensional classification (content-keyed cache, m8)
         if lemma_sk is not None and len(lemma_sk) == n_tools:
-            wc = weak_cache.get(lidx)
-            if wc is None:
-                used = _pat_tools(law["lhs"]) | _pat_tools(law["rhs"])
-                if all(lemma_sk[ti] is not None for ti in used):
+            if all(lemma_sk[ti] is not None for ti in used):
+                wk_ck = (f_lhs, f_rhs, tuple((ti, lemma_sk[ti]) for ti in used))
+                wc = weak_cache.get(wk_ck)
+                if wc is None:
                     wc = classify_law_weak_vs_ext(law["lhs"], law["rhs"], lemma_sk)
-                else:
-                    wc = "weak_unresolved"
-                weak_cache[lidx] = wc
+                    weak_cache[wk_ck] = wc
+            else:
+                wc = "weak_unresolved"
         else:
             wc = "weak_unresolved"
         step_wcs.append(wc)
@@ -926,7 +998,13 @@ def verify_rewrite_trace(
 
 
 def infer_single_step_witness(orig, rewritten, verified_laws, n_tools, lemma_db=None, lemma_sk=None):
-    """Search all binary paths in `orig` for a verified single-step contextual witness."""
+    """Search all binary paths in `orig` for a verified single-step contextual witness.
+
+    Requires `lemma_db` unconditionally (no caller status-label trusting, m1 fix).
+    """
+    if lemma_db is None:
+        return VerifyStatus.INVALID_EVIDENCE, "missing_lemma_db_for_law_recheck", None, None
+
     def iter_paths(expr, prefix):
         yield prefix, expr
         if isinstance(expr, list) and len(expr) == 2 and expr[0] != "V":
@@ -948,7 +1026,6 @@ def infer_single_step_witness(orig, rewritten, verified_laws, n_tools, lemma_db=
                     st, rsn, det = verify_rewrite_trace(
                         orig, rewritten, [step], verified_laws, n_tools,
                         lemma_db=lemma_db, lemma_sk=lemma_sk,
-                        require_law_recheck=(lemma_db is not None),
                         _law_cache=law_cache, _weak_cache=weak_cache,
                     )
                     if st == VerifyStatus.PROVED:
@@ -961,17 +1038,19 @@ def infer_single_step_witness(orig, rewritten, verified_laws, n_tools, lemma_db=
 # ---------------------------------------------------------------------------
 
 def run_control_battery():
-    """Execute v1.1.0 4-valued verifier control battery:
-    - 3 semantic REFUTED controls (wrong mathematical claims)
-    - 10 INVALID_EVIDENCE controls (unsound/malformed proof artifacts, exact reasons)
-    - 2 divergence boundary controls routed via verify_open_equiv_db (UNRESOLVED)
-    - 2 diverging contextual rewrites (NF=UNRESOLVED, structural=PROVED_STRUCTURAL_WEAK
-      with live lemma_db law re-verification and live lemma_sk weak classification)
+    """Execute v1.2.0 4-valued verifier control battery (26 executable controls):
+    - 4 semantic REFUTED controls (wrong mathematical claims, incl. IPC non-instance m4)
+    - 15 INVALID_EVIDENCE controls (unsound/malformed proof artifacts, incl. m1/m2/m4/m8)
+    - 2 valid soundness / non-admission controls (IPC non-principal instance m4,
+      infer_single_step_witness rejecting forged PROVED law m1)
+    - 3 divergence boundary controls (2 open equiv + DAG child of UNRESOLVED parent m3)
+    - 2 diverging contextual rewrites (NF=UNRESOLVED, structural=PROVED_STRUCTURAL_WEAK)
     """
     sem_ref = {}
     inv_ev = {}
+    valid_snd = {}
 
-    # --- Semantic REFUTED controls (3) ---
+    # --- Semantic REFUTED controls (4) ---
     # 1. Valid IPC proof of I = S K K : [0, 0], falsely claiming [0, 1]
     bad_ipc_type = [{"label": "L0", "type": [0, 1], "prim_rpn": ["K", "K", "S", "MP", "MP"]}]
     p1, r1, i1, u1 = verify_ipc_lemma_library(bad_ipc_type)
@@ -980,7 +1059,15 @@ def run_control_battery():
         "reason": r1[0][1] if len(r1) == 1 else None,
     }
 
-    # 2. Corrupted de Bruijn open law: (B x0 x1) != (B x1 x0)
+    # 2. Asymmetric IPC non-instance: K : 0->(1->0) falsely claiming 0->0 (m4)
+    bad_ipc_k = [{"label": "L0", "type": [0, 0], "prim_rpn": ["K"]}]
+    pk, rk, ik, uk = verify_ipc_lemma_library(bad_ipc_k)
+    sem_ref["corrupted_ipc_k_claiming_id_non_instance"] = {
+        "status": VerifyStatus.REFUTED.value if (pk == 0 and len(rk) == 1 and not ik and not uk) else "UNEXPECTED",
+        "reason": rk[0][1] if len(rk) == 1 else None,
+    }
+
+    # 3. Corrupted de Bruijn open law: (B x0 x1) != (B x1 x0)
     st_b, nf_b = db_normalize(("a", ("a", DB_S, ("a", DB_K, DB_S)), DB_K))
     st_bl, rsn_bl = verify_open_equiv_db([[0, ["V", 0]], ["V", 1]], [[0, ["V", 1]], ["V", 0]], [nf_b])
     sem_ref["corrupted_db_open_law_non_equal_rhs"] = {
@@ -988,7 +1075,7 @@ def run_control_battery():
         "reason": rsn_bl,
     }
 
-    # 3. Valid DAG node (K S) claiming wrong canonical key I = [1, 0]
+    # 4. Valid DAG node (K S) claiming wrong canonical key I = [1, 0]
     bad_dag_key = {"2": {"left": 0, "right": 1, "key": [1, 0]}}
     _, dr_k, di_k, du_k = verify_sk_dag_nodes(bad_dag_key, max_steps=1000)
     sem_ref["corrupted_dag_wrong_canonical_key"] = {
@@ -1007,19 +1094,19 @@ def run_control_battery():
     env_db = [DB_M, DB_T, DB_K, db_l3, db_i]
 
     # Note: weak_class intentionally set to WRONG "extensional_beta_eta" to verify
-    # verify_rewrite_trace ignores caller labels and classifies live from env_sk (m2).
+    # verify_rewrite_trace ignores caller labels and classifies live from env_sk.
     laws = [
         {"lhs": [0, [1, ["V", 0]]], "rhs": [0, ["V", 0]], "status": "PROVED", "weak_class": "extensional_beta_eta"},
         {"lhs": [[1, ["V", 0]], [2, ["V", 1]]], "rhs": [[2, ["V", 1]], ["V", 0]], "status": "PROVED", "weak_class": "extensional_beta_eta"},
         {"lhs": [[2, ["V", 0]], ["V", 0]], "rhs": ["V", 0], "status": "PROVED", "weak_class": "extensional_beta_eta"},
         {"lhs": [0, ["V", 0]], "rhs": [1, ["V", 0]], "status": "REFUTED", "weak_class": "weak_beta"},
-        # False law deliberately forged with status="PROVED" (m1 test)
+        # False law deliberately forged with status="PROVED"
         {"lhs": [0, ["V", 0]], "rhs": [1, ["V", 0]], "status": "PROVED", "weak_class": "weak_beta"},
         # Semantically TRUE law K x0 x1 = x0; backward direction introduces unbound fresh x1
         {"lhs": [[2, ["V", 0]], ["V", 1]], "rhs": ["V", 0], "status": "PROVED", "weak_class": "weak_beta"},
     ]
 
-    # --- INVALID_EVIDENCE controls (10) ---
+    # --- INVALID_EVIDENCE controls (15) ---
     # 1. Malformed IPC RPN (stack underflow)
     bad_ipc_rpn = [{"label": "L0", "type": [0, 0], "prim_rpn": ["K", "MP"]}]
     p_r, r_r, i_r, u_r = verify_ipc_lemma_library(bad_ipc_rpn)
@@ -1028,7 +1115,15 @@ def run_control_battery():
         "reason": i_r[0][1] if len(i_r) == 1 else None,
     }
 
-    # 2. Wrong context path (underlying equation IS true, trace is invalid!)
+    # 2. Valid non-principal IPC instance SKK : (0->0)->(0->0) rejected strictly under require_principal=True (m4)
+    np_ipc = [{"label": "L0", "type": [[0, 0], [0, 0]], "prim_rpn": ["K", "K", "S", "MP", "MP"]}]
+    p_ns, r_ns, i_ns, u_ns = verify_ipc_lemma_library(np_ipc, require_principal=True)
+    inv_ev["ipc_non_principal_strict_mode_rejected"] = {
+        "status": VerifyStatus.INVALID_EVIDENCE.value if (p_ns == 0 and not r_ns and len(i_ns) == 1 and not u_ns) else "UNEXPECTED",
+        "reason": i_ns[0][1] if len(i_ns) == 1 else None,
+    }
+
+    # 3. Wrong context path (underlying equation IS true, trace is invalid!)
     st2, rsn2, _ = verify_rewrite_trace(
         [[0, [1, 3]], ["V", 0]], [[0, 3], ["V", 0]],
         [{"law_idx": 0, "path": [1], "subst": {"0": 3}}],
@@ -1036,7 +1131,7 @@ def run_control_battery():
     )
     inv_ev["corrupted_rewrite_wrong_context_path"] = {"status": st2.value, "reason": rsn2}
 
-    # 3. Nonlinear variable mismatch (K 0 1 cannot match K x0 x0)
+    # 4. Nonlinear variable mismatch (K 0 1 cannot match K x0 x0)
     st3, rsn3, _ = verify_rewrite_trace(
         [[2, 0], 1], 0,
         [{"law_idx": 2, "path": [], "subst": {"0": 0}}],
@@ -1044,7 +1139,7 @@ def run_control_battery():
     )
     inv_ev["corrupted_rewrite_nonlinear_var_mismatch"] = {"status": st3.value, "reason": rsn3}
 
-    # 4. Forged law ID tagged REFUTED
+    # 5. Forged law ID tagged REFUTED
     st4, rsn4, _ = verify_rewrite_trace(
         [0, 3], [1, 3],
         [{"law_idx": 3, "path": [], "subst": {"0": 3}}],
@@ -1052,7 +1147,7 @@ def run_control_battery():
     )
     inv_ev["corrupted_rewrite_forged_refuted_law_id"] = {"status": st4.value, "reason": rsn4}
 
-    # 5. False law forged with status="PROVED" (m1 fix)
+    # 6. False law forged with status="PROVED"
     st5, rsn5, _ = verify_rewrite_trace(
         [0, 3], [1, 3],
         [{"law_idx": 4, "path": [], "subst": {"0": 3}}],
@@ -1060,7 +1155,7 @@ def run_control_battery():
     )
     inv_ev["corrupted_rewrite_false_law_labeled_proved"] = {"status": st5.value, "reason": rsn5}
 
-    # 6. Wrong RHS replacement
+    # 7. Wrong RHS replacement
     st6, rsn6, _ = verify_rewrite_trace(
         [0, [1, 3]], [1, 3],
         [{"law_idx": 0, "path": [], "subst": {"0": 3}}],
@@ -1068,7 +1163,7 @@ def run_control_battery():
     )
     inv_ev["corrupted_rewrite_wrong_rhs_replacement"] = {"status": st6.value, "reason": rsn6}
 
-    # 7. Unbound fresh RHS variable using backward direction of true law K x0 x1 = x0
+    # 8. Unbound fresh RHS variable using backward direction of true law K x0 x1 = x0
     st7, rsn7, _ = verify_rewrite_trace(
         3, [[2, 3], 4],
         [{"law_idx": 5, "path": [], "subst": {"0": 3, "1": 4}, "direction": "bwd"}],
@@ -1076,7 +1171,7 @@ def run_control_battery():
     )
     inv_ev["corrupted_rewrite_unbound_fresh_rhs_var"] = {"status": st7.value, "reason": rsn7}
 
-    # 8. Float path bit (0.0) must return INVALID_EVIDENCE without TypeError (m4 fix)
+    # 9. Float path bit (0.0) must return INVALID_EVIDENCE without TypeError
     st8, rsn8, _ = verify_rewrite_trace(
         [[0, [1, 3]], ["V", 0]], [[0, 3], ["V", 0]],
         [{"law_idx": 0, "path": [0.0], "subst": {"0": 3}}],
@@ -1084,7 +1179,44 @@ def run_control_battery():
     )
     inv_ev["corrupted_rewrite_float_path_bit"] = {"status": st8.value, "reason": rsn8}
 
-    # 9. Separate cyclic DAG check asserting explicit dag_cycle reason (m3 fix)
+    # 10. Extra unused substitution variable must return INVALID_EVIDENCE (m2 fix)
+    st_m2, rsn_m2, _ = verify_rewrite_trace(
+        [0, [1, 3]], [0, 3],
+        [{"law_idx": 0, "path": [], "subst": {"0": 3, "9": "garbage"}}],
+        laws, 5, lemma_db=env_db, lemma_sk=env_sk,
+    )
+    inv_ev["corrupted_rewrite_extra_subst_var_m2"] = {"status": st_m2.value, "reason": rsn_m2}
+
+    # 11. infer_single_step_witness called without lemma_db must return INVALID_EVIDENCE (m1 fix)
+    forged_only = [{"lhs": [4, ["V", 0]], "rhs": [2, ["V", 0]], "status": "PROVED"}]
+    st_m1a, rsn_m1a, _, _ = infer_single_step_witness([4, 3], [2, 3], forged_only, 5)
+    inv_ev["infer_witness_missing_lemma_db_m1"] = {"status": st_m1a.value, "reason": rsn_m1a}
+
+    # 12. Shared _law_cache across distinct law lists must not return stale PROVED (m8 fix)
+    shared_lc = {}
+    st_warm, _, _ = verify_rewrite_trace(
+        [0, [1, 3]], [0, 3],
+        [{"law_idx": 0, "path": [], "subst": {"0": 3}}],
+        laws, 5, lemma_db=env_db, lemma_sk=env_sk, _law_cache=shared_lc,
+    )
+    assert st_warm == VerifyStatus.PROVED
+    st_m8a, rsn_m8a, _ = verify_rewrite_trace(
+        [4, 3], [2, 3],
+        [{"law_idx": 0, "path": [], "subst": {"0": 3}}],
+        forged_only, 5, lemma_db=env_db, lemma_sk=env_sk, _law_cache=shared_lc,
+    )
+    inv_ev["shared_law_cache_cross_list_m8"] = {"status": st_m8a.value, "reason": rsn_m8a}
+
+    # 13. Shared _law_cache across distinct lemma_db envs with same law index & syntax (m8 fix)
+    swapped_db = [DB_K, DB_T, DB_M, db_l3, db_i]  # tool 0 is K instead of M: K (T x) != K x
+    st_m8b, rsn_m8b, _ = verify_rewrite_trace(
+        [0, [1, 3]], [0, 3],
+        [{"law_idx": 0, "path": [], "subst": {"0": 3}}],
+        laws, 5, lemma_db=swapped_db, _law_cache=shared_lc,
+    )
+    inv_ev["shared_law_cache_cross_env_m8"] = {"status": st_m8b.value, "reason": rsn_m8b}
+
+    # 14. Separate cyclic DAG check asserting explicit dag_cycle reason
     cyc_dag = {
         "2": {"left": 3, "right": 0, "key": [1, 0]},
         "3": {"left": 2, "right": 1, "key": [1, 0]},
@@ -1096,7 +1228,7 @@ def run_control_battery():
         "reason": "dag_cycle" if "dag_cycle" in cyc_reasons else (cyc_reasons[0] if cyc_reasons else None),
     }
 
-    # 10. Separate dangling parent DAG check asserting explicit missing_parent reason (m3 fix)
+    # 15. Separate dangling parent DAG check asserting explicit missing_parent reason
     dang_dag = {"4": {"left": 99, "right": 0, "key": [1, 0]}}
     _, dr_d, di_d, du_d = verify_sk_dag_nodes(dang_dag, max_steps=1000)
     dang_reasons = [x[1] for x in di_d]
@@ -1105,14 +1237,45 @@ def run_control_battery():
         "reason": "missing_parent" if "missing_parent" in dang_reasons else (dang_reasons[0] if dang_reasons else None),
     }
 
-    # --- Divergence boundary routed through verify_open_equiv_db (2, m3 fix) ---
+    # --- Valid soundness & non-admission controls (2) ---
+    # 1. Valid non-principal IPC instance SKK : (0->0)->(0->0) is PROVED by default (m4 fix)
+    p_np, r_np, i_np, u_np = verify_ipc_lemma_library(np_ipc, require_principal=False)
+    valid_snd["ipc_valid_non_principal_instance_m4"] = {
+        "status": VerifyStatus.PROVED.value if (p_np == 1 and not r_np and not i_np and not u_np) else "UNEXPECTED",
+        "reason": "proved_instance" if p_np == 1 else None,
+    }
+
+    # 2. infer_single_step_witness with lemma_db rejects forged PROVED law I x = K x (m1 fix)
+    st_m1b, rsn_m1b, _, _ = infer_single_step_witness([4, 3], [2, 3], forged_only, 5, lemma_db=env_db)
+    valid_snd["infer_witness_forged_proved_law_rejected_m1"] = {
+        "status": st_m1b.value,
+        "reason": rsn_m1b,
+    }
+
+    # --- Divergence boundary controls (3, incl. m3) ---
     div = {}
     st_om, rsn_om = verify_open_equiv_db([0, 0], 4, env_db, max_steps=500)
     div["omega_self_application_vs_id"] = {"status": st_om.value, "reason": rsn_om}
     st_ml3, rsn_ml3 = verify_open_equiv_db([0, 3], 4, env_db, max_steps=500)
     div["m_applied_to_triple_self_applicator_vs_id"] = {"status": st_ml3.value, "reason": rsn_ml3}
 
-    # --- Diverging contextual rewrites with live lemma_db + lemma_sk (2, m1+m2 fix) ---
+    # DAG child of diverging parent Omega (m3 fix): 2=SK, 3=I, 4=SI=O, 5=SII=M, 6=MM=Omega, 7=K Omega
+    unr_dag = {
+        "2": {"left": 1, "right": 0, "key": [2, 1]},
+        "3": {"left": 2, "right": 0, "key": [1, 0]},
+        "4": {"left": 1, "right": 3, "key": [2, [1, [0, 1]]]},
+        "5": {"left": 4, "right": 3, "key": [1, [0, 0]]},
+        "6": {"left": 5, "right": 5, "key": [1, 0]},
+        "7": {"left": 0, "right": 6, "key": [1, 0]},
+    }
+    _, dr_u, di_u, du_u = verify_sk_dag_nodes(unr_dag, max_steps=300)
+    u_map = {eid: rsn for eid, rsn, _ in du_u}
+    div["dag_child_of_unresolved_parent_m3"] = {
+        "status": VerifyStatus.UNRESOLVED.value if (not dr_u and not di_u and u_map.get(7) == "unresolved_parent") else "UNEXPECTED",
+        "reason": u_map.get(7),
+    }
+
+    # --- Diverging contextual rewrites with live lemma_db + lemma_sk (2) ---
     div_rw = {}
     orig_a = [0, [1, [0, 0]]]
     rew_a = [0, [0, 0]]
@@ -1145,6 +1308,7 @@ def run_control_battery():
     return {
         "semantic_refuted": sem_ref,
         "invalid_evidence": inv_ev,
+        "valid_soundness": valid_snd,
         "divergence_boundary": div,
         "diverging_context_rewrites": div_rw,
     }

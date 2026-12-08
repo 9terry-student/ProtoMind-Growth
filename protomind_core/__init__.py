@@ -1,4 +1,4 @@
-"""Standalone versioned ProtoMind Autonomous Knowledge Expansion Core (v1.1.0).
+"""Standalone versioned ProtoMind Autonomous Knowledge Expansion Core (v1.2.0).
 
 Uses PEP 562 lazy attribute loading so importing `protomind_core.verifier`
 never loads `protomind_core.core` or `protomind_core.sk_engine`.
@@ -6,7 +6,7 @@ never loads `protomind_core.core` or `protomind_core.sk_engine`.
 
 import importlib
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 _CORE_EXPORTS = {
     "CoreConfig",
@@ -20,6 +20,7 @@ _VERIFIER_EXPORTS = {
     "dumps_strict_json",
     "expand_dag_to_sk",
     "infer_single_step_witness",
+    "is_type_instance",
     "parse_strict_json",
     "pat_has_primitive_ks",
     "run_control_battery",
