@@ -1,0 +1,41 @@
+{
+  "study": "E3_BOUNDED_RETENTION_AND_ORGANIZATION",
+  "phase": "FKC-032",
+  "date_kst": "2026-12-08",
+  "status": "Prospective registration frozen before implementing or executing any FKC-032 code",
+  "base_commit": "c60d163ba121fb2838e3ffb04beeffc998611869",
+  "motivation_note": "FKC-031 showed scalar novelty feedback (EXEC_NOVELTY_VALUE) triggered a Goodhart bloat trap (19,288 huge entries, U_hard 14 < 24 shuffled < 33 fixed), while DL_CAP10 improved compact U_hard (37) at severe cost to broad reach (rel_proper_ge6 -90.6%). E3 avoids introducing another arbitrary scalar utility proxy or human-supplied functional category. Instead it evaluates purely domain-free knowledge retention and replacement under a strict finite working-bank capacity (K_cap = 2,000 active derived entries, ~12.6% of unbounded), with honest bounded deduplication (active_seen <= 2,002) and honest active + tombstone storage accounting.",
+  "shared_settings": "Inherits exact evaluator_limits, hard-cap budget (6 x 300,000 = 1,800,000 exec_allocs), fresh confirmatory seeds [32117, 32141, 32159, 32173, 32189], and unbiased evaluation panels from E1_FUNCTIONAL_CLASSES_AND_LINEAGES.json.",
+  "design_discipline": "ZERO external functional categories (drops/dups/reorders/right_nested), ZERO target combinators, and ZERO evaluator panels are exposed to any E3 learner. All bounded arms use identical lazy reuse-triggered execution-only compilation (R = 2, fixed from FKC-031 with zero tuning), identical prim_leaves(a) + prim_leaves(b) scheduling, and strictly bounded active_seen (|active_seen| <= K_cap + 2). Evicted entries have their keys removed from active_seen (permitting honest reconstruction, tracked offline as reconstruction_events) and their compiled raw_body freed immediately.",
+  "capacity": {
+    "K_cap_derived": 2000,
+    "primitives_pinned": ["K", "S"],
+    "max_active_bank_size": 2002
+  },
+  "honest_storage_accounting": {
+    "active_retention_nodes": "2 AST pointer slots + compiled raw_body node count (when compiled) summed over currently active derived entries.",
+    "tombstone_pointer_nodes": "2 AST pointer slots for each evicted derived entry that remains referenced inside the uncompiled executable DAG of at least one currently active entry (0 for unreferenced evicted entries; compiled raw_body is always freed on eviction).",
+    "effective_retention_nodes": "active_retention_nodes + tombstone_pointer_nodes (checked via peak_effective_retention_nodes in H3b so zero hidden memory is excluded)."
+  },
+  "arms": {
+    "LITERAL_PRIMSIZE": "Reused from E1 (unbounded literal control).",
+    "EXEC_PRIMSIZE": "Reused from E1 (unbounded eager execution-only control).",
+    "UNBOUNDED_LAZY_EXEC": "Unbounded lazy execution-only compilation (R = 2; 5 paired seeds).",
+    "BOUNDED_STATIC_SMALL": "K_cap = 2,000, LAZY_EXEC R = 2. Once 2,000 derived entries are admitted, active bank freezes (zero evictions/replacements); continues generating and discovering novel outputs against the fixed 2,002-entry active_seen (5 paired seeds).",
+    "BOUNDED_BACKBONE": "K_cap = 2,000, LAZY_EXEC R = 2. Purely endogenous compositional-cohesion replacement: tracks live_children(e) = count of currently active derived entries having e as left or right parent. On admission when full, evicts active derived entry minimizing (live_children(e), -e.prim_leaves, -e.eid) (unreferenced largest/newest leaves evicted first, preserving the live compositional backbone) (5 paired seeds).",
+    "BOUNDED_FIFO_RECENT": "K_cap = 2,000, LAZY_EXEC R = 2. Sliding-window forgetting: on admission when full, evicts the oldest active derived entry (minimum eid) (5 paired seeds).",
+    "BOUNDED_DL_COMPACT": "K_cap = 2,000, LAZY_EXEC R = 2. Adaptive-threshold behavioral compactness (no hard-coded dl=10 cap): maintains the 2,000 active derived entries with smallest dl; rejects incoming entry if dl > max active dl, else evicts entry maximizing (dl, prim_leaves, eid) (5 paired seeds).",
+    "BOUNDED_RANDOM_EVICT": "K_cap = 2,000, LAZY_EXEC R = 2. Random replacement control: on admission when full, evicts a uniformly random active derived entry using deterministic paired seed RNG (5 paired seeds)."
+  },
+  "primary_hypotheses": {
+    "H3a_backbone_beats_fifo_forgetting": "Under K_cap = 2,000 (1.8M allocs, 5 paired seeds), BOUNDED_BACKBONE strictly beats BOUNDED_FIFO_RECENT on BOTH U_hard (5/5 seeds, median gain >= +5) AND proper_beyond_sk7 (5/5 seeds, median ratio >= 1.25x).",
+    "H3b_backbone_retains_reach_with_low_memory": "BOUNDED_BACKBONE reduces peak_effective_retention_nodes (active + tombstone) by >= 50% relative to unbounded EXEC_PRIMSIZE in 5/5 seeds, achieves median U_hard >= 0.85 * median(EXEC_PRIMSIZE), AND achieves strictly higher rel_proper_ge6 than BOUNDED_DL_COMPACT in 5/5 seeds with median ratio >= 2.0x.",
+    "H3c_backbone_beats_random_replacement": "Under identical K_cap = 2,000 (1.8M allocs, 5 paired seeds), BOUNDED_BACKBONE strictly beats BOUNDED_RANDOM_EVICT on BOTH U_hard (5/5 seeds, median gain >= +3) AND proper_beyond_sk7 (5/5 seeds)."
+  },
+  "diagnostics": {
+    "D1_cost_and_accounting_ledger": "Exact per-arm ledger including prim_steps, derived macro_steps, eval_allocs, canon_allocs, compile_allocs, exec_allocs, active_retention_nodes, tombstone_pointer_nodes, peak_effective_retention_nodes, evictions, reconstructions, sched_ops (incl. PRIM_BFS), wall_sec, cpu_sec, and 6 abstain causes.",
+    "D2_emergent_functional_coverage": "Strictly EVALUATOR_ONLY post-hoc distribution over all 16 (drops, dups, reorders, right_nested) structural signatures, active class count, and Shannon entropy across E1 and E3 arms (discovered total AND W6 active bank for bounded arms).",
+    "D3_stage2_pair_decomposition": "Full 4-stage utilization funnel, stage-pair hit-rate breakdown (early x early, early x late, late x early, late x late), unique discovery overlaps, and PL9 matched cohort from E2.",
+    "D4_evaluator_only_classics": "Read-only post-hoc inventory of 20 classic combinators across key E1/E3 arms (seed 32117; never exposed to learners, excluded from verdicts)."
+  }
+}

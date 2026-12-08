@@ -1,0 +1,48 @@
+{
+  "study": "E2_INFORMATIVE_CUMULATIVE_TRANSFER",
+  "phase": "FKC-032",
+  "date_kst": "2026-12-08",
+  "status": "Prospective registration frozen before implementing or executing any FKC-032 code",
+  "base_commit": "c60d163ba121fb2838e3ffb04beeffc998611869",
+  "motivation_note": "FKC-031 H3c was frozen as NOT_SUPPORTED with P2-1 disclosure because deterministic FIFO-within-bucket scanning of prim_leaves=9 exhausted the 300k probe before reaching ANY Window 4-6 entry (0.0% utilization). E2 preserves that frozen verdict untouched and establishes fair, unmasked, non-artificially-boosted transfer comparisons with a mandatory pre-registered informativeness gate (actual_utilization_frac >= 0.15 in 5/5 seeds) separating SUPPORTED, NOT_SUPPORTED, and UNINFORMATIVE outcomes.",
+  "shared_settings": "Inherits exact evaluator_limits, hard-cap budget (6 x 300,000 = 1,800,000 main + 300,000 per isolated frozen probe), fresh confirmatory seeds [32117, 32141, 32159, 32173, 32189], and unbiased evaluation panels from E1_FUNCTIONAL_CLASSES_AND_LINEAGES.json.",
+  "pilot_power_verification": {
+    "pilot_seed": 32001,
+    "excluded_from_confirmatory": true,
+    "observed_accessibility_frac": {
+      "EXEC_s10": 0.3480,
+      "LITERAL_s10": 0.3164,
+      "EXEC_s11": 0.3150,
+      "EXEC_full_bank": 0.8420
+    },
+    "note": "All four uniform pair spaces exceed the 0.15 informativeness gate by >2x with zero artificial upweighting of Window 4-6 entries."
+  },
+  "three_way_verdict_rule": {
+    "informativeness_gate": "actual_utilization_frac >= 0.15 in 5/5 seeds (where actual_utilization_frac = evaluated probe attempts involving >= 1 W4-W6 entry / total evaluated probe attempts).",
+    "outcomes": {
+      "UNINFORMATIVE": "Informativeness gate fails on >= 1 seed; hypothesis is NOT counted as evidence for or against Stage-2 transfer.",
+      "SUPPORTED": "Informativeness gate passes in 5/5 seeds AND primary quantitative criteria pass.",
+      "NOT_SUPPORTED": "Informativeness gate passes in 5/5 seeds AND primary quantitative criteria fail (genuine negative evidence under fair utilization)."
+    }
+  },
+  "four_stage_utilization_funnel": [
+    "availability_frac: fraction of eligible bank entries admitted in Windows 4-6.",
+    "accessibility_frac: exact fraction of eligible candidate ordered pairs involving >= 1 Window 4-6 entry (excluding nothing or noting tried overlap).",
+    "actual_utilization_frac: fraction of actually evaluated probe attempts involving >= 1 Window 4-6 entry.",
+    "causal_contribution: paired FULL - EARLY difference in new_proper_beyond_sk7, new_u_hard, new_u5_a4, new_rel_proper_ge6, unique discoveries, plus exact stage-pair breakdown (early x early, early x late, late x early, late x late)."
+  ],
+  "frozen_probe_protocol": "Starting from the exact end-of-Window-6 state (EXEC_PRIMSIZE or LITERAL_PRIMSIZE, 5 paired seeds), freeze library (admit_new=False), initialize seen to exact W6 seen, exclude all W1-W6 tried ordered pairs AND intra-probe repeats (exact packed-int set), and sample eligible ordered pairs uniformly at random WITHOUT artificial late-entry prioritization up to strict hard cap <= 300,000 exec_allocs (exact pre-attempt stopping exec_allocs + max_allocs <= 300,000). For frontier sum s (s=10 or s=11), select bucket-pair (ka, s-ka) with probability strictly proportional to |B_ka| * |B_{s-ka}|, then sample a uniformly from B_ka and b uniformly from B_{s-ka} (rejection-sampling over already-tried pairs, stopping cleanly if exhausted or cap reached), which yields the EXACT uniform distribution over all untried ordered pairs at sum s.",
+  "probes": {
+    "E2a_EXEC_S10": ["S10_FULL_UNIFORM (W0-W6)", "S10_EARLY_UNIFORM (W0-W3)"],
+    "E2a_LITERAL_S10": ["LIT_S10_FULL_UNIFORM (W0-W6)", "LIT_S10_EARLY_UNIFORM (W0-W3) (literal-reuse control twin)"],
+    "E2b_EXEC_S11": ["S11_FULL_UNIFORM (W0-W6)", "S11_EARLY_UNIFORM (W0-W3) (unlocks derived x derived with W4-W6 pl=9 and pl=10)"],
+    "E2c_EXEC_BANK": ["BANK_FULL_UNIFORM (W0-W6)", "BANK_EARLY_UNIFORM (W0-W3) (unrestricted cross-stage full-bank pairing)"],
+    "E2d_PL9_MATCHED_DIAG": ["PL9_EARLY (K,S x W2-W3 pl=9)", "PL9_LATE_MATCHED (K,S x cardinality-matched random W4-W6 pl=9) (exploratory quality comparison at exact prim_leaves=9)"]
+  },
+  "primitive_control": "Reuses PRIM_BFS extended +300,000 allocs (1.8M -> 2.1M) from E1.",
+  "primary_hypotheses": {
+    "H2a_frontier_s10_stage2_transfer": "3-way verdict on EXEC_PRIMSIZE S10_FULL_UNIFORM vs S10_EARLY_UNIFORM (<= 300k allocs): passes actual_utilization_frac >= 0.15 in 5/5 seeds, AND S10_FULL_UNIFORM discovers strictly more new_proper_beyond_sk7 than S10_EARLY_UNIFORM in 5/5 seeds with median ratio >= 1.15x AND median gain >= +10.",
+    "H2b_next_frontier_s11_stage2_transfer": "3-way verdict on EXEC_PRIMSIZE S11_FULL_UNIFORM vs S11_EARLY_UNIFORM (<= 300k allocs): passes actual_utilization_frac >= 0.15 in 5/5 seeds, AND S11_FULL_UNIFORM discovers strictly more new_proper_beyond_sk7 than S11_EARLY_UNIFORM in 5/5 seeds with median ratio >= 1.15x AND median gain >= +10.",
+    "H2c_full_bank_stage2_transfer": "3-way verdict on EXEC_PRIMSIZE BANK_FULL_UNIFORM vs BANK_EARLY_UNIFORM (<= 300k allocs): passes actual_utilization_frac >= 0.15 in 5/5 seeds, AND BANK_FULL_UNIFORM discovers strictly more new_proper_beyond_sk7 than BANK_EARLY_UNIFORM in 5/5 seeds with median ratio >= 1.15x AND median gain >= +10."
+  }
+}

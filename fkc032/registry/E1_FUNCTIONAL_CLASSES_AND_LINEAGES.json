@@ -1,0 +1,89 @@
+{
+  "study": "E1_FUNCTIONAL_CLASSES_AND_LINEAGES",
+  "phase": "FKC-032",
+  "date_kst": "2026-12-08",
+  "status": "Prospective registration frozen before implementing or executing any FKC-032 code",
+  "base_commit": "c60d163ba121fb2838e3ffb04beeffc998611869",
+  "motivation_note": "FKC-031 showed blocking derived variable-dropping combinators collapsed U_hard by 86-88% even with primitive K kept (H1a SUPPORTED), while individual Window-1 hubs had high recovery (79/86 pooled; 6/13 strictly direct W2-W6 after P2-2 disclosure). E1 dissects all four intrinsic Curry-Feys structural classes of derived knowledge (erasure/drop, duplication/dup, permutation/reorder, right-nesting/compose) including cross-class non-circular targets, and fixes FKC-031 P2-2 & P3-4 by comparing node-only vs descendant-inclusive subtree vs prim_leaves-histogram-matched random knockouts on strictly W1-observable roots (zero future outcome peeking).",
+  "foundation": {
+    "name": "Pure SK Combinatory Logic",
+    "primitives": ["K", "S"],
+    "rules": ["K x y -> x", "S x y z -> x z (y z)"],
+    "operator": "binary left-associative application",
+    "evaluation": "normal-order (leftmost-outermost) demand-driven symbolic reduction on fresh inert variables x_0, x_1, ... using de Bruijn levels (0..arity-1 are always top-level bound variables, unshifted across nested ('L', k, body)).",
+    "external_domain_knowledge": "NONE exposed to any autonomous learner. E1 structural-class admission ablations and lineage knockouts are explicitly classified as EVALUATOR_ONLY causal intervention experiments.",
+    "prior_foundations_preserved": "FKC-001 through FKC-031 strictly untouched; no heterogeneous knowledge fusion."
+  },
+  "evaluator_limits": {
+    "max_steps": 400,
+    "max_allocs": 1200,
+    "max_visits": 4800,
+    "max_arity": 6,
+    "max_lambda_depth": 12,
+    "max_canon_tree": 1200,
+    "strict_alloc_cap_note": "eval_demand checks every alloc increment BEFORE charging so eval_allocs + canon_allocs <= max_allocs strictly on every call including aborts.",
+    "step_accounting": "prim_steps counts every firing of primitive K and S (including D_0 and D_1). macro_steps counts ONLY firings of derived rules (eid >= 2)."
+  },
+  "budget": {
+    "windows": 6,
+    "allocs_per_window": 300000,
+    "total_exec_allocs": 1800000,
+    "frozen_transfer_allocs": 300000,
+    "prim_bfs_extended_allocs": 2100000,
+    "hard_cap_rule": "Exact pre-attempt stopping: a window stops immediately before any attempt when budget_used + max_allocs > target_budget, guaranteeing budget_used <= target_budget with zero overshoot and zero truncated eval_demand calls."
+  },
+  "seeds": [32117, 32141, 32159, 32173, 32189],
+  "pilot_seed_excluded": 32001,
+  "tie_breaking": "Exact sparse-dict lazy BucketPairScheduler with strict minimum active sum s = ka + kb. Paired seeds select starting offset uniformly across ONLY active (ka, kb) pairs sharing sum s.",
+  "unbiased_evaluation_universe": {
+    "provenance": "EVALUATOR_ONLY (never exposed to any autonomous learner)",
+    "U_core": {"max_arity": 3, "max_leaves": 4, "exact_count": 267},
+    "U_ext": {"max_arity": 4, "max_leaves": 4, "exact_count": 375},
+    "RawSK_le7": "Exhaustive raw {S, K} trees through leaf count 7 (20,134 trees, 1,261 distinct canonical behaviors, 82 abstains under evaluator_limits).",
+    "U_hard": {"definition": "U_ext \\ RawSK_{<=7}", "exact_count": 350},
+    "U_hard_complements": {
+      "U_hard_non_drop": 350,
+      "U_hard_non_dup": 116,
+      "U_hard_non_reord": 61,
+      "U_hard_non_rnest": 67
+    },
+    "U5_a3": {"arity_le": 3, "leaves": 5, "exact_count": 2459},
+    "U5_a4": {"arity_le": 4, "leaves": 5, "exact_count": 5639},
+    "unbounded_deep_metrics": ["rel_proper_ge6", "rel_proper_ge8"]
+  },
+  "intrinsic_structural_flags": {
+    "provenance": "EVALUATOR_ONLY",
+    "definition": "For a closed beta-eta normal form (arity, canon_body) with top-level bound variables x_0..x_{arity-1} encoded as de Bruijn levels 0..arity-1: drops_var iff exists i < arity with occ(x_i) == 0; dups_var iff exists i < arity with occ(x_i) >= 2; reorders_var iff left-to-right first occurrences of top-level variables present in canon_body are NOT strictly increasing; right_nested iff any binary application node (L, R) in canon_body has a non-atomic R (tuple, i.e., nested application or ('L', ...))."
+  },
+  "theorem_T2": {
+    "name": "Curry-Feys basis classification & pigeonhole non-duplication invariant",
+    "statement": "Under intrinsic_structural_flags: I=(F,F,F,F), K=(T,F,F,F), B=(F,F,F,T), C=(F,F,T,F), W=(F,T,F,F), S=(F,T,T,T). By pigeonhole, every relevant proper combinator with arity a and leaf count L > a satisfies dups_var = True, hence 0 / 5,639 members of U5_a4 are non-duplicating. Reports exact 16-signature contingency tables over RawSK_{<=7}, U_ext, U_hard, and U5_a4."
+  },
+  "e1a_class_ablation_arms": {
+    "note": "Primitives K and S ALWAYS remain available in the bank. To avoid circular target exclusion, any generated target hit is credited to u_hard / panel hit sets BEFORE bank rejection; admitted_u_hard and filtered_u_hard are logged separately alongside u_hard. Distinguishes computational necessity within 1.8M allocs from mathematical indispensability.",
+    "PRIM_BFS": "Exhaustive raw {S, K} BFS ordered by leaf count (deterministic; snapshots at <= 1.8M and extended <= 2.1M; includes sched_ops in D1 ledger).",
+    "LITERAL_PRIMSIZE": "Unfolded raw {S, K} execution with beta-eta canonical deduplication, scheduled by prim_leaves(a) + prim_leaves(b) (5 paired seeds).",
+    "EXEC_PRIMSIZE": "Execution-only compiled rules (no canon_rules shortcut), scheduled by prim_leaves(a) + prim_leaves(b) (5 paired seeds).",
+    "EXEC_NO_DROP": "EXEC_PRIMSIZE rejecting derived entries with drops_var == True from the pairing bank (5 paired seeds; replicates FKC-031 H1a).",
+    "EXEC_NO_DUP": "EXEC_PRIMSIZE rejecting derived entries with dups_var == True from the pairing bank (5 paired seeds).",
+    "EXEC_NO_REORD": "EXEC_PRIMSIZE rejecting derived entries with reorders_var == True from the pairing bank (5 paired seeds).",
+    "EXEC_NO_RNEST": "EXEC_PRIMSIZE rejecting derived entries with right_nested == True from the pairing bank (5 paired seeds)."
+  },
+  "e1b_lineage_knockouts": {
+    "provenance": "EVALUATOR_ONLY offline causal audit from exact end-of-Window-1 snapshot (<= 300,000 exec_allocs) of EXEC_PRIMSIZE (5 paired seeds).",
+    "root_selection": "Strictly W1-observable (ZERO future-outcome peeking, resolving FKC-031 P3-4): R3 = unique W1 derived entry with prim_leaves == 3 maximizing (w1_subtree_size, -eid); R4 = unique W1 derived entry with prim_leaves == 4 maximizing (w1_subtree_size, -eid), where w1_subtree_size counts W1 derived entries whose anc_nonprim contains eid (including eid itself).",
+    "regimes": {
+      "NODE_ONLY_BAN": "hard_ban only {root.eid} (canonical key kept in seen; W1 descendants stay usable).",
+      "SUBTREE_BAN": "hard_ban {e.eid in W1 derived : root.eid in e.anc_nonprim} (root plus ALL its W1 derived descendants; canonical keys kept in seen, resolving FKC-031 P2-2).",
+      "HIST_MATCHED_CTRL": "hard_ban a deterministically sampled set of W1 derived entries (excluding root.eid) with the EXACT SAME cardinality per prim_leaves bucket as SUBTREE_BAN (seeded deterministically from seed + root tag)."
+    },
+    "metrics": "Records u_hard, u_hard_drop, u5_a4_drop, bsk7_drop, attributed_late_u_hard_count, recovered_attributed_count, unrecovered_attributed_count, direct_w2_w6_dependent_count, direct_w2_w6_recovered_count (strict P2-2 clean metric), skipped_banned_pairs, attempts, and exec_allocs."
+  },
+  "primary_hypotheses": {
+    "H1a_multi_class_structural_necessity": "At least 3 of the 4 derived structural-class ablations (EXEC_NO_DROP, EXEC_NO_DUP, EXEC_NO_REORD, EXEC_NO_RNEST) strictly reduce total U_hard discovery relative to paired EXEC_PRIMSIZE in 5/5 seeds with median relative drop >= 25% AND median absolute drop >= 8 distinct combinators.",
+    "H1b_cross_class_complementarity_non_reord": "Excluding permuting (reorders_var == True) derived combinators (EXEC_NO_REORD, keeping primitives K and S) strictly reduces discovery of strictly admissible non-permuting (order-preserving) U_hard combinators (U_hard_non_reord, 61 targets) in 5/5 seeds with median relative drop >= 25% AND median absolute drop >= 4 distinct combinators.",
+    "H1c_subtree_ban_exceeds_node_only_ban": "Across the 5 paired seeds on W1-observable root R3 (prim_leaves == 3), SUBTREE_BAN(R3) leaves strictly more of R3's baseline W2-W6 attributed U_hard descendants unrecovered (|D(R3) \\ H_sub| > |D(R3) \\ H_node|) in 5/5 seeds with median excess unrecovered >= 4 AND causes strictly larger net total U_hard drop (drop_sub > drop_node) in >= 4/5 seeds.",
+    "H1d_coherent_lineage_exceeds_matched_random": "Across the 5 paired seeds on R3, deleting the coherent derived lineage SUBTREE_BAN(R3) causes strictly greater net total U_hard drop than deleting the exact prim_leaves-histogram-matched random subset HIST_MATCHED_CTRL(R3) in 5/5 seeds with median excess drop >= +3 distinct combinators."
+  },
+  "stopping_conditions": "Freeze both registry files and implementation code in Git before confirmatory execution. Execute once with fixed budgets; do not adjust thresholds, drop seeds, or rerun after viewing outcomes."
+}
