@@ -1,0 +1,17 @@
+{
+  "study": "D1_RECONSTRUCTION_AND_CAUSALITY",
+  "date_kst": "2026-12-08",
+  "status": "Prospective registration before executing E2 or D1",
+  "base_commit": "9df2d60651e26db93cbcc72319c2abd100224b51",
+  "question": "In pure {S, K} combinatory logic, do autonomously learned compiled schematic laws exhibit genuine discovery-vs-verification asymmetry, downstream unseen reach, resistance to finite ground-probe aliasing, and real execution speedup over raw unfolded execution?",
+  "diagnostics": {
+    "D1a_downstream_unseen_U5": "Count distinct eta-normal relevant proper combinators of leaves == 5 (arity <= 3, exact universe 2,459; arity <= 4, exact universe 5,639) discovered by each arm during E2 and during an isolated held-out 250,000-alloc extension window from each arm's frozen Window-6 library, compared against PRIM_BFS given the full combined 1,750,000-alloc budget.",
+    "D1b_reconstruction_and_verification_asymmetry": "For all U_hard combinators discovered by COMPILED_MDL (seed 29101), measure (1) total allocs to independently replay and verify the exact compositional proof DAG from {K, S}, (2) fraction recoverable by cold PRIM_BFS at matched 1,500,000 allocs, and (3) unfolded raw {S, K} evaluation allocs and wall time vs compiled macro execution on those same combinators and their self-compositions.",
+    "D1c_ground_probe_aliasing": "Evaluate the exact distinct proper combinators in RawSK_{<=6} (and all U_hard discoveries) on fixed concrete closed-term probe banks (size 8, 16, 32 small closed SK terms) to test whether concrete ground input-output caching without symbolic variables falsely collapses genuinely distinct combinators.",
+    "D1d_evaluator_only_inventory": "Strictly read-only post-hoc inspection (never exposed to any learner, excluded from primary H2-H5 verdicts) checking which classic combinators (I, B, C, W, T, M, V, S', B', C', Church numerals c0..c8, etc.) emerged autonomously, with their first discovery window, DAG depth, and raw unfolded leaf count."
+  },
+  "primary_hypothesis": {
+    "H5b_asymmetry": "Cold PRIM_BFS at matched total_allocs recovers < 25% of COMPILED_MDL's U_hard discoveries, while independent end-to-end verification of COMPILED_MDL's full U_hard dependency DAG costs < 10% of the 1,500,000 discovery allocation budget."
+  },
+  "repetition_timing": 3
+}

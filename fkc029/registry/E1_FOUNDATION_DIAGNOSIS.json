@@ -1,0 +1,21 @@
+{
+  "study": "E1_FOUNDATION_DIAGNOSIS",
+  "date_kst": "2026-12-08",
+  "status": "Prospective formal registration for FKC-029 foundation reassessment",
+  "base_commit": "9df2d60651e26db93cbcc72319c2abd100224b51",
+  "world": "T3_000001022",
+  "calibration_world": "NAND",
+  "question": "Does the structural simplicity of T3_000001022 mathematically suppress single-term compositional reuse and make global semantic knowledge trivially reconstructible from primitives, in contrast to a functionally complete binary table such as NAND?",
+  "hypotheses": {
+    "H1a_exact_graph_bijection": "With canonicalization (head = -1 when head has a self-loop, edges incident to self-looped vertices pruned), the rooted-graph representation is an exact 1-to-1 bijection with all reachable term operations of T3_000001022 at ranks 2 (11), 3 (64), 4 (523), and 5 (7,706), with 0 truth-table mismatches.",
+    "H1b_zero_single_term_dag_gap": "Every term operation f of T3_000001022 satisfies min_dag_size(f) == min_tree_size(f) for all arities n >= 1 (proved algebraically by first-visit DAG unfolding preserving (h, V, E), and verified directly on sampled and exhaustive DAGs at ranks 2-4), whereas NAND exhibits strict DAG reuse gaps (gap >= 1 at rank 2, gap >= 5 at rank 3).",
+    "H1c_polynomial_ceiling_and_cheap_recovery": "For T3_000001022 at ranks 2-5, max min_tree_size(n) equals max(2n - 1, C(n, 2)) and stays <= C(n, 2) + n; the complete carrier semantics is verified from the 9-entry table in exactly 9 table lookups and < 1 ms."
+  },
+  "boundary_checks": [
+    "Measure multi-term shared DAG compression across the complete rank-4 corpus (523 ops) to document honestly that Theorem 2 forbids single-term internal reuse, not cross-term corpus sharing.",
+    "Compare circuit depth vs tree size at ranks 2-4 to separate parallel depth from gate count.",
+    "Report non-finite equational basis vs 1-line semantic carrier rule distinction explicitly."
+  ],
+  "falsification": "Any truth-table mismatch, bijection count mismatch, any single T3_000001022 DAG strictly smaller than its operation's minimum primitive tree size, or failure of the NAND calibration gap refutes the corresponding sub-hypothesis.",
+  "provenance": "HUMAN_SPECIFIED_PRIOR: T3_000001022 and NAND binary tables only. Zero gradient, zero GPU."
+}

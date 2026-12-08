@@ -1,0 +1,53 @@
+{
+  "study": "E2_SK_DEVELOPMENT",
+  "date_kst": "2026-12-08",
+  "status": "Prospective registration before executing any E2 developmental arm",
+  "base_commit": "9df2d60651e26db93cbcc72319c2abd100224b51",
+  "foundation": {
+    "name": "Pure SK Combinatory Logic",
+    "primitives": ["K", "S"],
+    "rules": ["K x y -> x", "S x y z -> x z (y z)"],
+    "operator": "binary left-associative application",
+    "evaluation": "normal-order (leftmost-outermost) demand-driven symbolic reduction on fresh inert variables x_0, x_1, ...",
+    "external_domain_knowledge": "NONE (no numbers, booleans, types, target combinators, or task datasets)"
+  },
+  "evaluator_limits": {
+    "max_steps": 400,
+    "max_allocs": 1200,
+    "max_arity": 6,
+    "max_canon_depth": 4,
+    "abstention_policy": "Return ABSTAIN (None) whenever step, allocation, arity, or canonicalization budget is exceeded; never admit unverified behaviors."
+  },
+  "budget": {
+    "windows": 6,
+    "allocs_per_window": 250000,
+    "total_allocs": 1500000,
+    "accounting": "Every AST node allocated during S/K reduction, compiled rule substitution copying, demand variable application, and canonical beta-eta normalization is charged equally to total_allocs. Track eval_allocs, canon_allocs, steps, attempts, abstains, wall_sec (perf_counter), cpu_sec (process_time), and serialized library bytes separately."
+  },
+  "seeds": [29101, 29119, 29143, 29167, 29191],
+  "unbiased_evaluation_universe": {
+    "description": "Complete exhaustive mathematical enumeration of eta-normal relevant proper combinators (pure binary trees over {x_0..x_{k-1}} with no residual S/K and every variable x_0..x_{k-1} used at least once). Never exposed to any learner.",
+    "U_core": {"max_arity": 3, "max_leaves": 4, "exact_count": 267},
+    "U_ext": {"max_arity": 4, "max_leaves": 4, "exact_count": 375},
+    "primitive_exhaustion_catalog": "Exact exhaustive raw {S, K} tree enumeration through leaf count 7 (C_6 * 2^7 = 16,896 trees at leaf 7; 20,134 trees total for leaves 1..7).",
+    "U_hard": "U_ext minus all behaviors present in the exact exhaustive raw {S, K} catalog for leaves 1..7."
+  },
+  "arms": {
+    "PRIM_BFS": "Exhaustive raw {S, K} tree enumeration ordered by leaf count (deterministic, no reuse, no compilation).",
+    "PRIM_SAMPLE": "Stochastic raw {S, K} tree sampling across leaf sizes 2..14 (5 seeds, no reuse, no compilation).",
+    "LITERAL_UNIFORM": "Closed-term DAG archive deduplicated by exact canonical beta-eta key, FIFO diagonal pair schedule max(i,j), executed by unfolding to raw {S, K} (deterministic).",
+    "LITERAL_MDL": "Same closed-term DAG archive and unfolded raw {S, K} execution, with exact lazy bucket pair schedule minimizing dl(i) + dl(j) where dl = arity + canon_nf_size (5 tie-break seeds).",
+    "COMPILED_UNIFORM": "Same FIFO schedule as LITERAL_UNIFORM, compiling each verified normal form into an executable schematic rule D_i x_0..x_{k-1} -> N (deterministic).",
+    "COMPILED_PRIMSIZE": "Compiled schematic rules D_i ordered by syntactic unfolded primitive leaf sum prim_leaves(i) + prim_leaves(j) (deterministic).",
+    "COMPILED_MDL": "Compiled schematic rules D_i with exact lazy bucket pair schedule minimizing behavioral description length dl(i) + dl(j) (5 tie-break seeds).",
+    "COMPILED_RANDOM": "Compiled schematic rules D_i with uniform random priority keys sampled per admitted entry into the same bucket range as MDL (5 seeds; FKC-011 selection control).",
+    "COMPILED_MDL_RESET": "Same learner as COMPILED_MDL, reset to {K, S} at the start of every window (6 x 250,000 = 1,500,000 total allocs), credited with union of distinct discoveries across all 6 windows (5 paired seeds)."
+  },
+  "primary_hypotheses": {
+    "H2_primitive_gap": "Median COMPILED_MDL U_hard coverage strictly exceeds both PRIM_BFS and max(PRIM_SAMPLE) by >= 2.0x AND >= 10 distinct combinators at matched total_allocs = 1,500,000.",
+    "H3_consolidation_over_uniform_and_random": "Median COMPILED_MDL U_hard coverage exceeds LITERAL_UNIFORM, COMPILED_UNIFORM, COMPILED_PRIMSIZE, and median COMPILED_RANDOM by >= 1.5x AND >= 10 distinct combinators at matched total_allocs.",
+    "H4_compilation_causal_effect": "Holding scheduling fixed (MDL vs MDL), median COMPILED_MDL U_hard coverage strictly exceeds median LITERAL_MDL at matched total_allocs AND achieves strictly higher U_hard per measured wall-clock second (paired 5/5 wins on both metrics).",
+    "H5a_cross_window_compounding": "COMPILED_MDL beats paired COMPILED_MDL_RESET on U_hard coverage in 5/5 seeds at equal total_allocs, and discovers U_hard combinators with >= 3 cross-window DAG ancestry edges."
+  },
+  "tie_breaking_note": "To isolate scheduling from determinism artifacts, MDL arms receive 5 independent seeds that only shuffle entry order within identical dl buckets; seed 0 in deterministic summary checks uses canonical admission order."
+}
