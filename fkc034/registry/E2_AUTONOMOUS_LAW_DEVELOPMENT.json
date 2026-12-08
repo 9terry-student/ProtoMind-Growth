@@ -1,0 +1,120 @@
+{
+  "study_id": "FKC-034-E2",
+  "title": "Autonomous Discovery, Falsification-Revision, and Consolidation of General Algebraic Laws in Pure {S, K}",
+  "phase": "FKC-034",
+  "foundation": "pure {S, K} combinatory logic, normal-order demand-driven beta-eta reduction",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "confirmatory_seeds": [34123, 34127, 34129, 34141, 34147],
+  "excluded_pilot_seed": 34001,
+  "limits": {
+    "max_steps": 400,
+    "max_allocs": 1200,
+    "max_visits": 4800,
+    "max_arity": 6,
+    "max_lambda_depth": 12,
+    "max_canon_tree": 1200
+  },
+  "weak_nf_classifier_limits": {
+    "max_steps": 800,
+    "max_allocs": 2400,
+    "policy": "A law is classified strictly extensional (eta) ONLY when weak_nf terminates on BOTH unfolded {K, S} sides and produces distinct weak normal forms. Timeouts are labeled weak_undecided and NEVER counted as extensional."
+  },
+  "windows": 6,
+  "window_exec_allocs": 300000,
+  "total_exec_allocs": 1800000,
+  "window_theory_allocs": 60000,
+  "window_direct_and_rev_cap": 50000,
+  "window_meta2_reserved_min": 10000,
+  "total_theory_allocs": 360000,
+  "diagnostic_chain_allocs_per_window": 5000,
+  "stopping_rule": "strict_pre_attempt_hard_cap (allocs + 2 * max_allocs <= target_budget for two-sided symbolic proof)",
+  "theory_mechanism_specification": {
+    "provenance": "HUMAN_SPECIFIED_PRIOR (domain-free syntactic generalization primitives; ZERO combinator names, target identities, or classical inventories)",
+    "max_eq_defs_per_canon_id": 3,
+    "max_witnesses_stored_per_schema": 12,
+    "min_witness_support": 2,
+    "max_pattern_vars_direct": 2,
+    "max_rewrite_steps_subsumption": 6,
+    "max_rewrite_term_size": 32,
+    "candidate_ranking": "(-support_count, psize(lhs), psize(rhs), -nvars, stable_key(lhs), stable_key(rhs))",
+    "revision_rule": "When a 1-var direct conjecture is symbolically refuted, unfold its stored distinct witness IDs once via primary eq_defs; if >= 2 witnesses share an outer head h, propose substituting V0 -> (h, V0) if not previously tested or already proved by T_min.",
+    "meta2_rule": "At each window end, group certified 1-var rules in T_min by unfolding the outer constant head l[0] = (h, u) (checking both constant-r and shared-u-in-r patterns, plus l[1] = (h, u) when l[1] is a compound constant). When >= 2 distinct u support the same 2-var schema, symbolically certify it and run backward subsumption across T_min.",
+    "primitive_axioms_excluded_from_derived_counts": [
+      "((K x0) x1) -> x0",
+      "(((S x0) x1) x2) -> ((x0 x2) (x1 x2))"
+    ],
+    "soundness_verification": [
+      "Independent pure-{K, S} unfolded symbolic proof via eval_demand(..., rules=None, base_level=nvars) for every certified law.",
+      "Randomized ground substitution check (5 ground combinator tuples per law across the bank) confirming 0 behavioral mismatches."
+    ]
+  },
+  "arms": [
+    {"name": "BOUNDED_DL_COMPACT", "seeds": 5, "compiled_exec": true, "lazy_compile_at": 2, "k_cap": 2000, "evict_policy": "dl_compact"},
+    {"name": "LITERAL_DL_COMPACT", "seeds": 5, "compiled_exec": false, "lazy_compile_at": null, "k_cap": 2000, "evict_policy": "dl_compact"},
+    {"name": "UNBOUNDED_LAZY_EXEC", "seeds": 5, "compiled_exec": true, "lazy_compile_at": 2, "k_cap": null, "evict_policy": null},
+    {"name": "LITERAL_PRIMSIZE", "seeds": 5, "compiled_exec": false, "lazy_compile_at": null, "k_cap": null, "evict_policy": null},
+    {"name": "PRIM_BFS", "seeds": 1, "mode": "exhaustive_primitive_bfs_trees", "note": "Identical 1.8M exec_allocs (6 x 300k windows) and 6 x 60k theory_allocs"},
+    {"name": "SHUFFLED_CONJ_CONTROL", "seeds": 5, "mode": "mismatched_rhs_pairing_on_dl_compact_collisions", "note": "Paired with BOUNDED_DL_COMPACT collision stream per window; randomly permutes RHS across unique window collisions using rng(seed * 307 + w) before extracting candidate schemas, identical 6 x 60k theory_allocs."}
+  ],
+  "confirmatory_hypotheses": [
+    {
+      "id": "H2a",
+      "name": "sound_derived_and_extensional_law_discovery",
+      "description": "Repaired BOUNDED_DL_COMPACT autonomously discovers and certifies a substantial set of irreducible non-primitive active-variable algebraic laws, including strictly extensional (eta) laws, with 100% soundness.",
+      "criteria": {
+        "total_soundness_failures_all_arms": {"eq": 0},
+        "total_ground_sub_mismatches_all_arms": {"eq": 0},
+        "n_active_derived_min_per_seed": {"gte": 40, "required_seeds": 5},
+        "n_ext_active_derived_min_per_seed": {"gte": 10, "required_seeds": 5}
+      }
+    },
+    {
+      "id": "H2b",
+      "name": "structured_discovery_beats_shuffled_and_primitive",
+      "description": "Witness-structured anti-unification on BOUNDED_DL_COMPACT beats mismatched shuffled conjectures on irreducible active-variable laws AND beats pure primitive BFS enumeration on deep beyond_SK7 irreducible derived laws.",
+      "criteria": {
+        "vs_shuffled_active_derived_min_ratio_per_seed": {"gte": 5.0, "zero_ctrl_ok_if_treat_gte": 30, "required_seeds": 5},
+        "vs_shuffled_active_derived_min_diff_per_seed": {"gte": 30, "required_seeds": 5},
+        "vs_prim_bfs_beyond_sk7_laws_min_ratio_per_seed": {"gte": 3.0, "zero_ctrl_ok_if_treat_gte": 15, "required_seeds": 5},
+        "vs_prim_bfs_beyond_sk7_laws_min_diff_per_seed": {"gte": 15, "required_seeds": 5}
+      }
+    },
+    {
+      "id": "H2c",
+      "name": "falsification_driven_revision_recovers_laws",
+      "description": "When over-general 1-var conjectures are symbolically refuted, 1-step witness-unfolding revision autonomously recovers valid conditional universal laws with non-trivial precision.",
+      "criteria": {
+        "rev_proved_per_seed": {"gte": 80, "required_seeds": 5},
+        "rev_precision_per_seed": {"gte": 0.10, "required_seeds": 5},
+        "rev_proved_active_per_seed": {"gte": 15, "required_seeds": 5}
+      }
+    },
+    {
+      "id": "H2d",
+      "name": "meta_consolidation_compresses_theory",
+      "description": "Second-order law-to-law anti-unification (meta2) discovers higher-order multi-variable derived laws that retroactively subsume older specific laws, compressing the theory.",
+      "criteria": {
+        "meta2_proved_derived_per_seed": {"gte": 3, "required_seeds": 5},
+        "meta2_subsumed_per_seed": {"gte": 25, "required_seeds": 5},
+        "compression_ratio_total_cert_over_tmin_per_seed": {"gte": 1.80, "required_seeds": 5}
+      }
+    },
+    {
+      "id": "H2e",
+      "name": "compact_organization_expands_law_breadth",
+      "description": "Bounded compact knowledge organization (BOUNDED_DL_COMPACT) yields strictly broader irreducible active-variable laws and deep beyond_SK7 laws than UNBOUNDED_LAZY_EXEC at matched exec and theory budgets.",
+      "criteria": {
+        "vs_lazy_active_derived_min_ratio_per_seed": {"gte": 1.25, "required_seeds": 5},
+        "vs_lazy_active_derived_min_diff_per_seed": {"gte": 15, "required_seeds": 5},
+        "vs_lazy_beyond_sk7_laws_min_ratio_per_seed": {"gte": 1.25, "required_seeds": 5}
+      }
+    }
+  ],
+  "diagnostic_outputs": [
+    "Window-by-window W1..W6 growth, revision, subsumption, and saturation trajectory for every arm.",
+    "Deductive law-to-law chaining (compose) counts and verified examples (separate 5k alloc/window ledger).",
+    "Autonomous behavioral law-equivalence concept classes C_phi (1-hole law templates with >= 3 member combinators).",
+    "Read-only EVALUATOR_ONLY catalog of top multi-variable, strictly extensional, and beyond_SK7 laws on seed 34123."
+  ],
+  "non_independence_disclosure": "H2a, H2b, H2c, H2d, and H2e share the same five BOUNDED_DL_COMPACT runs (seeds [34123..34147]) and constitute a structured decomposition of one law-development trajectory, not five independent datasets."
+}

@@ -1,0 +1,68 @@
+{
+  "study_id": "FKC-034-E3",
+  "title": "Prospective Out-of-Sample Generalization, Representation Simplification, and Online Cost Payback",
+  "phase": "FKC-034",
+  "foundation": "pure {S, K} combinatory logic, normal-order demand-driven beta-eta reduction",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "confirmatory_seeds": [34123, 34127, 34129, 34141, 34147],
+  "excluded_pilot_seed": 34001,
+  "train_windows": [1, 2, 3, 4],
+  "train_exec_allocs": 1200000,
+  "train_theory_allocs": 240000,
+  "eval_windows": [5, 6],
+  "eval_exec_allocs": 600000,
+  "strict_dd_probe_allocs": 300000,
+  "rewrite_eval_limits": {
+    "max_steps": 6,
+    "max_term_size": 32,
+    "allow_unfold": true,
+    "note": "ALL baseline and treatment rewrite engines share the exact same eq_defs^(1..4) table, max_steps, and max_term_size."
+  },
+  "e3a_baselines": [
+    "GROUND_LOOKUP (exact memorized W1-W4 canonical pairs -> 0% on strictly unseen pairs)",
+    "PRIM_REWRITE (K x y -> x and S x y z -> (x z)(y z) with identical eq_defs^(1..4) unfolding)",
+    "PRIM_PLUS_CONST (PRIM_REWRITE + W1-W4 certified constant-absorption laws where RHS has 0 vars)",
+    "DIRECT_ONLY (PRIM_REWRITE + W1-W4 direct-only laws excluding revised and meta2 laws)",
+    "FULL_THEORY (PRIM_REWRITE + full frozen W1-W4 T_min)",
+    "ACTIVE_DERIVED_ONLY (non-primitive W1-W4 active-variable derived laws only)"
+  ],
+  "confirmatory_hypotheses": [
+    {
+      "id": "H3a",
+      "name": "prospective_unseen_collision_explanation",
+      "description": "Frozen W1-W4 T_min of BOUNDED_DL_COMPACT prospectively explains strictly unseen W5-W6 ground collisions with zero false positives, beating strong PRIM_REWRITE and providing nontrivial extra explanation specifically from active-variable (non-constant) derived laws.",
+      "criteria": {
+        "false_positives_on_unseen_w56_novels_all_seeds": {"eq": 0},
+        "full_minus_prim_frac_per_seed": {"gte": 0.03, "required_seeds": 5},
+        "full_minus_prim_count_per_seed": {"gte": 200, "required_seeds": 5},
+        "full_minus_prim_plus_const_count_per_seed": {"gte": 50, "required_seeds": 5}
+      }
+    },
+    {
+      "id": "H3b",
+      "name": "law_guided_derivation_simplification",
+      "description": "Frozen W1-W4 T_min rewrites strictly unseen W5-W6 candidate compositions into strictly smaller equivalent combinator AST terms (fewer prim_leaves) beyond what PRIM_REWRITE achieves, with zero semantic mismatches.",
+      "criteria": {
+        "semantic_mismatches_all_seeds": {"eq": 0},
+        "extra_strictly_simplified_beyond_prim_per_seed": {"gte": 25, "required_seeds": 5}
+      }
+    },
+    {
+      "id": "H3c",
+      "name": "online_law_shortcut_total_cost_payback",
+      "description": "Short-horizon discovery-efficiency test: resuming from frozen W4 BOUNDED_DL_COMPACT, skipping predicted duplicates online while charging full W1-W4 theory_allocs plus per-pair rewrite steps against the 1.8M total budget beats direct unguided execution on final u_hard_adm. Evaluated strictly separately from knowledge-development hypotheses.",
+      "criteria": {
+        "online_skip_wrong_predictions_all_seeds": {"eq": 0},
+        "charged_minus_direct_u_hard_adm_per_seed": {"gte": 3, "required_seeds": 5},
+        "charged_minus_direct_u_hard_adm_med": {"gte": 3}
+      }
+    }
+  ],
+  "diagnostic_outputs": [
+    "E3a prospective explanation on ALL 4 object arms (BOUNDED_DL_COMPACT, LITERAL_DL_COMPACT, UNBOUNDED_LAZY_EXEC, LITERAL_PRIMSIZE) plus PRIM_BFS.",
+    "E3a frozen strict derived x derived probe (300k allocs, 0 K/S pairs) unseen collision explanation.",
+    "E3a shared cross-arm canonical key-indexed W5-W6 collision corpus explanation (identical test equations across all arms).",
+    "E3c ONLINE_LAW_SKIP_AMORTIZED upper bound (uncharged W1-W4 theory cost, full 600k W5-W6 exec_allocs) and wall-clock time comparison."
+  ],
+  "non_independence_disclosure": "H3a, H3b, and H3c evaluate the frozen W1-W4 state and theory of the same five BOUNDED_DL_COMPACT runs (seeds [34123..34147]) from E2. H3c tests short-horizon efficiency payback independently of H2a-e and H3a-b."
+}

@@ -1,0 +1,84 @@
+{
+  "study_id": "FKC-034-E1",
+  "title": "Structural Integrity Restoration (FKC-033 P2-3) and Paired Sensitivity Analysis",
+  "phase": "FKC-034",
+  "parent_phase": "FKC-033",
+  "parent_frozen_code_commit": "b18342d0f4ee4618f219d0196acc4a8ce0eeb60c",
+  "parent_final_commit": "a2822daa03894077be6eb3b048cf7089e2205b6a",
+  "parent_archive_path_readonly": "fkc033/results/run.zip",
+  "parent_archive_sha256": "03e7be3655551d71afe9345382af69170bae8922c510f411cd4f90a246dbf7b4",
+  "foundation": "pure {S, K} combinatory logic, normal-order demand-driven beta-eta reduction",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "retroactive_policy": "NEVER modify frozen FKC-033 verdicts or artifacts; store repaired sensitivity results separately in fkc034/results/.",
+  "paired_seeds_from_fkc033": [33107, 33113, 33119, 33149, 33151],
+  "excluded_pilot_seed": 33001,
+  "limits": {
+    "max_steps": 400,
+    "max_allocs": 1200,
+    "max_visits": 4800,
+    "max_arity": 6,
+    "max_lambda_depth": 12,
+    "max_canon_tree": 1200
+  },
+  "windows": 6,
+  "window_allocs": 300000,
+  "total_exec_allocs": 1800000,
+  "stopping_rule": "strict_pre_attempt_hard_cap (exec_allocs + max_allocs <= target_budget)",
+  "structural_fix_specification": {
+    "name": "unified_three_state_executable_dependency_refcounting",
+    "states": {
+      "0_DEAD": "not active, uncomp_ref == 0, comp_ref == 0, rules[u] is None, zero outgoing refs",
+      "1_UNCOMP": "(active or uncomp_ref > 0) and comp_ref == 0 and rules[u] is None; holds uncomp_ref on distinct parents in {left, right} >= 2",
+      "2_COMP": "rules[u] is not None and (active or comp_ref > 0); holds comp_ref on distinct compiled refs v >= 2 in rules[u][1]"
+    },
+    "eager_admit_pin": "Temporarily increment comp_ref on raw_pair ('D', v) deps before _admit_bounded eviction when compiling on admission.",
+    "retention_accounting": "effective_retention_nodes = active_retention_nodes + 2 * tombstone_uncomp_count + 2 * tombstone_comp_count + tombstone_comp_raw_nodes",
+    "verification": [
+      "Independent full transitive BFS from active_ids at end of every window W1..W6 checking zero dangling ('D', v), zero leaked dead rules, exact uncomp/comp tombstone counts and raw_nodes.",
+      "Runtime dangling-rule guard confirming zero encounters of ('D', v) with rules[v] is None during eval_demand."
+    ]
+  },
+  "arms": [
+    {"name": "BOUNDED_DL_COMPACT", "compiled_exec": true, "lazy_compile_at": 2, "k_cap": 2000, "evict_policy": "dl_compact", "evicting_compiled": true},
+    {"name": "BOUNDED_DUAL_TIER", "compiled_exec": true, "lazy_compile_at": 2, "k_cap": 2000, "evict_policy": "dual_tier", "core_frac": 0.75, "evicting_compiled": true},
+    {"name": "BOUNDED_BACKBONE_TENURED", "compiled_exec": true, "lazy_compile_at": 2, "k_cap": 2000, "evict_policy": "backbone_tenured", "tenure_grace": 500, "evicting_compiled": true},
+    {"name": "BOUNDED_FIFO_RECENT", "compiled_exec": true, "lazy_compile_at": 2, "k_cap": 2000, "evict_policy": "fifo_recent", "evicting_compiled": true},
+    {"name": "BOUNDED_RANDOM_EVICT", "compiled_exec": true, "lazy_compile_at": 2, "k_cap": 2000, "evict_policy": "random_evict", "evicting_compiled": true},
+    {"name": "BOUNDED_STATIC_SMALL", "compiled_exec": true, "lazy_compile_at": 2, "k_cap": 2000, "evict_policy": "static_small", "evicting_compiled": false},
+    {"name": "UNBOUNDED_LAZY_EXEC", "compiled_exec": true, "lazy_compile_at": 2, "k_cap": null, "evict_policy": null, "evicting_compiled": false},
+    {"name": "LITERAL_DL_COMPACT", "compiled_exec": false, "lazy_compile_at": null, "k_cap": 2000, "evict_policy": "dl_compact", "evicting_compiled": false}
+  ],
+  "diagnostic_probes": {
+    "paired_fkc033_delta_table": "Exact per-seed and median deltas (repaired - frozen_fkc033) for lambda_depth abstains, u_hard_adm, u5_a4_gen, bsk7_gen, rel_ge6_gen, rel_ge8_gen, attempts, peak_effective_retention_nodes, tombstone_uncomp_count, tombstone_comp_count, tombstone_comp_raw_nodes.",
+    "e3a_sensitivity_probe_allocs": 300000,
+    "e3a_sensitivity_arms": ["BOUNDED_DL_COMPACT", "LITERAL_DL_COMPACT", "BOUNDED_DUAL_TIER", "BOUNDED_STATIC_SMALL", "UNBOUNDED_LAZY_EXEC"]
+  },
+  "confirmatory_hypotheses": [
+    {
+      "id": "H1a",
+      "name": "transitive_integrity_and_artifact_elimination",
+      "description": "Unified 3-state dependency refcounting eliminates all dangling compiled references and leaked dead rules across all 25 evicting compiled runs and cuts P2-3 lambda_depth abstains by >= 90% on heavily confounded arms.",
+      "criteria": {
+        "integrity_all_windows_ok_count": {"eq": 25, "out_of": 25},
+        "total_dangling_refs_across_25_runs": {"eq": 0},
+        "total_leaked_dead_rules_across_25_runs": {"eq": 0},
+        "total_runtime_dangling_hits_across_25_runs": {"eq": 0},
+        "random_evict_lambda_depth_med_reduction_frac": {"gte": 0.90},
+        "fifo_recent_lambda_depth_med_reduction_frac": {"gte": 0.90},
+        "dl_compact_lambda_depth_max_per_seed": {"lte": 15, "required_seeds": 5}
+      }
+    },
+    {
+      "id": "H1b",
+      "name": "sensitivity_order_and_memory_stability",
+      "description": "After fixing P2-3 and charging full compiled-tombstone storage, BOUNDED_DL_COMPACT retains its u_hard_adm and >= 60% peak memory advantages over UNBOUNDED_LAZY_EXEC and its cross-policy lead over repaired RANDOM and FIFO.",
+      "criteria": {
+        "dl_minus_lazy_u_hard_adm_per_seed": {"gte": 10, "required_seeds": 5},
+        "dl_vs_lazy_peak_eff_retention_savings_frac_per_seed": {"gte": 0.60, "required_seeds": 5},
+        "dl_minus_random_u_hard_adm_per_seed": {"gte": 15, "required_seeds": 5},
+        "dl_minus_fifo_u_hard_adm_per_seed": {"gte": 15, "required_seeds": 5}
+      }
+    }
+  ],
+  "non_independence_disclosure": "H1a and H1b evaluate the same 5 paired seeds [33107..33151] of repaired bounded arms; H1b is a sensitivity stability check against frozen FKC-033, not a new independent discovery dataset."
+}
