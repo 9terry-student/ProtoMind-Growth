@@ -1,0 +1,117 @@
+{
+  "study_id": "FKC-038-E1",
+  "title": "Hardened 4-Valued Verifier v1.2.0 (m1-m8 Structural Remediation), Lambda/SK Round-Trip Audit, and Read-Only Re-Audit of Frozen FKC-037 & FKC-036 IPC",
+  "phase": "FKC-038",
+  "core_package": "protomind_core",
+  "core_version": "1.2.0",
+  "parent_phase": "FKC-037",
+  "parent_final_commit": "16fb0ac0e3844e498e6f6345498c3d0fe6e8fd78",
+  "parent_frozen_code_commit": "0bd9399ed7a2ad1c5cdaec1d7d6d1c99013063fa",
+  "parent_archive_path_readonly": "fkc037/results/run.zip",
+  "parent_archive_sha256": "aef5fcd4fa7fc2ad95e2e583de836379b4a440bc23df09bf4eb0cad6ce53ae2c",
+  "fkc036_archive_path_readonly": "fkc036/results/run.zip",
+  "fkc036_archive_sha256": "e4c76e6bbc584139d140b7e036cc41b305b426fc46356b6ad81023a29749a54d",
+  "foundation": "pure {S, K} combinatory logic (untyped lambda-beta-eta, weak combinatory equality CL_w; independent IPC(->) type checker kept strictly separate for audit only)",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "review_remediations_targeted": ["m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "D2", "D3"],
+  "four_valued_outcomes": {
+    "PROVED": "Formally certified valid via normal-form identity, weak normal-form identity, sound IPC(->) type replay (exact principal or valid substitution instance), or structural contextual rewrite trace over unconditionally re-verified laws.",
+    "REFUTED": "Genuine mathematical/semantic refutation: distinct lambda-beta-eta normal forms, DAG node canonical key mismatch against verified normal form, or IPC(->) claimed type that is NOT a substitution instance of the replayed principal type.",
+    "INVALID_EVIDENCE": "Unsound or malformed proof artifact (does NOT certify semantic falsehood): missing lemma_db, wrong rewrite path, nonlinear variable mismatch, missing or extra substitution variable, unbound fresh RHS variable, forged/unverified law ID, wrong RHS replacement, float/bool path bit, empty trace for distinct terms, cyclic/dangling/malformed DAG dependency, child of invalid/refuted DAG parent, malformed IPC RPN, or non-principal IPC instance when require_principal=True.",
+    "UNRESOLVED": "Resource bound (max_steps, max_depth, max_ops, recursion) reached without normal form, or DAG child of an UNRESOLVED parent (when neither parent is invalid/refuted). Never conflated with REFUTED or INVALID_EVIDENCE."
+  },
+  "control_battery": {
+    "semantic_refuted_controls": {
+      "corrupted_ipc_lemma_wrong_claimed_type": {"status": "REFUTED", "reason": "prim_type_mismatch"},
+      "corrupted_ipc_k_claiming_id_non_instance": {"status": "REFUTED", "reason": "prim_type_mismatch"},
+      "corrupted_db_open_law_non_equal_rhs": {"status": "REFUTED", "reason": "nf_distinct"},
+      "corrupted_dag_wrong_canonical_key": {"status": "REFUTED", "reason": "canonical_key_mismatch"}
+    },
+    "invalid_evidence_controls": {
+      "corrupted_ipc_lemma_malformed_rpn": {"status": "INVALID_EVIDENCE", "reason": "prim_rpn_invalid"},
+      "ipc_non_principal_strict_mode_rejected": {"status": "INVALID_EVIDENCE", "reason": "prim_non_principal_instance"},
+      "corrupted_rewrite_wrong_context_path": {"status": "INVALID_EVIDENCE", "reason": "lhs_redex_mismatch"},
+      "corrupted_rewrite_nonlinear_var_mismatch": {"status": "INVALID_EVIDENCE", "reason": "lhs_redex_mismatch"},
+      "corrupted_rewrite_forged_refuted_law_id": {"status": "INVALID_EVIDENCE", "reason": "referenced_law_not_proved"},
+      "corrupted_rewrite_false_law_labeled_proved": {"status": "INVALID_EVIDENCE", "reason": "referenced_law_not_proved"},
+      "corrupted_rewrite_wrong_rhs_replacement": {"status": "INVALID_EVIDENCE", "reason": "final_term_mismatch"},
+      "corrupted_rewrite_unbound_fresh_rhs_var": {"status": "INVALID_EVIDENCE", "reason": "unbound_fresh_rhs_var"},
+      "corrupted_rewrite_float_path_bit": {"status": "INVALID_EVIDENCE", "reason": "invalid_path"},
+      "corrupted_rewrite_extra_subst_var_m2": {"status": "INVALID_EVIDENCE", "reason": "extra_subst_var"},
+      "infer_witness_missing_lemma_db_m1": {"status": "INVALID_EVIDENCE", "reason": "missing_lemma_db_for_law_recheck"},
+      "shared_law_cache_cross_list_m8": {"status": "INVALID_EVIDENCE", "reason": "referenced_law_not_proved"},
+      "shared_law_cache_cross_env_m8": {"status": "INVALID_EVIDENCE", "reason": "referenced_law_not_proved"},
+      "corrupted_dag_cycle": {"status": "INVALID_EVIDENCE", "reason": "dag_cycle"},
+      "corrupted_dag_dangling_parent": {"status": "INVALID_EVIDENCE", "reason": "missing_parent"}
+    },
+    "valid_soundness_controls": {
+      "ipc_valid_non_principal_instance_m4": {"status": "PROVED", "reason": "proved_instance"},
+      "infer_witness_forged_proved_law_rejected_m1": {"status": "UNRESOLVED", "reason": "no_single_step_witness_found"}
+    },
+    "divergence_boundary_via_open_equiv_must_be_unresolved": [
+      "omega_self_application_vs_id",
+      "m_applied_to_triple_self_applicator_vs_id",
+      "dag_child_of_unresolved_parent_m3"
+    ],
+    "diverging_context_rewrites_must_be_nf_unresolved_and_indep_struct_proved_weak": [
+      "M_T_omega_to_M_omega",
+      "T_omega_Kx0_to_Kx0_omega"
+    ]
+  },
+  "engine_equivalence_check": {
+    "target": "Compare protomind_core.sk_engine.eval_demand against readonly fkc031.sk_core.eval_demand on: (1) all 20,134 {K,S} binary trees (1..7 leaves -> 1,261 RawSK_{<=7} keys), (2) all 375 U_ext keys x 2 (open body + {S,K} translation), and (3) 500 deterministic multi-depth derived-tool rule applications with both need_raw=True and need_raw=False.",
+    "derived_tool_cases": 500,
+    "derived_tool_rng_seed": 38901,
+    "allowed_mismatches": 0
+  },
+  "m7_inner_lambda_roundtrip_check": {
+    "description": "Verify de Bruijn level inner-lambda formatting (_format_canon_lambda) and bracket abstraction (key_to_sk_term) across single-binder, multi-binder (k=2,3), and nested inner-lambda canonical keys (including eid=1688, eid=2463, eid=1564 from FKC-037 plus multi-nested synthetic keys).",
+    "min_cases": 12,
+    "allowed_failures": 0
+  },
+  "fkc037_separate_reaudit": {
+    "modifies_fkc037": false,
+    "expected_run_zip_sha256": "aef5fcd4fa7fc2ad95e2e583de836379b4a440bc23df09bf4eb0cad6ce53ae2c",
+    "expected_total_dag_nodes": 10573,
+    "expected_e3_t_min_laws": 3082,
+    "expected_e4_online_traces": 734,
+    "expected_fkc036_ipc_lemmas": 588
+  },
+  "confirmatory_hypotheses": [
+    {
+      "id": "H1a",
+      "name": "verifier_v1_2_structural_hardening_isolation_and_roundtrip",
+      "description": "Standalone protomind_core v1.2.0 has zero fkc* imports, verifier.py imports only stdlib (enum, json), lazy __init__.py keeps core/sk_engine unloaded when importing verifier, sk_engine matches fkc031 with 0 mismatches across RawSK_{<=7}, U_ext, and 500 derived-tool rules (need_raw=True/False), all 26 executable 4-valued controls (including m1, m2, m3, m4, m8) return exact expected status and reason tags, and all m7 inner-lambda format/SK round-trip checks pass with 0 failures.",
+      "criteria": {
+        "core_fkc_import_violations": {"eq": 0},
+        "verifier_non_stdlib_imports": {"eq": 0},
+        "lazy_import_keeps_core_unloaded": {"eq": true},
+        "engine_equiv_total_mismatches": {"eq": 0},
+        "semantic_refuted_exact_matches": {"eq": 4, "out_of": 4},
+        "invalid_evidence_exact_matches": {"eq": 15, "out_of": 15},
+        "valid_soundness_exact_matches": {"eq": 2, "out_of": 2},
+        "divergence_boundary_unresolved": {"eq": 3, "out_of": 3},
+        "diverging_rewrites_nf_unresolved_and_indep_struct_weak": {"eq": 2, "out_of": 2},
+        "m7_inner_lambda_roundtrip_failures": {"eq": 0}
+      }
+    },
+    {
+      "id": "H1b",
+      "name": "separate_readonly_reaudit_of_fkc037_and_fkc036_ipc",
+      "description": "Under hardened verifier v1.2.0, frozen FKC-037 archive (run.zip SHA-256 unchanged) has 10,573/10,573 DAG nodes PROVED, 3,082/3,082 E3 strict d x d laws PROVED (0 K/S), and 734/734 E4 online rewrite traces PROVED (mandatory lemma_db, exact substitution keys, content-keyed cache); frozen FKC-036 IPC archive has 588/588 lemmas PROVED separately.",
+      "criteria": {
+        "fkc037_archive_sha256_matches": {"eq": true},
+        "fkc037_dag_nodes_proved": {"eq": 10573},
+        "fkc037_dag_nodes_not_proved": {"eq": 0},
+        "fkc037_e3_laws_proved": {"eq": 3082},
+        "fkc037_e3_laws_not_proved": {"eq": 0},
+        "fkc037_e3_laws_prim_ks_violations": {"eq": 0},
+        "fkc037_e4_traces_proved": {"eq": 734},
+        "fkc037_e4_traces_not_proved": {"eq": 0},
+        "fkc036_archive_sha256_matches": {"eq": true},
+        "fkc036_ipc_lemmas_proved": {"eq": 588},
+        "fkc036_ipc_lemmas_not_proved": {"eq": 0}
+      }
+    }
+  ]
+}

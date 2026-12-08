@@ -1,0 +1,90 @@
+{
+  "study_id": "FKC-038-E3",
+  "title": "Extended 32-Period Autonomous Expansion (2.4M Allocs), Multi-Split Checkpoint Continuation, and Three-Way Saturation Decomposition",
+  "phase": "FKC-038",
+  "core_package": "protomind_core",
+  "core_version": "1.2.0",
+  "foundation": "untyped pure {S, K} combinatory logic (zero evaluator input during learning)",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "seeds": [38011, 38039, 38047, 38053, 38069, 38083, 38113],
+  "excluded_pilot_seeds": [38003],
+  "alpha": 0.015625,
+  "statistical_test": "exact one-sided Wilcoxon signed-rank (zeros dropped, average_rank for ties)",
+  "extended_config": {
+    "periods": 32,
+    "checkpoint_splits_after_periods": [8, 16, 24],
+    "allocs_per_period": 75000,
+    "total_exec_allocs": 2400000,
+    "max_consec_cached_eps": 20000,
+    "alloc_parity_tolerance": 2400,
+    "horizon_default": 9,
+    "horizon_relaxed": 11,
+    "horizon_no_reuse": 21,
+    "no_reuse_horizon_rationale": "Pilot seed 38003 showed H=17 primitive-only entered >115s quadratic cache-hit loops before P32, whereas H=21 completes all 32 periods (2.4M allocs) cleanly in ~25s without cache stalling.",
+    "tool_schedule_fixed36": [8, 6, 4, 4, 2, 2, 2, 0, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "tool_schedule_cont68":  [8, 6, 4, 4, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0],
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05,
+    "flush_final_batch": true
+  },
+  "arms": [
+    {"name": "FIXED36_H9_SURV",  "policy_mode": "survival", "policy_retain": true,  "expand": true,  "extract_mode": "compact_rel", "horizon": 9,  "schedule": "fixed36"},
+    {"name": "CONT68_H9_SURV",   "policy_mode": "survival", "policy_retain": true,  "expand": true,  "extract_mode": "compact_rel", "horizon": 9,  "schedule": "cont68"},
+    {"name": "FIXED36_H11_SURV", "policy_mode": "survival", "policy_retain": true,  "expand": true,  "extract_mode": "compact_rel", "horizon": 11, "schedule": "fixed36"},
+    {"name": "FIXED36_H9_UNIF",  "policy_mode": "uniform",  "policy_retain": false, "expand": true,  "extract_mode": "compact_rel", "horizon": 9,  "schedule": "fixed36"},
+    {"name": "NO_REUSE_H21",     "policy_mode": "uniform",  "policy_retain": false, "expand": false, "extract_mode": "none",        "horizon": 21, "schedule": "none"}
+  ],
+  "checkpoint_continuation_parity": {
+    "seed": 38011,
+    "arms_checked": ["FIXED36_H9_SURV", "CONT68_H9_SURV", "FIXED36_H9_UNIF"],
+    "splits_after_periods": [8, 16, 24],
+    "requirement": "Bit-exact equivalence between uninterrupted P1..P32 run and P1..P8 -> JSON -> P9..P16 -> JSON -> P17..P24 -> JSON -> P25..P32 reload, matching policy_state_digest and clock-stripped final checkpoint SHA-256."
+  },
+  "endogenous_trajectory_config": {
+    "arms": ["FIXED36_H9_SURV", "CONT68_H9_SURV"],
+    "snapshots": [8, 16, 24, 32],
+    "indep_ground_sub_audit_per_seed_p32": 40
+  },
+  "three_way_saturation_observables": {
+    "operational": ["cache_hit_rate", "unique_evals_per_block", "allocs_per_eval", "abstain_rate", "abstain_reasons", "collision_rate", "stop_reasons"],
+    "evaluator_panel": ["u_hard", "u_hard_typable", "u_hard_untypable", "u5_a3", "raw_sk_7_coverage"],
+    "substantive_mathematical": ["beyond_sk7", "intrinsic_struct_sigs", "max_and_quantile_dl", "max_inner_lam_depth", "behavioral_taxonomy", "max_and_mean_reuse_depth", "push_gini_and_entropy", "endogenous_law_counts", "pairwise_jaccard_beyond_sk7"]
+  },
+  "confirmatory_hypotheses": [
+    {
+      "id": "H3a",
+      "name": "extended_32p_checkpoint_integrity_post_p16_growth_and_divergence",
+      "description": "Over 32 developmental periods (2.4M allocs) with live P8->P16->P24->P32 JSON checkpoint continuation, 3/3 checked modes resume bit-identically, 0 promoted/u_hard DAGs fail independent verification, exec_allocs spread <= 2,400, FIXED36_H9_SURV continues expanding past FKC-037's P16 horizon on both beyond_SK7 and u_hard, remains corpus-divergent from NO_REUSE_H21 (Jaccard < 0.15 on 7/7 seeds), and outperforms both FIXED36_H9_UNIF and NO_REUSE_H21 on P32 u_hard.",
+      "criteria": {
+        "checkpoint_parity_exact_all_3_modes": {"eq": 3, "out_of": 3},
+        "indep_promoted_dag_not_proved_all_arms": {"eq": 0},
+        "indep_u_hard_dag_not_proved_all_arms": {"eq": 0},
+        "dangling_or_cyclic_errors_all_arms": {"eq": 0},
+        "all_arms_exec_alloc_spread_le_tol": {"max_spread": 2400, "all_seeds": true},
+        "p32_endo_laws_not_proved": {"eq": 0},
+        "p32_endo_laws_prim_ks_violations": {"eq": 0},
+        "p32_ground_sub_dag_errors_m5": {"eq": 0},
+        "p32_ground_sub_refuted": {"eq": 0},
+        "fixed36_p32_minus_p16_beyond_sk7": {"per_seed_min": 2000, "min_seeds": 7, "out_of": 7},
+        "fixed36_p32_minus_p16_u_hard_gt_0": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "fixed36_p32_minus_p16_u_hard_p": {"le": 0.015625},
+        "jaccard_fixed36_vs_no_reuse_lt_0_15": {"per_seed_max": 0.15, "min_seeds": 7, "out_of": 7},
+        "fixed36_minus_unif_p32_u_hard": {"per_seed_min": 6, "min_seeds": 6, "out_of": 7},
+        "fixed36_minus_unif_p32_u_hard_p": {"le": 0.015625},
+        "fixed36_minus_no_reuse_p32_u_hard": {"per_seed_min": 6, "min_seeds": 6, "out_of": 7},
+        "fixed36_minus_no_reuse_p32_u_hard_p": {"le": 0.015625}
+      }
+    },
+    {
+      "id": "H3b",
+      "name": "continued_tool_promotion_late_stage_expansion_open_test",
+      "description": "Open test of whether continuing compact_rel promotion through P28 (CONT68_H9_SURV, 68 tools) beats fixed P12 stopping (FIXED36_H9_SURV, 36 tools) on late-stage P25-P32 marginal beyond_SK7 growth AND P32 mean reuse depth. NOT_SUPPORTED is explicitly valid if 36 tools already suffices.",
+      "criteria": {
+        "cont68_minus_fixed36_p25_32_beyond_sk7_gt_0": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "cont68_minus_fixed36_p25_32_beyond_sk7_p": {"le": 0.015625},
+        "cont68_minus_fixed36_mean_reuse_depth_gt_0": {"per_seed_min": 0.0001, "min_seeds": 6, "out_of": 7},
+        "cont68_minus_fixed36_mean_reuse_depth_p": {"le": 0.015625}
+      }
+    }
+  ]
+}
