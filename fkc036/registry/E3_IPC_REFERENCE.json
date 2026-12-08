@@ -1,0 +1,63 @@
+{
+  "study_id": "FKC-036-E3",
+  "title": "Independent Curry-Howard IPC(->) Reference Replication (No Heterogeneous Fusion)",
+  "phase": "FKC-036",
+  "parent_phase": "FKC-035",
+  "parent_final_commit": "83cbeb85bec653955a47a689f8d2f8d0055d8931",
+  "foundation": "pure {K, S, MP} Curry-Howard principal types IPC(->) — kept strictly separate from untyped E2 (zero fusion)",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "seeds": [36107, 36109, 36131, 36137, 36151, 36161, 36187],
+  "excluded_pilot_seeds": [36001],
+  "stack_machine_config": {
+    "primitive_axioms": {
+      "K": [0, [1, 0]],
+      "S": [[0, [1, 2]], [[0, 1], [0, 2]]]
+    },
+    "max_type_nodes": 45,
+    "generations": 6,
+    "iters_per_gen": 6,
+    "eps_per_iter_short": 256,
+    "horizon_short": 9,
+    "total_step_budget": 82944,
+    "horizon_long_no_reuse": 19,
+    "eps_per_iter_long_no_reuse": 121,
+    "lemma_add_schedule": [10, 6, 5, 4, 3, 0],
+    "total_extracted_lemmas": 28,
+    "policy_reset_each_generation": true,
+    "policy_epsilon_explore": 0.15,
+    "policy_iter_decay": 0.5,
+    "policy_backoff_weights": {
+      "marginal": 1.0,
+      "stack_sig": 2.0,
+      "goal_sig": 3.0,
+      "stack_x_goal_sig": 10.0,
+      "stack_x_exact_goal": 50.0
+    }
+  },
+  "primary_metric_definition": "strict_mg_beyond_raw7: count of discovered most-general theorems NOT subsumed (under first-order type-variable substitution) by any element of raw_ipc_7 (fixes FKC-035 Disclosure #1).",
+  "arms": [
+    {"name": "IPC_HINDSIGHT_HIGH_REPROV", "use_policy": true, "shuffle_goal": false, "expand": true, "extract_mode": "high_reprov_mg", "horizon": 9},
+    {"name": "IPC_HINDSIGHT_LOW_REPROV", "use_policy": true, "shuffle_goal": false, "expand": true, "extract_mode": "low_reprov_mg", "horizon": 9},
+    {"name": "IPC_UNIFORM_HIGH_REPROV", "use_policy": false, "shuffle_goal": false, "expand": true, "extract_mode": "high_reprov_mg", "horizon": 9},
+    {"name": "IPC_NO_REUSE_LONG", "use_policy": false, "shuffle_goal": false, "expand": false, "extract_mode": "none", "horizon": 19}
+  ],
+  "secondary_diagnostics": [
+    "Paired delta IPC_HINDSIGHT_HIGH_REPROV minus IPC_HINDSIGHT_LOW_REPROV on strict_mg_beyond_raw7 (fresh-seed check of FKC-035 H1c inversion)",
+    "Paired delta IPC_HINDSIGHT_HIGH_REPROV minus IPC_UNIFORM_HIGH_REPROV on strict_mg_beyond_raw7 (isolates hindsight value inside IPC(->))"
+  ],
+  "confirmatory_hypotheses": [
+    {
+      "id": "H3a",
+      "name": "ipc_independent_reference_expansion",
+      "description": "Independent of untyped E2, 100% of extracted IPC(->) lemmas independently verify as PROVED (with genuine corrupted negative control REFUTED), and both hindsight and uniform library-reusing arms expand strictly non-subsumed mg_beyond_raw7 over matched-step IPC_NO_REUSE_LONG.",
+      "criteria": {
+        "indep_ipc_lemmas_not_proved_all_arms": {"eq": 0},
+        "genuine_ipc_negative_control_refuted": {"eq": true},
+        "hindsight_high_minus_no_reuse_strict_gte_150_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_hindsight_vs_no_reuse": {"lte": 0.015625},
+        "uniform_high_minus_no_reuse_strict_gte_50_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_uniform_vs_no_reuse": {"lte": 0.015625}
+      }
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "study_id": "FKC-036-E1",
+  "title": "Three-Valued Structural and Semantic Verification plus Separate Read-Only Re-Audit of Frozen FKC-035",
+  "phase": "FKC-036",
+  "parent_phase": "FKC-035",
+  "parent_final_commit": "83cbeb85bec653955a47a689f8d2f8d0055d8931",
+  "parent_frozen_code_commit": "6a26484f81026562682ab2de8e952c994f858476",
+  "parent_archive_path_readonly": "fkc035/results/run.zip",
+  "parent_archive_sha256": "3d87019c1ea3f6f0229a51a86d16c52b695065936630e3f3f9e89b1e9d6cf37b",
+  "foundation": "pure {S, K} combinatory logic (untyped lambda-beta-eta, weak combinatory equality CL_w, and Curry-Howard IPC(->))",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "three_valued_outcomes": {
+    "PROVED": "Mathematically certified valid via normal-form identity, weak normal-form identity, or sound structural contextual proof trace (PROVED_STRUCTURAL_WEAK / PROVED_STRUCTURAL_BETA_ETA).",
+    "REFUTED": "Mathematically certified invalid via distinct normal forms, typing/occurs-check failure, dangling/cyclic DAG dependency, or structural rewrite rule/substitution/path/variable violation.",
+    "UNRESOLVED": "Resource cap (step_limit, depth_limit, alloc_limit, recursion_limit) reached without normal form and without a structural proof trace. Never conflated with REFUTED."
+  },
+  "congruence_theorem_statement": {
+    "weak_beta": "If l =_w r in weak combinatory logic (or lambda-beta), then for every capture-free substitution sigma over first-order open terms and every applicative context C[.], C[sigma(l)] =_w C[sigma(r)], independent of whether C[sigma(l)] normalizes.",
+    "extensional_beta_eta": "If l =_{beta-eta} r in lambda-beta-eta, then for every capture-free substitution sigma and every applicative context C[.], C[sigma(l)] =_{beta-eta} C[sigma(r)], independent of whether C[sigma(l)] normalizes."
+  },
+  "control_battery": {
+    "negative_controls_must_refute": [
+      "corrupted_ipc_lemma_via_verify_ipc_lemma_library",
+      "corrupted_db_open_law_non_equal_rhs",
+      "corrupted_rewrite_wrong_context_path",
+      "corrupted_rewrite_nonlinear_var_mismatch",
+      "corrupted_rewrite_forged_unverified_law_id",
+      "corrupted_rewrite_wrong_rhs_replacement",
+      "corrupted_rewrite_unbound_fresh_rhs_var",
+      "corrupted_dag_dangling_or_cyclic_parent"
+    ],
+    "divergence_boundary_must_be_unresolved_under_nf": [
+      "omega_self_application",
+      "m_applied_to_triple_self_applicator"
+    ],
+    "diverging_context_rewrites_must_be_nf_unresolved_and_struct_proved_weak": [
+      "M_T_omega_to_M_omega",
+      "T_omega_Kx0_to_Kx0_omega"
+    ]
+  },
+  "engine_equivalence_check": {
+    "target": "Compare standalone protomind_core.sk_engine.eval_demand against readonly fkc031.sk_core.eval_demand on all 1261 canonical expressions of RawSK_{<=7} (plus 375 U_ext keys).",
+    "allowed_mismatches": 0
+  },
+  "fkc035_separate_reaudit": {
+    "modifies_fkc035": false,
+    "expected_run_zip_sha256": "3d87019c1ea3f6f0229a51a86d16c52b695065936630e3f3f9e89b1e9d6cf37b",
+    "expected_e1_lemmas": 1176,
+    "expected_e2_dag_nodes": 1812,
+    "expected_e3a_laws": 3346,
+    "expected_e3c_pairs": 21
+  },
+  "confirmatory_hypotheses": [
+    {
+      "id": "H1a",
+      "name": "three_valued_verifier_soundness_and_isolation",
+      "description": "Standalone protomind_core has zero fkc* imports, verifier.py imports only stdlib, sk_engine matches fkc031 on RawSK_{<=7}, all 8 adversarial negative controls return REFUTED, both non-normalizing terms return UNRESOLVED under NF, and both diverging contextual rewrites return UNRESOLVED under NF and PROVED_STRUCTURAL_WEAK under structural verification.",
+      "criteria": {
+        "protomind_core_zero_fkc_imports": {"eq": true},
+        "verifier_stdlib_only_imports": {"eq": true},
+        "sk_engine_raw_sk_7_mismatches": {"eq": 0},
+        "negative_controls_refuted": {"eq": 8, "out_of": 8},
+        "divergence_terms_nf_unresolved": {"eq": 2, "out_of": 2},
+        "diverging_rewrites_nf_unresolved_and_struct_proved": {"eq": 2, "out_of": 2}
+      }
+    },
+    {
+      "id": "H1b",
+      "name": "fkc035_m1_separate_reaudit_resolution",
+      "description": "Without modifying frozen FKC-035 (SHA-256 preserved), separate 3-valued re-audit confirms all FKC-035 lemmas, DAG nodes, and strict d x d laws are PROVED, separates the 2 M1 E3c timeouts as NF-UNRESOLVED (0 REFUTED), and certifies 21/21 E3c simplified pairs as PROVED under sound structural contextual rewriting.",
+      "criteria": {
+        "fkc035_run_zip_sha256_intact": {"eq": true},
+        "fkc035_e1_lemmas_proved_all": {"eq": 1176},
+        "fkc035_e2_dag_nodes_proved_all": {"eq": 1812},
+        "fkc035_e3a_laws_proved_all": {"eq": 3346},
+        "fkc035_e3a_prim_ks_violations": {"eq": 0},
+        "fkc035_e3c_nf_refuted": {"eq": 0},
+        "fkc035_e3c_nf_proved": {"eq": 19},
+        "fkc035_e3c_nf_unresolved": {"eq": 2},
+        "fkc035_e3c_structural_proved_all": {"eq": 21}
+      }
+    }
+  ]
+}

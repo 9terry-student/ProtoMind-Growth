@@ -1,0 +1,156 @@
+{
+  "study_id": "FKC-036-E2",
+  "title": "Autonomous Knowledge Expansion of Standalone ProtoMindCore v1.0.0 in Pure {S, K}",
+  "phase": "FKC-036",
+  "parent_phase": "FKC-035",
+  "parent_final_commit": "83cbeb85bec653955a47a689f8d2f8d0055d8931",
+  "core_package": "protomind_core",
+  "core_version": "1.0.0",
+  "foundation": "untyped pure {S, K} combinatory logic, normal-order demand-driven beta-eta canonicalization, permanent compiled DAG tools",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "seeds": [36107, 36109, 36131, 36137, 36151, 36161, 36187],
+  "excluded_pilot_seeds": [36001],
+  "limits": {
+    "max_steps": 400,
+    "max_allocs": 1200,
+    "max_visits": 4800,
+    "max_arity": 6,
+    "max_lambda_depth": 12,
+    "max_canon_tree": 1200
+  },
+  "core_config": {
+    "periods": 8,
+    "allocs_per_period": 75000,
+    "total_exec_allocs": 600000,
+    "episode_cap_per_period": null,
+    "max_consec_cached_eps": 20000,
+    "budget_rollover_on_cache_saturation": true,
+    "stopping_rule": "strict_pre_attempt_hard_cap (exec_allocs + max_allocs <= cumulative_period_cap) or consecutive_cached_episodes >= 20000 (unused budget rolls forward into subsequent periods; total exec_allocs strictly matched across arms)",
+    "alloc_parity_tolerance": 2400,
+    "horizon_short": 9,
+    "horizon_long_no_reuse": 17,
+    "tool_add_schedule": [8, 6, 4, 4, 2, 2, 2, 0],
+    "total_extracted_tools": 28,
+    "compiled_dag_permanent": true,
+    "promote_only_if_verifier_proved": true,
+    "relevance_filter": "domain-free intrinsic check: non-identity and all outer canonical arguments 0..arity-1 occur in body",
+    "compactness_key": "(canonical description_length, first-discovered entry_id)",
+    "hindsight_ablation_config": {
+      "update_every_eps": 128,
+      "iter_decay": 0.6,
+      "epsilon_explore": 0.15,
+      "backoff_weights": {
+        "marginal": 1.0,
+        "stack_sig": 2.0,
+        "goal_sig": 3.0,
+        "stack_x_goal_sig": 10.0,
+        "stack_x_exact_goal": 50.0
+      }
+    }
+  },
+  "arms": [
+    {"name": "CORE_V1_UNIFORM", "policy_mode": "uniform", "expand": true, "extract_mode": "compact_rel", "horizon": 9},
+    {"name": "CORE_V1_HINDSIGHT", "policy_mode": "hindsight", "expand": true, "extract_mode": "compact_rel", "horizon": 9},
+    {"name": "NO_REUSE_LONG_MATCHED", "policy_mode": "uniform", "expand": false, "extract_mode": "none", "horizon": 17},
+    {"name": "RAND_TOOL_MATCHED", "policy_mode": "uniform", "expand": true, "extract_mode": "random_any", "horizon": 9}
+  ],
+  "law_synthesis_config": {
+    "description": "Strict derived x derived equational laws over each seed's 28 promoted tools (zero primitive K/S atoms). Evaluated on CORE_V1_UNIFORM and RAND_TOOL_MATCHED (plus observational trajectory at P2, P4, P6, P8 on CORE_V1_UNIFORM). Separate theory_allocs ledger.",
+    "rng_seed_formula": "91000 + seed",
+    "max_tools_2var": 18,
+    "max_tools_3var": 12,
+    "rewrite_max_steps": 6,
+    "full_bank_ground_sub_samples_per_law": 6,
+    "full_bank_pool": "ALL bank canonical IDs (0..len(id_key)-1, including intermediate sub-applications; fixes FKC-035 Minor #5)",
+    "negative_control": "SHUFFLED_RHS_CONTROL"
+  },
+  "simplification_config": {
+    "description": "Evaluate consolidated T_min of CORE_V1_UNIFORM on 250 fresh random open d x d expressions (4..7 leaves) AND 250 agent-observed composite open expressions built from first-found multi-tool constructions with 1-2 tool leaves replaced by x0, x1. Emit explicit contextual RewriteTrace for every simplified expression.",
+    "rng_seed_formula": "98000 + seed",
+    "random_corpus_size": 250,
+    "observed_corpus_size": 250,
+    "rewrite_max_steps": 6,
+    "leaf_count_range": [4, 7]
+  },
+  "external_solver_transfer_config": {
+    "description": "Supply ONLY {K, S} + the 28 promoted tools (zero policy, zero evaluator access) to an independent uniform random-stack solver. Count strictly newly composed u_hard combinators (excluding supplied tools).",
+    "rng_seed_formula": "95000 + seed",
+    "max_exec_allocs": 200000,
+    "max_consec_cached_eps": 20000,
+    "conditions": [
+      {"name": "WITH_CORE_V1_TOOLS", "horizon": 7, "source": "CORE_V1_UNIFORM"},
+      {"name": "WITH_RAND_TOOLS", "horizon": 7, "source": "RAND_TOOL_MATCHED"},
+      {"name": "PRIM_ONLY_H15", "horizon": 15, "source": "PRIMITIVE_ONLY"},
+      {"name": "PRIM_ONLY_H17_DIAG", "horizon": 17, "source": "PRIMITIVE_ONLY"}
+    ]
+  },
+  "checkpoint_determinism_check": {
+    "seed": 36107,
+    "arm": "CORE_V1_UNIFORM",
+    "split_after_period": 4,
+    "requirement": "Bit-identical period 8 state (promoted tool DAGs, canonical bank size, exec_allocs, episodes, stack_steps, discovered_unique, u_hard) after JSON checkpoint save and reload."
+  },
+  "evaluator_only_reference_panels": {
+    "u_core": "Unbiased proper relevant combinators (arity <= 3, leaves <= 4; 267)",
+    "u_ext": "Unbiased proper relevant combinators (arity <= 4, leaves <= 4; 375)",
+    "raw_sk_7": "Exact raw {S, K} normal-form catalog up to 7 leaves (1261)",
+    "u_hard": "u_ext \\ raw_sk_7 (350 combinators; 230 simply typable, 120 simply untypable)",
+    "u5_a3": "Proper relevant combinators (arity <= 3, leaves == 5; 2459)",
+    "exposure_to_core": "NEVER"
+  },
+  "zero_control_rule": {
+    "primary_statistic": "paired_difference_treat_minus_ctrl",
+    "ratio_reporting": "diagnostic_only; JSON null when denominator == 0; strict RFC 8259 JSON with allow_nan=False"
+  },
+  "observational_non_mandatory_outcomes": [
+    "Per-period marginal new u_hard and beyond_SK7 across P1..P8 (saturation and plateau are valid outcomes)",
+    "Alternative representation count (duplicate (fi, ai) pairs hitting already-known canonical eids)",
+    "Derived-mediated discovery fraction (novel canonical combinators constructed via >= 1 derived tool)",
+    "Paired simplicity comparison: CORE_V1_HINDSIGHT minus CORE_V1_UNIFORM on u_hard and wall_sec",
+    "Representative discovered tools, untypable combinators, and strict d x d equational laws archived with full construction DAGs"
+  ],
+  "confirmatory_hypotheses": [
+    {
+      "id": "H2a",
+      "name": "core_v1_sound_autonomous_expansion_vs_matched_no_reuse",
+      "description": "Standalone ProtoMindCore v1.0.0 (CORE_V1_UNIFORM) verifies 100% of promoted tool DAGs as PROVED with 0 dangling/cyclic edges, achieves checkpoint round-trip determinism, matches NO_REUSE_LONG_MATCHED exec_allocs within 2*max_allocs on all 7 seeds (M2 eliminated), outperforms NO_REUSE_LONG_MATCHED on unbiased u_hard, and discovers strictly untypable u_hard combinators.",
+      "criteria": {
+        "indep_dag_nodes_not_proved_all_arms": {"eq": 0},
+        "dangling_or_cyclic_errors_all_arms": {"eq": 0},
+        "checkpoint_roundtrip_exact_match": {"eq": true},
+        "alloc_parity_within_2400_seeds": {"eq": 7, "out_of": 7},
+        "core_minus_no_reuse_u_hard_gte_6_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_vs_no_reuse": {"lte": 0.015625},
+        "core_untypable_u_hard_gte_6_seeds": {"gte": 6, "out_of": 7}
+      }
+    },
+    {
+      "id": "H2b",
+      "name": "core_v1_selection_and_sound_dxd_theory",
+      "description": "At matched 600k exec_allocs, CORE_V1_UNIFORM beats RAND_TOOL_MATCHED on unbiased u_hard and produces 100% independently PROVED strict d x d laws (0 K/S atoms, 0 full-bank ground-sub REFUTED) with a strictly higher non-degenerate (all_vars_retained) law fraction than RAND_TOOL_MATCHED, plus 100% structurally PROVED contextual RewriteTraces and lossless T_min/T_full retention.",
+      "criteria": {
+        "core_minus_rand_tool_u_hard_gte_10_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_u_hard_vs_rand_tool": {"lte": 0.015625},
+        "indep_t_min_laws_not_proved_all_arms": {"eq": 0},
+        "zero_primitive_ks_atoms_all_laws": {"eq": true},
+        "full_bank_ground_sub_refuted": {"eq": 0},
+        "core_non_degen_frac_gt_rand_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_non_degen_frac": {"lte": 0.015625},
+        "core_non_degen_ge2var_gte_1_seeds": {"gte": 6, "out_of": 7},
+        "simplification_traces_not_proved_structural": {"eq": 0},
+        "t_min_over_t_full_retention_gte_0_95_seeds": {"eq": 7, "out_of": 7}
+      }
+    },
+    {
+      "id": "H2c",
+      "name": "core_v1_external_transfer_vs_random_and_nontrivial_primitive",
+      "description": "Falsifiable transfer test: supplying only CORE_V1_UNIFORM's 28 promoted tools to an independent naive uniform random-stack solver (horizon=7, 200k allocs) beats both matched WITH_RAND_TOOLS and the nontrivial primitive-only baseline PRIM_ONLY_H15 (horizon=15, 200k allocs) on strictly newly composed u_hard combinators.",
+      "criteria": {
+        "core_minus_rand_newly_composed_gte_3_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_vs_rand_tools": {"lte": 0.015625},
+        "core_minus_prim_h15_newly_composed_gte_1_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_vs_prim_h15": {"lte": 0.015625}
+      }
+    }
+  ]
+}
