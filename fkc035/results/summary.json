@@ -1,0 +1,791 @@
+{
+  "phase": "FKC-035",
+  "title": "Autonomous Knowledge Expansion",
+  "scale": 1.0,
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "environment": {
+    "python": "3.13.2",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "git": {
+    "head": "6a26484f81026562682ab2de8e952c994f858476",
+    "branch": "research/protomind-fkc-035-autonomous-knowledge-expansion",
+    "code_or_registry_dirty": false
+  },
+  "parent_fkc034_archive_sha256": "be36b0185ff55458b9865c377f4629c56b668f56bf22f84dfb3d4ffbdeb195d0",
+  "registration_sha256": {
+    "REGISTRATION_SHA256SUMS": "f7b1ed905537a71f6ddf0a2b225d8fec4c818bcb82e9fa8aef3d5173c6034809",
+    "E1_IPC_STACK_EXPANSION.json": "e7983ec20ee5769ba90aeb857066efc7719a3ad27c47b8fca7f566a0a3b6b531",
+    "E2_UNTYPED_SK_EXPANSION.json": "89b37da6556b0045a4814c3d35dcef123af2f3e25dc3d36f876d46b6b4420b56",
+    "E3_DXD_LAWS_AND_TRANSFER.json": "3ac7e5066fd1d7509e0bb1b7c5169dcd162adf36f8d01302b7909558996762b1"
+  },
+  "code_sha256": {
+    "fkc035/__init__.py": "b38675f0ee6ba55ae41d52d7c4c78314fc0459767bbb7eb48fef32610adf7c88",
+    "fkc035/AGENTS.md": "4243720b2151540b927f0a856b021afbf991c24cd4f27e6e9d39a6b978d1a0c4",
+    "fkc035/indep_verify.py": "39900e1c9b3688d3a32e6a98e8fb38622f119ecc7e89fc84df2cdf549a84dfd8",
+    "fkc035/ipc_stack.py": "3dbbdaa41aecf690fab7563452544718363f06cb0770d195e50ce474b38c11bf",
+    "fkc035/sk_stack.py": "58acd9e30bd6cd52911f789d35ec72174cc9861ed64bec8d21b118f0e408c222",
+    "fkc035/dxd_theory.py": "8b03a5121532a764a832eef72f2d5b57e753d33af4265fadf3a7d1e141a9a7c7",
+    "fkc035/run.py": "f4b86a2f07c183407ef559a7aa635ae240ced6d3dc78fdf0e7cf36971627e82e",
+    "fkc035/verify.py": "b31c744c726d78502e9d4229baadd4997e9ada25584a58a35aab768622bde934",
+    "fkc034/sk_core.py": "7f03341bfdec667c01f11195c25e76c05e9456bc6a485eb71401adad49cdf3b7",
+    "fkc032/sk_core.py": "dfcf9d638ca10170b574fcfd2480538421f4fae72982234ae0a8ecfb2f331c0f",
+    "fkc031/sk_core.py": "f6bfdfc5e545f1873a7005c952b85aafb53c9a3e743cdd0d0ebb1a08ddf146f0"
+  },
+  "clocks_sec": {
+    "panels": 0.7848,
+    "e1": 127.0795,
+    "e2": 97.4672,
+    "e3": 47.0801,
+    "indep_audit": 0.647,
+    "total": 273.2111
+  },
+  "independent_audit": {
+    "e1_neg_ctrl_ok": true,
+    "e1_lemmas_verified": 1176,
+    "e1_lemma_failures": 0,
+    "e1_fail_samples": [],
+    "e2_neg_ctrl_ok": true,
+    "e2_dag_nodes_verified": 1812,
+    "e2_dag_failures": 0,
+    "e2_fail_samples": [],
+    "e3a_laws_verified": 3346,
+    "e3a_law_failures": 0,
+    "e3a_prim_ks_violations": 0,
+    "e3a_fail_samples": [],
+    "e3c_simp_checked": 19,
+    "e3c_simp_failures": 2,
+    "e3c_fail_samples": [
+      [
+        35111,
+        "lhs_timeout"
+      ],
+      [
+        35153,
+        "lhs_timeout"
+      ]
+    ]
+  },
+  "verdict_counts": {
+    "SUPPORTED": 4,
+    "NOT_SUPPORTED": 5,
+    "UNINFORMATIVE": 0,
+    "total": 9
+  },
+  "verdicts": {
+    "H1a": {
+      "verdict": "SUPPORTED",
+      "checks": {
+        "indep_lemma_replay_failures_all_arms": true,
+        "indep_negative_control_rejected": true,
+        "strict_monotone_transitions_gte_5_of_5_seeds": true,
+        "treat_minus_no_reuse_short_mg_b7_gte_150_seeds": true,
+        "treat_minus_no_reuse_long_mg_b7_gte_100_seeds": true,
+        "wilcoxon_onesided_p_vs_no_reuse_long": true
+      },
+      "metrics": {
+        "indep_lemmas_verified": 1176,
+        "indep_lemma_failures": 0,
+        "low_mg_b7": [
+          165,
+          419,
+          351,
+          668,
+          448,
+          181,
+          257
+        ],
+        "no_reuse_short_mg_b7": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "no_reuse_long_mg_b7": [
+          48,
+          53,
+          58,
+          48,
+          49,
+          53,
+          55
+        ],
+        "monotone_transitions": [
+          5,
+          5,
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "diff_vs_no_reuse_short": [
+          165,
+          419,
+          351,
+          668,
+          448,
+          181,
+          257
+        ],
+        "diff_vs_no_reuse_long": [
+          117,
+          366,
+          293,
+          620,
+          399,
+          128,
+          202
+        ],
+        "median_diff_vs_no_reuse_long": 293,
+        "wilcoxon_p_vs_no_reuse_long": 0.0078125,
+        "wilcoxon_w_vs_no_reuse_long": 28.0,
+        "ratio_vs_no_reuse_short_diag": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "ratio_vs_no_reuse_long_diag": [
+          3.4375,
+          7.90566,
+          6.051724,
+          13.916667,
+          9.142857,
+          3.415094,
+          4.672727
+        ]
+      }
+    },
+    "H1b": {
+      "verdict": "NOT_SUPPORTED",
+      "checks": {
+        "mean_reprov_gt_shuf_goal_seeds": true,
+        "wilcoxon_onesided_p_reprov_vs_shuf_goal": true,
+        "mean_reprov_gt_rand_pol_seeds": true,
+        "wilcoxon_onesided_p_reprov_vs_rand_pol": true,
+        "treat_minus_rand_pol_mg_b7_gte_50_seeds": false,
+        "wilcoxon_onesided_p_mg_b7_vs_rand_pol": true
+      },
+      "metrics": {
+        "low_mean_reprov": [
+          0.020508,
+          0.016385,
+          0.021484,
+          0.016059,
+          0.018446,
+          0.018446,
+          0.019531
+        ],
+        "shuf_mean_reprov": [
+          0.009549,
+          0.011827,
+          0.009549,
+          0.011502,
+          0.0102,
+          0.009223,
+          0.00803
+        ],
+        "rpol_mean_reprov": [
+          0.011176,
+          0.009006,
+          0.011285,
+          0.0102,
+          0.010091,
+          0.009006,
+          0.007812
+        ],
+        "wilcoxon_p_reprov_vs_shuf_goal": 0.0078125,
+        "wilcoxon_p_reprov_vs_rand_pol": 0.0078125,
+        "diff_mg_b7_vs_rand_pol": [
+          32,
+          169,
+          222,
+          299,
+          111,
+          37,
+          27
+        ],
+        "median_diff_mg_b7_vs_rand_pol": 111,
+        "wilcoxon_p_mg_b7_vs_rand_pol": 0.0078125,
+        "diag_shuf_mg_b7": [
+          245,
+          310,
+          284,
+          296,
+          871,
+          243,
+          752
+        ],
+        "diag_diff_mg_b7_low_minus_shuf": [
+          -80,
+          109,
+          67,
+          372,
+          -423,
+          -62,
+          -495
+        ]
+      }
+    },
+    "H1c": {
+      "verdict": "NOT_SUPPORTED",
+      "checks": {
+        "treat_minus_rand_lemma_mg_b7_gte_100_seeds": false,
+        "wilcoxon_onesided_p_vs_rand_lemma": true,
+        "treat_minus_high_reprov_mg_b7_gt_0_seeds": false,
+        "wilcoxon_onesided_p_vs_high_reprov": false
+      },
+      "metrics": {
+        "low_mg_b7": [
+          165,
+          419,
+          351,
+          668,
+          448,
+          181,
+          257
+        ],
+        "high_mg_b7": [
+          256,
+          290,
+          680,
+          308,
+          567,
+          639,
+          569
+        ],
+        "compact_mg_b7_diag": [
+          209,
+          127,
+          164,
+          202,
+          139,
+          155,
+          157
+        ],
+        "rand_lemma_mg_b7": [
+          68,
+          70,
+          310,
+          129,
+          60,
+          174,
+          258
+        ],
+        "diff_vs_rand_lemma": [
+          97,
+          349,
+          41,
+          539,
+          388,
+          7,
+          -1
+        ],
+        "median_diff_vs_rand_lemma": 97,
+        "wilcoxon_p_vs_rand_lemma": 0.015625,
+        "diff_vs_high_reprov": [
+          -91,
+          129,
+          -329,
+          360,
+          -119,
+          -458,
+          -312
+        ],
+        "median_diff_vs_high_reprov": -119,
+        "wilcoxon_p_vs_high_reprov": 0.8125
+      }
+    },
+    "H2a": {
+      "verdict": "SUPPORTED",
+      "checks": {
+        "indep_dag_verify_failures_all_arms": true,
+        "dangling_rule_hits_all_arms": true,
+        "compact_minus_no_reuse_long_u_hard_gte_5_seeds": true,
+        "wilcoxon_onesided_p_vs_no_reuse_long": true,
+        "compact_untypable_u_hard_gte_3_seeds": true
+      },
+      "metrics": {
+        "indep_dag_nodes_verified": 1812,
+        "indep_dag_failures": 0,
+        "indep_db_neg_ctrl_ok": true,
+        "dangling_rule_hits": 0,
+        "compact_u_hard": [
+          19,
+          23,
+          24,
+          23,
+          19,
+          22,
+          19
+        ],
+        "no_reuse_long_u_hard": [
+          5,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "compact_u_hard_untypable": [
+          11,
+          18,
+          14,
+          15,
+          9,
+          14,
+          12
+        ],
+        "diff_vs_no_reuse_long": [
+          14,
+          19,
+          20,
+          19,
+          15,
+          18,
+          15
+        ],
+        "median_diff_vs_no_reuse_long": 18,
+        "wilcoxon_p_vs_no_reuse_long": 0.0078125
+      }
+    },
+    "H2b": {
+      "verdict": "SUPPORTED",
+      "checks": {
+        "compact_minus_low_reprov_u_hard_gte_5_seeds": true,
+        "wilcoxon_onesided_p_vs_low_reprov": true,
+        "compact_minus_rand_lemma_u_hard_gte_5_seeds": true,
+        "wilcoxon_onesided_p_vs_rand_lemma": true
+      },
+      "metrics": {
+        "compact_u_hard": [
+          19,
+          23,
+          24,
+          23,
+          19,
+          22,
+          19
+        ],
+        "low_reprov_u_hard": [
+          0,
+          2,
+          0,
+          1,
+          0,
+          1,
+          3
+        ],
+        "rand_lemma_u_hard": [
+          1,
+          1,
+          4,
+          0,
+          0,
+          2,
+          0
+        ],
+        "diff_vs_low_reprov": [
+          19,
+          21,
+          24,
+          22,
+          19,
+          21,
+          16
+        ],
+        "median_diff_vs_low_reprov": 21,
+        "wilcoxon_p_vs_low_reprov": 0.0078125,
+        "diff_vs_rand_lemma": [
+          18,
+          22,
+          20,
+          23,
+          19,
+          20,
+          19
+        ],
+        "median_diff_vs_rand_lemma": 20,
+        "wilcoxon_p_vs_rand_lemma": 0.0078125
+      }
+    },
+    "H2c": {
+      "verdict": "NOT_SUPPORTED",
+      "checks": {
+        "mean_reprov_gt_shuf_goal_seeds": true,
+        "wilcoxon_onesided_p_reprov_vs_shuf_goal": true,
+        "mean_reprov_gt_rand_pol_seeds": true,
+        "wilcoxon_onesided_p_reprov_vs_rand_pol": true,
+        "compact_minus_rand_pol_u_hard_gte_2_seeds": false,
+        "wilcoxon_onesided_p_u_hard_vs_rand_pol": false
+      },
+      "metrics": {
+        "compact_mean_reprov": [
+          0.014119,
+          0.014546,
+          0.013464,
+          0.010705,
+          0.013606,
+          0.011818,
+          0.014401
+        ],
+        "shuf_mean_reprov": [
+          0.006571,
+          0.008688,
+          0.005926,
+          0.007869,
+          0.007283,
+          0.00726,
+          0.007653
+        ],
+        "rpol_mean_reprov": [
+          0.00952,
+          0.008202,
+          0.006912,
+          0.007226,
+          0.006762,
+          0.007592,
+          0.008909
+        ],
+        "wilcoxon_p_reprov_vs_shuf_goal": 0.0078125,
+        "wilcoxon_p_reprov_vs_rand_pol": 0.0078125,
+        "compact_u_hard": [
+          19,
+          23,
+          24,
+          23,
+          19,
+          22,
+          19
+        ],
+        "rpol_u_hard": [
+          5,
+          20,
+          21,
+          17,
+          21,
+          15,
+          22
+        ],
+        "shuf_u_hard_diag": [
+          15,
+          18,
+          23,
+          24,
+          20,
+          23,
+          24
+        ],
+        "diff_u_hard_vs_rand_pol": [
+          14,
+          3,
+          3,
+          6,
+          -2,
+          7,
+          -3
+        ],
+        "median_diff_u_hard_vs_rand_pol": 3,
+        "wilcoxon_p_u_hard_vs_rand_pol": 0.0625
+      }
+    },
+    "H3a": {
+      "verdict": "NOT_SUPPORTED",
+      "checks": {
+        "indep_t_min_proof_failures_all_arms": true,
+        "zero_primitive_ks_atoms_in_all_laws": true,
+        "bank_wide_ground_sub_mismatches": true,
+        "compact_t_min_count_gte_15_seeds": true,
+        "compact_t_min_ge2var_gte_1_seeds": true,
+        "compact_minus_rand_lemma_t_min_gte_10_seeds": false,
+        "wilcoxon_onesided_p_vs_rand_lemma": false
+      },
+      "metrics": {
+        "indep_t_min_laws_verified": 3346,
+        "indep_t_min_failures": 0,
+        "prim_ks_violations": 0,
+        "bank_wide_ground_sub_checked": 18660,
+        "bank_wide_ground_sub_mismatches": 0,
+        "compact_t_min": [
+          77,
+          94,
+          70,
+          100,
+          71,
+          100,
+          83
+        ],
+        "compact_t_min_ge2var": [
+          3,
+          20,
+          20,
+          24,
+          20,
+          24,
+          23
+        ],
+        "low_reprov_t_min_diag": [
+          6,
+          5,
+          8,
+          7,
+          3,
+          12,
+          12
+        ],
+        "rand_lemma_t_min": [
+          323,
+          300,
+          455,
+          364,
+          588,
+          404,
+          264
+        ],
+        "shuffled_rhs_t_min_diag": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "diff_vs_rand_lemma": [
+          -246,
+          -206,
+          -385,
+          -264,
+          -517,
+          -304,
+          -181
+        ],
+        "median_diff_vs_rand_lemma": -264,
+        "wilcoxon_p_vs_rand_lemma": 1.0
+      }
+    },
+    "H3b": {
+      "verdict": "SUPPORTED",
+      "checks": {
+        "ipc_low_reprov_minus_prim_mg_b7_gte_50_seeds": true,
+        "ipc_wilcoxon_p_vs_prim": true,
+        "ipc_low_reprov_minus_rand_mg_b7_gte_20_seeds": true,
+        "ipc_wilcoxon_p_vs_rand": true,
+        "sk_compact_minus_prim_u_hard_gte_4_seeds": true,
+        "sk_wilcoxon_p_vs_prim": true,
+        "sk_compact_minus_rand_u_hard_gte_3_seeds": true,
+        "sk_wilcoxon_p_vs_rand": true
+      },
+      "metrics": {
+        "ipc_prim_mg_b7": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "ipc_low_reprov_mg_b7": [
+          81,
+          158,
+          165,
+          254,
+          174,
+          105,
+          112
+        ],
+        "ipc_low_reprov_newly_composed_diag": [
+          79,
+          150,
+          158,
+          247,
+          168,
+          101,
+          110
+        ],
+        "ipc_compact_mg_b7_diag": [
+          93,
+          83,
+          86,
+          110,
+          80,
+          80,
+          75
+        ],
+        "ipc_rand_mg_b7": [
+          41,
+          36,
+          141,
+          38,
+          33,
+          54,
+          72
+        ],
+        "ipc_diff_vs_prim": [
+          81,
+          158,
+          165,
+          254,
+          174,
+          105,
+          112
+        ],
+        "ipc_p_vs_prim": 0.0078125,
+        "ipc_diff_vs_rand": [
+          40,
+          122,
+          24,
+          216,
+          141,
+          51,
+          40
+        ],
+        "ipc_p_vs_rand": 0.0078125,
+        "sk_prim_u_hard": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "sk_compact_u_hard": [
+          9,
+          10,
+          6,
+          9,
+          12,
+          10,
+          8
+        ],
+        "sk_compact_newly_composed_diag": [
+          6,
+          8,
+          4,
+          7,
+          11,
+          8,
+          7
+        ],
+        "sk_low_reprov_u_hard_diag": [
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          2
+        ],
+        "sk_rand_u_hard": [
+          0,
+          1,
+          2,
+          0,
+          0,
+          1,
+          0
+        ],
+        "sk_diff_vs_prim": [
+          9,
+          10,
+          6,
+          9,
+          12,
+          10,
+          8
+        ],
+        "sk_p_vs_prim": 0.0078125,
+        "sk_diff_vs_rand": [
+          9,
+          9,
+          4,
+          9,
+          12,
+          9,
+          8
+        ],
+        "sk_p_vs_rand": 0.0078125
+      }
+    },
+    "H3c": {
+      "verdict": "NOT_SUPPORTED",
+      "checks": {
+        "indep_simplification_mismatches": false,
+        "compact_simplified_gte_25_of_250_seeds": false,
+        "compact_minus_shuffled_ctrl_gte_20_seeds": false,
+        "wilcoxon_onesided_p_vs_shuffled": true,
+        "t_min_over_t_full_retention_gte_0_95_seeds": true
+      },
+      "metrics": {
+        "indep_simp_checked": 19,
+        "indep_simp_failures": 2,
+        "corpus_sizes": [
+          250,
+          250,
+          250,
+          250,
+          250,
+          250,
+          250
+        ],
+        "t_min_simplified": [
+          4,
+          6,
+          1,
+          1,
+          2,
+          2,
+          5
+        ],
+        "t_full_simplified": [
+          4,
+          6,
+          1,
+          1,
+          2,
+          2,
+          5
+        ],
+        "shuffled_ctrl_simplified": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "retention_min_over_full": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "diff_vs_shuffled": [
+          4,
+          6,
+          1,
+          1,
+          2,
+          2,
+          5
+        ],
+        "median_diff_vs_shuffled": 2,
+        "wilcoxon_p_vs_shuffled": 0.0078125
+      }
+    }
+  }
+}
