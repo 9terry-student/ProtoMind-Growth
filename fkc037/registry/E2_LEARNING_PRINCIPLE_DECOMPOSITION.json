@@ -1,0 +1,142 @@
+{
+  "study_id": "FKC-037-E2",
+  "title": "Causal Decomposition of the Learning Principle in ProtoMindCore v1.1.0 (Survival vs Goal-Conditioning vs Cross-Period Retention)",
+  "phase": "FKC-037",
+  "core_package": "protomind_core",
+  "core_version": "1.1.0",
+  "parent_phase": "FKC-036",
+  "parent_final_commit": "a6c08666b40d57b974149c9fc6357300bc20cb90",
+  "foundation": "untyped pure {S, K} combinatory logic, normal-order demand-driven lambda-beta-eta canonicalization, permanent compiled DAG tools",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "seeds": [37061, 37087, 37097, 37117, 37123, 37139, 37159],
+  "excluded_pilot_seeds": [37003],
+  "statistical_rule": {
+    "test": "exact_onesided_wilcoxon_signed_rank",
+    "zeros": "dropped",
+    "ties": "average_rank",
+    "alpha": 0.015625,
+    "min_attainable_p_n7": 0.0078125,
+    "naming_clarity": "All multi-seed criteria specify explicit per_seed_min and min_seeds fields (eliminates FKC-036 D7 ambiguity)."
+  },
+  "limits": {
+    "max_steps": 400,
+    "max_allocs": 1200,
+    "max_visits": 4800,
+    "max_arity": 6,
+    "max_lambda_depth": 12,
+    "max_canon_tree": 1200
+  },
+  "core_config": {
+    "periods": 8,
+    "allocs_per_period": 75000,
+    "total_exec_allocs": 600000,
+    "episode_cap_per_period": null,
+    "max_consec_cached_eps": 20000,
+    "budget_rollover_on_cache_saturation": true,
+    "alloc_parity_tolerance": 2400,
+    "horizon_short": 9,
+    "horizon_long_no_reuse": 17,
+    "tool_add_schedule": [8, 6, 4, 4, 2, 2, 2, 0],
+    "total_extracted_tools": 28,
+    "promote_only_if_verifier_proved": true,
+    "policy_update_every_eps": 128,
+    "policy_iter_decay": 0.6,
+    "policy_epsilon_explore": 0.15,
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05,
+    "flush_final_batch": true,
+    "backoff_weights": {
+      "marginal": 1.0,
+      "stack_sig": 2.0,
+      "goal_sig": 3.0,
+      "stack_x_goal_sig": 10.0,
+      "stack_x_exact_goal": 50.0
+    },
+    "survival_note": "policy_mode='survival' uses identical schedule, decay, epsilon, and flush_final_batch=True, with ONLY goal-free marginal (1.0) + stack_sig (2.0) tables updated on normalizing len(stk)==1 completions (zero goal sampling, zero goal tables)."
+  },
+  "arms": [
+    {"name": "UNIFORM", "policy_mode": "uniform", "policy_retain": false, "expand": true, "extract_mode": "compact_rel", "horizon": 9},
+    {"name": "SURVIVAL_RESET", "policy_mode": "survival", "policy_retain": false, "expand": true, "extract_mode": "compact_rel", "horizon": 9},
+    {"name": "SURVIVAL_RETAIN", "policy_mode": "survival", "policy_retain": true, "expand": true, "extract_mode": "compact_rel", "horizon": 9},
+    {"name": "HINDSIGHT_RESET", "policy_mode": "hindsight", "policy_retain": false, "expand": true, "extract_mode": "compact_rel", "horizon": 9},
+    {"name": "HINDSIGHT_RETAIN", "policy_mode": "hindsight", "policy_retain": true, "expand": true, "extract_mode": "compact_rel", "horizon": 9},
+    {"name": "NO_REUSE_LONG", "policy_mode": "uniform", "policy_retain": false, "expand": false, "extract_mode": "none", "horizon": 17},
+    {"name": "RAND_TOOL", "policy_mode": "uniform", "policy_retain": false, "expand": true, "extract_mode": "random_any", "horizon": 9}
+  ],
+  "cost_accounting": {
+    "tracked_categories": [
+      "exec_allocs",
+      "policy_table_updates",
+      "policy_weight_ops",
+      "policy_wall_sec",
+      "verify_dag_calls",
+      "verify_wall_sec",
+      "compilation_nodes",
+      "checkpoint_bytes",
+      "total_wall_sec"
+    ]
+  },
+  "archive_reverification_requirement": {
+    "promoted_dag_nodes": "100% independently verified via verifier.verify_sk_dag_nodes",
+    "u_hard_hitting_dag_nodes": "100% of every bank node matching u_hard (with transitive ancestors) exported and independently verified via verifier.verify_sk_dag_nodes",
+    "panel_counts": "All bank canonical keys archived so fkc037/verify.py independently recomputes u_hard, u_hard_typable, u_hard_untypable, u5_a3, and beyond_SK7 from scratch (m5 fix)."
+  },
+  "confirmatory_hypotheses": [
+    {
+      "id": "H2a",
+      "name": "goal_free_survival_beats_uniform_and_no_reuse",
+      "description": "Goal-free normalization-survival reinforcement alone (SURVIVAL_RESET, zero goal sampling or goal tables) verifies 100% of promoted and u_hard DAGs, maintains strict allocation parity across all 7 arms (max spread <= 2400), outperforms both UNIFORM and NO_REUSE_LONG on u_hard, discovers untypable u_hard combinators, and increases unique evaluation throughput over UNIFORM.",
+      "criteria": {
+        "indep_promoted_dag_not_proved_all_arms": {"eq": 0},
+        "indep_u_hard_dag_not_proved_all_arms": {"eq": 0},
+        "dangling_or_cyclic_errors_all_arms": {"eq": 0},
+        "all_arms_exec_alloc_spread_le_tol": {"max_spread": 2400, "all_seeds": true},
+        "survival_reset_minus_uniform_u_hard": {"per_seed_min": 4, "min_seeds": 6, "out_of": 7},
+        "survival_reset_minus_uniform_u_hard_wilcoxon_p": {"le": 0.015625},
+        "survival_reset_minus_no_reuse_u_hard": {"per_seed_min": 4, "min_seeds": 6, "out_of": 7},
+        "survival_reset_minus_no_reuse_u_hard_wilcoxon_p": {"le": 0.015625},
+        "survival_reset_u_hard_untypable": {"per_seed_min": 8, "min_seeds": 6, "out_of": 7},
+        "survival_reset_minus_uniform_unique_evals": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "survival_reset_minus_uniform_unique_evals_wilcoxon_p": {"le": 0.015625}
+      }
+    },
+    {
+      "id": "H2b",
+      "name": "goal_conditioning_adds_incremental_u_hard_beyond_survival",
+      "description": "Open scientific test: does goal-conditioned hindsight add a statistically reliable incremental u_hard gain beyond matched goal-free normalization survival in BOTH the reset pair (HINDSIGHT_RESET - SURVIVAL_RESET) and the retained pair (HINDSIGHT_RETAIN - SURVIVAL_RETAIN)? Either SUPPORTED or NOT_SUPPORTED is an informative outcome.",
+      "criteria": {
+        "hindsight_reset_minus_survival_reset_u_hard": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "hindsight_reset_minus_survival_reset_wilcoxon_p": {"le": 0.015625},
+        "hindsight_retain_minus_survival_retain_u_hard": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "hindsight_retain_minus_survival_retain_wilcoxon_p": {"le": 0.015625}
+      }
+    },
+    {
+      "id": "H2c",
+      "name": "cross_period_policy_retention_improves_expansion",
+      "description": "Retaining learned policy tables across developmental periods (decay=0.5, expanding rows with baseline prior on tool promotion) outperforms per-period reset for BOTH SURVIVAL and HINDSIGHT on unique_eval_calls, beyond_SK7, and u5_a3, without degrading u_hard (median delta >= 1 for both).",
+      "criteria": {
+        "survival_retain_minus_reset_unique_evals": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "survival_retain_minus_reset_unique_evals_p": {"le": 0.015625},
+        "survival_retain_minus_reset_beyond_sk7": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "survival_retain_minus_reset_beyond_sk7_p": {"le": 0.015625},
+        "survival_retain_minus_reset_u5_a3": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "survival_retain_minus_reset_u5_a3_p": {"le": 0.015625},
+        "survival_retain_minus_reset_u_hard_median": {"ge": 1},
+        "hindsight_retain_minus_reset_unique_evals": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "hindsight_retain_minus_reset_unique_evals_p": {"le": 0.015625},
+        "hindsight_retain_minus_reset_beyond_sk7": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "hindsight_retain_minus_reset_beyond_sk7_p": {"le": 0.015625},
+        "hindsight_retain_minus_reset_u5_a3": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "hindsight_retain_minus_reset_u5_a3_p": {"le": 0.015625},
+        "hindsight_retain_minus_reset_u_hard_median": {"ge": 1}
+      }
+    }
+  ],
+  "observational_diagnostics": [
+    "All pairwise u_hard, u5_a3, beyond_SK7, and bank_size comparisons including SURVIVAL_RETAIN vs RAND_TOOL and HINDSIGHT_RETAIN vs NO_REUSE_LONG",
+    "Complete cost_ledger ratios (policy_wall_sec, policy_weight_ops, checkpoint_bytes, allocs_per_unique_eval, abstain_rate)",
+    "Exact pairwise Jaccard overlap on beyond_SK7 across all 7 arms",
+    "Intrinsic behavioral taxonomy differences (linear_bci, relevant, erasing, duplicating, permuting, higher_order) across policies"
+  ]
+}

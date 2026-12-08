@@ -1,0 +1,30 @@
+# FKC-037 Local Working Rules
+
+- **Objective:** Upgrade the standalone pure `{S, K}` Autonomous Knowledge Expansion Core to **`protomind_core` v1.1.0**, harden verification with a **4-valued epistemic status** (`PROVED`, `REFUTED`, `INVALID_EVIDENCE`, `UNRESOLVED`), disentangle the learning principle behind FKC-036's hindsight gain, observe extended `16`-period standalone autonomous knowledge expansion with checkpoint continuation and multi-faceted non-panel profiling, and test online verified-law feedback under full total-budget cost accounting.
+- **Standing Preservation Authorization:** Automatically commit, push to `origin`, mirror to Google Drive (`G:\내 드라이브\ProtoMind-Archive\protomind_fkc_037_<sha>`), upload `FKC-037_FINAL_<sha>_SHA256SUMS.txt` via Drive API (`qazwdx2929@gmail.com`), and re-read-verify upon completion of confirmatory run, regressions, blind review, and documentation.
+- **Preservation:**
+  - Never modify `fkc001/` through `fkc036/` directories, registrations, results, verdicts, or reviews.
+  - FKC-036 final snapshot remains pinned byte-for-byte on branch `research/protomind-fkc-036-autonomous-expansion-core` at commit `a6c08666b40d57b974149c9fc6357300bc20cb90` (`fkc036/results/run.zip` SHA-256 `e4c76e6bbc584139d140b7e036cc41b305b426fc46356b6ad81023a29749a54d`).
+  - `protomind_core/` is upgraded in place to `__version__ = "1.1.0"` on branch `research/protomind-fkc-037-core-v1-1-expansion` (single canonical package; no parallel duplicate `protomind_core_v1_1/` copy). `fkc036.verify` regression is executed on a read-only detached snapshot at `a6c0866`, while live FKC-036 archive replay under the hardened v1.1.0 verifier is conducted read-only in `E1b`.
+- **No Heterogeneous Knowledge Fusion:** Pure untyped `{S, K}` is the primary foundation. `IPC(->)` and finite algebra stay strictly separate (`verify_ipc_lemma_library` is retained and hardened inside `verifier.py` for independent audit only; zero cross-world fusion).
+- **Architectural Isolation & Provenance:**
+  - `protomind_core/` imports zero `fkc*` modules and contains zero evaluator panels or target identities.
+  - `protomind_core/__init__.py` uses PEP 562 lazy `__getattr__` so importing `protomind_core.verifier` never loads `core` or `sk_engine` (`m6` fix).
+  - `protomind_core/verifier.py` imports only Python stdlib (`enum`, `json`) — zero relative imports.
+  - `HUMAN_SPECIFIED_PRIOR`: `{K, S}`, binary application, demand-driven normal-order `lambda-beta-eta` reduction, compiled DAG tracking, uniform / normalization-survival / hindsight stack policies, intrinsic `compact_rel` selector, `d x d` law schemas, lossless backward subsumption, online `rewrite_with_trace` short-circuit rule, and 4-valued verifier rules.
+  - `PROTOMIND_CORE_GENERATED`: self-generated stack rollouts, novel canonical combinators, alternative construction histories, promoted tool DAGs, retained policy tables, strict `d x d` equational laws (`T_min`), and explicit contextual `RewriteTrace` proofs (online & corpus).
+  - `EVALUATOR_ONLY`: `U_core`, `U_ext`, `U_hard`, `U5_a3`, `RawSK_{<=7}`, typability split (`230`/`120`), `CLASSIC_20` labels, behavioral taxonomy post-hoc profiling, and cross-policy Jaccard matrices. Never exposed to `protomind_core`.
+- **Remediation of FKC-036 Review Items (`m1`–`m6`, `D1`, `D4`, `D6`, `D7`):**
+  - `D1`: Separate `VerifyStatus.REFUTED` (false mathematical claim) from `VerifyStatus.INVALID_EVIDENCE` (invalid/malformed proof artifact).
+  - `m1`: `verify_rewrite_trace` accepts `lemma_db` and independently re-verifies every referenced law equation without trusting caller `"status": "PROVED"` labels.
+  - `m2`: `classify_law_weak_vs_ext` + `indep_weak_nf` wired live; fail closed to `"weak_unresolved"` when absent/unresolved.
+  - `m3`: Separate executable controls with exact reason tags for `dag_cycle`, `missing_parent`, `canonical_key_mismatch`; divergence terms routed through `verify_open_equiv_db`.
+  - `m4`: Strict `type(bit) is int and bit in (0, 1)` on trace paths + float path bit (`0.0`/`1.0`) control.
+  - `m5`: Engine equivalence adds `500` derived-tool `rules` + `need_raw=True` cases; `fkc037/verify.py` independently re-derives panel counts from archived bank keys and formally verifies 100% of promoted DAGs and 100% of `u_hard`-matching node DAGs.
+  - `m6`: Lazy `protomind_core/__init__.py` asserted via `sys.modules` in `fkc037/verify.py`.
+  - `D4`: Flush final partial policy batch explicitly (`flush_final_batch=True`) and test cross-period policy retention explicitly (`policy_retain`).
+  - `D6`: Audit ground-substitution sample through independent `verifier.verify_open_equiv_db` in addition to `sk_engine`.
+  - `D7`: Every multi-seed criterion in `registry/*.json` states explicit `per_seed_min` and `min_seeds` fields (zero ambiguous suffix conventions).
+- **Non-Mandatory Outcomes:** Saturation, consolidation, plateauing, low ROI of online law feedback, and null incremental effect of goal-conditioning are all valid scientific outcomes.
+- **Environment Constraints:** CPU-only (`CPU_ONLY_ZERO_GRADIENT`). Never use the `terminal` tool in workers/reviewers. Prefer single direct `python -B -u <script>` calls without PowerShell metacharacters (`;`, `|`, `$`, `@'`).
+- **Non-Retroactive Freeze:** Lock `fkc037/registry/*` and commit before modifying `protomind_core/*.py` or authoring `fkc037/{run,verify}.py`. Freeze all code (`code_or_registry_dirty: false`) before the single confirmatory run.

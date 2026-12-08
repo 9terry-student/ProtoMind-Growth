@@ -1,0 +1,83 @@
+{
+  "study_id": "FKC-037-E4",
+  "title": "Online Verified-Law Feedback Inside Ongoing Expansion (Full Cost Accounting) and Secondary Compact/Guided Solver Transfer",
+  "phase": "FKC-037",
+  "core_package": "protomind_core",
+  "core_version": "1.1.0",
+  "parent_phase": "FKC-036",
+  "parent_final_commit": "a6c08666b40d57b974149c9fc6357300bc20cb90",
+  "foundation": "untyped pure {S, K} combinatory logic",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "seeds": [37061, 37087, 37097, 37117, 37123, 37139, 37159],
+  "excluded_pilot_seeds": [37003],
+  "online_law_feedback_config": {
+    "description": "Using Core v1.1 minimal default (policy_mode='survival', policy_retain=True, decay=0.5, 8 periods, 28 tools), run bounded strict d x d law discovery after periods [2, 4, 6]. Keep ONLY laws independently verified PROVED via verifier.verify_open_equiv_db (zero K/S atoms, size-reducing |rhs| < |lhs|). During subsequent rollouts, when an uncached pure-derived tool application nt=[tf, ta] matches a verified rewrite rule (max_steps=3) yielding rw whose sub-applications already resolve in app_cache, short-circuit (fi, ai) -> eid(rw) without calling eval_demand and log the exact RewriteTrace for independent v1.1 verification.",
+    "periods": 8,
+    "allocs_per_period": 75000,
+    "total_budget_allocs": 600000,
+    "alloc_parity_tolerance": 2400,
+    "horizon": 9,
+    "tool_add_schedule": [8, 6, 4, 4, 2, 2, 2, 0],
+    "law_refresh_periods": [2, 4, 6],
+    "max_tools_2var": 12,
+    "max_tools_3var": 8,
+    "online_rewrite_max_steps": 3,
+    "arms": [
+      {"name": "BASE_NO_LAW", "online_law_feedback": false, "charge_theory_to_budget": false},
+      {"name": "LAW_FB_TOTAL_MATCHED", "online_law_feedback": true, "charge_theory_to_budget": true},
+      {"name": "LAW_FB_EXEC_MATCHED_DIAG", "online_law_feedback": true, "charge_theory_to_budget": false}
+    ],
+    "semantic_spot_audit": "Verify 100% of logged online short-circuit RewriteTraces via verify_rewrite_trace(lemma_db, lemma_sk) AND check semantic open equivalence of orig vs rewritten (reporting PROVED, REFUTED, UNRESOLVED separately to detect any diverging expression resolved by equational law)."
+  },
+  "secondary_transfer_config": {
+    "status": "secondary_observational_diagnostic",
+    "description": "Diagnose FKC-036 H2c loss (28 tools uniform vs PRIM_ONLY_H15) by testing compact intrinsic subsets (smallest-DL promoted tools from E2 SURVIVAL_RETAIN, zero evaluator exposure) AND a fresh survival-guided external solver (learning its own goal-free table online during the 200k solve, zero parent policy passed).",
+    "rng_seed_formula": "95000 + seed",
+    "max_exec_allocs": 200000,
+    "max_consec_cached_eps": 20000,
+    "conditions": [
+      {"name": "COMPACT_6_H9_UNIFORM", "k_tools": 6, "horizon": 9, "solver_policy": "uniform", "source": "SURVIVAL_RETAIN"},
+      {"name": "COMPACT_8_H9_UNIFORM", "k_tools": 8, "horizon": 9, "solver_policy": "uniform", "source": "SURVIVAL_RETAIN"},
+      {"name": "ALL_28_H7_UNIFORM", "k_tools": 28, "horizon": 7, "solver_policy": "uniform", "source": "SURVIVAL_RETAIN"},
+      {"name": "ALL_28_H9_SURVIVAL", "k_tools": 28, "horizon": 9, "solver_policy": "survival", "source": "SURVIVAL_RETAIN"},
+      {"name": "RAND_28_H7_UNIFORM", "k_tools": 28, "horizon": 7, "solver_policy": "uniform", "source": "RAND_TOOL"},
+      {"name": "PRIM_ONLY_H15_UNIFORM", "k_tools": 0, "horizon": 15, "solver_policy": "uniform", "source": "PRIMITIVE_ONLY"}
+    ]
+  },
+  "confirmatory_hypotheses": [
+    {
+      "id": "H4a",
+      "name": "sound_online_verified_law_feedback_activation",
+      "description": "Online law-guided structural short-circuiting activates reliably during autonomous expansion (at least 20 avoided eval_demand calls per seed on >= 6/7 seeds in both LAW_FB_TOTAL_MATCHED and LAW_FB_EXEC_MATCHED_DIAG), with 100% of emitted online RewriteTraces independently PROVED under v1.1 verifier (live lemma_db + lemma_sk recheck) and 0 semantic REFUTED.",
+      "criteria": {
+        "total_matched_online_traces_not_proved": {"eq": 0},
+        "exec_matched_online_traces_not_proved": {"eq": 0},
+        "online_semantic_check_refuted": {"eq": 0},
+        "total_matched_evals_saved": {"per_seed_min": 20, "min_seeds": 6, "out_of": 7},
+        "exec_matched_evals_saved": {"per_seed_min": 20, "min_seeds": 6, "out_of": 7},
+        "total_matched_budget_parity_le_tol": {"max_delta": 2400, "all_seeds": true}
+      }
+    },
+    {
+      "id": "H4b",
+      "name": "online_law_feedback_net_total_budget_roi",
+      "description": "Honest total-budget break-even test: when law discovery theory_allocs are charged directly against the shared 600k total allocation budget (LAW_FB_TOTAL_MATCHED), does online law feedback beat BASE_NO_LAW on u_hard (delta >= 2 in >= 6/7 seeds, Wilcoxon p <= 0.015625) OR recoup its own theory_allocs in estimated saved exec_allocs (evals_saved * mean_alloc_per_eval > theory_allocs in >= 6/7 seeds)? NOT_SUPPORTED is an expected and scientifically informative negative finding if law discovery requires a longer amortization horizon.",
+      "criteria": {
+        "u_hard_gain_or_alloc_recoup": {
+          "mode": "any_of",
+          "branch_u_hard": {
+            "per_seed_min": 2,
+            "min_seeds": 6,
+            "out_of": 7,
+            "wilcoxon_p_le": 0.015625
+          },
+          "branch_alloc_recoup": {
+            "min_seeds": 6,
+            "out_of": 7,
+            "definition": "evals_saved * base_mean_allocs_per_eval > theory_allocs"
+          }
+        }
+      }
+    }
+  ]
+}
