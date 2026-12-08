@@ -1,0 +1,36 @@
+{
+  "study": "E2_FORGETTING_AND_LINEAGES",
+  "phase": "FKC-033",
+  "date_kst": "2026-12-08",
+  "status": "Prospective registration frozen before implementing or executing any FKC-033 code",
+  "base_commit": "5a0e42b858083ed9d8354eb318fd6df7b2fba549",
+  "motivation_note": "E2 investigates temporary developmental usefulness of later-forgotten knowledge, alternative domain-free bounded retention principles (fixing FKC-032 P2-5 backbone degeneracy and testing a dual-tier reserve to recover deep rel_proper_ge8 without an optimization tournament), and clean disjoint W1-observable lineage knockouts (fixing FKC-032 P2-2 control overlap and bloat-only root selection).",
+  "shared_settings": "Inherits evaluator_limits, hard-cap budget (6 x 300,000 = 1,800,000 exec_allocs), K_cap = 2,000, fresh confirmatory seeds [33107, 33113, 33119, 33149, 33151], three-tier discovery accounting (gen/adm/ret), and honest active+tombstone storage accounting from E1_ORGANIZATION_DECOMPOSITION.json.",
+  "design_discipline": "ZERO external functional categories, target combinators, or evaluator panels are exposed to any E2a learner. E2b lineage knockouts are explicitly labeled EVALUATOR_ONLY offline causal interventions using strictly Window-1 observable selection rules (zero future-outcome peeking).",
+  "e2a_stepping_stone_provenance": {
+    "target_arm": "BOUNDED_DL_COMPACT (and LITERAL_DL_COMPACT diagnostic)",
+    "method": "Exact offline traversal of the actual construction DAG (left, right parent eids stored at admission) for every admitted U_hard entry (and U5_a4 diagnostic). An entry e strictly depended on a forgotten high-dl stepping stone iff its proper ancestor set {u >= 2 : u in anc(e)} contains at least one derived entry u that (a) is NOT in final W6 active_ids (evicted before W6 end), and (b) satisfies u.dl > final_w6_dl_max. Also reports any-evicted-ancestor fraction, direct-evicted-parent fraction, and evicted stepping-stone dl distribution."
+  },
+  "e2a_retention_arms": {
+    "BOUNDED_DL_COMPACT": "Reused from E1 (K_cap = 2,000, LAZY_EXEC R = 2).",
+    "BOUNDED_STATIC_SMALL": "Reused from E1 (K_cap = 2,000, LAZY_EXEC R = 2, 0 evictions).",
+    "BOUNDED_DUAL_TIER": "K_cap = 2,000 (1,500 smallest-dl core + 500 FIFO non-core exploration reserve), LAZY_EXEC R = 2, strictly bounded active_seen <= 2,002. On admission when total active == 2,000: if core < 1,500 insert in core; else if incoming dl <= max_core_dl, displace worst core entry (max (dl, prim_leaves, eid)) into the FIFO reserve (evicting the oldest reserve entry if reserve == 500); else insert incoming entry into the FIFO reserve (evicting the oldest reserve entry). Every displaced/admitted entry in either tier stays active and pairable; evicted entries have compiled rules freed immediately and tombstone pointers counted honestly (5 paired seeds).",
+    "BOUNDED_BACKBONE_TENURED": "K_cap = 2,000, LAZY_EXEC R = 2. Fixes FKC-032 P2-5 tie-break degeneracy using a fixed, domain-free grace window of W_grace = 500 subsequent admissions: an active derived entry eid is eligible for eviction iff (next_eid - eid) >= 500 (falls back to oldest active if none eligible). Among eligible active entries, evicts minimizing (live_children(e), -e.prim_leaves, -e.eid). Logs victim live_children and age distributions to verify non-degeneracy (5 paired seeds).",
+    "BOUNDED_FIFO_RECENT": "K_cap = 2,000, LAZY_EXEC R = 2. Sliding-window forgetting: evicts oldest active derived entry (5 paired seeds).",
+    "BOUNDED_RANDOM_EVICT": "K_cap = 2,000, LAZY_EXEC R = 2. Uniform random replacement control (5 paired seeds)."
+  },
+  "e2b_disjoint_lineage_knockouts": {
+    "provenance": "EVALUATOR_ONLY offline causal audit from exact end-of-Window-1 snapshot (<= 300,000 exec_allocs) of EXEC_PRIMSIZE (5 paired seeds).",
+    "root_selection": "Strictly W1-observable among W1 derived entries with prim_leaves == 3 and w1_subtree_size >= 400 (fallback: top-half by w1_subtree_size if fewer than 2 qualify): R_BLOAT maximizes (median_w1_subtree_dl, w1_subtree_size, -eid); R_COMPACT minimizes (median_w1_subtree_dl, -w1_subtree_size, eid). Zero future-outcome peeking.",
+    "regimes": {
+      "SUBTREE_BAN": "hard_ban {e.eid in W1 derived : root.eid in e.anc_nonprim or e.eid == root.eid} (canonical keys stay in seen).",
+      "DISJOINT_HIST_CTRL": "hard_ban a deterministically sampled set of W1 derived entries STRICTLY DISJOINT from SUBTREE_BAN (overlap == 0 enforced and logged; fallback logged only if a prim_leaves bucket lacks disjoint entries) with the EXACT SAME cardinality per prim_leaves bucket as SUBTREE_BAN."
+    },
+    "confound_accounting": "Reports both fixed 1.8M exec_allocs outcomes AND an exact attempt-matched snapshot captured at paired baseline EXEC_PRIMSIZE's final attempt count (when reached within 1.8M) alongside skipped_banned_pairs, attributed late U_hard, direct W2-W6 dependent recovery, and exact overlap count."
+  },
+  "primary_hypotheses": {
+    "H2a_evicted_high_dl_stepping_stones_feed_uhard": "Across 5/5 paired seeds of BOUNDED_DL_COMPACT, at least 35% of admitted-ever U_hard discoveries (u_hard_adm) have at least one strict proper ancestor (eid >= 2) in their actual construction DAG that was subsequently evicted before Window-6 end AND had dl > final_w6_dl_max.",
+    "H2b_dual_tier_recovers_deep_reach_while_beating_unbounded_uhard": "Under K_cap = 2,000 (1.8M exec_allocs, 5 paired seeds), BOUNDED_DUAL_TIER (1,500 compact + 500 FIFO reserve) strictly recovers more rel_proper_ge8_gen than BOUNDED_DL_COMPACT (5/5 seeds, median gain >= +40), retains rel_proper_ge6_ret >= 100 in 5/5 seeds, AND strictly exceeds UNBOUNDED_LAZY_EXEC on u_hard_adm (5/5 seeds, median gain >= +5).",
+    "H2c_compact_lineage_ban_hurts_more_than_bloat_lineage_ban": "Across 5/5 paired seeds on strictly W1-observable prolific pl=3 roots (fixed 1.8M exec_allocs), deleting SUBTREE_BAN(R_COMPACT) causes a strictly larger net U_hard drop than deleting SUBTREE_BAN(R_BLOAT) (drop_compact > drop_bloat in 5/5 seeds, median difference >= +5 distinct combinators)."
+  }
+}

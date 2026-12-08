@@ -1,0 +1,61 @@
+{
+  "study": "E3_CUMULATIVE_CAPABILITY",
+  "phase": "FKC-033",
+  "date_kst": "2026-12-08",
+  "status": "Prospective registration frozen before implementing or executing any FKC-033 code",
+  "base_commit": "5a0e42b858083ed9d8354eb318fd6df7b2fba549",
+  "motivation_note": "FKC-032 H2a showed Stage-2 transfer at s=10 (2.00x, +50 bsk7) but blind review P2-3 disclosed that 63/105 hits came from 1-step K/S wrapping of late pl=9 entries, while H2c (full bank on EXEC_PRIMSIZE) sat at the floor (0-5 hits, P2-4). E3 eliminates primitive wrapping completely by probing STRICT derived x derived ordered pairs (a >= 2, b >= 2; primitives K and S EXCLUDED from probe pairs). Pilot seed 33001 confirmed ~50 new bsk7 hits per 300k probe on BOUNDED_DL_COMPACT (well above floor) with 0.515 Stage-2 utilization (3.4x above the 0.15 informativeness gate).",
+  "shared_settings": "Inherits evaluator_limits, frozen probe hard cap (<= 300,000 exec_allocs, pre-attempt stopping), fresh confirmatory seeds [33107, 33113, 33119, 33149, 33151], and unbiased panels from E1_ORGANIZATION_DECOMPOSITION.json.",
+  "pilot_power_verification": {
+    "pilot_seed": 33001,
+    "excluded_from_confirmatory": true,
+    "strict_dd_300k_shared_union": {
+      "BOUNDED_DL_COMPACT": {"attempts": 5862, "new_bsk7": 51},
+      "LITERAL_DL_COMPACT": {"attempts": 3150, "new_bsk7": 29},
+      "BOUNDED_STATIC_SMALL": {"attempts": 1037, "new_bsk7": 4},
+      "EXEC_PRIMSIZE": {"attempts": 1060, "new_bsk7": 2}
+    },
+    "strict_dd_300k_within_dl_compact": {
+      "late_entries": "605 / 2000",
+      "accessibility_frac": 0.513,
+      "actual_utilization_frac": 0.515,
+      "full_new_bsk7": 50,
+      "early_new_bsk7": 49
+    }
+  },
+  "three_way_verdict_rule": {
+    "informativeness_gate": "actual_utilization_frac >= 0.15 in 5/5 seeds (for within-bank Stage-2 split probe E3b).",
+    "outcomes": {
+      "UNINFORMATIVE": "Informativeness gate fails on >= 1 seed; NOT counted as evidence for or against Stage-2 derived x derived transfer.",
+      "SUPPORTED": "Informativeness gate passes in 5/5 seeds AND primary quantitative criteria pass.",
+      "NOT_SUPPORTED": "Informativeness gate passes in 5/5 seeds AND primary quantitative criteria fail (genuine negative evidence under fair utilization without primitive wrapping)."
+    }
+  },
+  "probe_protocol": "Exact uniform random sampling over untried STRICT derived x derived ordered pairs (a, b) with a >= 2 and b >= 2 from the frozen Window-6 active working bank (admit_new=False; excludes all W1-W6 tried pairs AND intra-probe repeats; uses 256-rejection fallback to exact shuffled enumeration of remaining untried pairs). Primitives K (eid=0) and S (eid=1) are NEVER sampled as a or b. Uses exact rule table (rules=learner.rules) for compiled arms and unfolded trees for literal arms.",
+  "probes": {
+    "E3a_CROSS_BANK_SHARED_SEEN": {
+      "arms": ["BOUNDED_DL_COMPACT", "LITERAL_DL_COMPACT", "BOUNDED_DUAL_TIER", "BOUNDED_STATIC_SMALL", "UNBOUNDED_LAZY_EXEC", "EXEC_PRIMSIZE"],
+      "excluded_seen": "Per seed, the EXACT UNION of all canonical keys ever generated/admitted across ALL six W1-W6 banks (so no bank gains credit for rediscovering a key already known to another bank).",
+      "metrics": "new_distinct, new_proper_beyond_sk7, new_u_hard, new_u5_a4, new_rel_proper_ge6, new_rel_proper_ge8, attempts, bsk7_per_attempt, distinct_per_attempt, exec_allocs, plus exact matched first-800-attempts slice separating per-pair quality from evaluation speed."
+    },
+    "E3b_STAGE2_DD_WITHIN_BANK": {
+      "primary_arm": "BOUNDED_DL_COMPACT (FULL W1-W6 active vs EARLY W1-W3 active; excludes BOUNDED_DL_COMPACT's own full W1-W6 generated+admitted history so reconstructing evicted W1-W6 entries is NOT counted as novel discovery!).",
+      "control_twins": ["LITERAL_DL_COMPACT (FULL vs EARLY)", "BOUNDED_DUAL_TIER (FULL vs EARLY)"],
+      "funnel": "Full 4-stage funnel (availability_frac, accessibility_frac, actual_utilization_frac, causal stage-pair breakdown ee/el/le/ll + unique discovery overlaps)."
+    },
+    "E3c_W7_ACTIVE_CONTINUATION_DIAG": {
+      "description": "Exploratory Window-7 (+300,000 allocs, 1.8M -> 2.1M) active continuation of BOUNDED_DL_COMPACT, BOUNDED_DUAL_TIER, UNBOUNDED_LAZY_EXEC, and LITERAL_PRIMSIZE vs PRIM_BFS extended (2.1M), measuring incremental W7 discoveries beyond each arm's W6 history and beyond the shared W6 union."
+    }
+  },
+  "primary_hypotheses": {
+    "H3a_organized_bank_dd_beats_unbounded_and_static": "On E3a shared union-history strict derived x derived probing (<= 300k allocs, zero K/S wrapping, 5 paired seeds), BOUNDED_DL_COMPACT discovers strictly more new_proper_beyond_sk7 than BOTH UNBOUNDED_LAZY_EXEC AND BOUNDED_STATIC_SMALL in 5/5 seeds with median ratio >= 3.0x AND median gain >= +20 vs each.",
+    "H3b_organized_bank_dd_beats_per_attempt_quality": "On E3a shared union-history strict derived x derived probing (5 paired seeds), BOUNDED_DL_COMPACT achieves strictly higher per-attempt yield (new_proper_beyond_sk7 / attempts) than UNBOUNDED_LAZY_EXEC in 5/5 seeds with median ratio >= 1.50x.",
+    "H3c_stage2_dd_transfer_within_organized_bank": "3-way verdict on E3b BOUNDED_DL_COMPACT strict derived x derived FULL (W1-W6) vs EARLY (W1-W3) (<= 300k allocs, zero K/S wrapping, own full W1-W6 history excluded): passes actual_utilization_frac >= 0.15 in 5/5 seeds, AND FULL discovers strictly more new_proper_beyond_sk7 than EARLY in 5/5 seeds with median ratio >= 1.15x AND median gain >= +10."
+  },
+  "diagnostics": {
+    "D1_lifecycle_cost_ledger": "Exact per-arm ledger across E1 and E2: prim_steps, macro_steps, eval_allocs, canon_allocs, compile_allocs, exec_allocs, active_retention_nodes, tombstone_pointer_nodes, peak_effective_retention_nodes, evictions, rejected_by_cap, reconstructions, sched_ops (incl. PRIM_BFS), wall_sec, cpu_sec, and 6 abstain causes.",
+    "D2_emergent_functional_coverage": "Strictly EVALUATOR_ONLY post-hoc 16-signature (drops, dups, reorders, right_nested) distribution, active class count, and Shannon entropy across E1/E2 arms (W6 active AND cumulative discovered).",
+    "D3_annealing_and_tier_alignment": "Per-window (dl_max, dl_med) trajectory, U5_a4_dl_ge12 (strictly outside dl<=11) breakdown, and 3-tier gen/adm/ret gap table.",
+    "D4_evaluator_only_classics": "Read-only post-hoc inventory of 20 classic combinators across key E1/E2 arms (seed 33107; never exposed to learners, excluded from verdicts; distinguishes gen vs adm vs ret)."
+  }
+}
