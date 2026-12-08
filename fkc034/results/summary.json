@@ -1,0 +1,346 @@
+{
+  "phase": "FKC-034",
+  "title": "Autonomous Knowledge Development",
+  "scale": 1.0,
+  "code_provenance": {
+    "git_head": "9b06f2cb45dacc36e9a9a651c44c97c80d50dfe9",
+    "code_or_registry_dirty": false,
+    "dirty_paths": [],
+    "code_sha256": {
+      "fkc034/sk_core.py": "7f03341bfdec667c01f11195c25e76c05e9456bc6a485eb71401adad49cdf3b7",
+      "fkc034/sk_learner.py": "9b48b256204455c47ffda07bcd3f59537fd71258e1001684a243254667190b07",
+      "fkc034/theory.py": "9a9066c3cfb77daffefba209c0c295d398dba5cd11e809d1708f06600fd0c410",
+      "fkc034/run.py": "7f497b2784a4a4496839b989478bd07c1342231e293f85b8ff1300ff04a5db03",
+      "fkc034/verify.py": "a42d34bd9001590fd61cdaeb6f18fea6fc7163896d8c18b5206a0a2f4b3fd391",
+      "fkc033/sk_learner.py": "3f0062ca254803e282d0cb945e4ff49776369393ffb1b3247e500ab64b21ca4b",
+      "fkc032/sk_core.py": "dfcf9d638ca10170b574fcfd2480538421f4fae72982234ae0a8ecfb2f331c0f",
+      "fkc031/sk_core.py": "f6bfdfc5e545f1873a7005c952b85aafb53c9a3e743cdd0d0ebb1a08ddf146f0"
+    },
+    "registry_sha256": {
+      "E1_INTEGRITY_AND_SENSITIVITY.json": "aada18db61d6956dc20b85119fa1b8d3c9b3c37cd92b52192756032e916398df",
+      "E2_AUTONOMOUS_LAW_DEVELOPMENT.json": "0a358b7231e3a7a2ef06cbaf849e43132d25cf5dda975d8057ca2d8e0103d92f",
+      "E3_GENERALIZATION_AND_USE.json": "3cc15915e1ed9027ac01f9e54b46e3f59cf9e10263974bf0f232caee979884c1",
+      "REGISTRATION_SHA256SUMS": "a9fea82ead9532c53a8fabfb84933702a26e2a7181dfaa0d3d9c34f64234484d"
+    },
+    "parent_fkc033_zip_sha256": "03e7be3655551d71afe9345382af69170bae8922c510f411cd4f90a246dbf7b4"
+  },
+  "environment": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.2",
+    "numpy": "2.5.3",
+    "timestamp_utc": "2026-12-08T12:31:17.032343+00:00"
+  },
+  "panel_sizes": {
+    "u_core": 267,
+    "u_ext": 375,
+    "u_hard": 350,
+    "u5_a3": 2459,
+    "u5_a4": 5639,
+    "u5_a4_dl_ge12": 5210,
+    "raw_sk_7": 1261
+  },
+  "proof_dag_replay": {
+    "BOUNDED_DL_COMPACT": {
+      "ok": true,
+      "nodes": 149,
+      "targets": 54,
+      "ver_allocs": 3516
+    },
+    "UNBOUNDED_LAZY_EXEC": {
+      "ok": true,
+      "nodes": 110,
+      "targets": 33,
+      "ver_allocs": 3098
+    }
+  },
+  "verdict_counts": {
+    "SUPPORTED": 6,
+    "NOT_SUPPORTED": 4,
+    "UNINFORMATIVE": 0,
+    "total": 10
+  },
+  "verdicts": {
+    "H1a": {
+      "name": "transitive_integrity_and_artifact_elimination",
+      "verdict": "NOT_SUPPORTED",
+      "integrity_ok_count": 25,
+      "total_dangling_refs": 0,
+      "total_leaked_dead_rules": 0,
+      "total_runtime_dangling_hits": 0,
+      "random_evict_ld_med_reduction": 1.0,
+      "fifo_recent_ld_med_reduction": 1.0,
+      "dl_compact_lambda_depth_per_seed": [
+        15,
+        16,
+        15,
+        11,
+        15
+      ]
+    },
+    "H1b": {
+      "name": "sensitivity_order_and_memory_stability",
+      "verdict": "SUPPORTED",
+      "dl_minus_lazy_u_hard_adm": [
+        21,
+        20,
+        19,
+        17,
+        19
+      ],
+      "dl_vs_lazy_peak_mem_savings": [
+        0.797017,
+        0.798345,
+        0.807563,
+        0.796757,
+        0.825425
+      ],
+      "dl_minus_random_u_hard_adm": [
+        37,
+        29,
+        28,
+        26,
+        27
+      ],
+      "dl_minus_fifo_u_hard_adm": [
+        39,
+        33,
+        32,
+        34,
+        37
+      ]
+    },
+    "H2a": {
+      "name": "sound_derived_and_extensional_law_discovery",
+      "verdict": "SUPPORTED",
+      "total_soundness_failures_all_arms": 0,
+      "total_ground_sub_mismatches_all_arms": 0,
+      "n_active_derived_min": [
+        123,
+        120,
+        147,
+        124,
+        119
+      ],
+      "n_ext_active_derived_min": [
+        62,
+        65,
+        67,
+        56,
+        65
+      ]
+    },
+    "H2b": {
+      "name": "structured_discovery_beats_shuffled_and_primitive",
+      "verdict": "NOT_SUPPORTED",
+      "dl_active_derived_min": [
+        123,
+        120,
+        147,
+        124,
+        119
+      ],
+      "shuffled_active_derived_min": [
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "dl_beyond_sk7_laws_min": [
+        22,
+        13,
+        18,
+        16,
+        13
+      ],
+      "prim_bfs_beyond_sk7_laws_min": 0,
+      "prim_bfs_active_derived_min_context": 232
+    },
+    "H2c": {
+      "name": "falsification_driven_revision_recovers_laws",
+      "verdict": "SUPPORTED",
+      "rev_proved": [
+        501,
+        433,
+        440,
+        425,
+        438
+      ],
+      "rev_precision": [
+        0.215484,
+        0.193649,
+        0.190147,
+        0.192047,
+        0.188387
+      ],
+      "rev_proved_active": [
+        161,
+        125,
+        160,
+        144,
+        127
+      ]
+    },
+    "H2d": {
+      "name": "meta_consolidation_compresses_theory",
+      "verdict": "NOT_SUPPORTED",
+      "meta2_proved_derived": [
+        10,
+        9,
+        10,
+        10,
+        9
+      ],
+      "meta2_subsumed": [
+        115,
+        76,
+        80,
+        68,
+        75
+      ],
+      "compression_ratio": [
+        1.5745,
+        1.5529,
+        1.5177,
+        1.5459,
+        1.5343
+      ]
+    },
+    "H2e": {
+      "name": "compact_organization_expands_law_breadth",
+      "verdict": "SUPPORTED",
+      "dl_active_derived_min": [
+        123,
+        120,
+        147,
+        124,
+        119
+      ],
+      "lazy_active_derived_min": [
+        72,
+        77,
+        80,
+        78,
+        67
+      ],
+      "active_diffs": [
+        51,
+        43,
+        67,
+        46,
+        52
+      ],
+      "active_ratios": [
+        1.7083,
+        1.5584,
+        1.8375,
+        1.5897,
+        1.7761
+      ],
+      "dl_beyond_sk7_laws_min": [
+        22,
+        13,
+        18,
+        16,
+        13
+      ],
+      "lazy_beyond_sk7_laws_min": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "beyond_sk7_ratios": [
+        Infinity,
+        Infinity,
+        Infinity,
+        Infinity,
+        Infinity
+      ]
+    },
+    "H3a": {
+      "name": "prospective_unseen_collision_explanation",
+      "verdict": "SUPPORTED",
+      "false_positives": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "full_minus_prim_frac": [
+        0.079846,
+        0.103806,
+        0.076716,
+        0.073148,
+        0.073703
+      ],
+      "full_minus_prim_count": [
+        1456,
+        2070,
+        1281,
+        1276,
+        1280
+      ],
+      "full_minus_prim_plus_const_count": [
+        680,
+        904,
+        620,
+        653,
+        638
+      ]
+    },
+    "H3b": {
+      "name": "law_guided_derivation_simplification",
+      "verdict": "SUPPORTED",
+      "semantic_mismatches": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "extra_strictly_simplified_beyond_prim": [
+        1480,
+        2097,
+        1286,
+        1304,
+        1311
+      ]
+    },
+    "H3c": {
+      "name": "online_law_shortcut_total_cost_payback",
+      "verdict": "NOT_SUPPORTED",
+      "online_skip_wrong": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "charged_minus_direct_u_hard_adm": [
+        -2,
+        -2,
+        -3,
+        -4,
+        -2
+      ],
+      "charged_minus_direct_med": -2.0,
+      "amortized_minus_direct_u_hard_adm_diag": [
+        2,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "clocks": {
+    "panels_sec": 0.5409,
+    "e1_wall_sec": 205.9059,
+    "e2_wall_sec": 223.6987,
+    "e3_wall_sec": 50.5541,
+    "total_wall_sec": 480.9205
+  }
+}
