@@ -1,0 +1,999 @@
+{
+  "phase": "FKC-033",
+  "base_commit": "5a0e42b858083ed9d8354eb318fd6df7b2fba549",
+  "code_provenance": {
+    "git_head": "b18342d0f4ee4618f219d0196acc4a8ce0eeb60c",
+    "code_or_registry_dirty": false,
+    "code_sha256": {
+      "fkc033/sk_core.py": "67067586606febff714fcee19a6b793fcdbc021ae2fdbedfb4d16a7e226312f6",
+      "fkc033/sk_learner.py": "3f0062ca254803e282d0cb945e4ff49776369393ffb1b3247e500ab64b21ca4b",
+      "fkc033/run.py": "d7b654028ca7e207c1ae9204322d4d6247754ad6e4301cbba7ef2279c7222e40",
+      "fkc033/verify.py": "40871fc5035f4939d6db1f3adf6fa04392f99db8e59413f70ae4e88b2c4c6f46",
+      "fkc032/sk_core.py": "dfcf9d638ca10170b574fcfd2480538421f4fae72982234ae0a8ecfb2f331c0f",
+      "fkc031/sk_core.py": "f6bfdfc5e545f1873a7005c952b85aafb53c9a3e743cdd0d0ebb1a08ddf146f0"
+    }
+  },
+  "registry_sha256": {
+    "E1_ORGANIZATION_DECOMPOSITION.json": "0c5e6f616773adcc0f8c9a054455622fd51638f51b6ba2c96746254309c93bf0",
+    "E2_FORGETTING_AND_LINEAGES.json": "30feeda1a36e2f277d7dca61fcee583b5f7883fb4bc566658d325d2a5c1eab99",
+    "E3_CUMULATIVE_CAPABILITY.json": "287abe34a13e052fa3a84277100904233f55ed070247d37449dbf544ad290f44"
+  },
+  "budget": {
+    "windows": 6,
+    "allocs_per_window": 300000,
+    "total_exec_allocs": 1800000,
+    "frozen_transfer_allocs": 300000,
+    "prim_bfs_extended_allocs": 2100000,
+    "k_cap_derived": 2000,
+    "tenure_grace": 500,
+    "wall_match_sec": 2.0,
+    "wall_slice_sec": 0.25
+  },
+  "evaluator_limits": {
+    "max_steps": 400,
+    "max_allocs": 1200,
+    "max_visits": 4800,
+    "max_arity": 6,
+    "max_lambda_depth": 12,
+    "max_canon_tree": 1200
+  },
+  "panel_sizes": {
+    "u_core": 267,
+    "u_ext": 375,
+    "u_hard": 350,
+    "u5_a3": 2459,
+    "u5_a4": 5639,
+    "u5_a4_dl_ge12": 5210,
+    "raw_sk_7_distinct": 1261
+  },
+  "theorem_T3_check": {
+    "formula_violations": 0,
+    "u_hard_gt11_violations": 0,
+    "u5_a4_arity_ge3_lt12_violations": 0,
+    "dl_compact_monotone_violations": 0,
+    "dl_compact_ret_excl_violations": 0,
+    "lit_compact_monotone_violations": 0,
+    "lit_compact_ret_excl_violations": 0
+  },
+  "e1a_arm_summary": {
+    "PRIM_BFS": {
+      "seeds": 1,
+      "u_hard_gen": 12,
+      "u5_a4_gen": 36,
+      "bsk7_gen": 397,
+      "rel_ge6_gen": 261,
+      "rel_ge8_gen": 168,
+      "attempts": 102982,
+      "exec_allocs": 1798837,
+      "sched_ops": 102982
+    },
+    "LITERAL_PRIMSIZE": {
+      "seeds": 5,
+      "u_hard_gen": [
+        29,
+        29,
+        29,
+        29,
+        29
+      ],
+      "u_hard_adm": [
+        29,
+        29,
+        29,
+        29,
+        29
+      ],
+      "u_hard_ret": [
+        29,
+        29,
+        29,
+        29,
+        29
+      ],
+      "u_hard_adm_med": 29,
+      "u5_a4_gen_med": 54,
+      "u5_a4_adm_med": 54,
+      "u5_a4_dl_ge12_gen_med": 30,
+      "bsk7_gen_med": 616,
+      "bsk7_adm_med": 616,
+      "rel_ge6_gen_med": 373,
+      "rel_ge6_adm_med": 373,
+      "rel_ge6_ret_med": 373,
+      "rel_ge8_gen_med": 238,
+      "rel_ge8_ret_med": 238,
+      "active_dl_max_med": 1022,
+      "attempts_med": 28107,
+      "peak_eff_ret_med": 17028,
+      "tombstone_med": 0,
+      "evictions_med": 0,
+      "reconstructions_med": 0,
+      "active_sig_entropy_seed0": 2.176667,
+      "active_sig_classes_seed0": 16
+    },
+    "EXEC_PRIMSIZE": {
+      "seeds": 5,
+      "u_hard_gen": [
+        33,
+        33,
+        34,
+        33,
+        33
+      ],
+      "u_hard_adm": [
+        33,
+        33,
+        34,
+        33,
+        33
+      ],
+      "u_hard_ret": [
+        33,
+        33,
+        34,
+        33,
+        33
+      ],
+      "u_hard_adm_med": 33,
+      "u5_a4_gen_med": 65,
+      "u5_a4_adm_med": 65,
+      "u5_a4_dl_ge12_gen_med": 36,
+      "bsk7_gen_med": 1299,
+      "bsk7_adm_med": 1299,
+      "rel_ge6_gen_med": 648,
+      "rel_ge6_adm_med": 648,
+      "rel_ge6_ret_med": 648,
+      "rel_ge8_gen_med": 465,
+      "rel_ge8_ret_med": 465,
+      "active_dl_max_med": 971,
+      "attempts_med": 41075,
+      "peak_eff_ret_med": 384788,
+      "tombstone_med": 0,
+      "evictions_med": 0,
+      "reconstructions_med": 0,
+      "active_sig_entropy_seed0": 2.161012,
+      "active_sig_classes_seed0": 16
+    },
+    "UNBOUNDED_LAZY_EXEC": {
+      "seeds": 5,
+      "u_hard_gen": [
+        33,
+        32,
+        32,
+        33,
+        32
+      ],
+      "u_hard_adm": [
+        33,
+        32,
+        32,
+        33,
+        32
+      ],
+      "u_hard_ret": [
+        33,
+        32,
+        32,
+        33,
+        32
+      ],
+      "u_hard_adm_med": 32,
+      "u5_a4_gen_med": 64,
+      "u5_a4_adm_med": 64,
+      "u5_a4_dl_ge12_gen_med": 36,
+      "bsk7_gen_med": 1253,
+      "bsk7_adm_med": 1253,
+      "rel_ge6_gen_med": 621,
+      "rel_ge6_adm_med": 621,
+      "rel_ge6_ret_med": 621,
+      "rel_ge8_gen_med": 447,
+      "rel_ge8_ret_med": 447,
+      "active_dl_max_med": 971,
+      "attempts_med": 35799,
+      "peak_eff_ret_med": 110537,
+      "tombstone_med": 0,
+      "evictions_med": 0,
+      "reconstructions_med": 0,
+      "active_sig_entropy_seed0": 2.152623,
+      "active_sig_classes_seed0": 16
+    },
+    "BOUNDED_STATIC_SMALL": {
+      "seeds": 5,
+      "u_hard_gen": [
+        34,
+        30,
+        25,
+        34,
+        26
+      ],
+      "u_hard_adm": [
+        7,
+        6,
+        10,
+        7,
+        5
+      ],
+      "u_hard_ret": [
+        7,
+        6,
+        10,
+        7,
+        5
+      ],
+      "u_hard_adm_med": 7,
+      "u5_a4_gen_med": 55,
+      "u5_a4_adm_med": 28,
+      "u5_a4_dl_ge12_gen_med": 31,
+      "bsk7_gen_med": 798,
+      "bsk7_adm_med": 71,
+      "rel_ge6_gen_med": 473,
+      "rel_ge6_adm_med": 131,
+      "rel_ge6_ret_med": 131,
+      "rel_ge8_gen_med": 308,
+      "rel_ge8_ret_med": 69,
+      "active_dl_max_med": 791,
+      "attempts_med": 36027,
+      "peak_eff_ret_med": 37610,
+      "tombstone_med": 0,
+      "evictions_med": 0,
+      "reconstructions_med": 0,
+      "active_sig_entropy_seed0": 2.261969,
+      "active_sig_classes_seed0": 14
+    },
+    "SCHED_DL_UNBOUNDED": {
+      "seeds": 5,
+      "u_hard_gen": [
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "u_hard_adm": [
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "u_hard_ret": [
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "u_hard_adm_med": 6,
+      "u5_a4_gen_med": 14,
+      "u5_a4_adm_med": 14,
+      "u5_a4_dl_ge12_gen_med": 2,
+      "bsk7_gen_med": 216,
+      "bsk7_adm_med": 216,
+      "rel_ge6_gen_med": 2,
+      "rel_ge6_adm_med": 2,
+      "rel_ge6_ret_med": 2,
+      "rel_ge8_gen_med": 0,
+      "rel_ge8_ret_med": 0,
+      "active_dl_max_med": 51,
+      "attempts_med": 56045,
+      "peak_eff_ret_med": 16359,
+      "tombstone_med": 0,
+      "evictions_med": 0,
+      "reconstructions_med": 0,
+      "active_sig_entropy_seed0": 1.96947,
+      "active_sig_classes_seed0": 10
+    },
+    "FIXED_DL11_UNBOUNDED": {
+      "seeds": 5,
+      "u_hard_gen": [
+        28,
+        27,
+        28,
+        28,
+        28
+      ],
+      "u_hard_adm": [
+        28,
+        27,
+        28,
+        28,
+        28
+      ],
+      "u_hard_ret": [
+        28,
+        27,
+        28,
+        28,
+        28
+      ],
+      "u_hard_adm_med": 28,
+      "u5_a4_gen_med": 54,
+      "u5_a4_adm_med": 21,
+      "u5_a4_dl_ge12_gen_med": 33,
+      "bsk7_gen_med": 1145,
+      "bsk7_adm_med": 485,
+      "rel_ge6_gen_med": 104,
+      "rel_ge6_adm_med": 0,
+      "rel_ge6_ret_med": 0,
+      "rel_ge8_gen_med": 37,
+      "rel_ge8_ret_med": 0,
+      "active_dl_max_med": 11,
+      "attempts_med": 156965,
+      "peak_eff_ret_med": 28788,
+      "tombstone_med": 0,
+      "evictions_med": 0,
+      "reconstructions_med": 0,
+      "active_sig_entropy_seed0": 2.849109,
+      "active_sig_classes_seed0": 16
+    },
+    "FIXED_DL12_UNBOUNDED": {
+      "seeds": 5,
+      "u_hard_gen": [
+        51,
+        50,
+        51,
+        43,
+        43
+      ],
+      "u_hard_adm": [
+        51,
+        50,
+        51,
+        43,
+        43
+      ],
+      "u_hard_ret": [
+        51,
+        50,
+        51,
+        43,
+        43
+      ],
+      "u_hard_adm_med": 50,
+      "u5_a4_gen_med": 105,
+      "u5_a4_adm_med": 92,
+      "u5_a4_dl_ge12_gen_med": 45,
+      "bsk7_gen_med": 1498,
+      "bsk7_adm_med": 691,
+      "rel_ge6_gen_med": 351,
+      "rel_ge6_adm_med": 13,
+      "rel_ge6_ret_med": 13,
+      "rel_ge8_gen_med": 94,
+      "rel_ge8_ret_med": 0,
+      "active_dl_max_med": 12,
+      "attempts_med": 82203,
+      "peak_eff_ret_med": 34972,
+      "tombstone_med": 0,
+      "evictions_med": 0,
+      "reconstructions_med": 0,
+      "active_sig_entropy_seed0": 2.697472,
+      "active_sig_classes_seed0": 16
+    },
+    "BOUNDED_DL_COMPACT": {
+      "seeds": 5,
+      "u_hard_gen": [
+        55,
+        52,
+        51,
+        50,
+        51
+      ],
+      "u_hard_adm": [
+        55,
+        52,
+        51,
+        50,
+        51
+      ],
+      "u_hard_ret": [
+        53,
+        50,
+        49,
+        49,
+        49
+      ],
+      "u_hard_adm_med": 51,
+      "u5_a4_gen_med": 128,
+      "u5_a4_adm_med": 114,
+      "u5_a4_dl_ge12_gen_med": 66,
+      "bsk7_gen_med": 1868,
+      "bsk7_adm_med": 1277,
+      "rel_ge6_gen_med": 666,
+      "rel_ge6_adm_med": 328,
+      "rel_ge6_ret_med": 0,
+      "rel_ge8_gen_med": 318,
+      "rel_ge8_ret_med": 0,
+      "active_dl_max_med": 11,
+      "attempts_med": 77357,
+      "peak_eff_ret_med": 21955,
+      "tombstone_med": 2,
+      "evictions_med": 6568,
+      "reconstructions_med": 201,
+      "active_sig_entropy_seed0": 2.930464,
+      "active_sig_classes_seed0": 16
+    },
+    "LITERAL_DL_COMPACT": {
+      "seeds": 5,
+      "u_hard_gen": [
+        46,
+        44,
+        44,
+        44,
+        44
+      ],
+      "u_hard_adm": [
+        46,
+        44,
+        44,
+        44,
+        44
+      ],
+      "u_hard_ret": [
+        46,
+        44,
+        44,
+        44,
+        44
+      ],
+      "u_hard_adm_med": 44,
+      "u5_a4_gen_med": 103,
+      "u5_a4_adm_med": 102,
+      "u5_a4_dl_ge12_gen_med": 59,
+      "bsk7_gen_med": 1542,
+      "bsk7_adm_med": 1097,
+      "rel_ge6_gen_med": 602,
+      "rel_ge6_adm_med": 328,
+      "rel_ge6_ret_med": 0,
+      "rel_ge8_gen_med": 289,
+      "rel_ge8_ret_med": 0,
+      "active_dl_max_med": 12,
+      "attempts_med": 50730,
+      "peak_eff_ret_med": 4450,
+      "tombstone_med": 424,
+      "evictions_med": 5527,
+      "reconstructions_med": 141,
+      "active_sig_entropy_seed0": 2.803368,
+      "active_sig_classes_seed0": 16
+    }
+  },
+  "e1a_attempt_matched_u_hard_adm": [
+    46,
+    42,
+    44,
+    43,
+    43
+  ],
+  "e1b_wall_summary": {
+    "skipped": false,
+    "u_hard_adm": {
+      "BOUNDED_DL_COMPACT": [
+        40,
+        37,
+        33,
+        37,
+        34
+      ],
+      "LITERAL_DL_COMPACT": [
+        44,
+        40,
+        38,
+        40,
+        37
+      ],
+      "LITERAL_PRIMSIZE": [
+        23,
+        22,
+        20,
+        22,
+        22
+      ],
+      "EXEC_PRIMSIZE": [
+        23,
+        22,
+        20,
+        22,
+        22
+      ]
+    },
+    "prim_bfs_u_hard": 2
+  },
+  "e2a_stepping_stone_u_hard_high_dl_frac": {
+    "BOUNDED_DL_COMPACT": [
+      0.945455,
+      0.942308,
+      0.941176,
+      0.94,
+      1.0
+    ],
+    "LITERAL_DL_COMPACT": [
+      0.76087,
+      0.704545,
+      0.75,
+      0.704545,
+      0.863636
+    ]
+  },
+  "e2a_arm_summary": {
+    "BOUNDED_DUAL_TIER": {
+      "seeds": 5,
+      "u_hard_gen": [
+        59,
+        66,
+        55,
+        58,
+        62
+      ],
+      "u_hard_adm": [
+        59,
+        66,
+        55,
+        58,
+        62
+      ],
+      "u_hard_ret": [
+        53,
+        59,
+        49,
+        52,
+        56
+      ],
+      "u_hard_adm_med": 59,
+      "u5_a4_gen_med": 132,
+      "u5_a4_adm_med": 132,
+      "u5_a4_dl_ge12_gen_med": 64,
+      "bsk7_gen_med": 1796,
+      "bsk7_adm_med": 1796,
+      "rel_ge6_gen_med": 592,
+      "rel_ge6_adm_med": 592,
+      "rel_ge6_ret_med": 4,
+      "rel_ge8_gen_med": 266,
+      "rel_ge8_ret_med": 1,
+      "active_dl_max_med": 214,
+      "attempts_med": 77428,
+      "peak_eff_ret_med": 18709,
+      "tombstone_med": 10,
+      "evictions_med": 19733,
+      "reconstructions_med": 5045,
+      "active_sig_entropy_seed0": 2.829774,
+      "active_sig_classes_seed0": 16
+    },
+    "BOUNDED_BACKBONE_TENURED": {
+      "seeds": 5,
+      "u_hard_gen": [
+        27,
+        28,
+        26,
+        28,
+        30
+      ],
+      "u_hard_adm": [
+        27,
+        28,
+        26,
+        28,
+        30
+      ],
+      "u_hard_ret": [
+        9,
+        0,
+        3,
+        0,
+        2
+      ],
+      "u_hard_adm_med": 28,
+      "u5_a4_gen_med": 55,
+      "u5_a4_adm_med": 55,
+      "u5_a4_dl_ge12_gen_med": 33,
+      "bsk7_gen_med": 882,
+      "bsk7_adm_med": 882,
+      "rel_ge6_gen_med": 493,
+      "rel_ge6_adm_med": 493,
+      "rel_ge6_ret_med": 125,
+      "rel_ge8_gen_med": 336,
+      "rel_ge8_ret_med": 73,
+      "active_dl_max_med": 956,
+      "attempts_med": 40032,
+      "peak_eff_ret_med": 28147,
+      "tombstone_med": 0,
+      "evictions_med": 12919,
+      "reconstructions_med": 1688,
+      "active_sig_entropy_seed0": 2.194918,
+      "active_sig_classes_seed0": 14
+    },
+    "BOUNDED_FIFO_RECENT": {
+      "seeds": 5,
+      "u_hard_gen": [
+        17,
+        19,
+        19,
+        21,
+        16
+      ],
+      "u_hard_adm": [
+        17,
+        19,
+        19,
+        21,
+        16
+      ],
+      "u_hard_ret": [
+        5,
+        3,
+        3,
+        8,
+        7
+      ],
+      "u_hard_adm_med": 19,
+      "u5_a4_gen_med": 40,
+      "u5_a4_adm_med": 40,
+      "u5_a4_dl_ge12_gen_med": 29,
+      "bsk7_gen_med": 1400,
+      "bsk7_adm_med": 1400,
+      "rel_ge6_gen_med": 633,
+      "rel_ge6_adm_med": 633,
+      "rel_ge6_ret_med": 170,
+      "rel_ge8_gen_med": 500,
+      "rel_ge8_ret_med": 132,
+      "active_dl_max_med": 859,
+      "attempts_med": 32197,
+      "peak_eff_ret_med": 27519,
+      "tombstone_med": 10542,
+      "evictions_med": 16960,
+      "reconstructions_med": 9145,
+      "active_sig_entropy_seed0": 2.275712,
+      "active_sig_classes_seed0": 16
+    },
+    "BOUNDED_RANDOM_EVICT": {
+      "seeds": 5,
+      "u_hard_gen": [
+        20,
+        27,
+        23,
+        29,
+        21
+      ],
+      "u_hard_adm": [
+        20,
+        27,
+        23,
+        29,
+        21
+      ],
+      "u_hard_ret": [
+        5,
+        8,
+        4,
+        4,
+        1
+      ],
+      "u_hard_adm_med": 23,
+      "u5_a4_gen_med": 52,
+      "u5_a4_adm_med": 52,
+      "u5_a4_dl_ge12_gen_med": 30,
+      "bsk7_gen_med": 836,
+      "bsk7_adm_med": 836,
+      "rel_ge6_gen_med": 460,
+      "rel_ge6_adm_med": 460,
+      "rel_ge6_ret_med": 94,
+      "rel_ge8_gen_med": 326,
+      "rel_ge8_ret_med": 67,
+      "active_dl_max_med": 971,
+      "attempts_med": 25917,
+      "peak_eff_ret_med": 45013,
+      "tombstone_med": 2004,
+      "evictions_med": 10962,
+      "reconstructions_med": 3072,
+      "active_sig_entropy_seed0": 2.072145,
+      "active_sig_classes_seed0": 13
+    }
+  },
+  "e2b_lineage_summary": {
+    "R_BLOAT": {
+      "subtree_sizes": [
+        1262,
+        1219,
+        1156,
+        1194,
+        1129
+      ],
+      "med_w1_subtree_dl": [
+        31.0,
+        31.0,
+        31.0,
+        31.0,
+        31.0
+      ],
+      "sub_u_hard_drops": [
+        -5,
+        -10,
+        -4,
+        -9,
+        -8
+      ],
+      "ctrl_u_hard_drops": [
+        4,
+        -4,
+        4,
+        -2,
+        5
+      ],
+      "ctrl_overlaps": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "root_attr_late_uh": [
+        2,
+        1,
+        2,
+        2,
+        1
+      ]
+    },
+    "R_COMPACT": {
+      "subtree_sizes": [
+        537,
+        501,
+        534,
+        561,
+        504
+      ],
+      "med_w1_subtree_dl": [
+        15.0,
+        15.0,
+        15.0,
+        15.0,
+        15.0
+      ],
+      "sub_u_hard_drops": [
+        0,
+        0,
+        -2,
+        0,
+        0
+      ],
+      "ctrl_u_hard_drops": [
+        3,
+        3,
+        2,
+        -10,
+        3
+      ],
+      "ctrl_overlaps": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "root_attr_late_uh": [
+        1,
+        1,
+        1,
+        0,
+        1
+      ]
+    }
+  },
+  "e3a_shared_dd_summary": {
+    "BOUNDED_DL_COMPACT": {
+      "bsk7": [
+        50,
+        56,
+        51,
+        51,
+        48
+      ],
+      "attempts": [
+        7001,
+        5832,
+        6271,
+        6359,
+        5778
+      ],
+      "bsk7_per_att_med": 0.008133
+    },
+    "LITERAL_DL_COMPACT": {
+      "bsk7": [
+        24,
+        25,
+        19,
+        30,
+        25
+      ],
+      "attempts": [
+        3368,
+        3200,
+        2919,
+        3521,
+        3277
+      ],
+      "bsk7_per_att_med": 0.007629
+    },
+    "BOUNDED_DUAL_TIER": {
+      "bsk7": [
+        24,
+        33,
+        23,
+        52,
+        42
+      ],
+      "attempts": [
+        2932,
+        4129,
+        3766,
+        4669,
+        4850
+      ],
+      "bsk7_per_att_med": 0.008186
+    },
+    "BOUNDED_STATIC_SMALL": {
+      "bsk7": [
+        1,
+        5,
+        4,
+        6,
+        11
+      ],
+      "attempts": [
+        1033,
+        977,
+        892,
+        1018,
+        1052
+      ],
+      "bsk7_per_att_med": 0.005118
+    },
+    "UNBOUNDED_LAZY_EXEC": {
+      "bsk7": [
+        2,
+        1,
+        0,
+        0,
+        1
+      ],
+      "attempts": [
+        951,
+        775,
+        876,
+        884,
+        930
+      ],
+      "bsk7_per_att_med": 0.001075
+    },
+    "EXEC_PRIMSIZE": {
+      "bsk7": [
+        3,
+        4,
+        5,
+        4,
+        4
+      ],
+      "attempts": [
+        901,
+        841,
+        941,
+        895,
+        914
+      ],
+      "bsk7_per_att_med": 0.004469
+    }
+  },
+  "e3b_stage2_dd_summary": {
+    "BOUNDED_DL_COMPACT": {
+      "util_min": 0.438898,
+      "util_med": 0.5694,
+      "full_bsk7": [
+        47,
+        53,
+        46,
+        44,
+        51
+      ],
+      "early_bsk7": [
+        39,
+        75,
+        68,
+        58,
+        55
+      ]
+    },
+    "LITERAL_DL_COMPACT": {
+      "util_min": 0.326929,
+      "util_med": 0.5675,
+      "full_bsk7": [
+        41,
+        27,
+        34,
+        34,
+        29
+      ],
+      "early_bsk7": [
+        56,
+        56,
+        27,
+        57,
+        54
+      ]
+    },
+    "BOUNDED_DUAL_TIER": {
+      "util_min": 0.684295,
+      "util_med": 0.7606,
+      "full_bsk7": [
+        42,
+        26,
+        18,
+        39,
+        14
+      ],
+      "early_bsk7": [
+        41,
+        62,
+        42,
+        41,
+        41
+      ]
+    }
+  },
+  "d4_classics_counts": {
+    "gen": {
+      "LITERAL_PRIMSIZE": 12,
+      "EXEC_PRIMSIZE": 12,
+      "UNBOUNDED_LAZY_EXEC": 12,
+      "BOUNDED_STATIC_SMALL": 16,
+      "SCHED_DL_UNBOUNDED": 7,
+      "FIXED_DL11_UNBOUNDED": 12,
+      "FIXED_DL12_UNBOUNDED": 17,
+      "BOUNDED_DL_COMPACT": 17,
+      "LITERAL_DL_COMPACT": 17,
+      "BOUNDED_DUAL_TIER": 17,
+      "BOUNDED_BACKBONE_TENURED": 13,
+      "BOUNDED_FIFO_RECENT": 12,
+      "BOUNDED_RANDOM_EVICT": 12,
+      "PRIM_BFS": 12
+    },
+    "adm": {
+      "LITERAL_PRIMSIZE": 12,
+      "EXEC_PRIMSIZE": 12,
+      "UNBOUNDED_LAZY_EXEC": 12,
+      "BOUNDED_STATIC_SMALL": 12,
+      "SCHED_DL_UNBOUNDED": 7,
+      "FIXED_DL11_UNBOUNDED": 12,
+      "FIXED_DL12_UNBOUNDED": 17,
+      "BOUNDED_DL_COMPACT": 17,
+      "LITERAL_DL_COMPACT": 17,
+      "BOUNDED_DUAL_TIER": 17,
+      "BOUNDED_BACKBONE_TENURED": 13,
+      "BOUNDED_FIFO_RECENT": 12,
+      "BOUNDED_RANDOM_EVICT": 12
+    },
+    "ret": {
+      "LITERAL_PRIMSIZE": 12,
+      "EXEC_PRIMSIZE": 12,
+      "UNBOUNDED_LAZY_EXEC": 12,
+      "BOUNDED_STATIC_SMALL": 12,
+      "SCHED_DL_UNBOUNDED": 7,
+      "FIXED_DL11_UNBOUNDED": 12,
+      "FIXED_DL12_UNBOUNDED": 17,
+      "BOUNDED_DL_COMPACT": 17,
+      "LITERAL_DL_COMPACT": 17,
+      "BOUNDED_DUAL_TIER": 16,
+      "BOUNDED_BACKBONE_TENURED": 12,
+      "BOUNDED_FIFO_RECENT": 12,
+      "BOUNDED_RANDOM_EVICT": 6
+    }
+  },
+  "verdicts": {
+    "H1a_adaptive_compact_beats_unbounded_and_static": "SUPPORTED",
+    "H1b_exceeds_throughput_at_matched_attempts": "SUPPORTED",
+    "H1c_contextual_retention_beats_static_roles_of_dl": "SUPPORTED",
+    "H1d_literal_compact_generalizes_and_wall_beats_literal": "SUPPORTED",
+    "H2a_evicted_high_dl_stepping_stones_feed_uhard": "SUPPORTED",
+    "H2b_dual_tier_recovers_deep_reach_while_beating_unbounded_uhard": "NOT_SUPPORTED",
+    "H2c_compact_lineage_ban_hurts_more_than_bloat_lineage_ban": "SUPPORTED",
+    "H3a_organized_bank_dd_beats_unbounded_and_static": "SUPPORTED",
+    "H3b_organized_bank_dd_beats_per_attempt_quality": "SUPPORTED",
+    "H3c_stage2_dd_transfer_within_organized_bank": "NOT_SUPPORTED"
+  }
+}
