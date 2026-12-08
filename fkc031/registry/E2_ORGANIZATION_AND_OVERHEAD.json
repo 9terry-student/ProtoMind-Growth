@@ -1,0 +1,35 @@
+{
+  "study": "E2_ORGANIZATION_AND_OVERHEAD",
+  "phase": "FKC-031",
+  "date_kst": "2026-12-08",
+  "status": "Prospective registration frozen before implementing or executing any FKC-031 code",
+  "base_commit": "6a5749618cb8ecfd3dc8dca50659f804f84a9aa3",
+  "question": "FKC-030 showed full compilation (raw_body + canon_rules) lost to LITERAL_PRIMSIZE on both 2.0 s wall-clock time (21 vs 23) and storage-charged allocations (31 vs 33), while execution-only compilation matched full compilation's U_hard (39) at 34% of the stored nodes. Does removing redundant canon_rules — or compiling raw_body lazily ONLY once an entry is reused (use_count >= 2) — recover storage-inclusive and/or wall-clock advantage over LITERAL_PRIMSIZE?",
+  "shared_settings": "Inherits exact evaluator_limits, hard-cap budget (6 x 300,000 = 1,800,000), wall_matched_sec (2.0 s), seeds [31121, 31139, 31151, 31177, 31193], and unbiased evaluation panels from E1_CAUSAL_DEVELOPMENTAL_VALUE.json.",
+  "retention_node_accounting": {
+    "LITERAL": "2 AST-pair pointer slots per admitted derived entry (left, right); 0 for primitives K and S.",
+    "EXEC_ONLY": "raw_body node count (exact shared-or-tree AST node count returned by _tree_size capped at max_visits) plus 2 pointer slots per admitted derived entry (0 for primitives K and S); zero canon_rules stored.",
+    "LAZY_EXEC": "2 pointer slots upon initial admission; when a derived entry is actually selected in a candidate pair for the R-th time (R = 2, fixed reuse threshold, zero hyperparameter search), it is compiled once via eval_demand on its current executable form with need_raw=True. Compilation eval_allocs are charged honestly to exec_allocs (and logged separately as compile_allocs); upon compilation success, its raw_body node count is added to retention_nodes (if compiling fails on limits, the entry stays literal)."
+  },
+  "arms": {
+    "PRIM_BFS": "Reused from E1.",
+    "LITERAL_PRIMSIZE": "Reused from E1 (exec_allocs <= 1,800,000).",
+    "EXEC_PRIMSIZE": "Reused from E1 (eager execution-only compilation, exec_allocs <= 1,800,000).",
+    "LITERAL_PRIMSIZE_CHARGED": "LITERAL_PRIMSIZE with strict hard cap exec_allocs + retention_nodes <= 1,800,000 (5 paired seeds).",
+    "EXEC_PRIMSIZE_CHARGED": "EXEC_PRIMSIZE with strict hard cap exec_allocs + retention_nodes <= 1,800,000 (5 paired seeds).",
+    "LAZY_EXEC_PRIMSIZE": "Reuse-triggered lazy execution-only compilation (R = 2, compile_allocs included in exec_allocs <= 1,800,000; 5 paired seeds).",
+    "LAZY_EXEC_PRIMSIZE_CHARGED": "LAZY_EXEC_PRIMSIZE with strict hard cap exec_allocs + retention_nodes <= 1,800,000 (5 paired seeds; if lazy compilation raw_body would push budget over target, compile_allocs are charged, entry remains literal, and window stops)."
+  },
+  "e2b_wall_matched": {
+    "wall_budget_sec": 2.0,
+    "arms": ["PRIM_BFS", "LITERAL_PRIMSIZE", "EXEC_PRIMSIZE", "LAZY_EXEC_PRIMSIZE"],
+    "schedule": "Interleaved balanced cyclic rotation order across the 5 paired seeds, recording both perf_counter wall_sec and process_time cpu_sec."
+  },
+  "primary_hypotheses": {
+    "H2a_exec_only_charged_beats_literal_charged": "Under strict storage-inclusive hard budget exec_allocs + retention_nodes <= 1,800,000, EXEC_PRIMSIZE_CHARGED strictly beats paired LITERAL_PRIMSIZE_CHARGED on U_hard in 5/5 seeds with median paired gain >= +2 distinct combinators.",
+    "H2b_lazy_exec_storage_savings_and_reach": "At matched 1,800,000 exec_allocs, LAZY_EXEC_PRIMSIZE reduces retention_nodes by >= 30% relative to eager EXEC_PRIMSIZE in 5/5 seeds AND achieves median U_hard >= median(EXEC_PRIMSIZE) - 2.",
+    "H2c_exec_only_wall_beats_literal": "Under interleaved 2.0 s perf_counter wall-clock matching, EXEC_PRIMSIZE strictly beats paired LITERAL_PRIMSIZE on U_hard in >= 4/5 seeds with strictly higher median, AND median strictly exceeds median PRIM_BFS.",
+    "H2d_lazy_exec_wall_beats_literal": "Under interleaved 2.0 s perf_counter wall-clock matching, LAZY_EXEC_PRIMSIZE strictly beats paired LITERAL_PRIMSIZE on U_hard in >= 4/5 seeds with strictly higher median, AND median strictly exceeds median PRIM_BFS."
+  },
+  "interpretation_rule": "H2c and H2d are tested independently without post-hoc winner picking. LAZY_EXEC_PRIMSIZE_CHARGED is reported directly alongside LITERAL_PRIMSIZE_CHARGED and EXEC_PRIMSIZE_CHARGED."
+}

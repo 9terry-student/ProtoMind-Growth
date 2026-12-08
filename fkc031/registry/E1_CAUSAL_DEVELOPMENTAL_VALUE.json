@@ -1,0 +1,83 @@
+{
+  "study": "E1_CAUSAL_DEVELOPMENTAL_VALUE",
+  "phase": "FKC-031",
+  "date_kst": "2026-12-08",
+  "status": "Prospective registration frozen before implementing or executing any FKC-031 code",
+  "base_commit": "6a5749618cb8ecfd3dc8dca50659f804f84a9aa3",
+  "motivation_note": "Motivated by FKC-030 findings: semantic congruence reuse (LITERAL_PRIMSIZE 33 vs PRIM_BFS 13) drives discovery; 100% of COMPILED_PRIMSIZE U_hard hits cross strict non-monotonic OUT_DL barriers; and 5 of the top 10 Window 1-3 ancestry hubs in FKC-030 seed 30103 are variable-dropping (irrelevant) combinators. Tests whether locally imperfect knowledge is causally necessary and whether recorded ancestry overstates strict necessity via alternative construction paths.",
+  "foundation": {
+    "name": "Pure SK Combinatory Logic",
+    "primitives": ["K", "S"],
+    "rules": ["K x y -> x", "S x y z -> x z (y z)"],
+    "operator": "binary left-associative application",
+    "evaluation": "normal-order (leftmost-outermost) demand-driven symbolic reduction on fresh inert variables x_0, x_1, ...",
+    "external_domain_knowledge": "NONE exposed to any autonomous learner. Offline E1 counterfactual knockout target selection (TOP10_HUBS / MATCHED10_CTRL) is explicitly classified as EVALUATOR_ONLY causal audit.",
+    "prior_foundations_preserved": "FKC-001 through FKC-030 untouched; no heterogeneous knowledge fusion."
+  },
+  "evaluator_limits": {
+    "max_steps": 400,
+    "max_allocs": 1200,
+    "max_visits": 4800,
+    "max_arity": 6,
+    "max_lambda_depth": 12,
+    "max_canon_tree": 1200,
+    "strict_alloc_cap_note": "eval_demand checks alloc increments BEFORE charging so eval_allocs + canon_allocs <= max_allocs strictly on every call (including aborts).",
+    "canonicalization_parity_note": "No precomputed canon_rules shortcut is used in FKC-031 (FKC-030 showed canon_rules was redundant). Both LITERAL and EXEC_ONLY canonicalize on demand identically. max_lambda_depth is checked during recursive canonicalize prior to eta_contract; max_canon_tree is checked on canon_body prior to top-level eta_contract. Explicit abstain reasons (steps, allocs, visits, arity, lambda_depth, tree_bound) are logged separately.",
+    "step_accounting": "prim_steps counts every firing of primitive K and S (including compiled D_0 and D_1 references). macro_steps counts ONLY firings of derived combinator rules (eid >= 2)."
+  },
+  "budget": {
+    "windows": 6,
+    "allocs_per_window": 300000,
+    "total_exec_allocs": 1800000,
+    "frozen_transfer_allocs": 300000,
+    "prim_bfs_extended_allocs": 2100000,
+    "wall_matched_sec": 2.0,
+    "hard_cap_rule": "Exact pre-attempt stopping: a window stops immediately before any attempt when budget_used + max_allocs > target_budget, guaranteeing budget_used <= target_budget strictly with zero overshoot and zero truncated eval_demand calls. On storage-charged arms, if admitting a newly discovered entry would cause exec_allocs + retention_nodes > target_budget, the attempt's exec_allocs are charged, the entry is not admitted, and the window stops cleanly."
+  },
+  "seeds": [31121, 31139, 31151, 31177, 31193],
+  "tie_breaking": "Exact sparse-dict lazy BucketPairScheduler with strict minimum active sum s = ka + kb (no hidden key cap). Paired seeds select the starting offset uniformly across ONLY active (ka, kb) pairs sharing sum s.",
+  "unbiased_evaluation_universe": {
+    "description": "Exhaustive mathematical enumeration of eta-normal relevant proper combinators (never exposed to any autonomous learner).",
+    "U_core": {"max_arity": 3, "max_leaves": 4, "exact_count": 267},
+    "U_ext": {"max_arity": 4, "max_leaves": 4, "exact_count": 375},
+    "primitive_exhaustion_catalog": "Exhaustive raw {S, K} tree enumeration through leaf count 7 (20,134 trees total) under the exact FKC-031 evaluator_limits.",
+    "U_hard": "U_ext minus all canonical behaviors found in RawSK_{<=7}.",
+    "U5_a3": {"arity_le": 3, "leaves": 5, "exact_count": 2459},
+    "U5_a4": {"arity_le": 4, "leaves": 5, "exact_count": 5639},
+    "unbounded_deep_metrics": ["rel_proper_ge6 (proper_leaves >= 6)", "rel_proper_ge8 (proper_leaves >= 8)"]
+  },
+  "theorem_T1": {
+    "name": "Pure-{S} excess-leaf invariant (elementary lambda-I counting)",
+    "statement": "Define excess(M) = var_occurrences(M) - lambdas(M). Every normalizing closed pure {S} term t with n leaves satisfies excess(beta_eta_nf(t)) >= n. Consequently, for all finite n >= 1, S alone (1/375) is in U_ext, 0/350 are in U_hard, and S S alone (1/5,639) is in U5_a4; every remaining element strictly requires variable-dropping primitive K.",
+    "computational_check": "Exhaustive verification across all pure {S} trees of leaf counts n = 1..8 (626 trees total), recording normalizing count, zero violations of excess >= n, and exact counts in U_ext, U_hard, and U5_a4."
+  },
+  "arms": {
+    "PRIM_BFS": "Exhaustive raw {S, K} tree enumeration ordered by leaf count (deterministic, snapshot at <= 1.8M and extended <= 2.1M).",
+    "LITERAL_PRIMSIZE": "Unfolded raw {S, K} execution with exact beta-eta canonical deduplication, scheduled by prim_leaves(i) + prim_leaves(j) (5 paired seeds).",
+    "EXEC_PRIMSIZE": "Execution-only compiled rules D_i x -> raw_body (no canon_rules shortcut), scheduled by prim_leaves(i) + prim_leaves(j) (5 paired seeds).",
+    "LITERAL_RELEVANT_ONLY": "Identical to LITERAL_PRIMSIZE except newly discovered derived entries that drop any bound variable (not is_relevant) are NOT admitted into the pairing bank (primitives K and S remain available; dropped canonical keys are still excluded from re-admission attempts only as newly generated non-admitted results, not placed in seen as bank entries) (5 paired seeds).",
+    "EXEC_RELEVANT_ONLY": "Execution-only twin of LITERAL_RELEVANT_ONLY (5 paired seeds).",
+    "LITERAL_DL_CAP10": "Identical to LITERAL_PRIMSIZE except derived entries with immediate behavioral description length dl = arity + canon_size(canon_body) > dl(S) = 10 are NOT admitted into the pairing bank (primitives K and S remain available) (5 paired seeds).",
+    "EXEC_DL_CAP10": "Execution-only twin of LITERAL_DL_CAP10 (5 paired seeds)."
+  },
+  "counterfactual_knockouts": {
+    "provenance": "EVALUATOR_ONLY offline causal audit (never exposed to online learners).",
+    "snapshot": "Exact end of Window 1 (<= 300,000 exec_allocs) on EXEC_PRIMSIZE.",
+    "target_selection": "From derived entries (eid >= 2) admitted in Window 1, TOP10_HUBS = top 10 ranked by (late_u_hard_desc, late_u5_a4_desc, late_all_desc, -eid) in the unperturbed 1.8M run, where late_*_desc counts distinct Windows 2-6 discoveries whose constructive ancestry DAG strictly contains eid. MATCHED10_CTRL = 10 distinct derived Window-1 entries with late_u_hard_desc == 0 matched greedily in hub rank order by minimum (|prim_leaves - hub_prim_leaves|, |eid - hub_eid|, eid).",
+    "regimes": {
+      "hard_ban": "Quarantined entry IDs are forbidden from all Windows 2-6 pair emissions AND their canonical keys remain in seen so the learner cannot re-admit the same behavior under a new ID (must route around via alternative paths).",
+      "soft_drop": "Quarantined entry IDs are forbidden from all Windows 2-6 pair emissions AND their canonical keys are removed from seen so the learner is free to reconstruct and re-admit them if inexpensive."
+    },
+    "runs": {
+      "group_5seed": "Simultaneous hard_ban of TOP10_HUBS vs MATCHED10_CTRL across all 5 paired seeds (Windows 2-6, <= 1,800,000 total exec_allocs).",
+      "individual_seed0": "On seed 31121, 10 single-entry hard_ban runs on TOP10_HUBS, 10 single-entry soft_drop runs on TOP10_HUBS, and 10 single-entry hard_ban runs on MATCHED10_CTRL (Windows 2-6, <= 1,800,000 total exec_allocs)."
+    }
+  },
+  "primary_hypotheses": {
+    "H1a_irrelevant_knowledge_necessity": "Excluding derived variable-dropping (irrelevant) entries (FILTER_RELEVANT_ONLY) strictly reduces relevant U_hard discovery in 5/5 seeds on BOTH LITERAL_PRIMSIZE and EXEC_PRIMSIZE, with median relative drop >= 25% AND median absolute drop >= 8 distinct combinators on each mode.",
+    "H1b_high_dl_stepping_stone_necessity": "Excluding derived locally complex entries (dl > 10, FILTER_DL_CAP10) strictly reduces compact U_hard discovery in 5/5 seeds on BOTH LITERAL_PRIMSIZE and EXEC_PRIMSIZE, with median relative drop >= 25% AND median absolute drop >= 8 distinct combinators on each mode.",
+    "H1c_hub_knockout_exceeds_matched_control": "Across all 5 paired seeds of EXEC_PRIMSIZE, simultaneous hard_ban of TOP10_HUBS causes strictly greater U_hard drop than simultaneous hard_ban of MATCHED10_CTRL in 5/5 seeds, with median net excess drop >= +5 distinct combinators.",
+    "H1d_alternative_path_route_around": "Across the 10 individual hard_ban runs of TOP10_HUBS on EXEC_PRIMSIZE seed 31121, the pooled fraction of baseline Windows 2-6 attributed U_hard descendants still discovered in the perturbed run (sum |D(e) cap H_hard(e)| / sum |D(e)|) is >= 0.25 (denominator > 0)."
+  },
+  "stopping_conditions": "Freeze both registry files and implementation code in Git before running confirmatory experiments. Execute once with fixed budgets; do not adjust thresholds, drop seeds, or rerun after viewing outcomes."
+}

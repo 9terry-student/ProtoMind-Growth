@@ -1,0 +1,39 @@
+{
+  "study": "E3_PREDICTORS_AND_RECURSIVE_DEPTH",
+  "phase": "FKC-031",
+  "date_kst": "2026-12-08",
+  "status": "Prospective registration frozen before implementing or executing any FKC-031 code",
+  "base_commit": "6a5749618cb8ecfd3dc8dca50659f804f84a9aa3",
+  "question": "Do strictly past-observable relational/generative properties predict future developmental utility better than static immediate cost after controlling for scheduler exposure? Does feeding empirical novelty yield back into a minimal domain-free principle outperform fixed syntactic size and a permuted-yield control? And does Stage-2 acquired knowledge (Windows 4-6) causally unlock new discoveries in a frozen Stage-3 transfer probe beyond what Stage-1 knowledge (Windows 1-3) alone can produce?",
+  "shared_settings": "Inherits exact evaluator_limits, hard-cap budget (6 x 300,000 = 1,800,000 + 300,000 frozen transfer), seeds [31121, 31139, 31151, 31177, 31193], and unbiased evaluation panels from E1_CAUSAL_DEVELOPMENTAL_VALUE.json.",
+  "design_discipline": "NOT a scheduling-heuristic tournament. Compares one representative per distinct learning principle (fixed syntactic size, fixed output description length, fixed unbiased FIFO admission order, and one minimal online empirical novelty-yield rule paired with its exact shuffled-yield control).",
+  "arms": {
+    "EXEC_PRIMSIZE": "Reused from E1 (fixed syntactic construction cost prim_leaves(i) + prim_leaves(j); 5 paired seeds).",
+    "EXEC_UNIFORM": "Execution-only compilation with deterministic diagonal FIFO schedule max(i, j) (exposure-unbiased baseline for predictor analysis).",
+    "EXEC_OUT_DL": "Execution-only compilation with strict minimum behavioral output description length dl(i) + dl(j) (5 paired seeds).",
+    "EXEC_NOVELTY_VALUE": "Execution-only compilation starting from prim_leaves in Window 1. At each window boundary (after Windows 1..5), computes each entry's strictly past Laplace-smoothed direct novelty yield p_nov(e) = (direct_novel(e) + 1) / (direct_attempts(e) + 2), sets key(e) = max(1, round(prim_leaves(e) / max(0.1, p_nov(e)))), and rebuilds the BucketPairScheduler while skipping all previously attempted ordered pairs (tracked via exact packed-int set) so zero pairs repeat (5 paired seeds).",
+    "EXEC_NOVELTY_SHUFFLED": "Causal content control: identical window-boundary re-ranking code as EXEC_NOVELTY_VALUE except the multiset of derived-entry (eid >= 2) p_nov values is randomly permuted across derived entries at each window boundary using a deterministic seed-window RNG (5 paired seeds)."
+  },
+  "stage2_causal_frozen_transfer": {
+    "arms": ["FROZEN_W6_FULL", "FROZEN_W6_EARLY_ONLY"],
+    "protocol": "Starting from the exact end-of-Window-6 state of EXEC_PRIMSIZE (5 paired seeds), freeze the library (admit_new=False), initialize seen to the exact Window-6 seen set, exclude the exact set of ordered pairs already attempted in Windows 1-6, and run an isolated <= 300,000 exec_allocs probe. FROZEN_W6_FULL may pair any entry admitted in Windows 0-6 (primitives + W1..W6). FROZEN_W6_EARLY_ONLY may pair ONLY entries admitted in Windows 0-3 (primitives + W1..W3). Both use the identical prim_leaves(i) + prim_leaves(j) scheduler."
+  },
+  "depth_definitions": {
+    "dag_depth": "Longest directed path from primitives {K, S} (depth 0) to entry e: 1 + max(depth(left), depth(right)).",
+    "cw_chain_depth": "Longest cross-window chain under uniform 6 x 300k windows: max number of edges (p -> c) with 0 < window(p) < window(c) along any directed path in e's constructive ancestry DAG.",
+    "geom_cw_chain_depth": "Window-granularity diagnostic on the identical run: same formula using 7 geometric cumulative allocation cutoffs [15k, 45k, 105k, 225k, 465k, 945k, 1800k] (separates uniform-window slicing artifacts from genuine ancestry depth).",
+    "beyond_sk7_chain_depth": "Window-invariant recursive depth: longest count of directed edges between distinct proper combinators strictly OUTSIDE RawSK_{<=7} along any directed path in e's ancestry DAG (0 if <= 1 such node on any path; >= 1 iff a beyond-SK7 proper combinator constructs another beyond-SK7 proper combinator).",
+    "u_hard_chain_depth": "Window-invariant U_hard depth: longest count of directed edges strictly between distinct U_hard entries along any directed path."
+  },
+  "primary_hypotheses": {
+    "H3a_early_generative_yield_predicts_future_rate": "On exposure-unbiased EXEC_UNIFORM (1.8M), over all derived entries admitted in Windows 1-3 with >= 1 attempt in Windows 1-3 AND >= 1 attempt in Windows 4-6, strictly past early_novelty_yield (W1-W3 direct_novel / direct_attempts) correlates positively with exposure-controlled late_novelty_rate (W4-W6 direct_novel / direct_attempts) with Spearman rho >= +0.15 AND |rho(early_novelty_yield)| > |rho(dl)|.",
+    "H3b_novelty_value_feedback_beats_controls": "At matched 1,800,000 exec_allocs, EXEC_NOVELTY_VALUE strictly beats paired EXEC_NOVELTY_SHUFFLED on U_hard in 5/5 seeds AND achieves median U_hard >= median(EXEC_PRIMSIZE) + 3.",
+    "H3c_stage2_knowledge_causal_transfer": "In the isolated <= 300,000 frozen Window-7 probe on EXEC_PRIMSIZE (identical W6 seen and excluded tried pairs), FROZEN_W6_FULL discovers strictly more new proper combinators beyond RawSK_{<=7} than FROZEN_W6_EARLY_ONLY in 5/5 seeds with median ratio >= 1.25x AND median gain >= +10, AND median fraction of FROZEN_W6_FULL's new beyond-SK7 proper discoveries having at least one Window 4-6 parent is >= 0.25."
+  },
+  "diagnostics": {
+    "D1_cost_abstain_step_ledger": "Exact per-arm ledger of prim_steps (incl. D_0/D_1), derived macro_steps (eid >= 2), compile_allocs, eval_allocs, canon_allocs, exec_allocs, retention_nodes, sched_ops, wall_sec, cpu_sec, library_bytes, and 6 abstain causes.",
+    "D2_complete_predictor_matrix": "Complete 10-predictor x 5-target Spearman correlation matrix (zero omitted pairs, average ranks for ties) across EXEC_UNIFORM, EXEC_PRIMSIZE (seed 31121), LITERAL_PRIMSIZE (seed 31121), and EXEC_OUT_DL (seed 31121). Predictors: dl, prim_leaves, dag_size, arity, is_relevant, init_eval_allocs, early_novelty_yield, early_left_yield, early_right_yield, early_novel_per_alloc. Targets: desc_late_all, desc_late_u_hard, desc_late_u5_a4, desc_late_rel_ge6, and exposure-controlled late_novelty_rate.",
+    "D3_recursive_depth_profile": "dag_depth, cw_chain_depth (uniform), geom_cw_chain_depth (7 geometric stages), beyond_sk7_chain_depth, u_hard_chain_depth, u_hard_parent_count, internal_reuse_ratio, and max_prim_leaves across all E3 arms (seed 31121).",
+    "D4_evaluator_only_classics": "Strictly read-only post-hoc inventory of 20 classic combinators (never exposed to learners, excluded from verdicts)."
+  }
+}
