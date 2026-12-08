@@ -1,0 +1,101 @@
+{
+  "study_id": "FKC-035-E2",
+  "title": "Autonomous Multi-Generation Executable Expansion in the Untyped Pure {K, S, APP} Stack Machine",
+  "phase": "FKC-035",
+  "parent_phase": "FKC-034",
+  "parent_final_commit": "46b2d16382e6f200e9437c6997111847cb4c1317",
+  "foundation": "untyped pure {S, K} combinatory logic, normal-order demand-driven beta-eta canonicalization",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "seeds": [35107, 35111, 35117, 35129, 35141, 35149, 35153],
+  "excluded_pilot_seeds": [35001],
+  "limits": {
+    "max_steps": 400,
+    "max_allocs": 1200,
+    "max_visits": 4800,
+    "max_arity": 6,
+    "max_lambda_depth": 12,
+    "max_canon_tree": 1200
+  },
+  "stack_machine_config": {
+    "generations": 6,
+    "allocs_per_gen": 100000,
+    "total_exec_allocs": 600000,
+    "stopping_rule": "strict_pre_attempt_hard_cap (exec_allocs + max_allocs <= gen_target_allocs) or max_eps_per_gen=2500",
+    "horizon_short": 9,
+    "horizon_long_no_reuse": 17,
+    "lemma_add_schedule": [8, 6, 6, 4, 4, 0],
+    "total_extracted_lemmas": 28,
+    "compiled_dag_permanent": true,
+    "policy_update_every_eps": 128,
+    "policy_iter_decay": 0.6,
+    "policy_epsilon_explore": 0.15,
+    "policy_backoff_weights": {
+      "marginal": 1.0,
+      "stack_sig": 2.0,
+      "goal_sig": 3.0,
+      "stack_x_goal_sig": 10.0,
+      "stack_x_exact_goal": 50.0
+    },
+    "relevance_filter": "domain-free intrinsic check: non-identity and all outer canonical arguments 0..arity-1 occur in body (no vacuous K-padding)",
+    "compactness_key": "(canonical description_length, first-discovered entry_id)"
+  },
+  "evaluator_only_reference_panels": {
+    "u_core": "Unbiased proper relevant combinators (arity <= 3, leaves <= 4)",
+    "u_ext": "Unbiased proper relevant combinators (arity <= 4, leaves <= 4)",
+    "raw_sk_7": "Exact raw {S, K} normal-form catalog up to 7 leaves (1261 keys)",
+    "u_hard": "u_ext \\ raw_sk_7 (350 combinators; 230 simply typable, 120 simply untypable)",
+    "u5_a3": "Proper relevant combinators (arity <= 3, leaves == 5)",
+    "exposure_to_learner": "NEVER"
+  },
+  "zero_control_rule": {
+    "primary_statistic": "paired_difference_treat_minus_ctrl",
+    "ratio_reporting": "diagnostic_only; encoded as JSON null when control == 0; strict RFC 8259 JSON with allow_nan=False"
+  },
+  "arms": [
+    {"name": "SK_COMPACT_REL", "use_policy": true, "shuffle_goal": false, "expand": true, "extract_mode": "compact_rel", "horizon": 9},
+    {"name": "SK_LOW_REPROV_REL", "use_policy": true, "shuffle_goal": false, "expand": true, "extract_mode": "low_reprov_rel", "horizon": 9},
+    {"name": "SK_RAND_LEMMA", "use_policy": true, "shuffle_goal": false, "expand": true, "extract_mode": "random_any", "horizon": 9},
+    {"name": "SK_SHUF_GOAL", "use_policy": true, "shuffle_goal": true, "expand": true, "extract_mode": "compact_rel", "horizon": 9},
+    {"name": "SK_RAND_POL", "use_policy": false, "shuffle_goal": false, "expand": true, "extract_mode": "compact_rel", "horizon": 9},
+    {"name": "SK_NO_REUSE_LONG", "use_policy": true, "shuffle_goal": false, "expand": false, "extract_mode": "none", "horizon": 17}
+  ],
+  "archiving_requirement": "Archive 100% of extracted combinator tool DAGs (minimal transitive {K, S} parent pairs + canonical keys) across all 7 seeds and all expanding arms; independently re-normalize 100% via standalone de Bruijn lambda-beta-eta normalizer in fkc035/indep_verify.py.",
+  "confirmatory_hypotheses": [
+    {
+      "id": "H2a",
+      "name": "sound_untyped_structural_reach_beyond_typed",
+      "description": "Every extracted combinator tool DAG independently normalizes via de Bruijn lambda-beta-eta with 0 mismatches; SK_COMPACT_REL beats matched-budget long-horizon non-reusing search on unbiased u_hard and discovers strictly untypable u_hard combinators outside IPC(->).",
+      "criteria": {
+        "indep_dag_verify_failures_all_arms": {"eq": 0},
+        "dangling_rule_hits_all_arms": {"eq": 0},
+        "compact_minus_no_reuse_long_u_hard_gte_5_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_vs_no_reuse_long": {"lte": 0.015625},
+        "compact_untypable_u_hard_gte_3_seeds": {"gte": 6, "out_of": 7}
+      }
+    },
+    {
+      "id": "H2b",
+      "name": "extraction_inversion_compact_beats_low_reprov_untyped",
+      "description": "In untyped {S, K} at matched 600k exec_allocs, intrinsic structural compactness (SK_COMPACT_REL) strongly outperforms both low-reprovability extraction (SK_LOW_REPROV_REL) and random lemma selection (SK_RAND_LEMMA) on unbiased u_hard.",
+      "criteria": {
+        "compact_minus_low_reprov_u_hard_gte_5_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_vs_low_reprov": {"lte": 0.015625},
+        "compact_minus_rand_lemma_u_hard_gte_5_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_vs_rand_lemma": {"lte": 0.015625}
+      }
+    },
+    {
+      "id": "H2c",
+      "name": "untyped_hindsight_policy_causality",
+      "description": "Goal-conditioned hindsight policy in SK_COMPACT_REL achieves higher goal-reprovability than SK_SHUF_GOAL and SK_RAND_POL, and higher u_hard than SK_RAND_POL.",
+      "criteria": {
+        "mean_reprov_gt_shuf_goal_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_reprov_vs_shuf_goal": {"lte": 0.015625},
+        "mean_reprov_gt_rand_pol_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_reprov_vs_rand_pol": {"lte": 0.015625},
+        "compact_minus_rand_pol_u_hard_gte_2_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_u_hard_vs_rand_pol": {"lte": 0.015625}
+      }
+    }
+  ]
+}

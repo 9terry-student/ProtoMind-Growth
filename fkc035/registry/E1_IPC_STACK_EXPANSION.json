@@ -1,0 +1,107 @@
+{
+  "study_id": "FKC-035-E1",
+  "title": "Autonomous Multi-Generation Theorem Expansion in the Curry-Howard {K, S, MP} Stack Machine",
+  "phase": "FKC-035",
+  "parent_phase": "FKC-034",
+  "parent_final_commit": "46b2d16382e6f200e9437c6997111847cb4c1317",
+  "parent_frozen_code_commit": "9b06f2cb45dacc36e9a9a651c44c97c80d50dfe9",
+  "parent_archive_path_readonly": "fkc034/results/run.zip",
+  "parent_archive_sha256": "be36b0185ff55458b9865c377f4629c56b668f56bf22f84dfb3d4ffbdeb195d0",
+  "inspiration_reference": "Ota, Osa, and Harada (2026), Self-Supervised Theorem Discovery in a Formal Axiomatic System, arXiv:2606.28747",
+  "foundation": "pure {S, K} combinatory logic under Curry-Howard principal types IPC(->): K : A -> B -> A, S : (A -> B -> C) -> (A -> B) -> A -> C, single inference rule Modus Ponens via Hindley-Milner unification",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "seeds": [35107, 35111, 35117, 35129, 35141, 35149, 35153],
+  "excluded_pilot_seeds": [35001],
+  "stack_machine_config": {
+    "primitive_axioms": {
+      "K": [0, [1, 0]],
+      "S": [[0, [1, 2]], [[0, 1], [0, 2]]]
+    },
+    "max_type_nodes": 45,
+    "generations": 6,
+    "iters_per_gen": 6,
+    "eps_per_iter_short": 256,
+    "horizon_short": 9,
+    "total_step_budget": 82944,
+    "horizon_long_no_reuse": 19,
+    "eps_per_iter_long_no_reuse": 121,
+    "lemma_add_schedule": [10, 6, 5, 4, 3, 0],
+    "total_extracted_lemmas": 28,
+    "policy_type": "zero_gradient_hierarchical_backoff_hindsight_table",
+    "policy_reset_each_generation": true,
+    "policy_epsilon_explore": 0.15,
+    "policy_iter_decay": 0.5,
+    "policy_backoff_weights": {
+      "marginal": 1.0,
+      "stack_sig": 2.0,
+      "goal_sig": 3.0,
+      "stack_x_goal_sig": 10.0,
+      "stack_x_exact_goal": 50.0
+    },
+    "reprovability_prior": "Beta(1, 1): (successes + 1) / (attempts + 2)",
+    "generality_order": "first-order type-variable substitution subsumption; retain minimal (most-general) elements"
+  },
+  "evaluator_only_reference_panels": {
+    "raw_ipc_7": "Exact primitive BFS closure of {K, S, MP} up to 7 primitive leaves with max_type_nodes=45 (893 theorems, 385 most-general)",
+    "ipc_hard_ns": "Principal types of simply-typable combinators in unbiased U_hard not subsumed by any element of raw_ipc_7",
+    "ipc_bench_ns": "Union of principal types of simply-typable combinators in unbiased U_hard and U5_a3 not subsumed by any element of raw_ipc_7",
+    "exposure_to_learner": "NEVER"
+  },
+  "zero_control_rule": {
+    "primary_statistic": "paired_difference_treat_minus_ctrl",
+    "ratio_reporting": "diagnostic_only; encoded as JSON null when control == 0; strict RFC 8259 JSON with allow_nan=False"
+  },
+  "arms": [
+    {"name": "SELF_SUP_LOW_REPROV", "use_policy": true, "shuffle_goal": false, "expand": true, "extract_mode": "low_reprov_mg", "horizon": 9},
+    {"name": "SELF_SUP_HIGH_REPROV", "use_policy": true, "shuffle_goal": false, "expand": true, "extract_mode": "high_reprov_mg", "horizon": 9},
+    {"name": "SELF_SUP_COMPACT_MG", "use_policy": true, "shuffle_goal": false, "expand": true, "extract_mode": "compact_mg", "horizon": 9},
+    {"name": "SELF_SUP_RAND_LEMMA", "use_policy": true, "shuffle_goal": false, "expand": true, "extract_mode": "random_any", "horizon": 9},
+    {"name": "SHUF_GOAL_LOW_REPROV", "use_policy": true, "shuffle_goal": true, "expand": true, "extract_mode": "low_reprov_mg", "horizon": 9},
+    {"name": "RAND_POL_LOW_REPROV", "use_policy": false, "shuffle_goal": false, "expand": true, "extract_mode": "low_reprov_mg", "horizon": 9},
+    {"name": "NO_REUSE_LONG", "use_policy": true, "shuffle_goal": false, "expand": false, "extract_mode": "none", "horizon": 19},
+    {"name": "NO_REUSE_SHORT", "use_policy": true, "shuffle_goal": false, "expand": false, "extract_mode": "none", "horizon": 9}
+  ],
+  "archiving_requirement": "Archive 100% of extracted lemmas with primitive {K, S, MP} stack proof sequences for all 7 seeds and all expanding arms; independently verify 100% via fkc035/indep_verify.py (zero imports from runtime engine).",
+  "confirmatory_hypotheses": [
+    {
+      "id": "H1a",
+      "name": "sound_multigen_ipc_expansion",
+      "description": "Every extracted IPC(->) lemma independently replays down to primitive {K, S, MP} with 0 failures, and SELF_SUP_LOW_REPROV monotonically expands most-general theorems beyond RawIPC_{<=7} well past both short- and matched-budget long-horizon non-reusing baselines.",
+      "criteria": {
+        "indep_lemma_replay_failures_all_arms": {"eq": 0},
+        "indep_negative_control_rejected": {"eq": true},
+        "strict_monotone_transitions_gte_5_of_5_seeds": {"gte": 6, "out_of": 7},
+        "treat_minus_no_reuse_short_mg_b7_gte_150_seeds": {"gte": 6, "out_of": 7},
+        "treat_minus_no_reuse_long_mg_b7_gte_100_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_vs_no_reuse_long": {"lte": 0.015625}
+      }
+    },
+    {
+      "id": "H1b",
+      "name": "hindsight_goal_conditioning_causality",
+      "description": "Goal-conditioned hindsight self-supervision yields strictly higher goal-reprovability than both mismatched-goal (SHUF_GOAL) and unguided (RAND_POL) controls, and expands mg_beyond_raw7 over RAND_POL.",
+      "criteria": {
+        "mean_reprov_gt_shuf_goal_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_reprov_vs_shuf_goal": {"lte": 0.015625},
+        "mean_reprov_gt_rand_pol_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_reprov_vs_rand_pol": {"lte": 0.015625},
+        "treat_minus_rand_pol_mg_b7_gte_50_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_mg_b7_vs_rand_pol": {"lte": 0.015625}
+      },
+      "secondary_diagnostics": [
+        "Paired delta SELF_SUP_LOW_REPROV - SHUF_GOAL_LOW_REPROV on mg_beyond_raw7 (isolates goal-directed reprovability vs exploratory diversity)."
+      ]
+    },
+    {
+      "id": "H1c",
+      "name": "extraction_criterion_generality_and_low_reprov",
+      "description": "Falsifiable test of Ota et al.'s combined generality + low-reprovability extraction: SELF_SUP_LOW_REPROV beats both random lemma selection (SELF_SUP_RAND_LEMMA) and reversed high-reprovability selection (SELF_SUP_HIGH_REPROV) on mg_beyond_raw7.",
+      "criteria": {
+        "treat_minus_rand_lemma_mg_b7_gte_100_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_vs_rand_lemma": {"lte": 0.015625},
+        "treat_minus_high_reprov_mg_b7_gt_0_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_vs_high_reprov": {"lte": 0.015625}
+      }
+    }
+  ]
+}

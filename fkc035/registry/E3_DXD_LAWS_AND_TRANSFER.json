@@ -1,0 +1,111 @@
+{
+  "study_id": "FKC-035-E3",
+  "title": "Strict Derived x Derived Multi-Variable Equational Laws, Independent Transfer to External Solvers, and Decoupled Simplification",
+  "phase": "FKC-035",
+  "parent_phase": "FKC-034",
+  "parent_final_commit": "46b2d16382e6f200e9437c6997111847cb4c1317",
+  "foundation": "pure {S, K} combinatory logic (frozen E1 and E2 autonomously extracted 28-lemma libraries; zero K/S primitives inside E3a/E3c laws)",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "seeds": [35107, 35111, 35117, 35129, 35141, 35149, 35153],
+  "excluded_pilot_seeds": [35001],
+  "e3a_dxd_law_synthesis": {
+    "description": "Certify equational laws strictly over each seed's 28 autonomously extracted derived combinator lemmas (eid >= 2; zero primitive K/S atoms allowed in LHS or RHS).",
+    "source_arms": ["SK_COMPACT_REL", "SK_LOW_REPROV_REL", "SK_RAND_LEMMA"],
+    "negative_control": "SHUFFLED_RHS_CONTROL (each LHS paired with a deterministically permuted RHS from another derived candidate; tested through the exact same certifier)",
+    "schemas": {
+      "1var_unary_comp": "(a (b x0)) -> r where r in {x0, (c x0)} or smaller/earlier (a' (b' x0))",
+      "2var_binary_app": "((a x0) (b x1)) -> r and (a ((b x0) x1)) -> r over first 18 lemmas against {x0, x1, ((c x0) x1), ((c x1) x0), (c x0), (c x1)}",
+      "3var_higher_order": "(((a ((b x0) x1)) x2)) -> (((a x0) ((b x1) x2))) and (((a (b x0)) x1) x2) -> (((c x0) x1) x2) over first 12 lemmas"
+    },
+    "certification_budget": {
+      "max_steps": 400,
+      "max_allocs": 1200,
+      "max_visits": 4800,
+      "max_arity": 6,
+      "max_lambda_depth": 12,
+      "max_canon_tree": 1200
+    },
+    "consolidation": {
+      "method": "lossless_backward_subsumption",
+      "rewrite_max_steps": 6,
+      "orientation": "strictly decreasing pattern AST size, breaking ties by stable lexicographic key (non-increasing variable set)"
+    },
+    "bank_wide_ground_substitution": {
+      "samples_per_law": 6,
+      "pool": "ENTIRE discovered combinator bank of that seed (not capped at first 64 IDs; fixes FKC-034 P2-2)"
+    },
+    "archiving_requirement": "Archive 100% of T_min laws (not just a catalog subset) with exact DAG references; 100% independently re-proved by standalone de Bruijn lambda-beta-eta normalizer in fkc035/indep_verify.py."
+  },
+  "e3b_external_solver_transfer": {
+    "description": "Zero-gradient analogue of Ota et al. Sec 5.3: supply ONLY {K, S} + the agent's 28 extracted lemmas (zero access to learned policy or goal buffer) to a naive deterministic uniform-legal random-stack solver.",
+    "rng_seed_formula": "95000 + seed",
+    "ipc_solver": {
+      "horizon": 7,
+      "max_unique_mp_calls": 3000,
+      "max_episodes": 4000,
+      "max_type_nodes": 45,
+      "conditions": ["PRIMITIVE_ONLY", "WITH_LOW_REPROV_LEMMAS", "WITH_COMPACT_LEMMAS", "WITH_RAND_LEMMAS"]
+    },
+    "untyped_sk_solver": {
+      "horizon": 7,
+      "max_exec_allocs": 200000,
+      "max_episodes": 4000,
+      "conditions": ["PRIMITIVE_ONLY", "WITH_COMPACT_REL_LEMMAS", "WITH_LOW_REPROV_LEMMAS", "WITH_RAND_LEMMAS"]
+    }
+  },
+  "e3c_decoupled_simplification": {
+    "description": "Fixes FKC-034 P2-3 & P3-10: evaluate consolidated T_min (SK_COMPACT_REL) on 250 fresh random novel composite open derived x derived expressions (AST size >= 4, NOT collision-only) with free variables x0, x1.",
+    "corpus_size": 250,
+    "rng_seed_formula": "98000 + seed",
+    "rewrite_max_steps": 6,
+    "expression_leaf_count_range": [4, 7],
+    "verification": "100% of strictly simplified expressions independently checked for lambda-beta-eta equivalence via standalone de Bruijn normalizer; also compare T_min vs unpruned T_full simplification count for lossless subsumption."
+  },
+  "zero_control_rule": {
+    "primary_statistic": "paired_difference_treat_minus_ctrl",
+    "ratio_reporting": "diagnostic_only; encoded as JSON null when control == 0; strict RFC 8259 JSON with allow_nan=False"
+  },
+  "confirmatory_hypotheses": [
+    {
+      "id": "H3a",
+      "name": "sound_strict_dxd_multivar_laws",
+      "description": "Autonomous derived combinator lemmas support strictly derived x derived (zero K/S) multi-variable equational laws with 100% independent de Bruijn verification and 0 bank-wide ground-substitution mismatches, far exceeding random-lemma selection.",
+      "criteria": {
+        "indep_t_min_proof_failures_all_arms": {"eq": 0},
+        "zero_primitive_ks_atoms_in_all_laws": {"eq": true},
+        "bank_wide_ground_sub_mismatches": {"eq": 0},
+        "compact_t_min_count_gte_15_seeds": {"gte": 6, "out_of": 7},
+        "compact_t_min_ge2var_gte_1_seeds": {"gte": 6, "out_of": 7},
+        "compact_minus_rand_lemma_t_min_gte_10_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_vs_rand_lemma": {"lte": 0.015625}
+      }
+    },
+    {
+      "id": "H3b",
+      "name": "external_naive_solver_transfer_both_worlds",
+      "description": "Extracted lemmas transfer constructive reach to an independent unguided random-stack solver in both IPC(->) and untyped {S, K}, beating both primitive-only and random-lemma baselines.",
+      "criteria": {
+        "ipc_low_reprov_minus_prim_mg_b7_gte_50_seeds": {"gte": 6, "out_of": 7},
+        "ipc_wilcoxon_p_vs_prim": {"lte": 0.015625},
+        "ipc_low_reprov_minus_rand_mg_b7_gte_20_seeds": {"gte": 6, "out_of": 7},
+        "ipc_wilcoxon_p_vs_rand": {"lte": 0.015625},
+        "sk_compact_minus_prim_u_hard_gte_4_seeds": {"gte": 6, "out_of": 7},
+        "sk_wilcoxon_p_vs_prim": {"lte": 0.015625},
+        "sk_compact_minus_rand_u_hard_gte_3_seeds": {"gte": 6, "out_of": 7},
+        "sk_wilcoxon_p_vs_rand": {"lte": 0.015625}
+      }
+    },
+    {
+      "id": "H3c",
+      "name": "decoupled_dxd_simplification_and_lossless_consolidation",
+      "description": "Consolidated T_min strictly simplifies novel composite derived x derived open expressions (decoupled from collision-only denominator) with 0 independent semantic mismatches, beating shuffled-RHS null control, while preserving >= 95% of unpruned T_full simplification coverage.",
+      "criteria": {
+        "indep_simplification_mismatches": {"eq": 0},
+        "compact_simplified_gte_25_of_250_seeds": {"gte": 6, "out_of": 7},
+        "compact_minus_shuffled_ctrl_gte_20_seeds": {"gte": 6, "out_of": 7},
+        "wilcoxon_onesided_p_vs_shuffled": {"lte": 0.015625},
+        "t_min_over_t_full_retention_gte_0_95_seeds": {"eq": 7, "out_of": 7}
+      }
+    }
+  ]
+}
