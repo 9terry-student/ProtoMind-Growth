@@ -1,0 +1,35 @@
+{
+  "study": "E3_CUMULATIVE_AND_DIAGNOSTICS",
+  "phase": "FKC-030",
+  "date_kst": "2026-12-08",
+  "status": "Prospective registration frozen before implementing or executing any FKC-030 arm",
+  "base_commit": "83526404961c323d2d2f69732fd017a4f8a4db50",
+  "shared_settings": "Inherits exact evaluator_limits, budget (6 x 400,000 = 2,400,000 exec_allocs + 400,000 frozen transfer), and seeds [30103, 30113, 30133, 30161, 30181] from E1_COMPILATION_AND_REUSE.json.",
+  "unambiguous_developmental_definitions": {
+    "dag_depth": "Longest directed path from primitives {K, S} (depth 0) to entry e: 1 + max(depth(left), depth(right)).",
+    "cw_chain_depth": "PRIMARY cross-window depth metric: maximum number of strictly cross-window edges (p -> c) with 0 < window(p) < window(c) along any directed path in e's constructive ancestry DAG (same-window edges contribute 0; primitives have window=0 and are excluded). Equivalently: max(le.cw_chain_depth + [0 < le.window < w], re.cw_chain_depth + [0 < re.window < w]).",
+    "cw_dag_edges": "SECONDARY integration-breadth metric: count of distinct directed edges (p -> c) satisfying 0 < window(p) < window(c) inside e's constructive ancestry DAG.",
+    "cw_distinct_windows": "Count of distinct positive discovery windows {window(u) : u in anc(e), window(u) > 0} represented in e's constructive ancestry DAG (range 1..6).",
+    "internal_reuse_ratio": "(prim_leaves(e) - 1) / |anc_nonprim(e)| for non-primitive entries e (prim_leaves >= 2). Equals 1.0 iff the constructive ancestry is a pure tree with zero shared non-primitive subterms; strictly > 1.0 iff internal DAG reuse saves primitive application gates.",
+    "structural_independence": "On the set H of discovered U_hard entries: (1) u_hard_parent_count (entries in H that appear as strict ancestors of another entry in H), (2) connected components of H sharing any non-primitive ancestor outside {K, S}, (3) mean pairwise Jaccard similarity of anc(h) \\ {K, S}."
+  },
+  "reset_controls": {
+    "COMPILED_PRIMSIZE_RESET": "COMPILED_PRIMSIZE reset to {K, S} at the start of each of the 6 windows (6 x 400,000 = 2,400,000 exec_allocs; sub-seed = seed * 1009 + window), credited with exact union of distinct canonical behaviors across all 6 windows (5 paired seeds).",
+    "COMPILED_DAGSIZE_RESET": "COMPILED_DAGSIZE reset to {K, S} at the start of each of the 6 windows (6 x 400,000 = 2,400,000 exec_allocs; sub-seed = seed * 1009 + window), credited with exact union across all 6 windows (5 paired seeds)."
+  },
+  "primary_hypotheses": {
+    "H4a_cross_window_compounding_primsize": "COMPILED_PRIMSIZE beats paired COMPILED_PRIMSIZE_RESET on U_hard in 5/5 seeds at 2,400,000 exec_allocs, AND achieves max(cw_chain_depth) >= 3 among discovered U_hard combinators in >= 4/5 seeds.",
+    "H4b_cross_window_compounding_dagsize": "COMPILED_DAGSIZE beats paired COMPILED_DAGSIZE_RESET on U_hard in 5/5 seeds at 2,400,000 exec_allocs, AND achieves max(cw_chain_depth) >= 3 among discovered U_hard combinators in >= 4/5 seeds.",
+    "H5_frozen_downstream_transfer": "After freezing the Window-6 library (admit_new=False) and running an isolated 400,000-exec_alloc probing window, median COMPILED_PRIMSIZE union coverage (Windows 1..6 seen union frozen-window newly seen) exceeds cold PRIM_BFS (given the full combined 2,800,000 exec_allocs) by >= 1.5x on U_hard AND >= 1.25x on U5_a4, AND discovers >= 1 new U_hard or U5_a4 combinator strictly during the frozen window in 5/5 seeds.",
+    "H6_discovery_verification_asymmetry": "For COMPILED_PRIMSIZE (seed 30103) at 2,400,000 exec_allocs, cold PRIM_BFS at matched 2,400,000 exec_allocs recovers < 25% of its U_hard discoveries, while independent end-to-end replay verification of its full U_hard proof DAG from {K, S} costs < 5% of 2,400,000 exec_allocs."
+  },
+  "diagnostics": {
+    "D1_abstain_and_cost_ledger": "Exact breakdown of abstain causes (steps, allocs, visits, arity, lambda_depth, tree_bound), prim_steps vs macro_steps, retention_nodes, sched_ops, wall_sec, cpu_sec, and library_bytes per arm, plus COMPILED_PRIMSIZE_CHARGED.",
+    "D2_immediate_cost_vs_future_utility": "For entries admitted in Windows 1..3 (seed 30103 of COMPILED_PRIMSIZE, COMPILED_DAGSIZE, OUT_DL_GREEDY, COMPILED_UNIFORM), compute exact Spearman rank correlation between immediate costs (dl, prim_leaves, dag_size) and Window 4..6 downstream descendant discovery counts (desc_all, desc_u_hard, desc_u5), plus irrelevant (variable-dropping) entry fraction.",
+    "D3_saturated_ground_probe_aliasing": "Fixes FKC-029 Deviation 8: evaluate all distinct proper combinators in RawSK_{<=6} plus U_hard discoveries of COMPILED_PRIMSIZE (seed 30103) by applying arity-saturating k-tuples of closed concrete {S, K} probes (k = combinator arity) over fixed tuple banks of sizes 4, 8, 16, and 32. Report false collisions, colliding buckets, stuck count, and timeout count.",
+    "D4_execution_scaling_and_self_comp": "Compiled vs unfolded raw {S, K} execution (allocs, steps, 5-rep interleaved median ms, raw cap 10k steps / 40k allocs) on discovered U_hard entries AND their self-applications (e e) for both COMPILED_PRIMSIZE (seed 30103) and COMPILED_DAGSIZE (seed 30103).",
+    "D5_ancestry_independence_profile": "Structural independence metrics (u_hard_parent_count, connected components excluding {K,S}, pairwise Jaccard overlap, internal_reuse_ratio summary) for COMPILED_PRIMSIZE, COMPILED_DAGSIZE, and OUT_DL_GREEDY (seed 30103).",
+    "D6_evaluator_only_classics": "Strictly read-only post-hoc inventory of 20 classic combinators (never exposed to any learner, excluded from verdicts)."
+  },
+  "repetition_timing": 5
+}

@@ -1,0 +1,25 @@
+{
+  "study": "E2_EVALUATION_AND_SCHEDULING",
+  "phase": "FKC-030",
+  "date_kst": "2026-12-08",
+  "status": "Prospective registration frozen before implementing or executing any FKC-030 arm",
+  "base_commit": "83526404961c323d2d2f69732fd017a4f8a4db50",
+  "question": "Why did FKC-029's behavioral description-length scheduler (COMPILED_MDL, dl = arity + canon_size(cb)) stall at U_hard=6? Separate greedy starvation from the extensional output-DL metric itself, compare against uncompressed (PRIMSIZE) and compressed (DAGSIZE) program-length schedulers, and test the stepping-stone barrier and duplicate-sink mechanisms.",
+  "shared_settings": "Inherits exact evaluator_limits, budget (6 x 400,000 = 2,400,000 exec_allocs + 400,000 frozen transfer), seeds [30103, 30113, 30133, 30161, 30181], and unbiased evaluation panels from E1_COMPILATION_AND_REUSE.json.",
+  "arms": {
+    "OUT_DL_GREEDY": "COMPILED learner with strict minimum dl(i) + dl(j) bucket scheduler where dl = arity + canon_size(canon_body) (5 paired seeds; replicates FKC-029 COMPILED_MDL under exact lambda-depth parity).",
+    "OUT_DL_INTERLEAVED": "COMPILED learner with IDENTICAL dl(i) + dl(j) bucket keys, alternating strictly 1:1 between minimum active sum s (greedy) and a cyclic round-robin pointer over all active sums s (zero starvation, zero tuned hyperparameters; 5 paired seeds).",
+    "COMPILED_PRIMSIZE": "Reused directly from E1 (uncompressed raw program length prim_leaves(i) + prim_leaves(j); 5 paired seeds).",
+    "COMPILED_DAGSIZE": "Reused directly from E1 (compressed library DAG program length dag_size(i) + dag_size(j); 5 paired seeds).",
+    "COMPILED_UNIFORM": "COMPILED learner with deterministic diagonal FIFO pair schedule max(i, j).",
+    "LITERAL_UNIFORM": "LITERAL learner with deterministic diagonal FIFO pair schedule max(i, j).",
+    "COMPILED_RANDOM": "COMPILED learner assigning uniform random integer keys sampled over [min_dl, max_dl] matched dynamically to the exact empirical OUT_DL_GREEDY (seed 30103) observed dl range [2, observed_max_dl] (fixing FKC-029 Deviation 9; 5 paired seeds)."
+  },
+  "primary_hypotheses": {
+    "H3a_greedy_starvation_effect": "Replacing strict greedy scheduling with 1:1 round-robin interleaving on the identical OUT_DL metric (OUT_DL_INTERLEAVED vs OUT_DL_GREEDY) increases median U_hard by >= 1.5x AND >= +5 distinct combinators with 5/5 paired seed wins.",
+    "H3b_primsize_over_output_dl_and_controls": "Median COMPILED_PRIMSIZE U_hard exceeds OUT_DL_GREEDY median, OUT_DL_INTERLEAVED median, COMPILED_UNIFORM, and median COMPILED_RANDOM by >= 1.5x AND >= +8 distinct combinators at 2,400,000 exec_allocs.",
+    "H3b_dagsize_over_output_dl_and_controls": "Median COMPILED_DAGSIZE U_hard exceeds OUT_DL_GREEDY median, OUT_DL_INTERLEAVED median, COMPILED_UNIFORM, and median COMPILED_RANDOM by >= 1.5x AND >= +8 distinct combinators at 2,400,000 exec_allocs.",
+    "H3c_stepping_stone_and_duplicate_sink": "In COMPILED_PRIMSIZE (seed 30103), >= 50% of discovered U_hard combinators contain a strict non-monotonic OUT_DL barrier in their constructive ancestry DAG (exists non-primitive ancestor a with dl(a) > dl(h)), AND median OUT_DL_GREEDY duplicate rate (duplicates / attempts) exceeds median COMPILED_PRIMSIZE duplicate rate by >= +0.10."
+  },
+  "interpretation_rule": "H3b_primsize and H3b_dagsize are reported separately with zero post-hoc winner picking. Negative results on H3a or H3b_dagsize are retained as decisive scientific evidence distinguishing metric choice from scheduling greediness."
+}
