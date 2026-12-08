@@ -1,0 +1,190 @@
+{
+  "phase": "FKC-038",
+  "core_version": "1.2.0",
+  "scale": 1.0,
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "python_version": "3.13.2",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "git": {
+    "head": "b41fd4da44f59702ff5630636f0c367e3087b98b",
+    "branch": "research/protomind-fkc-038-endogenous-knowledge",
+    "code_or_registry_dirty": false,
+    "dirty_paths": ""
+  },
+  "registry_sha256": {
+    "E1_VERIFIER_V1_2_AND_REAUDIT.json": "15a80cbfae4bf81753c3ace78e0522576f6eff764b5d0a6e9b5d523199502364",
+    "E2_ENDOGENOUS_COLLISION_KNOWLEDGE.json": "b82c216718b5751fdd14f49efb39c1a7d97d761960598387a83ec86b6def0e29",
+    "E3_EXTENDED_32P_SATURATION.json": "c147366e34981cc0acaa3f755fa682cc5f920c34b12b05b29bdcc091e74c167d",
+    "E4_ONLINE_ENDOGENOUS_AND_TRANSFER.json": "6599abedd2b13742c416f2013947b462ba731b7d92361e587e1fe658f09bed56"
+  },
+  "code_sha256": {
+    "protomind_core/__init__.py": "a0250f85addd25f020dd73c6cfba160a7d1a712a0c4c5049210cb8b2f243e071",
+    "protomind_core/__main__.py": "02557b0d5f5c4504eff78b48fcce1551500259cf93513d82ec03c5a6aa1e4595",
+    "protomind_core/sk_engine.py": "4782b82659c4c1f8551653f32489efcb2eba54ec311ce3a301355d5c1274deb0",
+    "protomind_core/verifier.py": "b6342872f2545d9bc8c6040e2c04e4b655d8c461afb526d670401521c2b6d150",
+    "protomind_core/core.py": "7331bc9a05920114a696a31a13db44ca73d4ab435805c2cc284189f5f9ae50c6",
+    "fkc038/__init__.py": "c3dc955710862dc1b1da5464a6ae0e01fb03ec2fc10c8d01c7d8da5f515f5ad7",
+    "fkc038/run.py": "8758c724c50fead65bb00801abfe14db39f6bd2ca3bea6e51e9401b4b0e714e9",
+    "fkc038/verify.py": "8246d3386a9456782567b0c28c292f67ef94c8966b36136ef270b4753d406c8f"
+  },
+  "panel_sizes": {
+    "raw_sk_7": 1261,
+    "u_core": 267,
+    "u_ext": 375,
+    "u_hard": 350,
+    "u_hard_typable": 230,
+    "u_hard_untypable": 120,
+    "u5_a3": 2459
+  },
+  "verdicts": {
+    "H1a": {
+      "verdict": "SUPPORTED",
+      "passed": 10,
+      "total": 10,
+      "criteria": {
+        "core_fkc_import_violations": true,
+        "verifier_non_stdlib_imports": true,
+        "lazy_import_keeps_core_unloaded": true,
+        "engine_equiv_total_mismatches": true,
+        "semantic_refuted_exact_matches": true,
+        "invalid_evidence_exact_matches": true,
+        "valid_soundness_exact_matches": true,
+        "divergence_boundary_unresolved": true,
+        "diverging_rewrites_nf_unresolved_and_indep_struct_weak": true,
+        "m7_inner_lambda_roundtrip_failures": true
+      }
+    },
+    "H1b": {
+      "verdict": "SUPPORTED",
+      "passed": 11,
+      "total": 11,
+      "criteria": {
+        "fkc037_archive_sha256_matches": true,
+        "fkc037_dag_nodes_proved": true,
+        "fkc037_dag_nodes_not_proved": true,
+        "fkc037_e3_laws_proved": true,
+        "fkc037_e3_laws_not_proved": true,
+        "fkc037_e3_laws_prim_ks_violations": true,
+        "fkc037_e4_traces_proved": true,
+        "fkc037_e4_traces_not_proved": true,
+        "fkc036_archive_sha256_matches": true,
+        "fkc036_ipc_lemmas_proved": true,
+        "fkc036_ipc_lemmas_not_proved": true
+      }
+    },
+    "H2a": {
+      "verdict": "SUPPORTED",
+      "passed": 9,
+      "total": 9,
+      "criteria": {
+        "endo_sk_eval_allocs_all_zero": true,
+        "surv_p16_unique_ground_eqs": true,
+        "surv_p16_direct_mult_not_proved": true,
+        "surv_p16_ground_sample_refuted": true,
+        "surv_p16_universal_min_laws": true,
+        "all_arms_admitted_universal_not_proved": true,
+        "all_arms_admitted_prim_ks_violations": true,
+        "all_arms_ground_sub_dag_errors_m5": true,
+        "all_arms_ground_sub_refuted": true
+      }
+    },
+    "H2b": {
+      "verdict": "SUPPORTED",
+      "passed": 2,
+      "total": 2,
+      "criteria": {
+        "surv_p16_refuted_frac_sup_ge_2": true,
+        "surv_p16_sup_ge_2_tested_min": true
+      }
+    },
+    "H2c": {
+      "verdict": "SUPPORTED",
+      "passed": 1,
+      "total": 1,
+      "criteria": {
+        "surv_p16_outside_tpl_and_not_subsumed_by_batch": true
+      }
+    },
+    "H3a": {
+      "verdict": "NOT_SUPPORTED",
+      "passed": 16,
+      "total": 17,
+      "criteria": {
+        "checkpoint_parity_exact_all_3_modes": true,
+        "indep_promoted_dag_not_proved_all_arms": true,
+        "indep_u_hard_dag_not_proved_all_arms": true,
+        "dangling_or_cyclic_errors_all_arms": true,
+        "all_arms_exec_alloc_spread_le_tol": true,
+        "p32_endo_laws_not_proved": true,
+        "p32_endo_laws_prim_ks_violations": true,
+        "p32_ground_sub_dag_errors_m5": false,
+        "p32_ground_sub_refuted": true,
+        "fixed36_p32_minus_p16_beyond_sk7": true,
+        "fixed36_p32_minus_p16_u_hard_gt_0": true,
+        "fixed36_p32_minus_p16_u_hard_p": true,
+        "jaccard_fixed36_vs_no_reuse_lt_0_15": true,
+        "fixed36_minus_unif_p32_u_hard": true,
+        "fixed36_minus_unif_p32_u_hard_p": true,
+        "fixed36_minus_no_reuse_p32_u_hard": true,
+        "fixed36_minus_no_reuse_p32_u_hard_p": true
+      }
+    },
+    "H3b": {
+      "verdict": "NOT_SUPPORTED",
+      "passed": 2,
+      "total": 4,
+      "criteria": {
+        "cont68_minus_fixed36_p25_32_beyond_sk7_gt_0": false,
+        "cont68_minus_fixed36_p25_32_beyond_sk7_p": false,
+        "cont68_minus_fixed36_mean_reuse_depth_gt_0": true,
+        "cont68_minus_fixed36_mean_reuse_depth_p": true
+      }
+    },
+    "H4a": {
+      "verdict": "SUPPORTED",
+      "passed": 7,
+      "total": 7,
+      "criteria": {
+        "endo_theory_sk_allocs_all_zero": true,
+        "endo_evals_saved_ge_100": true,
+        "endo_evals_saved_ge_50_all": true,
+        "indep_all_online_traces_not_proved": true,
+        "indep_all_online_bank_nf_mismatch": true,
+        "indep_all_online_prim_ks_violations": true,
+        "total_budget_gap_le_tol": true
+      }
+    },
+    "H4b": {
+      "verdict": "NOT_SUPPORTED",
+      "passed": 2,
+      "total": 4,
+      "criteria": {
+        "endo_minus_batch_evals_saved_gt_0": true,
+        "endo_minus_batch_evals_saved_p": true,
+        "endo_minus_batch_u_hard_gt_0": false,
+        "endo_minus_batch_u_hard_p": false
+      }
+    },
+    "H4c": {
+      "verdict": "SUPPORTED",
+      "passed": 2,
+      "total": 2,
+      "criteria": {
+        "h9_surv_minus_h9_unif_new_u_hard_gt_0": true,
+        "h9_surv_minus_h9_unif_new_u_hard_p": true
+      }
+    }
+  },
+  "tally": {
+    "supported": 7,
+    "not_supported": 3,
+    "total": 10
+  },
+  "clocks_sec": {
+    "e1": 12.4232,
+    "e2": 82.4596,
+    "e3": 973.1331,
+    "e4": 151.6304,
+    "total": 1221.1136
+  }
+}
