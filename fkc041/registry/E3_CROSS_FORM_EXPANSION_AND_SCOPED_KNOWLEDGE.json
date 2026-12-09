@@ -1,0 +1,139 @@
+{
+  "study_id": "FKC-041-E3",
+  "title": "Corrected Cross-Form Equational Expansion (Reducing and Expanding Concrete-Law Overlap) and Scoped/Partial Validity Knowledge Discovery",
+  "phase": "FKC-041",
+  "parent_commit": "f92be29b79b7196d36310511766d89d72fb6d6da",
+  "core_version_target": "1.5.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "historical_distinction_note": "Distinct from frozen FKC-040-E3 (where M40-1 prevented ground_law_overlap from running with eligible=0 and M40-2 invalidated bidir_equational_entailed non-entailment counts). Frozen FKC-040 verdicts remain unmodified.",
+  "seeds": [41017, 41023, 41039, 41047, 41051, 41057, 41077],
+  "excluded_pilot_seeds": [41011],
+  "source_snapshot": {
+    "from_study": "FKC-041-E2",
+    "period": 16,
+    "mode": "PERS_V2_COMPACT",
+    "policies": ["survival", "uniform"]
+  },
+  "expansion_config": {
+    "max_rounds": 3,
+    "max_pool_size_for_next_round": 600,
+    "max_lift_vars": 4,
+    "max_pat_size": 11,
+    "lgg_bucket_cap": 80,
+    "crit_pair_max_lhs_size": 7,
+    "crit_pair_max_out_size": 10,
+    "ground_overlap_size_unit": "leaves",
+    "ground_overlap_max_lhs_leaves": 2,
+    "ground_overlap_max_rhs_leaves": 1,
+    "ground_overlap_max_out_size": 11,
+    "ground_overlap_reduce_max_cands_per_round": 300,
+    "ground_overlap_expand_max_cands_per_round": 120,
+    "refutation_spec_min_support": 4,
+    "refutation_spec_max_pat_sum": 5,
+    "refutation_spec_top_k": 40,
+    "refutation_spec_max_out_size": 9,
+    "refutation_spec_round_policy": "round_1_only_fixed_ref_pool_and_tools",
+    "join_check_max_steps": 6,
+    "subsumption_max_steps": 4,
+    "verify_max_steps": 6000,
+    "verify_max_depth": 512,
+    "verify_max_ops": 500000,
+    "dag_max_steps": 8000,
+    "dag_max_depth": 512,
+    "dag_max_ops": 8000000,
+    "ground_sub_samples_per_unified_full_run": 40,
+    "classify_weak": false
+  },
+  "arms": {
+    "LAW_ONLY_ITER": {"enable_law_ops": true, "enable_ground_overlap": false, "ground_overlap_direction": "reduce", "enable_refutation_spec": false},
+    "UNIFIED_GL_REDUCE": {"enable_law_ops": true, "enable_ground_overlap": true, "ground_overlap_direction": "reduce", "enable_refutation_spec": false},
+    "UNIFIED_GL_BOTH": {"enable_law_ops": true, "enable_ground_overlap": true, "ground_overlap_direction": "both", "enable_refutation_spec": false},
+    "UNIFIED_FULL": {"enable_law_ops": true, "enable_ground_overlap": true, "ground_overlap_direction": "reduce", "enable_refutation_spec": true}
+  },
+  "entailment_check_config": {
+    "method": "three_valued_original_seeded_bfs_plus_birkhoff_countermodel",
+    "max_nodes": 120,
+    "max_term_size": 14,
+    "fwd_rewrite_steps": 8,
+    "allow_expanding_steps": false,
+    "enable_countermodel": true,
+    "max_rules_touching_sk_reinterp": 40,
+    "enable_finite_magma_2": true,
+    "finite_magma_max_bt": 1500,
+    "verify_max_steps": 3000,
+    "verify_max_depth": 256,
+    "verify_max_ops": 100000,
+    "max_expand_laws_entailment_checked_per_run": 60
+  },
+  "scoped_knowledge_config": {
+    "min_support": 4,
+    "max_pat_sum": 5,
+    "top_k_refuted": 25,
+    "max_out_size": 10,
+    "check_left_wrapper": true,
+    "check_right_wrapper": true,
+    "check_cross_conjecture_horn": true,
+    "verify_max_steps": 4000,
+    "verify_max_depth": 512,
+    "verify_max_ops": 500000,
+    "dag_max_steps": 8000,
+    "dag_max_depth": 512,
+    "dag_max_ops": 8000000
+  },
+  "statistical_test": "exact_one_sided_wilcoxon_signed_rank",
+  "alpha": 0.05,
+  "hypotheses": {
+    "H3a": {
+      "description": "Across all 56 expansion runs (14 policy-seed P16 states x 4 arms) and all 14 discover_scoped_knowledge runs: 0 admitted new minimal laws (and 0 recorded proved raw expanding laws) are REFUTED, INVALID_EVIDENCE, or UNRESOLVED when independently checked at law_max_ops = 500000; 0 contain primitive K/S violations; deductive operators crit_pair, ground_law_overlap_reduce, and ground_law_overlap_expand record 0 REFUTED outcomes (UNRESOLVED outcomes are permitted and logged separately); 40 ground-substitution spot-checks per UNIFIED_FULL run record 0 REFUTED outcomes (UNRESOLVED permitted and logged separately); 0 universally REFUTED conjectures are admitted into any universal law set; 0 bounded_domain, image_guarded_universal, or conditional_horn (SINGLE_CTX_SUBST) certificates fail independent verification; 0 ENTAILED_VERIFIED equational proof traces fail independent replay; 0 NOT_ENTAILED_ESTABLISHED Birkhoff countermodels fail independent verification; 0 literal members of LAW_ONLY_ITER fail ENTAILED_VERIFIED self-entailment; tool_dag verify_sk_dag_nodes stats are recorded with calls > 0 and db_ops > 0; accounting_boundary is present on every arm and scoped ledger; dual-target eval_demand calls equal 0 across all 70 executions; and behavioral manipulation checks pass with ground_eqs_eligible > 0 on 14/14 UNIFIED_GL_REDUCE runs, ground_law_overlap_reduce tested > 0 on >= 6/7 survival UNIFIED_GL_REDUCE runs, and ground_law_overlap_expand tested > 0 on >= 6/7 survival UNIFIED_GL_BOTH runs.",
+      "pass_criteria": {
+        "admitted_laws_non_proved_eq": 0,
+        "admitted_laws_ks_violations_eq": 0,
+        "deductive_crit_pair_refuted_eq": 0,
+        "deductive_gl_reduce_refuted_eq": 0,
+        "deductive_gl_expand_refuted_eq": 0,
+        "ground_sub_refuted_eq": 0,
+        "refuted_conjectures_admitted_eq": 0,
+        "scoped_certs_failed_eq": 0,
+        "entailed_traces_failed_eq": 0,
+        "countermodels_failed_eq": 0,
+        "literal_self_entailment_failures_eq": 0,
+        "tool_dag_stats_missing_eq": 0,
+        "accounting_boundary_missing_eq": 0,
+        "direct_eval_demand_calls_eq": 0,
+        "gl_reduce_eligible_gt_0_runs_eq": 14,
+        "surv_gl_reduce_tested_gt_0_count_min": 6,
+        "surv_gl_expand_tested_gt_0_count_min": 6
+      }
+    },
+    "H3b_new": {
+      "description": "Corrected reducing concrete-law overlap test (distinct from frozen FKC-040 H3b): under UNIFIED_GL_REDUCE (ground_overlap_size_unit = 'leaves', max_lhs_leaves = 2, max_rhs_leaves = 1), on >= 6/7 survival seeds (exact one-sided Wilcoxon p <= 0.05), at least 1 newly PROVED minimal universal law originating from ground_law_overlap_reduce is literally absent from T2 union LAW_ONLY_ITER and does not receive status ENTAILED_VERIFIED from check_equational_entailment (i.e., status is NOT_ENTAILED_ESTABLISHED or UNESTABLISHED_WITHIN_BUDGET; UNESTABLISHED_WITHIN_BUDGET is never classified as mathematical non-entailment, and the exact 3-valued breakdown plus uniform results are reported separately).",
+      "pass_criteria": {
+        "surv_gl_reduce_absent_not_entailed_verified_ge_1_count_min": 6,
+        "surv_gl_reduce_absent_not_entailed_verified_wilcoxon_p_max": 0.05
+      }
+    },
+    "H3b_nonent": {
+      "description": "Strict Birkhoff non-entailment test (non-mandatory outcome): under UNIFIED_GL_REDUCE, on >= 6/7 survival seeds (exact one-sided Wilcoxon p <= 0.05), at least 1 newly PROVED minimal universal law originating from ground_law_overlap_reduce is independently proved NOT_ENTAILED_ESTABLISHED from T2 union LAW_ONLY_ITER by a verified Birkhoff countermodel (sk_reinterp_fresh_const, sk_reinterp_shared_const, or finite_magma_2). Counts are reported separately for each countermodel kind.",
+      "pass_criteria": {
+        "surv_gl_reduce_proved_non_entailed_ge_1_count_min": 6,
+        "surv_gl_reduce_proved_non_entailed_wilcoxon_p_max": 0.05
+      }
+    },
+    "H3c": {
+      "description": "Expanding use of concrete ground relations: under UNIFIED_GL_BOTH, on >= 6/7 survival seeds (exact one-sided Wilcoxon p <= 0.05), ground_law_overlap_expand (substituting gr -> gl inside a parent universal law) produces at least 1 newly PROVED universal law (in the verified expanding-derivation record with parent_ground, parent_law, unoriented_pair, and derivation_direction = 'expand_gr_to_gl') whose total AST node size (_psize(lhs) + _psize(rhs)) strictly exceeds its parent universal law (size_delta > 0). Survival of backward subsumption in combined minimal sets and 3-valued entailment status are reported separately.",
+      "pass_criteria": {
+        "surv_gl_expand_size_increasing_proved_ge_1_count_min": 6,
+        "surv_gl_expand_size_increasing_proved_wilcoxon_p_max": 0.05
+      }
+    },
+    "H3d": {
+      "description": "Autonomous scoped and partial-validity knowledge: across 7/7 survival seeds, discover_scoped_knowledge verifies at least 1 bounded_domain record (universal_status = 'REFUTED' and domain_proved_distinct_count >= 2); and on >= 6/7 survival seeds (exact one-sided Wilcoxon p <= 0.05), autonomous scoping of universally REFUTED 1-variable conjectures yields at least 1 formally verified non-finite-list theorem (either an image_guarded_universal law or a strictly non-trivial conditional_horn preservation rule proved via SINGLE_CTX_SUBST). Separate counts for image_guarded_universal, conditional_horn, and bridge-identity entailment are reported.",
+      "pass_criteria": {
+        "surv_bounded_domain_ge_1_count_eq": 7,
+        "surv_nonfinite_scoped_theorem_ge_1_count_min": 6,
+        "surv_nonfinite_scoped_theorem_wilcoxon_p_max": 0.05
+      }
+    }
+  }
+}

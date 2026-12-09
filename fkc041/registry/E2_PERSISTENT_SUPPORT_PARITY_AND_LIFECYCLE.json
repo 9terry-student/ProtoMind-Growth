@@ -1,0 +1,84 @@
+{
+  "study_id": "FKC-041-E2",
+  "title": "Lossless Compact v2 Support-Count Parity (m40-3) and Dual-Parent Active LGG Lifecycle Tracking (m40-4)",
+  "phase": "FKC-041",
+  "parent_commit": "f92be29b79b7196d36310511766d89d72fb6d6da",
+  "core_version_target": "1.5.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "seeds": [41017, 41023, 41039, 41047, 41051, 41057, 41077],
+  "excluded_pilot_seeds": [41011],
+  "policies": ["survival", "uniform"],
+  "checkpoints": [4, 8, 12, 16, 20],
+  "roundtrip_continuation": {
+    "policy": "survival",
+    "mode": "PERS_V2_COMPACT",
+    "serialize_period": 12,
+    "verify_periods": [16, 20]
+  },
+  "rollout_config": {
+    "horizon": 9,
+    "allocs_per_period": 75000,
+    "tool_add_schedule": [4, 4, 4, 4, 4, 4, 4, 4, 4],
+    "max_consec_cached_eps": 20000,
+    "extract_mode": "compact_rel",
+    "policy_retain": true,
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05,
+    "limits": {
+      "max_steps": 400,
+      "max_allocs": 1200,
+      "max_visits": 4800,
+      "max_arity": 6,
+      "max_lambda_depth": 12,
+      "max_canon_tree": 1200
+    }
+  },
+  "update_flags": {
+    "verify_direct_mult_all": true,
+    "verify_ground_sample_count": 0,
+    "classify_weak": false,
+    "measure_state_bytes": true,
+    "verify_max_steps": 6000,
+    "verify_max_depth": 512,
+    "verify_max_ops": 500000,
+    "verify_dag_max_ops": 8000000
+  },
+  "arms": {
+    "FULL_REBUILD": {"policies": ["survival", "uniform"], "kind": "fresh_persistent_each_checkpoint"},
+    "PERS_V1_HIST": {"policies": ["survival", "uniform"], "compact_storage": false, "support_policy": "historical"},
+    "PERS_V2_COMPACT": {"policies": ["survival", "uniform"], "compact_storage": true, "support_policy": "historical"},
+    "PERS_V2_ACTIVE_ONLY": {"policies": ["survival", "uniform"], "compact_storage": true, "support_policy": "active_only"},
+    "PERS_V2_PRUNE_SUP1": {"policies": ["survival"], "compact_storage": true, "support_policy": "prune_superseded_sup1"}
+  },
+  "replay_seed": 41017,
+  "statistical_test": "exact_one_sided_wilcoxon_signed_rank",
+  "alpha": 0.05,
+  "hypotheses": {
+    "H2a": {
+      "description": "Across all 70 policy-seed-checkpoints (7 survival + 7 uniform seeds at P4, P8, P12, P16, P20), PERS_V2_COMPACT matches PERS_V1_HIST identically (0 mismatches) on active Tier 1 key-set SHA-256, direct-mult count, Tier 2a/2b full and minimal law key-set SHA-256, every proved law's support_count, direct_support_count, and lgg_pair_support_count (hash of canonical sorted map), and every refuted_meta conjecture's support and deterministic top-40 ordering (m40-3); across all 70 checkpoints, PERS_V2_COMPACT matches FULL_REBUILD identically on active Tier 1 key-set SHA-256; across all 7 survival seeds, P12 -> P20 compact v2 JSON round-trip continuation matches uninterrupted PERS_V2_COMPACT identically at P16 and P20 (14 checkpoint comparisons, 0 mismatches including state_json_bytes, proved support hashes, and refuted_meta hashes); across all checked direct-mult equations at all checkpoints (verify_direct_mult_all = true), 0 are REFUTED, 0 are INVALID_EVIDENCE, and 0 are UNRESOLVED; all verify_sk_dag_nodes call sites record calls > 0 and db_ops > 0; accounting_boundary is present on every checkpoint ledger; and dual-target eval_demand calls equal 0 across every persistent update and round-trip replay.",
+      "pass_criteria": {
+        "v1_v2_key_mismatches_eq": 0,
+        "v1_v2_proved_support_mismatches_eq": 0,
+        "v1_v2_refuted_support_mismatches_eq": 0,
+        "v1_v2_refuted_top40_mismatches_eq": 0,
+        "full_rebuild_tier1_mismatches_eq": 0,
+        "roundtrip_p12_p20_mismatches_eq": 0,
+        "direct_mult_non_proved_eq": 0,
+        "tool_dag_stats_missing_eq": 0,
+        "accounting_boundary_missing_eq": 0,
+        "direct_eval_demand_calls_eq": 0
+      }
+    },
+    "H2b": {
+      "description": "Across all 70 checkpoints of PERS_V2_ACTIVE_ONLY (7 survival + 7 uniform) and all 35 survival checkpoints of PERS_V2_PRUNE_SUP1 (105 checkpoints total), m40-4 dual-parent LGG active support counts match exact independent recomputation of recorded (gk1, gk2, ck) pairs with both gk1 and gk2 in active_tier1_keys (0 mismatches), and lgg_buckets contains 0 superseded ground equations at every checkpoint; and at P20 on survival, PERS_V2_COMPACT serialized state JSON bytes are strictly smaller than PERS_V1_HIST on 7/7 seeds (exact one-sided Wilcoxon p <= 0.05) with median compression ratio (v1_bytes / v2_bytes) >= 2.0.",
+      "pass_criteria": {
+        "dual_parent_lgg_active_mismatches_eq": 0,
+        "lgg_bucket_superseded_entries_eq": 0,
+        "surv_p20_v2_smaller_than_v1_count_eq": 7,
+        "surv_p20_v2_smaller_wilcoxon_p_max": 0.05,
+        "surv_p20_median_compression_ratio_min": 2.0
+      }
+    }
+  }
+}

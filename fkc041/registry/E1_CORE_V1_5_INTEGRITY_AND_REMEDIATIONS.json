@@ -1,0 +1,87 @@
+{
+  "study_id": "FKC-041-E1",
+  "title": "Core v1.5.0 Structural Integrity, Isolation, Accounting Boundaries, and Behavioral Remediation Checks",
+  "phase": "FKC-041",
+  "parent_commit": "f92be29b79b7196d36310511766d89d72fb6d6da",
+  "core_version_target": "1.5.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "sk_engine_pinned_sha256": "4782b82659c4c1f8551653f32489efcb2eba54ec311ce3a301355d5c1274deb0",
+  "probe_seed": 41017,
+  "excluded_pilot_seeds": [41011],
+  "probe_rollout_config": {
+    "horizon": 6,
+    "periods": 10,
+    "allocs_per_period": 50000,
+    "tool_add_schedule": [4, 4, 4, 4, 4, 4],
+    "max_consec_cached_eps": 15000,
+    "extract_mode": "compact_rel",
+    "policy_mode": "survival",
+    "policy_retain": true,
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05,
+    "limits": {
+      "max_steps": 400,
+      "max_allocs": 1200,
+      "max_visits": 4800,
+      "max_arity": 6,
+      "max_lambda_depth": 12,
+      "max_canon_tree": 1200
+    }
+  },
+  "discover_laws_probe": {
+    "ground_sub_samples": 6,
+    "run_shuffled_ctrl": false
+  },
+  "entailment_check_config": {
+    "max_nodes": 120,
+    "max_term_size": 14,
+    "fwd_rewrite_steps": 8,
+    "allow_expanding_steps": false,
+    "enable_countermodel": true,
+    "max_rules_touching_sk_reinterp": 40,
+    "enable_finite_magma_2": true,
+    "finite_magma_max_bt": 1500,
+    "verify_max_steps": 3000,
+    "verify_max_depth": 256,
+    "verify_max_ops": 100000
+  },
+  "hypotheses": {
+    "H1a": {
+      "description": "Core v1.5.0 passes structural integrity, isolation, and accounting remediation checks: protomind_core.__version__ equals '1.5.0'; sk_engine.py SHA-256 matches 4782b82659c4c1f8551653f32489efcb2eba54ec311ce3a301355d5c1274deb0; protomind_core imports 0 fkc* modules; importing protomind_core.verifier in a fresh subprocess leaves protomind_core.core and protomind_core.sk_engine unloaded (PEP 562 lazy import); protomind_core/verifier.py AST imports only Python stdlib modules {'enum', 'json'}; run_control_battery passes 32/32 and VerifyCache rejects raw dict and subclass instances with INVALID_EVIDENCE (without claiming tamper-resistance against arbitrary in-process reflection); dual-target eval_demand monkeypatching (both core.eval_demand and sk_engine.eval_demand patched) confirms a positive control > 0 and records 0 calls across extract, persistent update, equational expansion, scoped knowledge discovery, and online refresh; discover_laws with ground_sub_samples = 6 records an exact unique_eval_calls delta equal to the actual number of eval_demand invocations performed (including ground-substitution calls, with ground_sub_eval_calls > 0; m40-6); accounting_boundary metadata declaring rollout_cap_includes and rollout_cap_excludes is present on all emitted ledger dictionaries (m40-9); and a behavioral online rewrite-None fallback probe (m40-7) verifies that when _eval_tool_tree_exec returns (None, True, ...), direct _apply_ids executes instead of suppressing evaluation (fallback_calls == rewrite_none and direct_apply_invoked is true, with 0 suppressed drops).",
+      "pass_criteria": {
+        "version_eq": "1.5.0",
+        "sk_engine_sha_match": true,
+        "fkc_imports_eq": 0,
+        "verifier_lazy_isolated": true,
+        "verifier_stdlib_only": true,
+        "control_battery_passed_eq": 32,
+        "control_battery_total_eq": 32,
+        "raw_dict_cache_rejected": true,
+        "subclass_cache_rejected": true,
+        "dual_eval_pos_ctrl_gt": 0,
+        "dual_eval_zero_path_calls_eq": 0,
+        "discover_laws_gs_eval_calls_gt": 0,
+        "discover_laws_unique_eval_delta_exact": true,
+        "accounting_boundary_missing_eq": 0,
+        "rewrite_none_fallback_ok": true
+      }
+    },
+    "H1b": {
+      "description": "Core v1.5.0 passes non-tautological behavioral and adversarial invariant checks for M40-1, M40-2, m40-3, m40-4, and SINGLE_CTX_SUBST (m40-5): leaf-count unit _pleaves returns 2 for binary direct-mult LHS [0, 1], 1 for leaf constant 2, and 3 for [[0, 1], 2]; check_equational_entailment returns ENTAILED_VERIFIED with independently replayable step traces on 100% of literal members (0 failures) of both a synthetic non-confluent rule system where forward-rewrite-before-BFS drops the original pair and all probe P10 LAW_ONLY_ITER minimal laws; check_equational_entailment distinguishes all three statuses (ENTAILED_VERIFIED, NOT_ENTAILED_ESTABLISHED with verified Birkhoff countermodels for sk_reinterp_fresh_const, sk_reinterp_shared_const, and finite_magma_2, and UNESTABLISHED_WITHIN_BUDGET on a budget-zero unproved pair with countermodels disabled); the independent countermodel checker accepts all positive Birkhoff countermodels and rejects tampered countermodels (0 false accepts); the synthetic mixed shared_abs + plotkin_lgg registration probe records 0 support-count discrepancies between compact v2 and v1 (m40-3); the dual-parent LGG active-support probe decrements lgg_active_sup immediately when either parent ground equation is superseded and evicts superseded entries from lgg_buckets (m40-4); and verify_conditional_horn_cert accepts a valid SINGLE_CTX_SUBST commutation conditional while rejecting both syntactic congruence reflexivity and the invalid constant-RHS substitution pattern.",
+      "pass_criteria": {
+        "pleaves_unit_ok": true,
+        "nonconfluent_literal_entailed_ok": true,
+        "probe_literal_self_failures_eq": 0,
+        "probe_literal_trace_failures_eq": 0,
+        "three_valued_statuses_all_exercised": true,
+        "countermodel_pos_failures_eq": 0,
+        "countermodel_tamper_accepted_eq": 0,
+        "mixed_support_v1_v2_mismatches_eq": 0,
+        "dual_parent_lgg_probe_ok": true,
+        "conditional_cert_pos_ok": true,
+        "conditional_cert_neg_accepted_eq": 0
+      }
+    }
+  }
+}

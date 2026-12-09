@@ -1,0 +1,95 @@
+{
+  "study_id": "FKC-041-E4",
+  "title": "Prospective P16 -> P24 Knowledge Utilization, P16 Leave-One-Out Indirect-Dependence Audit, and Multi-Seed Online Fallback Verification",
+  "phase": "FKC-041",
+  "parent_commit": "f92be29b79b7196d36310511766d89d72fb6d6da",
+  "core_version_target": "1.5.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "seeds": [41017, 41023, 41039, 41047, 41051, 41057, 41077],
+  "excluded_pilot_seeds": [41011],
+  "policies": ["survival", "uniform"],
+  "freeze_period": 16,
+  "future_period": 24,
+  "explanation_config": {
+    "prospective_sample_size": 300,
+    "prospective_sampling": "deterministic_strided_over_sorted_active_p24_minus_ever_seen_p16",
+    "loo_sample_size": 200,
+    "loo_sampling": "deterministic_strided_over_sorted_active_p16",
+    "max_fwd_steps": 6,
+    "max_ground_steps_1": 1,
+    "law_max_steps": 6000,
+    "law_max_depth": 512,
+    "law_max_ops": 500000,
+    "diag_refuted_near_law_min_support": 10,
+    "diag_refuted_near_law_max_pat_sum": 5
+  },
+  "online_fallback_check_config": {
+    "policy": "survival",
+    "periods": 12,
+    "refresh_periods": [4, 8],
+    "rollout_config": {
+      "horizon": 9,
+      "allocs_per_period": 75000,
+      "tool_add_schedule": [4, 4, 4, 4, 4, 4, 4, 4, 4],
+      "max_consec_cached_eps": 20000,
+      "extract_mode": "compact_rel",
+      "policy_mode": "survival",
+      "policy_retain": true,
+      "policy_retain_decay": 0.5,
+      "policy_prune_threshold": 1e-05,
+      "online_law_feedback": true,
+      "law_feedback_source": "endogenous_unified",
+      "online_eval_uncached_rewrite": true,
+      "online_unified_max_rounds": 1,
+      "law_refresh_periods": [4, 8],
+      "charge_theory_to_budget": false,
+      "limits": {
+        "max_steps": 400,
+        "max_allocs": 1200,
+        "max_visits": 4800,
+        "max_arity": 6,
+        "max_lambda_depth": 12,
+        "max_canon_tree": 1200
+      }
+    },
+    "verify_max_ops": 500000,
+    "dag_max_ops": 8000000
+  },
+  "statistical_test": "exact_one_sided_wilcoxon_signed_rank",
+  "alpha": 0.05,
+  "hypotheses": {
+    "H4a": {
+      "description": "Across all 14 policy-seed pairs (7 survival + 7 uniform), 0 emitted proved explanation traces fail independent verification at law_max_ops = 500000 across all prospective P16 -> P24 and P16 LOO regimes; 0 sampled P24 prospective target equations appear in P16 ever_seen_tier1; 0 concrete ground steps in any prospective or LOO proved trace are absent from frozen P16 active_tier1; 0 LOO ground steps reuse the target equation itself; across all 7 survival P1..P12 UNIFIED_REWRITE_EXEC runs (m40-7), 0 online rewrite traces fail independent verification, 0 normal-form mismatches occur, online_uncached_rewrite_fallback_calls equals online_uncached_rewrite_none (every rewrite returning None with remaining budget enters direct _apply_ids fallback rather than suppressing evaluation), accounting_boundary is present on every cost_ledger, every online refresh snapshot records both cumulative and delta 5-key status counters with exact sums (m40-11), and dual-target eval_demand calls equal 0 during online refreshes.",
+      "pass_criteria": {
+        "prospective_traces_failed_eq": 0,
+        "loo_traces_failed_eq": 0,
+        "prospective_target_leakage_eq": 0,
+        "ground_step_not_in_p16_active_eq": 0,
+        "loo_target_self_use_eq": 0,
+        "online_traces_failed_eq": 0,
+        "online_nf_mismatches_eq": 0,
+        "online_fallback_count_mismatches_eq": 0,
+        "accounting_boundary_missing_eq": 0,
+        "online_snapshot_5key_mismatches_eq": 0,
+        "online_refresh_direct_eval_calls_eq": 0
+      }
+    },
+    "H4b": {
+      "description": "Genuinely prospective P16 -> P24 concrete-plus-law transfer: on >= 6/7 survival seeds (exact one-sided Wilcoxon p <= 0.05), frozen P16 active Tier 1 concrete equations combined with frozen P16 base universal laws achieve strictly higher bounded explanation coverage on 300 deterministically strided brand-new P24 active Tier 1 equations (active_tier1(P24) - ever_seen_tier1(P16)) than frozen P16 base universal laws alone (cov_fut(R_P16_T2ab_T1) > cov_fut(R_P16_T2ab)); and on >= 6/7 survival seeds (exact one-sided Wilcoxon p <= 0.05), the marginal prospective gain from adding concrete Tier 1 exceeds the marginal prospective gain from adding iterated universal laws (cov_fut(R_P16_T2ab_T1) - cov_fut(R_P16_T2ab) > cov_fut(R_P16_LAW_ITER) - cov_fut(R_P16_T2ab)). P16 LOO witness-linked vs witness-disjoint splits, uniform results, P16 -> P24 raw base-law anticipation overlap, and non-proved DIAG_P16_T2ab_REFUTED_NEAR matches are logged strictly separately as descriptive analyses.",
+      "pass_criteria": {
+        "surv_fut_t2ab_t1_gt_t2ab_count_min": 6,
+        "surv_fut_t2ab_t1_gt_t2ab_wilcoxon_p_max": 0.05,
+        "surv_fut_t1_gain_gt_law_iter_gain_count_min": 6,
+        "surv_fut_t1_gain_gt_law_iter_gain_wilcoxon_p_max": 0.05
+      }
+    },
+    "H4c": {
+      "description": "Honest non-mandatory prospective cross-form utilization check: on >= 6/7 survival seeds (exact one-sided Wilcoxon p <= 0.05), frozen P16 UNIFIED_FULL universal laws achieve strictly higher bounded explanation coverage on the 300 unseen brand-new P24 active Tier 1 equations than frozen P16 LAW_ONLY_ITER universal laws (cov_fut(R_P16_UNIFIED_FULL) > cov_fut(R_P16_LAW_ITER)). Per FKC-041 sections 5 and 7, a null outcome is a legitimate scientific finding rather than an engineering failure.",
+      "pass_criteria": {
+        "surv_fut_unified_full_gt_law_iter_count_min": 6,
+        "surv_fut_unified_full_gt_law_iter_wilcoxon_p_max": 0.05
+      }
+    }
+  }
+}
