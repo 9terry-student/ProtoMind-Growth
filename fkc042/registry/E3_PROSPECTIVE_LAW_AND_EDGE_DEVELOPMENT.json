@@ -1,0 +1,89 @@
+{
+  "study_id": "FKC-042-E3",
+  "title": "Prospective P16 -> P24 Law Anticipation Under Budget and Edge-Provenance Controls, Edge-Deduplicated Uniformly Sampled Utilization, and Full-Lineage LOO Audit",
+  "phase": "FKC-042",
+  "parent_commit": "054b3ffc02eff3097a0ae45a28ccb701a6b0a867",
+  "core_version_target": "1.6.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "seeds": [42017, 42019, 42023, 42043, 42061, 42071, 42073],
+  "excluded_pilot_seeds": [42013],
+  "policies": ["survival", "uniform"],
+  "freeze_period": 16,
+  "future_period": 24,
+  "sampling_config": {
+    "method": "deterministic_uniform_without_replacement_random_sample",
+    "prospective_all_edges_new_sample_size": 300,
+    "prospective_old_edges_only_sample_size": 200,
+    "loo_active_p16_sample_size": 200,
+    "prospective_seed_offset": 100003,
+    "reexpressed_seed_offset": 200003,
+    "loo_seed_offset": 300007
+  },
+  "explanation_config": {
+    "max_fwd_steps": 6,
+    "max_ground_steps_1": 1,
+    "law_max_steps": 6000,
+    "law_max_depth": 512,
+    "law_max_ops": 500000
+  },
+  "entailment_check_config": {
+    "max_nodes": 120,
+    "max_term_size": 14,
+    "fwd_rewrite_steps": 8,
+    "allow_expanding_steps": false,
+    "enable_countermodel": true,
+    "max_rules_touching_sk_reinterp": 40,
+    "enable_finite_magma_2": true,
+    "finite_magma_max_bt": 1500,
+    "verify_max_steps": 3000,
+    "verify_max_depth": 256,
+    "verify_max_ops": 100000
+  },
+  "secondary_controls_recorded": [
+    "uniform_ur_vs_lo_iter_and_lo_ext",
+    "survival_ur_vs_matched_round_lo_iter",
+    "p24_new_min_edge_backed_and_pre_freeze_reexpression_only_split",
+    "exact_analytical_hypergeometric_matched_cardinality_expected_hits",
+    "precision_and_hits_per_1m_verifier_db_ops",
+    "three_valued_entailment_of_ur_only_anticipated_laws_against_lo_ext",
+    "three_valued_entailment_of_all_p24_new_min_edge_backed_against_lo_ext_vs_ur",
+    "cond_detached_ground_eq_hits_in_p24_all_edges_new",
+    "coverage_comparison_all_edges_new_vs_old_edges_only",
+    "full_transitive_lineage_loo_audit_incl_derived_law_ancestors"
+  ],
+  "statistical_test": "exact_one_sided_wilcoxon_signed_rank_zero_drop",
+  "alpha": 0.05,
+  "hypotheses": {
+    "H3a": {
+      "description": "Across all 14 policy-seed pairs (7 survival + 7 uniform) continuing frozen P16 cores through P17..P24 (zero exposure of P17..P24 to frozen P16 theories; every metric directly computed in run.py and independently verified in verify.py including semantic verification of used ground equations via verify_open_equiv_db): 0 emitted prospective (ALL_EDGES_NEW and OLD_EDGES_ONLY) or P16 LOO explanation traces fail verification at law_max_ops = 500000; 0 uniformly sampled ALL_EDGES_NEW prospective target equations appear in P16 ever_seen_tier1 by canonical key (prospective_key_leakage == 0); 0 supporting (fi, ai, eid) application edges of sampled ALL_EDGES_NEW prospective targets appear in P16 seen_edges (prospective_edge_leakage == 0); 0 concrete ground steps used in any prospective or LOO trace are absent from frozen P16 active_tier1; 0 LOO ground steps reuse the target equation itself; 0 emitted ENTAILED_VERIFIED traces and 0 emitted NOT_ENTAILED_ESTABLISHED Birkhoff countermodels in the prospective law-anticipation audit fail verification (checked against both minimal set and un-subsumed union); and 0 emitted cost_ledger dicts omit valid accounting_boundary metadata.",
+      "pass_criteria": {
+        "prospective_traces_failed_eq": 0,
+        "loo_traces_failed_eq": 0,
+        "prospective_key_leakage_eq": 0,
+        "prospective_edge_leakage_eq": 0,
+        "ground_step_not_in_p16_active_eq": 0,
+        "loo_target_self_use_eq": 0,
+        "anticipation_entailment_traces_failed_eq": 0,
+        "anticipation_countermodels_failed_eq": 0,
+        "accounting_boundary_missing_eq": 0
+      }
+    },
+    "H3b": {
+      "description": "Confirmatory test of FKC-041's exploratory prospective law-anticipation signal under strict edge-provenance and extended law-only budget controls: frozen P16 UNIFIED_GL_REDUCE (new minimal laws absent from P16 base) has strictly more exact matches among strictly POST_FREEZE_EDGE_BACKED P24 newly proved base laws (laws in P24 proved minus P16 proved for which at least one tracked registration ground equation is backed by a post-P16 application edge not in P16 seen_edges) than frozen P16 LAW_ONLY_EXTENDED (max_rounds = 5, max_pool_size_for_next_round = 1500, crit_pair_max_out_size = 11) on >= 6/7 survival seeds with exact one-sided Wilcoxon signed-rank p < 0.05 (zero-drop). Analytical matched-cardinality expected hits, precision, verifier-op rate, matched-round LAW_ONLY_ITER, uniform-policy outcomes, PRE_FREEZE_REEXPRESSION_ONLY splits, and 3-valued entailment audits (distinguishing ENTAILED_VERIFIED, NOT_ENTAILED_ESTABLISHED, and UNESTABLISHED_WITHIN_BUDGET) are recorded as controlled companion diagnostics.",
+      "pass_criteria": {
+        "surv_ur_gt_lo_ext_edge_backed_proved_count_gte": 6,
+        "surv_ur_gt_lo_ext_edge_backed_proved_wilcoxon_p_lt": 0.05
+      }
+    },
+    "H3c": {
+      "description": "Re-evaluating compositional prospective utilization after removing all OLD_EDGES_ONLY and MIXED_EDGES re-expressions and replacing stride sampling with deterministic uniform seeded sampling without replacement (k = 300 per run, m-7): on strictly ALL_EDGES_NEW P24 ground equations across the 7 survival seeds, T2ab + T1 explains strictly more targets than T2ab alone on >= 6/7 seeds (exact one-sided Wilcoxon signed-rank p < 0.05, zero-drop), and the gain (T2ab + T1 minus T2ab) strictly exceeds the LAW_ONLY_ITER gain (LAW_ONLY_ITER minus T2ab) on >= 6/7 seeds (p < 0.05). Note: explanations remain bounded (<= 1 concrete ground step per side, <= 6 forward steps) and adding T1 to T2ab cannot decrease coverage, so only the strict increase is empirical.",
+      "pass_criteria": {
+        "surv_t2ab_t1_gt_t2ab_count_gte": 6,
+        "surv_t2ab_t1_gt_t2ab_wilcoxon_p_lt": 0.05,
+        "surv_t1_gain_gt_law_iter_gain_count_gte": 6,
+        "surv_t1_gain_gt_law_iter_gain_wilcoxon_p_lt": 0.05
+      }
+    }
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "study_id": "FKC-042-E2",
+  "title": "Cross-Form Equational Expansion, Verified Conditional Horn Detachment, and Multi-Round Expanding-Overlap Participation at Frozen P16",
+  "phase": "FKC-042",
+  "parent_commit": "054b3ffc02eff3097a0ae45a28ccb701a6b0a867",
+  "core_version_target": "1.6.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "seeds": [42017, 42019, 42023, 42043, 42061, 42071, 42073],
+  "excluded_pilot_seeds": [42013],
+  "policies": ["survival", "uniform"],
+  "freeze_period": 16,
+  "rollout_config": {
+    "horizon": 9,
+    "periods": 24,
+    "allocs_per_period": 75000,
+    "tool_add_schedule": [4, 4, 4, 4, 4, 4, 4, 4, 4],
+    "max_consec_cached_eps": 20000,
+    "extract_mode": "compact_rel",
+    "policy_retain": true,
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05,
+    "charge_theory_to_budget": false,
+    "limits": {
+      "max_steps": 400,
+      "max_allocs": 1200,
+      "max_visits": 4800,
+      "max_arity": 6,
+      "max_lambda_depth": 12,
+      "max_canon_tree": 1200
+    }
+  },
+  "expansion_config": {
+    "base_max_rounds": 3,
+    "base_max_pool_size_for_next_round": 800,
+    "extended_max_rounds": 5,
+    "extended_max_pool_size_for_next_round": 1500,
+    "extended_crit_pair_max_out_size": 11,
+    "ground_overlap_size_unit": "leaves",
+    "ground_overlap_max_lhs_size": 2,
+    "ground_overlap_max_rhs_size": 1,
+    "ground_overlap_max_out_size": 11,
+    "ground_overlap_reduce_max_cands_per_round": 300,
+    "ground_overlap_expand_max_cands_per_round": 120,
+    "scoped_top_k_refuted": 15,
+    "scoped_min_support": 4,
+    "scoped_max_pat_sum": 5,
+    "cond_detach_max_ground": 200,
+    "cond_detach_max_open": 120,
+    "cond_detach_feed_ground": true,
+    "verify_max_steps": 6000,
+    "verify_max_depth": 512,
+    "verify_max_ops": 500000,
+    "dag_max_ops": 8000000
+  },
+  "entailment_var_rename_offset": 100,
+  "entailment_check_config": {
+    "max_nodes": 120,
+    "max_term_size": 14,
+    "fwd_rewrite_steps": 8,
+    "allow_expanding_steps": false,
+    "enable_countermodel": true,
+    "max_rules_touching_sk_reinterp": 40,
+    "enable_finite_magma_2": true,
+    "finite_magma_max_bt": 1500,
+    "verify_max_steps": 3000,
+    "verify_max_depth": 256,
+    "verify_max_ops": 100000
+  },
+  "arms": [
+    "LAW_ONLY_ITER",
+    "LAW_ONLY_EXTENDED",
+    "UNIFIED_GL_REDUCE",
+    "UNIFIED_GL_BOTH",
+    "UNIFIED_WITH_COND"
+  ],
+  "statistical_test": "exact_one_sided_wilcoxon_signed_rank_zero_drop",
+  "alpha": 0.05,
+  "hypotheses": {
+    "H2a": {
+      "description": "Across all 14 policy-seed pairs (7 survival + 7 uniform) at frozen P16 with every metric directly measured inside run.py and independently verified in verify.py (zero placeholders, m-3): 0 admitted universal laws or detached ground relations have non-PROVED status or primitive K/S violations; 0 deductive candidates (crit_pair, ground_law_overlap_reduce, ground_law_overlap_expand, cond_detach_ground, cond_detach_open) evaluate to REFUTED; 0 semantically refuted conjectures are admitted as universal laws; 0 emitted SINGLE_CTX_SUBST conditional Horn certificates fail independent verification (including directly recomputed wrapper_extends_finite_domain booleans); 0 emitted ENTAILED_VERIFIED equational proof traces fail replay; 0 emitted NOT_ENTAILED_ESTABLISHED Birkhoff countermodels fail independent verification (checked against both the target combined minimal set and its un-subsumed union with base rules); variable-renamed (offset +100) BFS self-entailment across all non-ground laws in each run's LAW_ONLY_ITER, UNIFIED_GL_REDUCE, and UNIFIED_GL_BOTH combined minimal sets incurs 0 literal_member shortcut hits and 0 failures; 0 derived law records omit complete parent_laws metadata (m-6); 0 emitted cost_ledger dicts omit valid accounting_boundary metadata (MAJ-1); and dual-target eval_demand calls equal 0 across all expansion and scoped-discovery invocations.",
+      "pass_criteria": {
+        "admitted_laws_non_proved_eq": 0,
+        "admitted_laws_ks_violations_eq": 0,
+        "detached_ground_non_proved_eq": 0,
+        "detached_ground_ks_violations_eq": 0,
+        "deductive_refuted_total_eq": 0,
+        "refuted_conjectures_admitted_eq": 0,
+        "scoped_certs_failed_eq": 0,
+        "entailed_traces_failed_eq": 0,
+        "countermodels_failed_eq": 0,
+        "renamed_bfs_self_shortcut_hits_eq": 0,
+        "renamed_bfs_self_failures_eq": 0,
+        "missing_parent_laws_eq": 0,
+        "accounting_boundary_missing_eq": 0,
+        "direct_eval_demand_calls_eq": 0
+      }
+    },
+    "H2b": {
+      "description": "Verified conditional Horn detachment (cond_detach_ground) in UNIFIED_WITH_COND produces >= 1 independently verified ground equation strictly absent from P16 ever_seen_tier1 and not classified as ENTAILED_VERIFIED relative to P16 LAW_ONLY_ITER (i.e., NOT_ENTAILED_ESTABLISHED + UNESTABLISHED_WITHIN_BUDGET; the full 3-valued split including verified Birkhoff countermodel counts is reported separately, and UNESTABLISHED_WITHIN_BUDGET is never classified as mathematical non-entailment) on >= 6/7 survival seeds with exact one-sided Wilcoxon signed-rank p < 0.05 (zero-drop). Uniform-policy counts, cond_detach_open counts, and downstream derivations seeded via cond_detach_feed_ground are measured and disclosed alongside as secondary descriptive diagnostics.",
+      "pass_criteria": {
+        "surv_cond_new_ground_not_ent_ver_ge_1_count_gte": 6,
+        "surv_cond_new_ground_not_ent_ver_wilcoxon_p_lt": 0.05
+      }
+    },
+    "H2c": {
+      "description": "Replacing FKC-041's by-construction expansion-cap hypothesis (m-2), under matched max_pool_size_for_next_round = 800, expanding ground x law overlap (ground_law_overlap_expand) in UNIFIED_GL_BOTH serves as a direct parent (recorded in parent_laws) of >= 1 independently proved round >= 2 non-expand minimal law (source in {'crit_pair', 'erase_lift', 'law_lgg', 'ground_law_overlap_reduce'}) absent from UNIFIED_GL_REDUCE on >= 6/7 uniform seeds with exact one-sided Wilcoxon signed-rank p < 0.05 (zero-drop). Survival-policy results under the identical criterion, pool_cap stop reasons, and full 3-valued equational entailment audits of every such bridge law relative to UNIFIED_GL_REDUCE are archived and reported alongside.",
+      "pass_criteria": {
+        "unif_expand_seeded_nonexpand_absent_from_ur_ge_1_count_gte": 6,
+        "unif_expand_seeded_nonexpand_absent_from_ur_wilcoxon_p_lt": 0.05
+      }
+    }
+  }
+}

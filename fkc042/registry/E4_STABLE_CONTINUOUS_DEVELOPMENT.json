@@ -1,0 +1,99 @@
+{
+  "study_id": "FKC-042-E4",
+  "title": "Longitudinal P1..P24 Autonomous Development Under a Stable Non-Staged Core (NO_FEEDBACK, ENDO_BASE, ENDO_UNIFIED_FRESH, ENDO_UNIFIED_CARRY)",
+  "phase": "FKC-042",
+  "parent_commit": "054b3ffc02eff3097a0ae45a28ccb701a6b0a867",
+  "core_version_target": "1.6.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "seeds": [42017, 42019, 42023, 42043, 42061, 42071, 42073],
+  "excluded_pilot_seeds": [42013],
+  "policy": "survival",
+  "periods": 24,
+  "refresh_periods": [4, 8, 12, 16, 20],
+  "trajectory_checkpoints": [4, 8, 12, 16, 20, 24],
+  "base_rollout_config": {
+    "horizon": 9,
+    "periods": 24,
+    "allocs_per_period": 75000,
+    "tool_add_schedule": [4, 4, 4, 4, 4, 4, 4, 4, 4],
+    "max_consec_cached_eps": 20000,
+    "extract_mode": "compact_rel",
+    "policy_mode": "survival",
+    "policy_retain": true,
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05,
+    "online_unified_max_rounds": 1,
+    "law_refresh_periods": [4, 8, 12, 16, 20],
+    "charge_theory_to_budget": false,
+    "limits": {
+      "max_steps": 400,
+      "max_allocs": 1200,
+      "max_visits": 4800,
+      "max_arity": 6,
+      "max_lambda_depth": 12,
+      "max_canon_tree": 1200
+    }
+  },
+  "arms": {
+    "NO_FEEDBACK": {
+      "online_law_feedback": false,
+      "law_feedback_source": "none",
+      "online_eval_uncached_rewrite": false,
+      "online_carry_derived_laws": false
+    },
+    "ENDO_BASE": {
+      "online_law_feedback": true,
+      "law_feedback_source": "endogenous_incremental",
+      "online_eval_uncached_rewrite": true,
+      "online_carry_derived_laws": false
+    },
+    "ENDO_UNIFIED_FRESH": {
+      "online_law_feedback": true,
+      "law_feedback_source": "endogenous_unified",
+      "online_eval_uncached_rewrite": true,
+      "online_carry_derived_laws": false
+    },
+    "ENDO_UNIFIED_CARRY": {
+      "online_law_feedback": true,
+      "law_feedback_source": "endogenous_unified",
+      "online_eval_uncached_rewrite": true,
+      "online_carry_derived_laws": true
+    }
+  },
+  "derived_law_sources": [
+    "crit_pair",
+    "ground_law_overlap_reduce",
+    "ground_law_overlap_expand",
+    "refutation_spec",
+    "erase_lift",
+    "law_lgg",
+    "cond_detach_open"
+  ],
+  "verify_max_ops": 500000,
+  "dag_max_ops": 8000000,
+  "statistical_test": "exact_one_sided_wilcoxon_signed_rank_zero_drop",
+  "alpha": 0.05,
+  "hypotheses": {
+    "H4a": {
+      "description": "Across all 28 allocation-matched stable P1..P24 runs (7 survival seeds x 4 arms, identical learning rules throughout P1..P24 with no investigator-designed developmental stages): 0 dangling or cyclic DAG errors occur; every run obeys exec_allocs <= periods * allocs_per_period (1,800,000 at scale 1.0); across all 21 online-feedback runs, 0 emitted online rewrite traces fail independent verification at verify_max_ops = 500000, 0 normal-form mismatches occur (verified against eval_demand in both run.py and verify.py), online_uncached_rewrite_fallback_calls equals online_uncached_rewrite_none (incremented inside the direct _apply_ids execution branch, m-1), 0 online refresh snapshots have mismatched cumulative or delta 5-key status counters, 0 emitted cost_ledger dicts omit valid accounting_boundary metadata, and dual-target eval_demand calls equal 0 during all online refreshes.",
+      "pass_criteria": {
+        "dangling_or_cyclic_errors_eq": 0,
+        "exec_alloc_cap_violations_eq": 0,
+        "online_traces_failed_eq": 0,
+        "online_nf_mismatches_eq": 0,
+        "online_fallback_count_mismatches_eq": 0,
+        "online_snapshot_5key_mismatches_eq": 0,
+        "accounting_boundary_missing_eq": 0,
+        "online_refresh_direct_eval_calls_eq": 0
+      }
+    },
+    "H4b": {
+      "description": "Under continuous stable operation (P1..P24) in ENDO_UNIFIED_CARRY, autonomously derived (non-base) unified laws (source in derived_law_sources) participate in >= 1 verified live online rewrite trace (cached_shortcut or uncached_rewrite_exec) on >= 6/7 survival seeds with exact one-sided Wilcoxon signed-rank p < 0.05 (zero-drop). Discovery counts, bank sizes, active Tier 1 counts, base minimal laws, late-to-early saturation ratios (P17..P24 delta / P5..P12 delta), and all pairwise comparisons among NO_FEEDBACK, ENDO_BASE, ENDO_UNIFIED_FRESH, and ENDO_UNIFIED_CARRY are reported as open longitudinal observations with exact Wilcoxon p-values and without prescribing directional growth or saturation avoidance.",
+      "pass_criteria": {
+        "carry_derived_hit_seeds_ge_1_count_gte": 6,
+        "carry_derived_hit_count_wilcoxon_p_lt": 0.05
+      }
+    }
+  }
+}

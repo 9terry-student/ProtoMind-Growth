@@ -1,0 +1,97 @@
+{
+  "study_id": "FKC-042-E1",
+  "title": "Core v1.6.0 Integrity, Isolation, Universal Accounting Schema, Split Eval Accounting, and Behavioral Remediation Checks",
+  "phase": "FKC-042",
+  "parent_commit": "054b3ffc02eff3097a0ae45a28ccb701a6b0a867",
+  "core_version_target": "1.6.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "sk_engine_pinned_sha256": "4782b82659c4c1f8551653f32489efcb2eba54ec311ce3a301355d5c1274deb0",
+  "verifier_pinned_sha256": "362b75c360e7d160cb5b49df0906c78716cb42996d611698800d638b331af767",
+  "probe_seed": 42017,
+  "excluded_pilot_seeds": [42013],
+  "probe_rollout_config": {
+    "horizon": 7,
+    "periods": 10,
+    "allocs_per_period": 50000,
+    "tool_add_schedule": [4, 4, 4, 4, 4, 4],
+    "max_consec_cached_eps": 15000,
+    "extract_mode": "compact_rel",
+    "policy_mode": "survival",
+    "policy_retain": true,
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05,
+    "limits": {
+      "max_steps": 400,
+      "max_allocs": 1200,
+      "max_visits": 4800,
+      "max_arity": 6,
+      "max_lambda_depth": 12,
+      "max_canon_tree": 1200
+    }
+  },
+  "discover_laws_probe": {
+    "ground_sub_samples": 6,
+    "run_shuffled_ctrl": false
+  },
+  "entailment_var_rename_offset": 100,
+  "entailment_check_config": {
+    "max_nodes": 120,
+    "max_term_size": 14,
+    "fwd_rewrite_steps": 8,
+    "allow_expanding_steps": false,
+    "enable_countermodel": true,
+    "max_rules_touching_sk_reinterp": 40,
+    "enable_finite_magma_2": true,
+    "finite_magma_max_bt": 1500,
+    "verify_max_steps": 3000,
+    "verify_max_depth": 256,
+    "verify_max_ops": 100000
+  },
+  "hypotheses": {
+    "H1a": {
+      "description": "Core v1.6.0 satisfies structural integrity, isolation, universal accounting schema (MAJ-1), split discover_laws eval accounting (m-5), and behavioral online rewrite-None fallback (m-1): protomind_core.__version__ equals '1.6.0'; sk_engine.py and verifier.py SHA-256 values match their pinned hashes; 0 stale 'v1.4.0' or 'v1.5.0' version references remain in protomind_core/{__init__,__main__,core}.py; protomind_core imports 0 fkc* modules; importing protomind_core.verifier in a fresh subprocess leaves protomind_core.core and protomind_core.sk_engine unloaded; protomind_core/verifier.py AST imports only {'enum', 'json'}; run_control_battery passes 32/32; VerifyCache rejects raw dict and subclass instances with INVALID_EVIDENCE (without claiming tamper-resistance against arbitrary in-process reflection); dual-target eval_demand patching (core.eval_demand and sk_engine.eval_demand) confirms a positive control > 0 and records 0 calls across extract_endogenous_knowledge, PersistentEndoState.update, derive_knowledge_from_knowledge, expand_equational_knowledge (including conditional detachment), discover_scoped_knowledge, and online refresh; AST inspection confirms all 7 cost_ledger emitters in protomind_core/core.py (the 6 'cost_ledger' dict literals plus ProtoMindCore.cost_ledger() return dict) include 'accounting_boundary'; recursive live traversal of the full return values of all 7 ledger-emitting Core methods plus online_core.cost_ledger() finds 0 cost_ledger dicts missing valid accounting_boundary metadata (rollout_cap_includes, rollout_cap_excludes, compute_mode == 'CPU_ONLY_ZERO_GRADIENT'); discover_laws with ground_sub_samples = 6 reports probe_eval_calls > 0 and ground_sub_eval_calls > 0 with probe_eval_calls + ground_sub_eval_calls == sk_unique_evals_delta == actual core.unique_eval_calls delta == dual-patched actual eval_demand count; and behavioral probes of online_eval_uncached_rewrite confirm (1) forced (None, True, 0, 0) executes _apply_ids with matching (fi, ai) and increments online_uncached_rewrite_fallback_calls inside the execution branch so fallback_calls == rewrite_none > 0 and direct_apply_after_none == forced_none, and (2) forced (None, False, 0, 0) halts for budget exhaustion without invoking _apply_ids or incrementing rewrite_none or fallback_calls.",
+      "pass_criteria": {
+        "version_eq": "1.6.0",
+        "sk_engine_sha_match": true,
+        "verifier_sha_match": true,
+        "stale_version_docstrings_eq": 0,
+        "fkc_imports_eq": 0,
+        "verifier_lazy_isolated": true,
+        "verifier_stdlib_only": true,
+        "control_battery_passed_eq": 32,
+        "control_battery_total_eq": 32,
+        "raw_dict_cache_rejected": true,
+        "subclass_cache_rejected": true,
+        "dual_eval_pos_ctrl_gt": 0,
+        "dual_eval_zero_path_calls_eq": 0,
+        "ast_cost_ledger_sites_eq": 7,
+        "ast_cost_ledger_missing_boundary_eq": 0,
+        "live_ledgers_missing_boundary_eq": 0,
+        "discover_laws_probe_eval_calls_gt": 0,
+        "discover_laws_gs_eval_calls_gt": 0,
+        "discover_laws_eval_split_exact": true,
+        "discover_laws_unique_eval_delta_exact": true,
+        "rewrite_none_fallback_ok": true,
+        "rewrite_budget_exhaust_no_fallback_ok": true
+      }
+    },
+    "H1b": {
+      "description": "Core v1.6.0 passes non-tautological behavioral checks for 3-valued equational entailment (m-1), real update()-driven dual-parent LGG active-support tracking (m-1), complete derivation parent_laws and lineage provenance (m-6), and underlying application-edge novelty classification (m-7): shifting pattern variables by +100 on all non-ground probe laws exercises BFS entailment with renamed_bfs_checked > 0, 0 literal_member shortcut hits, and 0 failures or trace-replay errors; adversarial checks confirm a genuine consequence yields ENTAILED_VERIFIED with replayable trace, a genuine non-consequence yields NOT_ENTAILED_ESTABLISHED with an independently verified Birkhoff countermodel, and a tight budget (max_nodes = 1, fwd_rewrite_steps = 0, enable_countermodel = false) on a derivable multi-step consequence yields UNESTABLISHED_WITHIN_BUDGET rather than non-entailment; driving a fresh PersistentEndoState(support_policy='active_only', propagate_old_edges=True) exclusively through real update() calls produces the exact dual-parent active LGG support sequence [1, 0, 0, 0, 1] (both active, first superseded with bucket entry evicted, both superseded, first reactivated via a new edge, both reactivated via a new edge); the live multi-period active_only PersistentEndoState on the probe core records superseded_lgg_pairs > 0, 0 active-support mismatches, and 0 superseded bucket entries; expand_equational_knowledge attaches complete parent_laws lists (length 2 for crit_pair and law_lgg, length 1 for erase_lift and ground_law_overlap) and track_lineage=True captures direct, dual-parent LGG, and iter_lift registration chains; and classify_new_gks separates all_edges_new, mixed_edges, and old_edges_only re-expressions accurately.",
+      "pass_criteria": {
+        "renamed_bfs_checked_gt": 0,
+        "renamed_bfs_shortcut_hits_eq": 0,
+        "renamed_bfs_failures_eq": 0,
+        "adversarial_entailed_ok": true,
+        "adversarial_non_entailed_ok": true,
+        "adversarial_unestablished_ok": true,
+        "dual_parent_update_transition_ok": true,
+        "live_active_only_superseded_lgg_pairs_gt": 0,
+        "live_active_only_mismatches_eq": 0,
+        "live_active_only_bucket_superseded_eq": 0,
+        "lineage_parent_laws_complete_ok": true,
+        "edge_classification_synthetic_ok": true
+      }
+    }
+  }
+}
