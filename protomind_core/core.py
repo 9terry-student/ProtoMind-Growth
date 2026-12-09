@@ -348,22 +348,71 @@ def rewrite_with_trace(term, rules, max_steps=6, skip_idx=-1, rule_index=None):
     return cur, trace
 
 
+def _rewrite_once_alive(term, rules, skip_idx, by_key, wild, alive):
+    hk = _leftmost_head(term)
+    cand_idxs = by_key.get(hk, wild) if hk is not None else wild
+    for i in cand_idxs:
+        if i == skip_idx or not alive[i]:
+            continue
+        lhs, rhs = rules[i]
+        env = {}
+        if _match_pat(lhs, term, env):
+            return _subst_pat_int(rhs, env), i
+    if isinstance(term, list) and term[0] != "V":
+        nl, ri = _rewrite_once_alive(term[0], rules, skip_idx, by_key, wild, alive)
+        if ri >= 0:
+            return [nl, term[1]], ri
+        nr, ri = _rewrite_once_alive(term[1], rules, skip_idx, by_key, wild, alive)
+        if ri >= 0:
+            return [term[0], nr], ri
+    return term, -1
+
+
 def lossless_backward_subsumption(laws, max_steps=6):
-    """Prune law i only if remaining laws rewrite lhs_i -> rhs_i within max_steps."""
-    active = list(range(len(laws)))
-    changed = True
-    while changed:
-        changed = False
-        pairs = [(laws[i]["lhs"], laws[i]["rhs"]) for i in active]
-        ridx = build_rule_index(pairs)
-        for pos in range(len(active) - 1, -1, -1):
-            lhs_i, rhs_i = pairs[pos]
-            out, _ = rewrite_with_trace(lhs_i, pairs, max_steps=max_steps, skip_idx=pos, rule_index=ridx)
-            if out == rhs_i:
-                active.pop(pos)
-                changed = True
+    """Prune law i only if remaining laws rewrite lhs_i -> rhs_i within max_steps.
+
+    Uses reverse rule-dependency tracking with a max-heap so the exact largest
+    prunable rule is removed in identical order to naive full-rescan iteration.
+    """
+    n = len(laws)
+    if n == 0:
+        return []
+    pairs = [(lw["lhs"], lw["rhs"]) for lw in laws]
+    by_key, wild = build_rule_index(pairs)
+    alive = [True] * n
+    in_dirty = [True] * n
+    dirty = [-i for i in range(n - 1, -1, -1)]
+    heapq.heapify(dirty)
+    dependents = [[] for _ in range(n)]
+
+    while dirty:
+        pos = -heapq.heappop(dirty)
+        in_dirty[pos] = False
+        if not alive[pos]:
+            continue
+        lhs_i, rhs_i = pairs[pos]
+        cur = lhs_i
+        used = []
+        for _ in range(max_steps):
+            nxt, ri = _rewrite_once_alive(cur, pairs, pos, by_key, wild, alive)
+            if ri < 0:
                 break
-    return [laws[i] for i in active]
+            used.append(ri)
+            cur = nxt
+        if cur == rhs_i:
+            alive[pos] = False
+            deps = dependents[pos]
+            if deps:
+                dependents[pos] = []
+                for d in deps:
+                    if alive[d] and not in_dirty[d]:
+                        in_dirty[d] = True
+                        heapq.heappush(dirty, -d)
+        else:
+            for ri in set(used):
+                dependents[ri].append(pos)
+
+    return [laws[i] for i in range(n) if alive[i]]
 
 
 def _expand_dag_sk_bounded(eid, id_pair, memo, max_leaves=4096):

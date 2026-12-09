@@ -1939,7 +1939,8 @@ def run_e4(reg_e4, reg_e2, reg_e3, sk_panels, u_hard_typ, u_hard_untyp, limits, 
     for arm in reg_e4["arms"]:
         aname = arm["name"]
         t_arm = time.perf_counter()
-        for s in seeds:
+        for si_s, s in enumerate(seeds):
+            t_seed = time.perf_counter()
             cfg = _make_e4_cfg(arm, s, ec, alloc_p, stall, limits, scale)
             core = ProtoMindCore(cfg)
             ps = None
@@ -2197,6 +2198,11 @@ def run_e4(reg_e4, reg_e2, reg_e3, sk_panels, u_hard_typ, u_hard_untyp, limits, 
                     "wall_sec": round(float(core.wall_sec), 4),
                 },
             })
+            print(
+                f"    [E4/{aname}] seed={s} ({si_s+1}/{len(seeds)}) {time.perf_counter()-t_seed:.1f}s | "
+                f"u_hard={p32_uh}->{sc['u_hard']} b7={p32_b7}->{sc['beyond_sk7']}",
+                flush=True,
+            )
         lst = arms_out[aname]
         print(
             f"  [E4/{aname}] ({time.perf_counter()-t_arm:.1f}s) "
