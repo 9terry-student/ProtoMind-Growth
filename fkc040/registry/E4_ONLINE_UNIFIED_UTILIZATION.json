@@ -1,0 +1,92 @@
+{
+  "study_id": "FKC-040-E4",
+  "title": "Online Integration of Unified Equational Knowledge Beyond Cached-Only Shortcuts",
+  "phase": "FKC-040",
+  "parent_commit": "71c6ab8c4d5b24e4a03b311f8516f7404d9fabda",
+  "core_version_target": "1.4.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "seeds": [40013, 40031, 40037, 40039, 40063, 40087, 40093],
+  "excluded_pilot_seeds": [40009],
+  "rollout_config": {
+    "periods": 16,
+    "allocs_per_period": 75000,
+    "horizon": 9,
+    "policy_mode": "survival",
+    "tool_add_schedule": [4, 4, 4, 4, 4, 4, 4, 4, 4],
+    "law_refresh_periods": [2, 4, 6, 8, 10, 12, 14],
+    "online_rewrite_max_steps": 3,
+    "online_unified_max_rounds": 1,
+    "max_consec_cached_eps": 20000,
+    "extract_mode": "compact_rel",
+    "policy_retain": true,
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-5,
+    "limits": {
+      "max_steps": 4000,
+      "max_allocs": 8000,
+      "max_depth": 64
+    }
+  },
+  "arms": {
+    "BASE_NO_LAW": {
+      "online_law_feedback": false,
+      "law_feedback_source": "none",
+      "online_eval_uncached_rewrite": false
+    },
+    "INCR_T2_SHORTCUT": {
+      "online_law_feedback": true,
+      "law_feedback_source": "endogenous_incremental",
+      "online_eval_uncached_rewrite": false
+    },
+    "UNIFIED_SHORTCUT": {
+      "online_law_feedback": true,
+      "law_feedback_source": "endogenous_unified",
+      "online_eval_uncached_rewrite": false
+    },
+    "UNIFIED_REWRITE_EXEC": {
+      "online_law_feedback": true,
+      "law_feedback_source": "endogenous_unified",
+      "online_eval_uncached_rewrite": true
+    }
+  },
+  "verification_budget": {
+    "dag_max_steps": 8000,
+    "dag_max_depth": 512,
+    "dag_max_ops": 8000000,
+    "law_max_steps": 6000,
+    "law_max_depth": 512,
+    "law_max_ops": 500000
+  },
+  "statistical_test": "exact_one_sided_wilcoxon_signed_rank",
+  "alpha": 0.05,
+  "hypotheses": {
+    "H4a": {
+      "description": "Across all 21 law-enabled runs (7 survival seeds x 3 arms: INCR_T2_SHORTCUT, UNIFIED_SHORTCUT, UNIFIED_REWRITE_EXEC), 0 logged online rewrite trace records (covering both cached_shortcut and uncached_rewrite_exec) fail independent verify_rewrite_trace -> PROVED at law_max_ops = 500000 or fail 4-way semantic normal-form agreement against the core bank; 0 snapshot laws contain primitive K/S violations; direct sk_engine.eval_demand calls inside online law refreshes equal 0; cost_ledger.endo_state_json_bytes > 0 on all 21/21 runs; and tool-DAG verify_sk_dag_nodes db_ops > 0 are recorded in cost_ledger on all 28/28 runs.",
+      "pass_criteria": {
+        "online_traces_failed_eq": 0,
+        "online_traces_nf_mismatch_eq": 0,
+        "snapshot_laws_ks_violations_eq": 0,
+        "direct_eval_demand_calls_in_refresh_eq": 0,
+        "law_arms_endo_state_bytes_gt_0_eq": 21,
+        "all_arms_tool_dag_ops_gt_0_eq": 28
+      }
+    },
+    "H4b": {
+      "description": "Across the 7 survival seeds, UNIFIED_REWRITE_EXEC performs strictly positive (>= 1) verified uncached_rewrite_exec resolutions (executing strictly smaller law-rewritten expressions not previously present in app_cache, with evaluation allocations charged to exec_allocs) on at least 6/7 seeds (exact one-sided Wilcoxon p <= 0.05) and strictly positive (>= 1) verified cached_shortcut resolutions on at least 6/7 seeds (exact one-sided Wilcoxon p <= 0.05).",
+      "pass_criteria": {
+        "uncached_rewrite_exec_ge_1_count_min": 6,
+        "uncached_rewrite_exec_wilcoxon_p_max": 0.05,
+        "cached_shortcut_ge_1_count_min": 6,
+        "cached_shortcut_wilcoxon_p_max": 0.05
+      }
+    },
+    "H4c": {
+      "description": "Genuinely falsifiable autonomous discovery test (a null NOT_SUPPORTED verdict is a valid scientific outcome): at P16 across the 7 survival seeds, UNIFIED_REWRITE_EXEC achieves strictly higher final beyond_SK7 unique canonical combinator count than BASE_NO_LAW on at least 6/7 seeds with exact one-sided Wilcoxon p <= 0.05. u_hard, bank_size, online_rw_intermediate_new_bank, derived_law_online_hits by operator source, online_law_evals_saved, theory_wall_sec, and total wall_sec are reported descriptively across all 4 arms.",
+      "pass_criteria": {
+        "beyond_sk7_gt_base_count_min": 6,
+        "beyond_sk7_gt_base_wilcoxon_p_max": 0.05
+      }
+    }
+  }
+}

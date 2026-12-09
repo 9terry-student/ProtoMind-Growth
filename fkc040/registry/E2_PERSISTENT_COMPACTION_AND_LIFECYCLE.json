@@ -1,0 +1,97 @@
+{
+  "study_id": "FKC-040-E2",
+  "title": "Persistent Endogenous State Lossless Compaction, Active-vs-Historical-vs-Proved Separation, and Full Lifecycle Accounting",
+  "phase": "FKC-040",
+  "parent_commit": "71c6ab8c4d5b24e4a03b311f8516f7404d9fabda",
+  "core_version_target": "1.4.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "seeds": [40013, 40031, 40037, 40039, 40063, 40087, 40093],
+  "excluded_pilot_seeds": [40009],
+  "rollout_config": {
+    "periods": 20,
+    "checkpoints": [4, 8, 12, 16, 20],
+    "roundtrip_split_period": 12,
+    "allocs_per_period": 75000,
+    "horizon": 9,
+    "tool_add_schedule": [4, 4, 4, 4, 4, 4, 4, 4, 4],
+    "max_consec_cached_eps": 20000,
+    "extract_mode": "compact_rel",
+    "policy_retain": true,
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-5,
+    "limits": {
+      "max_steps": 4000,
+      "max_allocs": 8000,
+      "max_depth": 64
+    }
+  },
+  "endo_config": {
+    "max_tree_leaves": 7,
+    "max_pat_size": 11,
+    "min_shared_support": 2,
+    "min_erase_support": 3,
+    "lgg_bucket_cap": 80,
+    "min_lgg_support": 2,
+    "max_lift_vars": 4,
+    "subsumption_max_steps": 4,
+    "verify_max_steps": 6000,
+    "verify_max_depth": 512,
+    "verify_max_ops": 500000,
+    "dag_max_steps": 8000,
+    "dag_max_depth": 512,
+    "dag_max_ops": 8000000,
+    "verify_direct_mult_all_at_final": true,
+    "verify_ground_sample_count_at_final": 40
+  },
+  "arms": {
+    "survival": [
+      "FULL_REBUILD",
+      "PERS_V1_HIST",
+      "PERS_V2_COMPACT_LOSSLESS",
+      "PERS_V2_ACTIVE_ONLY",
+      "PERS_V2_PRUNE_STALE_SUP1"
+    ],
+    "uniform": [
+      "FULL_REBUILD",
+      "PERS_V2_COMPACT_LOSSLESS",
+      "PERS_V2_ACTIVE_ONLY"
+    ]
+  },
+  "statistical_test": "exact_one_sided_wilcoxon_signed_rank",
+  "alpha": 0.05,
+  "hypotheses": {
+    "H2a": {
+      "description": "PERS_V2_COMPACT_LOSSLESS preserves exact semantics: across all 7 survival and 7 uniform seeds (70/70 checkpoints) its active Tier 1 key set matches FULL_REBUILD; across all 7 survival seeds (35/35 checkpoints) its minimal tier2a, minimal tier2b, and proved key sets match PERS_V1_HIST identically; compact v2 strict-JSON round-trip (to_dict(compact=true) -> from_dict) at P12 continued to P20 yields identical P20 minimal tier2a, tier2b, and proved key sets on 7/7 survival seeds; 0 admitted P20 laws or DAG nodes are REFUTED, INVALID_EVIDENCE, or UNRESOLVED at law_max_ops = 500000 (0 primitive K/S violations); 0 direct-multiplication or final ground-sub verification samples are REFUTED (UNRESOLVED ground-sub samples are permitted and logged separately); all checkpoint 5-key candidate-status sums match exactly; and direct sk_engine.eval_demand call count across all persistent updates equals 0.",
+      "pass_criteria": {
+        "tier1_parity_matches_eq": 70,
+        "tier1_parity_total_eq": 70,
+        "surv_v2_vs_v1_law_parity_eq": 35,
+        "surv_v2_vs_v1_law_parity_total_eq": 35,
+        "surv_roundtrip_p12_to_p20_parity_eq": 7,
+        "admitted_p20_laws_non_proved_eq": 0,
+        "admitted_p20_laws_ks_violations_eq": 0,
+        "dag_non_proved_eq": 0,
+        "final_direct_mult_refuted_or_invalid_eq": 0,
+        "final_ground_sub_refuted_eq": 0,
+        "checkpoint_status_5key_mismatches_eq": 0,
+        "direct_eval_demand_calls_eq": 0
+      }
+    },
+    "H2b": {
+      "description": "At P20 across the 7 survival seeds, PERS_V2_COMPACT_LOSSLESS serialized strict-JSON byte size is at most 0.60 times PERS_V1_HIST serialized strict-JSON byte size (at least 40% lossless reduction) on at least 6/7 seeds, and strictly smaller than PERS_V1_HIST with exact one-sided Wilcoxon p <= 0.05. Full serialization-inclusive cumulative wall time and tool-DAG-inclusive verifier db_ops are reported transparently as non-gating descriptive comparisons.",
+      "pass_criteria": {
+        "surv_p20_bytes_ratio_le_0_60_count_min": 6,
+        "surv_p20_bytes_wilcoxon_p_max": 0.05
+      }
+    },
+    "H2c": {
+      "description": "PERS_V2_ACTIVE_ONLY strictly separates active evidence, historical evidence, and proved-law validity: across all 7 survival and 7 uniform runs (14/14), 0 previously PROVED laws are retracted across consecutive checkpoints P4->P8->P12->P16->P20 (retracted_proved_total == 0); at P20 across at least 6/7 survival seeds, PERS_V2_ACTIVE_ONLY cumulative newly verified conjectures are <= PERS_V2_COMPACT_LOSSLESS cumulative newly verified conjectures and historical_only_sup_candidates > 0. PERS_V2_PRUNE_STALE_SUP1 byte ratios and any missed PROVED laws relative to PERS_V2_COMPACT_LOSSLESS are reported as non-gating lifecycle trade-offs.",
+      "pass_criteria": {
+        "retracted_proved_total_eq": 0,
+        "surv_p20_active_verified_le_hist_count_min": 6,
+        "surv_p20_historical_only_sup_candidates_gt_0_count_min": 6
+      }
+    }
+  }
+}

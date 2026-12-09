@@ -1,0 +1,58 @@
+{
+  "study_id": "FKC-040-E1",
+  "title": "Core v1.4.0 Structural Integrity, Verifier Isolation, m39-A..E Remediations, and Complete Accounting",
+  "phase": "FKC-040",
+  "parent_commit": "71c6ab8c4d5b24e4a03b311f8516f7404d9fabda",
+  "core_version_target": "1.4.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "excluded_pilot_seeds": [40009],
+  "probe_seed": 40013,
+  "verification_budget": {
+    "dag_max_steps": 8000,
+    "dag_max_depth": 512,
+    "dag_max_ops": 8000000,
+    "law_max_steps": 6000,
+    "law_max_depth": 512,
+    "law_max_ops": 500000,
+    "deep_spine_n": 1000
+  },
+  "hypotheses": {
+    "H1a": {
+      "description": "protomind_core v1.4.0 preserves verifier isolation (verifier.py stdlib-only imports, zero fkc* imports across protomind_core, PEP 562 lazy import leaves core and sk_engine unloaded), rejects raw dicts and VerifyCache subclasses with INVALID_EVIDENCE while honestly omitting any 'tamper-resistant' claim in VerifyCache docstring (m39-A), passes all checks in run_control_battery (all_passed == true), proves the deep left-spine term at deep_spine_n = 1000 under max_depth = 512, and passes a direct sk_engine.eval_demand monkeypatch probe (m39-E) whose positive control records calls > 0 while extract_endogenous_knowledge, PersistentEndoState.update, expand_equational_knowledge, and online endogenous_unified refresh each record exactly 0 calls and delta counters == 0.",
+      "pass_criteria": {
+        "core_version_eq": "1.4.0",
+        "verifier_stdlib_only": true,
+        "core_zero_fkc_imports": true,
+        "lazy_import_isolated": true,
+        "verify_cache_docstring_no_tamper_resistant_claim": true,
+        "verify_cache_rejects_raw_dict": true,
+        "verify_cache_rejects_subclass": true,
+        "control_battery_all_passed": true,
+        "deep_spine_proved": true,
+        "direct_eval_probe_positive_control_gt_0": true,
+        "direct_eval_probe_extract_calls_eq": 0,
+        "direct_eval_probe_persist_update_calls_eq": 0,
+        "direct_eval_probe_unified_expand_calls_eq": 0,
+        "direct_eval_probe_online_refresh_calls_eq": 0,
+        "direct_eval_probe_delta_counters_zero": true
+      }
+    },
+    "H1b": {
+      "description": "All m39-D accounting hooks and 4-way candidate-status counters operate faithfully: tool-DAG verify_sk_dag_nodes stats (calls > 0 and db_ops > 0) are recorded in _promote_tools (via core.cost_ledger), extract_endogenous_knowledge, PersistentEndoState.update, derive_knowledge_from_knowledge, expand_equational_knowledge, and discover_laws; PersistentEndoState.update with measure_state_bytes=true reports total_wall_sec_incl_serialize >= total_wall_sec and state_serialize_wall_sec >= 0; online runs report cost_ledger.endo_state_json_bytes > 0 for both endogenous_incremental and endogenous_unified; discover_laws increments core.unique_eval_calls by eval_calls_used > 0 matching its reported sk_unique_evals_delta and theory_allocs > 0; and candidate-status records include all 5 keys (tested, proved, refuted, invalid, unresolved) with tested == proved + refuted + invalid + unresolved across extract, persist update, and unified expand.",
+      "pass_criteria": {
+        "tool_dag_stats_promote_tools_recorded": true,
+        "tool_dag_stats_extract_recorded": true,
+        "tool_dag_stats_persist_recorded": true,
+        "tool_dag_stats_k2_recorded": true,
+        "tool_dag_stats_unified_expand_recorded": true,
+        "tool_dag_stats_discover_laws_recorded": true,
+        "persist_wall_incl_serialize_ge_total": true,
+        "online_incr_endo_state_json_bytes_gt_0": true,
+        "online_unified_endo_state_json_bytes_gt_0": true,
+        "discover_laws_unique_eval_calls_accounted": true,
+        "status_5key_sum_identity_all_ok": true
+      }
+    }
+  }
+}

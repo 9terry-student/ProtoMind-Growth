@@ -1,0 +1,96 @@
+{
+  "study_id": "FKC-040-E3",
+  "title": "Uniform Iterated Equational Expansion Over Concrete Relations, Proved Laws, and Refuted Conjectures, Plus Ground-Equation Explanation Decomposition",
+  "phase": "FKC-040",
+  "parent_commit": "71c6ab8c4d5b24e4a03b311f8516f7404d9fabda",
+  "core_version_target": "1.4.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "seeds": [40013, 40031, 40037, 40039, 40063, 40087, 40093],
+  "excluded_pilot_seeds": [40009],
+  "source_snapshot": {
+    "from_study": "FKC-040-E2",
+    "period": 16,
+    "mode": "PERS_V2_COMPACT_LOSSLESS",
+    "policies": ["survival", "uniform"]
+  },
+  "expansion_config": {
+    "max_rounds": 3,
+    "max_pool_size_for_next_round": 400,
+    "max_lift_vars": 4,
+    "max_pat_size": 11,
+    "lgg_bucket_cap": 80,
+    "crit_pair_max_lhs_size": 7,
+    "crit_pair_max_out_size": 10,
+    "ground_overlap_max_lhs_size": 2,
+    "ground_overlap_max_rhs_size": 1,
+    "ground_overlap_max_out_size": 10,
+    "refutation_spec_min_support": 4,
+    "refutation_spec_max_pat_sum": 5,
+    "refutation_spec_top_k": 40,
+    "refutation_spec_max_out_size": 9,
+    "join_check_max_steps": 6,
+    "subsumption_max_steps": 4,
+    "verify_max_steps": 6000,
+    "verify_max_depth": 512,
+    "verify_max_ops": 500000,
+    "dag_max_steps": 8000,
+    "dag_max_depth": 512,
+    "dag_max_ops": 8000000,
+    "ground_sub_samples_per_run": 40
+  },
+  "entailment_check_config": {
+    "method": "bounded_bidirectional_bfs_fwd_red_sym_bal",
+    "max_nodes": 100,
+    "max_term_size": 14,
+    "fwd_rewrite_steps": 8
+  },
+  "explanation_config": {
+    "sample_size": 300,
+    "sampling": "deterministic_strided_over_active_tier1_sorted",
+    "max_fwd_steps": 6,
+    "max_bridge_expansions": 24,
+    "bfs_max_nodes": 80,
+    "bfs_max_term_size": 12,
+    "diag_refuted_near_law_min_support": 10,
+    "diag_refuted_near_law_max_pat_sum": 5
+  },
+  "statistical_test": "exact_one_sided_wilcoxon_signed_rank",
+  "alpha": 0.05,
+  "hypotheses": {
+    "H3a": {
+      "description": "Across all 14 P16 runs (7 survival + 7 uniform) of the uniform iterated operator expand_equational_knowledge (both LAW_ONLY_ITER and UNIFIED_ITER), 0 admitted new minimal laws are REFUTED, INVALID_EVIDENCE, or UNRESOLVED when independently checked at law_max_ops = 500000; 0 admitted new minimal laws contain primitive K/S violations; deductive operators crit_pair and ground_law_overlap record 0 REFUTED outcomes (UNRESOLVED outcomes are permitted and logged separately); 40 sampled ground substitutions per UNIFIED_ITER run record 0 REFUTED outcomes (UNRESOLVED ground-sub samples are permitted and logged separately); 0 semantically REFUTED conjectures are admitted directly into the proved set; every round and operator record satisfies tested == proved + refuted + invalid + unresolved; tool-DAG verify_sk_dag_nodes stats are recorded with calls > 0 and db_ops > 0; and direct sk_engine.eval_demand calls equal 0 across all 28 expansion executions.",
+      "pass_criteria": {
+        "admitted_laws_non_proved_eq": 0,
+        "admitted_laws_ks_violations_eq": 0,
+        "deductive_crit_pair_refuted_eq": 0,
+        "deductive_ground_overlap_refuted_eq": 0,
+        "ground_sub_refuted_eq": 0,
+        "refuted_conjectures_admitted_eq": 0,
+        "status_5key_mismatches_eq": 0,
+        "tool_dag_stats_missing_eq": 0,
+        "direct_eval_demand_calls_eq": 0
+      }
+    },
+    "H3b": {
+      "description": "Under UNIFIED_ITER (up to 3 uniform rounds combining crit_pair, ground_law_overlap, refutation_spec, erase_lift, and law_lgg without staged K3/K4 levels), both survival (>= 6/7 seeds, exact one-sided Wilcoxon p <= 0.05) and uniform (>= 6/7 seeds, exact one-sided Wilcoxon p <= 0.05) admit at least 1 newly PROVED minimal universal law originating from the cross-artifact bridge operators (ground_law_overlap or refutation_spec) that is not entailed by T2 union LAW_ONLY_ITER under the registered bounded bidirectional equational BFS check (max_nodes = 100, max_term_size = 14, forward reducing and symmetric balanced rules). Separate per-operator counts and survival-vs-uniform differences are reported descriptively.",
+      "pass_criteria": {
+        "surv_non_entailed_bridge_ge_1_count_min": 6,
+        "surv_non_entailed_bridge_wilcoxon_p_max": 0.05,
+        "unif_non_entailed_bridge_ge_1_count_min": 6,
+        "unif_non_entailed_bridge_wilcoxon_p_max": 0.05
+      }
+    },
+    "H3c": {
+      "description": "Across all 7 survival seeds (300 deterministically strided active Tier 1 ground equations per seed), every emitted proved explanation trace across R_T2a, R_T2ab, R_T2ab_LAW_ITER, R_UNIFIED_1step, R_UNIFIED_DM_1step, and R_T2ab_LOO_T1_1step passes independent verification at law_max_ops = 500000 with 0 invalid/refuted proofs and 0 target self-use in leave-one-out ground steps; on at least 6/7 survival seeds (exact one-sided Wilcoxon p <= 0.05), cov(R_T2ab_LOO_T1_1step) > cov(R_T2ab); and on at least 6/7 survival seeds (exact one-sided Wilcoxon p <= 0.05), (cov(R_T2ab_LOO_T1_1step) - cov(R_T2ab)) > (cov(R_T2ab_LAW_ITER) - cov(R_T2ab)). R_T2ab_BFS and non-proved DIAG_REFUTED_NEAR_LAWS matches are logged strictly separately as non-gating diagnostics.",
+      "pass_criteria": {
+        "explanation_traces_failed_eq": 0,
+        "loo_target_self_use_eq": 0,
+        "surv_loo_t1_gt_t2ab_count_min": 6,
+        "surv_loo_t1_gt_t2ab_wilcoxon_p_max": 0.05,
+        "surv_loo_t1_gain_gt_law_iter_gain_count_min": 6,
+        "surv_loo_t1_gain_gt_law_iter_gain_wilcoxon_p_max": 0.05
+      }
+    }
+  }
+}
