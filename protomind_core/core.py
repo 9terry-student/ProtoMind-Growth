@@ -395,90 +395,95 @@ def _pat_tkey(t):
     return (_pat_tkey(t[0]), _pat_tkey(t[1]))
 
 
+def _dt_path(pat):
+    out = []
+    stack = [pat]
+    while stack:
+        p = stack.pop()
+        if isinstance(p, int):
+            out.append(p)
+        elif isinstance(p, list) and p[0] == "V":
+            out.append("*")
+        elif isinstance(p, list):
+            out.append("@")
+            stack.append(p[1])
+            stack.append(p[0])
+        else:
+            return None
+    return out
+
+
+def _dt_collect(node, s, rest, out):
+    star = node.get("*")
+    if star is not None:
+        if rest is None:
+            lv = star.get(None)
+            if lv:
+                out.extend(lv)
+        else:
+            _dt_collect(star, rest[0], rest[1], out)
+    if isinstance(s, int):
+        ch = node.get(s)
+        if ch is not None:
+            if rest is None:
+                lv = ch.get(None)
+                if lv:
+                    out.extend(lv)
+            else:
+                _dt_collect(ch, rest[0], rest[1], out)
+    elif isinstance(s, list) and s[0] != "V":
+        ch = node.get("@")
+        if ch is not None:
+            _dt_collect(ch, s[0], (s[1], rest), out)
+
+
 class _SpineRuleIndex:
-    """Spine-argument head index preserving exact ascending rule index order."""
+    """Discrimination-tree rule index; cands(term) lists, in ascending rule order, every rule whose lhs can match term."""
 
     def __init__(self, pairs):
         self.pairs = list(pairs)
-        self.by_hk = {}
-        self.wild = []
-        self.wild_triples = ()
-        self.meta = [None] * len(pairs)
-        self.bcache_by_hk = {}
-        for i, (lhs, _rhs) in enumerate(pairs):
-            hk, rargs = self._sig(lhs)
-            self.meta[i] = (hk, rargs)
-            if hk is None:
-                self.wild.append(i)
-            else:
-                self.by_hk.setdefault(hk, []).append(i)
-        if self.wild:
-            self.wild_triples = tuple((i, self.pairs[i][0], self.pairs[i][1]) for i in self.wild)
+        self.root = {}
+        self.always = []
+        for i, (lhs, _rhs) in enumerate(self.pairs):
+            self._insert(lhs, i)
 
-    @staticmethod
-    def _sig(pat):
-        cur = pat
-        args = []
-        while type(cur) is list and cur[0] != "V":
-            args.append(_leftmost_head(cur[1]))
-            cur = cur[0]
-        if type(cur) is int:
-            return (len(args), cur), tuple(args)
-        return None, ()
+    def _insert(self, lhs, i):
+        path = _dt_path(lhs)
+        if path is None:
+            bisect.insort(self.always, i)
+            return
+        node = self.root
+        for sym in path:
+            nxt = node.get(sym)
+            if nxt is None:
+                nxt = {}
+                node[sym] = nxt
+            node = nxt
+        node.setdefault(None, []).append(i)
+
+    def _remove(self, lhs, i):
+        path = _dt_path(lhs)
+        if path is None:
+            self.always.remove(i)
+            return
+        node = self.root
+        for sym in path:
+            node = node[sym]
+        node[None].remove(i)
 
     def replace(self, idx, lhs, rhs):
-        old_hk, _ = self.meta[idx]
-        wild_changed = False
-        if old_hk is None:
-            pos = bisect.bisect_left(self.wild, idx)
-            if pos < len(self.wild) and self.wild[pos] == idx:
-                del self.wild[pos]
-            wild_changed = True
-        else:
-            lst = self.by_hk[old_hk]
-            pos = bisect.bisect_left(lst, idx)
-            if pos < len(lst) and lst[pos] == idx:
-                del lst[pos]
-            self.bcache_by_hk.pop(old_hk, None)
-        new_hk, new_rargs = self._sig(lhs)
+        self._remove(self.pairs[idx][0], idx)
         self.pairs[idx] = (lhs, rhs)
-        self.meta[idx] = (new_hk, new_rargs)
-        if new_hk is None:
-            bisect.insort(self.wild, idx)
-            wild_changed = True
-        else:
-            bisect.insort(self.by_hk.setdefault(new_hk, []), idx)
-            self.bcache_by_hk.pop(new_hk, None)
-        if wild_changed:
-            self.wild_triples = tuple((i, self.pairs[i][0], self.pairs[i][1]) for i in self.wild)
-            self.bcache_by_hk.clear()
+        self._insert(lhs, idx)
 
     def cands(self, term):
-        hk, args = self._sig(term)
-        if hk is None:
-            return self.wild_triples
-        bucket = self.by_hk.get(hk)
-        if not bucket:
-            return self.wild_triples
-        sub = self.bcache_by_hk.get(hk)
-        if sub is None:
-            sub = {}
-            self.bcache_by_hk[hk] = sub
-        res = sub.get(args)
-        if res is None:
-            pairs = self.pairs
-            meta = self.meta
-            matched = [
-                (i, pairs[i][0], pairs[i][1])
-                for i in bucket
-                if all(ra is None or ra == ta for ra, ta in zip(meta[i][1], args))
-            ]
-            if self.wild_triples:
-                matched.extend(self.wild_triples)
-                matched.sort(key=lambda x: x[0])
-            res = matched
-            sub[args] = res
-        return res
+        out = []
+        _dt_collect(self.root, term, None, out)
+        if self.always:
+            out.extend(self.always)
+        out.sort()
+        pairs = self.pairs
+        return [(i, pairs[i][0], pairs[i][1]) for i in out]
 
 
 def _make_rw_nf(sr_pairs):
