@@ -1,9 +1,19 @@
-"""ProtoMindCore v1.6.0 — Standalone autonomous knowledge expansion Core.
+"""ProtoMindCore v1.7.0 — Standalone autonomous knowledge core with knowledge revision.
 
 Operates strictly inside pure {S, K} combinatory logic with ZERO imports from
 any fkc* research phase and ZERO exposure to evaluator panels or target sets.
 
-Upgrades through v1.6.0:
+Upgrades through v1.7.0:
+- Autonomous knowledge revision (`ProtoMindCore.revise_knowledge_state`) combining
+  mutual inter-reduction (deletion of joinable/equivalent theorems and verified
+  re-orientation/simplification with full `revision_parents`), sequential bounded
+  equational entailment reconsideration (retaining online-used shortcuts and all
+  unproved/independent laws, physically removing short-derivable theorems, and
+  deactivating costly-derivable theorems into a distinct dormant buffer), and
+  endogenous dormant review/reactivation. Audit records are strictly write-only.
+- Full round-level `derivation_dag_all_proved` emitted by `expand_equational_knowledge`
+  (retaining intermediate and subsequently subsumed proved derived laws), plus
+  cross-form helpers `partition_ground_by_laws` and `audit_tool_dependencies`.
 - Hardened 4-valued verification (`PROVED`, `REFUTED`, `INVALID_EVIDENCE`, `UNRESOLVED`)
   with encapsulated non-dict `VerifyCache` (honestly documented per m39-A as not
   hardened against arbitrary in-process Python reflection), full `lemma_db`
@@ -127,6 +137,19 @@ class CoreConfig:
     online_eval_uncached_rewrite: bool = False
     online_unified_max_rounds: int = 1
     online_carry_derived_laws: bool = False
+    online_revision_mode: str = "none"  # "none" | "autonomous" | "external_size_cap"
+    online_revision_rw_steps: int = 6
+    online_revision_enable_phase2: bool = True
+    online_revision_phase2_max_cands: int = 200
+    online_revision_phase2_max_nodes: int = 18
+    online_revision_phase2_max_term_size: int = 14
+    online_revision_phase2_short_steps: int = 2
+    online_revision_phase2_enable_cm: bool = False
+    online_revision_max_observed_terms: int = 400
+    online_revision_verify_max_steps: int = 6000
+    online_revision_verify_max_depth: int = 512
+    online_revision_verify_max_ops: int = 500000
+    online_external_caps: list = field(default_factory=list)
     charge_theory_to_budget: bool = False
     law_refresh_periods: list = field(default_factory=lambda: [2, 4, 6])
     online_law_max_tools_2var: int = 12
@@ -168,6 +191,21 @@ class CoreConfig:
             "online_eval_uncached_rewrite": bool(self.online_eval_uncached_rewrite),
             "online_unified_max_rounds": int(self.online_unified_max_rounds),
             "online_carry_derived_laws": bool(self.online_carry_derived_laws),
+            "online_revision_mode": str(self.online_revision_mode),
+            "online_revision_rw_steps": int(self.online_revision_rw_steps),
+            "online_revision_enable_phase2": bool(self.online_revision_enable_phase2),
+            "online_revision_phase2_max_cands": (
+                None if self.online_revision_phase2_max_cands is None else int(self.online_revision_phase2_max_cands)
+            ),
+            "online_revision_phase2_max_nodes": int(self.online_revision_phase2_max_nodes),
+            "online_revision_phase2_max_term_size": int(self.online_revision_phase2_max_term_size),
+            "online_revision_phase2_short_steps": int(self.online_revision_phase2_short_steps),
+            "online_revision_phase2_enable_cm": bool(self.online_revision_phase2_enable_cm),
+            "online_revision_max_observed_terms": int(self.online_revision_max_observed_terms),
+            "online_revision_verify_max_steps": int(self.online_revision_verify_max_steps),
+            "online_revision_verify_max_depth": int(self.online_revision_verify_max_depth),
+            "online_revision_verify_max_ops": int(self.online_revision_verify_max_ops),
+            "online_external_caps": [[int(c[0]), int(c[1])] for c in self.online_external_caps],
             "charge_theory_to_budget": bool(self.charge_theory_to_budget),
             "law_refresh_periods": [int(x) for x in self.law_refresh_periods],
             "online_law_max_tools_2var": int(self.online_law_max_tools_2var),
@@ -398,6 +436,47 @@ def rewrite_with_trace(term, rules, max_steps=6, skip_idx=-1, rule_index=None):
         if step is None:
             break
         cur = nxt
+        trace.append(step)
+    return cur, trace
+
+
+def _rewrite_once_with_step_alive(term, rules, skip_idx, path, by_key, wild, alive):
+    hk = _leftmost_head(term)
+    cand_idxs = by_key.get(hk, wild) if hk is not None else wild
+    for i in cand_idxs:
+        if i == skip_idx or not alive[i]:
+            continue
+        lhs, rhs = rules[i]
+        env = {}
+        if _match_pat(lhs, term, env):
+            new_sub = _subst_pat_int(rhs, env)
+            step = {
+                "rule_lhs": lhs,
+                "rule_rhs": rhs,
+                "path": list(path),
+                "direction": "fwd",
+                "to": new_sub,
+            }
+            return new_sub, step
+    if isinstance(term, list) and term[0] != "V":
+        nl, st = _rewrite_once_with_step_alive(term[0], rules, skip_idx, path + [0], by_key, wild, alive)
+        if st is not None:
+            return [nl, term[1]], st
+        nr, st = _rewrite_once_with_step_alive(term[1], rules, skip_idx, path + [1], by_key, wild, alive)
+        if st is not None:
+            return [term[0], nr], st
+    return term, None
+
+
+def _rewrite_alive_with_trace(term, rules, skip_idx, max_steps, by_key, wild, alive):
+    cur = term
+    trace = []
+    for _ in range(int(max_steps)):
+        nxt, step = _rewrite_once_with_step_alive(cur, rules, skip_idx, [], by_key, wild, alive)
+        if step is None:
+            break
+        cur = nxt
+        step["to"] = cur
         trace.append(step)
     return cur, trace
 
@@ -700,6 +779,453 @@ def _pat_to_str_key(p):
 
 def _eq_key_pair(l, r):
     return (_pat_to_str_key(l), _pat_to_str_key(r))
+
+
+def eq_key_str(l, r):
+    return f"{_pat_to_str_key(l)}=={_pat_to_str_key(r)}"
+
+
+_BASE_ENDO_SOURCES = frozenset({"shared_abs", "erase_abs", "plotkin_lgg", "iter_lift"})
+_VALID_REVISION_MODES = ("none", "autonomous", "external_size_cap")
+
+
+def _revision_law_sort_key(d, base_keys):
+    k = _eq_key_pair(d["lhs"], d["rhs"])
+    lsz = int(d.get("lhs_size", _psize(d["lhs"])))
+    rsz = int(d.get("rhs_size", _psize(d["rhs"])))
+    return (
+        lsz + rsz,
+        lsz,
+        rsz,
+        0 if k in base_keys else 1,
+        _stable_pat_key(d["lhs"]),
+        _stable_pat_key(d["rhs"]),
+    )
+
+
+def _embed_rewrite_steps(start_term, trace, rules_pairs):
+    cur = start_term
+    out = []
+    for st in trace:
+        rl, rr = rules_pairs[int(st["law_idx"])]
+        pth = [int(x) for x in st["path"]]
+        sub = _get_at_path(cur, pth)
+        env = {}
+        if not _match_pat(rl, sub, env):
+            raise RuntimeError("Internal mismatch embedding rewrite trace step")
+        cur = _rep_path(cur, pth, _subst_pat_int(rr, env))
+        out.append({
+            "rule_lhs": rl,
+            "rule_rhs": rr,
+            "path": pth,
+            "direction": "fwd",
+            "to": cur,
+        })
+    return out
+
+
+def _embed_entail_steps(steps, all_rules_pairs):
+    out = []
+    for st in steps:
+        rl, rr = all_rules_pairs[int(st["rule_idx"])]
+        out.append({
+            "rule_lhs": rl,
+            "rule_rhs": rr,
+            "path": [int(x) for x in st["path"]],
+            "direction": str(st["direction"]),
+            "to": st["to"],
+        })
+    return out
+
+
+def _get_at_path(term, path):
+    cur = term
+    for b in path:
+        if not (isinstance(cur, list) and len(cur) == 2 and cur[0] != "V") or b not in (0, 1):
+            return None
+        cur = cur[b]
+    return cur
+
+
+def _apply_embedded_step(term, step):
+    rl = step["rule_lhs"]
+    rr = step["rule_rhs"]
+    dr = step.get("direction", "fwd")
+    if dr == "fwd":
+        src, dst = rl, rr
+    elif dr == "bwd":
+        src, dst = rr, rl
+    else:
+        return None
+    pth = step["path"]
+    sub = _get_at_path(term, pth)
+    if sub is None:
+        return None
+    env = {}
+    if not _match_pat(src, sub, env):
+        return None
+    nxt = _rep_path(term, pth, _subst_pat_int(dst, env))
+    if "to" in step and nxt != step["to"]:
+        return None
+    return nxt
+
+
+def partition_ground_by_laws(ground_eqs, sr_laws, max_rw_steps=6, include_traces=True):
+    """Partition concrete Tier-1 ground equations into bounded-rewrite joinable vs irreducible."""
+    sr_pairs = [(d["lhs"], d["rhs"]) if isinstance(d, dict) else (d[0], d[1]) for d in sr_laws]
+    sr_idx = build_rule_index(sr_pairs) if sr_pairs else None
+    joinable = []
+    irreducible = []
+    for gl, gr in ground_eqs:
+        if sr_pairs:
+            ln, tl = rewrite_with_trace(gl, sr_pairs, max_steps=int(max_rw_steps), rule_index=sr_idx)
+            rn, tr = rewrite_with_trace(gr, sr_pairs, max_steps=int(max_rw_steps), rule_index=sr_idx)
+        else:
+            ln, rn, tl, tr = gl, gr, [], []
+        if ln == rn:
+            rec = {"lhs": gl, "rhs": gr, "meeting_term": ln}
+            if include_traces:
+                rec["left_trace"] = _embed_rewrite_steps(gl, tl, sr_pairs)
+                rec["right_trace"] = _embed_rewrite_steps(gr, tr, sr_pairs)
+            joinable.append(rec)
+        else:
+            irreducible.append([gl, gr])
+    return {
+        "total_count": int(len(ground_eqs)),
+        "joinable_count": int(len(joinable)),
+        "irreducible_count": int(len(irreducible)),
+        "joinable_frac": round(len(joinable) / len(ground_eqs), 6) if ground_eqs else 0.0,
+        "max_rw_steps": int(max_rw_steps),
+        "joinable": joinable,
+        "irreducible": irreducible,
+    }
+
+
+def audit_tool_dependencies(tool_eids, id_pair, active_laws, dormant_laws=(), irreducible_ground=()):
+    """Audit executable tool references and transitive DAG dependencies over promoted_tool_eids."""
+    n_tools = len(tool_eids)
+    eid_to_tidx = {int(e): i for i, e in enumerate(tool_eids)}
+    in_act = set()
+    for d in active_laws:
+        l, r = (d["lhs"], d["rhs"]) if isinstance(d, dict) else (d[0], d[1])
+        in_act |= _pat_consts(l) | _pat_consts(r)
+    in_dorm = set()
+    for d in dormant_laws:
+        l, r = (d["lhs"], d["rhs"]) if isinstance(d, dict) else (d[0], d[1])
+        in_dorm |= _pat_consts(l) | _pat_consts(r)
+    in_gnd = set()
+    for g in irreducible_ground:
+        l, r = (g["lhs"], g["rhs"]) if isinstance(g, dict) else (g[0], g[1])
+        in_gnd |= _pat_consts(l) | _pat_consts(r)
+    dep_eids = set()
+    stack = [int(tool_eids[i]) for i in sorted(in_act) if 0 <= i < n_tools]
+    while stack:
+        u = stack.pop()
+        if u in dep_eids or u < 0 or u >= len(id_pair):
+            continue
+        dep_eids.add(u)
+        pair = id_pair[u]
+        if pair is not None:
+            stack.append(int(pair[0]))
+            stack.append(int(pair[1]))
+    in_dag_dep = {eid_to_tidx[e] for e in dep_eids if e in eid_to_tidx}
+    all_t = set(range(n_tools))
+    unref_laws = sorted(all_t - (in_act | in_dorm | in_dag_dep))
+    return {
+        "policy": "MAINTAIN_TOOL_IMMUTABLE_DAG_PREFIX",
+        "n_tools": int(n_tools),
+        "in_active_laws_count": int(len(in_act & all_t)),
+        "in_dormant_laws_count": int(len(in_dorm & all_t)),
+        "in_irreducible_ground_count": int(len(in_gnd & all_t)),
+        "in_dag_dep_only_count": int(len((in_dag_dep - in_act) & all_t)),
+        "unreferenced_by_laws_count": int(len(unref_laws)),
+        "unreferenced_by_laws_indices": unref_laws,
+    }
+
+
+def verify_revision_audit_sequence(
+    audit,
+    lemma_db,
+    tool_eids,
+    verify_modified=True,
+    verify_max_steps=6000,
+    verify_max_depth=512,
+    verify_max_ops=500000,
+):
+    """Replay a revise_knowledge_state audit sequentially from inputs to final operational pools."""
+    alive_sr = {eq_key_str(l, r): (l, r) for l, r in audit["input_sr"]}
+    alive_bal = {eq_key_str(l, r): (l, r) for l, r in audit["input_bal"]}
+    in_dorm_sr = {eq_key_str(l, r): (l, r) for l, r in audit["input_dorm_sr"]}
+    in_dorm_bal = {eq_key_str(l, r): (l, r) for l, r in audit["input_dorm_bal"]}
+    new_dorm_sr = {}
+    new_dorm_bal = {}
+    sr_frozen_for_bal = None
+    promoted_sr = {}
+    entered_p2 = False
+    entered_p3 = False
+    out_dorm_sr = None
+    out_dorm_bal = None
+    deleted_keys = set()
+    witness_failures = []
+    mod_reproof_failures = 0
+    bad_epistemic = 0
+
+    def _enter_p2():
+        nonlocal entered_p2
+        if not entered_p2:
+            alive_sr.update(promoted_sr)
+            promoted_sr.clear()
+            entered_p2 = True
+
+    def _enter_p3():
+        nonlocal entered_p3, out_dorm_sr, out_dorm_bal
+        _enter_p2()
+        if not entered_p3:
+            out_dorm_sr = dict(new_dorm_sr)
+            out_dorm_bal = dict(new_dorm_bal)
+            entered_p3 = True
+
+    def _replay_trace(start_t, steps, allowed_sr, allowed_bal=None, forbid_key=None):
+        cur = start_t
+        for st in steps:
+            rk = eq_key_str(st["rule_lhs"], st["rule_rhs"])
+            if forbid_key is not None and rk == forbid_key:
+                return None, "self_rule_used"
+            dr = st.get("direction", "fwd")
+            in_s = rk in allowed_sr
+            in_b = allowed_bal is not None and rk in allowed_bal
+            if dr == "fwd":
+                if not (in_s or in_b):
+                    return None, f"rule_not_alive:{rk}"
+            elif dr == "bwd":
+                if not in_b:
+                    return None, f"bwd_rule_not_balanced_alive:{rk}"
+            else:
+                return None, f"bad_dir:{dr}"
+            nxt = _apply_embedded_step(cur, st)
+            if nxt is None:
+                return None, "step_apply_failed"
+            cur = nxt
+        return cur, "ok"
+
+    for idx, ev in enumerate(audit["decision_log"]):
+        ep = str(ev.get("epistemic_status", ""))
+        if ep in ("REFUTED", "INVALID_EVIDENCE"):
+            bad_epistemic += 1
+        ph = ev["phase"]
+        act = ev["action"]
+        ol0, or0 = ev["orig_lhs"], ev["orig_rhs"]
+        ok = eq_key_str(ol0, or0)
+        if ph == "phase1_inter_reduce_sr":
+            if ok not in alive_sr:
+                witness_failures.append((idx, "orig_not_in_alive_sr"))
+                continue
+            ln, ml = _replay_trace(ol0, ev["left_trace"], alive_sr, forbid_key=ok)
+            rn, mr = _replay_trace(or0, ev["right_trace"], alive_sr, forbid_key=ok)
+            if ln is None or rn is None or (not ev["left_trace"] and not ev["right_trace"]):
+                witness_failures.append((idx, f"p1_sr_trace:{ml}/{mr}"))
+                continue
+            if act == "DELETE_JOINABLE":
+                if ln != rn:
+                    witness_failures.append((idx, "p1_sr_not_joinable"))
+                    continue
+                alive_sr.pop(ok)
+                deleted_keys.add(ok)
+            elif act == "DELETE_EQUIVALENT":
+                ori = _orient_law(ln, rn)
+                if ori is None:
+                    witness_failures.append((idx, "p1_sr_orient_none"))
+                    continue
+                nk = eq_key_str(ori[0], ori[1])
+                if nk == ok or (nk not in alive_sr and nk not in alive_bal):
+                    witness_failures.append((idx, "p1_sr_equiv_target_missing"))
+                    continue
+                alive_sr.pop(ok)
+                deleted_keys.add(ok)
+            elif act in ("MODIFY_SR_TO_SR", "MODIFY_SR_TO_BAL"):
+                ori = _orient_law(ln, rn)
+                nl, nr = ev["new_lhs"], ev["new_rhs"]
+                if ori is None or ori[0] != nl or ori[1] != nr:
+                    witness_failures.append((idx, "p1_sr_mod_orient_mismatch"))
+                    continue
+                if not ev.get("revision_parents") or pat_has_primitive_ks(nl, tool_eids) or pat_has_primitive_ks(nr, tool_eids):
+                    witness_failures.append((idx, "p1_sr_mod_parents_or_ks"))
+                    continue
+                if verify_modified:
+                    st_v, _ = verify_open_equiv_db(nl, nr, lemma_db, max_steps=verify_max_steps, max_depth=verify_max_depth, max_ops=verify_max_ops)
+                    if st_v != VerifyStatus.PROVED:
+                        mod_reproof_failures += 1
+                nk = eq_key_str(nl, nr)
+                if nk in alive_sr or nk in alive_bal:
+                    witness_failures.append((idx, "p1_sr_mod_dup"))
+                    continue
+                alive_sr.pop(ok)
+                if act == "MODIFY_SR_TO_SR":
+                    if _psize(nr) >= _psize(nl):
+                        witness_failures.append((idx, "p1_sr_mod_not_reducing"))
+                        continue
+                    alive_sr[nk] = (nl, nr)
+                else:
+                    if _psize(nr) != _psize(nl):
+                        witness_failures.append((idx, "p1_sr_mod_not_balanced"))
+                        continue
+                    alive_bal[nk] = (nl, nr)
+            else:
+                witness_failures.append((idx, f"unknown_p1_sr:{act}"))
+        elif ph == "phase1_inter_reduce_bal":
+            if sr_frozen_for_bal is None:
+                sr_frozen_for_bal = dict(alive_sr)
+            if ok not in alive_bal:
+                witness_failures.append((idx, "orig_not_in_alive_bal"))
+                continue
+            ln, ml = _replay_trace(ol0, ev["left_trace"], sr_frozen_for_bal)
+            rn, mr = _replay_trace(or0, ev["right_trace"], sr_frozen_for_bal)
+            if ln is None or rn is None or (not ev["left_trace"] and not ev["right_trace"]):
+                witness_failures.append((idx, f"p1_bal_trace:{ml}/{mr}"))
+                continue
+            if act == "DELETE_JOINABLE":
+                if ln != rn:
+                    witness_failures.append((idx, "p1_bal_not_joinable"))
+                    continue
+                alive_bal.pop(ok)
+                deleted_keys.add(ok)
+            elif act == "DELETE_EQUIVALENT":
+                ori = _orient_law(ln, rn)
+                if ori is None:
+                    witness_failures.append((idx, "p1_bal_orient_none"))
+                    continue
+                nk = eq_key_str(ori[0], ori[1])
+                if nk == ok or (nk not in sr_frozen_for_bal and nk not in promoted_sr and nk not in alive_bal):
+                    witness_failures.append((idx, "p1_bal_equiv_target_missing"))
+                    continue
+                alive_bal.pop(ok)
+                deleted_keys.add(ok)
+            elif act in ("MODIFY_BAL_TO_SR", "MODIFY_BAL_TO_BAL"):
+                ori = _orient_law(ln, rn)
+                nl, nr = ev["new_lhs"], ev["new_rhs"]
+                if ori is None or ori[0] != nl or ori[1] != nr:
+                    witness_failures.append((idx, "p1_bal_mod_orient_mismatch"))
+                    continue
+                if not ev.get("revision_parents") or pat_has_primitive_ks(nl, tool_eids) or pat_has_primitive_ks(nr, tool_eids):
+                    witness_failures.append((idx, "p1_bal_mod_parents_or_ks"))
+                    continue
+                if verify_modified:
+                    st_v, _ = verify_open_equiv_db(nl, nr, lemma_db, max_steps=verify_max_steps, max_depth=verify_max_depth, max_ops=verify_max_ops)
+                    if st_v != VerifyStatus.PROVED:
+                        mod_reproof_failures += 1
+                nk = eq_key_str(nl, nr)
+                if nk in sr_frozen_for_bal or nk in promoted_sr or nk in alive_bal:
+                    witness_failures.append((idx, "p1_bal_mod_dup"))
+                    continue
+                alive_bal.pop(ok)
+                if act == "MODIFY_BAL_TO_SR":
+                    if _psize(nr) >= _psize(nl):
+                        witness_failures.append((idx, "p1_bal_mod_not_reducing"))
+                        continue
+                    promoted_sr[nk] = (nl, nr)
+                else:
+                    if _psize(nr) != _psize(nl):
+                        witness_failures.append((idx, "p1_bal_mod_not_balanced"))
+                        continue
+                    alive_bal[nk] = (nl, nr)
+            else:
+                witness_failures.append((idx, f"unknown_p1_bal:{act}"))
+        elif ph == "phase2_entailment":
+            _enter_p2()
+            kind = ev["kind"]
+            pool = alive_sr if kind == "sr" else alive_bal
+            if ok not in pool:
+                witness_failures.append((idx, "p2_orig_not_alive"))
+                continue
+            if act in ("DELETE_ENTAILED_SHORT", "DEACTIVATE_ENTAILED_COSTLY", "MAINTAIN_ENTAILED_SHORTCUT"):
+                ln, ml = _replay_trace(ol0, ev["left_steps"], alive_sr, alive_bal, forbid_key=ok)
+                rn, mr = _replay_trace(or0, ev["right_steps"], alive_sr, alive_bal, forbid_key=ok)
+                if ln is None or rn is None or ln != rn or ln != ev["meeting_term"]:
+                    witness_failures.append((idx, f"p2_entail_replay:{ml}/{mr}"))
+                    continue
+                if act == "DELETE_ENTAILED_SHORT":
+                    pool.pop(ok)
+                    deleted_keys.add(ok)
+                elif act == "DEACTIVATE_ENTAILED_COSTLY":
+                    pair = pool.pop(ok)
+                    (new_dorm_sr if kind == "sr" else new_dorm_bal)[ok] = pair
+            elif act == "MAINTAIN_INDEPENDENT_CM":
+                all_oth = [p for k, p in alive_sr.items() if k != ok] + [p for k, p in alive_bal.items() if k != ok]
+                ok_cm, msg_cm = verify_birkhoff_countermodel(ol0, or0, all_oth, ev["countermodel"], lemma_db=lemma_db)
+                if not ok_cm:
+                    witness_failures.append((idx, f"p2_cm:{msg_cm}"))
+            elif act in ("MAINTAIN_UNESTABLISHED_3VAL", "MAINTAIN_NOT_PROVED_ENTAILED_2VAL"):
+                pass
+            else:
+                witness_failures.append((idx, f"unknown_p2:{act}"))
+        elif ph == "phase3_dormant_review":
+            _enter_p3()
+            kind = ev["kind"]
+            src_d = in_dorm_sr if kind == "sr" else in_dorm_bal
+            if ok not in src_d:
+                witness_failures.append((idx, "p3_orig_not_in_input_dorm"))
+                continue
+            pair = src_d.pop(ok)
+            if act == "DORMANT_ALREADY_PRESENT":
+                if ok not in alive_sr and ok not in alive_bal and ok not in out_dorm_sr and ok not in out_dorm_bal:
+                    witness_failures.append((idx, "p3_claimed_present_missing"))
+            elif act == "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE":
+                if ok not in deleted_keys:
+                    witness_failures.append((idx, "p3_claimed_deleted_missing"))
+            elif act in ("DORMANT_DELETE_NOW_SHORT", "DORMANT_KEEP"):
+                ln, ml = _replay_trace(ol0, ev["left_steps"], alive_sr, alive_bal, forbid_key=ok)
+                rn, mr = _replay_trace(or0, ev["right_steps"], alive_sr, alive_bal, forbid_key=ok)
+                if ln is None or rn is None or ln != rn or ln != ev["meeting_term"]:
+                    witness_failures.append((idx, f"p3_entail_replay:{ml}/{mr}"))
+                    continue
+                if act == "DORMANT_DELETE_NOW_SHORT":
+                    deleted_keys.add(ok)
+                else:
+                    (out_dorm_sr if kind == "sr" else out_dorm_bal)[ok] = pair
+            elif act == "REACTIVATE_NOT_ENTAILED":
+                (alive_sr if kind == "sr" else alive_bal)[ok] = pair
+            elif act == "REACTIVATE_OBSERVED_SHORTCUT":
+                if kind != "sr":
+                    witness_failures.append((idx, "p3_shortcut_not_sr"))
+                    continue
+                trig = ev["trigger_term"]
+                rw_d, _ = rewrite_with_trace(trig, [pair], max_steps=1)
+                sr_list = list(alive_sr.values())
+                rw_a, _ = rewrite_with_trace(trig, sr_list, max_steps=int(audit.get("max_rw_steps", 6))) if sr_list else (trig, [])
+                if _psize(rw_d) >= _psize(rw_a) or rw_d != ev["dormant_rewritten"]:
+                    witness_failures.append((idx, "p3_shortcut_not_strictly_smaller"))
+                    continue
+                alive_sr[ok] = pair
+            else:
+                witness_failures.append((idx, f"unknown_p3:{act}"))
+        else:
+            witness_failures.append((idx, f"unknown_phase:{ph}"))
+
+    _enter_p3()
+    exact_match = (
+        sorted(alive_sr) == sorted(audit["output_sr_keys"])
+        and sorted(alive_bal) == sorted(audit["output_bal_keys"])
+        and sorted(out_dorm_sr) == sorted(audit["output_dorm_sr_keys"])
+        and sorted(out_dorm_bal) == sorted(audit["output_dorm_bal_keys"])
+        and len(in_dorm_sr) == 0
+        and len(in_dorm_bal) == 0
+    )
+    final_op = set(alive_sr) | set(alive_bal) | set(out_dorm_sr) | set(out_dorm_bal)
+    leaked_deleted = sorted((deleted_keys | set(audit.get("deleted_keys", ()))) & final_op)
+    return {
+        "ok": (
+            len(witness_failures) == 0
+            and mod_reproof_failures == 0
+            and bad_epistemic == 0
+            and exact_match
+            and len(leaked_deleted) == 0
+        ),
+        "witness_failures": witness_failures,
+        "mod_reproof_failures": int(mod_reproof_failures),
+        "bad_epistemic": int(bad_epistemic),
+        "exact_match": bool(exact_match),
+        "leaked_deleted": leaked_deleted,
+    }
 
 
 def _is_direct_mult(ol, or_):
@@ -1476,7 +2002,7 @@ _VALID_SUPPORT_POLICIES = ("historical", "active_only", "prune_superseded_sup1")
 
 
 class PersistentEndoState:
-    """Stateful incremental endogenous relational knowledge base (Core v1.6.0).
+    """Stateful incremental endogenous relational knowledge base (Core v1.7.0).
 
     Mechanism provenance: EXTERNAL_RESEARCH_AGENT.
     Stored knowledge provenance: PROTOMIND_CORE_GENERATED.
@@ -2806,14 +3332,16 @@ class PersistentEndoState:
 
 
 class ProtoMindCore:
-    """Versioned standalone autonomous knowledge expansion Core (v1.6.0)."""
+    """Versioned standalone autonomous knowledge core (v1.7.0)."""
 
-    VERSION = "1.6.0"
+    VERSION = "1.7.0"
 
     def __init__(self, config=None):
         self.cfg = CoreConfig() if config is None else config
         if self.cfg.policy_mode not in ("uniform", "survival", "hindsight"):
             raise ValueError(f"Unknown policy_mode: {self.cfg.policy_mode!r}")
+        if self.cfg.online_revision_mode not in _VALID_REVISION_MODES:
+            raise ValueError(f"Unknown online_revision_mode: {self.cfg.online_revision_mode!r}")
         self.rng = random.Random(self.cfg.seed)
         self.completed_periods = 0
 
@@ -2889,11 +3417,26 @@ class ProtoMindCore:
         self._pol_full = {}
         self._pol_exact = {}
 
-        # Online verified-law feedback state
+        # Online verified-law feedback and operational revision state
         self._online_endo_state = None
         self._online_carried_red = []
         self._online_carried_bal = []
+        self._online_dormant_red = []
+        self._online_dormant_bal = []
         self._online_carried_teids = []
+        self.online_law_hit_counts = {}
+        # Strictly write-only external scientific audit archive (never read during Core operation).
+        self.online_revision_audit = []
+        self.revision_cycles_count = 0
+        self.revision_verifier_calls = 0
+        self.revision_verifier_db_steps = 0
+        self.revision_verifier_db_ops = 0
+        self.revision_conjectures_tested = 0
+        self.revision_conjectures_proved = 0
+        self.revision_conjectures_refuted = 0
+        self.revision_conjectures_invalid = 0
+        self.revision_conjectures_unresolved = 0
+        self.revision_wall_sec = 0.0
         self.online_law_snapshots = []  # [{"period", "tool_eids", "laws"}]
         self.online_trace_records = []  # [{"snapshot_idx", "period", "fi", "ai", "resolved_eid", "orig", "rewritten", "trace"}]
         self.online_law_hits = 0
@@ -2965,6 +3508,17 @@ class ProtoMindCore:
             "online_rw_intermediate_evals": int(self.online_rw_intermediate_evals),
             "online_rw_intermediate_new_bank": int(self.online_rw_intermediate_new_bank),
             "online_law_hits_by_source": {str(k): int(v) for k, v in sorted(self.online_law_hits_by_source.items())},
+            "online_dormant_count": int(len(self._online_dormant_red) + len(self._online_dormant_bal)),
+            "revision_cycles_count": int(self.revision_cycles_count),
+            "revision_verifier_calls": int(self.revision_verifier_calls),
+            "revision_verifier_db_steps": int(self.revision_verifier_db_steps),
+            "revision_verifier_db_ops": int(self.revision_verifier_db_ops),
+            "revision_conjectures_tested": int(self.revision_conjectures_tested),
+            "revision_conjectures_proved": int(self.revision_conjectures_proved),
+            "revision_conjectures_refuted": int(self.revision_conjectures_refuted),
+            "revision_conjectures_invalid": int(self.revision_conjectures_invalid),
+            "revision_conjectures_unresolved": int(self.revision_conjectures_unresolved),
+            "revision_wall_sec": round(self.revision_wall_sec, 4),
             "accounting_boundary": _accounting_boundary(self.cfg.charge_theory_to_budget),
             "compilation_nodes": int(len(self.id_key) - 2),
             "policy_table_entries": {
@@ -3295,6 +3849,8 @@ class ProtoMindCore:
             active_n_tools = len(active_teids)
             active_rules = [(lw["lhs"], lw["rhs"]) for lw in snap["laws"]]
             active_rule_sources = [str(lw.get("source", "unknown")) for lw in snap["laws"]]
+            active_rule_revised = [bool(lw.get("revised", False)) for lw in snap["laws"]]
+            active_rule_eq_keys = [eq_key_str(lw["lhs"], lw["rhs"]) for lw in snap["laws"]]
             active_rule_index = build_rule_index(active_rules) if active_rules else None
             rw_max = int(self.cfg.online_rewrite_max_steps)
         else:
@@ -3303,6 +3859,8 @@ class ProtoMindCore:
             active_n_tools = 0
             active_rules = []
             active_rule_sources = []
+            active_rule_revised = []
+            active_rule_eq_keys = []
             active_rule_index = None
             rw_max = 0
 
@@ -3459,11 +4017,17 @@ class ProtoMindCore:
                         self.rewrite_wall_sec += time.perf_counter() - tr0
                         if trace and _psize(rw) < _psize(nt):
                             self.online_law_hits += 1
-                            used_sources = sorted({
-                                active_rule_sources[st["law_idx"]]
+                            used_idxs = sorted({
+                                int(st["law_idx"])
                                 for st in trace
                                 if 0 <= st.get("law_idx", -1) < len(active_rule_sources)
                             })
+                            used_sources = sorted({active_rule_sources[li] for li in used_idxs})
+                            used_derived = any(s not in _BASE_ENDO_SOURCES for s in used_sources)
+                            used_revised = any(active_rule_revised[li] for li in used_idxs)
+                            for li in used_idxs:
+                                rek = active_rule_eq_keys[li]
+                                self.online_law_hit_counts[rek] = self.online_law_hit_counts.get(rek, 0) + 1
                             for us in used_sources:
                                 self.online_law_hits_by_source[us] = self.online_law_hits_by_source.get(us, 0) + 1
                             ceid = self._eval_tool_tree_cached(rw, active_teids)
@@ -3476,6 +4040,9 @@ class ProtoMindCore:
                                     "period": period_num,
                                     "resolution_kind": "cached_shortcut",
                                     "rule_sources": used_sources,
+                                    "used_derived_law": bool(used_derived),
+                                    "used_revised_law": bool(used_revised),
+                                    "used_derived_or_revised_law": bool(used_derived or used_revised),
                                     "fi": int(fi),
                                     "ai": int(ai),
                                     "resolved_eid": int(ceid),
@@ -3506,6 +4073,9 @@ class ProtoMindCore:
                                         "period": period_num,
                                         "resolution_kind": "uncached_rewrite_exec",
                                         "rule_sources": used_sources,
+                                        "used_derived_law": bool(used_derived),
+                                        "used_revised_law": bool(used_revised),
+                                        "used_derived_or_revised_law": bool(used_derived or used_revised),
                                         "rw_intermediate_evals": int(rw_evals),
                                         "rw_intermediate_new_bank": int(rw_new_bank),
                                         "fi": int(fi),
@@ -3604,6 +4174,13 @@ class ProtoMindCore:
                 int(self.endo_conjectures_invalid),
                 int(self.endo_conjectures_unresolved),
             )
+            _pre_rev_5 = (
+                int(self.revision_conjectures_tested),
+                int(self.revision_conjectures_proved),
+                int(self.revision_conjectures_refuted),
+                int(self.revision_conjectures_invalid),
+                int(self.revision_conjectures_unresolved),
+            )
             if src_mode == "batch":
                 lres = self.discover_laws(
                     rng_seed=int(self.cfg.seed) * 100 + period_num,
@@ -3669,7 +4246,12 @@ class ProtoMindCore:
                     ]
                     in_sr = list(eres["tier2a_reducing_min"])
                     in_eq = list(eres["tier2b_balanced_min"])
-                    if self.cfg.online_carry_derived_laws and (self._online_carried_red or self._online_carried_bal):
+                    if self.cfg.online_carry_derived_laws and (
+                        self._online_carried_red
+                        or self._online_carried_bal
+                        or self._online_dormant_red
+                        or self._online_dormant_bal
+                    ):
                         plen = len(self._online_carried_teids)
                         if len(snap_teids) < plen or snap_teids[:plen] != self._online_carried_teids:
                             raise RuntimeError("promoted_tool_eids prefix mismatch while carrying online derived laws")
@@ -3696,19 +4278,79 @@ class ProtoMindCore:
                         accumulate_ledger=True,
                     )
                     if self.cfg.online_carry_derived_laws:
-                        self._online_carried_red = [
+                        raw_sr = [
                             dict(lw) for lw in ures["combined_min_reducing"]
                             if lw["status"] == VerifyStatus.PROVED.value
                         ]
-                        self._online_carried_bal = [
+                        raw_bal = [
                             dict(lw) for lw in ures["combined_min_balanced"]
                             if lw["status"] == VerifyStatus.PROVED.value
                         ]
-                        self._online_carried_teids = list(snap_teids)
-                    sr_laws = [
-                        lw for lw in ures["combined_min_reducing"]
-                        if lw["status"] == VerifyStatus.PROVED.value and lw["rhs_size"] < lw["lhs_size"]
-                    ]
+                        rmode = str(self.cfg.online_revision_mode)
+                        bkeys_snap = {
+                            _eq_key_pair(lw["lhs"], lw["rhs"])
+                            for lw in (eres["tier2a_reducing_min"] + eres["tier2b_balanced_min"])
+                        }
+                        if rmode == "autonomous":
+                            rt_map = self._online_endo_state.rep_tree
+                            max_obs = int(self.cfg.online_revision_max_observed_terms)
+                            obs_slice = [rt_map[k] for k in sorted(rt_map)[-max_obs:]] if max_obs > 0 else []
+                            rev_out, rev_audit = self.revise_knowledge_state(
+                                raw_sr,
+                                raw_bal,
+                                base_keys=bkeys_snap,
+                                tool_eids=snap_teids,
+                                hit_counts=self.online_law_hit_counts,
+                                dormant_sr=self._online_dormant_red,
+                                dormant_bal=self._online_dormant_bal,
+                                observed_terms=obs_slice,
+                                max_rw_steps=int(self.cfg.online_revision_rw_steps),
+                                enable_phase2=bool(self.cfg.online_revision_enable_phase2),
+                                phase2_max_cands=self.cfg.online_revision_phase2_max_cands,
+                                phase2_max_nodes=int(self.cfg.online_revision_phase2_max_nodes),
+                                phase2_max_term_size=int(self.cfg.online_revision_phase2_max_term_size),
+                                short_entail_steps=int(self.cfg.online_revision_phase2_short_steps),
+                                phase2_enable_cm=bool(self.cfg.online_revision_phase2_enable_cm),
+                                verify_max_steps=int(self.cfg.online_revision_verify_max_steps),
+                                verify_max_depth=int(self.cfg.online_revision_verify_max_depth),
+                                verify_max_ops=int(self.cfg.online_revision_verify_max_ops),
+                                accumulate_ledger=True,
+                            )
+                            self._online_carried_red = rev_out["active_reducing"]
+                            self._online_carried_bal = rev_out["active_balanced"]
+                            self._online_dormant_red = rev_out["dormant_reducing"]
+                            self._online_dormant_bal = rev_out["dormant_balanced"]
+                            self._online_carried_teids = list(snap_teids)
+                            rev_audit["period"] = int(period_num)
+                            rev_audit["snapshot_idx"] = int(len(self.online_law_snapshots))
+                            self.online_revision_audit.append(rev_audit)
+                        elif rmode == "external_size_cap":
+                            cyc_idx = len(self.online_law_snapshots)
+                            if cyc_idx >= len(self.cfg.online_external_caps):
+                                raise ValueError(f"online_external_caps exhausted at refresh index {cyc_idx}")
+                            cap_r, cap_b = int(self.cfg.online_external_caps[cyc_idx][0]), int(self.cfg.online_external_caps[cyc_idx][1])
+                            raw_sr.sort(key=lambda d: _revision_law_sort_key(d, bkeys_snap))
+                            raw_bal.sort(key=lambda d: _revision_law_sort_key(d, bkeys_snap))
+                            self._online_carried_red = raw_sr[:max(0, cap_r)]
+                            self._online_carried_bal = raw_bal[:max(0, cap_b)]
+                            self._online_dormant_red = []
+                            self._online_dormant_bal = []
+                            self._online_carried_teids = list(snap_teids)
+                        else:
+                            self._online_carried_red = raw_sr
+                            self._online_carried_bal = raw_bal
+                            self._online_dormant_red = []
+                            self._online_dormant_bal = []
+                            self._online_carried_teids = list(snap_teids)
+                        sr_laws = [
+                            lw for lw in self._online_carried_red
+                            if lw["status"] == VerifyStatus.PROVED.value and lw["rhs_size"] < lw["lhs_size"]
+                        ]
+                    else:
+                        sr_laws = [
+                            lw for lw in ures["combined_min_reducing"]
+                            if lw["status"] == VerifyStatus.PROVED.value and lw["rhs_size"] < lw["lhs_size"]
+                        ]
                 else:
                     sr_laws = [
                         lw for lw in eres["tier2a_reducing_min"]
@@ -3728,13 +4370,24 @@ class ProtoMindCore:
             _d_r = _post_5[2] - _pre_5[2]
             _d_i = _post_5[3] - _pre_5[3]
             _d_u = _post_5[4] - _pre_5[4]
+            _post_rev_5 = (
+                int(self.revision_conjectures_tested),
+                int(self.revision_conjectures_proved),
+                int(self.revision_conjectures_refuted),
+                int(self.revision_conjectures_invalid),
+                int(self.revision_conjectures_unresolved),
+            )
             self.online_law_snapshots.append({
                 "period": int(period_num),
                 "source": src_mode,
+                "revision_mode": str(self.cfg.online_revision_mode),
                 "tool_eids": snap_teids,
                 "laws": sr_laws,
                 "carried_laws_in_count": int(prev_carried_n) if src_mode in ("endogenous_incremental", "endogenous_unified") else 0,
                 "carried_laws_out_count": int(len(self._online_carried_red) + len(self._online_carried_bal)),
+                "carried_laws_out_red_count": int(len(self._online_carried_red)),
+                "carried_laws_out_bal_count": int(len(self._online_carried_bal)),
+                "dormant_laws_out_count": int(len(self._online_dormant_red) + len(self._online_dormant_bal)),
                 "status_5key_cum": {
                     "tested": _post_5[0],
                     "proved": _post_5[1],
@@ -3748,6 +4401,20 @@ class ProtoMindCore:
                     "refuted": _d_r,
                     "invalid": _d_i,
                     "unresolved": _d_u,
+                },
+                "revision_5key_cum": {
+                    "tested": _post_rev_5[0],
+                    "proved": _post_rev_5[1],
+                    "refuted": _post_rev_5[2],
+                    "invalid": _post_rev_5[3],
+                    "unresolved": _post_rev_5[4],
+                },
+                "revision_5key_delta": {
+                    "tested": _post_rev_5[0] - _pre_rev_5[0],
+                    "proved": _post_rev_5[1] - _pre_rev_5[1],
+                    "refuted": _post_rev_5[2] - _pre_rev_5[2],
+                    "invalid": _post_rev_5[3] - _pre_rev_5[3],
+                    "unresolved": _post_rev_5[4] - _pre_rev_5[4],
                 },
             })
             laws_refreshed_count = len(sr_laws)
@@ -4741,7 +5408,7 @@ class ProtoMindCore:
         classify_weak=True,
         accumulate_ledger=False,
     ):
-        """Uniform iterated equational knowledge expansion (Core v1.6.0, non-staged).
+        """Uniform iterated equational knowledge expansion (Core v1.7.0, non-staged).
 
         `ground_overlap_size_unit` defaults to `"leaves"` (`_pleaves`,
         counting constants and variables rather than AST nodes). Supports reducing
@@ -4857,6 +5524,7 @@ class ProtoMindCore:
         gl_reduce_raw_total = 0
         gl_expand_raw_total = 0
         expanding_proved_records = []
+        derivation_dag_all = {}
         detached_ground_records = []
         detached_ground_fed = 0
         seen_detached_g = set()
@@ -5323,7 +5991,7 @@ class ProtoMindCore:
                     "lhs": fl,
                     "rhs": fr,
                     "nvars": int(nv),
-                    "tier": "unified_reducing" if rsz < lsz else "unified_balanced",
+                    "tier": "unified_reducing" if rsz < lsz else ("unified_balanced" if rsz == lsz else "unified_expanding"),
                     "source": src,
                     "epistemic_class": _epistemic[src],
                     "round_discovered": int(rdisc),
@@ -5336,6 +6004,23 @@ class ProtoMindCore:
                     "status": VerifyStatus.PROVED.value,
                     **extra,
                 }
+                dkey = eq_key_str(fl, fr)
+                if dkey not in derivation_dag_all:
+                    dag_entry = {
+                        "lhs": fl,
+                        "rhs": fr,
+                        "tier": rec["tier"],
+                        "source": src,
+                        "round_discovered": int(rdisc),
+                        "parent_laws": list(extra.get("parent_laws", ())),
+                    }
+                    if "parent_ground" in extra:
+                        dag_entry["parent_ground"] = extra["parent_ground"]
+                    if "parent_refuted" in extra:
+                        dag_entry["parent_refuted"] = extra["parent_refuted"]
+                    if "parent_cond" in extra:
+                        dag_entry["parent_cond"] = extra["parent_cond"]
+                    derivation_dag_all[dkey] = dag_entry
                 if rsz < lsz:
                     new_sr_raw.append(rec)
                 elif rsz == lsz:
@@ -5446,6 +6131,12 @@ class ProtoMindCore:
             self.endo_conjectures_unresolved += int(tot_5["unresolved"])
 
         new_all = new_red_min + new_bal_min
+        final_min_str_keys = {eq_key_str(d["lhs"], d["rhs"]) for d in (cur_sr + cur_eq)}
+        derivation_dag_out = {}
+        for dkey in sorted(derivation_dag_all):
+            ent = dict(derivation_dag_all[dkey])
+            ent["subsumed_in_final"] = bool(dkey not in final_min_str_keys)
+            derivation_dag_out[dkey] = ent
         by_op_5 = {op: _status_5key(op_counts_total[op]) for op in ops_order}
         return {
             "n_tools": n_tools,
@@ -5493,6 +6184,8 @@ class ProtoMindCore:
             "combined_min_balanced": cur_eq,
             "expanding_proved_count": len(expanding_proved_records),
             "expanding_proved_records": expanding_proved_records,
+            "derivation_dag_all_proved_count": len(derivation_dag_out),
+            "derivation_dag_all_proved": derivation_dag_out,
             "detached_ground_count": len(detached_ground_records),
             "detached_ground_fed_count": int(detached_ground_fed),
             "detached_ground_records": detached_ground_records,
@@ -5518,6 +6211,749 @@ class ProtoMindCore:
                 "accounting_boundary": _accounting_boundary(self.cfg.charge_theory_to_budget),
             },
         }
+
+    def revise_knowledge_state(
+        self,
+        sr_laws,
+        bal_laws,
+        base_keys=None,
+        tool_eids=None,
+        lemma_db=None,
+        hit_counts=None,
+        dormant_sr=(),
+        dormant_bal=(),
+        observed_terms=(),
+        max_rw_steps=6,
+        enable_phase2=True,
+        phase2_max_cands=200,
+        phase2_max_nodes=18,
+        phase2_max_term_size=14,
+        short_entail_steps=2,
+        phase2_enable_cm=False,
+        max_rules_touching_sk_reinterp=40,
+        enable_finite_magma_2=False,
+        verify_max_steps=6000,
+        verify_max_depth=512,
+        verify_max_ops=500000,
+        dag_max_steps=8000,
+        dag_max_depth=512,
+        dag_max_ops=8000000,
+        accumulate_ledger=False,
+    ):
+        """Autonomous knowledge revision over verified equational laws (Core v1.7.0).
+
+        Returns `(operational_state, audit_record)` where `operational_state` contains
+        only `active_reducing`, `active_balanced`, `dormant_reducing`, `dormant_balanced`,
+        and `tool_eids`. Permanently deleted laws are physically absent from
+        `operational_state`; `audit_record` is strictly an external write-only
+        scientific archive with full sequential witnesses.
+
+        Mechanism provenance: EXTERNAL_RESEARCH_AGENT.
+        Concrete decisions/witnesses provenance: PROTOMIND_CORE_GENERATED.
+        """
+        t_start = time.perf_counter()
+        allocs_before = int(self.exec_allocs + self.theory_allocs)
+        evals_before = int(self.unique_eval_calls)
+        teids = [int(e) for e in (self.promoted_tool_eids if tool_eids is None else tool_eids)]
+        bkeys = set() if base_keys is None else set(base_keys)
+        hit_map = {} if hit_counts is None else hit_counts
+        vstats = {
+            "tool_dag": {"calls": 0, "db_steps": 0, "db_ops": 0},
+            "phase1_sr_verify": {"calls": 0, "db_steps": 0, "db_ops": 0},
+            "phase1_bal_verify": {"calls": 0, "db_steps": 0, "db_ops": 0},
+            "phase2_entailment": {"calls": 0, "db_steps": 0, "db_ops": 0},
+            "phase3_dormant": {"calls": 0, "db_steps": 0, "db_ops": 0},
+        }
+        if lemma_db is None:
+            dag = self.export_minimal_dag(teids)
+            db_map, *_ = verify_sk_dag_nodes(
+                dag,
+                max_steps=int(dag_max_steps),
+                max_depth=int(dag_max_depth),
+                max_ops=int(dag_max_ops),
+                stats=vstats["tool_dag"],
+            )
+            ldb = [db_map[e] for e in teids]
+        else:
+            ldb = list(lemma_db)
+
+        def _clean_dedup(laws, expect_sr, forbid=()):
+            seen_k = set(forbid)
+            out = []
+            for lw in sorted(laws, key=lambda x: _revision_law_sort_key(x, bkeys)):
+                if lw.get("status", VerifyStatus.PROVED.value) != VerifyStatus.PROVED.value:
+                    continue
+                l, r = lw["lhs"], lw["rhs"]
+                lsz, rsz = _psize(l), _psize(r)
+                if expect_sr and not (rsz < lsz):
+                    continue
+                if (not expect_sr) and not (rsz == lsz):
+                    continue
+                if pat_has_primitive_ks(l, teids) or pat_has_primitive_ks(r, teids):
+                    continue
+                ks = eq_key_str(l, r)
+                if ks in seen_k:
+                    continue
+                seen_k.add(ks)
+                nd = dict(lw)
+                nd["lhs_size"] = int(lsz)
+                nd["rhs_size"] = int(rsz)
+                nd["status"] = VerifyStatus.PROVED.value
+                out.append(nd)
+            return out
+
+        def _collect_rev_parents(orig_l, orig_r, ltrace, rtrace):
+            parents = [[orig_l, orig_r]]
+            seen_p = {eq_key_str(orig_l, orig_r)}
+            for st in list(ltrace) + list(rtrace):
+                pk = eq_key_str(st["rule_lhs"], st["rule_rhs"])
+                if pk not in seen_p:
+                    seen_p.add(pk)
+                    parents.append([st["rule_lhs"], st["rule_rhs"]])
+            return parents
+
+        init_sr = _clean_dedup(sr_laws, True)
+        init_sr_keys = {eq_key_str(d["lhs"], d["rhs"]) for d in init_sr}
+        init_bal = _clean_dedup(bal_laws, False, forbid=init_sr_keys)
+        init_bal_keys = {eq_key_str(d["lhs"], d["rhs"]) for d in init_bal}
+        init_dorm_sr = _clean_dedup(dormant_sr, True)
+        init_dorm_sr_keys = {eq_key_str(d["lhs"], d["rhs"]) for d in init_dorm_sr}
+        init_dorm_bal = _clean_dedup(dormant_bal, False, forbid=init_dorm_sr_keys)
+
+        decision_log = []
+        action_counts = Counter()
+        deleted_keys = set()
+        rev_vcounts = _blank_vcounts()
+        skipped_reintro_same_cycle = 0
+
+        # Phase 1a: Mutual inter-reduction among strictly reducing laws (largest-first, up to 2 passes)
+        t_p1 = time.perf_counter()
+        items = [dict(d) for d in init_sr]
+        alive = [True] * len(items)
+        pairs = [(d["lhs"], d["rhs"]) for d in items]
+        by_key, wild = build_rule_index(pairs) if pairs else ({}, [])
+        seen_sr = {eq_key_str(d["lhs"], d["rhs"]): i for i, d in enumerate(items)}
+        seen_bal = {eq_key_str(d["lhs"], d["rhs"]): dict(d) for d in init_bal}
+
+        for _pass in range(2):
+            changed = False
+            for i in range(len(items) - 1, -1, -1):
+                if not alive[i]:
+                    continue
+                l, r = pairs[i]
+                ok_pair = _eq_key_pair(l, r)
+                ok_str = eq_key_str(l, r)
+                ln, tl = _rewrite_alive_with_trace(l, pairs, i, max_rw_steps, by_key, wild, alive)
+                rn, tr = _rewrite_alive_with_trace(r, pairs, i, max_rw_steps, by_key, wild, alive)
+                if not tl and not tr:
+                    continue
+                if ln == rn:
+                    alive[i] = False
+                    seen_sr.pop(ok_str, None)
+                    deleted_keys.add(ok_str)
+                    action_counts["DELETE_JOINABLE"] += 1
+                    decision_log.append({
+                        "phase": "phase1_inter_reduce_sr",
+                        "action": "DELETE_JOINABLE",
+                        "kind": "sr",
+                        "orig_is_base": bool(ok_pair in bkeys),
+                        "orig_lhs": l,
+                        "orig_rhs": r,
+                        "epistemic_status": "THEOREM_REMOVED_DERIVABLE",
+                        "left_trace": tl,
+                        "right_trace": tr,
+                        "meeting_term": ln,
+                    })
+                    changed = True
+                    continue
+                ori = _orient_law(ln, rn)
+                if ori is None:
+                    continue
+                ol, or_, nv = ori
+                if pat_has_primitive_ks(ol, teids) or pat_has_primitive_ks(or_, teids):
+                    continue
+                nk_str = eq_key_str(ol, or_)
+                if nk_str == ok_str:
+                    continue
+                if nk_str in seen_sr or nk_str in seen_bal:
+                    alive[i] = False
+                    seen_sr.pop(ok_str, None)
+                    deleted_keys.add(ok_str)
+                    action_counts["DELETE_EQUIVALENT"] += 1
+                    decision_log.append({
+                        "phase": "phase1_inter_reduce_sr",
+                        "action": "DELETE_EQUIVALENT",
+                        "kind": "sr",
+                        "orig_is_base": bool(ok_pair in bkeys),
+                        "orig_lhs": l,
+                        "orig_rhs": r,
+                        "epistemic_status": "THEOREM_REMOVED_DERIVABLE",
+                        "left_trace": tl,
+                        "right_trace": tr,
+                        "oriented_lhs": ol,
+                        "oriented_rhs": or_,
+                        "matched_pool": "sr" if nk_str in seen_sr else "bal",
+                    })
+                    changed = True
+                    continue
+                if nk_str in deleted_keys:
+                    skipped_reintro_same_cycle += 1
+                    continue
+                st_v, _ = verify_open_equiv_db(
+                    ol,
+                    or_,
+                    ldb,
+                    max_steps=int(verify_max_steps),
+                    max_depth=int(verify_max_depth),
+                    max_ops=int(verify_max_ops),
+                    stats=vstats["phase1_sr_verify"],
+                )
+                rev_vcounts[st_v.value] += 1
+                if st_v != VerifyStatus.PROVED:
+                    action_counts["MODIFY_UNPROVED_SKIP"] += 1
+                    continue
+                lsz, rsz = int(_psize(ol)), int(_psize(or_))
+                rev_parents = _collect_rev_parents(l, r, tl, tr)
+                lvars, rvars = pat_vars(ol), pat_vars(or_)
+                nd = dict(items[i])
+                nd.update({
+                    "lhs": ol,
+                    "rhs": or_,
+                    "nvars": int(nv),
+                    "lhs_size": lsz,
+                    "rhs_size": rsz,
+                    "all_vars_retained": bool(lvars == rvars),
+                    "is_nonlinear": bool(_is_nonlinear(ol)),
+                    "var_headed_lhs": bool(_leftmost_head(ol) is None),
+                    "status": VerifyStatus.PROVED.value,
+                    "revised": True,
+                    "revision_parents": rev_parents,
+                    "parent_laws": rev_parents,
+                })
+                seen_sr.pop(ok_str, None)
+                if rsz < lsz:
+                    nd["tier"] = "unified_reducing"
+                    items[i] = nd
+                    pairs[i] = (ol, or_)
+                    seen_sr[nk_str] = i
+                    by_key, wild = build_rule_index(pairs)
+                    act_name = "MODIFY_SR_TO_SR"
+                else:
+                    nd["tier"] = "unified_balanced"
+                    alive[i] = False
+                    seen_bal[nk_str] = nd
+                    act_name = "MODIFY_SR_TO_BAL"
+                action_counts[act_name] += 1
+                decision_log.append({
+                    "phase": "phase1_inter_reduce_sr",
+                    "action": act_name,
+                    "kind": "sr",
+                    "orig_is_base": bool(ok_pair in bkeys),
+                    "orig_lhs": l,
+                    "orig_rhs": r,
+                    "new_lhs": ol,
+                    "new_rhs": or_,
+                    "new_nvars": int(nv),
+                    "epistemic_status": "THEOREM_MODIFIED_REPRESENTATION",
+                    "left_trace": tl,
+                    "right_trace": tr,
+                    "revision_parents": rev_parents,
+                })
+                changed = True
+            if not changed:
+                break
+
+        # Phase 1b: Normalize balanced laws against the frozen post-Phase-1a reducing set
+        kept_sr = [items[i] for i in range(len(items)) if alive[i]]
+        sr_pairs = [(d["lhs"], d["rhs"]) for d in kept_sr]
+        sr_idx = build_rule_index(sr_pairs) if sr_pairs else None
+        sr_keys = {eq_key_str(d["lhs"], d["rhs"]) for d in kept_sr}
+        bal_alive_map = dict(seen_bal)
+        bal_order = sorted(seen_bal.values(), key=lambda x: _revision_law_sort_key(x, bkeys))
+        promoted_sr = []
+        promoted_sr_keys = set()
+
+        for d in bal_order:
+            l, r = d["lhs"], d["rhs"]
+            ok_pair = _eq_key_pair(l, r)
+            ok_str = eq_key_str(l, r)
+            if ok_str not in bal_alive_map:
+                continue
+            if sr_pairs:
+                ln, tl_raw = rewrite_with_trace(l, sr_pairs, max_steps=int(max_rw_steps), rule_index=sr_idx)
+                rn, tr_raw = rewrite_with_trace(r, sr_pairs, max_steps=int(max_rw_steps), rule_index=sr_idx)
+            else:
+                ln, rn, tl_raw, tr_raw = l, r, [], []
+            if not tl_raw and not tr_raw:
+                continue
+            tl = _embed_rewrite_steps(l, tl_raw, sr_pairs)
+            tr = _embed_rewrite_steps(r, tr_raw, sr_pairs)
+            if ln == rn:
+                bal_alive_map.pop(ok_str, None)
+                deleted_keys.add(ok_str)
+                action_counts["DELETE_JOINABLE"] += 1
+                decision_log.append({
+                    "phase": "phase1_inter_reduce_bal",
+                    "action": "DELETE_JOINABLE",
+                    "kind": "bal",
+                    "orig_is_base": bool(ok_pair in bkeys),
+                    "orig_lhs": l,
+                    "orig_rhs": r,
+                    "epistemic_status": "THEOREM_REMOVED_DERIVABLE",
+                    "left_trace": tl,
+                    "right_trace": tr,
+                    "meeting_term": ln,
+                })
+                continue
+            ori = _orient_law(ln, rn)
+            if ori is None:
+                continue
+            ol, or_, nv = ori
+            if pat_has_primitive_ks(ol, teids) or pat_has_primitive_ks(or_, teids):
+                continue
+            nk_str = eq_key_str(ol, or_)
+            if nk_str == ok_str:
+                continue
+            if nk_str in sr_keys or nk_str in promoted_sr_keys or nk_str in bal_alive_map:
+                bal_alive_map.pop(ok_str, None)
+                deleted_keys.add(ok_str)
+                action_counts["DELETE_EQUIVALENT"] += 1
+                decision_log.append({
+                    "phase": "phase1_inter_reduce_bal",
+                    "action": "DELETE_EQUIVALENT",
+                    "kind": "bal",
+                    "orig_is_base": bool(ok_pair in bkeys),
+                    "orig_lhs": l,
+                    "orig_rhs": r,
+                    "epistemic_status": "THEOREM_REMOVED_DERIVABLE",
+                    "left_trace": tl,
+                    "right_trace": tr,
+                    "oriented_lhs": ol,
+                    "oriented_rhs": or_,
+                })
+                continue
+            if nk_str in deleted_keys:
+                skipped_reintro_same_cycle += 1
+                continue
+            st_v, _ = verify_open_equiv_db(
+                ol,
+                or_,
+                ldb,
+                max_steps=int(verify_max_steps),
+                max_depth=int(verify_max_depth),
+                max_ops=int(verify_max_ops),
+                stats=vstats["phase1_bal_verify"],
+            )
+            rev_vcounts[st_v.value] += 1
+            if st_v != VerifyStatus.PROVED:
+                action_counts["MODIFY_UNPROVED_SKIP"] += 1
+                continue
+            lsz, rsz = int(_psize(ol)), int(_psize(or_))
+            rev_parents = _collect_rev_parents(l, r, tl, tr)
+            lvars, rvars = pat_vars(ol), pat_vars(or_)
+            nd = dict(d)
+            nd.update({
+                "lhs": ol,
+                "rhs": or_,
+                "nvars": int(nv),
+                "lhs_size": lsz,
+                "rhs_size": rsz,
+                "all_vars_retained": bool(lvars == rvars),
+                "is_nonlinear": bool(_is_nonlinear(ol)),
+                "var_headed_lhs": bool(_leftmost_head(ol) is None),
+                "status": VerifyStatus.PROVED.value,
+                "revised": True,
+                "revision_parents": rev_parents,
+                "parent_laws": rev_parents,
+            })
+            bal_alive_map.pop(ok_str, None)
+            if rsz < lsz:
+                nd["tier"] = "unified_reducing"
+                promoted_sr.append(nd)
+                promoted_sr_keys.add(nk_str)
+                act_name = "MODIFY_BAL_TO_SR"
+            else:
+                nd["tier"] = "unified_balanced"
+                bal_alive_map[nk_str] = nd
+                act_name = "MODIFY_BAL_TO_BAL"
+            action_counts[act_name] += 1
+            decision_log.append({
+                "phase": "phase1_inter_reduce_bal",
+                "action": act_name,
+                "kind": "bal",
+                "orig_is_base": bool(ok_pair in bkeys),
+                "orig_lhs": l,
+                "orig_rhs": r,
+                "new_lhs": ol,
+                "new_rhs": or_,
+                "new_nvars": int(nv),
+                "epistemic_status": "THEOREM_MODIFIED_REPRESENTATION",
+                "left_trace": tl,
+                "right_trace": tr,
+                "revision_parents": rev_parents,
+            })
+
+        kept_sr.extend(promoted_sr)
+        kept_bal = sorted(bal_alive_map.values(), key=lambda x: _revision_law_sort_key(x, bkeys))
+        t_p1_sec = time.perf_counter() - t_p1
+
+        # Phase 2: Sequential bounded entailment over derived laws (largest-first)
+        t_p2 = time.perf_counter()
+        ent_mode = "3_valued_with_cm" if bool(phase2_enable_cm) else "2_valued_bounded_no_cm"
+        new_dorm_sr = []
+        new_dorm_bal = []
+        phase2_deferred = 0
+        if enable_phase2:
+            all_active = [("sr", d) for d in kept_sr] + [("bal", d) for d in kept_bal]
+            all_active.sort(key=lambda x: _revision_law_sort_key(x[1], bkeys))
+            act_alive = [True] * len(all_active)
+            cand_indices = [
+                i for i in range(len(all_active) - 1, -1, -1)
+                if _eq_key_pair(all_active[i][1]["lhs"], all_active[i][1]["rhs"]) not in bkeys
+            ]
+            if phase2_max_cands is not None and len(cand_indices) > int(phase2_max_cands):
+                phase2_deferred = int(len(cand_indices) - int(phase2_max_cands))
+                cand_indices = cand_indices[:int(phase2_max_cands)]
+            for idx in cand_indices:
+                kind, d = all_active[idx]
+                l, r = d["lhs"], d["rhs"]
+                ks = eq_key_str(l, r)
+                r_oth = [
+                    (all_active[j][1]["lhs"], all_active[j][1]["rhs"])
+                    for j in range(len(all_active))
+                    if j != idx and act_alive[j] and all_active[j][0] == "sr"
+                ]
+                b_oth = [
+                    (all_active[j][1]["lhs"], all_active[j][1]["rhs"])
+                    for j in range(len(all_active))
+                    if j != idx and act_alive[j] and all_active[j][0] == "bal"
+                ]
+                res = check_equational_entailment(
+                    l,
+                    r,
+                    r_oth,
+                    b_oth,
+                    lemma_db=ldb,
+                    max_nodes=int(phase2_max_nodes),
+                    max_term_size=int(phase2_max_term_size),
+                    fwd_rewrite_steps=int(max_rw_steps),
+                    allow_expanding_steps=False,
+                    enable_countermodel=bool(phase2_enable_cm),
+                    max_rules_touching_sk_reinterp=int(max_rules_touching_sk_reinterp),
+                    enable_finite_magma_2=bool(enable_finite_magma_2),
+                    stats=vstats["phase2_entailment"],
+                )
+                hc = int(hit_map.get(ks, 0))
+                st_e = res["status"]
+                if st_e == "ENTAILED_VERIFIED":
+                    all_oth = r_oth + b_oth
+                    lsteps = _embed_entail_steps(res["left_steps"], all_oth)
+                    rsteps = _embed_entail_steps(res["right_steps"], all_oth)
+                    n_steps = len(lsteps) + len(rsteps)
+                    if hc > 0:
+                        act_name = "MAINTAIN_ENTAILED_SHORTCUT"
+                        ep_st = "THEOREM_MAINTAINED"
+                    elif n_steps <= int(short_entail_steps):
+                        act_name = "DELETE_ENTAILED_SHORT"
+                        ep_st = "THEOREM_REMOVED_DERIVABLE"
+                        act_alive[idx] = False
+                        deleted_keys.add(ks)
+                    else:
+                        act_name = "DEACTIVATE_ENTAILED_COSTLY"
+                        ep_st = "THEOREM_DEACTIVATED_DERIVABLE"
+                        act_alive[idx] = False
+                        if kind == "sr":
+                            new_dorm_sr.append(d)
+                        else:
+                            new_dorm_bal.append(d)
+                    action_counts[act_name] += 1
+                    decision_log.append({
+                        "phase": "phase2_entailment",
+                        "entailment_mode": ent_mode,
+                        "action": act_name,
+                        "kind": kind,
+                        "orig_lhs": l,
+                        "orig_rhs": r,
+                        "online_hit_count": hc,
+                        "entailment_status": st_e,
+                        "epistemic_status": ep_st,
+                        "entailment_steps": int(n_steps),
+                        "meeting_term": res["meeting_term"],
+                        "left_steps": lsteps,
+                        "right_steps": rsteps,
+                    })
+                elif st_e == "NOT_ENTAILED_ESTABLISHED":
+                    action_counts["MAINTAIN_INDEPENDENT_CM"] += 1
+                    decision_log.append({
+                        "phase": "phase2_entailment",
+                        "entailment_mode": ent_mode,
+                        "action": "MAINTAIN_INDEPENDENT_CM",
+                        "kind": kind,
+                        "orig_lhs": l,
+                        "orig_rhs": r,
+                        "online_hit_count": hc,
+                        "entailment_status": st_e,
+                        "epistemic_status": "THEOREM_MAINTAINED",
+                        "countermodel": res["countermodel"],
+                    })
+                else:
+                    act_name = "MAINTAIN_UNESTABLISHED_3VAL" if phase2_enable_cm else "MAINTAIN_NOT_PROVED_ENTAILED_2VAL"
+                    action_counts[act_name] += 1
+                    decision_log.append({
+                        "phase": "phase2_entailment",
+                        "entailment_mode": ent_mode,
+                        "action": act_name,
+                        "kind": kind,
+                        "orig_lhs": l,
+                        "orig_rhs": r,
+                        "online_hit_count": hc,
+                        "entailment_status": st_e,
+                        "epistemic_status": "THEOREM_MAINTAINED",
+                    })
+            kept_sr = [all_active[i][1] for i in range(len(all_active)) if act_alive[i] and all_active[i][0] == "sr"]
+            kept_bal = [all_active[i][1] for i in range(len(all_active)) if act_alive[i] and all_active[i][0] == "bal"]
+        t_p2_sec = time.perf_counter() - t_p2
+
+        # Phase 3: Endogenous dormant buffer review (reactivate if derivation lost or provides observed shortcut)
+        t_p3 = time.perf_counter()
+        act_keys = {eq_key_str(d["lhs"], d["rhs"]) for d in (kept_sr + kept_bal)}
+        final_dorm_sr = list(new_dorm_sr)
+        final_dorm_bal = list(new_dorm_bal)
+        dorm_keys = {eq_key_str(d["lhs"], d["rhs"]) for d in (final_dorm_sr + final_dorm_bal)}
+        sr_pairs_p3 = [(d["lhs"], d["rhs"]) for d in kept_sr]
+        bal_pairs_p3 = [(d["lhs"], d["rhs"]) for d in kept_bal]
+        sr_idx_p3 = build_rule_index(sr_pairs_p3) if sr_pairs_p3 else None
+        n_teids = len(teids)
+        valid_obs = [t for t in observed_terms if self._tree_max_tool_idx(t) < n_teids]
+
+        for kind, d in [("sr", x) for x in init_dorm_sr] + [("bal", x) for x in init_dorm_bal]:
+            l, r = d["lhs"], d["rhs"]
+            ks = eq_key_str(l, r)
+            if ks in act_keys or ks in dorm_keys:
+                action_counts["DORMANT_ALREADY_PRESENT"] += 1
+                decision_log.append({
+                    "phase": "phase3_dormant_review",
+                    "action": "DORMANT_ALREADY_PRESENT",
+                    "kind": kind,
+                    "orig_lhs": l,
+                    "orig_rhs": r,
+                    "epistemic_status": "THEOREM_MAINTAINED",
+                })
+                continue
+            if ks in deleted_keys:
+                action_counts["DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE"] += 1
+                decision_log.append({
+                    "phase": "phase3_dormant_review",
+                    "action": "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE",
+                    "kind": kind,
+                    "orig_lhs": l,
+                    "orig_rhs": r,
+                    "epistemic_status": "THEOREM_REMOVED_DERIVABLE",
+                })
+                continue
+            res = check_equational_entailment(
+                l,
+                r,
+                sr_pairs_p3,
+                bal_pairs_p3,
+                lemma_db=ldb,
+                max_nodes=int(phase2_max_nodes),
+                max_term_size=int(phase2_max_term_size),
+                fwd_rewrite_steps=int(max_rw_steps),
+                allow_expanding_steps=False,
+                enable_countermodel=False,
+                stats=vstats["phase3_dormant"],
+            )
+            if res["status"] != "ENTAILED_VERIFIED":
+                if kind == "sr":
+                    kept_sr.append(d)
+                    sr_pairs_p3.append((l, r))
+                    sr_idx_p3 = build_rule_index(sr_pairs_p3)
+                else:
+                    kept_bal.append(d)
+                    bal_pairs_p3.append((l, r))
+                act_keys.add(ks)
+                action_counts["REACTIVATE_NOT_ENTAILED"] += 1
+                decision_log.append({
+                    "phase": "phase3_dormant_review",
+                    "entailment_mode": "2_valued_bounded_no_cm",
+                    "action": "REACTIVATE_NOT_ENTAILED",
+                    "kind": kind,
+                    "orig_lhs": l,
+                    "orig_rhs": r,
+                    "epistemic_status": "THEOREM_MAINTAINED",
+                })
+                continue
+            all_cur = sr_pairs_p3 + bal_pairs_p3
+            lsteps = _embed_entail_steps(res["left_steps"], all_cur)
+            rsteps = _embed_entail_steps(res["right_steps"], all_cur)
+            n_steps = len(lsteps) + len(rsteps)
+            if n_steps <= int(short_entail_steps):
+                deleted_keys.add(ks)
+                action_counts["DORMANT_DELETE_NOW_SHORT"] += 1
+                decision_log.append({
+                    "phase": "phase3_dormant_review",
+                    "entailment_mode": "2_valued_bounded_no_cm",
+                    "action": "DORMANT_DELETE_NOW_SHORT",
+                    "kind": kind,
+                    "orig_lhs": l,
+                    "orig_rhs": r,
+                    "epistemic_status": "THEOREM_REMOVED_DERIVABLE",
+                    "entailment_steps": int(n_steps),
+                    "meeting_term": res["meeting_term"],
+                    "left_steps": lsteps,
+                    "right_steps": rsteps,
+                })
+                continue
+            shortcut_hit = None
+            if kind == "sr" and valid_obs:
+                single_r = [(l, r)]
+                for ot in valid_obs:
+                    rw_d, td = rewrite_with_trace(ot, single_r, max_steps=1)
+                    if td and _psize(rw_d) < _psize(ot):
+                        rw_a, _ = (
+                            rewrite_with_trace(ot, sr_pairs_p3, max_steps=int(max_rw_steps), rule_index=sr_idx_p3)
+                            if sr_pairs_p3
+                            else (ot, [])
+                        )
+                        if _psize(rw_d) < _psize(rw_a):
+                            shortcut_hit = (ot, rw_d, rw_a)
+                            break
+            if shortcut_hit is not None:
+                kept_sr.append(d)
+                sr_pairs_p3.append((l, r))
+                sr_idx_p3 = build_rule_index(sr_pairs_p3)
+                act_keys.add(ks)
+                action_counts["REACTIVATE_OBSERVED_SHORTCUT"] += 1
+                decision_log.append({
+                    "phase": "phase3_dormant_review",
+                    "action": "REACTIVATE_OBSERVED_SHORTCUT",
+                    "kind": kind,
+                    "orig_lhs": l,
+                    "orig_rhs": r,
+                    "epistemic_status": "THEOREM_MAINTAINED",
+                    "trigger_term": shortcut_hit[0],
+                    "dormant_rewritten": shortcut_hit[1],
+                    "active_rewritten": shortcut_hit[2],
+                })
+            else:
+                if kind == "sr":
+                    final_dorm_sr.append(d)
+                else:
+                    final_dorm_bal.append(d)
+                dorm_keys.add(ks)
+                action_counts["DORMANT_KEEP"] += 1
+                decision_log.append({
+                    "phase": "phase3_dormant_review",
+                    "entailment_mode": "2_valued_bounded_no_cm",
+                    "action": "DORMANT_KEEP",
+                    "kind": kind,
+                    "orig_lhs": l,
+                    "orig_rhs": r,
+                    "epistemic_status": "THEOREM_DEACTIVATED_DERIVABLE",
+                    "entailment_steps": int(n_steps),
+                    "meeting_term": res["meeting_term"],
+                    "left_steps": lsteps,
+                    "right_steps": rsteps,
+                })
+        t_p3_sec = time.perf_counter() - t_p3
+
+        kept_sr.sort(key=lambda x: _revision_law_sort_key(x, bkeys))
+        kept_bal.sort(key=lambda x: _revision_law_sort_key(x, bkeys))
+        final_dorm_sr.sort(key=lambda x: _revision_law_sort_key(x, bkeys))
+        final_dorm_bal.sort(key=lambda x: _revision_law_sort_key(x, bkeys))
+        out_sr_keys = [eq_key_str(d["lhs"], d["rhs"]) for d in kept_sr]
+        out_bal_keys = [eq_key_str(d["lhs"], d["rhs"]) for d in kept_bal]
+        out_dorm_sr_keys = [eq_key_str(d["lhs"], d["rhs"]) for d in final_dorm_sr]
+        out_dorm_bal_keys = [eq_key_str(d["lhs"], d["rhs"]) for d in final_dorm_bal]
+
+        tot_calls = sum(int(v["calls"]) for v in vstats.values())
+        tot_steps = sum(int(v["db_steps"]) for v in vstats.values())
+        tot_ops = sum(int(v["db_ops"]) for v in vstats.values())
+        t_total = time.perf_counter() - t_start
+        rev_5 = _status_5key(rev_vcounts)
+        if accumulate_ledger:
+            self.revision_cycles_count += 1
+            self.revision_verifier_calls += int(tot_calls)
+            self.revision_verifier_db_steps += int(tot_steps)
+            self.revision_verifier_db_ops += int(tot_ops)
+            self.revision_conjectures_tested += int(rev_5["tested"])
+            self.revision_conjectures_proved += int(rev_5["proved"])
+            self.revision_conjectures_refuted += int(rev_5["refuted"])
+            self.revision_conjectures_invalid += int(rev_5["invalid"])
+            self.revision_conjectures_unresolved += int(rev_5["unresolved"])
+            self.revision_wall_sec += float(t_total)
+
+        del_cnt = int(
+            action_counts["DELETE_JOINABLE"]
+            + action_counts["DELETE_EQUIVALENT"]
+            + action_counts["DELETE_ENTAILED_SHORT"]
+            + action_counts["DORMANT_DELETE_NOW_SHORT"]
+        )
+        mod_cnt = int(
+            action_counts["MODIFY_SR_TO_SR"]
+            + action_counts["MODIFY_SR_TO_BAL"]
+            + action_counts["MODIFY_BAL_TO_SR"]
+            + action_counts["MODIFY_BAL_TO_BAL"]
+        )
+        deact_cnt = int(action_counts["DEACTIVATE_ENTAILED_COSTLY"])
+        react_cnt = int(action_counts["REACTIVATE_NOT_ENTAILED"] + action_counts["REACTIVATE_OBSERVED_SHORTCUT"])
+        maint_unchanged = int(len((init_sr_keys | init_bal_keys) & (set(out_sr_keys) | set(out_bal_keys))))
+
+        operational_state = {
+            "active_reducing": kept_sr,
+            "active_balanced": kept_bal,
+            "dormant_reducing": final_dorm_sr,
+            "dormant_balanced": final_dorm_bal,
+            "tool_eids": list(teids),
+        }
+        audit_record = {
+            "entailment_mode": ent_mode,
+            "max_rw_steps": int(max_rw_steps),
+            "tool_eids": list(teids),
+            "base_keys_count": int(len(bkeys)),
+            "input_sr": [[d["lhs"], d["rhs"]] for d in init_sr],
+            "input_bal": [[d["lhs"], d["rhs"]] for d in init_bal],
+            "input_dorm_sr": [[d["lhs"], d["rhs"]] for d in init_dorm_sr],
+            "input_dorm_bal": [[d["lhs"], d["rhs"]] for d in init_dorm_bal],
+            "output_sr_keys": out_sr_keys,
+            "output_bal_keys": out_bal_keys,
+            "output_dorm_sr_keys": out_dorm_sr_keys,
+            "output_dorm_bal_keys": out_dorm_bal_keys,
+            "deleted_keys": sorted(deleted_keys),
+            "skipped_reintro_same_cycle": int(skipped_reintro_same_cycle),
+            "decision_log": decision_log,
+            "action_counts": {str(k): int(v) for k, v in sorted(action_counts.items())},
+            "summary_counts": {
+                "maintain": maint_unchanged,
+                "delete": del_cnt,
+                "modify": mod_cnt,
+                "deactivate": deact_cnt,
+                "reactivate": react_cnt,
+                "dormant_keep": int(action_counts["DORMANT_KEEP"]),
+                "dormant_already_present": int(action_counts["DORMANT_ALREADY_PRESENT"]),
+                "phase2_deferred_budget": int(phase2_deferred),
+                "phase2_maintain_shortcut": int(action_counts["MAINTAIN_ENTAILED_SHORTCUT"]),
+                "phase2_maintain_independent_cm": int(action_counts["MAINTAIN_INDEPENDENT_CM"]),
+                "phase2_maintain_unestablished_3val": int(action_counts["MAINTAIN_UNESTABLISHED_3VAL"]),
+                "phase2_maintain_not_proved_2val": int(action_counts["MAINTAIN_NOT_PROVED_ENTAILED_2VAL"]),
+            },
+            "revision_5key": rev_5,
+            "cost_ledger": {
+                "sk_eval_allocs": int((self.exec_allocs + self.theory_allocs) - allocs_before),
+                "sk_unique_evals_delta": int(self.unique_eval_calls - evals_before),
+                "verifier_calls_total": int(tot_calls),
+                "verifier_db_steps_total": int(tot_steps),
+                "verifier_db_ops_total": int(tot_ops),
+                "verifier_breakdown": vstats,
+                "phase1_wall_sec": round(t_p1_sec, 4),
+                "phase2_wall_sec": round(t_p2_sec, 4),
+                "phase3_wall_sec": round(t_p3_sec, 4),
+                "total_wall_sec": round(t_total, 4),
+                "accounting_boundary": _accounting_boundary(self.cfg.charge_theory_to_budget),
+            },
+        }
+        return operational_state, audit_record
 
     def discover_scoped_knowledge(
         self,
@@ -6331,7 +7767,21 @@ class ProtoMindCore:
             "online_endo_state": None if self._online_endo_state is None else self._online_endo_state.to_dict(),
             "online_carried_red": list(self._online_carried_red),
             "online_carried_bal": list(self._online_carried_bal),
+            "online_dormant_red": list(self._online_dormant_red),
+            "online_dormant_bal": list(self._online_dormant_bal),
             "online_carried_teids": [int(e) for e in self._online_carried_teids],
+            "online_law_hit_counts": {str(k): int(v) for k, v in sorted(self.online_law_hit_counts.items())},
+            "online_revision_audit": list(self.online_revision_audit),
+            "revision_cycles_count": int(self.revision_cycles_count),
+            "revision_verifier_calls": int(self.revision_verifier_calls),
+            "revision_verifier_db_steps": int(self.revision_verifier_db_steps),
+            "revision_verifier_db_ops": int(self.revision_verifier_db_ops),
+            "revision_conjectures_tested": int(self.revision_conjectures_tested),
+            "revision_conjectures_proved": int(self.revision_conjectures_proved),
+            "revision_conjectures_refuted": int(self.revision_conjectures_refuted),
+            "revision_conjectures_invalid": int(self.revision_conjectures_invalid),
+            "revision_conjectures_unresolved": int(self.revision_conjectures_unresolved),
+            "revision_wall_sec": float(self.revision_wall_sec),
             "online_law_snapshots": list(self.online_law_snapshots),
             "online_trace_records": list(self.online_trace_records),
             "online_law_hits": int(self.online_law_hits),
@@ -6422,7 +7872,21 @@ class ProtoMindCore:
         obj._online_endo_state = None if oes is None else PersistentEndoState.from_dict(oes)
         obj._online_carried_red = list(data.get("online_carried_red", []))
         obj._online_carried_bal = list(data.get("online_carried_bal", []))
+        obj._online_dormant_red = list(data.get("online_dormant_red", []))
+        obj._online_dormant_bal = list(data.get("online_dormant_bal", []))
         obj._online_carried_teids = [int(e) for e in data.get("online_carried_teids", [])]
+        obj.online_law_hit_counts = {str(k): int(v) for k, v in data.get("online_law_hit_counts", {}).items()}
+        obj.online_revision_audit = list(data.get("online_revision_audit", []))
+        obj.revision_cycles_count = int(data.get("revision_cycles_count", 0))
+        obj.revision_verifier_calls = int(data.get("revision_verifier_calls", 0))
+        obj.revision_verifier_db_steps = int(data.get("revision_verifier_db_steps", 0))
+        obj.revision_verifier_db_ops = int(data.get("revision_verifier_db_ops", 0))
+        obj.revision_conjectures_tested = int(data.get("revision_conjectures_tested", 0))
+        obj.revision_conjectures_proved = int(data.get("revision_conjectures_proved", 0))
+        obj.revision_conjectures_refuted = int(data.get("revision_conjectures_refuted", 0))
+        obj.revision_conjectures_invalid = int(data.get("revision_conjectures_invalid", 0))
+        obj.revision_conjectures_unresolved = int(data.get("revision_conjectures_unresolved", 0))
+        obj.revision_wall_sec = float(data.get("revision_wall_sec", 0.0))
         obj.online_law_snapshots = list(data.get("online_law_snapshots", []))
         obj.online_trace_records = list(data.get("online_trace_records", []))
         obj.online_law_hits = int(data.get("online_law_hits", 0))
