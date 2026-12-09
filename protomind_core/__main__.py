@@ -1,4 +1,4 @@
-"""Minimal standalone CLI for running ProtoMindCore v1.2.0 without any fkc* code."""
+"""Minimal standalone CLI for running ProtoMindCore v1.3.0 without any fkc* code."""
 
 import argparse
 from . import CoreConfig, ProtoMindCore, __version__, dumps_strict_json
@@ -12,7 +12,11 @@ def main():
     ap.add_argument("--policy", choices=("uniform", "survival", "hindsight"), default="survival")
     ap.add_argument("--no-retain", action="store_true")
     ap.add_argument("--online-law-feedback", action="store_true")
-    ap.add_argument("--law-source", choices=("endogenous", "batch"), default="endogenous")
+    ap.add_argument(
+        "--law-source",
+        choices=("endogenous_incremental", "endogenous", "batch"),
+        default="endogenous_incremental",
+    )
     ap.add_argument("--checkpoint-out", type=str, default=None)
     args = ap.parse_args()
 

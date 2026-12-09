@@ -1,28 +1,39 @@
-"""ProtoMindCore v1.1.0 — Standalone autonomous knowledge expansion Core.
+"""ProtoMindCore v1.3.0 — Standalone autonomous knowledge expansion Core.
 
 Operates strictly inside pure {S, K} combinatory logic with ZERO imports from
 any fkc* research phase and ZERO exposure to evaluator panels or target sets.
 
-Upgrades in v1.1.0:
-- Hardened 4-valued verification (`PROVED`, `REFUTED`, `INVALID_EVIDENCE`, `UNRESOLVED`).
+Upgrades through v1.3.0:
+- Hardened 4-valued verification (`PROVED`, `REFUTED`, `INVALID_EVIDENCE`, `UNRESOLVED`)
+  with opaque `VerifyCache`, full `lemma_db` closedness/shape validation (m-C),
+  and configurable `max_depth=512` / iterative `whnf` (D1).
 - Three first-class exploration policies under strict allocation parity:
-  - `survival` (v1.1.0 default): goal-free normalization-survival reinforcement
+  - `survival` (default): goal-free normalization-survival reinforcement
     (`c_marg + w_stk * c_stk`, zero goal sampling or goal tables).
-  - `uniform` (v1.0.0 baseline): fixed uniform legal-action sampling.
+  - `uniform`: fixed uniform legal-action sampling.
   - `hindsight`: goal-conditioned backoff table sampling.
 - Cross-period policy retention (`policy_retain=True`, `policy_retain_decay=0.5`,
   sparse pruning `< policy_prune_threshold`) with lossless JSON checkpointing and
   explicit end-of-period partial-batch flush (`flush_final_batch=True`).
-- Optional online verified-law feedback (`online_law_feedback=True`, with optional
-  `charge_theory_to_budget=True` for strict total-allocation parity) emitting
-  independently verifiable contextual `RewriteTrace` records.
-- Structured multi-category `cost_ledger` (exec allocs, policy updates/ops/wall,
-  verification calls/wall, theory allocs/wall, rewrite attempts/wall, compilation).
+- Endogenous knowledge extraction (`extract_endogenous_knowledge`) with before/after
+  delta counters for `sk_eval_allocs` and `sk_unique_evals_delta` (m-A).
+- Persistent incremental endogenous extraction (`PersistentEndoState`) tracking
+  active-shortest vs superseded ground equivalences, provenance (`carried_over`,
+  `from_new_experience`, `retroactive_old_experience`), and reused verified evidence.
+- Knowledge-from-knowledge derivation (`derive_knowledge_from_knowledge`: `erase_lift`,
+  `law_lgg`, `crit_pair`) and deductive ground-equivalence explanation tracing
+  (`explain_ground_eq_with_traces`).
+- Optional online verified-law feedback (`online_law_feedback=True`, sources:
+  `endogenous_incremental`, `endogenous`, `batch`) emitting independently verifiable
+  contextual `RewriteTrace` records.
+- Complete multi-category `cost_ledger` including itemized batch `discover_laws`
+  verifier calls / `db_steps` / `db_ops` / wall times / JSON bytes (D2).
 """
 
 from collections import Counter
 from dataclasses import dataclass, field
 import hashlib
+import heapq
 import random
 import time
 
@@ -41,6 +52,7 @@ from .sk_engine import (
     key_to_json,
 )
 from .verifier import (
+    VerifyCache,
     VerifyStatus,
     classify_law_weak_vs_ext,
     dumps_strict_json,
@@ -94,7 +106,7 @@ class CoreConfig:
         }
     )
     online_law_feedback: bool = False
-    law_feedback_source: str = "batch"  # "batch" | "endogenous" | "none"
+    law_feedback_source: str = "batch"  # "batch" | "endogenous" | "endogenous_incremental" | "none"
     charge_theory_to_budget: bool = False
     law_refresh_periods: list = field(default_factory=lambda: [2, 4, 6])
     online_law_max_tools_2var: int = 12
@@ -402,10 +414,1028 @@ def _replace_at(expr, path, val):
     return [expr[0], _replace_at(expr[1], path[1:], val)]
 
 
-class ProtoMindCore:
-    """Versioned standalone autonomous knowledge expansion Core (v1.2.0)."""
+# ---------------------------------------------------------------------------
+# Shared pattern generalization, unification, persistent extraction & proof
+# ---------------------------------------------------------------------------
 
-    VERSION = "1.2.0"
+def _pat_subs(p):
+    s = {}
+
+    def w(t):
+        k = _stable_pat_key(t)
+        if k not in s:
+            s[k] = t
+        if isinstance(t, list) and len(t) == 2 and t[0] != "V":
+            w(t[0])
+            w(t[1])
+
+    w(p)
+    return s
+
+
+def _rep_all(p, tk, rv):
+    if _stable_pat_key(p) == tk:
+        return rv
+    if isinstance(p, list) and len(p) == 2 and p[0] != "V":
+        return [_rep_all(p[0], tk, rv), _rep_all(p[1], tk, rv)]
+    return p
+
+
+def _leaf_paths(p, pfx=()):
+    if type(p) is int:
+        return [(pfx, p)]
+    if isinstance(p, list) and len(p) == 2 and p[0] != "V":
+        return _leaf_paths(p[0], pfx + (0,)) + _leaf_paths(p[1], pfx + (1,))
+    return []
+
+
+def _has_var(p):
+    if isinstance(p, list) and len(p) == 2:
+        return p[0] == "V" or _has_var(p[0]) or _has_var(p[1])
+    return False
+
+
+def _const_paths(p, pfx=()):
+    if type(p) is int:
+        return [(pfx, p)]
+    if isinstance(p, list) and len(p) == 2 and p[0] != "V":
+        out = []
+        if not _has_var(p):
+            out.append((pfx, p))
+        out.extend(_const_paths(p[0], pfx + (0,)))
+        out.extend(_const_paths(p[1], pfx + (1,)))
+        return out
+    return []
+
+
+def _rep_path(p, pth, rv):
+    if not pth:
+        return rv
+    if pth[0] == 0:
+        return [_rep_path(p[0], pth[1:], rv), p[1]]
+    return [p[0], _rep_path(p[1], pth[1:], rv)]
+
+
+def _is_nonlinear(p):
+    seen = set()
+    stk = [p]
+    while stk:
+        c = stk.pop()
+        if isinstance(c, list) and len(c) == 2:
+            if c[0] == "V":
+                v = c[1]
+                if v in seen:
+                    return True
+                seen.add(v)
+            else:
+                stk.append(c[0])
+                stk.append(c[1])
+    return False
+
+
+def _skel(p, d=2):
+    if d == 0:
+        return "*"
+    if isinstance(p, list) and len(p) == 2 and p[0] != "V":
+        return f"({_skel(p[0], d - 1)},{_skel(p[1], d - 1)})"
+    return "A"
+
+
+def _lgg_pair(a, b):
+    env = {}
+    nxt = [0]
+
+    def go(x, y):
+        if x == y:
+            return x
+        if (
+            isinstance(x, list) and len(x) == 2 and x[0] != "V"
+            and isinstance(y, list) and len(y) == 2 and y[0] != "V"
+        ):
+            return [go(x[0], y[0]), go(x[1], y[1])]
+        kk = (_stable_pat_key(x), _stable_pat_key(y))
+        v = env.get(kk)
+        if v is None:
+            v = nxt[0]
+            nxt[0] += 1
+            env[kk] = v
+        return ["V", v]
+
+    return go(a, b)
+
+
+def _shift_vars(p, off):
+    if type(p) is int:
+        return p
+    if p[0] == "V":
+        return ["V", p[1] + off]
+    return [_shift_vars(p[0], off), _shift_vars(p[1], off)]
+
+
+def _apply_sub(p, sub):
+    if type(p) is int:
+        return p
+    if p[0] == "V":
+        v = p[1]
+        return _apply_sub(sub[v], sub) if v in sub else p
+    return [_apply_sub(p[0], sub), _apply_sub(p[1], sub)]
+
+
+def _occurs_var(v, t, sub):
+    if type(t) is int:
+        return False
+    if t[0] == "V":
+        w = t[1]
+        if w == v:
+            return True
+        return _occurs_var(v, sub[w], sub) if w in sub else False
+    return _occurs_var(v, t[0], sub) or _occurs_var(v, t[1], sub)
+
+
+def _unify_pats(a, b):
+    sub = {}
+    stk = [(a, b)]
+    while stk:
+        x, y = stk.pop()
+        while isinstance(x, list) and x[0] == "V" and x[1] in sub:
+            x = sub[x[1]]
+        while isinstance(y, list) and y[0] == "V" and y[1] in sub:
+            y = sub[y[1]]
+        if x == y:
+            continue
+        if isinstance(x, list) and x[0] == "V":
+            if _occurs_var(x[1], y, sub):
+                return None
+            sub[x[1]] = y
+        elif isinstance(y, list) and y[0] == "V":
+            if _occurs_var(y[1], x, sub):
+                return None
+            sub[y[1]] = x
+        elif isinstance(x, list) and isinstance(y, list):
+            stk.append((x[0], y[0]))
+            stk.append((x[1], y[1]))
+        else:
+            return None
+    return sub
+
+
+def _nonvar_paths(p, pfx=()):
+    if type(p) is int:
+        return [(pfx, p)]
+    if isinstance(p, list) and len(p) == 2 and p[0] != "V":
+        return [(pfx, p)] + _nonvar_paths(p[0], pfx + (0,)) + _nonvar_paths(p[1], pfx + (1,))
+    return []
+
+
+def _pat_to_str_key(p):
+    if type(p) is int:
+        return str(p)
+    if p[0] == "V":
+        return f"v{p[1]}"
+    return f"({_pat_to_str_key(p[0])},{_pat_to_str_key(p[1])})"
+
+
+def _eq_key_pair(l, r):
+    return (_pat_to_str_key(l), _pat_to_str_key(r))
+
+
+def _is_direct_mult(ol, or_):
+    return type(or_) is int and isinstance(ol, list) and type(ol[0]) is int and type(ol[1]) is int
+
+
+def _blank_vcounts():
+    return {"PROVED": 0, "REFUTED": 0, "INVALID_EVIDENCE": 0, "UNRESOLVED": 0}
+
+
+def explain_ground_eq_with_traces(
+    lhs,
+    rhs,
+    rules_2a,
+    rules_2b=None,
+    max_fwd_steps=6,
+    max_bridge_expansions=24,
+    idx_2a=None,
+):
+    """Attempt to deductively join `lhs` and `rhs` using verified rewrite traces.
+
+    `rules_2a` are indexed 0..len(rules_2a)-1; optional balanced `rules_2b` are
+    indexed len(rules_2a)..len(rules_2a)+len(rules_2b)-1.
+    Returns (explained: bool, common_term, trace_l, trace_r) verifiable via
+    `verify_rewrite_trace` against `rules_2a + rules_2b`.
+    """
+    p2a = [(r["lhs"], r["rhs"]) if isinstance(r, dict) else r for r in rules_2a]
+    p2b = [(r["lhs"], r["rhs"]) if isinstance(r, dict) else r for r in (rules_2b or [])]
+    if idx_2a is None and p2a:
+        idx_2a = build_rule_index(p2a)
+
+    nl, tr_l = rewrite_with_trace(lhs, p2a, max_steps=max_fwd_steps, rule_index=idx_2a) if p2a else (lhs, [])
+    nr, tr_r = rewrite_with_trace(rhs, p2a, max_steps=max_fwd_steps, rule_index=idx_2a) if p2a else (rhs, [])
+    if nl == nr:
+        return True, nl, tr_l, tr_r
+    if not p2b or max_bridge_expansions <= 0:
+        return False, None, None, None
+
+    off_b = len(p2a)
+    b_dirs = []
+    for bi, (bl, br) in enumerate(p2b):
+        lv = pat_vars(bl)
+        rv = pat_vars(br)
+        if rv.issubset(lv):
+            b_dirs.append((off_b + bi, "fwd", bl, br))
+        if lv.issubset(rv) and bl != br:
+            b_dirs.append((off_b + bi, "bwd", br, bl))
+
+    def _one_step_neighbors(term, cap):
+        out = []
+        seen_t = set()
+        for pth, sub in _nonvar_paths(term):
+            for lidx, dname, pl, pr in b_dirs:
+                env = {}
+                if _match_pat(pl, sub, env):
+                    ir = _subst_pat_int(pr, env)
+                    cand = _rep_path(term, pth, ir)
+                    if cand == term:
+                        continue
+                    ck = _pat_to_str_key(cand)
+                    if ck in seen_t:
+                        continue
+                    seen_t.add(ck)
+                    step = {
+                        "law_idx": lidx,
+                        "path": list(pth),
+                        "subst": {str(k): v for k, v in env.items()},
+                        "direction": dname,
+                    }
+                    out.append((cand, step))
+                    if len(out) >= cap:
+                        return out
+        return out
+
+    left_reach = {_pat_to_str_key(nl): (nl, list(tr_l))}
+    for cand, stp in _one_step_neighbors(nl, int(max_bridge_expansions)):
+        cn, ctr = rewrite_with_trace(cand, p2a, max_steps=max_fwd_steps, rule_index=idx_2a) if p2a else (cand, [])
+        full_l = list(tr_l) + [stp] + ctr
+        if cn == nr:
+            return True, nr, full_l, tr_r
+        ck = _pat_to_str_key(cn)
+        if ck not in left_reach:
+            left_reach[ck] = (cn, full_l)
+
+    for cand, stp in _one_step_neighbors(nr, int(max_bridge_expansions)):
+        cn, ctr = rewrite_with_trace(cand, p2a, max_steps=max_fwd_steps, rule_index=idx_2a) if p2a else (cand, [])
+        ck = _pat_to_str_key(cn)
+        if ck in left_reach:
+            common, full_l = left_reach[ck]
+            return True, common, full_l, list(tr_r) + [stp] + ctr
+
+    return False, None, None, None
+
+
+class PersistentEndoState:
+    """Stateful incremental endogenous relational knowledge base (Core v1.3.0).
+
+    Mechanism provenance: EXTERNAL_RESEARCH_AGENT.
+    Stored knowledge provenance: PROTOMIND_CORE_GENERATED.
+    """
+
+    def __init__(
+        self,
+        max_tree_leaves=7,
+        max_pat_size=11,
+        min_shared_support=2,
+        min_erase_support=3,
+        lgg_bucket_cap=80,
+        min_lgg_support=2,
+        max_lift_vars=4,
+        verify_max_steps=6000,
+        verify_max_depth=512,
+        verify_max_ops=500000,
+        subsumption_max_steps=4,
+        propagate_old_edges=True,
+    ):
+        self.max_tree_leaves = int(max_tree_leaves)
+        self.max_pat_size = int(max_pat_size)
+        self.min_shared_support = int(min_shared_support)
+        self.min_erase_support = int(min_erase_support)
+        self.lgg_bucket_cap = int(lgg_bucket_cap)
+        self.min_lgg_support = int(min_lgg_support)
+        self.max_lift_vars = int(max_lift_vars)
+        self.verify_max_steps = int(verify_max_steps)
+        self.verify_max_depth = int(verify_max_depth)
+        self.verify_max_ops = int(verify_max_ops)
+        self.subsumption_max_steps = int(subsumption_max_steps)
+        self.propagate_old_edges = bool(propagate_old_edges)
+
+        self.tool_eids = []
+        self.seen_edges = set()
+        self.out_adj = {}
+        self.in_adj = {}
+        self.rep_tree = {}
+        self.rep_size = {}
+        self.rep_key = {}
+
+        self.edge_to_gk = {}
+        self.gk_refcount = Counter()
+        self.gk_pair = {}
+        self.superseded_gks = set()
+        self.ever_conjectured_gks = set()
+        self.lgg_buckets = {}
+
+        self.cand_eq = {}
+        self.cand_src = {}
+        self.cand_sup = Counter()
+        self.lgg_pair_sup = Counter()
+        self.cand_witnesses = {}
+
+        self.verified_cache = {}
+        self.verified_mult_cache = {}
+        self.weak_class_cache = {}
+        self.proved = {}
+        self.lifted_done = set()
+        self.prev_min_keys = set()
+        self.update_count = 0
+
+    def _index_edge(self, edge):
+        fi, ai, eid = edge
+        self.out_adj.setdefault(fi, []).append(edge)
+        if ai != fi:
+            self.out_adj.setdefault(ai, []).append(edge)
+        self.in_adj.setdefault(eid, []).append(edge)
+
+    def _reg_cand(self, fl, fr, nv, src, wit, tool_eids, is_lgg=False):
+        if nv <= 0 or pat_has_primitive_ks(fl, tool_eids) or pat_has_primitive_ks(fr, tool_eids):
+            return None
+        k = _eq_key_pair(fl, fr)
+        if is_lgg:
+            self.lgg_pair_sup[k] += 1
+        else:
+            self.cand_sup[k] += 1
+        if k not in self.cand_eq:
+            self.cand_eq[k] = (fl, fr, int(nv))
+            self.cand_src[k] = src
+            self.cand_witnesses[k] = [wit]
+        elif len(self.cand_witnesses[k]) < 3 and wit not in self.cand_witnesses[k]:
+            self.cand_witnesses[k].append(wit)
+        return k
+
+    def _edge_ground_eq(self, fi, ai, eid, tool_eids):
+        rt_f = self.rep_tree.get(fi)
+        if rt_f is None:
+            return None
+        rt_a = self.rep_tree.get(ai)
+        if rt_a is None:
+            return None
+        rt_e = self.rep_tree.get(eid)
+        if rt_e is None:
+            return None
+        lt = [rt_f, rt_a]
+        if lt == rt_e or _psize(lt) > self.max_pat_size or _psize(rt_e) > self.max_pat_size:
+            return None
+        ori = _orient_law(lt, rt_e)
+        if ori is None:
+            return None
+        ol, or_, nv = ori
+        if nv != 0 or pat_has_primitive_ks(ol, tool_eids) or pat_has_primitive_ks(or_, tool_eids):
+            return None
+        return _eq_key_pair(ol, or_), ol, or_
+
+    def active_tier1_keys(self):
+        return {k for k, c in self.gk_refcount.items() if c > 0}
+
+    def active_tier1_sorted(self):
+        cur = self.active_tier1_keys()
+        return sorted(
+            (self.gk_pair[gk] for gk in cur),
+            key=lambda x: (_psize(x[0]), _psize(x[1]), _stable_pat_key(x[0]), _stable_pat_key(x[1])),
+        )
+
+    def update(
+        self,
+        core,
+        verify_direct_mult_all=True,
+        verify_ground_sample_count=200,
+        classify_weak=True,
+        accumulate_ledger=False,
+        measure_state_bytes=False,
+    ):
+        allocs_before = int(core.exec_allocs + core.theory_allocs)
+        evals_before = int(core.unique_eval_calls)
+        t_all0 = time.perf_counter()
+        t_form0 = t_all0
+
+        tool_eids = [int(e) for e in core.promoted_tool_eids]
+        prev_n_tools = len(self.tool_eids)
+        if len(tool_eids) < prev_n_tools or tool_eids[:prev_n_tools] != self.tool_eids:
+            raise ValueError("PersistentEndoState requires append-only promoted tool library")
+        new_tools = [(i, tool_eids[i]) for i in range(prev_n_tools, len(tool_eids))]
+        self.tool_eids = tool_eids
+        n_tools = len(tool_eids)
+
+        dag = core.export_minimal_dag(tool_eids)
+        db_map, dag_ref, dag_inv, dag_unr = verify_sk_dag_nodes(
+            dag, max_steps=max(8000, self.verify_max_steps), max_depth=self.verify_max_depth
+        )
+        if dag_ref or dag_inv or dag_unr:
+            raise RuntimeError(
+                f"Tool DAG failed independent verification: ref={dag_ref} inv={dag_inv} unr={dag_unr}"
+            )
+        lemma_db = [db_map[e] for e in tool_eids]
+        lemma_sk = expand_dag_to_sk(dag, tool_eids, max_leaves=4096) if classify_weak else None
+
+        prev_active = self.active_tier1_keys()
+
+        new_edges = sorted(
+            (int(fi), int(ai), int(eid))
+            for (fi, ai), eid in core.app_cache.items()
+            if eid is not None and (int(fi), int(ai), int(eid)) not in self.seen_edges
+        )
+        for edge in new_edges:
+            self.seen_edges.add(edge)
+            if self.propagate_old_edges:
+                self._index_edge(edge)
+
+        # Stage 1: incremental shortest pure-tool representative propagation
+        dirty_eids = set()
+        pq = []
+        for idx, e in new_tools:
+            sk = _stable_pat_key(idx)
+            ps = self.rep_size.get(e)
+            if ps is None or 1 < ps or (ps == 1 and sk < self.rep_key[e]):
+                self.rep_tree[e] = idx
+                self.rep_size[e] = 1
+                self.rep_key[e] = sk
+                dirty_eids.add(e)
+                heapq.heappush(pq, (1, sk, e))
+
+        if self.propagate_old_edges:
+            for fi, ai, eid in new_edges:
+                sf = self.rep_size.get(fi)
+                sa = self.rep_size.get(ai)
+                if sf is not None and sa is not None:
+                    ns = sf + sa
+                    if ns <= self.max_tree_leaves:
+                        ct = [self.rep_tree[fi], self.rep_tree[ai]]
+                        sk = _stable_pat_key(ct)
+                        ps = self.rep_size.get(eid)
+                        if ps is None or ns < ps or (ns == ps and sk < self.rep_key[eid]):
+                            self.rep_tree[eid] = ct
+                            self.rep_size[eid] = ns
+                            self.rep_key[eid] = sk
+                            dirty_eids.add(eid)
+                            heapq.heappush(pq, (ns, sk, eid))
+            while pq:
+                sz, sk, u = heapq.heappop(pq)
+                if self.rep_size.get(u) != sz or self.rep_key.get(u) != sk:
+                    continue
+                for fi, ai, eid in self.out_adj.get(u, ()):
+                    sf = self.rep_size.get(fi)
+                    sa = self.rep_size.get(ai)
+                    if sf is not None and sa is not None:
+                        ns = sf + sa
+                        if ns <= self.max_tree_leaves:
+                            ct = [self.rep_tree[fi], self.rep_tree[ai]]
+                            csk = _stable_pat_key(ct)
+                            ps = self.rep_size.get(eid)
+                            if ps is None or ns < ps or (ns == ps and csk < self.rep_key[eid]):
+                                self.rep_tree[eid] = ct
+                                self.rep_size[eid] = ns
+                                self.rep_key[eid] = csk
+                                dirty_eids.add(eid)
+                                heapq.heappush(pq, (ns, csk, eid))
+        else:
+            for _ in range(max(1, self.max_tree_leaves - 1)):
+                ch = False
+                for fi, ai, eid in new_edges:
+                    sf = self.rep_size.get(fi)
+                    sa = self.rep_size.get(ai)
+                    if sf is not None and sa is not None:
+                        ns = sf + sa
+                        if ns <= self.max_tree_leaves:
+                            ct = [self.rep_tree[fi], self.rep_tree[ai]]
+                            csk = _stable_pat_key(ct)
+                            ps = self.rep_size.get(eid)
+                            if ps is None or ns < ps or (ns == ps and csk < self.rep_key[eid]):
+                                self.rep_tree[eid] = ct
+                                self.rep_size[eid] = ns
+                                self.rep_key[eid] = csk
+                                ch = True
+                if not ch:
+                    break
+
+        # Stage 2: update Tier 1 active ground eqs over affected edges only
+        new_edge_set = set(new_edges)
+        if self.propagate_old_edges:
+            affected = set(new_edges)
+            for u in dirty_eids:
+                for edge in self.out_adj.get(u, ()):
+                    affected.add(edge)
+                for edge in self.in_adj.get(u, ()):
+                    affected.add(edge)
+            affected_list = sorted(affected)
+        else:
+            affected_list = new_edges
+
+        gks_from_new_edge = set()
+        for edge in affected_list:
+            old_gk = self.edge_to_gk.pop(edge, None)
+            if old_gk is not None:
+                self.gk_refcount[old_gk] -= 1
+                if self.gk_refcount[old_gk] <= 0:
+                    del self.gk_refcount[old_gk]
+                    self.superseded_gks.add(old_gk)
+            res = self._edge_ground_eq(edge[0], edge[1], edge[2], tool_eids)
+            if res is not None:
+                gk, ol, or_ = res
+                self.edge_to_gk[edge] = gk
+                self.gk_refcount[gk] = self.gk_refcount.get(gk, 0) + 1
+                if gk not in self.gk_pair:
+                    self.gk_pair[gk] = (ol, or_)
+                self.superseded_gks.discard(gk)
+                if edge in new_edge_set:
+                    gks_from_new_edge.add(gk)
+
+        cur_active = self.active_tier1_keys()
+        carried_over_count = len(cur_active & prev_active)
+        superseded_this_step = len(prev_active - cur_active)
+        brand_new_gks = cur_active - prev_active
+        from_new_exp_count = len(brand_new_gks & gks_from_new_edge)
+        retro_old_only_count = len(brand_new_gks - gks_from_new_edge)
+
+        # Stage 3: incremental conjecture formation ONLY on never-before-conjectured ground eqs
+        to_conj = [gk for gk in sorted(brand_new_gks) if gk not in self.ever_conjectured_gks]
+        to_conj.sort(
+            key=lambda gk: (
+                _psize(self.gk_pair[gk][0]),
+                _psize(self.gk_pair[gk][1]),
+                _stable_pat_key(self.gk_pair[gk][0]),
+                _stable_pat_key(self.gk_pair[gk][1]),
+            )
+        )
+        touched_cands = set()
+        for gk in to_conj:
+            self.ever_conjectured_gks.add(gk)
+            ol, or_ = self.gk_pair[gk]
+            wit = [ol, or_]
+            ls = _pat_subs(ol)
+            rs = _pat_subs(or_)
+            for ck in sorted(set(ls) & set(rs)):
+                nl = _rep_all(ol, ck, ["V", 0])
+                nr = _rep_all(or_, ck, ["V", 0])
+                ori = _orient_law(nl, nr)
+                if ori is not None:
+                    rk = self._reg_cand(ori[0], ori[1], ori[2], "shared_abs", wit, tool_eids, is_lgg=False)
+                    if rk is not None:
+                        touched_cands.add(rk)
+            if _psize(or_) < _psize(ol):
+                for pth, _tid in _leaf_paths(ol):
+                    nl = _rep_path(ol, pth, ["V", 0])
+                    ori = _orient_law(nl, or_)
+                    if ori is not None:
+                        rk = self._reg_cand(ori[0], ori[1], ori[2], "erase_abs", wit, tool_eids, is_lgg=False)
+                        if rk is not None:
+                            touched_cands.add(rk)
+            bk = f"{_skel(ol, 2)}|{_skel(or_, 2)}"
+            bkt = self.lgg_buckets.setdefault(bk, [])
+            if len(bkt) < self.lgg_bucket_cap:
+                for l1, r1 in bkt:
+                    gen = _lgg_pair([l1, r1], [ol, or_])
+                    gl, gr = gen[0], gen[1]
+                    if not _has_var(gl) or (isinstance(gl, list) and gl[0] == "V"):
+                        continue
+                    if not pat_vars(gr).issubset(pat_vars(gl)):
+                        continue
+                    ori = _orient_law(gl, gr)
+                    if ori is not None and ori[2] > 0:
+                        rk = self._reg_cand(ori[0], ori[1], ori[2], "plotkin_lgg", [l1, r1], tool_eids, is_lgg=True)
+                        if rk is not None:
+                            touched_cands.add(rk)
+                bkt.append((ol, or_))
+
+        direct_mult_eqs = sorted(
+            (self.gk_pair[gk] for gk in cur_active if _is_direct_mult(self.gk_pair[gk][0], self.gk_pair[gk][1])),
+            key=lambda x: (_stable_pat_key(x[0]), _stable_pat_key(x[1])),
+        )
+        t_form = time.perf_counter() - t_form0
+
+        # Stage 4: incremental verification reusing persistent verified_cache
+        t_ver0 = time.perf_counter()
+        vstats_ground = {"calls": 0, "db_steps": 0, "db_ops": 0}
+        vstats_conj = {"calls": 0, "db_steps": 0, "db_ops": 0}
+        vstats_lift = {"calls": 0, "db_steps": 0, "db_ops": 0}
+        cache_hits_mult = 0
+        cache_hits_conj = 0
+
+        mult_counts = _blank_vcounts()
+        if verify_direct_mult_all:
+            for ol, or_ in direct_mult_eqs:
+                mk = _eq_key_pair(ol, or_)
+                prev_st = self.verified_mult_cache.get(mk)
+                if prev_st is not None:
+                    mult_counts[prev_st] += 1
+                    cache_hits_mult += 1
+                else:
+                    st, _ = verify_open_equiv_db(
+                        ol, or_, lemma_db,
+                        max_steps=self.verify_max_steps,
+                        max_depth=self.verify_max_depth,
+                        max_ops=self.verify_max_ops,
+                        stats=vstats_ground,
+                    )
+                    self.verified_mult_cache[mk] = st.value
+                    mult_counts[st.value] += 1
+
+        gsamp_counts = _blank_vcounts()
+        if verify_ground_sample_count > 0 and cur_active:
+            active_sorted = self.active_tier1_sorted()
+            n_gsamp = min(int(verify_ground_sample_count), len(active_sorted))
+            stride = max(1, len(active_sorted) // n_gsamp)
+            for ol, or_ in [active_sorted[i] for i in range(0, len(active_sorted), stride)][:n_gsamp]:
+                st, _ = verify_open_equiv_db(
+                    ol, or_, lemma_db,
+                    max_steps=self.verify_max_steps,
+                    max_depth=self.verify_max_depth,
+                    max_ops=self.verify_max_ops,
+                    stats=vstats_ground,
+                )
+                gsamp_counts[st.value] += 1
+
+        by_source_new = {
+            "shared_abs": _blank_vcounts(),
+            "erase_abs": _blank_vcounts(),
+            "plotkin_lgg": _blank_vcounts(),
+            "iter_lift": _blank_vcounts(),
+        }
+        newly_proved_frontier = []
+        for k in sorted(touched_cands):
+            src = self.cand_src[k]
+            sup_val = int(self.lgg_pair_sup[k] if src == "plotkin_lgg" else self.cand_sup[k])
+            ok_thr = (
+                (src == "shared_abs" and sup_val >= self.min_shared_support)
+                or (src == "erase_abs" and sup_val >= self.min_erase_support)
+                or (src == "plotkin_lgg" and sup_val >= self.min_lgg_support)
+            )
+            if not ok_thr:
+                continue
+            prev_st = self.verified_cache.get(k)
+            if prev_st is not None:
+                cache_hits_conj += 1
+                if prev_st == VerifyStatus.PROVED.value and k in self.proved:
+                    fl, fr, nv, psrc, _old_sup, _pwit = self.proved[k]
+                    self.proved[k] = (fl, fr, nv, psrc, sup_val, list(self.cand_witnesses[k]))
+                continue
+            fl, fr, nv = self.cand_eq[k]
+            st, _ = verify_open_equiv_db(
+                fl, fr, lemma_db,
+                max_steps=self.verify_max_steps,
+                max_depth=self.verify_max_depth,
+                max_ops=self.verify_max_ops,
+                stats=vstats_conj,
+            )
+            sv = st.value
+            self.verified_cache[k] = sv
+            by_source_new[src][sv] += 1
+            if st == VerifyStatus.PROVED:
+                self.proved[k] = (fl, fr, nv, src, sup_val, list(self.cand_witnesses[k]))
+                newly_proved_frontier.append(k)
+
+        total_verified_threshold = 0
+        for k in self.verified_cache:
+            if k in self.cand_src:
+                src = self.cand_src[k]
+                sup_val = int(self.lgg_pair_sup[k] if src == "plotkin_lgg" else self.cand_sup[k])
+                if (
+                    (src == "shared_abs" and sup_val >= self.min_shared_support)
+                    or (src == "erase_abs" and sup_val >= self.min_erase_support)
+                    or (src == "plotkin_lgg" and sup_val >= self.min_lgg_support)
+                ):
+                    total_verified_threshold += 1
+        newly_verified_conj_count = sum(
+            sum(by_source_new[s].values()) for s in ("shared_abs", "erase_abs", "plotkin_lgg")
+        )
+        reused_verified_conj_count = max(0, total_verified_threshold - newly_verified_conj_count)
+
+        frontier = [k for k in sorted(newly_proved_frontier) if k not in self.lifted_done]
+        while frontier:
+            nxt = []
+            for pk in frontier:
+                if pk in self.lifted_done:
+                    continue
+                self.lifted_done.add(pk)
+                fl, fr, nv, _psrc, psup, pwit = self.proved[pk]
+                if nv >= self.max_lift_vars:
+                    continue
+                ls = {sk: t for sk, t in _pat_subs(fl).items() if not _has_var(t)}
+                rs = {sk: t for sk, t in _pat_subs(fr).items() if not _has_var(t)}
+                for ck in sorted(set(ls) & set(rs)):
+                    nl = _rep_all(fl, ck, ["V", nv])
+                    nr = _rep_all(fr, ck, ["V", nv])
+                    ori = _orient_law(nl, nr)
+                    if ori is None:
+                        continue
+                    gl, gr, gnv = ori
+                    if gnv <= 0 or pat_has_primitive_ks(gl, tool_eids) or pat_has_primitive_ks(gr, tool_eids):
+                        continue
+                    gk = _eq_key_pair(gl, gr)
+                    if gk in self.verified_cache:
+                        cache_hits_conj += 1
+                        continue
+                    st, _ = verify_open_equiv_db(
+                        gl, gr, lemma_db,
+                        max_steps=self.verify_max_steps,
+                        max_depth=self.verify_max_depth,
+                        max_ops=self.verify_max_ops,
+                        stats=vstats_lift,
+                    )
+                    self.verified_cache[gk] = st.value
+                    by_source_new["iter_lift"][st.value] += 1
+                    if st == VerifyStatus.PROVED:
+                        self.proved[gk] = (gl, gr, int(gnv), "iter_lift", int(psup), list(pwit))
+                        nxt.append(gk)
+            frontier = nxt
+        t_ver = time.perf_counter() - t_ver0
+
+        # Stage 5: stratify & backward-subsume current proved universal laws
+        t_prune0 = time.perf_counter()
+        sr_full = []
+        eq_full = []
+        for _k, (fl, fr, nv, src, sup_val, wits) in self.proved.items():
+            lsz = int(_psize(fl))
+            rsz = int(_psize(fr))
+            lvars = pat_vars(fl)
+            rvars = pat_vars(fr)
+            rec = {
+                "lhs": fl,
+                "rhs": fr,
+                "nvars": int(nv),
+                "tier": "tier2a_reducing" if rsz < lsz else "tier2b_balanced",
+                "source": src,
+                "support_count": int(sup_val),
+                "witness_ground_eqs": wits,
+                "weak_class": "weak_unresolved",
+                "all_vars_retained": bool(lvars == rvars),
+                "is_nonlinear": bool(_is_nonlinear(fl)),
+                "var_headed_lhs": bool(_leftmost_head(fl) is None),
+                "lhs_size": lsz,
+                "rhs_size": rsz,
+                "status": VerifyStatus.PROVED.value,
+            }
+            if rsz < lsz:
+                sr_full.append(rec)
+            elif rsz == lsz:
+                eq_full.append(rec)
+        sr_full.sort(key=lambda d: (d["lhs_size"], d["rhs_size"], _stable_pat_key(d["lhs"]), _stable_pat_key(d["rhs"])))
+        eq_full.sort(key=lambda d: (d["lhs_size"], d["rhs_size"], _stable_pat_key(d["lhs"]), _stable_pat_key(d["rhs"])))
+        sr_min = lossless_backward_subsumption(sr_full, max_steps=self.subsumption_max_steps)
+        sr_pairs = [(d["lhs"], d["rhs"]) for d in sr_min]
+        sr_index = build_rule_index(sr_pairs) if sr_pairs else None
+        eq_min = []
+        for d in eq_full:
+            if sr_pairs:
+                rl, _ = rewrite_with_trace(d["lhs"], sr_pairs, max_steps=self.subsumption_max_steps, rule_index=sr_index)
+                rr, _ = rewrite_with_trace(d["rhs"], sr_pairs, max_steps=self.subsumption_max_steps, rule_index=sr_index)
+                if rl == rr:
+                    continue
+            eq_min.append(d)
+        t_prune = time.perf_counter() - t_prune0
+
+        t_weak0 = time.perf_counter()
+        if classify_weak and lemma_sk is not None and all(s is not None for s in lemma_sk):
+            for d in sr_min:
+                wk = _eq_key_pair(d["lhs"], d["rhs"])
+                wc = self.weak_class_cache.get(wk)
+                if wc is None:
+                    wc = classify_law_weak_vs_ext(d["lhs"], d["rhs"], lemma_sk)
+                    self.weak_class_cache[wk] = wc
+                d["weak_class"] = wc
+            for d in eq_min:
+                wk = _eq_key_pair(d["lhs"], d["rhs"])
+                wc = self.weak_class_cache.get(wk)
+                if wc is None:
+                    wc = classify_law_weak_vs_ext(d["lhs"], d["rhs"], lemma_sk)
+                    self.weak_class_cache[wk] = wc
+                d["weak_class"] = wc
+        t_weak = time.perf_counter() - t_weak0
+
+        all_min = sr_min + eq_min
+        cur_min_keys = {_eq_key_pair(d["lhs"], d["rhs"]) for d in all_min}
+        retained_min = len(cur_min_keys & self.prev_min_keys)
+        newly_disc_min = len(cur_min_keys - self.prev_min_keys)
+        subsumed_prior_min = len(self.prev_min_keys - cur_min_keys)
+        self.prev_min_keys = cur_min_keys
+        self.update_count += 1
+
+        tot_calls = vstats_ground["calls"] + vstats_conj["calls"] + vstats_lift["calls"]
+        tot_steps = vstats_ground["db_steps"] + vstats_conj["db_steps"] + vstats_lift["db_steps"]
+        tot_ops = vstats_ground["db_ops"] + vstats_conj["db_ops"] + vstats_lift["db_ops"]
+        conj_tested_new = sum(sum(c.values()) for c in by_source_new.values())
+        conj_proved_new = sum(c["PROVED"] for c in by_source_new.values())
+        conj_refuted_new = sum(c["REFUTED"] for c in by_source_new.values())
+        conj_invalid_new = sum(c["INVALID_EVIDENCE"] for c in by_source_new.values())
+        conj_unres_new = sum(c["UNRESOLVED"] for c in by_source_new.values())
+
+        repr_bytes = len(
+            dumps_strict_json({"tier2a": sr_min, "tier2b": eq_min}, separators=(",", ":")).encode("utf-8")
+        )
+        t_total = time.perf_counter() - t_all0
+        t_ser0 = time.perf_counter()
+        state_bytes = (
+            len(dumps_strict_json(self.to_dict(), separators=(",", ":")).encode("utf-8"))
+            if measure_state_bytes
+            else 0
+        )
+        t_ser = time.perf_counter() - t_ser0 if measure_state_bytes else 0.0
+
+        sk_eval_allocs_delta = int((core.exec_allocs + core.theory_allocs) - allocs_before)
+        sk_unique_evals_delta = int(core.unique_eval_calls - evals_before)
+
+        if accumulate_ledger:
+            core.endo_verifier_calls += tot_calls
+            core.endo_verifier_db_steps += tot_steps
+            core.endo_verifier_db_ops += tot_ops
+            core.endo_form_wall_sec += t_form
+            core.endo_verify_wall_sec += t_ver
+            core.endo_weak_wall_sec += t_weak
+            core.endo_prune_wall_sec += t_prune
+            core.endo_conjectures_tested += conj_tested_new
+            core.endo_conjectures_proved += conj_proved_new
+            core.endo_conjectures_refuted += conj_refuted_new
+            core.endo_conjectures_unresolved += conj_unres_new
+            core.endo_repr_json_bytes = max(core.endo_repr_json_bytes, repr_bytes)
+            if state_bytes > 0:
+                core.endo_state_json_bytes = max(core.endo_state_json_bytes, state_bytes)
+
+        return {
+            "mode": "PERSISTENT_PROPAGATED" if self.propagate_old_edges else "NAIVE_NEW_ONLY",
+            "update_index": int(self.update_count),
+            "n_tools": n_tools,
+            "new_tools_added": len(new_tools),
+            "tool_eids": list(tool_eids),
+            "ok_cache_pairs": len(self.seen_edges),
+            "new_edges_ingested": len(new_edges),
+            "affected_edges_rechecked": len(affected_list),
+            "dirty_eids_count": len(dirty_eids),
+            "tool_reachable_eids": len(self.rep_tree),
+            "tier1_unique_ground_eqs": len(cur_active),
+            "tier1_provenance": {
+                "carried_over": int(carried_over_count),
+                "from_new_experience": int(from_new_exp_count),
+                "retroactive_old_experience": int(retro_old_only_count),
+                "superseded_this_step": int(superseded_this_step),
+                "superseded_cum_total": len(self.superseded_gks),
+                "ever_conjectured_total": len(self.ever_conjectured_gks),
+            },
+            "tier1_direct_mult_count": len(direct_mult_eqs),
+            "tier1_direct_mult_verify": mult_counts,
+            "tier1_direct_mult_cache_hits": int(cache_hits_mult),
+            "tier1_direct_mult_sample": [[l, r] for l, r in direct_mult_eqs[:20]],
+            "tier1_ground_sample_verify": gsamp_counts,
+            "new_conjectures_tested": int(conj_tested_new),
+            "new_conjectures_proved": int(conj_proved_new),
+            "new_conjectures_refuted": int(conj_refuted_new),
+            "new_conjectures_invalid": int(conj_invalid_new),
+            "new_conjectures_unresolved": int(conj_unres_new),
+            "reused_verified_conjectures": int(reused_verified_conj_count),
+            "verified_cache_size": len(self.verified_cache),
+            "verified_cache_touch_hits": int(cache_hits_conj),
+            "by_source_new": by_source_new,
+            "law_evolution": {
+                "retained_min_laws": int(retained_min),
+                "newly_discovered_min_laws": int(newly_disc_min),
+                "subsumed_prior_min_laws": int(subsumed_prior_min),
+            },
+            "tier2a_reducing_full_count": len(sr_full),
+            "tier2a_reducing_min_count": len(sr_min),
+            "tier2b_balanced_full_count": len(eq_full),
+            "tier2b_balanced_min_count": len(eq_min),
+            "universal_min_total": len(all_min),
+            "universal_min_by_nvars": {str(k): int(v) for k, v in sorted(Counter(d["nvars"] for d in all_min).items())},
+            "universal_min_weak_beta": sum(1 for d in all_min if d["weak_class"] == "weak_beta"),
+            "universal_min_ext_beta_eta": sum(1 for d in all_min if d["weak_class"] == "extensional_beta_eta"),
+            "universal_min_weak_unresolved": sum(1 for d in all_min if d["weak_class"] == "weak_unresolved"),
+            "universal_min_nonlinear": sum(1 for d in all_min if d["is_nonlinear"]),
+            "universal_min_var_dropping": sum(1 for d in all_min if not d["all_vars_retained"]),
+            "universal_min_var_headed": sum(1 for d in all_min if d["var_headed_lhs"]),
+            "tier2a_reducing_min": sr_min,
+            "tier2b_balanced_min": eq_min,
+            "verification_budget": {
+                "max_steps": self.verify_max_steps,
+                "max_depth": self.verify_max_depth,
+                "max_ops": self.verify_max_ops,
+            },
+            "cost_ledger": {
+                "sk_eval_allocs": sk_eval_allocs_delta,
+                "sk_unique_evals_delta": sk_unique_evals_delta,
+                "verifier_calls_total": int(tot_calls),
+                "verifier_db_steps_total": int(tot_steps),
+                "verifier_db_ops_total": int(tot_ops),
+                "verifier_breakdown": {
+                    "ground": vstats_ground,
+                    "conjectures": vstats_conj,
+                    "lifting": vstats_lift,
+                },
+                "candidate_form_wall_sec": round(t_form, 4),
+                "verify_wall_sec": round(t_ver, 4),
+                "prune_wall_sec": round(t_prune, 4),
+                "weak_class_wall_sec": round(t_weak, 4),
+                "total_wall_sec": round(t_total, 4),
+                "state_serialize_wall_sec": round(t_ser, 4),
+                "representation_json_bytes": int(repr_bytes),
+                "persistent_state_json_bytes": int(state_bytes),
+            },
+        }
+
+    def to_dict(self):
+        return {
+            "params": {
+                "max_tree_leaves": self.max_tree_leaves,
+                "max_pat_size": self.max_pat_size,
+                "min_shared_support": self.min_shared_support,
+                "min_erase_support": self.min_erase_support,
+                "lgg_bucket_cap": self.lgg_bucket_cap,
+                "min_lgg_support": self.min_lgg_support,
+                "max_lift_vars": self.max_lift_vars,
+                "verify_max_steps": self.verify_max_steps,
+                "verify_max_depth": self.verify_max_depth,
+                "verify_max_ops": self.verify_max_ops,
+                "subsumption_max_steps": self.subsumption_max_steps,
+                "propagate_old_edges": self.propagate_old_edges,
+            },
+            "tool_eids": list(self.tool_eids),
+            "seen_edges": [list(e) for e in sorted(self.seen_edges)],
+            "rep_tree": [[int(e), self.rep_tree[e], int(self.rep_size[e])] for e in sorted(self.rep_tree)],
+            "edge_to_gk": [[list(e), list(gk)] for e, gk in sorted(self.edge_to_gk.items())],
+            "gk_refcount": [[list(gk), int(c)] for gk, c in sorted(self.gk_refcount.items()) if c > 0],
+            "gk_pair": [[list(gk), [self.gk_pair[gk][0], self.gk_pair[gk][1]]] for gk in sorted(self.gk_pair)],
+            "superseded_gks": [list(gk) for gk in sorted(self.superseded_gks)],
+            "ever_conjectured_gks": [list(gk) for gk in sorted(self.ever_conjectured_gks)],
+            "lgg_buckets": [[bk, [[l, r] for l, r in self.lgg_buckets[bk]]] for bk in sorted(self.lgg_buckets)],
+            "cand_eq": [
+                [list(k), self.cand_eq[k][0], self.cand_eq[k][1], int(self.cand_eq[k][2]),
+                 self.cand_src[k], int(self.cand_sup.get(k, 0)), int(self.lgg_pair_sup.get(k, 0)),
+                 self.cand_witnesses[k]]
+                for k in sorted(self.cand_eq)
+            ],
+            "verified_cache": [[list(k), v] for k, v in sorted(self.verified_cache.items())],
+            "verified_mult_cache": [[list(k), v] for k, v in sorted(self.verified_mult_cache.items())],
+            "weak_class_cache": [[list(k), v] for k, v in sorted(self.weak_class_cache.items())],
+            "proved": [
+                [list(k), v[0], v[1], int(v[2]), v[3], int(v[4]), v[5]]
+                for k, v in sorted(self.proved.items())
+            ],
+            "lifted_done": [list(k) for k in sorted(self.lifted_done)],
+            "prev_min_keys": [list(k) for k in sorted(self.prev_min_keys)],
+            "update_count": int(self.update_count),
+        }
+
+    @classmethod
+    def from_dict(cls, data):
+        obj = cls(**data["params"])
+        obj.tool_eids = [int(e) for e in data["tool_eids"]]
+        for fi, ai, eid in data["seen_edges"]:
+            edge = (int(fi), int(ai), int(eid))
+            obj.seen_edges.add(edge)
+            if obj.propagate_old_edges:
+                obj._index_edge(edge)
+        for e, t, sz in data["rep_tree"]:
+            ei = int(e)
+            obj.rep_tree[ei] = t
+            obj.rep_size[ei] = int(sz)
+            obj.rep_key[ei] = _stable_pat_key(t)
+        for edge_l, gk_l in data["edge_to_gk"]:
+            obj.edge_to_gk[(int(edge_l[0]), int(edge_l[1]), int(edge_l[2]))] = (gk_l[0], gk_l[1])
+        for gk_l, c in data["gk_refcount"]:
+            obj.gk_refcount[(gk_l[0], gk_l[1])] = int(c)
+        for gk_l, pair in data["gk_pair"]:
+            obj.gk_pair[(gk_l[0], gk_l[1])] = (pair[0], pair[1])
+        obj.superseded_gks = {(a, b) for a, b in data["superseded_gks"]}
+        obj.ever_conjectured_gks = {(a, b) for a, b in data["ever_conjectured_gks"]}
+        obj.lgg_buckets = {bk: [(l, r) for l, r in items] for bk, items in data["lgg_buckets"]}
+        for k_l, fl, fr, nv, src, csup, lsup, wits in data["cand_eq"]:
+            k = (k_l[0], k_l[1])
+            obj.cand_eq[k] = (fl, fr, int(nv))
+            obj.cand_src[k] = src
+            if csup:
+                obj.cand_sup[k] = int(csup)
+            if lsup:
+                obj.lgg_pair_sup[k] = int(lsup)
+            obj.cand_witnesses[k] = wits
+        obj.verified_cache = {(k_l[0], k_l[1]): v for k_l, v in data["verified_cache"]}
+        obj.verified_mult_cache = {(k_l[0], k_l[1]): v for k_l, v in data["verified_mult_cache"]}
+        obj.weak_class_cache = {(k_l[0], k_l[1]): v for k_l, v in data.get("weak_class_cache", [])}
+        obj.proved = {
+            (k_l[0], k_l[1]): (fl, fr, int(nv), src, int(sup), wits)
+            for k_l, fl, fr, nv, src, sup, wits in data["proved"]
+        }
+        obj.lifted_done = {(a, b) for a, b in data["lifted_done"]}
+        obj.prev_min_keys = {(a, b) for a, b in data["prev_min_keys"]}
+        obj.update_count = int(data["update_count"])
+        return obj
+
+
+class ProtoMindCore:
+    """Versioned standalone autonomous knowledge expansion Core (v1.3.0)."""
+
+    VERSION = "1.3.0"
 
     def __init__(self, config=None):
         self.cfg = CoreConfig() if config is None else config
@@ -465,6 +1495,15 @@ class ProtoMindCore:
         self.endo_conjectures_refuted = 0
         self.endo_conjectures_unresolved = 0
         self.endo_repr_json_bytes = 0
+        self.endo_state_json_bytes = 0
+        self.batch_verifier_calls = 0
+        self.batch_verifier_db_steps = 0
+        self.batch_verifier_db_ops = 0
+        self.batch_probe_wall_sec = 0.0
+        self.batch_verify_wall_sec = 0.0
+        self.batch_weak_wall_sec = 0.0
+        self.batch_prune_wall_sec = 0.0
+        self.batch_repr_json_bytes = 0
 
         # Persistent learned policy tables (retained across periods if policy_retain=True)
         self._pol_na = 0
@@ -475,6 +1514,7 @@ class ProtoMindCore:
         self._pol_exact = {}
 
         # Online verified-law feedback state
+        self._online_endo_state = None
         self.online_law_snapshots = []  # [{"period", "tool_eids", "laws"}]
         self.online_trace_records = []  # [{"snapshot_idx", "period", "fi", "ai", "resolved_eid", "orig", "rewritten", "trace"}]
         self.online_law_hits = 0
@@ -520,6 +1560,15 @@ class ProtoMindCore:
             "endo_conjectures_refuted": int(self.endo_conjectures_refuted),
             "endo_conjectures_unresolved": int(self.endo_conjectures_unresolved),
             "endo_repr_json_bytes": int(self.endo_repr_json_bytes),
+            "endo_state_json_bytes": int(self.endo_state_json_bytes),
+            "batch_verifier_calls": int(self.batch_verifier_calls),
+            "batch_verifier_db_steps": int(self.batch_verifier_db_steps),
+            "batch_verifier_db_ops": int(self.batch_verifier_db_ops),
+            "batch_probe_wall_sec": round(self.batch_probe_wall_sec, 4),
+            "batch_verify_wall_sec": round(self.batch_verify_wall_sec, 4),
+            "batch_weak_wall_sec": round(self.batch_weak_wall_sec, 4),
+            "batch_prune_wall_sec": round(self.batch_prune_wall_sec, 4),
+            "batch_repr_json_bytes": int(self.batch_repr_json_bytes),
             "online_law_hits": int(self.online_law_hits),
             "online_law_evals_saved": int(self.online_law_evals_saved),
             "compilation_nodes": int(len(self.id_key) - 2),
@@ -1111,6 +2160,31 @@ class ProtoMindCore:
                     if lw["status"] == VerifyStatus.PROVED.value and lw["rhs_size"] < lw["lhs_size"]
                 ]
                 snap_teids = [int(e) for e in eres["tool_eids"]]
+            elif src_mode == "endogenous_incremental":
+                if self._online_endo_state is None:
+                    self._online_endo_state = PersistentEndoState(
+                        max_tree_leaves=int(self.cfg.endo_max_tree_leaves),
+                        max_pat_size=int(self.cfg.endo_max_pat_size),
+                        min_shared_support=int(self.cfg.endo_min_shared_support),
+                        min_erase_support=int(self.cfg.endo_min_erase_support),
+                        lgg_bucket_cap=int(self.cfg.endo_lgg_bucket_cap),
+                        min_lgg_support=int(self.cfg.endo_min_lgg_support),
+                        max_lift_vars=int(self.cfg.endo_max_lift_vars),
+                        subsumption_max_steps=int(self.cfg.endo_subsumption_max_steps),
+                        propagate_old_edges=True,
+                    )
+                eres = self._online_endo_state.update(
+                    self,
+                    verify_direct_mult_all=False,
+                    verify_ground_sample_count=0,
+                    classify_weak=False,
+                    accumulate_ledger=True,
+                )
+                sr_laws = [
+                    lw for lw in eres["tier2a_reducing_min"]
+                    if lw["status"] == VerifyStatus.PROVED.value and lw["rhs_size"] < lw["lhs_size"]
+                ]
+                snap_teids = [int(e) for e in eres["tool_eids"]]
             else:
                 raise ValueError(f"Unknown law_feedback_source: {src_mode!r}")
             self.theory_wall_sec += time.perf_counter() - tt0
@@ -1184,12 +2258,15 @@ class ProtoMindCore:
         min_lgg_support=2,
         max_lift_vars=4,
         verify_max_steps=6000,
+        verify_max_depth=512,
         verify_max_ops=500000,
         subsumption_max_steps=4,
         verify_direct_mult_all=True,
         verify_ground_sample_count=200,
         classify_weak=True,
         accumulate_ledger=False,
+        include_ground_eqs=False,
+        _debug_hook=None,
     ):
         """Extract & verify relational/equational knowledge endogenously from existing
         `app_cache` alternative constructions (zero new `sk_engine.eval_demand` calls).
@@ -1209,12 +2286,18 @@ class ProtoMindCore:
         db_steps / db_ops / wall time, weak-classification time, subsumption time,
         and serialized JSON byte size.
         """
+        allocs_before = int(self.exec_allocs + self.theory_allocs)
+        evals_before = int(self.unique_eval_calls)
         t_all0 = time.perf_counter()
         t_form0 = t_all0
+        if _debug_hook is not None:
+            _debug_hook(self)
         tool_eids = list(self.promoted_tool_eids)
         n_tools = len(tool_eids)
         dag = self.export_minimal_dag(tool_eids)
-        db_map, dag_ref, dag_inv, dag_unr = verify_sk_dag_nodes(dag, max_steps=8000)
+        db_map, dag_ref, dag_inv, dag_unr = verify_sk_dag_nodes(
+            dag, max_steps=max(8000, int(verify_max_steps)), max_depth=int(verify_max_depth)
+        )
         if dag_ref or dag_inv or dag_unr:
             raise RuntimeError(
                 f"Tool DAG failed independent verification: ref={dag_ref} inv={dag_inv} unr={dag_unr}"
@@ -1425,7 +2508,7 @@ class ProtoMindCore:
         if verify_direct_mult_all:
             for ol, or_ in direct_mult_eqs:
                 st, _ = verify_open_equiv_db(
-                    ol, or_, lemma_db, max_steps=verify_max_steps, max_ops=verify_max_ops, stats=vstats_ground
+                    ol, or_, lemma_db, max_steps=verify_max_steps, max_depth=int(verify_max_depth), max_ops=verify_max_ops, stats=vstats_ground
                 )
                 mult_counts[st.value] += 1
 
@@ -1436,7 +2519,7 @@ class ProtoMindCore:
             sampled_g = [ground_eqs[i] for i in range(0, len(ground_eqs), step_stride)][:n_gsamp]
             for ol, or_ in sampled_g:
                 st, _ = verify_open_equiv_db(
-                    ol, or_, lemma_db, max_steps=verify_max_steps, max_ops=verify_max_ops, stats=vstats_ground
+                    ol, or_, lemma_db, max_steps=verify_max_steps, max_depth=int(verify_max_depth), max_ops=verify_max_ops, stats=vstats_ground
                 )
                 gsamp_counts[st.value] += 1
 
@@ -1471,7 +2554,7 @@ class ProtoMindCore:
             fl, fr, nv = cand_eq[k]
             checked.add(k)
             st, _ = verify_open_equiv_db(
-                fl, fr, lemma_db, max_steps=verify_max_steps, max_ops=verify_max_ops, stats=vstats_conj
+                fl, fr, lemma_db, max_steps=verify_max_steps, max_depth=int(verify_max_depth), max_ops=verify_max_ops, stats=vstats_conj
             )
             sv = st.value
             by_source[src][sv] += 1
@@ -1509,7 +2592,7 @@ class ProtoMindCore:
                         continue
                     checked.add(gk)
                     st, _ = verify_open_equiv_db(
-                        gl, gr, lemma_db, max_steps=verify_max_steps, max_ops=verify_max_ops, stats=vstats_lift
+                        gl, gr, lemma_db, max_steps=verify_max_steps, max_depth=int(verify_max_depth), max_ops=verify_max_ops, stats=vstats_lift
                     )
                     by_source["iter_lift"][st.value] += 1
                     if st == VerifyStatus.PROVED:
@@ -1603,7 +2686,7 @@ class ProtoMindCore:
         all_min = sr_min + eq_min
         sup2 = sup_strat["all_sup_ge_2"]
         sup2_tot = sum(sup2.values())
-        return {
+        out_res = {
             "n_tools": n_tools,
             "tool_eids": [int(e) for e in tool_eids],
             "ok_cache_pairs": len(ok_pairs),
@@ -1640,8 +2723,14 @@ class ProtoMindCore:
             "universal_min_var_headed": sum(1 for d in all_min if d["var_headed_lhs"]),
             "tier2a_reducing_min": sr_min,
             "tier2b_balanced_min": eq_min,
+            "verification_budget": {
+                "max_steps": int(verify_max_steps),
+                "max_depth": int(verify_max_depth),
+                "max_ops": int(verify_max_ops),
+            },
             "cost_ledger": {
-                "sk_eval_allocs": 0,
+                "sk_eval_allocs": int((self.exec_allocs + self.theory_allocs) - allocs_before),
+                "sk_unique_evals_delta": int(self.unique_eval_calls - evals_before),
                 "verifier_calls_total": int(tot_calls),
                 "verifier_db_steps_total": int(tot_steps),
                 "verifier_db_ops_total": int(tot_ops),
@@ -1658,6 +2747,386 @@ class ProtoMindCore:
                 "representation_json_bytes": int(repr_bytes),
             },
         }
+        if include_ground_eqs:
+            out_res["tier1_ground_eqs"] = [[l, r] for l, r in ground_eqs]
+        return out_res
+
+    def derive_knowledge_from_knowledge(
+        self,
+        base_tier2a,
+        base_tier2b,
+        max_lift_vars=4,
+        max_pat_size=11,
+        lgg_bucket_cap=80,
+        crit_pair_max_lhs_size=7,
+        crit_pair_max_out_size=10,
+        join_check_max_steps=6,
+        subsumption_max_steps=4,
+        verify_max_steps=6000,
+        verify_max_depth=512,
+        verify_max_ops=500000,
+        classify_weak=True,
+    ):
+        """Derive new verified equational laws strictly from previously verified open laws.
+
+        Zero sk_engine.eval_demand calls (measured via m-A delta counters).
+        Applies three pure, target-free operators (provenance: EXTERNAL_RESEARCH_AGENT):
+        - `erase_lift` (inductive): LHS constant-subterm lifting to fresh variable.
+        - `law_lgg` (inductive): pairwise Plotkin anti-unification over PROVED open laws.
+        - `crit_pair` (deductive): first-order unification overlaps over T2a U T2b.
+
+        Every candidate is independently verified via `verify_open_equiv_db`.
+        Joint lossless backward subsumption separates genuinely new minimal laws
+        (`k2a_min_new`, `k2b_min_new`) from original base laws simplified by them.
+        """
+        allocs_before = int(self.exec_allocs + self.theory_allocs)
+        evals_before = int(self.unique_eval_calls)
+        t_all0 = time.perf_counter()
+
+        tool_eids = [int(e) for e in self.promoted_tool_eids]
+        n_tools = len(tool_eids)
+        dag = self.export_minimal_dag(tool_eids)
+        db_map, dag_ref, dag_inv, dag_unr = verify_sk_dag_nodes(
+            dag, max_steps=max(8000, int(verify_max_steps)), max_depth=int(verify_max_depth)
+        )
+        if dag_ref or dag_inv or dag_unr:
+            raise RuntimeError(
+                f"Tool DAG failed independent verification: ref={dag_ref} inv={dag_inv} unr={dag_unr}"
+            )
+        lemma_db = [db_map[e] for e in tool_eids]
+        lemma_sk = expand_dag_to_sk(dag, tool_eids, max_leaves=4096) if classify_weak else None
+
+        base_2a_recs = [dict(d) for d in base_tier2a]
+        base_2b_recs = [dict(d) for d in base_tier2b]
+        base_2a_pairs = [(d["lhs"], d["rhs"]) for d in base_2a_recs]
+        base_2b_pairs = [(d["lhs"], d["rhs"]) for d in base_2b_recs]
+        base_all_tagged = [(d["lhs"], d["rhs"], "tier2a") for d in base_2a_recs] + [
+            (d["lhs"], d["rhs"], "tier2b") for d in base_2b_recs
+        ]
+        base_2a_keys = {_eq_key_pair(l, r) for l, r in base_2a_pairs}
+        base_2b_keys = {_eq_key_pair(l, r) for l, r in base_2b_pairs}
+        seen = set(base_2a_keys | base_2b_keys)
+        idx_2a = build_rule_index(base_2a_pairs) if base_2a_pairs else None
+
+        def _is_joinable_base_2a(l, r):
+            if not base_2a_pairs:
+                return l == r
+            rl, _ = rewrite_with_trace(l, base_2a_pairs, max_steps=int(join_check_max_steps), rule_index=idx_2a)
+            rr, _ = rewrite_with_trace(r, base_2a_pairs, max_steps=int(join_check_max_steps), rule_index=idx_2a)
+            return rl == rr
+
+        vstats = {
+            "erase_lift": {"calls": 0, "db_steps": 0, "db_ops": 0},
+            "law_lgg": {"calls": 0, "db_steps": 0, "db_ops": 0},
+            "crit_pair": {"calls": 0, "db_steps": 0, "db_ops": 0},
+        }
+        op_counts = {
+            "erase_lift": _blank_vcounts(),
+            "law_lgg": _blank_vcounts(),
+            "crit_pair": _blank_vcounts(),
+        }
+        raw_proved = {}
+
+        # Operator A: inductive erase_lift (iterative)
+        t_el0 = time.perf_counter()
+        el_front = [(l, r, tg) for l, r, tg in base_all_tagged]
+        while el_front:
+            nxt = []
+            for l, r, tg in el_front:
+                vs = pat_vars(l) | pat_vars(r)
+                nv = (max(vs) + 1) if vs else 0
+                if nv >= int(max_lift_vars):
+                    continue
+                for pth, _sub in _const_paths(l):
+                    nl = _rep_path(l, pth, ["V", nv])
+                    ori = _orient_law(nl, r)
+                    if ori is None or ori[2] <= 0:
+                        continue
+                    gl, gr, gnv = ori
+                    if _psize(gl) > int(max_pat_size) or _psize(gr) > int(max_pat_size):
+                        continue
+                    if pat_has_primitive_ks(gl, tool_eids) or pat_has_primitive_ks(gr, tool_eids):
+                        continue
+                    k = _eq_key_pair(gl, gr)
+                    if k in seen:
+                        continue
+                    seen.add(k)
+                    st, _ = verify_open_equiv_db(
+                        gl, gr, lemma_db,
+                        max_steps=int(verify_max_steps),
+                        max_depth=int(verify_max_depth),
+                        max_ops=int(verify_max_ops),
+                        stats=vstats["erase_lift"],
+                    )
+                    op_counts["erase_lift"][st.value] += 1
+                    if st == VerifyStatus.PROVED:
+                        raw_proved[k] = (gl, gr, int(gnv), "erase_lift", tg == "tier2b", [l, r])
+                        nxt.append((gl, gr, tg))
+            el_front = nxt
+        t_el = time.perf_counter() - t_el0
+
+        # Operator B: inductive law_lgg (pairwise anti-unification over PROVED open laws)
+        t_lgg0 = time.perf_counter()
+        lgg_buckets = {}
+        for l, r, tg in base_all_tagged:
+            lgg_buckets.setdefault((_skel(l, 2), _skel(r, 2)), []).append((l, r, tg))
+        lgg_cands = {}
+        for bk in sorted(lgg_buckets):
+            items = lgg_buckets[bk][: int(lgg_bucket_cap)]
+            m = len(items)
+            for i in range(m):
+                l1, r1, tg1 = items[i]
+                for j in range(i + 1, m):
+                    l2, r2, tg2 = items[j]
+                    gen = _lgg_pair([l1, r1], [l2, r2])
+                    gl, gr = gen[0], gen[1]
+                    if not _has_var(gl) or (isinstance(gl, list) and gl[0] == "V"):
+                        continue
+                    if not pat_vars(gr).issubset(pat_vars(gl)):
+                        continue
+                    ori = _orient_law(gl, gr)
+                    if ori is None or ori[2] <= 0:
+                        continue
+                    ol, or_, onv = ori
+                    if _psize(ol) > int(max_pat_size) or _psize(or_) > int(max_pat_size):
+                        continue
+                    if pat_has_primitive_ks(ol, tool_eids) or pat_has_primitive_ks(or_, tool_eids):
+                        continue
+                    k = _eq_key_pair(ol, or_)
+                    if k in seen or k in lgg_cands:
+                        continue
+                    lgg_cands[k] = (ol, or_, int(onv), (tg1 == "tier2b" or tg2 == "tier2b"), [l1, r1])
+        for k in sorted(lgg_cands):
+            ol, or_, onv, ut2b, pw = lgg_cands[k]
+            seen.add(k)
+            st, _ = verify_open_equiv_db(
+                ol, or_, lemma_db,
+                max_steps=int(verify_max_steps),
+                max_depth=int(verify_max_depth),
+                max_ops=int(verify_max_ops),
+                stats=vstats["law_lgg"],
+            )
+            op_counts["law_lgg"][st.value] += 1
+            if st == VerifyStatus.PROVED:
+                raw_proved[k] = (ol, or_, onv, "law_lgg", ut2b, pw)
+        t_lgg = time.perf_counter() - t_lgg0
+
+        # Operator C: deductive crit_pair (Knuth-Bendix overlap over T2a U T2b)
+        t_cp0 = time.perf_counter()
+        small_laws = [(l, r, tg) for l, r, tg in base_all_tagged if _psize(l) <= int(crit_pair_max_lhs_size)]
+        cp_overlaps_total = 0
+        cp_trivial_joinable = 0
+        for i, (l1, r1, tg1) in enumerate(small_laws):
+            vs1 = pat_vars(l1) | pat_vars(r1)
+            off = (max(vs1) + 1) if vs1 else 0
+            for j, (l2, r2, tg2) in enumerate(small_laws):
+                l2s = _shift_vars(l2, off)
+                r2s = _shift_vars(r2, off)
+                for pth, sub in _nonvar_paths(l2s):
+                    if i == j and pth == ():
+                        continue
+                    if type(sub) is int and isinstance(l1, list):
+                        continue
+                    sigma = _unify_pats(l1, sub)
+                    if sigma is None:
+                        continue
+                    cp1 = _apply_sub(r2s, sigma)
+                    cp2 = _apply_sub(_rep_path(l2s, pth, r1), sigma)
+                    if cp1 == cp2:
+                        continue
+                    if _psize(cp1) > int(crit_pair_max_out_size) or _psize(cp2) > int(crit_pair_max_out_size):
+                        continue
+                    cp_overlaps_total += 1
+                    if _is_joinable_base_2a(cp1, cp2):
+                        cp_trivial_joinable += 1
+                        continue
+                    ori = _orient_law(cp1, cp2)
+                    if ori is None or ori[2] <= 0:
+                        continue
+                    ol, or_, onv = ori
+                    if pat_has_primitive_ks(ol, tool_eids) or pat_has_primitive_ks(or_, tool_eids):
+                        continue
+                    k = _eq_key_pair(ol, or_)
+                    if k in seen:
+                        continue
+                    seen.add(k)
+                    st, _ = verify_open_equiv_db(
+                        ol, or_, lemma_db,
+                        max_steps=int(verify_max_steps),
+                        max_depth=int(verify_max_depth),
+                        max_ops=int(verify_max_ops),
+                        stats=vstats["crit_pair"],
+                    )
+                    op_counts["crit_pair"][st.value] += 1
+                    if st == VerifyStatus.PROVED:
+                        raw_proved[k] = (
+                            ol, or_, int(onv), "crit_pair", (tg1 == "tier2b" or tg2 == "tier2b"), [l1, r1]
+                        )
+        t_cp = time.perf_counter() - t_cp0
+
+        # Joint lossless backward subsumption against base T2a/T2b
+        t_prune0 = time.perf_counter()
+        k2_sr_raw = []
+        k2_eq_raw = []
+        for k in sorted(raw_proved):
+            fl, fr, nv, src, ut2b, pw = raw_proved[k]
+            lsz = int(_psize(fl))
+            rsz = int(_psize(fr))
+            lvars = pat_vars(fl)
+            rvars = pat_vars(fr)
+            rec = {
+                "lhs": fl,
+                "rhs": fr,
+                "nvars": int(nv),
+                "tier": "k2a_reducing" if rsz < lsz else "k2b_balanced",
+                "source": src,
+                "uses_tier2b_parent": bool(ut2b),
+                "parent_sample": pw,
+                "weak_class": "weak_unresolved",
+                "all_vars_retained": bool(lvars == rvars),
+                "is_nonlinear": bool(_is_nonlinear(fl)),
+                "var_headed_lhs": bool(_leftmost_head(fl) is None),
+                "lhs_size": lsz,
+                "rhs_size": rsz,
+                "status": VerifyStatus.PROVED.value,
+                "_origin": "k2",
+            }
+            if rsz < lsz:
+                k2_sr_raw.append(rec)
+            elif rsz == lsz:
+                k2_eq_raw.append(rec)
+
+        joint_2a = []
+        for d in base_2a_recs:
+            dc = dict(d)
+            dc["_origin"] = "base"
+            joint_2a.append(dc)
+        joint_2a.extend(k2_sr_raw)
+        joint_2a.sort(
+            key=lambda d: (
+                d["lhs_size"], d["rhs_size"], 0 if d["_origin"] == "base" else 1,
+                _stable_pat_key(d["lhs"]), _stable_pat_key(d["rhs"]),
+            )
+        )
+        comb_2a_min_raw = lossless_backward_subsumption(joint_2a, max_steps=int(subsumption_max_steps))
+        base_2a_retained = []
+        k2a_min_new = []
+        for d in comb_2a_min_raw:
+            orig_tag = d.pop("_origin")
+            if orig_tag == "base":
+                base_2a_retained.append(d)
+            else:
+                k2a_min_new.append(d)
+        base_2a_subsumed = len(base_2a_recs) - len(base_2a_retained)
+
+        comb_2a_pairs = [(d["lhs"], d["rhs"]) for d in (base_2a_retained + k2a_min_new)]
+        comb_2a_idx = build_rule_index(comb_2a_pairs) if comb_2a_pairs else None
+        base_2b_retained = []
+        for d in base_2b_recs:
+            if comb_2a_pairs:
+                rl, _ = rewrite_with_trace(d["lhs"], comb_2a_pairs, max_steps=int(subsumption_max_steps), rule_index=comb_2a_idx)
+                rr, _ = rewrite_with_trace(d["rhs"], comb_2a_pairs, max_steps=int(subsumption_max_steps), rule_index=comb_2a_idx)
+                if rl == rr:
+                    continue
+            base_2b_retained.append(d)
+        base_2b_subsumed = len(base_2b_recs) - len(base_2b_retained)
+
+        k2b_min_new = []
+        for d in sorted(
+            k2_eq_raw,
+            key=lambda x: (x["lhs_size"], x["rhs_size"], _stable_pat_key(x["lhs"]), _stable_pat_key(x["rhs"])),
+        ):
+            d.pop("_origin", None)
+            if comb_2a_pairs:
+                rl, _ = rewrite_with_trace(d["lhs"], comb_2a_pairs, max_steps=int(subsumption_max_steps), rule_index=comb_2a_idx)
+                rr, _ = rewrite_with_trace(d["rhs"], comb_2a_pairs, max_steps=int(subsumption_max_steps), rule_index=comb_2a_idx)
+                if rl == rr:
+                    continue
+            k2b_min_new.append(d)
+        t_prune = time.perf_counter() - t_prune0
+
+        t_weak0 = time.perf_counter()
+        if classify_weak and lemma_sk is not None and all(s is not None for s in lemma_sk):
+            for d in k2a_min_new:
+                d["weak_class"] = classify_law_weak_vs_ext(d["lhs"], d["rhs"], lemma_sk)
+            for d in k2b_min_new:
+                d["weak_class"] = classify_law_weak_vs_ext(d["lhs"], d["rhs"], lemma_sk)
+        t_weak = time.perf_counter() - t_weak0
+
+        base_all_min = base_2a_recs + base_2b_recs
+        k2_all_min = k2a_min_new + k2b_min_new
+        comb_all_min = base_2a_retained + base_2b_retained + k2_all_min
+
+        def _nv_dist(lst):
+            return {str(k): int(v) for k, v in sorted(Counter(d["nvars"] for d in lst).items())}
+
+        def _mv_cnt(lst):
+            return sum(1 for d in lst if d["nvars"] >= 2)
+
+        tot_calls = sum(v["calls"] for v in vstats.values())
+        tot_steps = sum(v["db_steps"] for v in vstats.values())
+        tot_ops = sum(v["db_ops"] for v in vstats.values())
+        repr_bytes = len(
+            dumps_strict_json({"k2a": k2a_min_new, "k2b": k2b_min_new}, separators=(",", ":")).encode("utf-8")
+        )
+        t_total = time.perf_counter() - t_all0
+
+        return {
+            "n_tools": n_tools,
+            "tool_eids": tool_eids,
+            "base_min_total": len(base_all_min),
+            "base_min_by_nvars": _nv_dist(base_all_min),
+            "base_min_multivar": int(_mv_cnt(base_all_min)),
+            "by_operator": op_counts,
+            "crit_pair_overlaps_total": int(cp_overlaps_total),
+            "crit_pair_trivial_joinable": int(cp_trivial_joinable),
+            "raw_proved_total": len(raw_proved),
+            "k2a_min_new_count": len(k2a_min_new),
+            "k2b_min_new_count": len(k2b_min_new),
+            "k2_min_new_total": len(k2_all_min),
+            "k2_min_new_by_source": {str(k): int(v) for k, v in sorted(Counter(d["source"] for d in k2_all_min).items())},
+            "k2_min_new_uses_tier2b": sum(1 for d in k2_all_min if d["uses_tier2b_parent"]),
+            "k2_min_new_by_nvars": _nv_dist(k2_all_min),
+            "k2_min_new_multivar": int(_mv_cnt(k2_all_min)),
+            "k2_min_new_weak_beta": sum(1 for d in k2_all_min if d["weak_class"] == "weak_beta"),
+            "k2_min_new_ext_beta_eta": sum(1 for d in k2_all_min if d["weak_class"] == "extensional_beta_eta"),
+            "k2_min_new_weak_unresolved": sum(1 for d in k2_all_min if d["weak_class"] == "weak_unresolved"),
+            "base_2a_subsumed_by_k2": int(base_2a_subsumed),
+            "base_2b_subsumed_by_k2": int(base_2b_subsumed),
+            "combined_min_total": len(comb_all_min),
+            "combined_min_by_nvars": _nv_dist(comb_all_min),
+            "combined_min_multivar": int(_mv_cnt(comb_all_min)),
+            "combined_1var_frac": (
+                round(sum(1 for d in comb_all_min if d["nvars"] == 1) / len(comb_all_min), 6)
+                if comb_all_min else None
+            ),
+            "base_1var_frac": (
+                round(sum(1 for d in base_all_min if d["nvars"] == 1) / len(base_all_min), 6)
+                if base_all_min else None
+            ),
+            "k2a_min_new": k2a_min_new,
+            "k2b_min_new": k2b_min_new,
+            "verification_budget": {
+                "max_steps": int(verify_max_steps),
+                "max_depth": int(verify_max_depth),
+                "max_ops": int(verify_max_ops),
+            },
+            "cost_ledger": {
+                "sk_eval_allocs": int((self.exec_allocs + self.theory_allocs) - allocs_before),
+                "sk_unique_evals_delta": int(self.unique_eval_calls - evals_before),
+                "verifier_calls_total": int(tot_calls),
+                "verifier_db_steps_total": int(tot_steps),
+                "verifier_db_ops_total": int(tot_ops),
+                "verifier_breakdown": vstats,
+                "erase_lift_wall_sec": round(t_el, 4),
+                "law_lgg_wall_sec": round(t_lgg, 4),
+                "crit_pair_wall_sec": round(t_cp, 4),
+                "prune_wall_sec": round(t_prune, 4),
+                "weak_class_wall_sec": round(t_weak, 4),
+                "total_wall_sec": round(t_total, 4),
+                "representation_json_bytes": int(repr_bytes),
+            },
+        }
 
     def discover_laws(
         self,
@@ -1667,14 +3136,20 @@ class ProtoMindCore:
         rewrite_max_steps=6,
         ground_sub_samples=6,
         run_shuffled_ctrl=False,
+        verify_max_steps=8000,
+        verify_max_depth=512,
+        verify_max_ops=8000000,
     ):
         """Certify strict derived x derived laws (zero K/S atoms) over promoted tools."""
         t0 = time.perf_counter()
+        t_probe0 = t0
         rng = random.Random(rng_seed)
         tool_eids = self.promoted_tool_eids
         n_tools = len(tool_eids)
         dag = self.export_minimal_dag(tool_eids)
-        db_map, dag_ref, dag_inv, dag_unr = verify_sk_dag_nodes(dag, max_steps=8000)
+        db_map, dag_ref, dag_inv, dag_unr = verify_sk_dag_nodes(
+            dag, max_steps=int(verify_max_steps), max_depth=int(verify_max_depth)
+        )
         if dag_ref or dag_inv or dag_unr:
             raise RuntimeError(
                 f"Tool DAG failed independent verification: ref={dag_ref} inv={dag_inv} unr={dag_unr}"
@@ -1779,13 +3254,22 @@ class ProtoMindCore:
                 if k3 is not None and k3 in t_map:
                     add_eq(p3, t_map[k3], "3var")
 
-        # Independently verify every law with 4-valued de Bruijn verifier
+        t_probe = time.perf_counter() - t_probe0
+        # Independently verify every law with 4-valued de Bruijn verifier (D2 itemized accounting)
+        t_ver0 = time.perf_counter()
+        vstats_batch = {"calls": 0, "db_steps": 0, "db_ops": 0}
         t_full = []
         law_refuted = 0
         law_invalid = 0
         law_unresolved = 0
         for ol, or_, nv, schema in raw_laws:
-            st, _rsn = verify_open_equiv_db(ol, or_, lemma_db, max_steps=8000)
+            st, _rsn = verify_open_equiv_db(
+                ol, or_, lemma_db,
+                max_steps=int(verify_max_steps),
+                max_depth=int(verify_max_depth),
+                max_ops=int(verify_max_ops),
+                stats=vstats_batch,
+            )
             if st == VerifyStatus.REFUTED:
                 law_refuted += 1
                 continue
@@ -1795,10 +3279,6 @@ class ProtoMindCore:
             if st == VerifyStatus.UNRESOLVED:
                 law_unresolved += 1
                 continue
-            # Independent weak vs extensional_beta_eta classification via verifier (m2 fix)
-            wc = "weak_unresolved"
-            if all(s is not None for s in lemma_sk):
-                wc = classify_law_weak_vs_ext(ol, or_, lemma_sk)
             lvars = pat_vars(ol)
             rvars = pat_vars(or_)
             t_full.append({
@@ -1806,15 +3286,24 @@ class ProtoMindCore:
                 "rhs": or_,
                 "nvars": int(nv),
                 "schema": schema,
-                "weak_class": wc,
+                "weak_class": "weak_unresolved",
                 "all_vars_retained": bool(lvars == rvars),
                 "lhs_size": int(_psize(ol)),
                 "rhs_size": int(_psize(or_)),
                 "status": VerifyStatus.PROVED.value,
             })
+        t_ver = time.perf_counter() - t_ver0
 
+        t_weak0 = time.perf_counter()
+        if all(s is not None for s in lemma_sk):
+            for rec_l in t_full:
+                rec_l["weak_class"] = classify_law_weak_vs_ext(rec_l["lhs"], rec_l["rhs"], lemma_sk)
+        t_weak = time.perf_counter() - t_weak0
+
+        t_prune0 = time.perf_counter()
         t_full.sort(key=lambda d: (d["lhs_size"], d["rhs_size"], _stable_pat_key(d["lhs"]), _stable_pat_key(d["rhs"])))
         t_min = lossless_backward_subsumption(t_full, max_steps=int(rewrite_max_steps))
+        t_prune = time.perf_counter() - t_prune0
 
         # True FULL-BANK ground substitution (includes ALL bank IDs including intermediates!)
         bank_n = len(self.id_key)
@@ -1891,6 +3380,15 @@ class ProtoMindCore:
             }
 
         self.theory_allocs += alloc_used
+        batch_repr_bytes = len(dumps_strict_json(t_min, separators=(",", ":")).encode("utf-8"))
+        self.batch_verifier_calls += int(vstats_batch["calls"])
+        self.batch_verifier_db_steps += int(vstats_batch["db_steps"])
+        self.batch_verifier_db_ops += int(vstats_batch["db_ops"])
+        self.batch_probe_wall_sec += t_probe
+        self.batch_verify_wall_sec += t_ver
+        self.batch_weak_wall_sec += t_weak
+        self.batch_prune_wall_sec += t_prune
+        self.batch_repr_json_bytes = max(self.batch_repr_json_bytes, batch_repr_bytes)
         n_min = len(t_min)
         n_ret = sum(1 for d in t_min if d["all_vars_retained"])
         n_drop = n_min - n_ret
@@ -1928,6 +3426,18 @@ class ProtoMindCore:
             "shuffled_rhs_control": shuf_ctrl,
             "t_full_laws": t_full,
             "t_min_laws": t_min,
+            "cost_ledger": {
+                "theory_allocs": int(alloc_used),
+                "verifier_calls_total": int(vstats_batch["calls"]),
+                "verifier_db_steps_total": int(vstats_batch["db_steps"]),
+                "verifier_db_ops_total": int(vstats_batch["db_ops"]),
+                "probe_wall_sec": round(t_probe, 4),
+                "verify_wall_sec": round(t_ver, 4),
+                "weak_class_wall_sec": round(t_weak, 4),
+                "prune_wall_sec": round(t_prune, 4),
+                "total_wall_sec": round(time.perf_counter() - t0, 4),
+                "representation_json_bytes": int(batch_repr_bytes),
+            },
             "wall_sec": round(time.perf_counter() - t0, 4),
         }
 
@@ -1972,8 +3482,7 @@ class ProtoMindCore:
         db_map, _, _, _ = verify_sk_dag_nodes(dag, max_steps=8000)
         lemma_db = [db_map[e] for e in tool_eids]
         lemma_sk = expand_dag_to_sk(dag, tool_eids, max_leaves=4096)
-        law_cache = {}
-        weak_cache = {}
+        vcache = VerifyCache()
 
         min_pairs = [(d["lhs"], d["rhs"]) for d in t_min_laws]
         full_pairs = [(d["lhs"], d["rhs"]) for d in t_full_laws]
@@ -1997,7 +3506,7 @@ class ProtoMindCore:
                 st_s, rsn_s, _ = verify_rewrite_trace(
                     expr, out_m, tr_m, t_min_laws, n_tools,
                     lemma_db=lemma_db, lemma_sk=lemma_sk,
-                    _law_cache=law_cache, _weak_cache=weak_cache,
+                    cache=vcache,
                 )
                 if st_s == VerifyStatus.PROVED:
                     struct_proved += 1
@@ -2099,7 +3608,17 @@ class ProtoMindCore:
             "endo_conjectures_refuted": int(self.endo_conjectures_refuted),
             "endo_conjectures_unresolved": int(self.endo_conjectures_unresolved),
             "endo_repr_json_bytes": int(self.endo_repr_json_bytes),
+            "endo_state_json_bytes": int(self.endo_state_json_bytes),
+            "batch_verifier_calls": int(self.batch_verifier_calls),
+            "batch_verifier_db_steps": int(self.batch_verifier_db_steps),
+            "batch_verifier_db_ops": int(self.batch_verifier_db_ops),
+            "batch_probe_wall_sec": float(self.batch_probe_wall_sec),
+            "batch_verify_wall_sec": float(self.batch_verify_wall_sec),
+            "batch_weak_wall_sec": float(self.batch_weak_wall_sec),
+            "batch_prune_wall_sec": float(self.batch_prune_wall_sec),
+            "batch_repr_json_bytes": int(self.batch_repr_json_bytes),
             "policy_state": self._serialize_policy_state(),
+            "online_endo_state": None if self._online_endo_state is None else self._online_endo_state.to_dict(),
             "online_law_snapshots": list(self.online_law_snapshots),
             "online_trace_records": list(self.online_trace_records),
             "online_law_hits": int(self.online_law_hits),
@@ -2166,8 +3685,19 @@ class ProtoMindCore:
         obj.endo_conjectures_refuted = int(data.get("endo_conjectures_refuted", 0))
         obj.endo_conjectures_unresolved = int(data.get("endo_conjectures_unresolved", 0))
         obj.endo_repr_json_bytes = int(data.get("endo_repr_json_bytes", 0))
+        obj.endo_state_json_bytes = int(data.get("endo_state_json_bytes", 0))
+        obj.batch_verifier_calls = int(data.get("batch_verifier_calls", 0))
+        obj.batch_verifier_db_steps = int(data.get("batch_verifier_db_steps", 0))
+        obj.batch_verifier_db_ops = int(data.get("batch_verifier_db_ops", 0))
+        obj.batch_probe_wall_sec = float(data.get("batch_probe_wall_sec", 0.0))
+        obj.batch_verify_wall_sec = float(data.get("batch_verify_wall_sec", 0.0))
+        obj.batch_weak_wall_sec = float(data.get("batch_weak_wall_sec", 0.0))
+        obj.batch_prune_wall_sec = float(data.get("batch_prune_wall_sec", 0.0))
+        obj.batch_repr_json_bytes = int(data.get("batch_repr_json_bytes", 0))
         if "policy_state" in data:
             obj._restore_policy_state(data["policy_state"])
+        oes = data.get("online_endo_state")
+        obj._online_endo_state = None if oes is None else PersistentEndoState.from_dict(oes)
         obj.online_law_snapshots = list(data.get("online_law_snapshots", []))
         obj.online_trace_records = list(data.get("online_trace_records", []))
         obj.online_law_hits = int(data.get("online_law_hits", 0))
