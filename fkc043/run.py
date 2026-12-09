@@ -810,7 +810,7 @@ def run_e1(reg1: dict, scale: float):
             "snaps": [[eq_key_str(d["lhs"], d["rhs"]) for d in s["laws"]] for s in core_obj.online_law_snapshots],
             "traces": core_obj.online_trace_records,
             "rev_vops": core_obj.revision_verifier_db_ops,
-        }).encode("utf-8"))
+        }, sort_keys=True).encode("utf-8"))
 
     oc_full = ProtoMindCore(o_cfg)
     ckpt_p4 = None

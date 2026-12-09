@@ -709,7 +709,7 @@ def _rerun_e1_live(reg1: dict, scale: float):
             "hc": co.online_law_hit_counts,
             "sn": [[_eq_key(d["lhs"], d["rhs"]) for d in s["laws"]] for s in co.online_law_snapshots],
             "tr": co.online_trace_records, "rv": co.revision_verifier_db_ops,
-        }).encode("utf-8"))
+        }, sort_keys=True).encode("utf-8"))
 
     oc_full = C.ProtoMindCore(o_cfg)
     ckpt4, ckp8 = None, None
