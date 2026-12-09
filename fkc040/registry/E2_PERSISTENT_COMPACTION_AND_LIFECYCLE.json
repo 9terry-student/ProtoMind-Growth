@@ -6,6 +6,7 @@
   "core_version_target": "1.4.0",
   "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
   "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "pre_execution_amendment_note": "Amended prior to any confirmatory seed execution from 38537fc (47931cfc...) solely to fix invalid rollout_config.limits key 'max_depth' (rejected by sk_engine.eval_demand with TypeError) to the canonical sk_engine.DEFAULT_LIMITS matching FKC-039 and pilot 40009. Zero hypotheses, seeds, or pass criteria were altered.",
   "seeds": [40013, 40031, 40037, 40039, 40063, 40087, 40093],
   "excluded_pilot_seeds": [40009],
   "rollout_config": {
@@ -21,9 +22,12 @@
     "policy_retain_decay": 0.5,
     "policy_prune_threshold": 1e-5,
     "limits": {
-      "max_steps": 4000,
-      "max_allocs": 8000,
-      "max_depth": 64
+      "max_steps": 400,
+      "max_allocs": 1200,
+      "max_visits": 4800,
+      "max_arity": 6,
+      "max_lambda_depth": 12,
+      "max_canon_tree": 1200
     }
   },
   "endo_config": {

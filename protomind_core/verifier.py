@@ -1,4 +1,4 @@
-"""Standalone 4-valued structural and semantic verifier for ProtoMindCore v1.3.0.
+"""Standalone 4-valued structural and semantic verifier for ProtoMindCore v1.4.0.
 
 ISOLATION INVARIANT: imports ONLY Python stdlib (`enum`, `json`).
 Zero imports from sk_engine.py, core.py, or any fkc* research phase.
@@ -35,11 +35,16 @@ _CACHE_SEAL = object()
 
 
 class VerifyCache:
-    """Opaque tamper-resistant cache handle for verify_rewrite_trace (m-C fix).
+    """Encapsulated non-dict cache handle for verify_rewrite_trace (m-C / m39-A).
 
-    Stores law verification and weak/extensional classification maps behind a
-    module-private closure seal so callers cannot pre-poison cached PROVED
-    verdicts with arbitrary mutable dictionaries.
+    Rejects raw mutable dicts and subclasses (failing closed with
+    INVALID_EVIDENCE("invalid_cache_object")) and separates cached entries
+    behind a module-private closure seal against accidental caller mutation.
+    Security boundary note (m39-A): an encapsulated Python object is NOT
+    hardened against arbitrary in-process reflection or memory modification
+    (e.g., attribute reassignment, closure-cell writes, or accessing module
+    globals); independent audits must instantiate a fresh VerifyCache or pass
+    cache=None.
     """
 
     __slots__ = ("_access",)
@@ -623,6 +628,8 @@ def verify_sk_dag_nodes(dag_nodes, max_steps=8000, max_depth=512, max_ops=800000
                 invalid_evidence.append((eid, "unverified_parent", (lf, rg)))
                 bad_ids.add(eid)
             continue
+        if stats is not None:
+            stats["calls"] = stats.get("calls", 0) + 1
         st, nf = db_normalize(
             ("a", db_map[lf], db_map[rg]),
             max_steps=max_steps,
