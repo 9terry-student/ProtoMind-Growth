@@ -902,11 +902,12 @@ def _live_replay_seed(regs, e2, e3, e4, seed, errors):
         core2.step_period()
         if p in ckpts:
             with _DirectEvalCounter() as dc:
+                is_fin = (p == int(rc2["periods"]))
                 pres = ps.update(
                     core2,
-                    verify_direct_mult_all=False,
-                    verify_ground_sample_count=0,
-                    classify_weak=(p == int(rc2["periods"])),
+                    verify_direct_mult_all=(bool(ec2["verify_direct_mult_all_at_final"]) if is_fin else False),
+                    verify_ground_sample_count=(int(ec2["verify_ground_sample_count_at_final"]) if is_fin else 0),
+                    classify_weak=is_fin,
                     measure_state_bytes=True,
                 )
             replay_eval_calls += dc.calls
