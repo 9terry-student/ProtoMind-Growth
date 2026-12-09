@@ -1270,6 +1270,7 @@ def run_e2_and_e3(reg2: dict, reg3: dict, seeds: list, scale: float):
                 k0_bal.append(d)
 
         # AUTO_REVISE
+        print(f"  [E2] seed={seed} K0=({len(k0_sr)},{len(k0_bal)}) built ({time.perf_counter()-ts2:.1f}s); revising...", flush=True)
         rev_out, rev_audit = core.revise_knowledge_state(
             k0_sr, k0_bal, base_keys=base_keys_pair, tool_eids=teids_p16, lemma_db=ldb_p16,
             observed_terms=obs_p16,
@@ -1288,6 +1289,7 @@ def run_e2_and_e3(reg2: dict, reg3: dict, seeds: list, scale: float):
         )
         n_ar_r = len(rev_out["active_reducing"])
         n_ar_b = len(rev_out["active_balanced"])
+        print(f"  [E2] seed={seed} revised -> AR=({n_ar_r},{n_ar_b}) ({time.perf_counter()-ts2:.1f}s); evaluating arms...", flush=True)
 
         # Matched-cardinality external controls (EVALUATOR_ONLY_CONTROL)
         # Total-cardinality-conserving spillover when MODIFY_SR_TO_BAL or MODIFY_BAL_TO_SR overflows one K_0 pool.
@@ -1342,6 +1344,7 @@ def run_e2_and_e3(reg2: dict, reg3: dict, seeds: list, scale: float):
             )
             ndag = nres["derivation_dag_all_proved"]
             ndag_miss = check_derivation_dag_parents(ndag, asr, abal)
+            print(f"    [E2] seed={seed} arm={aname} next_round new_min=({nres['new_reducing_min_count']},{nres['new_balanced_min_count']}) ({time.perf_counter()-ts2:.1f}s)", flush=True)
             n_new_min = nres["new_reducing_min"] + nres["new_balanced_min"]
             mod_par_min = []
             mod_par_all = 0

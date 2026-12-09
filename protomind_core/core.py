@@ -59,6 +59,7 @@ Upgrades through v1.7.0:
 
 from collections import Counter, deque
 from dataclasses import dataclass, field
+import bisect
 import hashlib
 import heapq
 import random
@@ -383,6 +384,237 @@ def build_rule_index(rules):
     return (by_key, wild)
 
 
+_CACHE_MISS = object()
+
+
+def _pat_tkey(t):
+    if type(t) is int:
+        return t
+    if t[0] == "V":
+        return ("V", t[1])
+    return (_pat_tkey(t[0]), _pat_tkey(t[1]))
+
+
+class _SpineRuleIndex:
+    """Spine-argument head index preserving exact ascending rule index order."""
+
+    def __init__(self, pairs):
+        self.pairs = list(pairs)
+        self.by_hk = {}
+        self.wild = []
+        self.wild_triples = ()
+        self.meta = [None] * len(pairs)
+        self.bcache_by_hk = {}
+        for i, (lhs, _rhs) in enumerate(pairs):
+            hk, rargs = self._sig(lhs)
+            self.meta[i] = (hk, rargs)
+            if hk is None:
+                self.wild.append(i)
+            else:
+                self.by_hk.setdefault(hk, []).append(i)
+        if self.wild:
+            self.wild_triples = tuple((i, self.pairs[i][0], self.pairs[i][1]) for i in self.wild)
+
+    @staticmethod
+    def _sig(pat):
+        cur = pat
+        args = []
+        while type(cur) is list and cur[0] != "V":
+            args.append(_leftmost_head(cur[1]))
+            cur = cur[0]
+        if type(cur) is int:
+            return (len(args), cur), tuple(args)
+        return None, ()
+
+    def replace(self, idx, lhs, rhs):
+        old_hk, _ = self.meta[idx]
+        wild_changed = False
+        if old_hk is None:
+            pos = bisect.bisect_left(self.wild, idx)
+            if pos < len(self.wild) and self.wild[pos] == idx:
+                del self.wild[pos]
+            wild_changed = True
+        else:
+            lst = self.by_hk[old_hk]
+            pos = bisect.bisect_left(lst, idx)
+            if pos < len(lst) and lst[pos] == idx:
+                del lst[pos]
+            self.bcache_by_hk.pop(old_hk, None)
+        new_hk, new_rargs = self._sig(lhs)
+        self.pairs[idx] = (lhs, rhs)
+        self.meta[idx] = (new_hk, new_rargs)
+        if new_hk is None:
+            bisect.insort(self.wild, idx)
+            wild_changed = True
+        else:
+            bisect.insort(self.by_hk.setdefault(new_hk, []), idx)
+            self.bcache_by_hk.pop(new_hk, None)
+        if wild_changed:
+            self.wild_triples = tuple((i, self.pairs[i][0], self.pairs[i][1]) for i in self.wild)
+            self.bcache_by_hk.clear()
+
+    def cands(self, term):
+        hk, args = self._sig(term)
+        if hk is None:
+            return self.wild_triples
+        bucket = self.by_hk.get(hk)
+        if not bucket:
+            return self.wild_triples
+        sub = self.bcache_by_hk.get(hk)
+        if sub is None:
+            sub = {}
+            self.bcache_by_hk[hk] = sub
+        res = sub.get(args)
+        if res is None:
+            pairs = self.pairs
+            meta = self.meta
+            matched = [
+                (i, pairs[i][0], pairs[i][1])
+                for i in bucket
+                if all(ra is None or ra == ta for ra, ta in zip(meta[i][1], args))
+            ]
+            if self.wild_triples:
+                matched.extend(self.wild_triples)
+                matched.sort(key=lambda x: x[0])
+            res = matched
+            sub[args] = res
+        return res
+
+
+def _make_rw_nf(sr_pairs):
+    """Return a memoized leftmost-outermost bounded normalizer for immutable sr_pairs."""
+    sidx = _SpineRuleIndex(sr_pairs)
+    step1_cache = {}
+    nf_cache = {}
+
+    def _step1(t):
+        tk = _pat_tkey(t)
+        hit = step1_cache.get(tk, _CACHE_MISS)
+        if hit is not _CACHE_MISS:
+            return hit
+        for _ri, rl, rr in sidx.cands(t):
+            env = {}
+            if _match_pat(rl, t, env):
+                out = _subst_pat_int(rr, env)
+                step1_cache[tk] = out
+                return out
+        if type(t) is list and t[0] != "V":
+            nl = _step1(t[0])
+            if nl is not None:
+                out = [nl, t[1]]
+                step1_cache[tk] = out
+                return out
+            nr = _step1(t[1])
+            if nr is not None:
+                out = [t[0], nr]
+                step1_cache[tk] = out
+                return out
+        step1_cache[tk] = None
+        return None
+
+    def _rw_nf(t, steps):
+        tk = (_pat_tkey(t), steps)
+        hit = nf_cache.get(tk, _CACHE_MISS)
+        if hit is not _CACHE_MISS:
+            return hit
+        cur = t
+        for _ in range(steps):
+            nxt = _step1(cur)
+            if nxt is None:
+                break
+            cur = nxt
+        nf_cache[tk] = cur
+        return cur
+
+    return _rw_nf
+
+
+def _rewrite_once_spine_alive(term, skip_idx, sidx, alive):
+    for i, lhs, rhs in sidx.cands(term):
+        if i == skip_idx or not alive[i]:
+            continue
+        env = {}
+        if _match_pat(lhs, term, env):
+            return _subst_pat_int(rhs, env), i
+    if type(term) is list and term[0] != "V":
+        nl, ri = _rewrite_once_spine_alive(term[0], skip_idx, sidx, alive)
+        if ri >= 0:
+            return [nl, term[1]], ri
+        nr, ri = _rewrite_once_spine_alive(term[1], skip_idx, sidx, alive)
+        if ri >= 0:
+            return [term[0], nr], ri
+    return term, -1
+
+
+def _rewrite_once_with_step_spine_alive(term, skip_idx, path, sidx, alive):
+    for i, lhs, rhs in sidx.cands(term):
+        if i == skip_idx or not alive[i]:
+            continue
+        env = {}
+        if _match_pat(lhs, term, env):
+            new_sub = _subst_pat_int(rhs, env)
+            return new_sub, {
+                "rule_lhs": lhs,
+                "rule_rhs": rhs,
+                "path": list(path),
+                "direction": "fwd",
+                "to": new_sub,
+            }
+    if type(term) is list and term[0] != "V":
+        nl, st = _rewrite_once_with_step_spine_alive(term[0], skip_idx, path + [0], sidx, alive)
+        if st is not None:
+            return [nl, term[1]], st
+        nr, st = _rewrite_once_with_step_spine_alive(term[1], skip_idx, path + [1], sidx, alive)
+        if st is not None:
+            return [term[0], nr], st
+    return term, None
+
+
+def _rewrite_spine_alive_with_trace(term, skip_idx, max_steps, sidx, alive):
+    cur = term
+    trace = []
+    for _ in range(int(max_steps)):
+        nxt, step = _rewrite_once_with_step_spine_alive(cur, skip_idx, [], sidx, alive)
+        if step is None:
+            break
+        cur = nxt
+        step["to"] = cur
+        trace.append(step)
+    return cur, trace
+
+
+def _rewrite_once_with_step_spine(term, path, sidx):
+    for i, lhs, rhs in sidx.cands(term):
+        env = {}
+        if _match_pat(lhs, term, env):
+            return _subst_pat_int(rhs, env), {
+                "law_idx": i,
+                "path": list(path),
+                "subst": {str(k): v for k, v in env.items()},
+                "direction": "fwd",
+            }
+    if type(term) is list and term[0] != "V":
+        nl, st = _rewrite_once_with_step_spine(term[0], path + [0], sidx)
+        if st is not None:
+            return [nl, term[1]], st
+        nr, st = _rewrite_once_with_step_spine(term[1], path + [1], sidx)
+        if st is not None:
+            return [term[0], nr], st
+    return term, None
+
+
+def _rewrite_spine_with_trace(term, sidx, max_steps=6):
+    cur = term
+    trace = []
+    for _ in range(max_steps):
+        nxt, step = _rewrite_once_with_step_spine(cur, [], sidx)
+        if step is None:
+            break
+        cur = nxt
+        trace.append(step)
+    return cur, trace
+
+
 def _rewrite_once_with_step(term, rules, skip_idx=-1, path=None, rule_index=None):
     if path is None:
         path = []
@@ -511,7 +743,7 @@ def lossless_backward_subsumption(laws, max_steps=6):
     if n == 0:
         return []
     pairs = [(lw["lhs"], lw["rhs"]) for lw in laws]
-    by_key, wild = build_rule_index(pairs)
+    sidx = _SpineRuleIndex(pairs)
     alive = [True] * n
     in_dirty = [True] * n
     dirty = [-i for i in range(n - 1, -1, -1)]
@@ -527,7 +759,7 @@ def lossless_backward_subsumption(laws, max_steps=6):
         cur = lhs_i
         used = []
         for _ in range(max_steps):
-            nxt, ri = _rewrite_once_alive(cur, pairs, pos, by_key, wild, alive)
+            nxt, ri = _rewrite_once_spine_alive(cur, pos, sidx, alive)
             if ri < 0:
                 break
             used.append(ri)
@@ -5652,14 +5884,14 @@ class ProtoMindCore:
             rd_counts = {op: _blank_vcounts() for op in ops_order}
             rd_ops_before = sum(v["db_ops"] for v in vstats.values())
             sr_pairs = [(d["lhs"], d["rhs"]) for d in cur_sr]
-            idx_sr = build_rule_index(sr_pairs) if sr_pairs else None
+            _rw_nf = _make_rw_nf(sr_pairs) if sr_pairs else None
+            _joinable_seen = set()
 
             def _is_joinable(l, r):
-                if not sr_pairs:
+                if _rw_nf is None:
                     return l == r
-                rl, _ = rewrite_with_trace(l, sr_pairs, max_steps=int(join_check_max_steps), rule_index=idx_sr)
-                rr, _ = rewrite_with_trace(r, sr_pairs, max_steps=int(join_check_max_steps), rule_index=idx_sr)
-                return rl == rr
+                jsteps = int(join_check_max_steps)
+                return _rw_nf(l, jsteps) == _rw_nf(r, jsteps)
 
             pool_tagged = [
                 (d["lhs"], d["rhs"], "red", _eq_key_pair(d["lhs"], d["rhs"]) in new_in_prev)
@@ -5749,39 +5981,79 @@ class ProtoMindCore:
                     ol, or_, onv, plaws = lgg_cands[k]
                     _test_cand(ol, or_, onv, "law_lgg", {"parent_laws": plaws})
 
-                # crit_pair
+                # crit_pair (head-indexed in exact (i, j, path) order; filter orientation/seen before joinability)
                 small_laws = [(l, r, tg, is_new) for l, r, tg, is_new in pool_tagged if _psize(l) <= int(crit_pair_max_lhs_size)]
+                _cp_sub_by_hk = {}
+                _cp_sub_wild = []
+                for _j, (_l2, _r2, _t2, _n2) in enumerate(small_laws):
+                    for _pi, (_pth, _sub) in enumerate(_nonvar_paths(_l2)):
+                        _hk2 = _leftmost_head(_sub)
+                        if _hk2 is None:
+                            _cp_sub_wild.append((_j, _pi))
+                        else:
+                            _cp_sub_by_hk.setdefault(_hk2, []).append((_j, _pi))
+                _cp_cand_cache = {}
+                _cp_shift_cache = {}
+                _cp_all_subs = None
                 for i, (l1, r1, _t1, n1) in enumerate(small_laws):
                     vs1 = pat_vars(l1) | pat_vars(r1)
                     off = (max(vs1) + 1) if vs1 else 0
-                    for j, (l2, r2, _t2, n2) in enumerate(small_laws):
+                    sh_map = _cp_shift_cache.get(off)
+                    if sh_map is None:
+                        sh_map = {}
+                        _cp_shift_cache[off] = sh_map
+                    hk1 = _leftmost_head(l1)
+                    if hk1 is None:
+                        if _cp_all_subs is None:
+                            _cp_all_subs = sorted(
+                                [x for lst in _cp_sub_by_hk.values() for x in lst] + _cp_sub_wild
+                            )
+                        cand_locs = _cp_all_subs
+                    else:
+                        cand_locs = _cp_cand_cache.get(hk1)
+                        if cand_locs is None:
+                            base_lst = _cp_sub_by_hk.get(hk1, ())
+                            cand_locs = sorted(list(base_lst) + _cp_sub_wild) if _cp_sub_wild else base_lst
+                            _cp_cand_cache[hk1] = cand_locs
+                    l1_is_list = isinstance(l1, list)
+                    for j, pi in cand_locs:
+                        l2, r2, _t2, n2 = small_laws[j]
                         if rd > 1 and not (n1 or n2):
                             continue
-                        l2s = _shift_vars(l2, off)
-                        r2s = _shift_vars(r2, off)
-                        for pth, sub in _nonvar_paths(l2s):
-                            if i == j and pth == ():
-                                continue
-                            if type(sub) is int and isinstance(l1, list):
-                                continue
-                            sigma = _unify_pats(l1, sub)
-                            if sigma is None:
-                                continue
-                            cp1 = _apply_sub(r2s, sigma)
-                            cp2 = _apply_sub(_rep_path(l2s, pth, r1), sigma)
-                            if cp1 == cp2:
-                                continue
-                            if _psize(cp1) > int(crit_pair_max_out_size) or _psize(cp2) > int(crit_pair_max_out_size):
-                                continue
-                            if _is_joinable(cp1, cp2):
-                                continue
-                            ori = _orient_law(cp1, cp2)
-                            if ori is None or ori[2] <= 0:
-                                continue
-                            ol, or_, onv = ori
-                            if pat_has_primitive_ks(ol, tool_eids) or pat_has_primitive_ks(or_, tool_eids):
-                                continue
-                            _test_cand(ol, or_, onv, "crit_pair", {"parent_laws": [[l1, r1], [l2, r2]]})
+                        sh_entry = sh_map.get(j)
+                        if sh_entry is None:
+                            l2s = _shift_vars(l2, off)
+                            r2s = _shift_vars(r2, off)
+                            sh_entry = (l2s, r2s, list(_nonvar_paths(l2s)))
+                            sh_map[j] = sh_entry
+                        l2s, r2s, pths2 = sh_entry
+                        pth, sub = pths2[pi]
+                        if i == j and pth == ():
+                            continue
+                        if type(sub) is int and l1_is_list:
+                            continue
+                        sigma = _unify_pats(l1, sub)
+                        if sigma is None:
+                            continue
+                        cp1 = _apply_sub(r2s, sigma)
+                        cp2 = _apply_sub(_rep_path(l2s, pth, r1), sigma)
+                        if cp1 == cp2:
+                            continue
+                        if _psize(cp1) > int(crit_pair_max_out_size) or _psize(cp2) > int(crit_pair_max_out_size):
+                            continue
+                        ori = _orient_law(cp1, cp2)
+                        if ori is None or ori[2] <= 0:
+                            continue
+                        ol, or_, onv = ori
+                        k = _eq_key_pair(ol, or_)
+                        if k in seen or k in _joinable_seen:
+                            continue
+                        if pat_has_primitive_ks(ol, tool_eids) or pat_has_primitive_ks(or_, tool_eids):
+                            continue
+                        if _is_joinable(ol, or_):
+                            _joinable_seen.add(k)
+                            continue
+                        _test_cand(ol, or_, onv, "crit_pair", {"parent_laws": [[l1, r1], [l2, r2]]})
 
             if do_gl_reduce and g_by_h:
                 gl_cands = {}
@@ -6039,7 +6311,7 @@ class ProtoMindCore:
             )
             cur_sr = lossless_backward_subsumption(joint_sr, max_steps=int(subsumption_max_steps))
             c_sr_pairs = [(d["lhs"], d["rhs"]) for d in cur_sr]
-            c_sr_idx = build_rule_index(c_sr_pairs) if c_sr_pairs else None
+            c_sr_nf = _make_rw_nf(c_sr_pairs) if c_sr_pairs else None
             joint_eq = []
             eq_seen = set()
             for d in sorted(
@@ -6055,10 +6327,9 @@ class ProtoMindCore:
                 ek = _eq_key_pair(d["lhs"], d["rhs"])
                 if ek in eq_seen:
                     continue
-                if c_sr_pairs:
-                    rl, _ = rewrite_with_trace(d["lhs"], c_sr_pairs, max_steps=int(subsumption_max_steps), rule_index=c_sr_idx)
-                    rr, _ = rewrite_with_trace(d["rhs"], c_sr_pairs, max_steps=int(subsumption_max_steps), rule_index=c_sr_idx)
-                    if rl == rr:
+                if c_sr_nf is not None:
+                    ssteps = int(subsumption_max_steps)
+                    if c_sr_nf(d["lhs"], ssteps) == c_sr_nf(d["rhs"], ssteps):
                         continue
                 eq_seen.add(ek)
                 joint_eq.append(d)
@@ -6331,7 +6602,7 @@ class ProtoMindCore:
         items = [dict(d) for d in init_sr]
         alive = [True] * len(items)
         pairs = [(d["lhs"], d["rhs"]) for d in items]
-        by_key, wild = build_rule_index(pairs) if pairs else ({}, [])
+        sidx_p1a = _SpineRuleIndex(pairs)
         seen_sr = {eq_key_str(d["lhs"], d["rhs"]): i for i, d in enumerate(items)}
         seen_bal = {eq_key_str(d["lhs"], d["rhs"]): dict(d) for d in init_bal}
 
@@ -6343,8 +6614,8 @@ class ProtoMindCore:
                 l, r = pairs[i]
                 ok_pair = _eq_key_pair(l, r)
                 ok_str = eq_key_str(l, r)
-                ln, tl = _rewrite_alive_with_trace(l, pairs, i, max_rw_steps, by_key, wild, alive)
-                rn, tr = _rewrite_alive_with_trace(r, pairs, i, max_rw_steps, by_key, wild, alive)
+                ln, tl = _rewrite_spine_alive_with_trace(l, i, max_rw_steps, sidx_p1a, alive)
+                rn, tr = _rewrite_spine_alive_with_trace(r, i, max_rw_steps, sidx_p1a, alive)
                 if not tl and not tr:
                     continue
                 if ln == rn:
@@ -6436,7 +6707,7 @@ class ProtoMindCore:
                     items[i] = nd
                     pairs[i] = (ol, or_)
                     seen_sr[nk_str] = i
-                    by_key, wild = build_rule_index(pairs)
+                    sidx_p1a.replace(i, ol, or_)
                     act_name = "MODIFY_SR_TO_SR"
                 else:
                     nd["tier"] = "unified_balanced"
@@ -6466,7 +6737,7 @@ class ProtoMindCore:
         # Phase 1b: Normalize balanced laws against the frozen post-Phase-1a reducing set
         kept_sr = [items[i] for i in range(len(items)) if alive[i]]
         sr_pairs = [(d["lhs"], d["rhs"]) for d in kept_sr]
-        sr_idx = build_rule_index(sr_pairs) if sr_pairs else None
+        sidx_p1b = _SpineRuleIndex(sr_pairs) if sr_pairs else None
         sr_keys = {eq_key_str(d["lhs"], d["rhs"]) for d in kept_sr}
         bal_alive_map = dict(seen_bal)
         bal_order = sorted(seen_bal.values(), key=lambda x: _revision_law_sort_key(x, bkeys))
@@ -6479,9 +6750,9 @@ class ProtoMindCore:
             ok_str = eq_key_str(l, r)
             if ok_str not in bal_alive_map:
                 continue
-            if sr_pairs:
-                ln, tl_raw = rewrite_with_trace(l, sr_pairs, max_steps=int(max_rw_steps), rule_index=sr_idx)
-                rn, tr_raw = rewrite_with_trace(r, sr_pairs, max_steps=int(max_rw_steps), rule_index=sr_idx)
+            if sidx_p1b is not None:
+                ln, tl_raw = _rewrite_spine_with_trace(l, sidx_p1b, max_steps=int(max_rw_steps))
+                rn, tr_raw = _rewrite_spine_with_trace(r, sidx_p1b, max_steps=int(max_rw_steps))
             else:
                 ln, rn, tl_raw, tr_raw = l, r, [], []
             if not tl_raw and not tr_raw:
