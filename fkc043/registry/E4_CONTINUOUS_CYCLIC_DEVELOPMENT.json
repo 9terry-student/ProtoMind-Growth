@@ -1,0 +1,163 @@
+{
+  "study_id": "FKC-043-E4",
+  "title": "Continuous Multi-Period Autonomous Construction-Revision Cycles Across Periods 1 to 24",
+  "phase": "FKC-043",
+  "parent_commit": "bbc00b99d4d6074dbce43a6f0b5b557f552fd8bf",
+  "core_version_target": "1.7.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "seeds": [43019, 43037, 43049, 43051, 43063, 43067, 43093],
+  "excluded_pilot_seeds": [43013],
+  "live_replay_seed": 43019,
+  "live_replay_arm": "ENDO_CARRY_REVISE",
+  "rollout_config": {
+    "horizon": 9,
+    "periods": 24,
+    "allocs_per_period": 75000,
+    "tool_add_schedule": [4, 4, 4, 4, 4, 4, 4, 4, 4],
+    "max_consec_cached_eps": 20000,
+    "extract_mode": "compact_rel",
+    "policy_mode": "survival",
+    "policy_retain": true,
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05,
+    "law_refresh_every": 4,
+    "online_unified_max_rounds": 1,
+    "online_rewrite_max_steps": 4,
+    "online_eval_uncached_rewrite": true,
+    "limits": {
+      "max_steps": 400,
+      "max_allocs": 1200,
+      "max_visits": 4800,
+      "max_arity": 6,
+      "max_lambda_depth": 12,
+      "max_canon_tree": 1200
+    }
+  },
+  "online_revision_config_for_auto_arm": {
+    "online_revision_mode": "autonomous",
+    "online_revision_rw_steps": 6,
+    "online_revision_enable_phase2": true,
+    "online_revision_phase2_max_cands": 200,
+    "online_revision_phase2_max_nodes": 18,
+    "online_revision_phase2_max_term_size": 14,
+    "online_revision_phase2_short_steps": 2,
+    "online_revision_phase2_enable_cm": false,
+    "entailment_mode": "2_valued_bounded_no_cm",
+    "entailment_mode_rationale": "Online revision retains both independent and budget-unestablished laws identically as active; disabling Birkhoff countermodels in online cycles is therefore behaviorally equivalent for retain/delete/deactivate decisions while keeping full 24-period runtime bounded. Non-proved Phase-2 candidates are explicitly labeled MAINTAIN_NOT_PROVED_ENTAILED_2VAL and never NOT_ENTAILED_ESTABLISHED (m42-4).",
+    "online_revision_max_observed_terms": 400,
+    "online_revision_verify_max_steps": 6000,
+    "online_revision_verify_max_depth": 512,
+    "online_revision_verify_max_ops": 500000
+  },
+  "arms": {
+    "NO_FEEDBACK": {
+      "online_law_feedback": false,
+      "law_feedback_source": "none",
+      "online_carry_derived_laws": false,
+      "online_revision_mode": "none",
+      "role": "Baseline unguided survival exploration"
+    },
+    "ENDO_FRESH": {
+      "online_law_feedback": true,
+      "law_feedback_source": "endogenous_unified",
+      "online_carry_derived_laws": false,
+      "online_revision_mode": "none",
+      "role": "Fresh 1-round expansion at each refresh with no derived-law carry"
+    },
+    "ENDO_CARRY_RAW": {
+      "online_law_feedback": true,
+      "law_feedback_source": "endogenous_unified",
+      "online_carry_derived_laws": true,
+      "online_revision_mode": "none",
+      "role": "Core v1.6.0 unrevised accumulation of carried derived laws"
+    },
+    "ENDO_CARRY_REVISE": {
+      "online_law_feedback": true,
+      "law_feedback_source": "endogenous_unified",
+      "online_carry_derived_laws": true,
+      "online_revision_mode": "autonomous",
+      "role": "Core v1.7.0 autonomous revision (inter-reduction + sequential 2-valued bounded entailment deletion/shortcut-retention/deactivation + endogenous dormant review)"
+    },
+    "ENDO_CARRY_YOKED_SIZE": {
+      "online_law_feedback": true,
+      "law_feedback_source": "endogenous_unified",
+      "online_carry_derived_laws": true,
+      "online_revision_mode": "external_size_cap",
+      "role": "EVALUATOR_ONLY_CONTROL: retains smallest laws first matching same-seed ENDO_CARRY_REVISE (active_red_count, active_bal_count) at each refresh period without derivability checking or modification"
+    }
+  },
+  "pairwise_wilcoxon_metrics": [
+    "discovered_unique",
+    "p20_active_carried_count",
+    "p24_active_carried_count",
+    "peak_active_carried_count",
+    "total_verifier_db_ops_incl_revision",
+    "total_theory_plus_revision_wall_sec",
+    "online_law_hits",
+    "derived_or_revised_law_trace_hits",
+    "online_law_evals_saved",
+    "p24_mean_active_law_size",
+    "p24_multivar_law_share"
+  ],
+  "expected_ledgers_per_seed_min": 5,
+  "statistical_test": {
+    "name": "exact_onesided_wilcoxon_signed_rank_zero_drop",
+    "alpha": 0.05,
+    "min_positive_seeds": 6,
+    "n_seeds": 7
+  },
+  "hypotheses": {
+    "H4a": {
+      "description": "Across all 7 survival confirmatory seeds and all 5 E4 arms (35 full 24-period runs), continuous cyclic operation satisfies complete independently verified integrity in standalone fkc043/verify.py: 0 dangling or cyclic DAG errors; 0 exec_allocs budget overshoots per period; 0 primitive K/S terms and 0 non-proved status entries across all online law snapshots; 0 permanently deleted keys lingering in operational active or dormant pools across all 42 ENDO_CARRY_REVISE refresh cycles (7 seeds x 6 cycles); 0 deleted or modified proved theorems labeled REFUTED or INVALID_EVIDENCE; entailment_mode == '2_valued_bounded_no_cm' with 0 NOT_ENTAILED_ESTABLISHED labels in all 42 ENDO_CARRY_REVISE cycles (m42-4); 100% of sequential Phase-1/Phase-2/Phase-3 decision_log witnesses across all 42 ENDO_CARRY_REVISE cycles verify with exact final active/dormant state equality; 100% of ENDO_CARRY_REVISE modified laws emitted in snapshots or decision logs re-prove via verify_open_equiv_db; snapshot endo status_5key_cum and revision_5key_cum each satisfy tested == proved + refuted + invalid + unresolved on all snapshots; 100% of archived online rewrite traces pass structural step replay and semantic normal-form equivalence (direct eval_demand with verify_open_equiv_db fallback count disclosed); ENDO_CARRY_YOKED_SIZE active counts never exceed same-seed ENDO_CARRY_REVISE targets; complete pairwise exact one-sided Wilcoxon matrix across all 5 arms x 11 registered metrics is serialized in summary.json and matches verify.py recomputation (m42-5); recursive cost_ledger sweep finds 0 missing accounting_boundary fields with >= 5 ledgers per seed (m42-6); and live deterministic replay of ENDO_CARRY_REVISE on seed 43019 reproduces discovered_unique, p24_active_carried_count, online_law_hits, derived_or_revised_law_trace_hits, total_verifier_db_ops_incl_revision, and final active/dormant law key hashes verbatim.",
+      "pass_criteria": {
+        "dangling_or_cyclic_total_eq": 0,
+        "budget_overshoot_total_eq": 0,
+        "snapshot_non_proved_or_ks_total_eq": 0,
+        "deleted_keys_in_operational_total_eq": 0,
+        "theorems_labeled_refuted_or_invalid_total_eq": 0,
+        "online_entailment_mode_honest_2val_all": true,
+        "revision_sequential_witness_failures_eq": 0,
+        "revision_final_state_mismatch_eq": 0,
+        "revision_modified_reproof_failures_eq": 0,
+        "snapshot_5key_mismatch_total_eq": 0,
+        "online_trace_replay_or_nf_failures_eq": 0,
+        "yoked_cap_exceeded_total_eq": 0,
+        "pairwise_wilcoxon_matrix_exact": true,
+        "accounting_boundary_missing_total_eq": 0,
+        "accounting_boundary_found_per_seed_ge": 5,
+        "live_replay_43019_exact": true
+      }
+    },
+    "H4b": {
+      "description": "Across the 7 survival confirmatory seeds under continuous P1..P24 online development, ENDO_CARRY_REVISE maintains strictly fewer explicit active carried laws (reducing + balanced) than unrevised ENDO_CARRY_RAW at both P20 (last snapshot feeding P21..P24) and P24 (final revision cycle): RAW - REVISE > 0 on >= 6/7 seeds with exact one-sided Wilcoxon p < 0.05 at both P20 and P24, recomputed independently in fkc043/verify.py.",
+      "pass_criteria": {
+        "p20_fewer_than_raw_seeds_ge": 6,
+        "p20_fewer_than_raw_wilcoxon_p_lt": 0.05,
+        "p24_fewer_than_raw_seeds_ge": 6,
+        "p24_fewer_than_raw_wilcoxon_p_lt": 0.05
+      }
+    },
+    "H4c": {
+      "description": "Across the 7 survival confirmatory seeds under continuous P1..P24 online development, ENDO_CARRY_REVISE achieves strictly more verified online rewrite trace hits involving at least one derived or revision-modified law (derived_or_revised_law_trace_hits) than ENDO_FRESH (REVISE - FRESH > 0 on >= 6/7 seeds and exact one-sided Wilcoxon p < 0.05), recomputed independently from verified archived traces in fkc043/verify.py.",
+      "pass_criteria": {
+        "beats_fresh_derived_hits_seeds_ge": 6,
+        "beats_fresh_derived_hits_wilcoxon_p_lt": 0.05
+      }
+    }
+  },
+  "secondary_diagnostics": {
+    "note": "Descriptively reported, not verdict-gated. No optimization target is imposed on these quantities.",
+    "fields": [
+      "per_cycle_action_counts_maintain_delete_modify_deactivate_reactivate",
+      "rederived_after_delete_counts_per_cycle",
+      "reactivated_from_dormant_counts_per_cycle",
+      "derived_law_trace_hits_vs_revised_law_trace_hits_split",
+      "full_cost_breakdown_endo_expand_revision_vops_and_wall",
+      "online_revision_audit_json_bytes",
+      "p24_mean_active_law_size_and_multivar_share",
+      "late_to_early_discovery_saturation_ratio",
+      "nf_equiv_fallback_count"
+    ]
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "study_id": "FKC-043-E2",
+  "title": "Controlled Single-Cycle Autonomous Knowledge Revision and Cross-Form Revision from Common Period-16 State",
+  "phase": "FKC-043",
+  "parent_commit": "bbc00b99d4d6074dbce43a6f0b5b557f552fd8bf",
+  "core_version_target": "1.7.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "seeds": [43019, 43037, 43049, 43051, 43063, 43067, 43093],
+  "excluded_pilot_seeds": [43013],
+  "seed_offsets": {
+    "ext_prune_random_matched": 430009,
+    "equational_loss_audit_sample": 430103
+  },
+  "rollout_config": {
+    "horizon": 9,
+    "periods": 16,
+    "allocs_per_period": 75000,
+    "tool_add_schedule": [4, 4, 4, 4, 4, 4, 4, 4, 4],
+    "max_consec_cached_eps": 20000,
+    "extract_mode": "compact_rel",
+    "policy_mode": "survival",
+    "policy_retain": true,
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05,
+    "online_law_feedback": false,
+    "common_k0_carry_refresh_periods": [4, 8, 12, 16],
+    "common_k0_expand_max_rounds": 1,
+    "limits": {
+      "max_steps": 400,
+      "max_allocs": 1200,
+      "max_visits": 4800,
+      "max_arity": 6,
+      "max_lambda_depth": 12,
+      "max_canon_tree": 1200
+    }
+  },
+  "arms": [
+    "RAW_ACCUMULATION",
+    "AUTO_REVISE",
+    "EXT_PRUNE_MATCHED_SIZE",
+    "EXT_PRUNE_RANDOM_MATCHED"
+  ],
+  "auto_revise_config": {
+    "max_rw_steps": 6,
+    "enable_phase2": true,
+    "phase2_max_cands": 300,
+    "phase2_max_nodes": 18,
+    "phase2_max_term_size": 14,
+    "short_entail_steps": 2,
+    "phase2_enable_cm": true,
+    "max_rules_touching_sk_reinterp": 40,
+    "enable_finite_magma_2": false,
+    "max_observed_terms": 400,
+    "verify_max_steps": 6000,
+    "verify_max_depth": 512,
+    "verify_max_ops": 500000
+  },
+  "external_controls": {
+    "EXT_PRUNE_MATCHED_SIZE": "EVALUATOR_ONLY_CONTROL: retains the exact (active_red_count, active_bal_count) of AUTO_REVISE by keeping smallest laws first (total size, lhs_size, rhs_size, base before derived, stable pattern keys) without derivability checking or modification.",
+    "EXT_PRUNE_RANDOM_MATCHED": "EVALUATOR_ONLY_CONTROL: retains the exact (active_red_count, active_bal_count) of AUTO_REVISE via deterministic uniform sampling without replacement using random.Random(seed + 430009).sample separately on reducing and balanced pools."
+  },
+  "equational_loss_audit_config": {
+    "entailment_mode": "3_valued_with_cm",
+    "enable_countermodel": true,
+    "max_sample_per_arm": 150,
+    "sample_seed_formula": "seed + 430103",
+    "max_nodes": 18,
+    "max_term_size": 14,
+    "fwd_rewrite_steps": 6,
+    "allow_expanding_steps": false,
+    "max_rules_touching_sk_reinterp": 40,
+    "enable_finite_magma_2": false,
+    "use_reinterp_cache": true
+  },
+  "cross_form_config": {
+    "ground_partition_max_rw_steps": 6,
+    "refuted_to_scoped_top_k": 20,
+    "refuted_to_scoped_min_support": 4,
+    "next_round_expand_max_rounds": 1
+  },
+  "expected_ledgers_per_seed_min": 6,
+  "statistical_test": {
+    "name": "exact_onesided_wilcoxon_signed_rank_zero_drop",
+    "alpha": 0.05,
+    "min_positive_seeds": 6,
+    "n_seeds": 7
+  },
+  "hypotheses": {
+    "H2a": {
+      "description": "Across all 7 survival confirmatory seeds and all 4 E2 arms, single-cycle revision, equational-loss auditing, cross-form revision, and next-round expansion satisfy complete independently verified integrity in standalone fkc043/verify.py: AUTO_REVISE and equational-loss audits run with entailment_mode == '3_valued_with_cm'; matched external controls match AUTO_REVISE (active_red_count, active_bal_count) on all 7 seeds; 0 non-proved active, dormant, or next-round derived laws across all 4 arms (all AUTO_REVISE modified laws and all next-round derived laws with a modified direct parent re-proved via verify_open_equiv_db in verify.py, and all arm outputs carry status == 'PROVED'); 0 primitive K/S terms across all 4 arms' active, dormant, and next-round derived laws; 0 permanently deleted keys present in AUTO_REVISE active or dormant pools; 0 deleted/modified theorems labeled REFUTED or INVALID_EVIDENCE; 0 REFUTED conjectures admitted into active or dormant pools; 100% of AUTO_REVISE sequential Phase-1/Phase-2/Phase-3 decision_log witnesses replay cleanly with exact final active/dormant state equality; 100% of archived equational-loss audit ENTAILED_VERIFIED traces and NOT_ENTAILED_ESTABLISHED Birkhoff countermodels verify against each arm's fixed active law set; 100% of Tier-1 ground equations classified as joinable under each arm's active reducing laws independently join under rewrite_with_trace(max_rw_steps=6); 100% of refuted-to-scoped conditional Horn certificates pass verify_conditional_horn_cert with directly recomputed wrapper_extends_finite_domain; 0 missing non-input parent_laws in next-round derivation_dag_all_proved across all 4 arms (m42-2); 0 revision sk_eval_allocs; revision_5key conservation holds on all 7 seeds; and recursive cost_ledger sweep finds 0 missing accounting_boundary fields with >= 6 ledgers per seed (m42-6).",
+      "pass_criteria": {
+        "entailment_mode_3val_all_ok": true,
+        "external_control_card_matched_all": true,
+        "non_proved_laws_total_eq": 0,
+        "modified_and_bridge_reproof_failures_eq": 0,
+        "primitive_ks_total_eq": 0,
+        "deleted_keys_in_operational_total_eq": 0,
+        "theorems_labeled_refuted_or_invalid_total_eq": 0,
+        "refuted_conjectures_admitted_total_eq": 0,
+        "sequential_witness_failures_total_eq": 0,
+        "sequential_final_state_mismatch_total_eq": 0,
+        "loss_audit_entailed_trace_failures_eq": 0,
+        "loss_audit_countermodel_failures_eq": 0,
+        "ground_joinable_replay_failures_eq": 0,
+        "scoped_horn_cert_failures_eq": 0,
+        "next_round_dag_missing_parents_total_eq": 0,
+        "revision_sk_eval_allocs_total_eq": 0,
+        "revision_5key_mismatch_total_eq": 0,
+        "accounting_boundary_missing_total_eq": 0,
+        "accounting_boundary_found_per_seed_ge": 6
+      }
+    },
+    "H2b": {
+      "description": "At matched active (active_red_count, active_bal_count) cardinality on the common frozen period-16 state K_0 across the 7 survival confirmatory seeds, AUTO_REVISE achieves a strictly higher bounded ENTAILED_VERIFIED recovery rate among sampled removed original laws (K_0 \\ T_active) than both EXT_PRUNE_MATCHED_SIZE and EXT_PRUNE_RANDOM_MATCHED (positive difference on >= 6/7 seeds and exact one-sided Wilcoxon p < 0.05 against each control). Both ENTAILED_VERIFIED and Birkhoff countermodel NOT_ENTAILED_ESTABLISHED counts are reported separately from UNESTABLISHED_WITHIN_BUDGET; exact Wilcoxon p-values are recomputed independently in fkc043/verify.py.",
+      "pass_criteria": {
+        "beats_ext_size_seeds_ge": 6,
+        "beats_ext_size_wilcoxon_p_lt": 0.05,
+        "beats_ext_random_seeds_ge": 6,
+        "beats_ext_random_wilcoxon_p_lt": 0.05
+      }
+    },
+    "H2c": {
+      "description": "Without forced action quotas, across the 7 survival confirmatory seeds on K_0, AUTO_REVISE produces strictly positive counts of MAINTAIN, DELETE (physical removal), and MODIFY decisions on all 7 seeds, and revision-modified laws serve as direct parent_laws of >= 1 newly proved law retained in next-round combined_min on >= 6/7 seeds (exact one-sided Wilcoxon p < 0.05 over the 7 per-seed counts), recomputed directly from archived decision logs and derivation_dag_all_proved in fkc043/verify.py.",
+      "pass_criteria": {
+        "all_three_actions_positive_seeds_eq": 7,
+        "mod_parent_in_final_min_seeds_ge": 6,
+        "mod_parent_in_final_min_wilcoxon_p_lt": 0.05
+      }
+    }
+  },
+  "secondary_diagnostics": {
+    "note": "Descriptively reported, not verdict-gated.",
+    "fields": [
+      "loss_audit_not_entailed_cm_only_rates_and_wilcoxon",
+      "loss_audit_unestablished_rates",
+      "phase2_deferred_budget_counts",
+      "deactivate_entailed_costly_counts",
+      "ground_joinable_counts_by_arm",
+      "refuted_to_scoped_counts_bd_ig_horn",
+      "tool_dependency_audit_counts",
+      "next_round_verifier_ops_and_new_min_by_arm",
+      "revision_verifier_calls_steps_ops_and_wall_sec"
+    ]
+  }
+}

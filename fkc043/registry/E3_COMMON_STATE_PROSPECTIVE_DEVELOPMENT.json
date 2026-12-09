@@ -1,0 +1,106 @@
+{
+  "study_id": "FKC-043-E3",
+  "title": "Prospective Period-16 to Period-20 Ground-Edge Joinability and 3-Valued Law Entailment from Common Frozen Theories",
+  "phase": "FKC-043",
+  "parent_commit": "bbc00b99d4d6074dbce43a6f0b5b557f552fd8bf",
+  "core_version_target": "1.7.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "seeds": [43019, 43037, 43049, 43051, 43063, 43067, 43093],
+  "excluded_pilot_seeds": [43013],
+  "seed_offsets": {
+    "all_edges_new_ground_sample": 430211,
+    "p20_new_laws_sample": 430313
+  },
+  "freeze_period": 16,
+  "eval_period": 20,
+  "post_freeze_rollout_config": {
+    "source": "Frozen period-16 Core checkpoint from E2 (online_law_feedback=false throughout P17..P20 so future experiences are strictly invariant to every candidate frozen theory).",
+    "allocs_per_period": 75000,
+    "policy_mode": "survival",
+    "policy_retain": true,
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05
+  },
+  "theories_evaluated_ground": [
+    "BASE_ONLY",
+    "RAW_ACCUMULATION",
+    "AUTO_REVISE",
+    "AUTO_REVISE_PLUS_DORMANT",
+    "EXT_PRUNE_MATCHED_SIZE",
+    "EXT_PRUNE_RANDOM_MATCHED"
+  ],
+  "theories_evaluated_laws": [
+    "BASE_ONLY",
+    "RAW_ACCUMULATION",
+    "AUTO_REVISE",
+    "EXT_PRUNE_MATCHED_SIZE",
+    "EXT_PRUNE_RANDOM_MATCHED"
+  ],
+  "ground_eval_config": {
+    "max_sample": 200,
+    "sample_seed_formula": "seed + 430211",
+    "max_rw_steps": 6,
+    "provenance_source": "Direct diff of raw core.app_cache (fi, ai, eid) entries captured at P16 and P20 (independent of PersistentEndoState.classify_new_gks internal sets; m42-3)."
+  },
+  "law_eval_config": {
+    "entailment_mode": "3_valued_with_cm",
+    "enable_countermodel": true,
+    "max_sample": 40,
+    "sample_seed_formula": "seed + 430313",
+    "max_nodes": 18,
+    "max_term_size": 14,
+    "fwd_rewrite_steps": 6,
+    "allow_expanding_steps": false,
+    "max_rules_touching_sk_reinterp": 40,
+    "enable_finite_magma_2": false,
+    "use_reinterp_cache": true
+  },
+  "expected_ledgers_per_seed_min": 1,
+  "statistical_test": {
+    "name": "exact_onesided_wilcoxon_signed_rank_zero_drop",
+    "alpha": 0.05,
+    "min_positive_seeds": 6,
+    "n_seeds": 7
+  },
+  "hypotheses": {
+    "H3a": {
+      "description": "Across all 7 survival confirmatory seeds, prospective P16->P20 evaluation integrity holds and is independently verified in standalone fkc043/verify.py: P20 tool_eids extends P16 tool_eids as an exact prefix; 0 key leakage (no sampled ALL_EDGES_NEW ground key present in raw P16 Tier-1 key set) and 0 edge leakage (no sampled ALL_EDGES_NEW ground key's raw P20 (fi, ai, eid) supporting edge present in raw P16 app_cache edges), recomputed directly from archived raw P16 and P20 app_cache edge sets (m42-3); uniform sample membership matches random.Random(seed + 430211).sample and random.Random(seed + 430313).sample exactly; 100% of sampled ALL_EDGES_NEW ground equations and 100% of sampled P20 new minimal laws verify as PROVED via verify_open_equiv_db with 0 primitive K/S terms; 100% of archived ground-joinability rewrite traces replay cleanly under each of the 6 evaluated theories; the prospective law audit executes with entailment_mode == '3_valued_with_cm' (enable_countermodel=true, m42-4); 100% of archived law-audit ENTAILED_VERIFIED traces and NOT_ENTAILED_ESTABLISHED Birkhoff countermodels verify against each of the 5 evaluated frozen P16 theories; and recursive cost_ledger sweep finds 0 missing accounting_boundary fields with >= 1 ledger per seed (m42-6).",
+      "pass_criteria": {
+        "tool_eids_prefix_ok_all": true,
+        "raw_key_leakage_total_eq": 0,
+        "raw_edge_leakage_total_eq": 0,
+        "sample_indices_exact_all": true,
+        "sampled_ground_reproof_failures_eq": 0,
+        "sampled_laws_reproof_failures_eq": 0,
+        "primitive_ks_total_eq": 0,
+        "ground_trace_replay_failures_eq": 0,
+        "law_audit_entailment_mode_3val_all": true,
+        "law_audit_entailed_trace_failures_eq": 0,
+        "law_audit_countermodel_failures_eq": 0,
+        "accounting_boundary_missing_total_eq": 0,
+        "accounting_boundary_found_per_seed_ge": 1
+      }
+    },
+    "H3b": {
+      "description": "On genuinely new edge-deduplicated ALL_EDGES_NEW P20 concrete ground equations generated after freezing the P16 theories (n = 7 survival seeds, uniform sample up to 200 per seed), AUTO_REVISE (frozen P16 active reducing laws) achieves strictly more bounded-rewrite ground joinability explanations than both EXT_PRUNE_MATCHED_SIZE and EXT_PRUNE_RANDOM_MATCHED (positive difference on >= 6/7 seeds and exact one-sided Wilcoxon p < 0.05 against each control), recomputed independently from verified trace counts in fkc043/verify.py.",
+      "pass_criteria": {
+        "beats_ext_size_seeds_ge": 6,
+        "beats_ext_size_wilcoxon_p_lt": 0.05,
+        "beats_ext_random_seeds_ge": 6,
+        "beats_ext_random_wilcoxon_p_lt": 0.05
+      }
+    }
+  },
+  "secondary_diagnostics": {
+    "note": "Descriptively reported, not verdict-gated.",
+    "fields": [
+      "p20_edge_class_counts_all_mixed_old",
+      "ground_joined_counts_all_6_theories",
+      "raw_minus_auto_revise_ground_gap",
+      "auto_revise_plus_dormant_minus_active_ground_gain",
+      "p20_new_law_3val_counts_all_5_theories",
+      "p16_checkpoint_sha256_and_p20_app_cache_sha256"
+    ]
+  }
+}
