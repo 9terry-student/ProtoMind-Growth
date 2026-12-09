@@ -1,4 +1,4 @@
-"""Standalone versioned ProtoMind Autonomous Knowledge Expansion Core (v1.4.0).
+"""Standalone versioned ProtoMind Autonomous Knowledge Expansion Core (v1.5.0).
 
 Uses PEP 562 lazy attribute loading so importing `protomind_core.verifier`
 never loads `protomind_core.core` or `protomind_core.sk_engine`.
@@ -6,15 +6,19 @@ never loads `protomind_core.core` or `protomind_core.sk_engine`.
 
 import importlib
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 _CORE_EXPORTS = {
     "CoreConfig",
     "PersistentEndoState",
     "ProtoMindCore",
     "bidir_equational_entailed",
+    "check_equational_entailment",
     "explain_ground_eq_with_traces",
     "run_external_solver",
+    "verify_birkhoff_countermodel",
+    "verify_conditional_horn_cert",
+    "verify_equational_entailment_witness",
 }
 
 _VERIFIER_EXPORTS = {

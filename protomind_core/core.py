@@ -217,6 +217,37 @@ def _psize(p):
     return 1 + _psize(p[0]) + _psize(p[1])
 
 
+def _pleaves(p):
+    if isinstance(p, int):
+        return 1
+    if isinstance(p, list) and p[0] == "V":
+        return 1
+    return _pleaves(p[0]) + _pleaves(p[1])
+
+
+def _pat_consts(p, out=None):
+    if out is None:
+        out = set()
+    if isinstance(p, int):
+        out.add(p)
+    elif isinstance(p, list) and p[0] != "V":
+        _pat_consts(p[0], out)
+        _pat_consts(p[1], out)
+    return out
+
+
+def _accounting_boundary(charge_theory_to_budget=False):
+    inc = ["exec_allocs", "theory_allocs"] if charge_theory_to_budget else ["exec_allocs"]
+    exc = ["endo_verifier_db_ops", "verify_dag_db_ops", "batch_verifier_db_ops"]
+    if not charge_theory_to_budget:
+        exc.insert(0, "theory_allocs")
+    return {
+        "rollout_cap_includes": inc,
+        "rollout_cap_excludes": exc,
+        "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+    }
+
+
 def _stable_pat_key(p):
     if isinstance(p, int):
         return (0, p)
@@ -769,79 +800,651 @@ def _status_5key(vc):
     return {"tested": p + r + iv + u, "proved": p, "refuted": r, "invalid": iv, "unresolved": u}
 
 
+_KS_DB_CACHE = None
+
+
+def _get_ks_db():
+    global _KS_DB_CACHE
+    if _KS_DB_CACHE is None:
+        m, *_ = verify_sk_dag_nodes({0: "K", 1: "S"})
+        _KS_DB_CACHE = (m[0], m[1])
+    return _KS_DB_CACHE
+
+
+def _get_sub_at_path(t, path):
+    cur = t
+    for idx in path:
+        if not isinstance(cur, list) or len(cur) != 2 or cur[0] == "V" or idx not in (0, 1):
+            return None
+        cur = cur[idx]
+    return cur
+
+
+def _single_fwd_step(t, by_h_red, wild_red):
+    for pth, sub in _nonvar_paths(t):
+        hk = _leftmost_head(sub)
+        groups = (by_h_red.get(hk, ()), wild_red) if hk is not None else (wild_red,)
+        for grp in groups:
+            for rid, pl, pr in grp:
+                env = {}
+                if _match_pat(pl, sub, env):
+                    nt = _rep_path(t, pth, _subst_pat_int(pr, env))
+                    if nt != t:
+                        return nt, rid, list(pth), [pl, pr]
+    return None
+
+
+def _find_sk_reinterp_countermodel(
+    lhs,
+    rhs,
+    all_rules_pairs,
+    lemma_db,
+    max_rules_touching=40,
+    max_steps=3000,
+    max_depth=256,
+    max_ops=100000,
+    stats=None,
+):
+    """Exact Birkhoff countermodel in open untyped SK modulo beta-eta by reinterpreting one tool constant."""
+    target_cs = _pat_consts(lhs) | _pat_consts(rhs)
+    if not target_cs or lemma_db is None:
+        return None
+    by_c = {}
+    for l, r in all_rules_pairs:
+        rc = _pat_consts(l) | _pat_consts(r)
+        for c in rc:
+            by_c.setdefault(c, []).append((l, r))
+    cands_c = sorted(target_cs, key=lambda c: (len(by_c.get(c, ())), c))
+    dk, ds = _get_ks_db()
+    reps = [("K", dk), ("S", ds)] + [(f"L{j}", lemma_db[j]) for j in range(len(lemma_db))]
+    n_db = len(lemma_db)
+    for c in cands_c:
+        if c < 0 or c >= n_db:
+            continue
+        touch = by_c.get(c, ())
+        if len(touch) > int(max_rules_touching):
+            continue
+        for rname, rdb in reps:
+            if rname == f"L{c}":
+                continue
+            mod_db = list(lemma_db)
+            mod_db[c] = rdb
+            st_t, _ = verify_open_equiv_db(
+                lhs, rhs, mod_db, max_steps=int(max_steps), max_depth=int(max_depth), max_ops=int(max_ops), stats=stats
+            )
+            if st_t != VerifyStatus.REFUTED:
+                continue
+            all_ok = True
+            for rl, rr in touch:
+                st_r, _ = verify_open_equiv_db(
+                    rl, rr, mod_db, max_steps=int(max_steps), max_depth=int(max_depth), max_ops=int(max_ops), stats=stats
+                )
+                if st_r != VerifyStatus.PROVED:
+                    all_ok = False
+                    break
+            if all_ok:
+                return {
+                    "kind": "sk_reinterp_fresh_const" if len(touch) == 0 else "sk_reinterp_shared_const",
+                    "const_idx": int(c),
+                    "replacement": rname,
+                    "rules_rechecked": len(touch),
+                }
+    return None
+
+
+def _eval_magma_2(p, cmap, mask, tbl):
+    if isinstance(p, int):
+        return cmap[p]
+    if isinstance(p, list) and p[0] == "V":
+        return (mask >> p[1]) & 1
+    return tbl[(_eval_magma_2(p[0], cmap, mask, tbl) << 1) | _eval_magma_2(p[1], cmap, mask, tbl)]
+
+
+def _rule_holds_magma_2(rl, rr, nv, cmap, tbl):
+    for mask in range(1 << nv):
+        if _eval_magma_2(rl, cmap, mask, tbl) != _eval_magma_2(rr, cmap, mask, tbl):
+            return False
+    return True
+
+
+def _find_refuting_mask_magma_2(lhs, rhs, nv, cmap, tbl):
+    for mask in range(1 << nv):
+        lv = _eval_magma_2(lhs, cmap, mask, tbl)
+        rv = _eval_magma_2(rhs, cmap, mask, tbl)
+        if lv != rv:
+            return mask, lv, rv
+    return None
+
+
+def _find_finite_magma_2_countermodel(lhs, rhs, all_rules_pairs, max_bt=1500, max_vars=5):
+    """Exact Birkhoff countermodel over a 2-element magma ({0, 1}, tbl)."""
+    tvs = pat_vars(lhs) | pat_vars(rhs)
+    tnv = (max(tvs) + 1) if tvs else 0
+    if tnv > int(max_vars):
+        return None
+    target_cs = sorted(_pat_consts(lhs) | _pat_consts(rhs))
+    all_cs_set = set(target_cs)
+    parsed_rules = []
+    for rl, rr in all_rules_pairs:
+        rvs = pat_vars(rl) | pat_vars(rr)
+        rnv = (max(rvs) + 1) if rvs else 0
+        if rnv > int(max_vars):
+            return None
+        rcs = _pat_consts(rl) | _pat_consts(rr)
+        all_cs_set.update(rcs)
+        parsed_rules.append((rl, rr, rnv, rcs))
+    other_cs = sorted(all_cs_set - set(target_cs))
+    order = target_cs + other_cs
+    pos = {c: i for i, c in enumerate(order)}
+    n_ord = len(order)
+    t_end = len(target_cs) - 1
+    const_free_rules = []
+    rules_at_depth = [[] for _ in range(n_ord)]
+    for rl, rr, rnv, rcs in parsed_rules:
+        if not rcs:
+            const_free_rules.append((rl, rr, rnv))
+        else:
+            d_last = max(pos[c] for c in rcs)
+            rules_at_depth[d_last].append((rl, rr, rnv))
+
+    for t_idx in range(16):
+        tbl = [(t_idx >> b) & 1 for b in range(4)]
+        cmap = {}
+        if any(not _rule_holds_magma_2(rl, rr, rnv, cmap, tbl) for rl, rr, rnv in const_free_rules):
+            continue
+        if n_ord == 0:
+            hit = _find_refuting_mask_magma_2(lhs, rhs, tnv, cmap, tbl)
+            if hit is not None:
+                mask, lv, rv = hit
+                return {
+                    "kind": "finite_magma_2",
+                    "domain_size": 2,
+                    "table": tbl,
+                    "const_map": {},
+                    "var_assignment": [(mask >> i) & 1 for i in range(tnv)],
+                    "lhs_val": int(lv),
+                    "rhs_val": int(rv),
+                    "rules_checked": len(parsed_rules),
+                }
+            continue
+        steps = [0]
+        found_hit = [None]
+
+        def _bt(d):
+            if steps[0] >= int(max_bt):
+                return False
+            steps[0] += 1
+            if d == n_ord:
+                if t_end < 0:
+                    hit = _find_refuting_mask_magma_2(lhs, rhs, tnv, cmap, tbl)
+                    if hit is None:
+                        return False
+                    found_hit[0] = hit
+                return True
+            c = order[d]
+            for val in (0, 1):
+                cmap[c] = val
+                if d == t_end:
+                    hit = _find_refuting_mask_magma_2(lhs, rhs, tnv, cmap, tbl)
+                    if hit is None:
+                        continue
+                    found_hit[0] = hit
+                ok_d = True
+                for rl, rr, rnv in rules_at_depth[d]:
+                    if not _rule_holds_magma_2(rl, rr, rnv, cmap, tbl):
+                        ok_d = False
+                        break
+                if ok_d and _bt(d + 1):
+                    return True
+            del cmap[c]
+            return False
+
+        if t_end < 0 and _find_refuting_mask_magma_2(lhs, rhs, tnv, cmap, tbl) is None:
+            continue
+        if _bt(0) and found_hit[0] is not None:
+            if all(_rule_holds_magma_2(rl, rr, rnv, cmap, tbl) for rl, rr, rnv, _ in parsed_rules):
+                mask, lv, rv = found_hit[0]
+                return {
+                    "kind": "finite_magma_2",
+                    "domain_size": 2,
+                    "table": tbl,
+                    "const_map": {str(c): int(cmap[c]) for c in sorted(cmap)},
+                    "var_assignment": [(mask >> i) & 1 for i in range(tnv)],
+                    "lhs_val": int(lv),
+                    "rhs_val": int(rv),
+                    "rules_checked": len(parsed_rules),
+                }
+    return None
+
+
+def verify_equational_entailment_witness(lhs, rhs, rules_red, rules_bal, res):
+    """Independently replay an ENTAILED_VERIFIED equational proof trace."""
+    if not isinstance(res, dict) or res.get("status") != "ENTAILED_VERIFIED":
+        return False, "status_not_entailed"
+    all_rules = list(rules_red) + list(rules_bal)
+
+    def _replay(start, steps):
+        cur = start
+        if not isinstance(steps, list):
+            return None, "steps_not_list"
+        for st in steps:
+            rid = st.get("rule_idx")
+            dr = st.get("direction")
+            pth = st.get("path")
+            to_t = st.get("to")
+            if not isinstance(rid, int) or rid < 0 or rid >= len(all_rules):
+                return None, "bad_rule_idx"
+            if dr not in ("fwd", "bwd") or not isinstance(pth, list):
+                return None, "bad_dir_or_path"
+            rl, rr = all_rules[rid]
+            pl, pr = (rl, rr) if dr == "fwd" else (rr, rl)
+            sub = _get_sub_at_path(cur, pth)
+            if sub is None:
+                return None, "invalid_path"
+            env = {}
+            if not _match_pat(pl, sub, env):
+                return None, "pattern_mismatch"
+            if not pat_vars(pr).issubset(env.keys()):
+                return None, "unbound_rhs_var"
+            nxt = _rep_path(cur, tuple(pth), _subst_pat_int(pr, env))
+            if nxt != to_t:
+                return None, "result_mismatch"
+            cur = nxt
+        return cur, "ok"
+
+    end_l, msg_l = _replay(lhs, res.get("left_steps", []))
+    if msg_l != "ok":
+        return False, f"left:{msg_l}"
+    end_r, msg_r = _replay(rhs, res.get("right_steps", []))
+    if msg_r != "ok":
+        return False, f"right:{msg_r}"
+    if end_l != res.get("meeting_term") or end_r != res.get("meeting_term"):
+        return False, "meeting_term_mismatch"
+    return True, "ok"
+
+
+def verify_birkhoff_countermodel(
+    lhs,
+    rhs,
+    all_rules_pairs,
+    witness,
+    lemma_db=None,
+    max_steps=3000,
+    max_depth=256,
+    max_ops=100000,
+    stats=None,
+):
+    """Independently verify a Birkhoff equational countermodel witness."""
+    if not isinstance(witness, dict):
+        return False, "witness_not_dict"
+    kind = witness.get("kind")
+    if kind in ("sk_reinterp_fresh_const", "sk_reinterp_shared_const"):
+        if lemma_db is None:
+            return False, "missing_lemma_db"
+        c = witness.get("const_idx")
+        rname = witness.get("replacement")
+        target_cs = _pat_consts(lhs) | _pat_consts(rhs)
+        if not isinstance(c, int) or c < 0 or c >= len(lemma_db) or c not in target_cs:
+            return False, "invalid_const_idx"
+        dk, ds = _get_ks_db()
+        if rname == "K":
+            rdb = dk
+        elif rname == "S":
+            rdb = ds
+        elif isinstance(rname, str) and rname.startswith("L") and rname[1:].isdigit():
+            j = int(rname[1:])
+            if j == c or j < 0 or j >= len(lemma_db):
+                return False, "invalid_replacement_idx"
+            rdb = lemma_db[j]
+        else:
+            return False, "invalid_replacement"
+        touch = [(rl, rr) for rl, rr in all_rules_pairs if c in (_pat_consts(rl) | _pat_consts(rr))]
+        if kind == "sk_reinterp_fresh_const" and len(touch) != 0:
+            return False, "fresh_const_touched_by_rules"
+        if kind == "sk_reinterp_shared_const" and len(touch) == 0:
+            return False, "shared_const_untouched_by_rules"
+        if witness.get("rules_rechecked") != len(touch):
+            return False, "rules_rechecked_mismatch"
+        mod_db = list(lemma_db)
+        mod_db[c] = rdb
+        st_t, _ = verify_open_equiv_db(
+            lhs, rhs, mod_db, max_steps=int(max_steps), max_depth=int(max_depth), max_ops=int(max_ops), stats=stats
+        )
+        if st_t != VerifyStatus.REFUTED:
+            return False, f"target_not_refuted:{st_t.value}"
+        for rl, rr in touch:
+            st_r, _ = verify_open_equiv_db(
+                rl, rr, mod_db, max_steps=int(max_steps), max_depth=int(max_depth), max_ops=int(max_ops), stats=stats
+            )
+            if st_r != VerifyStatus.PROVED:
+                return False, f"rule_not_proved:{st_r.value}"
+        return True, "ok"
+    if kind == "finite_magma_2":
+        if witness.get("domain_size") != 2:
+            return False, "bad_domain_size"
+        tbl = witness.get("table")
+        if not isinstance(tbl, list) or len(tbl) != 4 or any(x not in (0, 1) for x in tbl):
+            return False, "bad_table"
+        raw_cm = witness.get("const_map")
+        if not isinstance(raw_cm, dict):
+            return False, "bad_const_map"
+        cmap = {}
+        for k, v in raw_cm.items():
+            if not (isinstance(k, str) and k.isdigit()) or v not in (0, 1):
+                return False, "bad_const_entry"
+            cmap[int(k)] = int(v)
+        needed_cs = _pat_consts(lhs) | _pat_consts(rhs)
+        for rl, rr in all_rules_pairs:
+            needed_cs.update(_pat_consts(rl) | _pat_consts(rr))
+        if not needed_cs.issubset(cmap.keys()):
+            return False, "missing_const_assignment"
+        for rl, rr in all_rules_pairs:
+            rvs = pat_vars(rl) | pat_vars(rr)
+            rnv = (max(rvs) + 1) if rvs else 0
+            if rnv > 5:
+                return False, "rule_too_many_vars"
+            if not _rule_holds_magma_2(rl, rr, rnv, cmap, tbl):
+                return False, "rule_falsified"
+        tvs = pat_vars(lhs) | pat_vars(rhs)
+        tnv = (max(tvs) + 1) if tvs else 0
+        va = witness.get("var_assignment")
+        if not isinstance(va, list) or len(va) != tnv or any(x not in (0, 1) for x in va):
+            return False, "bad_var_assignment"
+        mask = 0
+        for i, b in enumerate(va):
+            if b:
+                mask |= 1 << i
+        lv = _eval_magma_2(lhs, cmap, mask, tbl)
+        rv = _eval_magma_2(rhs, cmap, mask, tbl)
+        if lv == rv:
+            return False, "target_not_refuted"
+        return True, "ok"
+    return False, f"unknown_kind:{kind}"
+
+
+def verify_conditional_horn_cert(cert, lemma_db, max_steps=4000, max_depth=512, max_ops=500000, stats=None):
+    """Independently verify a non-trivial SINGLE_CTX_SUBST conditional Horn preservation certificate."""
+    if not isinstance(cert, dict) or cert.get("proof_rule") != "SINGLE_CTX_SUBST":
+        return False, "bad_proof_rule"
+    ant = cert.get("antecedent")
+    con = cert.get("consequent")
+    ctx = cert.get("context_pattern")
+    orient = cert.get("antecedent_orientation", "fwd")
+    if not (isinstance(ant, list) and len(ant) == 2 and isinstance(con, list) and len(con) == 2):
+        return False, "bad_ant_or_con"
+    if orient not in ("fwd", "bwd"):
+        return False, "bad_orientation"
+    if 1 not in pat_vars(ctx):
+        return False, "hole_v1_missing_from_context"
+    al_raw, ar_raw = ant[0], ant[1]
+    cl, cr = con[0], con[1]
+    al, ar = (al_raw, ar_raw) if orient == "fwd" else (ar_raw, al_raw)
+    e_a = _subst_pat_int(ctx, {1: al})
+    e_b = _subst_pat_int(ctx, {1: ar})
+    if cl == e_a and e_b == cr:
+        return False, "trivial_syntactic_congruence"
+    if cert.get("wrapper_side") == "left" and isinstance(al, list) and ar == ["V", 0] and isinstance(al[0], int) and al[1] == ["V", 0]:
+        if isinstance(ctx, list) and isinstance(ctx[0], int) and ctx[1] == ["V", 1]:
+            st_eq, _ = verify_open_equiv_db(al[0], ctx[0], lemma_db, max_steps=int(max_steps), max_depth=int(max_depth), max_ops=int(max_ops), stats=stats)
+            if st_eq != VerifyStatus.REFUTED:
+                return False, "trivial_alias_left_wrapper"
+    if cert.get("wrapper_side") == "right" and isinstance(al, list) and ar == ["V", 0] and al[0] == ["V", 0] and isinstance(al[1], int):
+        if isinstance(ctx, list) and ctx[0] == ["V", 1] and isinstance(ctx[1], int):
+            st_eq, _ = verify_open_equiv_db(al[1], ctx[1], lemma_db, max_steps=int(max_steps), max_depth=int(max_depth), max_ops=int(max_ops), stats=stats)
+            if st_eq != VerifyStatus.REFUTED:
+                return False, "trivial_alias_right_wrapper"
+    st_ant, _ = verify_open_equiv_db(al_raw, ar_raw, lemma_db, max_steps=int(max_steps), max_depth=int(max_depth), max_ops=int(max_ops), stats=stats)
+    if st_ant != VerifyStatus.REFUTED:
+        return False, f"antecedent_not_refuted:{st_ant.value}"
+    st_con, _ = verify_open_equiv_db(cl, cr, lemma_db, max_steps=int(max_steps), max_depth=int(max_depth), max_ops=int(max_ops), stats=stats)
+    if st_con != VerifyStatus.REFUTED:
+        return False, f"consequent_not_refuted:{st_con.value}"
+    st_bl, _ = verify_open_equiv_db(cl, e_a, lemma_db, max_steps=int(max_steps), max_depth=int(max_depth), max_ops=int(max_ops), stats=stats)
+    if st_bl != VerifyStatus.PROVED:
+        return False, f"bridge_left_not_proved:{st_bl.value}"
+    st_br, _ = verify_open_equiv_db(e_b, cr, lemma_db, max_steps=int(max_steps), max_depth=int(max_depth), max_ops=int(max_ops), stats=stats)
+    if st_br != VerifyStatus.PROVED:
+        return False, f"bridge_right_not_proved:{st_br.value}"
+    return True, "ok"
+
+
+def check_equational_entailment(
+    lhs,
+    rhs,
+    rules_red,
+    rules_bal,
+    max_nodes=120,
+    max_term_size=14,
+    fwd_rewrite_steps=8,
+    allow_expanding_steps=False,
+    enable_countermodel=False,
+    lemma_db=None,
+    max_rules_touching_sk_reinterp=40,
+    enable_finite_magma_2=True,
+    finite_magma_max_bt=1500,
+    verify_max_steps=3000,
+    verify_max_depth=256,
+    verify_max_ops=100000,
+    stats=None,
+):
+    """3-valued equational entailment check seeded from unmodified original (lhs, rhs).
+
+    Returns status in:
+      - ENTAILED_VERIFIED: explicit replayable equational proof trace connecting lhs and rhs.
+      - NOT_ENTAILED_ESTABLISHED: explicit Birkhoff countermodel falsifying entailment.
+      - UNESTABLISHED_WITHIN_BUDGET: neither proof nor countermodel found within limits.
+    """
+    if lhs == rhs:
+        return {
+            "status": "ENTAILED_VERIFIED",
+            "method": "reflexive",
+            "meeting_term": lhs,
+            "left_steps": [],
+            "right_steps": [],
+        }
+    all_rules = list(rules_red) + list(rules_bal)
+    for rid, (rl, rr) in enumerate(all_rules):
+        if lhs == rl and rhs == rr:
+            return {
+                "status": "ENTAILED_VERIFIED",
+                "method": "literal_member",
+                "meeting_term": rhs,
+                "left_steps": [{"rule_idx": rid, "direction": "fwd", "path": [], "to": rhs}],
+                "right_steps": [],
+            }
+        if lhs == rr and rhs == rl:
+            return {
+                "status": "ENTAILED_VERIFIED",
+                "method": "literal_member",
+                "meeting_term": rhs,
+                "left_steps": [{"rule_idx": rid, "direction": "bwd", "path": [], "to": rhs}],
+                "right_steps": [],
+            }
+
+    by_h_red = {}
+    wild_red = []
+    n_red = len(rules_red)
+    for rid, (l, r) in enumerate(rules_red):
+        hk = _leftmost_head(l)
+        if hk is not None:
+            by_h_red.setdefault(hk, []).append((rid, l, r))
+        else:
+            wild_red.append((rid, l, r))
+
+    dirs = []
+    for rid, (l, r) in enumerate(rules_red):
+        dirs.append((rid, "fwd", l, r))
+        if allow_expanding_steps and l != r and pat_vars(l).issubset(pat_vars(r)):
+            dirs.append((rid, "bwd", r, l))
+    for j, (l, r) in enumerate(rules_bal):
+        rid = n_red + j
+        dirs.append((rid, "fwd", l, r))
+        if l != r and pat_vars(l).issubset(pat_vars(r)):
+            dirs.append((rid, "bwd", r, l))
+    by_h = {}
+    wild = []
+    for item in dirs:
+        hk = _leftmost_head(item[2])
+        if hk is not None:
+            by_h.setdefault(hk, []).append(item)
+        else:
+            wild.append(item)
+
+    def _trace_from(seen_map, key):
+        rev = []
+        cur_k = key
+        while True:
+            _d, parent = seen_map[cur_k]
+            if parent is None:
+                break
+            prev_k, step = parent
+            rev.append(step)
+            cur_k = prev_k
+        rev.reverse()
+        return rev
+
+    def _make_entailed(meet_term, meet_key, sl_map, sr_map):
+        return {
+            "status": "ENTAILED_VERIFIED",
+            "method": "bidir_bfs_original_seeded",
+            "meeting_term": meet_term,
+            "left_steps": _trace_from(sl_map, meet_key),
+            "right_steps": _trace_from(sr_map, meet_key),
+        }
+
+    def _add_fwd_chain(start_t, start_k, base_d, side_seen, other_seen, q):
+        cur_t, cur_k = start_t, start_k
+        for _ in range(int(fwd_rewrite_steps)):
+            if not rules_red:
+                break
+            step_res = _single_fwd_step(cur_t, by_h_red, wild_red)
+            if step_res is None:
+                break
+            nt, rid, pth, _rp = step_res
+            nk = _pat_to_str_key(nt)
+            if nk == cur_k:
+                break
+            step = {"rule_idx": rid, "direction": "fwd", "path": pth, "to": nt}
+            if nk not in side_seen:
+                if len(side_seen) >= int(max_nodes) and nk not in other_seen:
+                    break
+                side_seen[nk] = (base_d, (cur_k, step))
+                if nk in other_seen:
+                    return nt, nk
+                q.append((nt, nk, base_d))
+            elif nk in other_seen:
+                return nt, nk
+            cur_t, cur_k = nt, nk
+        return None
+
+    kl = _pat_to_str_key(lhs)
+    kr = _pat_to_str_key(rhs)
+    sl = {kl: (0, None)}
+    sr = {kr: (0, None)}
+    ql = deque([(lhs, kl, 0)])
+    qr = deque([(rhs, kr, 0)])
+
+    if int(max_nodes) > 0:
+        hit_l = _add_fwd_chain(lhs, kl, 0, sl, sr, ql)
+        if hit_l is not None:
+            return _make_entailed(hit_l[0], hit_l[1], sl, sr)
+        hit_r = _add_fwd_chain(rhs, kr, 0, sr, sl, qr)
+        if hit_r is not None:
+            return _make_entailed(hit_r[0], hit_r[1], sl, sr)
+
+    def _expand(side_seen, other_seen, q):
+        if not q:
+            return None
+        t, tk, d = q.popleft()
+        for pth, sub in _nonvar_paths(t):
+            hk = _leftmost_head(sub)
+            groups = (by_h.get(hk, ()), wild) if hk is not None else (wild,)
+            for grp in groups:
+                for rid, dr, pl, pr in grp:
+                    env = {}
+                    if _match_pat(pl, sub, env):
+                        nt = _rep_path(t, pth, _subst_pat_int(pr, env))
+                        if nt == t or _psize(nt) > int(max_term_size):
+                            continue
+                        nk = _pat_to_str_key(nt)
+                        step = {"rule_idx": rid, "direction": dr, "path": list(pth), "to": nt}
+                        if nk not in side_seen:
+                            if nk in other_seen:
+                                side_seen[nk] = (d + 1, (tk, step))
+                                return nt, nk
+                            if len(side_seen) >= int(max_nodes):
+                                continue
+                            side_seen[nk] = (d + 1, (tk, step))
+                            q.append((nt, nk, d + 1))
+                            hit = _add_fwd_chain(nt, nk, d + 1, side_seen, other_seen, q)
+                            if hit is not None:
+                                return hit
+        return None
+
+    while (ql or qr) and (len(sl) < int(max_nodes) or len(sr) < int(max_nodes)):
+        if ql and (not qr or len(sl) <= len(sr)):
+            hit = _expand(sl, sr, ql)
+            if hit is not None:
+                return _make_entailed(hit[0], hit[1], sl, sr)
+        elif qr:
+            hit = _expand(sr, sl, qr)
+            if hit is not None:
+                return _make_entailed(hit[0], hit[1], sl, sr)
+
+    if enable_countermodel:
+        cm = _find_sk_reinterp_countermodel(
+            lhs,
+            rhs,
+            all_rules,
+            lemma_db,
+            max_rules_touching=max_rules_touching_sk_reinterp,
+            max_steps=verify_max_steps,
+            max_depth=verify_max_depth,
+            max_ops=verify_max_ops,
+            stats=stats,
+        )
+        if cm is None and enable_finite_magma_2:
+            cm = _find_finite_magma_2_countermodel(lhs, rhs, all_rules, max_bt=finite_magma_max_bt)
+        if cm is not None:
+            return {
+                "status": "NOT_ENTAILED_ESTABLISHED",
+                "method": cm["kind"],
+                "countermodel": cm,
+                "nodes_explored_left": len(sl),
+                "nodes_explored_right": len(sr),
+            }
+
+    return {
+        "status": "UNESTABLISHED_WITHIN_BUDGET",
+        "method": "budget_exhausted",
+        "nodes_explored_left": len(sl),
+        "nodes_explored_right": len(sr),
+    }
+
+
 def bidir_equational_entailed(
     lhs,
     rhs,
     rules_red,
     rules_bal,
-    max_nodes=100,
+    max_nodes=120,
     max_term_size=14,
     fwd_rewrite_steps=8,
     idx_red=None,
 ):
-    """Bounded bidirectional BFS check (forward reducing + symmetric non-var-introducing balanced)."""
-    if idx_red is None and rules_red:
-        idx_red = build_rule_index(rules_red)
-    dirs = list(rules_red)
-    for l, r in rules_bal:
-        dirs.append((l, r))
-        if l != r and pat_vars(l).issubset(pat_vars(r)):
-            dirs.append((r, l))
-    by_h = {}
-    wild = []
-    for l, r in dirs:
-        hk = _leftmost_head(l)
-        if hk is not None:
-            by_h.setdefault(hk, []).append((l, r))
-        else:
-            wild.append((l, r))
-
-    def _expand(side_seen, other_seen, q):
-        if not q:
-            return False
-        t, d = q.popleft()
-        for pth, sub in _nonvar_paths(t):
-            hk = _leftmost_head(sub)
-            groups = (by_h.get(hk, ()), wild) if hk is not None else (wild,)
-            for grp in groups:
-                for pl, pr in grp:
-                    env = {}
-                    if _match_pat(pl, sub, env):
-                        nt = _rep_path(t, pth, _subst_pat_int(pr, env))
-                        if nt == t or _psize(nt) > max_term_size:
-                            continue
-                        nt_r = (
-                            rewrite_with_trace(nt, rules_red, max_steps=fwd_rewrite_steps, rule_index=idx_red)[0]
-                            if rules_red
-                            else nt
-                        )
-                        for cand in (nt, nt_r):
-                            ck = _pat_to_str_key(cand)
-                            if ck in other_seen:
-                                return True
-                            if ck not in side_seen and len(side_seen) < max_nodes:
-                                side_seen[ck] = d + 1
-                                q.append((cand, d + 1))
-        return False
-
-    nl = rewrite_with_trace(lhs, rules_red, max_steps=fwd_rewrite_steps, rule_index=idx_red)[0] if rules_red else lhs
-    nr = rewrite_with_trace(rhs, rules_red, max_steps=fwd_rewrite_steps, rule_index=idx_red)[0] if rules_red else rhs
-    kl = _pat_to_str_key(nl)
-    kr = _pat_to_str_key(nr)
-    if kl == kr:
-        return True
-    sl = {kl: 0}
-    sr = {kr: 0}
-    ql = deque([(nl, 0)])
-    qr = deque([(nr, 0)])
-    while (ql or qr) and (len(sl) < max_nodes or len(sr) < max_nodes):
-        if ql and (not qr or len(sl) <= len(sr)):
-            if _expand(sl, sr, ql):
-                return True
-        elif qr:
-            if _expand(sr, sl, qr):
-                return True
-    return False
+    """Boolean wrapper over check_equational_entailment (returns True iff ENTAILED_VERIFIED)."""
+    del idx_red
+    res = check_equational_entailment(
+        lhs,
+        rhs,
+        rules_red,
+        rules_bal,
+        max_nodes=max_nodes,
+        max_term_size=max_term_size,
+        fwd_rewrite_steps=fwd_rewrite_steps,
+        enable_countermodel=False,
+    )
+    return res["status"] == "ENTAILED_VERIFIED"
 
 
 _ENDO_SRC_TO_ID = {"shared_abs": 0, "erase_abs": 1, "plotkin_lgg": 2, "iter_lift": 3}
@@ -918,17 +1521,35 @@ class PersistentEndoState:
         self.cand_active_sup = Counter()
         self.lgg_active_sup = Counter()
         self.gk_to_cands = {}
+        self.lgg_pairs = []
+        self.lgg_gk_to_partners = {}
 
         self.verified_cache = {}
         self.verified_mult_cache = {}
         self.weak_class_cache = {}
         self.proved = {}
         self.refuted_meta = {}
+        self.verified_sup_meta = {}
         self.verified_threshold_count = 0
         self.pruned_stale_sup1_cum = 0
         self.lifted_done = set()
         self.prev_min_keys = set()
         self.update_count = 0
+
+    def _thr_for_src(self, src):
+        if src == "shared_abs":
+            return self.min_shared_support
+        if src == "erase_abs":
+            return self.min_erase_support
+        return self.min_lgg_support
+
+    def _sup_detail(self, k, fallback_src):
+        meta = self.verified_sup_meta.get(k)
+        if meta is not None:
+            return meta
+        if k in self.cand_src:
+            return (self.cand_src[k], int(self.cand_sup.get(k, 0)), int(self.lgg_pair_sup.get(k, 0)))
+        return (fallback_src, 0, 0)
 
     def _index_edge(self, edge):
         fi, ai, eid = edge
@@ -944,27 +1565,57 @@ class PersistentEndoState:
         self.cand_sup.pop(k, None)
         self.lgg_pair_sup.pop(k, None)
 
-    def _reg_cand(self, fl, fr, nv, src, wit, tool_eids, is_lgg=False, gk=None):
+    def _reg_cand(self, fl, fr, nv, src, wit, tool_eids, is_lgg=False, gk=None, gk_partner=None):
         if nv <= 0 or pat_has_primitive_ks(fl, tool_eids) or pat_has_primitive_ks(fr, tool_eids):
             return None
         k = _eq_key_pair(fl, fr)
         if self._track_active and gk is not None:
-            self.gk_to_cands.setdefault(gk, []).append((k, bool(is_lgg)))
-            if is_lgg:
-                self.lgg_active_sup[k] += 1
+            if is_lgg and gk_partner is not None:
+                self.lgg_pairs.append((gk_partner, gk, k))
+                self.lgg_gk_to_partners.setdefault(gk_partner, []).append((gk, k))
+                self.lgg_gk_to_partners.setdefault(gk, []).append((gk_partner, k))
+                if (
+                    gk_partner not in self.superseded_gks
+                    and gk_partner in self.gk_refcount
+                    and gk not in self.superseded_gks
+                    and gk in self.gk_refcount
+                ):
+                    self.lgg_active_sup[k] += 1
             else:
-                self.cand_active_sup[k] += 1
+                self.gk_to_cands.setdefault(gk, []).append((k, bool(is_lgg)))
+                if is_lgg:
+                    self.lgg_active_sup[k] += 1
+                else:
+                    self.cand_active_sup[k] += 1
         if self.compact_storage and k in self.verified_cache and k not in self.cand_eq:
-            if k in self.proved:
-                pfl, pfr, pnv, psrc, psup, pwit = self.proved[k]
-                nwit = list(pwit)
-                if len(nwit) < 3 and wit not in nwit:
-                    nwit.append(wit)
-                self.proved[k] = (pfl, pfr, pnv, psrc, int(psup) + 1, nwit)
-            elif k in self.refuted_meta:
-                rfl, rfr, rnv, rsrc, rsup = self.refuted_meta[k]
-                self.refuted_meta[k] = (rfl, rfr, rnv, rsrc, int(rsup) + 1)
-            return k
+            meta = self.verified_sup_meta.get(k)
+            if meta is not None:
+                csrc, csup, lsup = meta
+                if is_lgg:
+                    lsup = int(lsup) + 1
+                else:
+                    csup = int(csup) + 1
+                self.verified_sup_meta[k] = (csrc, csup, lsup)
+                hist_sup = lsup if csrc == "plotkin_lgg" else csup
+                act_sup = (
+                    int(self.lgg_active_sup[k] if csrc == "plotkin_lgg" else self.cand_active_sup[k])
+                    if self._track_active
+                    else hist_sup
+                )
+                eff_sup = act_sup if self.support_policy == "active_only" else hist_sup
+                if eff_sup >= self._thr_for_src(csrc):
+                    if k in self.proved:
+                        pfl, pfr, pnv, psrc, _psup, pwit = self.proved[k]
+                        nwit = list(pwit)
+                        if len(nwit) < 3 and wit not in nwit:
+                            nwit.append(wit)
+                        self.proved[k] = (pfl, pfr, pnv, psrc, int(hist_sup), nwit)
+                    elif k in self.refuted_meta:
+                        rfl, rfr, rnv, rsrc, _rsup = self.refuted_meta[k]
+                        self.refuted_meta[k] = (rfl, rfr, rnv, rsrc, int(hist_sup))
+                return k
+            if k not in self.proved:
+                return k
         if is_lgg:
             self.lgg_pair_sup[k] += 1
         else:
@@ -982,12 +1633,15 @@ class PersistentEndoState:
         out = []
         for k, (fl, fr, nv, src, sup) in self.refuted_meta.items():
             if int(nv) == int(nvars) and int(sup) >= int(min_support) and (_psize(fl) + _psize(fr)) <= int(max_pat_sum):
+                _csrc, csup, lsup = self._sup_detail(k, src)
                 out.append({
                     "lhs": fl,
                     "rhs": fr,
                     "nvars": int(nv),
                     "source": str(src),
                     "support": int(sup),
+                    "direct_support_count": int(csup),
+                    "lgg_pair_support_count": int(lsup),
                     "status": VerifyStatus.REFUTED.value,
                     "_k": k,
                 })
@@ -1175,6 +1829,9 @@ class PersistentEndoState:
                                     self.lgg_active_sup[ck] = max(0, self.lgg_active_sup[ck] - 1)
                                 else:
                                     self.cand_active_sup[ck] = max(0, self.cand_active_sup[ck] - 1)
+                            for other_gk, ck in self.lgg_gk_to_partners.get(old_gk, ()):
+                                if other_gk not in self.superseded_gks and other_gk in self.gk_refcount:
+                                    self.lgg_active_sup[ck] = max(0, self.lgg_active_sup[ck] - 1)
             res = self._edge_ground_eq(edge[0], edge[1], edge[2], tool_eids)
             if res is not None:
                 gk, ol, or_ = res
@@ -1191,10 +1848,21 @@ class PersistentEndoState:
                             else:
                                 self.cand_active_sup[ck] += 1
                             reactivated_cands.add(ck)
+                        for other_gk, ck in self.lgg_gk_to_partners.get(gk, ()):
+                            if other_gk not in self.superseded_gks and other_gk in self.gk_refcount:
+                                self.lgg_active_sup[ck] += 1
+                                reactivated_cands.add(ck)
                 if edge in new_edge_set:
                     gks_from_new_edge.add(gk)
 
         cur_active = self.active_tier1_keys()
+        if self._track_active and self.lgg_buckets:
+            for bk in list(self.lgg_buckets):
+                kept = [pair for pair in self.lgg_buckets[bk] if _eq_key_pair(pair[0], pair[1]) in cur_active]
+                if kept:
+                    self.lgg_buckets[bk] = kept
+                else:
+                    del self.lgg_buckets[bk]
         carried_over_count = len(cur_active & prev_active)
         superseded_this_step = len(prev_active - cur_active)
         brand_new_gks = cur_active - prev_active
@@ -1246,7 +1914,10 @@ class PersistentEndoState:
                         continue
                     ori = _orient_law(gl, gr)
                     if ori is not None and ori[2] > 0:
-                        rk = self._reg_cand(ori[0], ori[1], ori[2], "plotkin_lgg", [l1, r1], tool_eids, is_lgg=True, gk=gk)
+                        rk = self._reg_cand(
+                            ori[0], ori[1], ori[2], "plotkin_lgg", [l1, r1], tool_eids,
+                            is_lgg=True, gk=gk, gk_partner=_eq_key_pair(l1, r1),
+                        )
                         if rk is not None:
                             touched_cands.add(rk)
                 bkt.append((ol, or_))
@@ -1333,8 +2004,10 @@ class PersistentEndoState:
                 if prev_st == VerifyStatus.PROVED.value and k in self.proved:
                     _pfl, _pfr, _pnv, psrc, _old_sup, _pwit = self.proved[k]
                     self.proved[k] = (fl, fr, nv, psrc, hist_sup, list(self.cand_witnesses[k]))
+                    self.verified_sup_meta[k] = (src, int(self.cand_sup.get(k, 0)), int(self.lgg_pair_sup.get(k, 0)))
                 elif prev_st == VerifyStatus.REFUTED.value and nv == 1 and (_psize(fl) + _psize(fr)) <= 5:
                     self.refuted_meta[k] = (fl, fr, int(nv), src, int(hist_sup))
+                    self.verified_sup_meta[k] = (src, int(self.cand_sup.get(k, 0)), int(self.lgg_pair_sup.get(k, 0)))
                 if self.compact_storage:
                     self._drop_cand_payload(k)
                 continue
@@ -1351,9 +2024,11 @@ class PersistentEndoState:
             by_source_new[src][sv] += 1
             if st == VerifyStatus.PROVED:
                 self.proved[k] = (fl, fr, nv, src, hist_sup, list(self.cand_witnesses[k]))
+                self.verified_sup_meta[k] = (src, int(self.cand_sup.get(k, 0)), int(self.lgg_pair_sup.get(k, 0)))
                 newly_proved_frontier.append(k)
             elif st == VerifyStatus.REFUTED and nv == 1 and (_psize(fl) + _psize(fr)) <= 5:
                 self.refuted_meta[k] = (fl, fr, int(nv), src, int(hist_sup))
+                self.verified_sup_meta[k] = (src, int(self.cand_sup.get(k, 0)), int(self.lgg_pair_sup.get(k, 0)))
             if self.compact_storage:
                 self._drop_cand_payload(k)
 
@@ -1427,6 +2102,7 @@ class PersistentEndoState:
             rsz = int(_psize(fr))
             lvars = pat_vars(fl)
             rvars = pat_vars(fr)
+            _csrc, csup, lsup = self._sup_detail(_k, src)
             rec = {
                 "lhs": fl,
                 "rhs": fr,
@@ -1434,6 +2110,8 @@ class PersistentEndoState:
                 "tier": "tier2a_reducing" if rsz < lsz else "tier2b_balanced",
                 "source": src,
                 "support_count": int(sup_val),
+                "direct_support_count": int(csup),
+                "lgg_pair_support_count": int(lsup),
                 "witness_ground_eqs": wits,
                 "weak_class": "weak_unresolved",
                 "all_vars_retained": bool(lvars == rvars),
@@ -1641,6 +2319,7 @@ class PersistentEndoState:
                 "total_wall_sec_incl_serialize": round(t_total + t_ser, 4),
                 "representation_json_bytes": int(repr_bytes),
                 "persistent_state_json_bytes": int(state_bytes),
+                "accounting_boundary": _accounting_boundary(core.cfg.charge_theory_to_budget),
             },
         }
 
@@ -1722,7 +2401,7 @@ class PersistentEndoState:
 
         cand_unver = []
         for k in sorted(self.cand_eq):
-            if k in self.verified_cache:
+            if k in self.verified_cache and not (k in self.proved and k not in self.verified_sup_meta):
                 continue
             fl, fr, nv = self.cand_eq[k]
             cand_unver.append([
@@ -1758,11 +2437,23 @@ class PersistentEndoState:
                 for k, v in sorted(self.weak_class_cache.items())
             ],
             "proved": [
-                [v[0], v[1], int(v[2]), _ENDO_SRC_TO_ID.get(v[3], v[3]), int(v[4]), _enc_wits(v[5])]
+                (
+                    [v[0], v[1], int(v[2]), _ENDO_SRC_TO_ID.get(v[3], v[3]), int(v[4]), _enc_wits(v[5]),
+                     _ENDO_SRC_TO_ID.get(self.verified_sup_meta[_k][0], self.verified_sup_meta[_k][0]),
+                     int(self.verified_sup_meta[_k][1]), int(self.verified_sup_meta[_k][2])]
+                    if _k in self.verified_sup_meta
+                    else [v[0], v[1], int(v[2]), _ENDO_SRC_TO_ID.get(v[3], v[3]), int(v[4]), _enc_wits(v[5])]
+                )
                 for _k, v in sorted(self.proved.items())
             ],
             "refuted_meta": [
-                [v[0], v[1], int(v[2]), _ENDO_SRC_TO_ID.get(v[3], v[3]), int(v[4])]
+                (
+                    [v[0], v[1], int(v[2]), _ENDO_SRC_TO_ID.get(v[3], v[3]), int(v[4]),
+                     _ENDO_SRC_TO_ID.get(self.verified_sup_meta[_k][0], self.verified_sup_meta[_k][0]),
+                     int(self.verified_sup_meta[_k][1]), int(self.verified_sup_meta[_k][2])]
+                    if _k in self.verified_sup_meta
+                    else [v[0], v[1], int(v[2]), _ENDO_SRC_TO_ID.get(v[3], v[3]), int(v[4])]
+                )
                 for _k, v in sorted(self.refuted_meta.items())
             ],
             "verified_threshold_count": int(self.verified_threshold_count),
@@ -1777,6 +2468,11 @@ class PersistentEndoState:
                 [gk_id[gk], [[_intern(ck[0]), _intern(ck[1]), 1 if is_lgg else 0] for ck, is_lgg in items]]
                 for gk, items in sorted(self.gk_to_cands.items())
                 if gk in gk_id
+            ]
+            out_v2["lgg_pairs"] = [
+                [gk_id[g1], gk_id[g2], _intern(ck[0]), _intern(ck[1])]
+                for g1, g2, ck in self.lgg_pairs
+                if g1 in gk_id and g2 in gk_id
             ]
         return out_v2
 
@@ -1853,12 +2549,18 @@ class PersistentEndoState:
                 (str_pool[int(a)], str_pool[int(b)]): v
                 for a, b, v in data.get("weak_class_cache", ())
             }
-            for fl, fr, nv, src, sup, wids in data["proved"]:
+            for entry in data["proved"]:
+                fl, fr, nv, src, sup, wids = entry[:6]
                 k = _eq_key_pair(fl, fr)
                 obj.proved[k] = (fl, fr, int(nv), _dec_src(src), int(sup), _dec_wits(wids))
-            for fl, fr, nv, src, sup in data.get("refuted_meta", ()):
+                if len(entry) >= 9:
+                    obj.verified_sup_meta[k] = (_dec_src(entry[6]), int(entry[7]), int(entry[8]))
+            for entry in data.get("refuted_meta", ()):
+                fl, fr, nv, src, sup = entry[:5]
                 k = _eq_key_pair(fl, fr)
                 obj.refuted_meta[k] = (fl, fr, int(nv), _dec_src(src), int(sup))
+                if len(entry) >= 8:
+                    obj.verified_sup_meta[k] = (_dec_src(entry[5]), int(entry[6]), int(entry[7]))
             obj.verified_threshold_count = int(data.get("verified_threshold_count", 0))
             obj.pruned_stale_sup1_cum = int(data.get("pruned_stale_sup1_cum", 0))
             obj.lifted_done = {(str_pool[int(a)], str_pool[int(b)]) for a, b in data["lifted_done"]}
@@ -1876,6 +2578,15 @@ class PersistentEndoState:
                                 obj.lgg_active_sup[ck] += 1
                             else:
                                 obj.cand_active_sup[ck] += 1
+                for g1i, g2i, ca, cb in data.get("lgg_pairs", ()):
+                    g1 = gk_list[int(g1i)]
+                    g2 = gk_list[int(g2i)]
+                    ck = (str_pool[int(ca)], str_pool[int(cb)])
+                    obj.lgg_pairs.append((g1, g2, ck))
+                    obj.lgg_gk_to_partners.setdefault(g1, []).append((g2, ck))
+                    obj.lgg_gk_to_partners.setdefault(g2, []).append((g1, ck))
+                    if g1 in active_set and g2 in active_set:
+                        obj.lgg_active_sup[ck] += 1
             return obj
 
         obj.tool_eids = [int(e) for e in data["tool_eids"]]
@@ -1935,9 +2646,9 @@ class PersistentEndoState:
 
 
 class ProtoMindCore:
-    """Versioned standalone autonomous knowledge expansion Core (v1.4.0)."""
+    """Versioned standalone autonomous knowledge expansion Core (v1.5.0)."""
 
-    VERSION = "1.4.0"
+    VERSION = "1.5.0"
 
     def __init__(self, config=None):
         self.cfg = CoreConfig() if config is None else config
@@ -2026,6 +2737,7 @@ class ProtoMindCore:
         self.online_law_evals_saved = 0
         self.online_uncached_rewrite_execs = 0
         self.online_uncached_rewrite_none = 0
+        self.online_uncached_rewrite_fallback_calls = 0
         self.online_rw_intermediate_evals = 0
         self.online_rw_intermediate_new_bank = 0
         self.online_law_hits_by_source = {}
@@ -2086,9 +2798,11 @@ class ProtoMindCore:
             "online_law_evals_saved": int(self.online_law_evals_saved),
             "online_uncached_rewrite_execs": int(self.online_uncached_rewrite_execs),
             "online_uncached_rewrite_none": int(self.online_uncached_rewrite_none),
+            "online_uncached_rewrite_fallback_calls": int(self.online_uncached_rewrite_fallback_calls),
             "online_rw_intermediate_evals": int(self.online_rw_intermediate_evals),
             "online_rw_intermediate_new_bank": int(self.online_rw_intermediate_new_bank),
             "online_law_hits_by_source": {str(k): int(v) for k, v in sorted(self.online_law_hits_by_source.items())},
+            "accounting_boundary": _accounting_boundary(self.cfg.charge_theory_to_budget),
             "compilation_nodes": int(len(self.id_key) - 2),
             "policy_table_entries": {
                 "stk": len(self._pol_stk),
@@ -2565,6 +3279,7 @@ class ProtoMindCore:
                     nt = [tf, ta] if (tf is not None and ta is not None) else None
                     prev_bank = len(self.id_key)
                     resolved_by_law = False
+                    rw_had_eval = False
                     if (
                         use_law_fb
                         and active_rules
@@ -2643,16 +3358,14 @@ class ProtoMindCore:
                                     nt = rw
                                 else:
                                     self.online_uncached_rewrite_none += 1
-                                    eid = None
-                                    ok_b = True
-                                    did_eval = rw_evals > 0
-                                    resolved_by_law = True
+                                    self.online_uncached_rewrite_fallback_calls += 1
+                                    rw_had_eval = rw_evals > 0
                     if not resolved_by_law:
                         eid, ok_b, did_eval = self._apply_ids(fi, ai, df, da, used_d, cap, period_num)
                     if not ok_b:
                         out_of_budget = True
                         break
-                    if did_eval:
+                    if did_eval or rw_had_eval:
                         ep_had_uncached = True
                     if eid is None:
                         break
@@ -2718,6 +3431,13 @@ class ProtoMindCore:
         ):
             tt0 = time.perf_counter()
             src_mode = str(self.cfg.law_feedback_source)
+            _pre_5 = (
+                int(self.endo_conjectures_tested),
+                int(self.endo_conjectures_proved),
+                int(self.endo_conjectures_refuted),
+                int(self.endo_conjectures_invalid),
+                int(self.endo_conjectures_unresolved),
+            )
             if src_mode == "batch":
                 lres = self.discover_laws(
                     rng_seed=int(self.cfg.seed) * 100 + period_num,
@@ -2801,11 +3521,36 @@ class ProtoMindCore:
             else:
                 raise ValueError(f"Unknown law_feedback_source: {src_mode!r}")
             self.theory_wall_sec += time.perf_counter() - tt0
+            _post_5 = (
+                int(self.endo_conjectures_tested),
+                int(self.endo_conjectures_proved),
+                int(self.endo_conjectures_refuted),
+                int(self.endo_conjectures_invalid),
+                int(self.endo_conjectures_unresolved),
+            )
+            _d_p = _post_5[1] - _pre_5[1]
+            _d_r = _post_5[2] - _pre_5[2]
+            _d_i = _post_5[3] - _pre_5[3]
+            _d_u = _post_5[4] - _pre_5[4]
             self.online_law_snapshots.append({
                 "period": int(period_num),
                 "source": src_mode,
                 "tool_eids": snap_teids,
                 "laws": sr_laws,
+                "status_5key_cum": {
+                    "tested": _post_5[0],
+                    "proved": _post_5[1],
+                    "refuted": _post_5[2],
+                    "invalid": _post_5[3],
+                    "unresolved": _post_5[4],
+                },
+                "status_5key_delta": {
+                    "tested": _post_5[0] - _pre_5[0],
+                    "proved": _d_p,
+                    "refuted": _d_r,
+                    "invalid": _d_i,
+                    "unresolved": _d_u,
+                },
             })
             laws_refreshed_count = len(sr_laws)
 
@@ -3763,15 +4508,19 @@ class ProtoMindCore:
         enable_ground_overlap=True,
         enable_refutation_spec=True,
         max_rounds=3,
-        max_pool_size_for_next_round=400,
+        max_pool_size_for_next_round=600,
         max_lift_vars=4,
         max_pat_size=11,
         lgg_bucket_cap=80,
         crit_pair_max_lhs_size=7,
         crit_pair_max_out_size=10,
+        ground_overlap_size_unit="leaves",
         ground_overlap_max_lhs_size=2,
         ground_overlap_max_rhs_size=1,
-        ground_overlap_max_out_size=10,
+        ground_overlap_max_out_size=11,
+        ground_overlap_direction="reduce",
+        ground_overlap_reduce_max_cands_per_round=300,
+        ground_overlap_expand_max_cands_per_round=120,
         refutation_spec_min_support=4,
         refutation_spec_max_pat_sum=5,
         refutation_spec_top_k=40,
@@ -3787,26 +4536,25 @@ class ProtoMindCore:
         classify_weak=True,
         accumulate_ledger=False,
     ):
-        """Uniform iterated equational knowledge expansion (Core v1.4.0, non-staged).
+        """Uniform iterated equational knowledge expansion (Core v1.5.0, non-staged).
 
-        Repeatedly applies a single operator suite (provenance: EXTERNAL_RESEARCH_AGENT)
-        over the flat acquired knowledge pool — verified open laws, verified concrete
-        ground equivalences, and high-support semantically REFUTED 1-variable conjectures
-        (refuted parents are NEVER admitted directly; only independently PROVED
-        tool-image specializations are admitted):
-        - `crit_pair` (deductive_from_laws): first-order overlaps over open laws.
-        - `ground_law_overlap` (deductive_ground_x_law): paramodulation of bounded ground
-          equations into non-variable compound subterms of open laws.
-        - `refutation_spec` (inductive_refutation_spec): tool-image specialization
-          `x0 := [L_f, x0]` of empirically supported REFUTED 1-var conjectures.
-        - `erase_lift` (inductive_generalization): LHS constant-subterm lifting.
-        - `law_lgg` (inductive_generalization): pairwise Plotkin anti-unification.
-
-        Zero sk_engine.eval_demand calls (measured via before/after delta counters).
+        Remediation M40-1: `ground_overlap_size_unit` defaults to `"leaves"` (`_pleaves`,
+        counting constants and variables rather than AST nodes). Supports reducing
+        (`ground_law_overlap_reduce`: `gl -> gr`), expanding (`ground_law_overlap_expand`:
+        `gr -> gl`), or `"both"` overlap directions with behavioral manipulation checks.
+        Zero sk_engine.eval_demand calls.
         """
+        if ground_overlap_size_unit not in ("leaves", "nodes"):
+            raise ValueError(f"Invalid ground_overlap_size_unit: {ground_overlap_size_unit!r}")
+        if ground_overlap_direction not in ("reduce", "expand", "both"):
+            raise ValueError(f"Invalid ground_overlap_direction: {ground_overlap_direction!r}")
+        _gsize = _pleaves if ground_overlap_size_unit == "leaves" else _psize
+        do_gl_reduce = bool(enable_ground_overlap) and ground_overlap_direction in ("reduce", "both")
+        do_gl_expand = bool(enable_ground_overlap) and ground_overlap_direction in ("expand", "both")
         _epistemic = {
             "crit_pair": "deductive_from_laws",
-            "ground_law_overlap": "deductive_ground_x_law",
+            "ground_law_overlap_reduce": "deductive_ground_x_law_reduce",
+            "ground_law_overlap_expand": "deductive_ground_x_law_expand",
             "refutation_spec": "inductive_refutation_spec",
             "erase_lift": "inductive_generalization",
             "law_lgg": "inductive_generalization",
@@ -3836,18 +4584,24 @@ class ProtoMindCore:
         new_in_prev = set(base_keys)
 
         g_by_h = {}
+        g_exp_by_r = {}
+        ground_passed = len(ground_eqs) if ground_eqs else 0
         ground_eligible = 0
         if enable_ground_overlap and ground_eqs:
             for gl, gr in ground_eqs:
                 if (
                     isinstance(gl, list)
-                    and _psize(gl) <= int(ground_overlap_max_lhs_size)
-                    and _psize(gr) <= int(ground_overlap_max_rhs_size)
+                    and _gsize(gl) <= int(ground_overlap_max_lhs_size)
+                    and _gsize(gr) <= int(ground_overlap_max_rhs_size)
                 ):
                     hk = _leftmost_head(gl)
                     if hk is not None:
                         g_by_h.setdefault(hk, []).append((gl, gr))
                         ground_eligible += 1
+                        if do_gl_expand and _psize(gl) > _psize(gr):
+                            rk_exp = gr if isinstance(gr, int) else _leftmost_head(gr)
+                            if rk_exp is not None:
+                                g_exp_by_r.setdefault(rk_exp, []).append((gl, gr))
 
         ref_pool = []
         if enable_refutation_spec and refuted_cands:
@@ -3861,7 +4615,17 @@ class ProtoMindCore:
             ref_pool.sort(key=lambda x: (-x[0], x[1][0], x[1][1]))
             ref_pool = ref_pool[: int(refutation_spec_top_k)]
 
-        ops_order = ("erase_lift", "law_lgg", "crit_pair", "ground_law_overlap", "refutation_spec")
+        ops_order = (
+            "erase_lift",
+            "law_lgg",
+            "crit_pair",
+            "ground_law_overlap_reduce",
+            "ground_law_overlap_expand",
+            "refutation_spec",
+        )
+        gl_reduce_raw_total = 0
+        gl_expand_raw_total = 0
+        expanding_proved_records = []
         vstats = {"tool_dag": vstats_dag}
         for op in ops_order:
             vstats[op] = {"calls": 0, "db_steps": 0, "db_ops": 0}
@@ -4008,11 +4772,12 @@ class ProtoMindCore:
                                 continue
                             _test_cand(ol, or_, onv, "crit_pair", {"parent_sample": [l1, r1]})
 
-            if enable_ground_overlap and g_by_h:
+            if do_gl_reduce and g_by_h:
                 gl_cands = {}
                 for ll, lr, _tg, is_new in pool_tagged:
                     if not is_new:
                         continue
+                    parent_sum = int(_psize(ll) + _psize(lr))
                     for s_pat, o_pat in ((ll, lr), (lr, ll)):
                         for pth, sub in _nonvar_paths(s_pat):
                             if isinstance(sub, int):
@@ -4032,7 +4797,8 @@ class ProtoMindCore:
                                 if ori is None or ori[2] <= 0:
                                     continue
                                 ol, or_, onv = ori
-                                if _psize(ol) + _psize(or_) > int(ground_overlap_max_out_size):
+                                out_sum = int(_psize(ol) + _psize(or_))
+                                if out_sum > int(ground_overlap_max_out_size):
                                     continue
                                 if pat_has_primitive_ks(ol, tool_eids) or pat_has_primitive_ks(or_, tool_eids):
                                     continue
@@ -4040,10 +4806,94 @@ class ProtoMindCore:
                                     continue
                                 k = _eq_key_pair(ol, or_)
                                 if k not in seen and k not in gl_cands:
-                                    gl_cands[k] = (ol, or_, int(onv), [gl, gr], [ll, lr])
-                for k in sorted(gl_cands):
-                    ol, or_, onv, gpar, lpar = gl_cands[k]
-                    _test_cand(ol, or_, onv, "ground_law_overlap", {"parent_ground": gpar, "parent_sample": lpar})
+                                    gl_cands[k] = (ol, or_, int(onv), [gl, gr], [ll, lr], [ns, no], out_sum - parent_sum)
+                gl_reduce_raw_total += len(gl_cands)
+                ordered_red = sorted(
+                    gl_cands.items(),
+                    key=lambda kv: (_psize(kv[1][0]) + _psize(kv[1][1]), kv[0][0], kv[0][1]),
+                )[: int(ground_overlap_reduce_max_cands_per_round)]
+                for _k, (ol, or_, onv, gpar, lpar, unori, sdelta) in ordered_red:
+                    _test_cand(
+                        ol, or_, onv, "ground_law_overlap_reduce",
+                        {
+                            "parent_ground": gpar,
+                            "parent_law": lpar,
+                            "parent_sample": lpar,
+                            "unoriented_pair": unori,
+                            "derivation_direction": "reduce_gl_to_gr",
+                            "size_delta": int(sdelta),
+                        },
+                    )
+
+            if do_gl_expand and g_exp_by_r:
+                gle_cands = {}
+                for ll, lr, _tg, is_new in pool_tagged:
+                    if not is_new:
+                        continue
+                    parent_sum = int(_psize(ll) + _psize(lr))
+                    for s_pat, o_pat in ((ll, lr), (lr, ll)):
+                        for pth, sub in _nonvar_paths(s_pat):
+                            rk_exp = sub if isinstance(sub, int) else _leftmost_head(sub)
+                            if rk_exp is None:
+                                continue
+                            for gl, gr in g_exp_by_r.get(rk_exp, ()):
+                                if isinstance(gr, int):
+                                    if sub != gr:
+                                        continue
+                                    sigma = {}
+                                else:
+                                    if isinstance(sub, int):
+                                        continue
+                                    sigma = _unify_pats(gr, sub)
+                                    if sigma is None:
+                                        continue
+                                ns = _rep_path(_apply_sub(s_pat, sigma), pth, gl)
+                                no = _apply_sub(o_pat, sigma)
+                                if ns == no:
+                                    continue
+                                ori = _orient_law(ns, no)
+                                if ori is None or ori[2] <= 0:
+                                    continue
+                                ol, or_, onv = ori
+                                out_sum = int(_psize(ol) + _psize(or_))
+                                if out_sum > int(ground_overlap_max_out_size):
+                                    continue
+                                if pat_has_primitive_ks(ol, tool_eids) or pat_has_primitive_ks(or_, tool_eids):
+                                    continue
+                                k = _eq_key_pair(ol, or_)
+                                if k not in seen and k not in gle_cands:
+                                    gle_cands[k] = (
+                                        ol, or_, int(onv), [gl, gr], [ll, lr], [ns, no],
+                                        out_sum - parent_sum, bool(_is_joinable(ol, or_)),
+                                    )
+                gl_expand_raw_total += len(gle_cands)
+                ordered_exp = sorted(
+                    gle_cands.items(),
+                    key=lambda kv: (_psize(kv[1][0]) + _psize(kv[1][1]), -kv[1][6], kv[0][0], kv[0][1]),
+                )[: int(ground_overlap_expand_max_cands_per_round)]
+                for _k, (ol, or_, onv, gpar, lpar, unori, sdelta, j_sr) in ordered_exp:
+                    extra_e = {
+                        "parent_ground": gpar,
+                        "parent_law": lpar,
+                        "parent_sample": lpar,
+                        "unoriented_pair": unori,
+                        "derivation_direction": "expand_gr_to_gl",
+                        "size_delta": int(sdelta),
+                        "joinable_by_round_sr": bool(j_sr),
+                    }
+                    if _test_cand(ol, or_, onv, "ground_law_overlap_expand", extra_e):
+                        expanding_proved_records.append({
+                            "lhs": ol,
+                            "rhs": or_,
+                            "nvars": int(onv),
+                            "lhs_size": int(_psize(ol)),
+                            "rhs_size": int(_psize(or_)),
+                            "source": "ground_law_overlap_expand",
+                            "epistemic_class": _epistemic["ground_law_overlap_expand"],
+                            "round_discovered": int(rd),
+                            "status": VerifyStatus.PROVED.value,
+                            **extra_e,
+                        })
 
             if enable_refutation_spec and rd == 1 and ref_pool:
                 for sup, _rk, rl, rr in ref_pool:
@@ -4209,15 +5059,31 @@ class ProtoMindCore:
             self.endo_conjectures_unresolved += int(tot_5["unresolved"])
 
         new_all = new_red_min + new_bal_min
+        by_op_5 = {op: _status_5key(op_counts_total[op]) for op in ops_order}
         return {
             "n_tools": n_tools,
             "tool_eids": tool_eids,
+            "ground_eqs_passed": int(ground_passed),
             "ground_eqs_eligible": int(ground_eligible),
+            "ground_overlap_size_unit": str(ground_overlap_size_unit),
+            "ground_overlap_direction": str(ground_overlap_direction),
             "refuted_cands_eligible": len(ref_pool),
+            "manipulation_checks": {
+                "ground_overlap_size_unit": str(ground_overlap_size_unit),
+                "ground_overlap_direction": str(ground_overlap_direction),
+                "ground_eqs_passed": int(ground_passed),
+                "ground_eqs_eligible": int(ground_eligible),
+                "gl_reduce_raw_candidates": int(gl_reduce_raw_total),
+                "gl_reduce_tested": int(by_op_5["ground_law_overlap_reduce"]["tested"]),
+                "gl_expand_raw_candidates": int(gl_expand_raw_total),
+                "gl_expand_tested": int(by_op_5["ground_law_overlap_expand"]["tested"]),
+                "refutation_spec_eligible": len(ref_pool),
+                "refutation_spec_round_policy": "round_1_only_fixed_ref_pool_and_tools",
+            },
             "rounds_executed": len(rounds_log),
             "stop_reason": stop_reason,
             "rounds": rounds_log,
-            "by_operator": {op: _status_5key(op_counts_total[op]) for op in ops_order},
+            "by_operator": by_op_5,
             "status_5key": tot_5,
             "base_min_total": len(base_tier2a) + len(base_tier2b),
             "new_reducing_min_count": len(new_red_min),
@@ -4238,6 +5104,8 @@ class ProtoMindCore:
             "new_balanced_min": new_bal_min,
             "combined_min_reducing": cur_sr,
             "combined_min_balanced": cur_eq,
+            "expanding_proved_count": len(expanding_proved_records),
+            "expanding_proved_records": expanding_proved_records,
             "verification_budget": {
                 "dag_max_steps": int(dag_max_steps),
                 "dag_max_depth": int(dag_max_depth),
@@ -4257,6 +5125,299 @@ class ProtoMindCore:
                 "weak_class_wall_sec": round(t_weak_total, 4),
                 "total_wall_sec": round(t_total, 4),
                 "representation_json_bytes": int(repr_bytes),
+                "accounting_boundary": _accounting_boundary(self.cfg.charge_theory_to_budget),
+            },
+        }
+
+    def discover_scoped_knowledge(
+        self,
+        refuted_cands,
+        min_support=4,
+        max_pat_sum=5,
+        top_k_refuted=25,
+        max_out_size=10,
+        check_left_wrapper=True,
+        check_right_wrapper=True,
+        check_cross_conjecture_horn=True,
+        verify_max_steps=4000,
+        verify_max_depth=512,
+        verify_max_ops=500000,
+        dag_max_steps=8000,
+        dag_max_depth=512,
+        dag_max_ops=8000000,
+    ):
+        """Autonomous scoped-validity discovery from empirically supported REFUTED 1-var conjectures.
+
+        Separates:
+          - bounded_domain: explicit finite verified subset of promoted tools (universal_status = REFUTED).
+          - image_guarded_universal: universally PROVED specialization L(w x0) = R(w x0).
+          - conditional_horn: non-trivial Horn rule (A = B => C = D) proved via SINGLE_CTX_SUBST
+            with both antecedent and consequent universally REFUTED.
+        Zero sk_engine.eval_demand calls.
+        """
+        allocs_before = int(self.exec_allocs + self.theory_allocs)
+        evals_before = int(self.unique_eval_calls)
+        t0 = time.perf_counter()
+
+        tool_eids = [int(e) for e in self.promoted_tool_eids]
+        n_tools = len(tool_eids)
+        vstats = {
+            "tool_dag": {"calls": 0, "db_steps": 0, "db_ops": 0},
+            "tool_equiv": {"calls": 0, "db_steps": 0, "db_ops": 0},
+            "domain": {"calls": 0, "db_steps": 0, "db_ops": 0},
+            "wrapper_guard": {"calls": 0, "db_steps": 0, "db_ops": 0},
+            "conditional_horn": {"calls": 0, "db_steps": 0, "db_ops": 0},
+        }
+        dag = self.export_minimal_dag(tool_eids)
+        db_map, dag_ref, dag_inv, dag_unr = verify_sk_dag_nodes(
+            dag, max_steps=int(dag_max_steps), max_depth=int(dag_max_depth), max_ops=int(dag_max_ops), stats=vstats["tool_dag"]
+        )
+        if dag_ref or dag_inv or dag_unr:
+            raise RuntimeError(
+                f"Tool DAG failed independent verification: ref={dag_ref} inv={dag_inv} unr={dag_unr}"
+            )
+        lemma_db = [db_map[e] for e in tool_eids]
+
+        rep_class = {}
+        reps = []
+        for i in range(n_tools):
+            matched = None
+            for r in reps:
+                st_e, _ = verify_open_equiv_db(
+                    i, r, lemma_db,
+                    max_steps=int(verify_max_steps), max_depth=int(verify_max_depth), max_ops=int(verify_max_ops),
+                    stats=vstats["tool_equiv"],
+                )
+                if st_e == VerifyStatus.PROVED:
+                    matched = r
+                    break
+            if matched is None:
+                reps.append(i)
+                rep_class[i] = i
+            else:
+                rep_class[i] = matched
+
+        eligible = []
+        seen_rk = set()
+        for rc in (refuted_cands or ()):
+            rl, rr = rc["lhs"], rc["rhs"]
+            nv = int(rc.get("nvars", len(pat_vars(rl) | pat_vars(rr))))
+            sup = int(rc.get("support", 0))
+            if nv != 1 or sup < int(min_support) or (_psize(rl) + _psize(rr)) > int(max_pat_sum):
+                continue
+            if pat_has_primitive_ks(rl, tool_eids) or pat_has_primitive_ks(rr, tool_eids):
+                continue
+            rk = _eq_key_pair(rl, rr)
+            if rk in seen_rk:
+                continue
+            seen_rk.add(rk)
+            eligible.append((sup, rk, rl, rr, str(rc.get("source", ""))))
+        eligible.sort(key=lambda x: (-x[0], x[1][0], x[1][1]))
+        eligible = eligible[: int(top_k_refuted)]
+
+        vc = _blank_vcounts()
+        bounded_domain = []
+        img_guards = []
+        seen_ig = set()
+        cond_horns = []
+        seen_ch = set()
+
+        def _v(p1, p2, bucket):
+            st, _ = verify_open_equiv_db(
+                p1, p2, lemma_db,
+                max_steps=int(verify_max_steps), max_depth=int(verify_max_depth), max_ops=int(verify_max_ops),
+                stats=vstats[bucket],
+            )
+            vc[st.value] += 1
+            return st
+
+        dom_entries = []
+        for sup, rk, rl, rr, src in eligible:
+            st_univ = _v(rl, rr, "domain")
+            if st_univ != VerifyStatus.REFUTED:
+                continue
+            d_pro, d_ref, d_unr = [], [], []
+            for f in range(n_tools):
+                st_f = _v(_subst_pat_int(rl, {0: f}), _subst_pat_int(rr, {0: f}), "domain")
+                if st_f == VerifyStatus.PROVED:
+                    d_pro.append(f)
+                elif st_f == VerifyStatus.REFUTED:
+                    d_ref.append(f)
+                else:
+                    d_unr.append(f)
+            dist_cnt = len({rep_class[f] for f in d_pro})
+            bd_rec = {
+                "lhs": rl,
+                "rhs": rr,
+                "nvars": 1,
+                "source": src,
+                "support": int(sup),
+                "validity_scope": "BOUNDED_FINITE_TOOL_DOMAIN",
+                "universal_status": VerifyStatus.REFUTED.value,
+                "domain_proved": d_pro,
+                "domain_proved_count": len(d_pro),
+                "domain_proved_distinct_count": int(dist_cnt),
+                "domain_refuted_count": len(d_ref),
+                "domain_unresolved_count": len(d_unr),
+            }
+            bounded_domain.append(bd_rec)
+            dom_entries.append((bd_rec, set(d_pro)))
+
+        sides = []
+        if check_left_wrapper:
+            sides.append("left")
+        if check_right_wrapper:
+            sides.append("right")
+
+        def _try_cond(rl, rr, cl, cr, ctx, side, g_idx, bd_rec, kind_tag):
+            for orient, al, ar in (("fwd", rl, rr), ("bwd", rr, rl)):
+                e_a = _subst_pat_int(ctx, {1: al})
+                e_b = _subst_pat_int(ctx, {1: ar})
+                if cl == e_a and e_b == cr:
+                    continue
+                if side == "left" and isinstance(al, list) and ar == ["V", 0] and isinstance(al[0], int) and al[1] == ["V", 0] and g_idx is not None:
+                    if rep_class.get(al[0]) == rep_class.get(g_idx) or _v(al[0], g_idx, "conditional_horn") != VerifyStatus.REFUTED:
+                        continue
+                if side == "right" and isinstance(al, list) and ar == ["V", 0] and al[0] == ["V", 0] and isinstance(al[1], int) and g_idx is not None:
+                    if rep_class.get(al[1]) == rep_class.get(g_idx) or _v(al[1], g_idx, "conditional_horn") != VerifyStatus.REFUTED:
+                        continue
+                st_bl = VerifyStatus.PROVED if cl == e_a else _v(cl, e_a, "conditional_horn")
+                if st_bl != VerifyStatus.PROVED:
+                    continue
+                st_br = VerifyStatus.PROVED if e_b == cr else _v(e_b, cr, "conditional_horn")
+                if st_br != VerifyStatus.PROVED:
+                    continue
+                ck = (_eq_key_pair(rl, rr), _eq_key_pair(cl, cr), _pat_to_str_key(ctx), orient)
+                if ck in seen_ch:
+                    return True
+                seen_ch.add(ck)
+                extends_dom = False
+                ext_witness = None
+                if g_idx is not None and side in ("left", "right"):
+                    d_pro = bd_rec["domain_proved"]
+                    for d_el in d_pro[:6]:
+                        cand_t = [g_idx, d_el] if side == "left" else [d_el, g_idx]
+                        all_diff = True
+                        for f in d_pro:
+                            if _v(cand_t, f, "conditional_horn") != VerifyStatus.REFUTED:
+                                all_diff = False
+                                break
+                        if all_diff:
+                            extends_dom = True
+                            ext_witness = cand_t
+                            break
+                cond_horns.append({
+                    "kind": kind_tag,
+                    "validity_scope": "CONDITIONAL_HORN_VERIFIED",
+                    "proof_rule": "SINGLE_CTX_SUBST",
+                    "antecedent": [rl, rr],
+                    "consequent": [cl, cr],
+                    "antecedent_orientation": orient,
+                    "context_pattern": ctx,
+                    "bridge_left": [cl, e_a],
+                    "bridge_right": [e_b, cr],
+                    "bridge_left_syntactic": bool(cl == e_a),
+                    "bridge_right_syntactic": bool(e_b == cr),
+                    "wrapper_side": side,
+                    "wrapper_tool": g_idx,
+                    "antecedent_support": int(bd_rec["support"]),
+                    "antecedent_universal_status": VerifyStatus.REFUTED.value,
+                    "consequent_universal_status": VerifyStatus.REFUTED.value,
+                    "antecedent_domain_proved": list(bd_rec["domain_proved"]),
+                    "antecedent_domain_distinct_count": int(bd_rec["domain_proved_distinct_count"]),
+                    "wrapper_extends_finite_domain": bool(extends_dom),
+                    "domain_extension_witness": ext_witness,
+                })
+                return True
+            return False
+
+        for bd_rec, _dset in dom_entries:
+            rl, rr = bd_rec["lhs"], bd_rec["rhs"]
+            for side in sides:
+                for g in range(n_tools):
+                    w = [g, ["V", 0]] if side == "left" else [["V", 0], g]
+                    cl = _subst_pat_int(rl, {0: w})
+                    cr = _subst_pat_int(rr, {0: w})
+                    if cl == cr or (_psize(cl) + _psize(cr)) > int(max_out_size):
+                        continue
+                    if pat_has_primitive_ks(cl, tool_eids) or pat_has_primitive_ks(cr, tool_eids):
+                        continue
+                    st_w = _v(cl, cr, "wrapper_guard")
+                    if st_w == VerifyStatus.PROVED:
+                        ori = _orient_law(cl, cr)
+                        if ori is not None and ori[2] > 0:
+                            ol, or_, onv = ori
+                            ik = _eq_key_pair(ol, or_)
+                            if ik not in seen_ig:
+                                seen_ig.add(ik)
+                                img_guards.append({
+                                    "lhs": ol,
+                                    "rhs": or_,
+                                    "nvars": int(onv),
+                                    "lhs_size": int(_psize(ol)),
+                                    "rhs_size": int(_psize(or_)),
+                                    "validity_scope": "UNIVERSAL_IMAGE_GUARDED",
+                                    "source": f"image_guard_{side}",
+                                    "wrapper_side": side,
+                                    "wrapper_tool": int(g),
+                                    "parent_refuted": [rl, rr],
+                                    "parent_support": int(bd_rec["support"]),
+                                    "parent_domain_distinct_count": int(bd_rec["domain_proved_distinct_count"]),
+                                    "status": VerifyStatus.PROVED.value,
+                                })
+                    elif st_w == VerifyStatus.REFUTED and bd_rec["domain_proved_distinct_count"] >= 1:
+                        ctx = [g, ["V", 1]] if side == "left" else [["V", 1], g]
+                        _try_cond(rl, rr, cl, cr, ctx, side, int(g), bd_rec, f"wrapper_invariance_{side}")
+
+        if check_cross_conjecture_horn:
+            for i, (ra, dpa) in enumerate(dom_entries):
+                if ra["domain_proved_distinct_count"] < 2:
+                    continue
+                al, ar = ra["lhs"], ra["rhs"]
+                if ar != ["V", 0] and al != ["V", 0]:
+                    continue
+                for j, (rc, dpc) in enumerate(dom_entries):
+                    if i == j or not dpa.issubset(dpc):
+                        continue
+                    cl, cr = rc["lhs"], rc["rhs"]
+                    if 0 in pat_vars(cl):
+                        _try_cond(al, ar, cl, cr, _subst_pat_int(cl, {0: ["V", 1]}), "cross", None, ra, "cross_conjecture_horn")
+                    if 0 in pat_vars(cr):
+                        _try_cond(al, ar, cl, cr, _subst_pat_int(cr, {0: ["V", 1]}), "cross", None, ra, "cross_conjecture_horn")
+
+        tot_calls = sum(v["calls"] for v in vstats.values())
+        tot_steps = sum(v["db_steps"] for v in vstats.values())
+        tot_ops = sum(v["db_ops"] for v in vstats.values())
+        return {
+            "n_tools": n_tools,
+            "tool_eids": tool_eids,
+            "tool_equiv_class_count": len(reps),
+            "refuted_cands_evaluated": len(dom_entries),
+            "bounded_domain_count": len(bounded_domain),
+            "bounded_domain_distinct_ge2_count": sum(1 for d in bounded_domain if d["domain_proved_distinct_count"] >= 2),
+            "image_guarded_universal_count": len(img_guards),
+            "conditional_horn_count": len(cond_horns),
+            "bounded_domain": bounded_domain,
+            "image_guarded_universal": img_guards,
+            "conditional_horn": cond_horns,
+            "status_5key": _status_5key(vc),
+            "verification_budget": {
+                "dag_max_steps": int(dag_max_steps),
+                "dag_max_depth": int(dag_max_depth),
+                "dag_max_ops": int(dag_max_ops),
+                "law_max_steps": int(verify_max_steps),
+                "law_max_depth": int(verify_max_depth),
+                "law_max_ops": int(verify_max_ops),
+            },
+            "cost_ledger": {
+                "sk_eval_allocs": int((self.exec_allocs + self.theory_allocs) - allocs_before),
+                "sk_unique_evals_delta": int(self.unique_eval_calls - evals_before),
+                "verifier_calls_total": int(tot_calls),
+                "verifier_db_steps_total": int(tot_steps),
+                "verifier_db_ops_total": int(tot_ops),
+                "verifier_breakdown": vstats,
+                "total_wall_sec": round(time.perf_counter() - t0, 4),
+                "accounting_boundary": _accounting_boundary(self.cfg.charge_theory_to_budget),
             },
         }
 
@@ -4462,6 +5623,7 @@ class ProtoMindCore:
                     pat_to_ground(law["lhs"], veids), rules=self.id_rules, need_raw=False, **lim
                 )
                 alloc_used += eal + ccl
+                eval_calls_used += 1
                 if not ok_l:
                     gs_unresolved += 1
                     continue
@@ -4469,6 +5631,7 @@ class ProtoMindCore:
                     pat_to_ground(law["rhs"], veids), rules=self.id_rules, need_raw=False, **lim
                 )
                 alloc_used += ear + ccr
+                eval_calls_used += 1
                 if not ok_r:
                     gs_unresolved += 1
                     continue
@@ -4774,6 +5937,7 @@ class ProtoMindCore:
             "online_law_evals_saved": int(self.online_law_evals_saved),
             "online_uncached_rewrite_execs": int(self.online_uncached_rewrite_execs),
             "online_uncached_rewrite_none": int(self.online_uncached_rewrite_none),
+            "online_uncached_rewrite_fallback_calls": int(self.online_uncached_rewrite_fallback_calls),
             "online_rw_intermediate_evals": int(self.online_rw_intermediate_evals),
             "online_rw_intermediate_new_bank": int(self.online_rw_intermediate_new_bank),
             "online_law_hits_by_source": {str(k): int(v) for k, v in sorted(self.online_law_hits_by_source.items())},
@@ -4861,6 +6025,7 @@ class ProtoMindCore:
         obj.online_law_evals_saved = int(data.get("online_law_evals_saved", 0))
         obj.online_uncached_rewrite_execs = int(data.get("online_uncached_rewrite_execs", 0))
         obj.online_uncached_rewrite_none = int(data.get("online_uncached_rewrite_none", 0))
+        obj.online_uncached_rewrite_fallback_calls = int(data.get("online_uncached_rewrite_fallback_calls", 0))
         obj.online_rw_intermediate_evals = int(data.get("online_rw_intermediate_evals", 0))
         obj.online_rw_intermediate_new_bank = int(data.get("online_rw_intermediate_new_bank", 0))
         obj.online_law_hits_by_source = {
