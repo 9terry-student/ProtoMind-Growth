@@ -1,9 +1,9 @@
-"""ProtoMindCore v1.4.0 — Standalone autonomous knowledge expansion Core.
+"""ProtoMindCore v1.6.0 — Standalone autonomous knowledge expansion Core.
 
 Operates strictly inside pure {S, K} combinatory logic with ZERO imports from
 any fkc* research phase and ZERO exposure to evaluator panels or target sets.
 
-Upgrades through v1.4.0:
+Upgrades through v1.6.0:
 - Hardened 4-valued verification (`PROVED`, `REFUTED`, `INVALID_EVIDENCE`, `UNRESOLVED`)
   with encapsulated non-dict `VerifyCache` (honestly documented per m39-A as not
   hardened against arbitrary in-process Python reflection), full `lemma_db`
@@ -126,6 +126,7 @@ class CoreConfig:
     law_feedback_source: str = "batch"  # "batch" | "endogenous" | "endogenous_incremental" | "endogenous_unified" | "none"
     online_eval_uncached_rewrite: bool = False
     online_unified_max_rounds: int = 1
+    online_carry_derived_laws: bool = False
     charge_theory_to_budget: bool = False
     law_refresh_periods: list = field(default_factory=lambda: [2, 4, 6])
     online_law_max_tools_2var: int = 12
@@ -166,6 +167,7 @@ class CoreConfig:
             "law_feedback_source": str(self.law_feedback_source),
             "online_eval_uncached_rewrite": bool(self.online_eval_uncached_rewrite),
             "online_unified_max_rounds": int(self.online_unified_max_rounds),
+            "online_carry_derived_laws": bool(self.online_carry_derived_laws),
             "charge_theory_to_budget": bool(self.charge_theory_to_budget),
             "law_refresh_periods": [int(x) for x in self.law_refresh_periods],
             "online_law_max_tools_2var": int(self.online_law_max_tools_2var),
@@ -844,16 +846,24 @@ def _find_sk_reinterp_countermodel(
     max_depth=256,
     max_ops=100000,
     stats=None,
+    reinterp_cache=None,
 ):
     """Exact Birkhoff countermodel in open untyped SK modulo beta-eta by reinterpreting one tool constant."""
     target_cs = _pat_consts(lhs) | _pat_consts(rhs)
     if not target_cs or lemma_db is None:
         return None
-    by_c = {}
-    for l, r in all_rules_pairs:
-        rc = _pat_consts(l) | _pat_consts(r)
-        for c in rc:
-            by_c.setdefault(c, []).append((l, r))
+    use_cache = reinterp_cache is not None and stats is None
+    by_c = None
+    if use_cache:
+        by_c = reinterp_cache.get("_by_c")
+    if by_c is None:
+        by_c = {}
+        for l, r in all_rules_pairs:
+            rc = _pat_consts(l) | _pat_consts(r)
+            for c in rc:
+                by_c.setdefault(c, []).append((l, r))
+        if use_cache:
+            reinterp_cache["_by_c"] = by_c
     cands_c = sorted(target_cs, key=lambda c: (len(by_c.get(c, ())), c))
     dk, ds = _get_ks_db()
     reps = [("K", dk), ("S", ds)] + [(f"L{j}", lemma_db[j]) for j in range(len(lemma_db))]
@@ -867,6 +877,10 @@ def _find_sk_reinterp_countermodel(
         for rname, rdb in reps:
             if rname == f"L{c}":
                 continue
+            ck = (int(c), rname)
+            cached_ok = reinterp_cache.get(ck) if use_cache else None
+            if cached_ok is False:
+                continue
             mod_db = list(lemma_db)
             mod_db[c] = rdb
             st_t, _ = verify_open_equiv_db(
@@ -874,14 +888,19 @@ def _find_sk_reinterp_countermodel(
             )
             if st_t != VerifyStatus.REFUTED:
                 continue
-            all_ok = True
-            for rl, rr in touch:
-                st_r, _ = verify_open_equiv_db(
-                    rl, rr, mod_db, max_steps=int(max_steps), max_depth=int(max_depth), max_ops=int(max_ops), stats=stats
-                )
-                if st_r != VerifyStatus.PROVED:
-                    all_ok = False
-                    break
+            if cached_ok is True:
+                all_ok = True
+            else:
+                all_ok = True
+                for rl, rr in touch:
+                    st_r, _ = verify_open_equiv_db(
+                        rl, rr, mod_db, max_steps=int(max_steps), max_depth=int(max_depth), max_ops=int(max_ops), stats=stats
+                    )
+                    if st_r != VerifyStatus.PROVED:
+                        all_ok = False
+                        break
+                if use_cache:
+                    reinterp_cache[ck] = all_ok
             if all_ok:
                 return {
                     "kind": "sk_reinterp_fresh_const" if len(touch) == 0 else "sk_reinterp_shared_const",
@@ -1226,6 +1245,7 @@ def check_equational_entailment(
     verify_max_depth=256,
     verify_max_ops=100000,
     stats=None,
+    reinterp_cache=None,
 ):
     """3-valued equational entailment check seeded from unmodified original (lhs, rhs).
 
@@ -1402,6 +1422,7 @@ def check_equational_entailment(
             max_depth=verify_max_depth,
             max_ops=verify_max_ops,
             stats=stats,
+            reinterp_cache=reinterp_cache,
         )
         if cm is None and enable_finite_magma_2:
             cm = _find_finite_magma_2_countermodel(lhs, rhs, all_rules, max_bt=finite_magma_max_bt)
@@ -1455,7 +1476,7 @@ _VALID_SUPPORT_POLICIES = ("historical", "active_only", "prune_superseded_sup1")
 
 
 class PersistentEndoState:
-    """Stateful incremental endogenous relational knowledge base (Core v1.4.0).
+    """Stateful incremental endogenous relational knowledge base (Core v1.6.0).
 
     Mechanism provenance: EXTERNAL_RESEARCH_AGENT.
     Stored knowledge provenance: PROTOMIND_CORE_GENERATED.
@@ -1478,6 +1499,7 @@ class PersistentEndoState:
         propagate_old_edges=True,
         support_policy="historical",
         compact_storage=False,
+        track_lineage=False,
     ):
         if support_policy not in _VALID_SUPPORT_POLICIES:
             raise ValueError(f"Unknown support_policy: {support_policy!r}")
@@ -1496,6 +1518,7 @@ class PersistentEndoState:
         self.propagate_old_edges = bool(propagate_old_edges)
         self.support_policy = str(support_policy)
         self.compact_storage = bool(compact_storage)
+        self.track_lineage = bool(track_lineage)
         self._track_active = self.support_policy != "historical"
 
         self.tool_eids = []
@@ -1523,6 +1546,10 @@ class PersistentEndoState:
         self.gk_to_cands = {}
         self.lgg_pairs = []
         self.lgg_gk_to_partners = {}
+        self.reg_gk_to_cands = {}
+        self.reg_lgg_pairs = []
+        self.lift_parents = {}
+        self.gk_ever_edges = {}
 
         self.verified_cache = {}
         self.verified_mult_cache = {}
@@ -1569,6 +1596,11 @@ class PersistentEndoState:
         if nv <= 0 or pat_has_primitive_ks(fl, tool_eids) or pat_has_primitive_ks(fr, tool_eids):
             return None
         k = _eq_key_pair(fl, fr)
+        if self.track_lineage and gk is not None:
+            if is_lgg and gk_partner is not None:
+                self.reg_lgg_pairs.append((gk_partner, gk, k))
+            else:
+                self.reg_gk_to_cands.setdefault(gk, set()).add(k)
         if self._track_active and gk is not None:
             if is_lgg and gk_partner is not None:
                 self.lgg_pairs.append((gk_partner, gk, k))
@@ -1680,6 +1712,62 @@ class PersistentEndoState:
             (self.gk_pair[gk] for gk in cur),
             key=lambda x: (_psize(x[0]), _psize(x[1]), _stable_pat_key(x[0]), _stable_pat_key(x[1])),
         )
+
+    def active_gk_to_edges(self):
+        out = {}
+        for edge, gk in self.edge_to_gk.items():
+            out.setdefault(gk, []).append(edge)
+        for gk in out:
+            out[gk].sort()
+        return out
+
+    def classify_new_gks(self, frozen_ever_gks, frozen_ever_edges):
+        gk_edges = self.active_gk_to_edges()
+        all_new, mixed, old_only = [], [], []
+        for gk in sorted(self.active_tier1_keys() - frozen_ever_gks):
+            es = gk_edges.get(gk, ())
+            n_new = sum(1 for e in es if e not in frozen_ever_edges)
+            if es and n_new == len(es):
+                all_new.append(gk)
+            elif n_new > 0:
+                mixed.append(gk)
+            else:
+                old_only.append(gk)
+        return {
+            "all_edges_new": all_new,
+            "mixed_edges": mixed,
+            "old_edges_only": old_only,
+        }
+
+    def build_law_lineage_map(self):
+        """Return dict mapping candidate/law key -> set of all tracked source ground-eq keys."""
+        law_to_gks = {}
+        for gk, cks in self.reg_gk_to_cands.items():
+            for ck in cks:
+                law_to_gks.setdefault(ck, set()).add(gk)
+        for g1, g2, ck in self.reg_lgg_pairs:
+            s = law_to_gks.setdefault(ck, set())
+            s.add(g1)
+            s.add(g2)
+        if self.lift_parents:
+            memo = {}
+
+            def _resolve(ck, visiting):
+                if ck in memo:
+                    return memo[ck]
+                res = set(law_to_gks.get(ck, ()))
+                if ck in visiting:
+                    return res
+                visiting.add(ck)
+                for pk in self.lift_parents.get(ck, ()):
+                    res.update(_resolve(pk, visiting))
+                visiting.discard(ck)
+                memo[ck] = res
+                return res
+
+            for ck in list(self.lift_parents):
+                law_to_gks[ck] = _resolve(ck, set())
+        return law_to_gks
 
     def update(
         self,
@@ -1836,6 +1924,8 @@ class PersistentEndoState:
             if res is not None:
                 gk, ol, or_ = res
                 self.edge_to_gk[edge] = gk
+                if self.track_lineage:
+                    self.gk_ever_edges.setdefault(gk, set()).add(edge)
                 self.gk_refcount[gk] = self.gk_refcount.get(gk, 0) + 1
                 if gk not in self.gk_pair:
                     self.gk_pair[gk] = (ol, or_)
@@ -1959,8 +2049,12 @@ class PersistentEndoState:
         if verify_ground_sample_count > 0 and cur_active:
             active_sorted = self.active_tier1_sorted()
             n_gsamp = min(int(verify_ground_sample_count), len(active_sorted))
-            stride = max(1, len(active_sorted) // n_gsamp)
-            for ol, or_ in [active_sorted[i] for i in range(0, len(active_sorted), stride)][:n_gsamp]:
+            sampled_g = (
+                active_sorted
+                if n_gsamp >= len(active_sorted)
+                else random.Random(int(self.update_count)).sample(active_sorted, n_gsamp)
+            )
+            for ol, or_ in sampled_g:
                 st, _ = verify_open_equiv_db(
                     ol, or_, lemma_db,
                     max_steps=self.verify_max_steps,
@@ -2077,6 +2171,8 @@ class PersistentEndoState:
                     gk = _eq_key_pair(gl, gr)
                     if gk in self.verified_cache:
                         cache_hits_conj += 1
+                        if self.track_lineage and gk in self.proved:
+                            self.lift_parents.setdefault(gk, set()).add(pk)
                         continue
                     st, _ = verify_open_equiv_db(
                         gl, gr, lemma_db,
@@ -2089,6 +2185,8 @@ class PersistentEndoState:
                     by_source_new["iter_lift"][st.value] += 1
                     if st == VerifyStatus.PROVED:
                         self.proved[gk] = (gl, gr, int(gnv), "iter_lift", int(psup), list(pwit))
+                        if self.track_lineage:
+                            self.lift_parents.setdefault(gk, set()).add(pk)
                         nxt.append(gk)
             frontier = nxt
         t_ver = time.perf_counter() - t_ver0
@@ -2344,7 +2442,9 @@ class PersistentEndoState:
                 params["support_policy"] = self.support_policy
             if self.compact_storage:
                 params["compact_storage"] = True
-            return {
+            if self.track_lineage:
+                params["track_lineage"] = True
+            out_v1 = {
                 "params": params,
                 "tool_eids": list(self.tool_eids),
                 "seen_edges": [list(e) for e in sorted(self.seen_edges)],
@@ -2372,10 +2472,29 @@ class PersistentEndoState:
                 "prev_min_keys": [list(k) for k in sorted(self.prev_min_keys)],
                 "update_count": int(self.update_count),
             }
+            if self.track_lineage:
+                out_v1["reg_gk_to_cands"] = [
+                    [list(gk), [list(ck) for ck in sorted(cks)]]
+                    for gk, cks in sorted(self.reg_gk_to_cands.items())
+                ]
+                out_v1["reg_lgg_pairs"] = [
+                    [list(g1), list(g2), list(ck)] for g1, g2, ck in self.reg_lgg_pairs
+                ]
+                out_v1["lift_parents"] = [
+                    [list(ck), [list(pk) for pk in sorted(pks)]]
+                    for ck, pks in sorted(self.lift_parents.items())
+                ]
+                out_v1["gk_ever_edges"] = [
+                    [list(gk), [list(e) for e in sorted(es)]]
+                    for gk, es in sorted(self.gk_ever_edges.items())
+                ]
+            return out_v1
 
         params["verify_dag_max_ops"] = self.verify_dag_max_ops
         params["support_policy"] = self.support_policy
         params["compact_storage"] = self.compact_storage
+        if self.track_lineage:
+            params["track_lineage"] = True
         gks = sorted(self.gk_pair)
         gk_id = {gk: i for i, gk in enumerate(gks)}
         pool = {}
@@ -2473,6 +2592,26 @@ class PersistentEndoState:
                 [gk_id[g1], gk_id[g2], _intern(ck[0]), _intern(ck[1])]
                 for g1, g2, ck in self.lgg_pairs
                 if g1 in gk_id and g2 in gk_id
+            ]
+        if self.track_lineage:
+            out_v2["reg_gk_to_cands"] = [
+                [gk_id[gk], [[_intern(ck[0]), _intern(ck[1])] for ck in sorted(cks)]]
+                for gk, cks in sorted(self.reg_gk_to_cands.items())
+                if gk in gk_id
+            ]
+            out_v2["reg_lgg_pairs"] = [
+                [gk_id[g1], gk_id[g2], _intern(ck[0]), _intern(ck[1])]
+                for g1, g2, ck in self.reg_lgg_pairs
+                if g1 in gk_id and g2 in gk_id
+            ]
+            out_v2["lift_parents"] = [
+                [[_intern(ck[0]), _intern(ck[1])], [[_intern(pk[0]), _intern(pk[1])] for pk in sorted(pks)]]
+                for ck, pks in sorted(self.lift_parents.items())
+            ]
+            out_v2["gk_ever_edges"] = [
+                [gk_id[gk], [list(e) for e in sorted(es)]]
+                for gk, es in sorted(self.gk_ever_edges.items())
+                if gk in gk_id
             ]
         return out_v2
 
@@ -2587,6 +2726,18 @@ class PersistentEndoState:
                     obj.lgg_gk_to_partners.setdefault(g2, []).append((g1, ck))
                     if g1 in active_set and g2 in active_set:
                         obj.lgg_active_sup[ck] += 1
+            if obj.track_lineage:
+                for gi, items in data.get("reg_gk_to_cands", ()):
+                    gk = gk_list[int(gi)]
+                    obj.reg_gk_to_cands[gk] = {(str_pool[int(a)], str_pool[int(b)]) for a, b in items}
+                for g1i, g2i, ca, cb in data.get("reg_lgg_pairs", ()):
+                    obj.reg_lgg_pairs.append((gk_list[int(g1i)], gk_list[int(g2i)], (str_pool[int(ca)], str_pool[int(cb)])))
+                for ck_l, pks_l in data.get("lift_parents", ()):
+                    obj.lift_parents[(str_pool[int(ck_l[0])], str_pool[int(ck_l[1])])] = {
+                        (str_pool[int(a)], str_pool[int(b)]) for a, b in pks_l
+                    }
+                for gi, es in data.get("gk_ever_edges", ()):
+                    obj.gk_ever_edges[gk_list[int(gi)]] = {(int(e[0]), int(e[1]), int(e[2])) for e in es}
             return obj
 
         obj.tool_eids = [int(e) for e in data["tool_eids"]]
@@ -2642,13 +2793,22 @@ class PersistentEndoState:
         obj.lifted_done = {(a, b) for a, b in data["lifted_done"]}
         obj.prev_min_keys = {(a, b) for a, b in data["prev_min_keys"]}
         obj.update_count = int(data["update_count"])
+        if obj.track_lineage:
+            for gk_l, cks_l in data.get("reg_gk_to_cands", ()):
+                obj.reg_gk_to_cands[(gk_l[0], gk_l[1])] = {(c[0], c[1]) for c in cks_l}
+            for g1_l, g2_l, ck_l in data.get("reg_lgg_pairs", ()):
+                obj.reg_lgg_pairs.append(((g1_l[0], g1_l[1]), (g2_l[0], g2_l[1]), (ck_l[0], ck_l[1])))
+            for ck_l, pks_l in data.get("lift_parents", ()):
+                obj.lift_parents[(ck_l[0], ck_l[1])] = {(p[0], p[1]) for p in pks_l}
+            for gk_l, es in data.get("gk_ever_edges", ()):
+                obj.gk_ever_edges[(gk_l[0], gk_l[1])] = {(int(e[0]), int(e[1]), int(e[2])) for e in es}
         return obj
 
 
 class ProtoMindCore:
-    """Versioned standalone autonomous knowledge expansion Core (v1.5.0)."""
+    """Versioned standalone autonomous knowledge expansion Core (v1.6.0)."""
 
-    VERSION = "1.5.0"
+    VERSION = "1.6.0"
 
     def __init__(self, config=None):
         self.cfg = CoreConfig() if config is None else config
@@ -2731,6 +2891,9 @@ class ProtoMindCore:
 
         # Online verified-law feedback state
         self._online_endo_state = None
+        self._online_carried_red = []
+        self._online_carried_bal = []
+        self._online_carried_teids = []
         self.online_law_snapshots = []  # [{"period", "tool_eids", "laws"}]
         self.online_trace_records = []  # [{"snapshot_idx", "period", "fi", "ai", "resolved_eid", "orig", "rewritten", "trace"}]
         self.online_law_hits = 0
@@ -3279,6 +3442,7 @@ class ProtoMindCore:
                     nt = [tf, ta] if (tf is not None and ta is not None) else None
                     prev_bank = len(self.id_key)
                     resolved_by_law = False
+                    need_rw_fallback = False
                     rw_had_eval = False
                     if (
                         use_law_fb
@@ -3358,10 +3522,12 @@ class ProtoMindCore:
                                     nt = rw
                                 else:
                                     self.online_uncached_rewrite_none += 1
-                                    self.online_uncached_rewrite_fallback_calls += 1
+                                    need_rw_fallback = True
                                     rw_had_eval = rw_evals > 0
                     if not resolved_by_law:
                         eid, ok_b, did_eval = self._apply_ids(fi, ai, df, da, used_d, cap, period_num)
+                        if need_rw_fallback:
+                            self.online_uncached_rewrite_fallback_calls += 1
                     if not ok_b:
                         out_of_budget = True
                         break
@@ -3494,20 +3660,51 @@ class ProtoMindCore:
                     accumulate_ledger=True,
                     measure_state_bytes=True,
                 )
+                snap_teids = [int(e) for e in eres["tool_eids"]]
+                prev_carried_n = 0
                 if src_mode == "endogenous_unified":
                     dm_eqs = [
                         (l, r) for l, r in self._online_endo_state.active_tier1_sorted()
                         if _is_direct_mult(l, r)
                     ]
+                    in_sr = list(eres["tier2a_reducing_min"])
+                    in_eq = list(eres["tier2b_balanced_min"])
+                    if self.cfg.online_carry_derived_laws and (self._online_carried_red or self._online_carried_bal):
+                        plen = len(self._online_carried_teids)
+                        if len(snap_teids) < plen or snap_teids[:plen] != self._online_carried_teids:
+                            raise RuntimeError("promoted_tool_eids prefix mismatch while carrying online derived laws")
+                        seen_in = {_eq_key_pair(lw["lhs"], lw["rhs"]) for lw in (in_sr + in_eq)}
+                        for lw in self._online_carried_red:
+                            lk = _eq_key_pair(lw["lhs"], lw["rhs"])
+                            if lk not in seen_in:
+                                seen_in.add(lk)
+                                in_sr.append(lw)
+                                prev_carried_n += 1
+                        for lw in self._online_carried_bal:
+                            lk = _eq_key_pair(lw["lhs"], lw["rhs"])
+                            if lk not in seen_in:
+                                seen_in.add(lk)
+                                in_eq.append(lw)
+                                prev_carried_n += 1
                     ures = self.expand_equational_knowledge(
-                        eres["tier2a_reducing_min"],
-                        eres["tier2b_balanced_min"],
+                        in_sr,
+                        in_eq,
                         ground_eqs=dm_eqs,
                         refuted_cands=self._online_endo_state.refuted_candidates_list(),
                         max_rounds=int(self.cfg.online_unified_max_rounds),
                         classify_weak=False,
                         accumulate_ledger=True,
                     )
+                    if self.cfg.online_carry_derived_laws:
+                        self._online_carried_red = [
+                            dict(lw) for lw in ures["combined_min_reducing"]
+                            if lw["status"] == VerifyStatus.PROVED.value
+                        ]
+                        self._online_carried_bal = [
+                            dict(lw) for lw in ures["combined_min_balanced"]
+                            if lw["status"] == VerifyStatus.PROVED.value
+                        ]
+                        self._online_carried_teids = list(snap_teids)
                     sr_laws = [
                         lw for lw in ures["combined_min_reducing"]
                         if lw["status"] == VerifyStatus.PROVED.value and lw["rhs_size"] < lw["lhs_size"]
@@ -3517,7 +3714,6 @@ class ProtoMindCore:
                         lw for lw in eres["tier2a_reducing_min"]
                         if lw["status"] == VerifyStatus.PROVED.value and lw["rhs_size"] < lw["lhs_size"]
                     ]
-                snap_teids = [int(e) for e in eres["tool_eids"]]
             else:
                 raise ValueError(f"Unknown law_feedback_source: {src_mode!r}")
             self.theory_wall_sec += time.perf_counter() - tt0
@@ -3537,6 +3733,8 @@ class ProtoMindCore:
                 "source": src_mode,
                 "tool_eids": snap_teids,
                 "laws": sr_laws,
+                "carried_laws_in_count": int(prev_carried_n) if src_mode in ("endogenous_incremental", "endogenous_unified") else 0,
+                "carried_laws_out_count": int(len(self._online_carried_red) + len(self._online_carried_bal)),
                 "status_5key_cum": {
                     "tested": _post_5[0],
                     "proved": _post_5[1],
@@ -4113,6 +4311,7 @@ class ProtoMindCore:
                 "weak_class_wall_sec": round(t_weak, 4),
                 "total_wall_sec": round(t_total, 4),
                 "representation_json_bytes": int(repr_bytes),
+                "accounting_boundary": _accounting_boundary(self.cfg.charge_theory_to_budget),
             },
         }
         if include_ground_eqs:
@@ -4495,6 +4694,7 @@ class ProtoMindCore:
                 "weak_class_wall_sec": round(t_weak, 4),
                 "total_wall_sec": round(t_total, 4),
                 "representation_json_bytes": int(repr_bytes),
+                "accounting_boundary": _accounting_boundary(self.cfg.charge_theory_to_budget),
             },
         }
 
@@ -4504,9 +4704,14 @@ class ProtoMindCore:
         base_tier2b,
         ground_eqs=None,
         refuted_cands=None,
+        conditional_horns=None,
+        bounded_domains=None,
         enable_law_ops=True,
         enable_ground_overlap=True,
         enable_refutation_spec=True,
+        cond_detach_max_ground=200,
+        cond_detach_max_open=120,
+        cond_detach_feed_ground=False,
         max_rounds=3,
         max_pool_size_for_next_round=600,
         max_lift_vars=4,
@@ -4536,13 +4741,14 @@ class ProtoMindCore:
         classify_weak=True,
         accumulate_ledger=False,
     ):
-        """Uniform iterated equational knowledge expansion (Core v1.5.0, non-staged).
+        """Uniform iterated equational knowledge expansion (Core v1.6.0, non-staged).
 
-        Remediation M40-1: `ground_overlap_size_unit` defaults to `"leaves"` (`_pleaves`,
+        `ground_overlap_size_unit` defaults to `"leaves"` (`_pleaves`,
         counting constants and variables rather than AST nodes). Supports reducing
         (`ground_law_overlap_reduce`: `gl -> gr`), expanding (`ground_law_overlap_expand`:
-        `gr -> gl`), or `"both"` overlap directions with behavioral manipulation checks.
-        Zero sk_engine.eval_demand calls.
+        `gr -> gl`), or `"both"` overlap directions, optional verified conditional Horn
+        detachment (`cond_detach_ground`, `cond_detach_open`), and complete `parent_laws`
+        provenance on every derived law record. Zero sk_engine.eval_demand calls.
         """
         if ground_overlap_size_unit not in ("leaves", "nodes"):
             raise ValueError(f"Invalid ground_overlap_size_unit: {ground_overlap_size_unit!r}")
@@ -4558,6 +4764,8 @@ class ProtoMindCore:
             "refutation_spec": "inductive_refutation_spec",
             "erase_lift": "inductive_generalization",
             "law_lgg": "inductive_generalization",
+            "cond_detach_ground": "deductive_conditional_ground",
+            "cond_detach_open": "deductive_conditional_open",
         }
         allocs_before = int(self.exec_allocs + self.theory_allocs)
         evals_before = int(self.unique_eval_calls)
@@ -4585,6 +4793,7 @@ class ProtoMindCore:
 
         g_by_h = {}
         g_exp_by_r = {}
+        g_seen = set()
         ground_passed = len(ground_eqs) if ground_eqs else 0
         ground_eligible = 0
         if enable_ground_overlap and ground_eqs:
@@ -4596,12 +4805,32 @@ class ProtoMindCore:
                 ):
                     hk = _leftmost_head(gl)
                     if hk is not None:
+                        g_seen.add(_eq_key_pair(gl, gr))
                         g_by_h.setdefault(hk, []).append((gl, gr))
                         ground_eligible += 1
                         if do_gl_expand and _psize(gl) > _psize(gr):
                             rk_exp = gr if isinstance(gr, int) else _leftmost_head(gr)
                             if rk_exp is not None:
                                 g_exp_by_r.setdefault(rk_exp, []).append((gl, gr))
+
+        cond_pool = []
+        if conditional_horns:
+            for ch in conditional_horns:
+                al, ar = ch["antecedent"]
+                cl, cr = ch["consequent"]
+                if (
+                    pat_has_primitive_ks(al, tool_eids)
+                    or pat_has_primitive_ks(ar, tool_eids)
+                    or pat_has_primitive_ks(cl, tool_eids)
+                    or pat_has_primitive_ks(cr, tool_eids)
+                ):
+                    continue
+                cond_pool.append((al, ar, cl, cr, str(ch.get("kind", ""))))
+        bd_dom_map = {}
+        if bounded_domains:
+            for bd in bounded_domains:
+                bk_d = _eq_key_pair(bd["lhs"], bd["rhs"])
+                bd_dom_map[bk_d] = [int(g) for g in bd.get("domain_proved", ())]
 
         ref_pool = []
         if enable_refutation_spec and refuted_cands:
@@ -4622,10 +4851,15 @@ class ProtoMindCore:
             "ground_law_overlap_reduce",
             "ground_law_overlap_expand",
             "refutation_spec",
+            "cond_detach_ground",
+            "cond_detach_open",
         )
         gl_reduce_raw_total = 0
         gl_expand_raw_total = 0
         expanding_proved_records = []
+        detached_ground_records = []
+        detached_ground_fed = 0
+        seen_detached_g = set()
         vstats = {"tool_dag": vstats_dag}
         for op in ops_order:
             vstats[op] = {"calls": 0, "db_steps": 0, "db_ops": 0}
@@ -4635,6 +4869,115 @@ class ProtoMindCore:
         weak_cache = {}
         t_prune_total = 0.0
         t_weak_total = 0.0
+
+        def _compose_sub(s1, s2):
+            out_s = {vk: _apply_sub(vv, s2) for vk, vv in s1.items()}
+            out_s.update(s2)
+            return out_s
+
+        if cond_pool and int(cond_detach_max_ground) > 0:
+            dg_cands = {}
+            for al, ar, cl, cr, ckind in cond_pool:
+                ak = _eq_key_pair(al, ar)
+                for g in bd_dom_map.get(ak, ()):
+                    il = _subst_pat_int(cl, {0: g})
+                    ir = _subst_pat_int(cr, {0: g})
+                    ori = _orient_law(il, ir)
+                    if ori is None or ori[2] != 0:
+                        continue
+                    ol, or_, _ = ori
+                    if _psize(ol) > int(max_pat_size) or _psize(or_) > int(max_pat_size):
+                        continue
+                    if pat_has_primitive_ks(ol, tool_eids) or pat_has_primitive_ks(or_, tool_eids):
+                        continue
+                    gk = _eq_key_pair(ol, or_)
+                    if gk not in dg_cands:
+                        dg_cands[gk] = (
+                            ol, or_,
+                            {"antecedent": [al, ar], "consequent": [cl, cr], "kind": ckind},
+                            int(g),
+                            [_subst_pat_int(al, {0: g}), _subst_pat_int(ar, {0: g})],
+                        )
+                if ground_eqs:
+                    for gl, gr in ground_eqs:
+                        for a1, a2 in ((al, ar), (ar, al)):
+                            s1 = _unify_pats(a1, gl)
+                            if s1 is None:
+                                continue
+                            s2 = _unify_pats(_apply_sub(a2, s1), gr)
+                            if s2 is None:
+                                continue
+                            sub = _compose_sub(s1, s2)
+                            il = _apply_sub(cl, sub)
+                            ir = _apply_sub(cr, sub)
+                            ori = _orient_law(il, ir)
+                            if ori is None or ori[2] != 0:
+                                continue
+                            ol, or_, _ = ori
+                            if _psize(ol) > int(max_pat_size) or _psize(or_) > int(max_pat_size):
+                                continue
+                            if pat_has_primitive_ks(ol, tool_eids) or pat_has_primitive_ks(or_, tool_eids):
+                                continue
+                            gk = _eq_key_pair(ol, or_)
+                            if gk not in dg_cands:
+                                b_val = sub.get(0) if isinstance(sub.get(0), int) else None
+                                dg_cands[gk] = (
+                                    ol, or_,
+                                    {"antecedent": [al, ar], "consequent": [cl, cr], "kind": ckind},
+                                    b_val,
+                                    [gl, gr],
+                                )
+            ordered_dg = sorted(
+                dg_cands.items(),
+                key=lambda kv: (_psize(kv[1][0]) + _psize(kv[1][1]), kv[0][0], kv[0][1]),
+            )[: int(cond_detach_max_ground)]
+            for gk, (ol, or_, pcond, btool, ant_g) in ordered_dg:
+                if gk in seen_detached_g:
+                    continue
+                seen_detached_g.add(gk)
+                st_dg, _ = verify_open_equiv_db(
+                    ol, or_, lemma_db,
+                    max_steps=int(verify_max_steps),
+                    max_depth=int(verify_max_depth),
+                    max_ops=int(verify_max_ops),
+                    stats=vstats["cond_detach_ground"],
+                )
+                op_counts_total["cond_detach_ground"][st_dg.value] += 1
+                if st_dg == VerifyStatus.PROVED:
+                    fed = False
+                    if (
+                        cond_detach_feed_ground
+                        and enable_ground_overlap
+                        and gk not in g_seen
+                        and isinstance(ol, list)
+                        and _gsize(ol) <= int(ground_overlap_max_lhs_size)
+                        and _gsize(or_) <= int(ground_overlap_max_rhs_size)
+                    ):
+                        hk = _leftmost_head(ol)
+                        if hk is not None:
+                            g_seen.add(gk)
+                            g_by_h.setdefault(hk, []).append((ol, or_))
+                            ground_eligible += 1
+                            detached_ground_fed += 1
+                            fed = True
+                            if do_gl_expand and _psize(ol) > _psize(or_):
+                                rk_exp = or_ if isinstance(or_, int) else _leftmost_head(or_)
+                                if rk_exp is not None:
+                                    g_exp_by_r.setdefault(rk_exp, []).append((ol, or_))
+                    detached_ground_records.append({
+                        "lhs": ol,
+                        "rhs": or_,
+                        "nvars": 0,
+                        "lhs_size": int(_psize(ol)),
+                        "rhs_size": int(_psize(or_)),
+                        "source": "cond_detach_ground",
+                        "epistemic_class": _epistemic["cond_detach_ground"],
+                        "status": VerifyStatus.PROVED.value,
+                        "parent_cond": pcond,
+                        "binding_tool": btool,
+                        "antecedent_ground": ant_g,
+                        "fed_to_ground_overlap": bool(fed),
+                    })
 
         for rd in range(1, max(1, int(max_rounds)) + 1):
             t_rd0 = time.perf_counter()
@@ -4699,7 +5042,7 @@ class ProtoMindCore:
                                 continue
                             if pat_has_primitive_ks(gl, tool_eids) or pat_has_primitive_ks(gr, tool_eids):
                                 continue
-                            if _test_cand(gl, gr, gnv, "erase_lift", {"parent_sample": [l, r]}):
+                            if _test_cand(gl, gr, gnv, "erase_lift", {"parent_laws": [[l, r]]}):
                                 nxt.append((gl, gr, tg))
                     el_front = nxt
 
@@ -4733,10 +5076,10 @@ class ProtoMindCore:
                                 continue
                             k = _eq_key_pair(ol, or_)
                             if k not in seen and k not in lgg_cands:
-                                lgg_cands[k] = (ol, or_, int(onv), [l1, r1])
+                                lgg_cands[k] = (ol, or_, int(onv), [[l1, r1], [l2, r2]])
                 for k in sorted(lgg_cands):
-                    ol, or_, onv, pw = lgg_cands[k]
-                    _test_cand(ol, or_, onv, "law_lgg", {"parent_sample": pw})
+                    ol, or_, onv, plaws = lgg_cands[k]
+                    _test_cand(ol, or_, onv, "law_lgg", {"parent_laws": plaws})
 
                 # crit_pair
                 small_laws = [(l, r, tg, is_new) for l, r, tg, is_new in pool_tagged if _psize(l) <= int(crit_pair_max_lhs_size)]
@@ -4770,7 +5113,7 @@ class ProtoMindCore:
                             ol, or_, onv = ori
                             if pat_has_primitive_ks(ol, tool_eids) or pat_has_primitive_ks(or_, tool_eids):
                                 continue
-                            _test_cand(ol, or_, onv, "crit_pair", {"parent_sample": [l1, r1]})
+                            _test_cand(ol, or_, onv, "crit_pair", {"parent_laws": [[l1, r1], [l2, r2]]})
 
             if do_gl_reduce and g_by_h:
                 gl_cands = {}
@@ -4817,8 +5160,7 @@ class ProtoMindCore:
                         ol, or_, onv, "ground_law_overlap_reduce",
                         {
                             "parent_ground": gpar,
-                            "parent_law": lpar,
-                            "parent_sample": lpar,
+                            "parent_laws": [lpar],
                             "unoriented_pair": unori,
                             "derivation_direction": "reduce_gl_to_gr",
                             "size_delta": int(sdelta),
@@ -4874,8 +5216,7 @@ class ProtoMindCore:
                 for _k, (ol, or_, onv, gpar, lpar, unori, sdelta, j_sr) in ordered_exp:
                     extra_e = {
                         "parent_ground": gpar,
-                        "parent_law": lpar,
-                        "parent_sample": lpar,
+                        "parent_laws": [lpar],
                         "unoriented_pair": unori,
                         "derivation_direction": "expand_gr_to_gl",
                         "size_delta": int(sdelta),
@@ -4920,8 +5261,54 @@ class ProtoMindCore:
                             continue
                         _test_cand(
                             ol, or_, onv, "refutation_spec",
-                            {"parent_refuted": [rl, rr], "parent_refuted_support": int(sup), "spec_tool_idx": int(f)},
+                            {"parent_laws": [], "parent_refuted": [rl, rr], "parent_refuted_support": int(sup), "spec_tool_idx": int(f)},
                         )
+
+            if cond_pool and int(cond_detach_max_open) > 0:
+                do_cands = {}
+                for al, ar, cl, cr, ckind in cond_pool:
+                    cvs = pat_vars(al) | pat_vars(ar) | pat_vars(cl) | pat_vars(cr)
+                    off_c = (max(cvs) + 1) if cvs else 0
+                    for ll, lr, _tg, is_new in pool_tagged:
+                        if not is_new:
+                            continue
+                        ll_s = _shift_vars(ll, off_c)
+                        lr_s = _shift_vars(lr, off_c)
+                        for a1, a2 in ((al, ar), (ar, al)):
+                            s1 = _unify_pats(a1, ll_s)
+                            if s1 is None:
+                                continue
+                            s2 = _unify_pats(_apply_sub(a2, s1), _apply_sub(lr_s, s1))
+                            if s2 is None:
+                                continue
+                            sub = _compose_sub(s1, s2)
+                            il = _apply_sub(cl, sub)
+                            ir = _apply_sub(cr, sub)
+                            if il == ir:
+                                continue
+                            ori = _orient_law(il, ir)
+                            if ori is None or ori[2] <= 0:
+                                continue
+                            ol, or_, onv = ori
+                            if _psize(ol) > int(max_pat_size) or _psize(or_) > int(max_pat_size):
+                                continue
+                            if pat_has_primitive_ks(ol, tool_eids) or pat_has_primitive_ks(or_, tool_eids):
+                                continue
+                            if _is_joinable(ol, or_):
+                                continue
+                            k = _eq_key_pair(ol, or_)
+                            if k not in seen and k not in do_cands:
+                                do_cands[k] = (
+                                    ol, or_, int(onv),
+                                    [[ll, lr]],
+                                    {"antecedent": [al, ar], "consequent": [cl, cr], "kind": ckind},
+                                )
+                ordered_do = sorted(
+                    do_cands.items(),
+                    key=lambda kv: (_psize(kv[1][0]) + _psize(kv[1][1]), kv[0][0], kv[0][1]),
+                )[: int(cond_detach_max_open)]
+                for _k, (ol, or_, onv, plaws, pcond) in ordered_do:
+                    _test_cand(ol, or_, onv, "cond_detach_open", {"parent_laws": plaws, "parent_cond": pcond})
 
             t_p0 = time.perf_counter()
             new_sr_raw = []
@@ -5106,6 +5493,9 @@ class ProtoMindCore:
             "combined_min_balanced": cur_eq,
             "expanding_proved_count": len(expanding_proved_records),
             "expanding_proved_records": expanding_proved_records,
+            "detached_ground_count": len(detached_ground_records),
+            "detached_ground_fed_count": int(detached_ground_fed),
+            "detached_ground_records": detached_ground_records,
             "verification_budget": {
                 "dag_max_steps": int(dag_max_steps),
                 "dag_max_depth": int(dag_max_depth),
@@ -5453,6 +5843,8 @@ class ProtoMindCore:
 
         lim = self.cfg.limits
         alloc_used = 0
+        probe_eval_calls_used = 0
+        gs_eval_calls_used = 0
         eval_calls_used = 0
         seen_keys = set()
         raw_laws = []
@@ -5465,7 +5857,8 @@ class ProtoMindCore:
             return (pat_to_exec(p[0]), pat_to_exec(p[1]))
 
         def eval_open(pat, nv):
-            nonlocal alloc_used, eval_calls_used
+            nonlocal alloc_used, probe_eval_calls_used, eval_calls_used
+            probe_eval_calls_used += 1
             eval_calls_used += 1
             ok, _rsn, ca, _rp, cb, _ps, _ms, ea, cal = eval_demand(
                 pat_to_exec(pat), rules=self.id_rules, base_level=nv, need_raw=False, **lim
@@ -5623,6 +6016,7 @@ class ProtoMindCore:
                     pat_to_ground(law["lhs"], veids), rules=self.id_rules, need_raw=False, **lim
                 )
                 alloc_used += eal + ccl
+                gs_eval_calls_used += 1
                 eval_calls_used += 1
                 if not ok_l:
                     gs_unresolved += 1
@@ -5631,6 +6025,7 @@ class ProtoMindCore:
                     pat_to_ground(law["rhs"], veids), rules=self.id_rules, need_raw=False, **lim
                 )
                 alloc_used += ear + ccr
+                gs_eval_calls_used += 1
                 eval_calls_used += 1
                 if not ok_r:
                     gs_unresolved += 1
@@ -5730,6 +6125,8 @@ class ProtoMindCore:
             "t_min_laws": t_min,
             "cost_ledger": {
                 "theory_allocs": int(alloc_used),
+                "probe_eval_calls": int(probe_eval_calls_used),
+                "ground_sub_eval_calls": int(gs_eval_calls_used),
                 "sk_unique_evals_delta": int(eval_calls_used),
                 "verifier_calls_total": batch_tot_calls,
                 "verifier_db_steps_total": batch_tot_steps,
@@ -5744,6 +6141,7 @@ class ProtoMindCore:
                 "prune_wall_sec": round(t_prune, 4),
                 "total_wall_sec": round(time.perf_counter() - t0, 4),
                 "representation_json_bytes": int(batch_repr_bytes),
+                "accounting_boundary": _accounting_boundary(self.cfg.charge_theory_to_budget),
             },
             "wall_sec": round(time.perf_counter() - t0, 4),
         }
@@ -5931,6 +6329,9 @@ class ProtoMindCore:
             "batch_repr_json_bytes": int(self.batch_repr_json_bytes),
             "policy_state": self._serialize_policy_state(),
             "online_endo_state": None if self._online_endo_state is None else self._online_endo_state.to_dict(),
+            "online_carried_red": list(self._online_carried_red),
+            "online_carried_bal": list(self._online_carried_bal),
+            "online_carried_teids": [int(e) for e in self._online_carried_teids],
             "online_law_snapshots": list(self.online_law_snapshots),
             "online_trace_records": list(self.online_trace_records),
             "online_law_hits": int(self.online_law_hits),
@@ -6019,6 +6420,9 @@ class ProtoMindCore:
             obj._restore_policy_state(data["policy_state"])
         oes = data.get("online_endo_state")
         obj._online_endo_state = None if oes is None else PersistentEndoState.from_dict(oes)
+        obj._online_carried_red = list(data.get("online_carried_red", []))
+        obj._online_carried_bal = list(data.get("online_carried_bal", []))
+        obj._online_carried_teids = [int(e) for e in data.get("online_carried_teids", [])]
         obj.online_law_snapshots = list(data.get("online_law_snapshots", []))
         obj.online_trace_records = list(data.get("online_trace_records", []))
         obj.online_law_hits = int(data.get("online_law_hits", 0))

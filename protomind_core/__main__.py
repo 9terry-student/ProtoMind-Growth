@@ -1,4 +1,4 @@
-"""Minimal standalone CLI for running ProtoMindCore v1.5.0 without any fkc* code."""
+"""Minimal standalone CLI for running ProtoMindCore v1.6.0 without any fkc* code."""
 
 import argparse
 from . import CoreConfig, ProtoMindCore, __version__, dumps_strict_json
@@ -14,7 +14,7 @@ def main():
     ap.add_argument("--online-law-feedback", action="store_true")
     ap.add_argument(
         "--law-source",
-        choices=("endogenous_incremental", "endogenous", "batch"),
+        choices=("endogenous_unified", "endogenous_incremental", "endogenous", "batch"),
         default="endogenous_incremental",
     )
     ap.add_argument("--checkpoint-out", type=str, default=None)
