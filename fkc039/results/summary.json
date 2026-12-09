@@ -1,0 +1,215 @@
+{
+  "phase": "FKC-039",
+  "core_version": "1.3.0",
+  "scale": 1.0,
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "python_version": "3.13.2",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "git": {
+    "head": "826c0bff27aea7bc0b456d1137162bf0dac13636",
+    "branch": "research/protomind-fkc-039-continued-endogenous",
+    "code_or_registry_dirty": false,
+    "dirty_paths": ""
+  },
+  "prior_cancelled_attempt_1_commit": "f26af9c41b172eb906528ec9c2eb647c69166e77",
+  "prior_cancelled_attempt_1_wall_sec": 3355.0,
+  "prior_cancelled_attempt_1_reason": "O(M^3) lossless_backward_subsumption bottleneck during E4; cancelled and replaced with exact reverse-dependency max-heap optimization (semantics-preserving) + E4 per-seed logging before re-freezing at 826c0bf.",
+  "registration_commit": "57d98c2c3f7279a177ae740ac6f231592ed03aa7",
+  "registry_sha256": {
+    "E1_CORE_V1_3_INTEGRITY_AND_REAUDIT.json": "946210601f79572a09375be845866f7107a64dd15ddfda2ca204d11751ce030e",
+    "E2_CONTINUOUS_INCREMENTAL_ENDOGENOUS.json": "72de985ccb6c8ce95b9ed2cd86741225562614bb3dfe0572708dd5bf9a758b4a",
+    "E3_KNOWLEDGE_FROM_KNOWLEDGE_AND_ONLINE.json": "fac83d6280a7e5c5776532efbf600d4558f31cfe9acfb1ff952bfe8dfb9d88fd",
+    "E4_EXTENDED_64P_EXPANSION.json": "de33c03d6f9ec9b8b97f30e7df37d32f0df543612564ca24d3c7bdcab741ca39"
+  },
+  "code_sha256": {
+    "protomind_core/__init__.py": "425f67299c6688d362206b7d3b229f49dfb33542d6884446c8e22eb74a95b175",
+    "protomind_core/__main__.py": "29303a44e30aca8bc8c384d57988b8aa35f4ac7876bd2f687473f06ed50792f4",
+    "protomind_core/sk_engine.py": "4782b82659c4c1f8551653f32489efcb2eba54ec311ce3a301355d5c1274deb0",
+    "protomind_core/verifier.py": "6d493e7d54850eb7b9b7b9e15b115af69546e0767daa6788863a9220973e26f1",
+    "protomind_core/core.py": "b6d5bc22f1c28a533dd891b95437ed78485d66bec13191315de268d8bfd5cf4a",
+    "fkc039/__init__.py": "ebddbd4ff7ebb5fee26f948b003fc9fd84e5e6d8bb512efedd709669bf1aa29d",
+    "fkc039/run.py": "f904a5b76c719ad300dd367cb532547fc4fbdcdc37c84b871e12b0ea56462898",
+    "fkc039/verify.py": "748ccd195e41b3af340bf0d11c708bd621ad0b2b048357919b850ddccaae0fb4"
+  },
+  "verdicts": {
+    "H1a": {
+      "verdict": "SUPPORTED",
+      "passed": 12,
+      "total": 12,
+      "criteria": {
+        "core_fkc_import_violations": true,
+        "verifier_non_stdlib_imports": true,
+        "lazy_import_keeps_core_unloaded": true,
+        "engine_equiv_total_mismatches": true,
+        "semantic_refuted_exact_matches": true,
+        "invalid_evidence_exact_matches": true,
+        "valid_soundness_exact_matches": true,
+        "divergence_boundary_unresolved": true,
+        "diverging_rewrites_nf_unresolved_and_indep_struct_weak": true,
+        "m7_inner_lambda_roundtrip_failures": true,
+        "m_a_delta_counter_probe_passed": true,
+        "d2_batch_verifier_ops_itemized": true
+      }
+    },
+    "H1b": {
+      "verdict": "SUPPORTED",
+      "passed": 14,
+      "total": 14,
+      "criteria": {
+        "fkc038_archive_sha256_matches": true,
+        "fkc038_dag_nodes_proved": true,
+        "fkc038_dag_nodes_not_proved": true,
+        "fkc038_e2_p16_laws_proved": true,
+        "fkc038_e3_p32_laws_proved": true,
+        "fkc038_laws_not_proved": true,
+        "fkc038_laws_prim_ks_violations": true,
+        "fkc038_e4_traces_proved": true,
+        "fkc038_e4_traces_not_proved": true,
+        "fkc037_archive_sha256_matches": true,
+        "fkc037_all_artifacts_not_proved": true,
+        "fkc036_archive_sha256_matches": true,
+        "fkc036_ipc_lemmas_proved": true,
+        "fkc036_ipc_lemmas_not_proved": true
+      }
+    },
+    "H2a": {
+      "verdict": "SUPPORTED",
+      "passed": 11,
+      "total": 11,
+      "criteria": {
+        "all_modes_measured_sk_eval_allocs_zero": true,
+        "all_modes_measured_sk_unique_evals_delta_zero": true,
+        "surv_persistent_exact_tier1_parity_all_snaps": true,
+        "unif_persistent_exact_tier1_parity_all_snaps": true,
+        "all_admitted_universal_laws_not_proved": true,
+        "all_admitted_prim_ks_violations": true,
+        "all_direct_mult_not_proved": true,
+        "all_ground_sample_refuted": true,
+        "all_p16_ground_sub_dag_errors": true,
+        "all_p16_ground_sub_refuted": true,
+        "persistent_state_json_roundtrip_exact": true
+      }
+    },
+    "H2b": {
+      "verdict": "NOT_SUPPORTED",
+      "passed": 4,
+      "total": 5,
+      "criteria": {
+        "surv_db_ops_saved_ratio_ge_0_30": false,
+        "surv_full_minus_pers_db_ops_p": true,
+        "surv_wall_saved_ratio_ge_0_25": true,
+        "surv_full_minus_pers_wall_p": true,
+        "surv_p16_pers_universal_min_laws_ge_0_85_of_full": true
+      }
+    },
+    "H2c": {
+      "verdict": "SUPPORTED",
+      "passed": 4,
+      "total": 4,
+      "criteria": {
+        "surv_cum_retro_old_only_ground_eqs_ge_500": true,
+        "surv_p12_to_p16_fixed_tool_retro_ge_50": true,
+        "surv_p16_pers_minus_naive_active_tier1_ge_100": true,
+        "surv_p16_pers_minus_naive_active_tier1_p": true
+      }
+    },
+    "H3a": {
+      "verdict": "SUPPORTED",
+      "passed": 8,
+      "total": 8,
+      "criteria": {
+        "k2_measured_sk_eval_allocs_zero": true,
+        "k2_measured_sk_unique_evals_delta_zero": true,
+        "surv_k2_min_new_total_ge_30": true,
+        "all_k2_admitted_not_proved": true,
+        "all_k2_admitted_prim_ks_violations": true,
+        "all_k2_crit_pair_refuted": true,
+        "all_k2_ground_sub_dag_errors": true,
+        "all_k2_ground_sub_refuted": true
+      }
+    },
+    "H3b": {
+      "verdict": "SUPPORTED",
+      "passed": 4,
+      "total": 4,
+      "criteria": {
+        "surv_k2_adds_multivar_min_laws_ge_5": true,
+        "surv_k2_multivar_gain_p": true,
+        "surv_minus_unif_enriched_multivar_gt_0": true,
+        "surv_minus_unif_enriched_multivar_p": true
+      }
+    },
+    "H3c": {
+      "verdict": "SUPPORTED",
+      "passed": 3,
+      "total": 3,
+      "criteria": {
+        "surv_explained_t2ab_k2_minus_t2a_gt_0": true,
+        "surv_explained_t2ab_k2_minus_t2a_p": true,
+        "all_explanation_traces_not_proved": true
+      }
+    },
+    "H3d": {
+      "verdict": "SUPPORTED",
+      "passed": 10,
+      "total": 10,
+      "criteria": {
+        "incr_endo_theory_sk_allocs_zero": true,
+        "incr_endo_evals_saved_ge_100": true,
+        "full_minus_incr_theory_db_ops_gt_0": true,
+        "full_minus_incr_theory_db_ops_p": true,
+        "full_minus_incr_theory_wall_p": true,
+        "batch_verifier_db_ops_all_positive": true,
+        "all_online_traces_not_proved": true,
+        "all_online_bank_nf_mismatch": true,
+        "all_online_prim_ks_violations": true,
+        "total_budget_gap_le_tol": true
+      }
+    },
+    "H4a": {
+      "verdict": "SUPPORTED",
+      "passed": 17,
+      "total": 17,
+      "criteria": {
+        "checkpoint_parity_exact_all_3_modes": true,
+        "indep_promoted_dag_not_proved_all_arms": true,
+        "indep_u_hard_dag_not_proved_all_arms": true,
+        "dangling_or_cyclic_errors_all_arms": true,
+        "all_arms_exec_alloc_spread_le_tol": true,
+        "p64_endo_laws_not_proved": true,
+        "p64_endo_laws_prim_ks_violations": true,
+        "p64_ground_sub_dag_refuted_or_invalid": true,
+        "p64_ground_sub_dag_unresolved": true,
+        "p64_ground_sub_refuted": true,
+        "fixed36_p64_minus_p32_beyond_sk7": true,
+        "fixed36_p64_minus_p32_beyond_sk7_p": true,
+        "jaccard_fixed36_vs_no_reuse_lt_0_15": true,
+        "fixed36_minus_unif_p64_u_hard": true,
+        "fixed36_minus_unif_p64_u_hard_p": true,
+        "fixed36_minus_no_reuse_p64_u_hard": true,
+        "fixed36_minus_no_reuse_p64_u_hard_p": true
+      }
+    },
+    "H4b": {
+      "verdict": "SUPPORTED",
+      "passed": 2,
+      "total": 2,
+      "criteria": {
+        "fixed36_p64_minus_p32_u_hard_ge_3": true,
+        "fixed36_p64_minus_p32_u_hard_p": true
+      }
+    }
+  },
+  "tally": {
+    "supported": 10,
+    "not_supported": 1,
+    "total": 11
+  },
+  "clocks_sec": {
+    "e1": 34.5674,
+    "e2": 218.6506,
+    "e3": 211.2952,
+    "e4": 1930.6112,
+    "total": 2398.0305
+  }
+}
