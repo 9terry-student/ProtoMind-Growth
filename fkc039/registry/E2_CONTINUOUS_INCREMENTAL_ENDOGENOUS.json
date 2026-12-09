@@ -1,0 +1,106 @@
+{
+  "study_id": "FKC-039-E2",
+  "title": "Continuous Persistent Incremental Endogenous Knowledge Construction vs Full Rebuild and Naive New-Experience-Only Extraction",
+  "phase": "FKC-039",
+  "core_package": "protomind_core",
+  "core_version": "1.3.0",
+  "foundation": "untyped pure {S, K} combinatory logic (zero evaluator input during learning or law extraction)",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "seeds": [39019, 39023, 39041, 39043, 39047, 39079, 39089],
+  "excluded_pilot_seeds": [38993],
+  "pilot_provenance_note": "Prime seed 38993 was used in scratch prior to registration solely to verify runtime feasibility and measure retroactive old-edge unlocking scale; 39007 was tested for primality, found composite, and never executed.",
+  "alpha": 0.015625,
+  "statistical_test": "exact one-sided Wilcoxon signed-rank (zeros dropped, average_rank for ties)",
+  "run_config": {
+    "periods": 16,
+    "snapshots": [4, 8, 12, 16],
+    "allocs_per_period": 75000,
+    "total_exec_allocs": 1200000,
+    "max_consec_cached_eps": 20000,
+    "alloc_parity_tolerance": 2400,
+    "horizon": 9,
+    "tool_add_schedule": [8, 6, 4, 4, 2, 2, 2, 0, 2, 2, 2, 2, 0, 0, 0, 0],
+    "tools_at_snapshots": {"p4": 22, "p8": 28, "p12": 36, "p16": 36},
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05,
+    "flush_final_batch": true
+  },
+  "arms": [
+    {"name": "SURVIVAL_RETAIN", "policy_mode": "survival", "policy_retain": true, "expand": true, "extract_mode": "compact_rel"},
+    {"name": "UNIFORM", "policy_mode": "uniform", "policy_retain": false, "expand": true, "extract_mode": "compact_rel"}
+  ],
+  "extraction_modes_compared_on_identical_trajectory": {
+    "FULL_REBUILD": "From-scratch extract_endogenous_knowledge at each snapshot P4, P8, P12, P16 (exact active-shortest Tier 1 reference).",
+    "PERSISTENT_PROPAGATED": "PersistentEndoState with priority-queue shortest pure-tool representative relaxation over new tools + new app_cache edges + reverse adjacency index over older app_cache edges, tracking active_shortest vs superseded_rep ground eqs, provenance (carried_over / from_new_experience / retroactive_old_experience), persistent conjecture support, and persistent verified-evidence cache (each open conjecture verified at most once).",
+    "NAIVE_NEW_ONLY": "Incremental extractor that processes ONLY newly added app_cache edges since the previous snapshot without reverse-propagating newly promoted tools or shorter representatives into older app_cache edges."
+  },
+  "extraction_config": {
+    "mechanism_provenance": "EXTERNAL_RESEARCH_AGENT",
+    "output_provenance": "PROTOMIND_CORE_GENERATED",
+    "max_tree_leaves": 7,
+    "max_pat_size": 11,
+    "min_shared_support": 2,
+    "min_erase_support": 3,
+    "lgg_bucket_cap": 80,
+    "min_lgg_support": 2,
+    "max_lift_vars": 4,
+    "verify_max_steps": 6000,
+    "verify_max_depth": 512,
+    "verify_max_ops": 500000,
+    "subsumption_max_steps": 4,
+    "verify_direct_mult_all": true,
+    "verify_ground_sample_count": 200,
+    "indep_ground_sub_audit_per_seed_p16": 40,
+    "wording_precision_note": "Tier 1 ground equivalences are observed pure-tool equalities from app_cache alternative constructions; 100% of direct multiplication-table identities (L_a L_b = L_c) and 200 uniform-stride ground samples per snapshot are formally verified via verify_open_equiv_db (not every individual Tier 1 equation).",
+    "cost_accounting_note": "sk_eval_allocs and sk_unique_evals_delta are measured via before/after delta counters (m-A). Extraction is NOT cost-free: candidate formation wall time, verifier calls/db_steps/db_ops/wall time, subsumption wall time, weak-classification wall time, law JSON bytes, and persistent state JSON bytes are all reported explicitly."
+  },
+  "persistent_state_checkpoint_parity": {
+    "seed": 39019,
+    "arm": "SURVIVAL_RETAIN",
+    "reload_after_snapshots": [4, 8, 12],
+    "requirement": "Byte-exact clock-stripped strict JSON parity between uninterrupted P4->P8->P12->P16 PersistentEndoState and reload after each snapshot."
+  },
+  "confirmatory_hypotheses": [
+    {
+      "id": "H2a",
+      "name": "persistent_propagated_exact_tier1_parity_soundness_and_checkpoint_integrity",
+      "description": "At measured sk_eval_allocs == 0 and sk_unique_evals_delta == 0 across all 3 extraction modes, PERSISTENT_PROPAGATED matches FULL_REBUILD's active shortest-representative Tier 1 ground-equivalence set 100% exactly on 28/28 SURVIVAL_RETAIN and 28/28 UNIFORM snapshots (7 seeds x 4 snapshots), passes strict JSON PersistentEndoState round-trip parity, and achieves 0 unproved admitted universal laws, 0 K/S violations, 0 direct mult-table failures, 0 ground-sample refutations, and 0 P16 ground-sub DAG errors or refutations (at max_depth=512).",
+      "criteria": {
+        "all_modes_measured_sk_eval_allocs_zero": {"eq": 0},
+        "all_modes_measured_sk_unique_evals_delta_zero": {"eq": 0},
+        "surv_persistent_exact_tier1_parity_all_snaps": {"eq": 28, "out_of": 28},
+        "unif_persistent_exact_tier1_parity_all_snaps": {"eq": 28, "out_of": 28},
+        "all_admitted_universal_laws_not_proved": {"eq": 0},
+        "all_admitted_prim_ks_violations": {"eq": 0},
+        "all_direct_mult_not_proved": {"eq": 0},
+        "all_ground_sample_refuted": {"eq": 0},
+        "all_p16_ground_sub_dag_errors": {"eq": 0},
+        "all_p16_ground_sub_refuted": {"eq": 0},
+        "persistent_state_json_roundtrip_exact": {"eq": true}
+      }
+    },
+    {
+      "id": "H2b",
+      "name": "persistent_evidence_reuse_reduces_cumulative_extraction_cost",
+      "description": "Across cumulative snapshots P4+P8+P12+P16 on SURVIVAL_RETAIN (n=7), PERSISTENT_PROPAGATED reduces cumulative verifier db_ops by >= 30% (7/7 seeds, exact Wilcoxon p <= 0.015625) and cumulative total extraction wall-clock time by >= 25% (>= 6/7 seeds, p <= 0.015625) relative to FULL_REBUILD, while retaining >= 85% of FULL_REBUILD's P16 minimal universal law count (7/7 seeds). Persistent state JSON byte overhead is reported explicitly.",
+      "criteria": {
+        "surv_db_ops_saved_ratio_ge_0_30": {"per_seed_min": 0.30, "min_seeds": 7, "out_of": 7},
+        "surv_full_minus_pers_db_ops_p": {"le": 0.015625},
+        "surv_wall_saved_ratio_ge_0_25": {"per_seed_min": 0.25, "min_seeds": 6, "out_of": 7},
+        "surv_full_minus_pers_wall_p": {"le": 0.015625},
+        "surv_p16_pers_universal_min_laws_ge_0_85_of_full": {"per_seed_min": 0.85, "min_seeds": 7, "out_of": 7}
+      }
+    },
+    {
+      "id": "H2c",
+      "name": "naive_new_edge_only_misses_retroactively_accessible_knowledge",
+      "description": "On SURVIVAL_RETAIN (n=7), newly promoted tools and newly shortened pure-tool representatives unlock >= 500 cumulative brand-new Tier 1 ground equivalences exclusively from OLDER app_cache edges across P8+P12+P16 (7/7 seeds), including >= 50 in the fixed-tool interval P12->P16 where 0 new tools are promoted (7/7 seeds); consequently NAIVE_NEW_ONLY misses >= 100 active P16 Tier 1 ground equivalences per seed vs PERSISTENT_PROPAGATED (7/7 seeds, p <= 0.015625).",
+      "criteria": {
+        "surv_cum_retro_old_only_ground_eqs_ge_500": {"per_seed_min": 500, "min_seeds": 7, "out_of": 7},
+        "surv_p12_to_p16_fixed_tool_retro_ge_50": {"per_seed_min": 50, "min_seeds": 7, "out_of": 7},
+        "surv_p16_pers_minus_naive_active_tier1_ge_100": {"per_seed_min": 100, "min_seeds": 7, "out_of": 7},
+        "surv_p16_pers_minus_naive_active_tier1_p": {"le": 0.015625}
+      }
+    }
+  ]
+}

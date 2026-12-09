@@ -1,0 +1,95 @@
+{
+  "study_id": "FKC-039-E4",
+  "title": "Extended 64-Period Autonomous Expansion (4.8M Allocs), 4-Split Checkpoint Continuation, Continuous Knowledge Trajectory, and Three-Way Saturation Decomposition",
+  "phase": "FKC-039",
+  "core_package": "protomind_core",
+  "core_version": "1.3.0",
+  "foundation": "untyped pure {S, K} combinatory logic (zero evaluator input during learning)",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "seeds": [39019, 39023, 39041, 39043, 39047, 39079, 39089],
+  "excluded_pilot_seeds": [38993],
+  "alpha": 0.015625,
+  "statistical_test": "exact one-sided Wilcoxon signed-rank (zeros dropped, average_rank for ties)",
+  "extended_config": {
+    "periods": 64,
+    "checkpoint_splits_after_periods": [16, 32, 48],
+    "allocs_per_period": 75000,
+    "total_exec_allocs": 4800000,
+    "max_consec_cached_eps": 20000,
+    "alloc_parity_tolerance": 2400,
+    "horizon_default": 9,
+    "horizon_no_reuse": 21,
+    "verification_budget": {
+      "dag_max_steps": 16000,
+      "dag_max_depth": 512,
+      "dag_max_ops": 8000000,
+      "law_max_steps": 8000,
+      "law_max_depth": 512,
+      "law_max_ops": 500000
+    },
+    "tool_schedule_fixed36": [8, 6, 4, 4, 2, 2, 2, 0, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "tool_schedule_cont68":  [8, 6, 4, 4, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05,
+    "flush_final_batch": true
+  },
+  "arms": [
+    {"name": "FIXED36_H9_SURV", "policy_mode": "survival", "policy_retain": true,  "expand": true,  "extract_mode": "compact_rel", "horizon": 9,  "schedule": "fixed36"},
+    {"name": "CONT68_H9_SURV",  "policy_mode": "survival", "policy_retain": true,  "expand": true,  "extract_mode": "compact_rel", "horizon": 9,  "schedule": "cont68"},
+    {"name": "FIXED36_H9_UNIF", "policy_mode": "uniform",  "policy_retain": false, "expand": true,  "extract_mode": "compact_rel", "horizon": 9,  "schedule": "fixed36"},
+    {"name": "NO_REUSE_H21",    "policy_mode": "uniform",  "policy_retain": false, "expand": false, "extract_mode": "none",        "horizon": 21, "schedule": "none"}
+  ],
+  "checkpoint_continuation_parity": {
+    "seed": 39019,
+    "arms_checked": ["FIXED36_H9_SURV", "CONT68_H9_SURV", "FIXED36_H9_UNIF"],
+    "splits_after_periods": [16, 32, 48],
+    "requirement": "Byte-exact equivalence between uninterrupted P1..P64 run and P1..P16->JSON->P17..P32->JSON->P33..P48->JSON->P49..P64 reload, matching policy_state_digest and clock-stripped final checkpoint SHA-256."
+  },
+  "persistent_endogenous_trajectory_config": {
+    "arms": ["FIXED36_H9_SURV", "CONT68_H9_SURV"],
+    "snapshots": [16, 32, 48, 64],
+    "k2_snapshots": [32, 64],
+    "indep_ground_sub_audit_per_seed_p64": 40
+  },
+  "three_way_saturation_observables": {
+    "blocks": ["B1(1-8)", "B2(9-16)", "B3(17-24)", "B4(25-32)", "B5(33-40)", "B6(41-48)", "B7(49-56)", "B8(57-64)"],
+    "operational": ["cache_hit_rate", "unique_evals_per_block", "allocs_per_eval", "abstain_rate", "abstain_reasons", "collision_rate", "stop_reasons", "ckpt_kb", "core_wall_sec"],
+    "evaluator_panel": ["u_core", "u_ext", "u_hard", "u_hard_typable", "u_hard_untypable", "u5_a3", "raw_sk_7_coverage"],
+    "substantive_mathematical": ["beyond_sk7", "intrinsic_struct_sigs", "max_and_quantile_dl", "max_inner_lam_depth", "behavioral_taxonomy", "max_and_mean_reuse_depth", "active_tools_used_in_block", "push_gini_and_entropy", "persistent_endo_law_counts", "retroactive_old_edge_counts", "k2_law_counts", "pairwise_jaccard_beyond_sk7"]
+  },
+  "confirmatory_hypotheses": [
+    {
+      "id": "H4a",
+      "name": "extended_64p_checkpoint_integrity_post_p32_expansion_divergence_and_soundness",
+      "description": "Over 64 developmental periods (4.8M allocs) with live P16->P32->P48->P64 strict JSON checkpoint continuation, 3/3 checked modes resume byte-identically, exec_allocs spread <= 2,400, 0 DAGs/laws/ground-sub samples fail soundness or remain UNRESOLVED at configured max_depth=512 (tracked separately from REFUTED/INVALID_EVIDENCE), FIXED36_H9_SURV adds >= 3,000 beyond_SK7 combinators from P32 to P64 (7/7 seeds, p <= 0.015625), remains corpus-divergent from NO_REUSE_H21 (Jaccard < 0.15 on 7/7 seeds), and outperforms both FIXED36_H9_UNIF and NO_REUSE_H21 on P64 u_hard.",
+      "criteria": {
+        "checkpoint_parity_exact_all_3_modes": {"eq": 3, "out_of": 3},
+        "indep_promoted_dag_not_proved_all_arms": {"eq": 0},
+        "indep_u_hard_dag_not_proved_all_arms": {"eq": 0},
+        "dangling_or_cyclic_errors_all_arms": {"eq": 0},
+        "all_arms_exec_alloc_spread_le_tol": {"max_spread": 2400, "all_seeds": true},
+        "p64_endo_laws_not_proved": {"eq": 0},
+        "p64_endo_laws_prim_ks_violations": {"eq": 0},
+        "p64_ground_sub_dag_refuted_or_invalid": {"eq": 0},
+        "p64_ground_sub_dag_unresolved": {"eq": 0},
+        "p64_ground_sub_refuted": {"eq": 0},
+        "fixed36_p64_minus_p32_beyond_sk7": {"per_seed_min": 3000, "min_seeds": 7, "out_of": 7},
+        "fixed36_p64_minus_p32_beyond_sk7_p": {"le": 0.015625},
+        "jaccard_fixed36_vs_no_reuse_lt_0_15": {"per_seed_max": 0.15, "min_seeds": 7, "out_of": 7},
+        "fixed36_minus_unif_p64_u_hard": {"per_seed_min": 6, "min_seeds": 6, "out_of": 7},
+        "fixed36_minus_unif_p64_u_hard_p": {"le": 0.015625},
+        "fixed36_minus_no_reuse_p64_u_hard": {"per_seed_min": 4, "min_seeds": 6, "out_of": 7},
+        "fixed36_minus_no_reuse_p64_u_hard_p": {"le": 0.015625}
+      }
+    },
+    {
+      "id": "H4b",
+      "name": "late_horizon_u_hard_panel_growth_vs_plateau_open_test",
+      "description": "Open test of whether FIXED36_H9_SURV continues expanding on the finite evaluator panel u_hard from P32 to P64 (>= +3 on >= 6/7 seeds, exact Wilcoxon p <= 0.015625). NOT_SUPPORTED cleanly distinguishes evaluator-panel plateau from continued substantive beyond_SK7 expansion and is explicitly a valid scientific outcome.",
+      "criteria": {
+        "fixed36_p64_minus_p32_u_hard_ge_3": {"per_seed_min": 3, "min_seeds": 6, "out_of": 7},
+        "fixed36_p64_minus_p32_u_hard_p": {"le": 0.015625}
+      }
+    }
+  ]
+}

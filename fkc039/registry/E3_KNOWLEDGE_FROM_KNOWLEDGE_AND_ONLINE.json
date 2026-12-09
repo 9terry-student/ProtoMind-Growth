@@ -1,0 +1,122 @@
+{
+  "study_id": "FKC-039-E3",
+  "title": "Further Knowledge Construction from Acquired Laws, Single-Variable Dominance Decomposition, Deductive Explanation, and Incremental Online Law Feedback",
+  "phase": "FKC-039",
+  "core_package": "protomind_core",
+  "core_version": "1.3.0",
+  "foundation": "untyped pure {S, K} combinatory logic (zero evaluator input, zero target combinators, zero multi-variable count learning objective)",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "seeds": [39019, 39023, 39041, 39043, 39047, 39079, 39089],
+  "excluded_pilot_seeds": [38993],
+  "alpha": 0.015625,
+  "statistical_test": "exact one-sided Wilcoxon signed-rank (zeros dropped, average_rank for ties)",
+  "e3a_knowledge_from_knowledge_config": {
+    "source_states": "Frozen E2 P16 SURVIVAL_RETAIN and UNIFORM Core states + FULL_REBUILD canonical base universal laws (Tier 2a + Tier 2b). Learner is NEVER modified.",
+    "mechanism_provenance": "EXTERNAL_RESEARCH_AGENT",
+    "output_provenance": "PROTOMIND_CORE_GENERATED",
+    "operators": {
+      "erase_lift": "Inductive: iteratively abstract a constant subterm appearing on LHS of a PROVED open law to a fresh variable (max_lift_vars=4, max_pat_size=11), formally verified via verify_open_equiv_db (can be REFUTED).",
+      "law_lgg": "Inductive: pairwise Plotkin anti-unification between PROVED open laws in same depth-2 skeleton bucket (bucket_cap=80), formally verified via verify_open_equiv_db (can be REFUTED).",
+      "crit_pair": "Deductive: first-order syntactic unification overlaps between LHS of PROVED law l1=r1 and non-variable subterm of PROVED law l2=r2 (from T2a U T2b with lhs_size <= 7, output psize <= 10, tracking uses_t2b), filtered for non-joinability under base T2a within 6 steps, independently verified via verify_open_equiv_db."
+    },
+    "max_lift_vars": 4,
+    "max_pat_size": 11,
+    "lgg_bucket_cap": 80,
+    "crit_pair_max_lhs_size": 7,
+    "crit_pair_max_out_size": 10,
+    "join_check_max_steps": 6,
+    "subsumption_max_steps": 4,
+    "verify_max_steps": 6000,
+    "verify_max_depth": 512,
+    "verify_max_ops": 500000,
+    "indep_ground_sub_audit_per_seed": 40,
+    "deductive_explanation_config": {
+      "sample_ground_eqs_per_seed": 300,
+      "selection": "deterministic uniform stride across sorted P16 active Tier 1 ground equivalences",
+      "max_fwd_steps": 6,
+      "max_bridge_expansions": 24,
+      "rule_sets_compared": ["R_T2a", "R_T2ab", "R_T2ab_K2"],
+      "trace_verification": "100% of claimed join pairs verified by indep verify_rewrite_trace on both lhs->*m and rhs->*m using opaque VerifyCache."
+    }
+  },
+  "e3b_online_incremental_feedback_config": {
+    "periods": 16,
+    "allocs_per_period": 75000,
+    "total_budget_allocs": 1200000,
+    "max_consec_cached_eps": 20000,
+    "budget_parity_tolerance": 2400,
+    "horizon": 9,
+    "policy_mode": "survival",
+    "policy_retain": true,
+    "policy_retain_decay": 0.5,
+    "policy_prune_threshold": 1e-05,
+    "flush_final_batch": true,
+    "tool_add_schedule": [8, 6, 4, 4, 2, 2, 2, 0, 2, 2, 2, 2, 0, 0, 0, 0],
+    "law_refresh_periods": [4, 8, 12],
+    "online_rewrite_max_steps": 3,
+    "batch_max_tools_2var": 12,
+    "batch_max_tools_3var": 8,
+    "arms": [
+      {"name": "BASE_NO_LAW", "online_law_feedback": false, "law_feedback_source": "none", "charge_theory_to_budget": false},
+      {"name": "FULL_ENDO_LAW_FB", "online_law_feedback": true, "law_feedback_source": "endogenous", "charge_theory_to_budget": true},
+      {"name": "INCR_ENDO_LAW_FB", "online_law_feedback": true, "law_feedback_source": "endogenous_incremental", "charge_theory_to_budget": true},
+      {"name": "BATCH_LAW_FB_TOTAL_MATCHED", "online_law_feedback": true, "law_feedback_source": "batch", "charge_theory_to_budget": true}
+    ],
+    "cost_disclosure": "Complete D2 accounting: reports sk_engine allocs, itemized verifier calls/db_steps/db_ops (for FULL_ENDO, INCR_ENDO, AND BATCH), theory wall time, total wall time, persistent state JSON bytes, u_hard, and beyond_SK7. No u_hard superiority is presupposed."
+  },
+  "confirmatory_hypotheses": [
+    {
+      "id": "H3a",
+      "name": "substantive_new_verified_laws_derived_from_acquired_knowledge",
+      "description": "Operating strictly on frozen P16 verified endogenous laws at measured sk_eval_allocs == 0 (zero new SK evaluations), derive_knowledge_from_knowledge yields >= 30 minimal new PROVED universal laws per seed on SURVIVAL_RETAIN (7/7 seeds) surviving joint lossless backward subsumption against base T2a/T2b, with 0 unproved admitted laws, 0 K/S violations, 0 deductive crit_pair semantic refutations, and 0 ground-sub DAG errors or refutations.",
+      "criteria": {
+        "k2_measured_sk_eval_allocs_zero": {"eq": 0},
+        "k2_measured_sk_unique_evals_delta_zero": {"eq": 0},
+        "surv_k2_min_new_total_ge_30": {"per_seed_min": 30, "min_seeds": 7, "out_of": 7},
+        "all_k2_admitted_not_proved": {"eq": 0},
+        "all_k2_admitted_prim_ks_violations": {"eq": 0},
+        "all_k2_crit_pair_refuted": {"eq": 0},
+        "all_k2_ground_sub_dag_errors": {"eq": 0},
+        "all_k2_ground_sub_refuted": {"eq": 0}
+      }
+    },
+    {
+      "id": "H3b",
+      "name": "single_variable_dominance_mechanism_vs_acquired_knowledge_decomposition",
+      "description": "Open two-factor decomposition without modifying the learner: (1) Mechanism effect on identical frozen P16 SURVIVAL_RETAIN tools — enriched (base+K2)_min adds >= 5 minimal multi-variable (nvars >= 2) laws over base_min (>= 6/7 seeds, p <= 0.015625); (2) Acquired-knowledge effect under identical enriched operators — SURVIVAL_RETAIN yields more minimal multi-variable laws than UNIFORM (>= 6/7 seeds, p <= 0.015625). NOT_SUPPORTED is explicitly valid if either factor is null.",
+      "criteria": {
+        "surv_k2_adds_multivar_min_laws_ge_5": {"per_seed_min": 5, "min_seeds": 6, "out_of": 7},
+        "surv_k2_multivar_gain_p": {"le": 0.015625},
+        "surv_minus_unif_enriched_multivar_gt_0": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "surv_minus_unif_enriched_multivar_p": {"le": 0.015625}
+      }
+    },
+    {
+      "id": "H3c",
+      "name": "deductive_explanatory_value_beyond_size_reducing_shortcuts",
+      "description": "Across 300 deterministic P16 Tier 1 ground equivalences per seed on SURVIVAL_RETAIN, adding balanced Tier 2b defining laws and derived K2 laws (R_T2ab_K2) deductively explains strictly more concrete ground equivalences with independently verified RewriteTrace join proofs than size-reducing Tier 2a laws alone (R_T2a) (>= 6/7 seeds, p <= 0.015625; 100% of explanation traces PROVED).",
+      "criteria": {
+        "surv_explained_t2ab_k2_minus_t2a_gt_0": {"per_seed_min": 1, "min_seeds": 6, "out_of": 7},
+        "surv_explained_t2ab_k2_minus_t2a_p": {"le": 0.015625},
+        "all_explanation_traces_not_proved": {"eq": 0}
+      }
+    },
+    {
+      "id": "H3d",
+      "name": "incremental_online_endogenous_feedback_soundness_and_cost_reduction",
+      "description": "Over 16 standalone periods (1.2M total budget, refresh at P4/P8/P12), INCR_ENDO_LAW_FB incurs 0 sk_engine theory_allocs, saves >= 100 eval_demand calls (>= 6/7 seeds), cuts online theory verifier db_ops and theory wall time relative to FULL_ENDO_LAW_FB (p <= 0.015625), emits 100% independently PROVED RewriteTraces with exact bank NF match, respects total budget parity (<= 2,400), and pairs with complete positive itemized BATCH verifier db_ops (D2 resolution).",
+      "criteria": {
+        "incr_endo_theory_sk_allocs_zero": {"eq": 0},
+        "incr_endo_evals_saved_ge_100": {"per_seed_min": 100, "min_seeds": 6, "out_of": 7},
+        "full_minus_incr_theory_db_ops_gt_0": {"per_seed_min": 1, "min_seeds": 7, "out_of": 7},
+        "full_minus_incr_theory_db_ops_p": {"le": 0.015625},
+        "full_minus_incr_theory_wall_p": {"le": 0.015625},
+        "batch_verifier_db_ops_all_positive": {"eq": true},
+        "all_online_traces_not_proved": {"eq": 0},
+        "all_online_bank_nf_mismatch": {"eq": 0},
+        "all_online_prim_ks_violations": {"eq": 0},
+        "total_budget_gap_le_tol": {"max_gap": 2400, "all_seeds": true}
+      }
+    }
+  ]
+}
