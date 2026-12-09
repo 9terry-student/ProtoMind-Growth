@@ -1,0 +1,4633 @@
+{
+  "phase": "FKC-043",
+  "core_version": "1.7.0",
+  "git_head": "e586c9a509518b4a514ac8c80b4d68e28c4c4acc",
+  "code_or_registry_dirty": false,
+  "scale": 1.0,
+  "seeds": [
+    43019,
+    43037,
+    43049,
+    43051,
+    43063,
+    43067,
+    43093
+  ],
+  "wall_sec": {
+    "total": 3518.7217,
+    "E1": 49.5351,
+    "E2": 450.7583,
+    "E3": 72.272,
+    "E4": 2939.2686
+  },
+  "tally": {
+    "supported": 9,
+    "not_supported": 1,
+    "total": 10
+  },
+  "verdicts": {
+    "H1a": "SUPPORTED",
+    "H1b": "SUPPORTED",
+    "H2a": "SUPPORTED",
+    "H2b": "SUPPORTED",
+    "H2c": "SUPPORTED",
+    "H3a": "SUPPORTED",
+    "H3b": "SUPPORTED",
+    "H4a": "SUPPORTED",
+    "H4b": "NOT_SUPPORTED",
+    "H4c": "SUPPORTED"
+  },
+  "observed": {
+    "E1": {
+      "H1a": {
+        "version_eq": "1.7.0",
+        "sk_engine_hash_ok": true,
+        "verifier_hash_ok": true,
+        "stale_version_refs_eq": 0,
+        "fkc_imports_eq": 0,
+        "verifier_lazy_import_isolated": true,
+        "verifier_ast_imports_only_enum_json": true,
+        "control_battery_passed_eq": 32,
+        "control_battery_failed_eq": 0,
+        "verify_cache_strict_invalid_evidence": true,
+        "eval_demand_pos_ctrl_gt_0": true,
+        "eval_demand_theory_calls_eq": 0,
+        "discover_laws_split_eval_exact": true,
+        "cost_ledger_ast_sites_eq": 8,
+        "cost_ledger_ast_missing_eq": 0,
+        "cost_ledger_live_found_ge": 9,
+        "cost_ledger_live_missing_eq": 0,
+        "cost_ledger_empty_neg_ctrl_rejected": true,
+        "m42_1_rewrite_none_exact_pair_and_post_apply": true,
+        "m42_1_budget_exhaust_no_fallback_inc": true,
+        "m42_2_derivation_dag_missing_parents_eq": 0,
+        "m42_2_derivation_dag_non_empty": true,
+        "m42_3_raw_app_cache_3way_and_live_ok": true,
+        "m42_4_7_entailment_3way_real_lemmadb_ok": true,
+        "m42_7_endo_lineage_full_roundtrip_ok": true,
+        "write_only_audit_isolation_bit_identical": true,
+        "checkpoint_roundtrip_bit_identical": true,
+        "mutual_entailment_sequential_keeps_one": true
+      },
+      "H1b": {
+        "entailment_mode_eq": "3_valued_with_cm",
+        "revision_sk_eval_allocs_eq": 0,
+        "revision_ledger_has_boundary": true,
+        "non_proved_output_laws_eq": 0,
+        "primitive_ks_output_laws_eq": 0,
+        "deleted_keys_in_operational_eq": 0,
+        "theorems_labeled_refuted_or_invalid_eq": 0,
+        "refuted_conjectures_admitted_eq": 0,
+        "modified_laws_unproved_or_missing_parents_eq": 0,
+        "sequential_witness_failures_eq": 0,
+        "sequential_final_state_exact_match": true,
+        "revision_5key_conserved": true
+      }
+    },
+    "E2": {
+      "H2a": {
+        "entailment_mode_3val_all_ok": true,
+        "external_control_card_matched_all": true,
+        "non_proved_laws_total_eq": 0,
+        "modified_and_bridge_reproof_failures_eq": 0,
+        "primitive_ks_total_eq": 0,
+        "deleted_keys_in_operational_total_eq": 0,
+        "theorems_labeled_refuted_or_invalid_total_eq": 0,
+        "refuted_conjectures_admitted_total_eq": 0,
+        "sequential_witness_failures_total_eq": 0,
+        "sequential_final_state_mismatch_total_eq": 0,
+        "loss_audit_entailed_trace_failures_eq": 0,
+        "loss_audit_countermodel_failures_eq": 0,
+        "ground_joinable_replay_failures_eq": 0,
+        "scoped_horn_cert_failures_eq": 0,
+        "next_round_dag_missing_parents_total_eq": 0,
+        "revision_sk_eval_allocs_total_eq": 0,
+        "revision_5key_mismatch_total_eq": 0,
+        "accounting_boundary_missing_total_eq": 0,
+        "accounting_boundary_found_per_seed_ge": 6
+      },
+      "H2b": {
+        "beats_ext_size_seeds_ge": 7,
+        "beats_ext_size_wilcoxon_p_lt": 0.0078125,
+        "beats_ext_random_seeds_ge": 7,
+        "beats_ext_random_wilcoxon_p_lt": 0.0078125
+      },
+      "H2c": {
+        "all_three_actions_positive_seeds_eq": 7,
+        "mod_parent_in_final_min_seeds_ge": 7,
+        "mod_parent_in_final_min_wilcoxon_p_lt": 0.0078125
+      }
+    },
+    "E3": {
+      "H3a": {
+        "tool_eids_prefix_ok_all": true,
+        "raw_key_leakage_total_eq": 0,
+        "raw_edge_leakage_total_eq": 0,
+        "sample_indices_exact_all": true,
+        "sampled_ground_reproof_failures_eq": 0,
+        "sampled_laws_reproof_failures_eq": 0,
+        "primitive_ks_total_eq": 0,
+        "ground_trace_replay_failures_eq": 0,
+        "law_audit_entailment_mode_3val_all": true,
+        "law_audit_entailed_trace_failures_eq": 0,
+        "law_audit_countermodel_failures_eq": 0,
+        "accounting_boundary_missing_total_eq": 0,
+        "accounting_boundary_found_per_seed_ge": 1
+      },
+      "H3b": {
+        "beats_ext_size_seeds_ge": 7,
+        "beats_ext_size_wilcoxon_p_lt": 0.0078125,
+        "beats_ext_random_seeds_ge": 7,
+        "beats_ext_random_wilcoxon_p_lt": 0.0078125
+      }
+    },
+    "E4": {
+      "H4a": {
+        "dangling_or_cyclic_total_eq": 0,
+        "budget_overshoot_total_eq": 0,
+        "snapshot_non_proved_or_ks_total_eq": 0,
+        "deleted_keys_in_operational_total_eq": 0,
+        "theorems_labeled_refuted_or_invalid_total_eq": 0,
+        "online_entailment_mode_honest_2val_all": true,
+        "revision_sequential_witness_failures_eq": 0,
+        "revision_final_state_mismatch_eq": 0,
+        "revision_modified_reproof_failures_eq": 0,
+        "snapshot_5key_mismatch_total_eq": 0,
+        "online_trace_replay_or_nf_failures_eq": 0,
+        "yoked_cap_exceeded_total_eq": 0,
+        "pairwise_wilcoxon_matrix_exact": true,
+        "accounting_boundary_missing_total_eq": 0,
+        "accounting_boundary_found_per_seed_ge": 11,
+        "live_replay_43019_exact": true
+      },
+      "H4b": {
+        "p20_fewer_than_raw_seeds_ge": 6,
+        "p20_fewer_than_raw_wilcoxon_p_lt": 0.015625,
+        "p24_fewer_than_raw_seeds_ge": 6,
+        "p24_fewer_than_raw_wilcoxon_p_lt": 0.078125
+      },
+      "H4c": {
+        "beats_fresh_derived_hits_seeds_ge": 7,
+        "beats_fresh_derived_hits_wilcoxon_p_lt": 0.0078125
+      }
+    }
+  },
+  "E1_diagnostics": {
+    "sk_engine_sha256": "4782b82659c4c1f8551653f32489efcb2eba54ec311ce3a301355d5c1274deb0",
+    "verifier_sha256": "362b75c360e7d160cb5b49df0906c78716cb42996d611698800d638b331af767",
+    "cost_ledger_ast_lines": [
+      3086,
+      3701,
+      5151,
+      5547,
+      6417,
+      7186,
+      7493,
+      7811
+    ],
+    "m42_1_forced_none": 3,
+    "derivation_dag_all_proved_count": 2414,
+    "derivation_dag_subsumed_count": 375,
+    "live_aen_count": 1134,
+    "reg_gk_to_cands_count": 3870,
+    "lift_parents_count": 25,
+    "action_counts": {
+      "DEACTIVATE_ENTAILED_COSTLY": 97,
+      "DELETE_ENTAILED_SHORT": 96,
+      "DELETE_EQUIVALENT": 242,
+      "DELETE_JOINABLE": 442,
+      "MAINTAIN_UNESTABLISHED_3VAL": 7,
+      "MODIFY_BAL_TO_BAL": 100,
+      "MODIFY_BAL_TO_SR": 156,
+      "MODIFY_SR_TO_BAL": 111,
+      "MODIFY_SR_TO_SR": 424
+    },
+    "summary_counts": {
+      "maintain": 601,
+      "delete": 780,
+      "modify": 791,
+      "deactivate": 97,
+      "reactivate": 0,
+      "dormant_keep": 0,
+      "dormant_already_present": 0,
+      "phase2_deferred_budget": 1162,
+      "phase2_maintain_shortcut": 0,
+      "phase2_maintain_independent_cm": 0,
+      "phase2_maintain_unestablished_3val": 7,
+      "phase2_maintain_not_proved_2val": 0
+    },
+    "tool_dependency_audit": {
+      "policy": "MAINTAIN_TOOL_IMMUTABLE_DAG_PREFIX",
+      "n_tools": 24,
+      "in_active_laws_count": 24,
+      "in_dormant_laws_count": 24,
+      "in_irreducible_ground_count": 24,
+      "in_dag_dep_only_count": 0,
+      "unreferenced_by_laws_count": 0,
+      "unreferenced_by_laws_indices": []
+    },
+    "ground_partition_summary": {
+      "total_count": 3915,
+      "joinable_count": 1450,
+      "irreducible_count": 2465,
+      "joinable_frac": 0.37037
+    },
+    "revision_cost_ledger": {
+      "sk_eval_allocs": 0,
+      "sk_unique_evals_delta": 0,
+      "verifier_calls_total": 834,
+      "verifier_db_steps_total": 8002,
+      "verifier_db_ops_total": 291233,
+      "verifier_breakdown": {
+        "tool_dag": {
+          "calls": 43,
+          "db_steps": 105,
+          "db_ops": 2344
+        },
+        "phase1_sr_verify": {
+          "calls": 535,
+          "db_steps": 5306,
+          "db_ops": 194453
+        },
+        "phase1_bal_verify": {
+          "calls": 256,
+          "db_steps": 2591,
+          "db_ops": 94436
+        },
+        "phase2_entailment": {
+          "calls": 0,
+          "db_steps": 0,
+          "db_ops": 0
+        },
+        "phase3_dormant": {
+          "calls": 0,
+          "db_steps": 0,
+          "db_ops": 0
+        }
+      },
+      "phase1_wall_sec": 0.2546,
+      "phase2_wall_sec": 1.0355,
+      "phase3_wall_sec": 0.0035,
+      "total_wall_sec": 1.342,
+      "accounting_boundary": {
+        "rollout_cap_includes": [
+          "exec_allocs"
+        ],
+        "rollout_cap_excludes": [
+          "theory_allocs",
+          "endo_verifier_db_ops",
+          "verify_dag_db_ops",
+          "batch_verifier_db_ops"
+        ],
+        "compute_mode": "CPU_ONLY_ZERO_GRADIENT"
+      }
+    }
+  },
+  "E2_summary_arrays": {
+    "seeds": [
+      43019,
+      43037,
+      43049,
+      43051,
+      43063,
+      43067,
+      43093
+    ],
+    "k0_total": [
+      9758,
+      1748,
+      810,
+      2813,
+      665,
+      923,
+      1193
+    ],
+    "auto_revise_active_total": [
+      4574,
+      842,
+      264,
+      1437,
+      307,
+      309,
+      593
+    ],
+    "auto_revise_active_red": [
+      3756,
+      740,
+      239,
+      1110,
+      277,
+      279,
+      519
+    ],
+    "auto_revise_active_bal": [
+      818,
+      102,
+      25,
+      327,
+      30,
+      30,
+      74
+    ],
+    "auto_revise_dormant_total": [
+      59,
+      49,
+      7,
+      22,
+      16,
+      14,
+      84
+    ],
+    "entailed_rate_AUTO_REVISE": [
+      0.993333,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.993333
+    ],
+    "entailed_rate_EXT_PRUNE_MATCHED_SIZE": [
+      0.76,
+      0.746667,
+      0.686667,
+      0.806667,
+      0.473333,
+      0.646667,
+      0.553333
+    ],
+    "entailed_rate_EXT_PRUNE_RANDOM_MATCHED": [
+      0.36,
+      0.453333,
+      0.173333,
+      0.4,
+      0.326667,
+      0.393333,
+      0.266667
+    ],
+    "not_entailed_cm_rate_AUTO_REVISE": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "not_entailed_cm_rate_EXT_PRUNE_MATCHED_SIZE": [
+      0.0,
+      0.0,
+      0.006667,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "not_entailed_cm_rate_EXT_PRUNE_RANDOM_MATCHED": [
+      0.0,
+      0.006667,
+      0.013333,
+      0.013333,
+      0.0,
+      0.013333,
+      0.0
+    ],
+    "cm_sz_gt_ar_p": 0.5,
+    "cm_rn_gt_ar_p": 0.0625,
+    "mod_parent_in_final_min": [
+      24989,
+      245,
+      60,
+      20571,
+      29,
+      76,
+      409
+    ],
+    "mod_parent_all_proved": [
+      26142,
+      257,
+      60,
+      21631,
+      32,
+      76,
+      424
+    ],
+    "summary_counts": [
+      {
+        "maintain": 2255,
+        "delete": 5125,
+        "modify": 2548,
+        "deactivate": 59,
+        "reactivate": 0,
+        "dormant_keep": 0,
+        "dormant_already_present": 0,
+        "phase2_deferred_budget": 4317,
+        "phase2_maintain_shortcut": 0,
+        "phase2_maintain_independent_cm": 0,
+        "phase2_maintain_unestablished_3val": 10,
+        "phase2_maintain_not_proved_2val": 0
+      },
+      {
+        "maintain": 605,
+        "delete": 857,
+        "modify": 401,
+        "deactivate": 49,
+        "reactivate": 0,
+        "dormant_keep": 0,
+        "dormant_already_present": 0,
+        "phase2_deferred_budget": 476,
+        "phase2_maintain_shortcut": 0,
+        "phase2_maintain_independent_cm": 0,
+        "phase2_maintain_unestablished_3val": 83,
+        "phase2_maintain_not_proved_2val": 0
+      },
+      {
+        "maintain": 206,
+        "delete": 539,
+        "modify": 165,
+        "deactivate": 7,
+        "reactivate": 0,
+        "dormant_keep": 0,
+        "dormant_already_present": 0,
+        "phase2_deferred_budget": 21,
+        "phase2_maintain_shortcut": 0,
+        "phase2_maintain_independent_cm": 0,
+        "phase2_maintain_unestablished_3val": 96,
+        "phase2_maintain_not_proved_2val": 0
+      },
+      {
+        "maintain": 447,
+        "delete": 1354,
+        "modify": 1153,
+        "deactivate": 22,
+        "reactivate": 0,
+        "dormant_keep": 0,
+        "dormant_already_present": 0,
+        "phase2_deferred_budget": 1215,
+        "phase2_maintain_shortcut": 0,
+        "phase2_maintain_independent_cm": 0,
+        "phase2_maintain_unestablished_3val": 29,
+        "phase2_maintain_not_proved_2val": 0
+      },
+      {
+        "maintain": 249,
+        "delete": 342,
+        "modify": 94,
+        "deactivate": 16,
+        "reactivate": 0,
+        "dormant_keep": 0,
+        "dormant_already_present": 0,
+        "phase2_deferred_budget": 0,
+        "phase2_maintain_shortcut": 0,
+        "phase2_maintain_independent_cm": 0,
+        "phase2_maintain_unestablished_3val": 146,
+        "phase2_maintain_not_proved_2val": 0
+      },
+      {
+        "maintain": 245,
+        "delete": 600,
+        "modify": 104,
+        "deactivate": 14,
+        "reactivate": 0,
+        "dormant_keep": 0,
+        "dormant_already_present": 0,
+        "phase2_deferred_budget": 36,
+        "phase2_maintain_shortcut": 0,
+        "phase2_maintain_independent_cm": 0,
+        "phase2_maintain_unestablished_3val": 110,
+        "phase2_maintain_not_proved_2val": 0
+      },
+      {
+        "maintain": 438,
+        "delete": 516,
+        "modify": 237,
+        "deactivate": 84,
+        "reactivate": 0,
+        "dormant_keep": 0,
+        "dormant_already_present": 0,
+        "phase2_deferred_budget": 302,
+        "phase2_maintain_shortcut": 0,
+        "phase2_maintain_independent_cm": 0,
+        "phase2_maintain_unestablished_3val": 117,
+        "phase2_maintain_not_proved_2val": 0
+      }
+    ],
+    "action_counts": [
+      {
+        "DEACTIVATE_ENTAILED_COSTLY": 59,
+        "DELETE_ENTAILED_SHORT": 231,
+        "DELETE_EQUIVALENT": 2803,
+        "DELETE_JOINABLE": 2091,
+        "MAINTAIN_UNESTABLISHED_3VAL": 10,
+        "MODIFY_BAL_TO_BAL": 161,
+        "MODIFY_BAL_TO_SR": 882,
+        "MODIFY_SR_TO_BAL": 315,
+        "MODIFY_SR_TO_SR": 1190
+      },
+      {
+        "DEACTIVATE_ENTAILED_COSTLY": 49,
+        "DELETE_ENTAILED_SHORT": 168,
+        "DELETE_EQUIVALENT": 380,
+        "DELETE_JOINABLE": 309,
+        "MAINTAIN_UNESTABLISHED_3VAL": 83,
+        "MODIFY_BAL_TO_BAL": 14,
+        "MODIFY_BAL_TO_SR": 37,
+        "MODIFY_SR_TO_BAL": 50,
+        "MODIFY_SR_TO_SR": 300
+      },
+      {
+        "DEACTIVATE_ENTAILED_COSTLY": 7,
+        "DELETE_ENTAILED_SHORT": 197,
+        "DELETE_EQUIVALENT": 212,
+        "DELETE_JOINABLE": 130,
+        "MAINTAIN_UNESTABLISHED_3VAL": 96,
+        "MODIFY_BAL_TO_BAL": 1,
+        "MODIFY_BAL_TO_SR": 13,
+        "MODIFY_SR_TO_BAL": 68,
+        "MODIFY_SR_TO_SR": 83
+      },
+      {
+        "DEACTIVATE_ENTAILED_COSTLY": 22,
+        "DELETE_ENTAILED_SHORT": 249,
+        "DELETE_EQUIVALENT": 403,
+        "DELETE_JOINABLE": 702,
+        "MAINTAIN_UNESTABLISHED_3VAL": 29,
+        "MODIFY_BAL_TO_BAL": 101,
+        "MODIFY_BAL_TO_SR": 211,
+        "MODIFY_SR_TO_BAL": 202,
+        "MODIFY_SR_TO_SR": 639
+      },
+      {
+        "DEACTIVATE_ENTAILED_COSTLY": 16,
+        "DELETE_ENTAILED_SHORT": 111,
+        "DELETE_EQUIVALENT": 139,
+        "DELETE_JOINABLE": 92,
+        "MAINTAIN_UNESTABLISHED_3VAL": 146,
+        "MODIFY_BAL_TO_SR": 15,
+        "MODIFY_SR_TO_BAL": 15,
+        "MODIFY_SR_TO_SR": 64
+      },
+      {
+        "DEACTIVATE_ENTAILED_COSTLY": 14,
+        "DELETE_ENTAILED_SHORT": 176,
+        "DELETE_EQUIVALENT": 359,
+        "DELETE_JOINABLE": 65,
+        "MAINTAIN_UNESTABLISHED_3VAL": 110,
+        "MODIFY_BAL_TO_SR": 13,
+        "MODIFY_SR_TO_BAL": 20,
+        "MODIFY_SR_TO_SR": 71
+      },
+      {
+        "DEACTIVATE_ENTAILED_COSTLY": 84,
+        "DELETE_ENTAILED_SHORT": 99,
+        "DELETE_EQUIVALENT": 153,
+        "DELETE_JOINABLE": 264,
+        "MAINTAIN_UNESTABLISHED_3VAL": 117,
+        "MODIFY_BAL_TO_BAL": 10,
+        "MODIFY_BAL_TO_SR": 62,
+        "MODIFY_SR_TO_BAL": 25,
+        "MODIFY_SR_TO_SR": 140
+      }
+    ],
+    "ground_joinable_by_arm": {
+      "RAW_ACCUMULATION": [
+        3686,
+        3514,
+        1946,
+        2662,
+        2474,
+        1880,
+        2164
+      ],
+      "AUTO_REVISE": [
+        3860,
+        3545,
+        1970,
+        2731,
+        2477,
+        1883,
+        2074
+      ],
+      "EXT_PRUNE_MATCHED_SIZE": [
+        3684,
+        3504,
+        1911,
+        2662,
+        2409,
+        1858,
+        2072
+      ],
+      "EXT_PRUNE_RANDOM_MATCHED": [
+        2212,
+        1476,
+        515,
+        1235,
+        1232,
+        423,
+        1391
+      ]
+    },
+    "ground_total": [
+      10690,
+      10012,
+      6176,
+      8669,
+      7735,
+      5936,
+      6718
+    ],
+    "scoped_bd_ig_horn": [
+      [
+        20,
+        11,
+        5
+      ],
+      [
+        20,
+        10,
+        2
+      ],
+      [
+        20,
+        5,
+        8
+      ],
+      [
+        20,
+        8,
+        5
+      ],
+      [
+        20,
+        5,
+        6
+      ],
+      [
+        20,
+        6,
+        7
+      ],
+      [
+        20,
+        9,
+        4
+      ]
+    ],
+    "next_round_vops_by_arm": {
+      "RAW_ACCUMULATION": [
+        20531351,
+        3726141,
+        993191,
+        6621464,
+        643561,
+        1323226,
+        2869561
+      ],
+      "AUTO_REVISE": [
+        32235426,
+        2111940,
+        330291,
+        34002660,
+        351027,
+        902862,
+        1290690
+      ],
+      "EXT_PRUNE_MATCHED_SIZE": [
+        19183635,
+        2455570,
+        314240,
+        5496935,
+        209409,
+        807932,
+        1458681
+      ],
+      "EXT_PRUNE_RANDOM_MATCHED": [
+        9126694,
+        2483867,
+        394892,
+        2880299,
+        343339,
+        958306,
+        1778711
+      ]
+    },
+    "next_round_new_min_by_arm": {
+      "RAW_ACCUMULATION": [
+        16614,
+        1772,
+        779,
+        4999,
+        200,
+        443,
+        1739
+      ],
+      "AUTO_REVISE": [
+        31779,
+        636,
+        336,
+        22222,
+        217,
+        292,
+        1024
+      ],
+      "EXT_PRUNE_MATCHED_SIZE": [
+        20292,
+        1243,
+        313,
+        5431,
+        109,
+        199,
+        1155
+      ],
+      "EXT_PRUNE_RANDOM_MATCHED": [
+        7007,
+        861,
+        262,
+        1764,
+        142,
+        213,
+        1151
+      ]
+    },
+    "revision_vops": [
+      1106142,
+      961802,
+      77681024,
+      396443,
+      27829162,
+      31494584,
+      16925491
+    ],
+    "revision_wall_sec": [
+      11.0865,
+      2.4425,
+      16.254,
+      4.5511,
+      5.5514,
+      5.8039,
+      4.115
+    ],
+    "tool_dep_summary": [
+      {
+        "n_tools": 36,
+        "in_active_laws_count": 35,
+        "in_dormant_laws_count": 24,
+        "in_irreducible_ground_count": 36,
+        "in_dag_dep_only_count": 0,
+        "unreferenced_by_laws_count": 1
+      },
+      {
+        "n_tools": 36,
+        "in_active_laws_count": 36,
+        "in_dormant_laws_count": 23,
+        "in_irreducible_ground_count": 36,
+        "in_dag_dep_only_count": 0,
+        "unreferenced_by_laws_count": 0
+      },
+      {
+        "n_tools": 36,
+        "in_active_laws_count": 34,
+        "in_dormant_laws_count": 11,
+        "in_irreducible_ground_count": 36,
+        "in_dag_dep_only_count": 0,
+        "unreferenced_by_laws_count": 2
+      },
+      {
+        "n_tools": 36,
+        "in_active_laws_count": 36,
+        "in_dormant_laws_count": 17,
+        "in_irreducible_ground_count": 36,
+        "in_dag_dep_only_count": 0,
+        "unreferenced_by_laws_count": 0
+      },
+      {
+        "n_tools": 36,
+        "in_active_laws_count": 35,
+        "in_dormant_laws_count": 12,
+        "in_irreducible_ground_count": 36,
+        "in_dag_dep_only_count": 0,
+        "unreferenced_by_laws_count": 1
+      },
+      {
+        "n_tools": 36,
+        "in_active_laws_count": 35,
+        "in_dormant_laws_count": 15,
+        "in_irreducible_ground_count": 36,
+        "in_dag_dep_only_count": 0,
+        "unreferenced_by_laws_count": 1
+      },
+      {
+        "n_tools": 36,
+        "in_active_laws_count": 36,
+        "in_dormant_laws_count": 22,
+        "in_irreducible_ground_count": 36,
+        "in_dag_dep_only_count": 0,
+        "unreferenced_by_laws_count": 0
+      }
+    ]
+  },
+  "E3_summary_arrays": {
+    "seeds": [
+      43019,
+      43037,
+      43049,
+      43051,
+      43063,
+      43067,
+      43093
+    ],
+    "edge_class_counts": [
+      {
+        "all_edges_new": 3004,
+        "mixed_edges": 0,
+        "old_edges_only": 442
+      },
+      {
+        "all_edges_new": 2804,
+        "mixed_edges": 0,
+        "old_edges_only": 240
+      },
+      {
+        "all_edges_new": 1726,
+        "mixed_edges": 0,
+        "old_edges_only": 202
+      },
+      {
+        "all_edges_new": 2688,
+        "mixed_edges": 0,
+        "old_edges_only": 338
+      },
+      {
+        "all_edges_new": 2315,
+        "mixed_edges": 0,
+        "old_edges_only": 299
+      },
+      {
+        "all_edges_new": 2342,
+        "mixed_edges": 0,
+        "old_edges_only": 222
+      },
+      {
+        "all_edges_new": 1844,
+        "mixed_edges": 0,
+        "old_edges_only": 241
+      }
+    ],
+    "ground_sample_sizes": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "ground_joined_by_theory": {
+      "BASE_ONLY": [
+        57,
+        78,
+        50,
+        56,
+        60,
+        69,
+        59
+      ],
+      "RAW_ACCUMULATION": [
+        63,
+        82,
+        56,
+        57,
+        62,
+        72,
+        62
+      ],
+      "AUTO_REVISE": [
+        69,
+        82,
+        55,
+        58,
+        61,
+        73,
+        63
+      ],
+      "AUTO_REVISE_PLUS_DORMANT": [
+        69,
+        82,
+        55,
+        58,
+        61,
+        73,
+        63
+      ],
+      "EXT_PRUNE_MATCHED_SIZE": [
+        63,
+        81,
+        54,
+        57,
+        59,
+        72,
+        62
+      ],
+      "EXT_PRUNE_RANDOM_MATCHED": [
+        32,
+        31,
+        11,
+        23,
+        29,
+        14,
+        40
+      ]
+    },
+    "raw_minus_auto_revise_ground": [
+      -6,
+      0,
+      1,
+      -1,
+      1,
+      -1,
+      -1
+    ],
+    "auto_revise_plus_dormant_minus_active": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "law_sample_sizes": [
+      40,
+      40,
+      38,
+      37,
+      40,
+      40,
+      40
+    ],
+    "law_3val_counts_by_theory": {
+      "BASE_ONLY": [
+        {
+          "ENTAILED_VERIFIED": 12,
+          "NOT_ENTAILED_ESTABLISHED": 1,
+          "UNESTABLISHED_WITHIN_BUDGET": 27
+        },
+        {
+          "ENTAILED_VERIFIED": 7,
+          "NOT_ENTAILED_ESTABLISHED": 0,
+          "UNESTABLISHED_WITHIN_BUDGET": 33
+        },
+        {
+          "ENTAILED_VERIFIED": 18,
+          "NOT_ENTAILED_ESTABLISHED": 7,
+          "UNESTABLISHED_WITHIN_BUDGET": 13
+        },
+        {
+          "ENTAILED_VERIFIED": 5,
+          "NOT_ENTAILED_ESTABLISHED": 1,
+          "UNESTABLISHED_WITHIN_BUDGET": 31
+        },
+        {
+          "ENTAILED_VERIFIED": 5,
+          "NOT_ENTAILED_ESTABLISHED": 3,
+          "UNESTABLISHED_WITHIN_BUDGET": 32
+        },
+        {
+          "ENTAILED_VERIFIED": 16,
+          "NOT_ENTAILED_ESTABLISHED": 1,
+          "UNESTABLISHED_WITHIN_BUDGET": 23
+        },
+        {
+          "ENTAILED_VERIFIED": 7,
+          "NOT_ENTAILED_ESTABLISHED": 1,
+          "UNESTABLISHED_WITHIN_BUDGET": 32
+        }
+      ],
+      "RAW_ACCUMULATION": [
+        {
+          "ENTAILED_VERIFIED": 27,
+          "NOT_ENTAILED_ESTABLISHED": 1,
+          "UNESTABLISHED_WITHIN_BUDGET": 12
+        },
+        {
+          "ENTAILED_VERIFIED": 11,
+          "NOT_ENTAILED_ESTABLISHED": 0,
+          "UNESTABLISHED_WITHIN_BUDGET": 29
+        },
+        {
+          "ENTAILED_VERIFIED": 22,
+          "NOT_ENTAILED_ESTABLISHED": 4,
+          "UNESTABLISHED_WITHIN_BUDGET": 12
+        },
+        {
+          "ENTAILED_VERIFIED": 13,
+          "NOT_ENTAILED_ESTABLISHED": 0,
+          "UNESTABLISHED_WITHIN_BUDGET": 24
+        },
+        {
+          "ENTAILED_VERIFIED": 8,
+          "NOT_ENTAILED_ESTABLISHED": 3,
+          "UNESTABLISHED_WITHIN_BUDGET": 29
+        },
+        {
+          "ENTAILED_VERIFIED": 19,
+          "NOT_ENTAILED_ESTABLISHED": 1,
+          "UNESTABLISHED_WITHIN_BUDGET": 20
+        },
+        {
+          "ENTAILED_VERIFIED": 22,
+          "NOT_ENTAILED_ESTABLISHED": 0,
+          "UNESTABLISHED_WITHIN_BUDGET": 18
+        }
+      ],
+      "AUTO_REVISE": [
+        {
+          "ENTAILED_VERIFIED": 30,
+          "NOT_ENTAILED_ESTABLISHED": 1,
+          "UNESTABLISHED_WITHIN_BUDGET": 9
+        },
+        {
+          "ENTAILED_VERIFIED": 11,
+          "NOT_ENTAILED_ESTABLISHED": 0,
+          "UNESTABLISHED_WITHIN_BUDGET": 29
+        },
+        {
+          "ENTAILED_VERIFIED": 22,
+          "NOT_ENTAILED_ESTABLISHED": 4,
+          "UNESTABLISHED_WITHIN_BUDGET": 12
+        },
+        {
+          "ENTAILED_VERIFIED": 14,
+          "NOT_ENTAILED_ESTABLISHED": 0,
+          "UNESTABLISHED_WITHIN_BUDGET": 23
+        },
+        {
+          "ENTAILED_VERIFIED": 8,
+          "NOT_ENTAILED_ESTABLISHED": 3,
+          "UNESTABLISHED_WITHIN_BUDGET": 29
+        },
+        {
+          "ENTAILED_VERIFIED": 20,
+          "NOT_ENTAILED_ESTABLISHED": 1,
+          "UNESTABLISHED_WITHIN_BUDGET": 19
+        },
+        {
+          "ENTAILED_VERIFIED": 23,
+          "NOT_ENTAILED_ESTABLISHED": 0,
+          "UNESTABLISHED_WITHIN_BUDGET": 17
+        }
+      ],
+      "EXT_PRUNE_MATCHED_SIZE": [
+        {
+          "ENTAILED_VERIFIED": 27,
+          "NOT_ENTAILED_ESTABLISHED": 1,
+          "UNESTABLISHED_WITHIN_BUDGET": 12
+        },
+        {
+          "ENTAILED_VERIFIED": 10,
+          "NOT_ENTAILED_ESTABLISHED": 0,
+          "UNESTABLISHED_WITHIN_BUDGET": 30
+        },
+        {
+          "ENTAILED_VERIFIED": 22,
+          "NOT_ENTAILED_ESTABLISHED": 4,
+          "UNESTABLISHED_WITHIN_BUDGET": 12
+        },
+        {
+          "ENTAILED_VERIFIED": 13,
+          "NOT_ENTAILED_ESTABLISHED": 0,
+          "UNESTABLISHED_WITHIN_BUDGET": 24
+        },
+        {
+          "ENTAILED_VERIFIED": 8,
+          "NOT_ENTAILED_ESTABLISHED": 3,
+          "UNESTABLISHED_WITHIN_BUDGET": 29
+        },
+        {
+          "ENTAILED_VERIFIED": 17,
+          "NOT_ENTAILED_ESTABLISHED": 1,
+          "UNESTABLISHED_WITHIN_BUDGET": 22
+        },
+        {
+          "ENTAILED_VERIFIED": 22,
+          "NOT_ENTAILED_ESTABLISHED": 0,
+          "UNESTABLISHED_WITHIN_BUDGET": 18
+        }
+      ],
+      "EXT_PRUNE_RANDOM_MATCHED": [
+        {
+          "ENTAILED_VERIFIED": 15,
+          "NOT_ENTAILED_ESTABLISHED": 1,
+          "UNESTABLISHED_WITHIN_BUDGET": 24
+        },
+        {
+          "ENTAILED_VERIFIED": 6,
+          "NOT_ENTAILED_ESTABLISHED": 5,
+          "UNESTABLISHED_WITHIN_BUDGET": 29
+        },
+        {
+          "ENTAILED_VERIFIED": 5,
+          "NOT_ENTAILED_ESTABLISHED": 5,
+          "UNESTABLISHED_WITHIN_BUDGET": 28
+        },
+        {
+          "ENTAILED_VERIFIED": 2,
+          "NOT_ENTAILED_ESTABLISHED": 0,
+          "UNESTABLISHED_WITHIN_BUDGET": 35
+        },
+        {
+          "ENTAILED_VERIFIED": 3,
+          "NOT_ENTAILED_ESTABLISHED": 6,
+          "UNESTABLISHED_WITHIN_BUDGET": 31
+        },
+        {
+          "ENTAILED_VERIFIED": 11,
+          "NOT_ENTAILED_ESTABLISHED": 8,
+          "UNESTABLISHED_WITHIN_BUDGET": 21
+        },
+        {
+          "ENTAILED_VERIFIED": 14,
+          "NOT_ENTAILED_ESTABLISHED": 0,
+          "UNESTABLISHED_WITHIN_BUDGET": 26
+        }
+      ]
+    }
+  },
+  "E4_arm_arrays": {
+    "discovered_unique": {
+      "NO_FEEDBACK": [
+        4760,
+        5063,
+        3164,
+        4319,
+        3594,
+        3578,
+        3931
+      ],
+      "ENDO_FRESH": [
+        5048,
+        5273,
+        3828,
+        3711,
+        2914,
+        3740,
+        4507
+      ],
+      "ENDO_CARRY_RAW": [
+        5140,
+        5136,
+        3887,
+        3687,
+        2940,
+        3607,
+        4438
+      ],
+      "ENDO_CARRY_REVISE": [
+        5317,
+        5124,
+        4219,
+        4208,
+        3349,
+        3527,
+        4239
+      ],
+      "ENDO_CARRY_YOKED_SIZE": [
+        5231,
+        5053,
+        3944,
+        3711,
+        2977,
+        3606,
+        4389
+      ]
+    },
+    "p20_active_carried_count": {
+      "NO_FEEDBACK": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ENDO_FRESH": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ENDO_CARRY_RAW": [
+        41633,
+        11598,
+        7810,
+        2357,
+        1694,
+        1591,
+        5710
+      ],
+      "ENDO_CARRY_REVISE": [
+        26999,
+        7408,
+        7936,
+        779,
+        900,
+        904,
+        2770
+      ],
+      "ENDO_CARRY_YOKED_SIZE": [
+        25820,
+        7408,
+        7329,
+        779,
+        900,
+        904,
+        2770
+      ]
+    },
+    "p24_active_carried_count": {
+      "NO_FEEDBACK": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ENDO_FRESH": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ENDO_CARRY_RAW": [
+        90593,
+        45244,
+        22923,
+        6390,
+        3200,
+        4507,
+        10653
+      ],
+      "ENDO_CARRY_REVISE": [
+        72758,
+        16829,
+        32949,
+        1257,
+        1615,
+        2568,
+        6742
+      ],
+      "ENDO_CARRY_YOKED_SIZE": [
+        72758,
+        16829,
+        21568,
+        1257,
+        1615,
+        2568,
+        6742
+      ]
+    },
+    "peak_active_carried_count": {
+      "NO_FEEDBACK": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ENDO_FRESH": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ENDO_CARRY_RAW": [
+        90593,
+        45244,
+        22923,
+        6390,
+        3200,
+        4507,
+        10653
+      ],
+      "ENDO_CARRY_REVISE": [
+        72758,
+        16829,
+        32949,
+        1257,
+        1615,
+        2568,
+        6742
+      ],
+      "ENDO_CARRY_YOKED_SIZE": [
+        72758,
+        16829,
+        21568,
+        1257,
+        1615,
+        2568,
+        6742
+      ]
+    },
+    "total_verifier_db_ops_incl_revision": {
+      "NO_FEEDBACK": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ENDO_FRESH": [
+        5898624,
+        4906438,
+        4279118,
+        1839254,
+        7133610,
+        9124815,
+        5156499
+      ],
+      "ENDO_CARRY_RAW": [
+        185228703,
+        59433861,
+        81144774,
+        11908992,
+        19957694,
+        34417716,
+        32972817
+      ],
+      "ENDO_CARRY_REVISE": [
+        312712467,
+        75663744,
+        119337180,
+        10135821,
+        8470727,
+        17756346,
+        34293091
+      ],
+      "ENDO_CARRY_YOKED_SIZE": [
+        189373733,
+        98331556,
+        31392983,
+        9180063,
+        12274848,
+        17931165,
+        14906162
+      ]
+    },
+    "total_theory_plus_revision_wall_sec": {
+      "NO_FEEDBACK": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ENDO_FRESH": [
+        12.8032,
+        15.2735,
+        6.9655,
+        5.6987,
+        14.6928,
+        7.3287,
+        16.0096
+      ],
+      "ENDO_CARRY_RAW": [
+        141.7668,
+        63.6318,
+        59.4364,
+        21.6546,
+        11.9379,
+        23.8308,
+        24.1111
+      ],
+      "ENDO_CARRY_REVISE": [
+        686.0268,
+        138.626,
+        219.1011,
+        11.2466,
+        20.0745,
+        14.6334,
+        52.0474
+      ],
+      "ENDO_CARRY_YOKED_SIZE": [
+        129.28,
+        89.1746,
+        42.2569,
+        10.6295,
+        9.5928,
+        11.2124,
+        15.6647
+      ]
+    },
+    "online_law_hits": {
+      "NO_FEEDBACK": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ENDO_FRESH": [
+        1936,
+        1941,
+        1246,
+        985,
+        438,
+        1037,
+        1121
+      ],
+      "ENDO_CARRY_RAW": [
+        2178,
+        2030,
+        1406,
+        919,
+        431,
+        998,
+        1170
+      ],
+      "ENDO_CARRY_REVISE": [
+        2456,
+        2337,
+        2075,
+        1495,
+        955,
+        1025,
+        1204
+      ],
+      "ENDO_CARRY_YOKED_SIZE": [
+        2142,
+        1881,
+        1289,
+        896,
+        447,
+        995,
+        1106
+      ]
+    },
+    "derived_or_revised_law_trace_hits": {
+      "NO_FEEDBACK": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ENDO_FRESH": [
+        141,
+        135,
+        103,
+        67,
+        54,
+        112,
+        81
+      ],
+      "ENDO_CARRY_RAW": [
+        334,
+        239,
+        253,
+        121,
+        92,
+        147,
+        191
+      ],
+      "ENDO_CARRY_REVISE": [
+        1025,
+        570,
+        718,
+        231,
+        183,
+        168,
+        267
+      ],
+      "ENDO_CARRY_YOKED_SIZE": [
+        301,
+        284,
+        226,
+        109,
+        78,
+        136,
+        150
+      ]
+    },
+    "online_law_evals_saved": {
+      "NO_FEEDBACK": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ENDO_FRESH": [
+        1623,
+        1666,
+        1033,
+        794,
+        348,
+        823,
+        920
+      ],
+      "ENDO_CARRY_RAW": [
+        1796,
+        1727,
+        1122,
+        735,
+        348,
+        787,
+        969
+      ],
+      "ENDO_CARRY_REVISE": [
+        1775,
+        1872,
+        1599,
+        1209,
+        779,
+        810,
+        942
+      ],
+      "ENDO_CARRY_YOKED_SIZE": [
+        1769,
+        1582,
+        1068,
+        730,
+        357,
+        794,
+        883
+      ]
+    },
+    "p24_mean_active_law_size": {
+      "NO_FEEDBACK": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ENDO_FRESH": [
+        11.2714,
+        11.4979,
+        11.2948,
+        10.5469,
+        11.2799,
+        11.9474,
+        10.1875
+      ],
+      "ENDO_CARRY_RAW": [
+        16.0176,
+        15.6199,
+        14.8065,
+        14.9399,
+        13.8287,
+        13.0699,
+        14.4179
+      ],
+      "ENDO_CARRY_REVISE": [
+        14.5327,
+        14.0869,
+        14.4566,
+        10.035,
+        11.5059,
+        11.095,
+        12.6274
+      ],
+      "ENDO_CARRY_YOKED_SIZE": [
+        15.6731,
+        14.3257,
+        14.5424,
+        10.7892,
+        11.3734,
+        11.7741,
+        14.073
+      ]
+    },
+    "p24_multivar_law_share": {
+      "NO_FEEDBACK": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ENDO_FRESH": [
+        0.048485,
+        0.036061,
+        0.055993,
+        0.052464,
+        0.081522,
+        0.048246,
+        0.035
+      ],
+      "ENDO_CARRY_RAW": [
+        0.064597,
+        0.052029,
+        0.051215,
+        0.088106,
+        0.085,
+        0.065232,
+        0.094809
+      ],
+      "ENDO_CARRY_REVISE": [
+        0.025069,
+        0.016638,
+        0.047983,
+        0.017502,
+        0.017337,
+        0.022975,
+        0.028775
+      ],
+      "ENDO_CARRY_YOKED_SIZE": [
+        0.032106,
+        0.027453,
+        0.059394,
+        0.023071,
+        0.092879,
+        0.064642,
+        0.049095
+      ]
+    }
+  },
+  "E4_pairwise_wilcoxon": {
+    "discovered_unique": {
+      "NO_FEEDBACK": {
+        "ENDO_FRESH": {
+          "p_gt": 0.65625,
+          "wins": 2,
+          "ties": 0,
+          "losses": 5,
+          "mean_diff": -87.428571
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.7109375,
+          "wins": 2,
+          "ties": 0,
+          "losses": 5,
+          "mean_diff": -60.857143
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.8515625,
+          "wins": 3,
+          "ties": 0,
+          "losses": 4,
+          "mean_diff": -224.857143
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.65625,
+          "wins": 3,
+          "ties": 0,
+          "losses": 4,
+          "mean_diff": -71.714286
+        }
+      },
+      "ENDO_FRESH": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.40625,
+          "wins": 5,
+          "ties": 0,
+          "losses": 2,
+          "mean_diff": 87.428571
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.2890625,
+          "wins": 4,
+          "ties": 0,
+          "losses": 3,
+          "mean_diff": 26.571429
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.921875,
+          "wins": 3,
+          "ties": 0,
+          "losses": 4,
+          "mean_diff": -137.428571
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.34375,
+          "wins": 3,
+          "ties": 1,
+          "losses": 3,
+          "mean_diff": 15.714286
+        }
+      },
+      "ENDO_CARRY_RAW": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.34375,
+          "wins": 5,
+          "ties": 0,
+          "losses": 2,
+          "mean_diff": 60.857143
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.765625,
+          "wins": 3,
+          "ties": 0,
+          "losses": 4,
+          "mean_diff": -26.571429
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.890625,
+          "wins": 3,
+          "ties": 0,
+          "losses": 4,
+          "mean_diff": -164.0
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.7109375,
+          "wins": 3,
+          "ties": 0,
+          "losses": 4,
+          "mean_diff": -10.857143
+        }
+      },
+      "ENDO_CARRY_REVISE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.1875,
+          "wins": 4,
+          "ties": 0,
+          "losses": 3,
+          "mean_diff": 224.857143
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.109375,
+          "wins": 4,
+          "ties": 0,
+          "losses": 3,
+          "mean_diff": 137.428571
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.1484375,
+          "wins": 4,
+          "ties": 0,
+          "losses": 3,
+          "mean_diff": 164.0
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.109375,
+          "wins": 5,
+          "ties": 0,
+          "losses": 2,
+          "mean_diff": 153.142857
+        }
+      },
+      "ENDO_CARRY_YOKED_SIZE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.40625,
+          "wins": 4,
+          "ties": 0,
+          "losses": 3,
+          "mean_diff": 71.714286
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.71875,
+          "wins": 3,
+          "ties": 1,
+          "losses": 3,
+          "mean_diff": -15.714286
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.34375,
+          "wins": 4,
+          "ties": 0,
+          "losses": 3,
+          "mean_diff": 10.857143
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.921875,
+          "wins": 2,
+          "ties": 0,
+          "losses": 5,
+          "mean_diff": -153.142857
+        }
+      }
+    },
+    "p20_active_carried_count": {
+      "NO_FEEDBACK": {
+        "ENDO_FRESH": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 7,
+          "losses": 0,
+          "mean_diff": 0.0
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -10341.857143
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -6813.714286
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -6558.571429
+        }
+      },
+      "ENDO_FRESH": {
+        "NO_FEEDBACK": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 7,
+          "losses": 0,
+          "mean_diff": 0.0
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -10341.857143
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -6813.714286
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -6558.571429
+        }
+      },
+      "ENDO_CARRY_RAW": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 10341.857143
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 10341.857143
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.015625,
+          "wins": 6,
+          "ties": 0,
+          "losses": 1,
+          "mean_diff": 3528.142857
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 3783.285714
+        }
+      },
+      "ENDO_CARRY_REVISE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 6813.714286
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 6813.714286
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.9921875,
+          "wins": 1,
+          "ties": 0,
+          "losses": 6,
+          "mean_diff": -3528.142857
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.25,
+          "wins": 2,
+          "ties": 5,
+          "losses": 0,
+          "mean_diff": 255.142857
+        }
+      },
+      "ENDO_CARRY_YOKED_SIZE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 6558.571429
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 6558.571429
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -3783.285714
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 5,
+          "losses": 2,
+          "mean_diff": -255.142857
+        }
+      }
+    },
+    "p24_active_carried_count": {
+      "NO_FEEDBACK": {
+        "ENDO_FRESH": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 7,
+          "losses": 0,
+          "mean_diff": 0.0
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -26215.714286
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -19245.428571
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -17619.571429
+        }
+      },
+      "ENDO_FRESH": {
+        "NO_FEEDBACK": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 7,
+          "losses": 0,
+          "mean_diff": 0.0
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -26215.714286
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -19245.428571
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -17619.571429
+        }
+      },
+      "ENDO_CARRY_RAW": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 26215.714286
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 26215.714286
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.078125,
+          "wins": 6,
+          "ties": 0,
+          "losses": 1,
+          "mean_diff": 6970.285714
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 8596.142857
+        }
+      },
+      "ENDO_CARRY_REVISE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 19245.428571
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 19245.428571
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.9453125,
+          "wins": 1,
+          "ties": 0,
+          "losses": 6,
+          "mean_diff": -6970.285714
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.5,
+          "wins": 1,
+          "ties": 6,
+          "losses": 0,
+          "mean_diff": 1625.857143
+        }
+      },
+      "ENDO_CARRY_YOKED_SIZE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 17619.571429
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 17619.571429
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -8596.142857
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 6,
+          "losses": 1,
+          "mean_diff": -1625.857143
+        }
+      }
+    },
+    "peak_active_carried_count": {
+      "NO_FEEDBACK": {
+        "ENDO_FRESH": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 7,
+          "losses": 0,
+          "mean_diff": 0.0
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -26215.714286
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -19245.428571
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -17619.571429
+        }
+      },
+      "ENDO_FRESH": {
+        "NO_FEEDBACK": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 7,
+          "losses": 0,
+          "mean_diff": 0.0
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -26215.714286
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -19245.428571
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -17619.571429
+        }
+      },
+      "ENDO_CARRY_RAW": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 26215.714286
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 26215.714286
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.078125,
+          "wins": 6,
+          "ties": 0,
+          "losses": 1,
+          "mean_diff": 6970.285714
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 8596.142857
+        }
+      },
+      "ENDO_CARRY_REVISE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 19245.428571
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 19245.428571
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.9453125,
+          "wins": 1,
+          "ties": 0,
+          "losses": 6,
+          "mean_diff": -6970.285714
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.5,
+          "wins": 1,
+          "ties": 6,
+          "losses": 0,
+          "mean_diff": 1625.857143
+        }
+      },
+      "ENDO_CARRY_YOKED_SIZE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 17619.571429
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 17619.571429
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -8596.142857
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 6,
+          "losses": 1,
+          "mean_diff": -1625.857143
+        }
+      }
+    },
+    "total_verifier_db_ops_incl_revision": {
+      "NO_FEEDBACK": {
+        "ENDO_FRESH": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -5476908.285714
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -60723508.142857
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -82624196.571429
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -53341501.428571
+        }
+      },
+      "ENDO_FRESH": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 5476908.285714
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -55246599.857143
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -77147288.285714
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -47864593.142857
+        }
+      },
+      "ENDO_CARRY_RAW": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 60723508.142857
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 55246599.857143
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.765625,
+          "wins": 3,
+          "ties": 0,
+          "losses": 4,
+          "mean_diff": -21900688.428571
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.1875,
+          "wins": 5,
+          "ties": 0,
+          "losses": 2,
+          "mean_diff": 7382006.714286
+        }
+      },
+      "ENDO_CARRY_REVISE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 82624196.571429
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 77147288.285714
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.2890625,
+          "wins": 4,
+          "ties": 0,
+          "losses": 3,
+          "mean_diff": 21900688.428571
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.234375,
+          "wins": 4,
+          "ties": 0,
+          "losses": 3,
+          "mean_diff": 29282695.142857
+        }
+      },
+      "ENDO_CARRY_YOKED_SIZE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 53341501.428571
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 47864593.142857
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.8515625,
+          "wins": 2,
+          "ties": 0,
+          "losses": 5,
+          "mean_diff": -7382006.714286
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.8125,
+          "wins": 3,
+          "ties": 0,
+          "losses": 4,
+          "mean_diff": -29282695.142857
+        }
+      }
+    },
+    "total_theory_plus_revision_wall_sec": {
+      "NO_FEEDBACK": {
+        "ENDO_FRESH": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -11.253143
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -49.481343
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -163.107971
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -43.972986
+        }
+      },
+      "ENDO_FRESH": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 11.253143
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.9921875,
+          "wins": 1,
+          "ties": 0,
+          "losses": 6,
+          "mean_diff": -38.2282
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -151.854829
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.9453125,
+          "wins": 2,
+          "ties": 0,
+          "losses": 5,
+          "mean_diff": -32.719843
+        }
+      },
+      "ENDO_CARRY_RAW": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 49.481343
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.015625,
+          "wins": 6,
+          "ties": 0,
+          "losses": 1,
+          "mean_diff": 38.2282
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.9453125,
+          "wins": 2,
+          "ties": 0,
+          "losses": 5,
+          "mean_diff": -113.626629
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.1484375,
+          "wins": 6,
+          "ties": 0,
+          "losses": 1,
+          "mean_diff": 5.508357
+        }
+      },
+      "ENDO_CARRY_REVISE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 163.107971
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 151.854829
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.078125,
+          "wins": 5,
+          "ties": 0,
+          "losses": 2,
+          "mean_diff": 113.626629
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 119.134986
+        }
+      },
+      "ENDO_CARRY_YOKED_SIZE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 43.972986
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.078125,
+          "wins": 5,
+          "ties": 0,
+          "losses": 2,
+          "mean_diff": 32.719843
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.890625,
+          "wins": 1,
+          "ties": 0,
+          "losses": 6,
+          "mean_diff": -5.508357
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -119.134986
+        }
+      }
+    },
+    "online_law_hits": {
+      "NO_FEEDBACK": {
+        "ENDO_FRESH": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -1243.428571
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -1304.571429
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -1649.571429
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -1250.857143
+        }
+      },
+      "ENDO_FRESH": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 1243.428571
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.890625,
+          "wins": 3,
+          "ties": 0,
+          "losses": 4,
+          "mean_diff": -61.142857
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.9921875,
+          "wins": 1,
+          "ties": 0,
+          "losses": 6,
+          "mean_diff": -406.142857
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.40625,
+          "wins": 4,
+          "ties": 0,
+          "losses": 3,
+          "mean_diff": -7.428571
+        }
+      },
+      "ENDO_CARRY_RAW": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 1304.571429
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.1484375,
+          "wins": 4,
+          "ties": 0,
+          "losses": 3,
+          "mean_diff": 61.142857
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -345.0
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.0234375,
+          "wins": 6,
+          "ties": 0,
+          "losses": 1,
+          "mean_diff": 53.714286
+        }
+      },
+      "ENDO_CARRY_REVISE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 1649.571429
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.015625,
+          "wins": 6,
+          "ties": 0,
+          "losses": 1,
+          "mean_diff": 406.142857
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 345.0
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 398.714286
+        }
+      },
+      "ENDO_CARRY_YOKED_SIZE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 1250.857143
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.65625,
+          "wins": 3,
+          "ties": 0,
+          "losses": 4,
+          "mean_diff": 7.428571
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.984375,
+          "wins": 1,
+          "ties": 0,
+          "losses": 6,
+          "mean_diff": -53.714286
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -398.714286
+        }
+      }
+    },
+    "derived_or_revised_law_trace_hits": {
+      "NO_FEEDBACK": {
+        "ENDO_FRESH": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -99.0
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -196.714286
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -451.714286
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -183.428571
+        }
+      },
+      "ENDO_FRESH": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 99.0
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -97.714286
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -352.714286
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -84.428571
+        }
+      },
+      "ENDO_CARRY_RAW": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 196.714286
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 97.714286
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -255.0
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.1484375,
+          "wins": 6,
+          "ties": 0,
+          "losses": 1,
+          "mean_diff": 13.285714
+        }
+      },
+      "ENDO_CARRY_REVISE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 451.714286
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 352.714286
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 255.0
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 268.285714
+        }
+      },
+      "ENDO_CARRY_YOKED_SIZE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 183.428571
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 84.428571
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.890625,
+          "wins": 1,
+          "ties": 0,
+          "losses": 6,
+          "mean_diff": -13.285714
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -268.285714
+        }
+      }
+    },
+    "online_law_evals_saved": {
+      "NO_FEEDBACK": {
+        "ENDO_FRESH": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -1029.571429
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -1069.142857
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -1283.714286
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -1026.142857
+        }
+      },
+      "ENDO_FRESH": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 1029.571429
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.921875,
+          "wins": 2,
+          "ties": 1,
+          "losses": 4,
+          "mean_diff": -39.571429
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.9921875,
+          "wins": 1,
+          "ties": 0,
+          "losses": 6,
+          "mean_diff": -254.142857
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.34375,
+          "wins": 4,
+          "ties": 0,
+          "losses": 3,
+          "mean_diff": 3.428571
+        }
+      },
+      "ENDO_CARRY_RAW": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 1069.142857
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.109375,
+          "wins": 4,
+          "ties": 1,
+          "losses": 2,
+          "mean_diff": 39.571429
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.9609375,
+          "wins": 2,
+          "ties": 0,
+          "losses": 5,
+          "mean_diff": -214.571429
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.078125,
+          "wins": 5,
+          "ties": 0,
+          "losses": 2,
+          "mean_diff": 43.0
+        }
+      },
+      "ENDO_CARRY_REVISE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 1283.714286
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.015625,
+          "wins": 6,
+          "ties": 0,
+          "losses": 1,
+          "mean_diff": 254.142857
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.0546875,
+          "wins": 5,
+          "ties": 0,
+          "losses": 2,
+          "mean_diff": 214.571429
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 257.571429
+        }
+      },
+      "ENDO_CARRY_YOKED_SIZE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 1026.142857
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.7109375,
+          "wins": 3,
+          "ties": 0,
+          "losses": 4,
+          "mean_diff": -3.428571
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.9453125,
+          "wins": 2,
+          "ties": 0,
+          "losses": 5,
+          "mean_diff": -43.0
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -257.571429
+        }
+      }
+    },
+    "p24_mean_active_law_size": {
+      "NO_FEEDBACK": {
+        "ENDO_FRESH": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -11.146543
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -14.671486
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -12.619929
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -13.221557
+        }
+      },
+      "ENDO_FRESH": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 11.146543
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -3.524943
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.9453125,
+          "wins": 2,
+          "ties": 0,
+          "losses": 5,
+          "mean_diff": -1.473386
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.984375,
+          "wins": 1,
+          "ties": 0,
+          "losses": 6,
+          "mean_diff": -2.075014
+        }
+      },
+      "ENDO_CARRY_RAW": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 14.671486
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 3.524943
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 2.051557
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 1.449929
+        }
+      },
+      "ENDO_CARRY_REVISE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 12.619929
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.078125,
+          "wins": 5,
+          "ties": 0,
+          "losses": 2,
+          "mean_diff": 1.473386
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -2.051557
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.984375,
+          "wins": 1,
+          "ties": 0,
+          "losses": 6,
+          "mean_diff": -0.601629
+        }
+      },
+      "ENDO_CARRY_YOKED_SIZE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 13.221557
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0234375,
+          "wins": 6,
+          "ties": 0,
+          "losses": 1,
+          "mean_diff": 2.075014
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -1.449929
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.0234375,
+          "wins": 6,
+          "ties": 0,
+          "losses": 1,
+          "mean_diff": 0.601629
+        }
+      }
+    },
+    "p24_multivar_law_share": {
+      "NO_FEEDBACK": {
+        "ENDO_FRESH": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -0.05111
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -0.07157
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -0.025183
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -0.049806
+        }
+      },
+      "ENDO_FRESH": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 0.05111
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.984375,
+          "wins": 1,
+          "ties": 0,
+          "losses": 6,
+          "mean_diff": -0.02046
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 0.025927
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.53125,
+          "wins": 3,
+          "ties": 0,
+          "losses": 4,
+          "mean_diff": 0.001304
+        }
+      },
+      "ENDO_CARRY_RAW": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 0.07157
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.0234375,
+          "wins": 6,
+          "ties": 0,
+          "losses": 1,
+          "mean_diff": 0.02046
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 0.046387
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 0.078125,
+          "wins": 5,
+          "ties": 0,
+          "losses": 2,
+          "mean_diff": 0.021764
+        }
+      },
+      "ENDO_CARRY_REVISE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 0.025183
+        },
+        "ENDO_FRESH": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -0.025927
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -0.046387
+        },
+        "ENDO_CARRY_YOKED_SIZE": {
+          "p_gt": 1.0,
+          "wins": 0,
+          "ties": 0,
+          "losses": 7,
+          "mean_diff": -0.024623
+        }
+      },
+      "ENDO_CARRY_YOKED_SIZE": {
+        "NO_FEEDBACK": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 0.049806
+        },
+        "ENDO_FRESH": {
+          "p_gt": 0.53125,
+          "wins": 4,
+          "ties": 0,
+          "losses": 3,
+          "mean_diff": -0.001304
+        },
+        "ENDO_CARRY_RAW": {
+          "p_gt": 0.9453125,
+          "wins": 2,
+          "ties": 0,
+          "losses": 5,
+          "mean_diff": -0.021764
+        },
+        "ENDO_CARRY_REVISE": {
+          "p_gt": 0.0078125,
+          "wins": 7,
+          "ties": 0,
+          "losses": 0,
+          "mean_diff": 0.024623
+        }
+      }
+    }
+  },
+  "E4_revise_per_cycle_diagnostics": {
+    "43019": {
+      "summary_counts": [
+        {
+          "maintain": 42,
+          "delete": 8,
+          "modify": 7,
+          "deactivate": 1,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 12
+        },
+        {
+          "maintain": 203,
+          "delete": 61,
+          "modify": 62,
+          "deactivate": 23,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 1,
+          "phase2_deferred_budget": 23,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 140
+        },
+        {
+          "maintain": 862,
+          "delete": 579,
+          "modify": 447,
+          "deactivate": 39,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 5,
+          "phase2_deferred_budget": 944,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 118
+        },
+        {
+          "maintain": 4353,
+          "delete": 5657,
+          "modify": 3499,
+          "deactivate": 47,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 13,
+          "phase2_deferred_budget": 7333,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 23
+        },
+        {
+          "maintain": 17128,
+          "delete": 32228,
+          "modify": 10442,
+          "deactivate": 26,
+          "reactivate": 0,
+          "dormant_keep": 5,
+          "dormant_already_present": 31,
+          "phase2_deferred_budget": 26670,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 9
+        },
+        {
+          "maintain": 57638,
+          "delete": 146809,
+          "modify": 16712,
+          "deactivate": 13,
+          "reactivate": 0,
+          "dormant_keep": 8,
+          "dormant_already_present": 19,
+          "phase2_deferred_budget": 72360,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 8
+        }
+      ],
+      "action_counts": [
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 1,
+          "DELETE_ENTAILED_SHORT": 8,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 12,
+          "MODIFY_BAL_TO_SR": 2,
+          "MODIFY_SR_TO_SR": 5
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 23,
+          "DELETE_ENTAILED_SHORT": 37,
+          "DELETE_EQUIVALENT": 10,
+          "DELETE_JOINABLE": 14,
+          "DORMANT_ALREADY_PRESENT": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 140,
+          "MODIFY_BAL_TO_SR": 13,
+          "MODIFY_SR_TO_BAL": 5,
+          "MODIFY_SR_TO_SR": 44
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 39,
+          "DELETE_ENTAILED_SHORT": 43,
+          "DELETE_EQUIVALENT": 293,
+          "DELETE_JOINABLE": 227,
+          "DORMANT_ALREADY_PRESENT": 5,
+          "DORMANT_DELETE_NOW_SHORT": 16,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 2,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 118,
+          "MODIFY_BAL_TO_BAL": 10,
+          "MODIFY_BAL_TO_SR": 103,
+          "MODIFY_SR_TO_BAL": 96,
+          "MODIFY_SR_TO_SR": 238
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 47,
+          "DELETE_ENTAILED_SHORT": 130,
+          "DELETE_EQUIVALENT": 3312,
+          "DELETE_JOINABLE": 2208,
+          "DORMANT_ALREADY_PRESENT": 13,
+          "DORMANT_DELETE_NOW_SHORT": 7,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 19,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 23,
+          "MODIFY_BAL_TO_BAL": 143,
+          "MODIFY_BAL_TO_SR": 1255,
+          "MODIFY_SR_TO_BAL": 455,
+          "MODIFY_SR_TO_SR": 1646
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 26,
+          "DELETE_ENTAILED_SHORT": 165,
+          "DELETE_EQUIVALENT": 22798,
+          "DELETE_JOINABLE": 9261,
+          "DORMANT_ALREADY_PRESENT": 31,
+          "DORMANT_DELETE_NOW_SHORT": 4,
+          "DORMANT_KEEP": 5,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 7,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 9,
+          "MODIFY_BAL_TO_BAL": 563,
+          "MODIFY_BAL_TO_SR": 3900,
+          "MODIFY_SR_TO_BAL": 1784,
+          "MODIFY_SR_TO_SR": 4195
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 13,
+          "DELETE_ENTAILED_SHORT": 179,
+          "DELETE_EQUIVALENT": 104401,
+          "DELETE_JOINABLE": 42227,
+          "DORMANT_ALREADY_PRESENT": 19,
+          "DORMANT_DELETE_NOW_SHORT": 2,
+          "DORMANT_KEEP": 8,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 2,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 8,
+          "MODIFY_BAL_TO_BAL": 533,
+          "MODIFY_BAL_TO_SR": 5704,
+          "MODIFY_SR_TO_BAL": 3785,
+          "MODIFY_SR_TO_SR": 6690
+        }
+      ],
+      "rederived_after_delete": [
+        0,
+        7,
+        43,
+        342,
+        2402,
+        13188
+      ],
+      "audit_json_bytes": 166238296,
+      "derived_only_hits": 1011,
+      "revised_only_hits": 625,
+      "derived_or_revised_hits": 1025,
+      "endo_vops": 296484673,
+      "rev_vops": 16227794,
+      "p24_dormant": 21
+    },
+    "43037": {
+      "summary_counts": [
+        {
+          "maintain": 32,
+          "delete": 7,
+          "modify": 4,
+          "deactivate": 1,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 5
+        },
+        {
+          "maintain": 164,
+          "delete": 55,
+          "modify": 27,
+          "deactivate": 15,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 84
+        },
+        {
+          "maintain": 472,
+          "delete": 369,
+          "modify": 311,
+          "deactivate": 21,
+          "reactivate": 0,
+          "dormant_keep": 12,
+          "dormant_already_present": 1,
+          "phase2_deferred_budget": 449,
+          "phase2_maintain_shortcut": 1,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 48
+        },
+        {
+          "maintain": 1462,
+          "delete": 897,
+          "modify": 629,
+          "deactivate": 41,
+          "reactivate": 0,
+          "dormant_keep": 2,
+          "dormant_already_present": 16,
+          "phase2_deferred_budget": 1727,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 23
+        },
+        {
+          "maintain": 4759,
+          "delete": 9560,
+          "modify": 2712,
+          "deactivate": 12,
+          "reactivate": 0,
+          "dormant_keep": 11,
+          "dormant_already_present": 24,
+          "phase2_deferred_budget": 7064,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 33
+        },
+        {
+          "maintain": 13049,
+          "delete": 24656,
+          "modify": 4032,
+          "deactivate": 11,
+          "reactivate": 0,
+          "dormant_keep": 11,
+          "dormant_already_present": 12,
+          "phase2_deferred_budget": 16462,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 3
+        }
+      ],
+      "action_counts": [
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 1,
+          "DELETE_ENTAILED_SHORT": 6,
+          "DELETE_EQUIVALENT": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 5,
+          "MODIFY_BAL_TO_SR": 2,
+          "MODIFY_SR_TO_SR": 2
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 15,
+          "DELETE_ENTAILED_SHORT": 47,
+          "DELETE_EQUIVALENT": 2,
+          "DELETE_JOINABLE": 5,
+          "DORMANT_DELETE_NOW_SHORT": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 84,
+          "MODIFY_BAL_TO_SR": 6,
+          "MODIFY_SR_TO_BAL": 7,
+          "MODIFY_SR_TO_SR": 14
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 21,
+          "DELETE_ENTAILED_SHORT": 130,
+          "DELETE_EQUIVALENT": 173,
+          "DELETE_JOINABLE": 65,
+          "DORMANT_ALREADY_PRESENT": 1,
+          "DORMANT_DELETE_NOW_SHORT": 1,
+          "DORMANT_KEEP": 12,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 1,
+          "MAINTAIN_ENTAILED_SHORTCUT": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 48,
+          "MODIFY_BAL_TO_BAL": 10,
+          "MODIFY_BAL_TO_SR": 60,
+          "MODIFY_SR_TO_BAL": 119,
+          "MODIFY_SR_TO_SR": 122
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 41,
+          "DELETE_ENTAILED_SHORT": 136,
+          "DELETE_EQUIVALENT": 499,
+          "DELETE_JOINABLE": 249,
+          "DORMANT_ALREADY_PRESENT": 16,
+          "DORMANT_DELETE_NOW_SHORT": 13,
+          "DORMANT_KEEP": 2,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 2,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 23,
+          "MODIFY_BAL_TO_BAL": 29,
+          "MODIFY_BAL_TO_SR": 179,
+          "MODIFY_SR_TO_BAL": 153,
+          "MODIFY_SR_TO_SR": 268
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 12,
+          "DELETE_ENTAILED_SHORT": 155,
+          "DELETE_EQUIVALENT": 7057,
+          "DELETE_JOINABLE": 2345,
+          "DORMANT_ALREADY_PRESENT": 24,
+          "DORMANT_DELETE_NOW_SHORT": 3,
+          "DORMANT_KEEP": 11,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 5,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 33,
+          "MODIFY_BAL_TO_BAL": 51,
+          "MODIFY_BAL_TO_SR": 779,
+          "MODIFY_SR_TO_BAL": 1310,
+          "MODIFY_SR_TO_SR": 572
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 11,
+          "DELETE_ENTAILED_SHORT": 186,
+          "DELETE_EQUIVALENT": 19969,
+          "DELETE_JOINABLE": 4501,
+          "DORMANT_ALREADY_PRESENT": 12,
+          "DORMANT_KEEP": 11,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 3,
+          "MODIFY_BAL_TO_BAL": 52,
+          "MODIFY_BAL_TO_SR": 1358,
+          "MODIFY_SR_TO_BAL": 1614,
+          "MODIFY_SR_TO_SR": 1008
+        }
+      ],
+      "rederived_after_delete": [
+        0,
+        7,
+        36,
+        279,
+        685,
+        6113
+      ],
+      "audit_json_bytes": 33137029,
+      "derived_only_hits": 555,
+      "revised_only_hits": 319,
+      "derived_or_revised_hits": 570,
+      "endo_vops": 68916786,
+      "rev_vops": 6746958,
+      "p24_dormant": 22
+    },
+    "43049": {
+      "summary_counts": [
+        {
+          "maintain": 27,
+          "delete": 5,
+          "modify": 6,
+          "deactivate": 0,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 8
+        },
+        {
+          "maintain": 97,
+          "delete": 75,
+          "modify": 14,
+          "deactivate": 3,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 33
+        },
+        {
+          "maintain": 257,
+          "delete": 242,
+          "modify": 187,
+          "deactivate": 11,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 3,
+          "phase2_deferred_budget": 216,
+          "phase2_maintain_shortcut": 1,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 82
+        },
+        {
+          "maintain": 1012,
+          "delete": 819,
+          "modify": 670,
+          "deactivate": 21,
+          "reactivate": 0,
+          "dormant_keep": 4,
+          "dormant_already_present": 6,
+          "phase2_deferred_budget": 1362,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 46
+        },
+        {
+          "maintain": 4938,
+          "delete": 5060,
+          "modify": 3148,
+          "deactivate": 41,
+          "reactivate": 0,
+          "dormant_keep": 8,
+          "dormant_already_present": 13,
+          "phase2_deferred_budget": 7701,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 8
+        },
+        {
+          "maintain": 22022,
+          "delete": 35719,
+          "modify": 11961,
+          "deactivate": 11,
+          "reactivate": 0,
+          "dormant_keep": 13,
+          "dormant_already_present": 28,
+          "phase2_deferred_budget": 32702,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 2
+        }
+      ],
+      "action_counts": [
+        {
+          "DELETE_ENTAILED_SHORT": 5,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 8,
+          "MODIFY_SR_TO_SR": 6
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 3,
+          "DELETE_ENTAILED_SHORT": 38,
+          "DELETE_EQUIVALENT": 34,
+          "DELETE_JOINABLE": 3,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 33,
+          "MODIFY_BAL_TO_SR": 5,
+          "MODIFY_SR_TO_BAL": 3,
+          "MODIFY_SR_TO_SR": 6
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 11,
+          "DELETE_ENTAILED_SHORT": 106,
+          "DELETE_EQUIVALENT": 88,
+          "DELETE_JOINABLE": 48,
+          "DORMANT_ALREADY_PRESENT": 3,
+          "MAINTAIN_ENTAILED_SHORTCUT": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 82,
+          "MODIFY_BAL_TO_SR": 48,
+          "MODIFY_SR_TO_BAL": 23,
+          "MODIFY_SR_TO_SR": 116
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 21,
+          "DELETE_ENTAILED_SHORT": 133,
+          "DELETE_EQUIVALENT": 432,
+          "DELETE_JOINABLE": 253,
+          "DORMANT_ALREADY_PRESENT": 6,
+          "DORMANT_DELETE_NOW_SHORT": 1,
+          "DORMANT_KEEP": 4,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 46,
+          "MODIFY_BAL_TO_BAL": 15,
+          "MODIFY_BAL_TO_SR": 160,
+          "MODIFY_SR_TO_BAL": 196,
+          "MODIFY_SR_TO_SR": 299
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 41,
+          "DELETE_ENTAILED_SHORT": 151,
+          "DELETE_EQUIVALENT": 3232,
+          "DELETE_JOINABLE": 1674,
+          "DORMANT_ALREADY_PRESENT": 13,
+          "DORMANT_DELETE_NOW_SHORT": 3,
+          "DORMANT_KEEP": 8,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 8,
+          "MODIFY_BAL_TO_BAL": 60,
+          "MODIFY_BAL_TO_SR": 1077,
+          "MODIFY_SR_TO_BAL": 754,
+          "MODIFY_SR_TO_SR": 1257
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 11,
+          "DELETE_ENTAILED_SHORT": 187,
+          "DELETE_EQUIVALENT": 23007,
+          "DELETE_JOINABLE": 12522,
+          "DORMANT_ALREADY_PRESENT": 28,
+          "DORMANT_DELETE_NOW_SHORT": 3,
+          "DORMANT_KEEP": 13,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 5,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 2,
+          "MODIFY_BAL_TO_BAL": 668,
+          "MODIFY_BAL_TO_SR": 4918,
+          "MODIFY_SR_TO_BAL": 2796,
+          "MODIFY_SR_TO_SR": 3579
+        }
+      ],
+      "rederived_after_delete": [
+        0,
+        4,
+        69,
+        199,
+        540,
+        2735
+      ],
+      "audit_json_bytes": 45165319,
+      "derived_only_hits": 667,
+      "revised_only_hits": 518,
+      "derived_or_revised_hits": 718,
+      "endo_vops": 112629297,
+      "rev_vops": 6707883,
+      "p24_dormant": 24
+    },
+    "43051": {
+      "summary_counts": [
+        {
+          "maintain": 26,
+          "delete": 5,
+          "modify": 6,
+          "deactivate": 0,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 8
+        },
+        {
+          "maintain": 101,
+          "delete": 45,
+          "modify": 16,
+          "deactivate": 5,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 42
+        },
+        {
+          "maintain": 198,
+          "delete": 115,
+          "modify": 52,
+          "deactivate": 13,
+          "reactivate": 0,
+          "dormant_keep": 2,
+          "dormant_already_present": 3,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 93
+        },
+        {
+          "maintain": 352,
+          "delete": 312,
+          "modify": 160,
+          "deactivate": 19,
+          "reactivate": 0,
+          "dormant_keep": 3,
+          "dormant_already_present": 9,
+          "phase2_deferred_budget": 204,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 65
+        },
+        {
+          "maintain": 656,
+          "delete": 466,
+          "modify": 141,
+          "deactivate": 7,
+          "reactivate": 0,
+          "dormant_keep": 5,
+          "dormant_already_present": 17,
+          "phase2_deferred_budget": 503,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 21
+        },
+        {
+          "maintain": 1049,
+          "delete": 728,
+          "modify": 250,
+          "deactivate": 25,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 5,
+          "phase2_deferred_budget": 943,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 31
+        }
+      ],
+      "action_counts": [
+        {
+          "DELETE_ENTAILED_SHORT": 5,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 8,
+          "MODIFY_SR_TO_SR": 6
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 5,
+          "DELETE_ENTAILED_SHORT": 33,
+          "DELETE_EQUIVALENT": 8,
+          "DELETE_JOINABLE": 4,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 42,
+          "MODIFY_BAL_TO_SR": 5,
+          "MODIFY_SR_TO_BAL": 5,
+          "MODIFY_SR_TO_SR": 6
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 13,
+          "DELETE_ENTAILED_SHORT": 76,
+          "DELETE_EQUIVALENT": 21,
+          "DELETE_JOINABLE": 18,
+          "DORMANT_ALREADY_PRESENT": 3,
+          "DORMANT_KEEP": 2,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 93,
+          "MODIFY_BAL_TO_SR": 8,
+          "MODIFY_SR_TO_BAL": 11,
+          "MODIFY_SR_TO_SR": 33
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 19,
+          "DELETE_ENTAILED_SHORT": 116,
+          "DELETE_EQUIVALENT": 141,
+          "DELETE_JOINABLE": 53,
+          "DORMANT_ALREADY_PRESENT": 9,
+          "DORMANT_DELETE_NOW_SHORT": 2,
+          "DORMANT_KEEP": 3,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 65,
+          "MODIFY_BAL_TO_SR": 18,
+          "MODIFY_SR_TO_BAL": 76,
+          "MODIFY_SR_TO_SR": 66
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 7,
+          "DELETE_ENTAILED_SHORT": 172,
+          "DELETE_EQUIVALENT": 268,
+          "DELETE_JOINABLE": 26,
+          "DORMANT_ALREADY_PRESENT": 17,
+          "DORMANT_KEEP": 5,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 21,
+          "MODIFY_BAL_TO_BAL": 1,
+          "MODIFY_BAL_TO_SR": 42,
+          "MODIFY_SR_TO_BAL": 42,
+          "MODIFY_SR_TO_SR": 56
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 25,
+          "DELETE_ENTAILED_SHORT": 144,
+          "DELETE_EQUIVALENT": 401,
+          "DELETE_JOINABLE": 179,
+          "DORMANT_ALREADY_PRESENT": 5,
+          "DORMANT_DELETE_NOW_SHORT": 4,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 3,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 31,
+          "MODIFY_BAL_TO_SR": 46,
+          "MODIFY_SR_TO_BAL": 77,
+          "MODIFY_SR_TO_SR": 127
+        }
+      ],
+      "rederived_after_delete": [
+        0,
+        5,
+        38,
+        92,
+        280,
+        516
+      ],
+      "audit_json_bytes": 1855136,
+      "derived_only_hits": 230,
+      "revised_only_hits": 158,
+      "derived_or_revised_hits": 231,
+      "endo_vops": 9864601,
+      "rev_vops": 271220,
+      "p24_dormant": 25
+    },
+    "43063": {
+      "summary_counts": [
+        {
+          "maintain": 36,
+          "delete": 5,
+          "modify": 7,
+          "deactivate": 2,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 14
+        },
+        {
+          "maintain": 115,
+          "delete": 55,
+          "modify": 15,
+          "deactivate": 4,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 2,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 48
+        },
+        {
+          "maintain": 209,
+          "delete": 149,
+          "modify": 57,
+          "deactivate": 7,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 3,
+          "phase2_deferred_budget": 1,
+          "phase2_maintain_shortcut": 1,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 120
+        },
+        {
+          "maintain": 390,
+          "delete": 312,
+          "modify": 148,
+          "deactivate": 50,
+          "reactivate": 0,
+          "dormant_keep": 1,
+          "dormant_already_present": 6,
+          "phase2_deferred_budget": 290,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 21
+        },
+        {
+          "maintain": 703,
+          "delete": 399,
+          "modify": 222,
+          "deactivate": 22,
+          "reactivate": 0,
+          "dormant_keep": 2,
+          "dormant_already_present": 46,
+          "phase2_deferred_budget": 685,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 21
+        },
+        {
+          "maintain": 1335,
+          "delete": 521,
+          "modify": 287,
+          "deactivate": 79,
+          "reactivate": 0,
+          "dormant_keep": 2,
+          "dormant_already_present": 20,
+          "phase2_deferred_budget": 1364,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 19
+        }
+      ],
+      "action_counts": [
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 2,
+          "DELETE_ENTAILED_SHORT": 5,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 14,
+          "MODIFY_SR_TO_SR": 7
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 4,
+          "DELETE_ENTAILED_SHORT": 19,
+          "DELETE_EQUIVALENT": 28,
+          "DELETE_JOINABLE": 8,
+          "DORMANT_ALREADY_PRESENT": 2,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 48,
+          "MODIFY_BAL_TO_SR": 3,
+          "MODIFY_SR_TO_BAL": 5,
+          "MODIFY_SR_TO_SR": 7
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 7,
+          "DELETE_ENTAILED_SHORT": 72,
+          "DELETE_EQUIVALENT": 60,
+          "DELETE_JOINABLE": 17,
+          "DORMANT_ALREADY_PRESENT": 3,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 1,
+          "MAINTAIN_ENTAILED_SHORTCUT": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 120,
+          "MODIFY_BAL_TO_SR": 22,
+          "MODIFY_SR_TO_BAL": 6,
+          "MODIFY_SR_TO_SR": 29
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 50,
+          "DELETE_ENTAILED_SHORT": 129,
+          "DELETE_EQUIVALENT": 100,
+          "DELETE_JOINABLE": 83,
+          "DORMANT_ALREADY_PRESENT": 6,
+          "DORMANT_KEEP": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 21,
+          "MODIFY_BAL_TO_BAL": 3,
+          "MODIFY_BAL_TO_SR": 14,
+          "MODIFY_SR_TO_BAL": 15,
+          "MODIFY_SR_TO_SR": 116
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 22,
+          "DELETE_ENTAILED_SHORT": 157,
+          "DELETE_EQUIVALENT": 190,
+          "DELETE_JOINABLE": 49,
+          "DORMANT_ALREADY_PRESENT": 46,
+          "DORMANT_DELETE_NOW_SHORT": 3,
+          "DORMANT_KEEP": 2,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 21,
+          "MODIFY_BAL_TO_BAL": 1,
+          "MODIFY_BAL_TO_SR": 41,
+          "MODIFY_SR_TO_BAL": 5,
+          "MODIFY_SR_TO_SR": 175
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 79,
+          "DELETE_ENTAILED_SHORT": 102,
+          "DELETE_EQUIVALENT": 316,
+          "DELETE_JOINABLE": 102,
+          "DORMANT_ALREADY_PRESENT": 20,
+          "DORMANT_DELETE_NOW_SHORT": 1,
+          "DORMANT_KEEP": 2,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 19,
+          "MODIFY_BAL_TO_BAL": 11,
+          "MODIFY_BAL_TO_SR": 69,
+          "MODIFY_SR_TO_BAL": 40,
+          "MODIFY_SR_TO_SR": 167
+        }
+      ],
+      "rederived_after_delete": [
+        0,
+        4,
+        46,
+        120,
+        290,
+        472
+      ],
+      "audit_json_bytes": 1929381,
+      "derived_only_hits": 175,
+      "revised_only_hits": 92,
+      "derived_or_revised_hits": 183,
+      "endo_vops": 8090958,
+      "rev_vops": 379769,
+      "p24_dormant": 81
+    },
+    "43067": {
+      "summary_counts": [
+        {
+          "maintain": 22,
+          "delete": 2,
+          "modify": 3,
+          "deactivate": 0,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 2
+        },
+        {
+          "maintain": 75,
+          "delete": 64,
+          "modify": 16,
+          "deactivate": 2,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 32
+        },
+        {
+          "maintain": 169,
+          "delete": 191,
+          "modify": 18,
+          "deactivate": 8,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 2,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 71
+        },
+        {
+          "maintain": 303,
+          "delete": 436,
+          "modify": 120,
+          "deactivate": 10,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 5,
+          "phase2_deferred_budget": 142,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 73
+        },
+        {
+          "maintain": 727,
+          "delete": 641,
+          "modify": 203,
+          "deactivate": 17,
+          "reactivate": 0,
+          "dormant_keep": 1,
+          "dormant_already_present": 8,
+          "phase2_deferred_budget": 670,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 24
+        },
+        {
+          "maintain": 1729,
+          "delete": 1980,
+          "modify": 910,
+          "deactivate": 20,
+          "reactivate": 1,
+          "dormant_keep": 7,
+          "dormant_already_present": 9,
+          "phase2_deferred_budget": 2355,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 19
+        }
+      ],
+      "action_counts": [
+        {
+          "DELETE_ENTAILED_SHORT": 2,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 2,
+          "MODIFY_SR_TO_SR": 3
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 2,
+          "DELETE_ENTAILED_SHORT": 30,
+          "DELETE_EQUIVALENT": 30,
+          "DELETE_JOINABLE": 4,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 32,
+          "MODIFY_BAL_TO_SR": 5,
+          "MODIFY_SR_TO_BAL": 3,
+          "MODIFY_SR_TO_SR": 8
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 8,
+          "DELETE_ENTAILED_SHORT": 73,
+          "DELETE_EQUIVALENT": 112,
+          "DELETE_JOINABLE": 6,
+          "DORMANT_ALREADY_PRESENT": 2,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 71,
+          "MODIFY_BAL_TO_SR": 6,
+          "MODIFY_SR_TO_BAL": 4,
+          "MODIFY_SR_TO_SR": 8
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 10,
+          "DELETE_ENTAILED_SHORT": 117,
+          "DELETE_EQUIVALENT": 247,
+          "DELETE_JOINABLE": 69,
+          "DORMANT_ALREADY_PRESENT": 5,
+          "DORMANT_DELETE_NOW_SHORT": 3,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 73,
+          "MODIFY_BAL_TO_BAL": 2,
+          "MODIFY_BAL_TO_SR": 10,
+          "MODIFY_SR_TO_BAL": 52,
+          "MODIFY_SR_TO_SR": 56
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 17,
+          "DELETE_ENTAILED_SHORT": 159,
+          "DELETE_EQUIVALENT": 430,
+          "DELETE_JOINABLE": 51,
+          "DORMANT_ALREADY_PRESENT": 8,
+          "DORMANT_DELETE_NOW_SHORT": 1,
+          "DORMANT_KEEP": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 24,
+          "MODIFY_BAL_TO_BAL": 2,
+          "MODIFY_BAL_TO_SR": 30,
+          "MODIFY_SR_TO_BAL": 62,
+          "MODIFY_SR_TO_SR": 109
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 20,
+          "DELETE_ENTAILED_SHORT": 161,
+          "DELETE_EQUIVALENT": 1348,
+          "DELETE_JOINABLE": 470,
+          "DORMANT_ALREADY_PRESENT": 9,
+          "DORMANT_DELETE_NOW_SHORT": 1,
+          "DORMANT_KEEP": 7,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 19,
+          "MODIFY_BAL_TO_BAL": 13,
+          "MODIFY_BAL_TO_SR": 182,
+          "MODIFY_SR_TO_BAL": 284,
+          "MODIFY_SR_TO_SR": 431,
+          "REACTIVATE_NOT_ENTAILED": 1
+        }
+      ],
+      "rederived_after_delete": [
+        0,
+        1,
+        59,
+        176,
+        348,
+        650
+      ],
+      "audit_json_bytes": 3356370,
+      "derived_only_hits": 168,
+      "revised_only_hits": 68,
+      "derived_or_revised_hits": 168,
+      "endo_vops": 17301743,
+      "rev_vops": 454603,
+      "p24_dormant": 27
+    },
+    "43093": {
+      "summary_counts": [
+        {
+          "maintain": 27,
+          "delete": 1,
+          "modify": 3,
+          "deactivate": 0,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 6
+        },
+        {
+          "maintain": 95,
+          "delete": 64,
+          "modify": 9,
+          "deactivate": 2,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 0,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 23
+        },
+        {
+          "maintain": 234,
+          "delete": 140,
+          "modify": 64,
+          "deactivate": 44,
+          "reactivate": 0,
+          "dormant_keep": 1,
+          "dormant_already_present": 0,
+          "phase2_deferred_budget": 31,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 101
+        },
+        {
+          "maintain": 642,
+          "delete": 405,
+          "modify": 208,
+          "deactivate": 10,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 12,
+          "phase2_deferred_budget": 519,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 90
+        },
+        {
+          "maintain": 1967,
+          "delete": 1699,
+          "modify": 841,
+          "deactivate": 22,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 7,
+          "phase2_deferred_budget": 2508,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 19
+        },
+        {
+          "maintain": 5051,
+          "delete": 4525,
+          "modify": 1762,
+          "deactivate": 68,
+          "reactivate": 0,
+          "dormant_keep": 0,
+          "dormant_already_present": 20,
+          "phase2_deferred_budget": 6470,
+          "phase2_maintain_shortcut": 0,
+          "phase2_maintain_independent_cm": 0,
+          "phase2_maintain_unestablished_3val": 0,
+          "phase2_maintain_not_proved_2val": 0
+        }
+      ],
+      "action_counts": [
+        {
+          "DELETE_ENTAILED_SHORT": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 6,
+          "MODIFY_SR_TO_SR": 3
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 2,
+          "DELETE_ENTAILED_SHORT": 24,
+          "DELETE_EQUIVALENT": 38,
+          "DELETE_JOINABLE": 2,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 23,
+          "MODIFY_BAL_TO_SR": 3,
+          "MODIFY_SR_TO_BAL": 4,
+          "MODIFY_SR_TO_SR": 2
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 44,
+          "DELETE_ENTAILED_SHORT": 55,
+          "DELETE_EQUIVALENT": 67,
+          "DELETE_JOINABLE": 17,
+          "DORMANT_DELETE_NOW_SHORT": 1,
+          "DORMANT_KEEP": 1,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 101,
+          "MODIFY_BAL_TO_SR": 14,
+          "MODIFY_SR_TO_BAL": 10,
+          "MODIFY_SR_TO_SR": 40
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 10,
+          "DELETE_ENTAILED_SHORT": 100,
+          "DELETE_EQUIVALENT": 172,
+          "DELETE_JOINABLE": 102,
+          "DORMANT_ALREADY_PRESENT": 12,
+          "DORMANT_DELETE_NOW_SHORT": 31,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 2,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 90,
+          "MODIFY_BAL_TO_BAL": 8,
+          "MODIFY_BAL_TO_SR": 79,
+          "MODIFY_SR_TO_BAL": 22,
+          "MODIFY_SR_TO_SR": 99
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 22,
+          "DELETE_ENTAILED_SHORT": 159,
+          "DELETE_EQUIVALENT": 1059,
+          "DELETE_JOINABLE": 481,
+          "DORMANT_ALREADY_PRESENT": 7,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 3,
+          "MAINTAIN_NOT_PROVED_ENTAILED_2VAL": 19,
+          "MODIFY_BAL_TO_BAL": 18,
+          "MODIFY_BAL_TO_SR": 194,
+          "MODIFY_SR_TO_BAL": 134,
+          "MODIFY_SR_TO_SR": 495
+        },
+        {
+          "DEACTIVATE_ENTAILED_COSTLY": 68,
+          "DELETE_ENTAILED_SHORT": 132,
+          "DELETE_EQUIVALENT": 3059,
+          "DELETE_JOINABLE": 1333,
+          "DORMANT_ALREADY_PRESENT": 20,
+          "DORMANT_DELETE_NOW_SHORT": 1,
+          "DORMANT_SUPERSEDED_BY_SAME_CYCLE_DELETE": 1,
+          "MODIFY_BAL_TO_BAL": 69,
+          "MODIFY_BAL_TO_SR": 419,
+          "MODIFY_SR_TO_BAL": 350,
+          "MODIFY_SR_TO_SR": 924
+        }
+      ],
+      "rederived_after_delete": [
+        0,
+        1,
+        59,
+        121,
+        280,
+        1081
+      ],
+      "audit_json_bytes": 7705357,
+      "derived_only_hits": 249,
+      "revised_only_hits": 135,
+      "derived_or_revised_hits": 267,
+      "endo_vops": 32992053,
+      "rev_vops": 1301038,
+      "p24_dormant": 68
+    }
+  },
+  "E4_nf_equiv_fallback_total": 172,
+  "E4_saturation_ratio_by_arm": {
+    "NO_FEEDBACK": [
+      0.692034,
+      0.702321,
+      0.601013,
+      0.740024,
+      0.594319,
+      0.615176,
+      0.617538
+    ],
+    "ENDO_FRESH": [
+      0.662055,
+      0.742479,
+      0.700444,
+      0.607019,
+      0.47145,
+      0.6231,
+      0.689164
+    ],
+    "ENDO_CARRY_RAW": [
+      0.692358,
+      0.69719,
+      0.726667,
+      0.59662,
+      0.484588,
+      0.56535,
+      0.663292
+    ],
+    "ENDO_CARRY_REVISE": [
+      0.810286,
+      0.692104,
+      0.839075,
+      0.613968,
+      0.578774,
+      0.530612,
+      0.588676
+    ],
+    "ENDO_CARRY_YOKED_SIZE": [
+      0.722332,
+      0.673625,
+      0.676733,
+      0.607019,
+      0.503284,
+      0.564915,
+      0.644919
+    ]
+  }
+}
