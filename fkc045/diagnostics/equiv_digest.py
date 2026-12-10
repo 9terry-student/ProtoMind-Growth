@@ -9,6 +9,7 @@ usage: python -B equiv_digest.py <repo_root> <arm> <seed> <scale> <out_json>
 import hashlib
 import json
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(sys.argv[1]).resolve()
@@ -29,9 +30,14 @@ CONFIG_ECHO_KEYS = {
     "phase2_schedule",
     "phase2_order",
     "phase2_examined_memory",
-    "use_relative",
-    "phase1_add_representation",
-    "phase1_maintain_executable_form",
+    "experience_count",
+    "experience",
+    "base_gate_pool_red",
+    "expansion_pool_red",
+    "revision_base_keys",
+    "experience_decisions",
+    "phase2_maintain_executable_experience",
+    "phase3_reactivate_executable_experience",
 }
 
 
@@ -89,6 +95,7 @@ res = {
     "final_dormant_sha": h(sorted(eq_key_str(lw["lhs"], lw["rhs"]) for lw in th.dormant_red + th.dormant_bal)),
     "examined_sha": h(sorted(th.examined_keys)),
     "processed_sha": h(sorted(th.processed_keys)),
+    "process_sec": round(time.process_time(), 3),
 }
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(res, indent=1, sort_keys=True), encoding="utf-8")

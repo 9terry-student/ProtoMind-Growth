@@ -1,0 +1,184 @@
+{
+  "study_id": "FKC-045",
+  "research_question": "Can the Core decide, from its own experience and its own inference mechanisms, which derivable knowledge should remain explicitly available, so that reducing-law accessibility lost by Core v1.8.0 is recovered without restoring unnecessary accumulation or construction-deletion-reconstruction cycles, and what caused the v1.8.0 loss?",
+  "kinds": {
+    "INTEGRITY": "Prerequisite: the run, the archive and the mechanism implementation are correct and the registered information boundaries hold. Not evidence about knowledge development.",
+    "EMPIRICAL": "Bears on the research question (accessibility, compactness, construction-deletion-reconstruction cycles, closed-loop development, utilization, value of the selection).",
+    "ATTRIBUTION": "Prospective single-factor tests of the causes of the FKC-044 reducing-law accessibility loss; each factor is reported separately."
+  },
+  "tally_policy": "Verdicts are reported per kind and never pooled across kinds. Only EMPIRICAL verdicts bear on whether experience-relative retention answers the research question; ATTRIBUTION verdicts answer the FKC-044 causal question. The FKC-044 empirical tally (2 SUPPORTED / 1 NOT_SUPPORTED) and the FKC-043 tallies (strict 6/4, frozen evaluator 8/2, coded 9/1) are separate studies and are not combined with these verdicts.",
+  "prerequisite_policy": {
+    "hypothesis": "H1",
+    "withheld_label": "WITHHELD_H1_NOT_SUPPORTED",
+    "rule": "If H1 is not SUPPORTED, every other hypothesis receives the verdict WITHHELD_H1_NOT_SUPPORTED; the outcome of its criteria is still computed and reported separately as criteria_outcomes, labelled as coming from a run that failed its integrity prerequisite. Pilot runs always fail H1 (registered_seeds_and_scale_ok, registration_locked_and_clean) and therefore never produce verdicts."
+  },
+  "prediction_provenance": "Every directional prediction below was formed from the exploratory diagnosis (fkc045/DESIGN.md section 1; seeds 44123, 45007, 45013, 45053) and the pilot (seeds 45077, 45083), which are post hoc and disjoint from the confirmatory seeds. Those data show thin margins for H8 and mixed signs for A3; they are registered as predictions, not as expected successes.",
+  "circularity_policy": "No hypothesis uses the deciding procedure's own judgement as evidence: join_r and acc are evaluated on ground relations first observed after the freeze, which are absent from every experience set used by ERE up to the freeze (registered experience_leakage check). H2 compares rematerialisation across cycles with changing pools and is empirical, not a consequence of the mechanism (fkc045/DESIGN.md P2 scope).",
+  "hypotheses": {
+    "H1": {
+      "kind": "INTEGRITY",
+      "statement": "E1 and every E2/E3 arm meet the registered integrity, remediation, information-boundary and coverage criteria; Core v1.9.0 with logical retention, largest-first Phase-2 order and coherent_base_reconsider equal to coherent_gate (the coupling v1.8.0 had built in) reproduces Core v1.8.0 behaviour on the FKC-044 arms; the experience coverage implementation agrees with a fresh-normaliser reference.",
+      "pass_criteria": {
+        "core_version_ok": true,
+        "sk_engine_pinned_ok": true,
+        "verifier_pinned_ok": true,
+        "core_fkc_imports_eq": 0,
+        "verifier_lazy_import_ok": true,
+        "control_battery_failures_eq": 0,
+        "control_battery_total_ge": 32,
+        "verifycache_forgery_rejected": true,
+        "config_registration_mismatches_eq": 0,
+        "function_default_mismatches_eq": 0,
+        "entailment_index_mismatches_eq": 0,
+        "entailment_index_queries_ge": 1,
+        "entailment_index_mismatch_raises": true,
+        "audit_isolation_digest_equal": true,
+        "audit_blobs_received_ge": 1,
+        "audit_non_bytes_blobs_eq": 0,
+        "checkpoint_record_fields_eq": 0,
+        "hit_count_keys_outside_theory_eq": 0,
+        "audit_coverage_violations_eq": 0,
+        "checkpoint_roundtrip_digest_equal": true,
+        "theory_eval_demand_calls_eq": 0,
+        "metadata_invariant_violations_eq": 0,
+        "metadata_checked_cycles_ge": 1,
+        "gate_witness_failures_eq": 0,
+        "gate_witnesses_checked_ge": 1,
+        "experience_witness_failures_eq": 0,
+        "experience_witnesses_checked_ge": 1,
+        "revision_witness_failures_eq": 0,
+        "revision_cycles_checked_ge": 1,
+        "deleted_keys_in_operational_eq": 0,
+        "label_violations_eq": 0,
+        "accounting_boundary_missing_eq": 0,
+        "accounting_boundary_found_ge": 1,
+        "scoped_archive_count_mismatch_eq": 0,
+        "scoped_certificate_failures_eq": 0,
+        "conditional_horn_certificates_ge": 1,
+        "v18_equivalence_diff_fields_eq": 0,
+        "v18_equivalence_revision_cycles_ge": 1,
+        "coverage_reference_mismatches_eq": 0,
+        "coverage_reference_probes_ge": 1,
+        "studies_gate_witness_failures_eq": 0,
+        "studies_gate_witnesses_checked_ge": 1,
+        "studies_experience_witness_failures_eq": 0,
+        "studies_experience_witnesses_checked_ge": 1,
+        "studies_revision_failures_eq": 0,
+        "studies_revision_cycles_checked_ge": 1,
+        "studies_deleted_keys_in_operational_eq": 0,
+        "studies_label_violations_eq": 0,
+        "studies_metadata_violations_eq": 0,
+        "studies_law_violations_eq": 0,
+        "studies_runtime_violations_eq": 0,
+        "studies_prospective_leakage_eq": 0,
+        "studies_experience_leakage_eq": 0,
+        "studies_audit_coverage_violations_eq": 0,
+        "studies_hit_count_keys_outside_theory_eq": 0,
+        "studies_accounting_boundary_missing_eq": 0,
+        "studies_accounting_boundary_found_min_per_seed_ge": 1,
+        "studies_eval_set_min_per_seed_ge": 1,
+        "registered_seeds_and_scale_ok": true,
+        "registration_locked_and_clean": true
+      }
+    },
+    "H2": {
+      "kind": "EMPIRICAL",
+      "statement": "ERE does not restore the FKC-043 construction-deletion-reconstruction cycle: it has fewer witness-intact rematerialisations than REVISE_V17 (E2).",
+      "test": "REVISE_V17 - ERE on churn.witness_intact",
+      "pass_criteria": {"fewer_witness_intact_than_v17_seeds_ge": 6, "fewer_witness_intact_than_v17_p_lt": 0.05}
+    },
+    "H3": {
+      "kind": "EMPIRICAL",
+      "statement": "Experience-relative retention recovers reducing-law accessibility lost by Core v1.8.0: frozen ERE theories explain more post-freeze relations by reducing-law joinability than frozen COH18 theories, without losing bounded accessibility (E2).",
+      "tests": ["ERE - COH18 on prospective.join_r_rate > 0", "ERE - COH18 + 0.02 on prospective.acc_rate > 0"],
+      "pass_criteria": {
+        "higher_join_r_than_coh18_seeds_ge": 6, "higher_join_r_than_coh18_p_lt": 0.05,
+        "acc_ni_vs_coh18_seeds_ge": 6, "acc_ni_vs_coh18_p_lt": 0.05
+      }
+    },
+    "H4": {
+      "kind": "EMPIRICAL",
+      "statement": "Frozen ERE theories are non-inferior to RAW and REVISE_V17 in reducing-law joinability (join_r) and bounded accessibility (acc) within 2 percentage points (E2; the FKC-044 H4 test applied to ERE).",
+      "tests": ["ERE - X + 0.02 > 0 for metric in (join_r_rate, acc_rate) and X in (RAW, REVISE_V17)"],
+      "pass_criteria": {
+        "join_r_rate_vs_raw_ni_seeds_ge": 6, "join_r_rate_vs_raw_ni_p_lt": 0.05,
+        "join_r_rate_vs_revise_v17_ni_seeds_ge": 6, "join_r_rate_vs_revise_v17_ni_p_lt": 0.05,
+        "acc_rate_vs_raw_ni_seeds_ge": 6, "acc_rate_vs_raw_ni_p_lt": 0.05,
+        "acc_rate_vs_revise_v17_ni_seeds_ge": 6, "acc_rate_vs_revise_v17_ni_p_lt": 0.05
+      }
+    },
+    "H5": {
+      "kind": "EMPIRICAL",
+      "statement": "ERE holds fewer laws than RAW and REVISE_V17 in open loop (E2) and closed loop (E3).",
+      "tests": ["X - ERE on final_inventory > 0 for X in (REVISE_V17, RAW), studies E2 and E3"],
+      "pass_criteria": {
+        "e2_smaller_inventory_than_revise_v17_seeds_ge": 6, "e2_smaller_inventory_than_revise_v17_p_lt": 0.05,
+        "e2_smaller_inventory_than_raw_seeds_ge": 6, "e2_smaller_inventory_than_raw_p_lt": 0.05,
+        "e3_smaller_inventory_than_revise_v17_seeds_ge": 6, "e3_smaller_inventory_than_revise_v17_p_lt": 0.05,
+        "e3_smaller_inventory_than_raw_seeds_ge": 6, "e3_smaller_inventory_than_raw_p_lt": 0.05
+      }
+    },
+    "H6": {
+      "kind": "EMPIRICAL",
+      "statement": "With law feedback into exploration, ERE's discovery (discovered_unique) is non-inferior to COH18 and to REVISE_V17 within 2% (E3).",
+      "tests": ["ERE - X + 0.02 * X on discovered_unique > 0 for X in (COH18, REVISE_V17)"],
+      "pass_criteria": {
+        "discovery_ni_vs_coh18_seeds_ge": 6, "discovery_ni_vs_coh18_p_lt": 0.05,
+        "discovery_ni_vs_revise_v17_seeds_ge": 6, "discovery_ni_vs_revise_v17_p_lt": 0.05
+      }
+    },
+    "H7": {
+      "kind": "EMPIRICAL",
+      "statement": "Arm-level utilisation: in closed loop, ERE resolves more uncached applications by law rewriting than COH18 (online_law_evals_saved, E3). The two arms follow different exploration trajectories, so this does not attribute the difference to experience-justified laws; their own use is reported descriptively (experience_justified_hits).",
+      "test": "ERE - COH18 on online_law_evals_saved > 0",
+      "pass_criteria": {"more_evals_saved_than_coh18_seeds_ge": 6, "more_evals_saved_than_coh18_p_lt": 0.05}
+    },
+    "H8": {
+      "kind": "EMPIRICAL",
+      "statement": "Selection rather than mere retention: at the freeze, ERE explains more post-freeze relations by reducing-law joinability than COH18_NO_PHASE2 (which keeps every law Phase 2 would remove) while holding fewer active laws (E2). The arms also differ in gate class U and Phase-3 reactivation, so this compares the two mechanisms, not Phase-2 selection alone.",
+      "tests": ["ERE - COH18_NO_PHASE2 on prospective.join_r_rate > 0", "COH18_NO_PHASE2 - ERE on frozen_active > 0"],
+      "pass_criteria": {
+        "higher_join_r_than_no_phase2_seeds_ge": 6, "higher_join_r_than_no_phase2_p_lt": 0.05,
+        "fewer_frozen_active_than_no_phase2_seeds_ge": 6, "fewer_frozen_active_than_no_phase2_p_lt": 0.05
+      }
+    },
+    "A1": {
+      "kind": "ATTRIBUTION",
+      "statement": "The admission gate alone lowers join_r: COH18_NO_GATE explains more post-freeze relations by reducing-law joinability than COH18 (E2).",
+      "test": "COH18_NO_GATE - COH18 on prospective.join_r_rate > 0",
+      "pass_criteria": {"no_gate_higher_join_r_seeds_ge": 6, "no_gate_higher_join_r_p_lt": 0.05}
+    },
+    "A2": {
+      "kind": "ATTRIBUTION",
+      "statement": "Phase-2 reconsideration of base laws alone lowers join_r: COH18_BASE_EXEMPT has higher join_r than COH18 (E2).",
+      "test": "COH18_BASE_EXEMPT - COH18 on prospective.join_r_rate > 0",
+      "pass_criteria": {"base_exempt_higher_join_r_seeds_ge": 6, "base_exempt_higher_join_r_p_lt": 0.05}
+    },
+    "A3": {
+      "kind": "ATTRIBUTION",
+      "statement": "The examined-law memory alone lowers join_r: COH18_NO_MEMORY has higher join_r than COH18 (E2).",
+      "test": "COH18_NO_MEMORY - COH18 on prospective.join_r_rate > 0",
+      "pass_criteria": {"no_memory_higher_join_r_seeds_ge": 6, "no_memory_higher_join_r_p_lt": 0.05}
+    },
+    "A4": {
+      "kind": "ATTRIBUTION",
+      "statement": "Phase-2 reconsideration as a whole lowers join_r: COH18_NO_PHASE2 has higher join_r than COH18 (E2).",
+      "test": "COH18_NO_PHASE2 - COH18 on prospective.join_r_rate > 0",
+      "pass_criteria": {"no_phase2_higher_join_r_seeds_ge": 6, "no_phase2_higher_join_r_p_lt": 0.05}
+    },
+    "A5": {
+      "kind": "ATTRIBUTION",
+      "statement": "Reconsideration order matters: largest-first (COH18) has higher join_r than smallest-first (COH18_SMALLEST_FIRST) (E2).",
+      "test": "COH18 - COH18_SMALLEST_FIRST on prospective.join_r_rate > 0",
+      "pass_criteria": {"largest_first_higher_join_r_seeds_ge": 6, "largest_first_higher_join_r_p_lt": 0.05}
+    }
+  },
+  "descriptive_registered": [
+    "COH18_NO_DELTA versus COH18 on every E2 pairwise metric (no directional prediction; exploratory data show ties in outcome rates)",
+    "E2 and E3 pairwise matrices of every registered pairwise metric over every arm pair",
+    "late_growth, per-cycle inventories, endo_state_bytes, total_op_bytes, run_process_sec and seed_process_sec",
+    "experience_readmission, experience_justified_at_freeze (E2), experience_justified_final (E3), downstream_of_experience, experience_justified_hits and experience_justified_laws_with_hits (E3) for ERE",
+    "law_shape_final and audit_counts per arm",
+    "loss_anatomy (PROTOCOL loss_anatomy): for COH18 and ERE against REVISE_V17, whether each lost join_r relation stays bounded-accessible, needs an inference path beyond the gate budget, is not entailed by the frozen law set, or is unresolved; the fate of the missing laws; and whether ERE's gains over COH18 use experience-justified laws"
+  ]
+}

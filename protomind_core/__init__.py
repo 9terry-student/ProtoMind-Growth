@@ -1,4 +1,4 @@
-"""Standalone versioned ProtoMind Autonomous Knowledge Core (v1.8.0).
+"""Standalone versioned ProtoMind Autonomous Knowledge Core (v1.9.0).
 
 Uses PEP 562 lazy attribute loading so importing `protomind_core.verifier`
 never loads `protomind_core.core` or `protomind_core.sk_engine`.
@@ -6,7 +6,7 @@ never loads `protomind_core.core` or `protomind_core.sk_engine`.
 
 import importlib
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 
 _CORE_EXPORTS = {
     "AccessibilityGate",

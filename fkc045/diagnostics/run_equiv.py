@@ -40,7 +40,7 @@ ok_all = True
 for seed in seeds:
     for arm in arms:
         a, b = res[("v18", V18, arm, seed)], res[("v19", REPO, arm, seed)]
-        diffs = [k for k in a if k != "core_version" and a[k] != b.get(k)]
+        diffs = [k for k in a if k not in ("core_version", "process_sec") and a[k] != b.get(k)]
         ok_all = ok_all and not diffs
         print(f"seed={seed} arm={arm} disc={a['discovered_unique']}/{b['discovered_unique']} "
               f"cycles={len(a['cycle_sha'])}/{len(b['cycle_sha'])} diffs={diffs}", flush=True)

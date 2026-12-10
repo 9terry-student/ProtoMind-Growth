@@ -39,11 +39,10 @@ ARMS = {
     "SF": dict(COH, online_revision_phase2_order="smallest_first"),
     "D0": dict(COH, coherent_delta=False),
     "P2OFF": dict(COH, online_revision_enable_phase2=False),
-    "U": dict(COH, coherent_retention="use_relative"),
     "E": dict(COH, coherent_retention="experience"),
 }
 REFERENCE = "COH18"
-LOST_VS = ("REVISE_V17", "RAW", "G0", "B0", "G0B0", "M0", "M0X", "P2OFF", "U", "E")
+LOST_VS = ("REVISE_V17", "RAW", "G0", "B0", "G0B0", "M0", "M0X", "P2OFF", "E")
 EXT = dict(max_nodes=600, max_term_size=18, fwd_rewrite_steps=12)
 
 
