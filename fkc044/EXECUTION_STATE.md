@@ -2,9 +2,9 @@
 
 - **Phase:** `FKC-044` — Autonomous Knowledge Revision and Regulation of Knowledge Growth (`protomind_core` **v1.8.0**)
 - **Branch:** `research/protomind-fkc-044-construction-revision-interaction` (parent `6a45e11dd0b381bdaa44145455f5c3be7504f84b`, FKC-043 final)
-- **Status:** **PRE-REGISTRATION** — exploratory diagnosis, design, Core v1.8.0 implementation, equivalence check and pilots complete; independent verifier implemented and under a fixes-only independent recheck; registry not yet locked; no confirmatory seed executed at any scale.
+- **Status:** **CONFIRMATORY RUN, STRICT VERIFY, BLIND REVIEW AND DOCS COMPLETE** — registration locked at `5776b21` before any confirmatory seed; one confirmatory attempt (no cancellation, no retry); `fkc044/verify.py --require-clean` `PASS`; blind review `SUPPORTABLE`. The final preservation follows this commit: push, incremental bundle `6a45e11..<final>`, Google Drive mirror and API checksum upload.
 - **Compute Mode:** `CPU_ONLY_ZERO_GRADIENT` (Python `3.13.2`, Windows 11, 16 logical cores, 32 GB RAM, single-threaded worker processes, `0` gradient calls, `0` GPU use)
-- **Seeds:** confirmatory `[44101, 44111, 44119, 44123, 44129, 44131, 44159]` (not executed) | pilot `[44017, 44021, 44027]` | E1 fixture `44029` | exploratory diagnosis `43019`, `43049`, `44017`, `44021`
+- **Seeds:** confirmatory `[44101, 44111, 44119, 44123, 44129, 44131, 44159]` (executed once, after the lock) | pilot `[44017, 44021, 44027]` | E1 fixture `44029` | exploratory diagnosis `43019`, `43049`, `44017`, `44021`
 
 ## Commit Lineage
 
@@ -13,7 +13,9 @@
 | `6a45e11dd0b381bdaa44145455f5c3be7504f84b` | FKC-043 final snapshot (parent) | Core v1.7.0; strict `6/4`, frozen evaluator `8/2`, coded `9/1` |
 | `8a9eacd` | Exploratory diagnosis and design | `fkc044/diagnostics/{diag_churn_v170,summarize_churn}.py`, `results/diag_v170_*.json.gz`, `fkc044/DESIGN.md`; committed before any v1.8.0 code |
 | `53ca75e` | Core v1.8.0, runner, verifier, registry draft, pre-lock review remediation (pre-lock checkpoint) | Registry written after the Core implementation (deviation from the FKC-043 registry-before-code order; disclosed); no confirmatory seed executed |
-| *(pending)* | Registration lock | `fkc044/registry/REGISTRATION_SHA256SUMS` |
+| `88f9b04712134caff7c6e6ee69b3dade06ca2c5b` | Verifier recheck fixes and registry definitions (last pre-lock commit) | `full_set_reproof_rule`, `theory_wall_reproduction`, `law_shape_final`, `audit_counts` registered; `run.py` and the Core unchanged since `53ca75e` |
+| `5776b2136dea572095356bee6401ab65fdba8ab7` | **Registration lock** and code of the official run | `REGISTRATION_SHA256SUMS`: `PROTOCOL.json` `18161550…`, `HYPOTHESES.json` `3d523624…`; manifest `git_head` of the confirmatory run, `code_or_registry_dirty: false`, `dirty_files: []` |
+| *(this commit)* | Confirmatory results, verification report, blind review and documentation | `fkc044/results/`, `RESULTS.md`, `RESUME_HANDOFF.md`, `REVIEW_RECORD.md` §3, `DESIGN.md` wording |
 
 ## Stage Status & Measured Wall-Clock Ledger
 
@@ -56,6 +58,13 @@
 | Recheck corruptions | updated `verify.py` on the reviewer's `n2_secondary_fields` and `n1b_wall_clock_h3_flip`, 6 workers each, concurrently | n2 `FAIL` (as intended), n1b `PASS` | `536.21 s`, `535.13 s` | n2: exactly the 4 forged fields (`law_shape_final` E2 and E3, E3 `audit_counts`, E1 `revise_v17_state_digest`); n1b: `wall_clock_reproduction` sign agreement 0/3 reported, not failed, as registered |
 | verify-review second recheck | agent `fkc044-verify-review` (fixes only) | `PASS` | agent runs not separately metered | Two new MINOR findings (snapshot violations missing from the H1 law-violation count; swapped report labels) fixed by the Lead |
 | `verify_v5` | final `verify.py` on `pilot_full_v3`, 7 workers, without `--require-clean` | `PASS` | `443.33 s` | 567,484 checks, 0 failed; drift 2 (`PROTOCOL.json`, `fkc044/verify.py`) |
+| Registration lock | `5776b21`; `git status --porcelain --untracked-files=all` empty | `DONE` | — | No confirmatory seed executed before this commit |
+| **Confirmatory run** | `python -B -u -m fkc044.run --out-dir fkc044/results` at `5776b21` (registered seeds, scale `1.0`, 7 workers, `CONFIRMATORY`) | `DONE` (single attempt, 2026-12-10 17:31:52–17:37:43 KST) | run wall `351.107 s`; E1 `46.26 s`; per-seed E2+E3 process wall `216.88`, `264.53`, `261.43`, `109.74`, `93.73`, `303.96`, `244.90 s` | Runner verdicts H1 `SUPPORTED`, H2 `SUPPORTED`, H3 `SUPPORTED`, H4 `NOT_SUPPORTED`, H5 `SUPPORTED` |
+| **Strict verification** | `python -B -u -m fkc044.verify --results-dir fkc044/results --require-clean --workers 7` | `PASS` | `279.81 s` | 576,392 checks, 0 failed, provenance drift 0; recomputed verdicts identical; full-set re-proof 14,725 relations, 3 budget escalations, 0 REFUTED/INVALID, 0 UNRESOLVED; wall-sign agreement 7/7 |
+| `fkc001`–`fkc043` integrity | `git diff --stat 6a45e11 5776b21 -- fkc001 … fkc043` | `PASS` | — | Empty diff; historical regressions `hist_044_a`/`hist_044_b` (8/8 `PASS`) ran on `6a45e11` exports, which these directories still equal |
+| Blind review | agent `fkc044-blind-review` (fresh reviewer, read-only) | `SUPPORTABLE` (0 CRITICAL / 4 MAJOR / 2 MINOR) | agent runs not separately metered | Recorded verdicts supportable; MAJOR findings interpretive (trade-off, mechanism-check limits, finite horizon, pilot-informed registration); dispositions in `REVIEW_RECORD.md` §3 |
+| Forgery re-run | final `verify.py` (code of `5776b21`) on the reviewer's c1–c4, c6, c7 (pilot-based copies), 7 workers, two at a time | all 6 `FAIL` (as intended) | `≈ 23 min` wall (each pass `455`–`463 s`) | Mismatch counts c1 6, c2 11, c3 10, c4 1, c6 8, c7 19; drift 2 on each copy (pilot manifest) |
+| Post-review documentation | Lead: `RESULTS.md`, `RESUME_HANDOFF.md`, `REVIEW_RECORD.md` §3; `DESIGN.md` A2 and P2 wording | `DONE` | — | Code, registry and results unchanged |
 
 ### Pre-lock review remediation (before registration; no confirmatory seed executed)
 
@@ -74,13 +83,13 @@
 
 Cumulative measured wall before registration:
 - Single-threaded processes: diagnosis `1,123.6 s`, smoke `7.7 s`, equivalence `248.9 s`, pilots `108.9 s + 42.9 s + 1,377.6 s` (pilot_full: E1 plus the six per-seed study processes), historical regressions `714 s + 1,092.08 s`, `pilot_e1_v2` `44.47 s`, `pilot_full_v2` `1,293.47 s` (E1 plus six study processes; run wall `828.0 s`), `pilot_full_v3` `1,087.76 s` (run wall `741.75 s`) ≈ **`7,142 s` (≈ 119 CPU-min)**.
-- Multi-process verifier passes, run wall only (per-worker sums not measured): development `231 s`, `pilot_full_v2` `478 s`, `verify_v3` `613.78 s`, `verify_v4` `434.02 s`, corruptions n2 `536.21 s` and n1b `535.13 s` (run concurrently), 12 controls ≈ `2,340 s` in three concurrent batches ≈ **`5,168 s` run wall**.
+- Multi-process verifier passes, run wall only (per-worker sums not measured): development `231 s`, `pilot_full_v2` `478 s`, `verify_v3` `613.78 s`, `verify_v4` `434.02 s`, corruptions n2 `536.21 s` and n1b `535.13 s` (run concurrently), 12 controls ≈ `2,340 s` in three concurrent batches ≈ **`5,168 s` run wall**. Later passes: `verify_v5` `443.33 s` (just before the lock); after the lock, the confirmatory strict verification `279.81 s` and the post-run forgery re-run ≈ `1,380 s` (6 passes, two at a time).
 - Reviewer and agent probe runs are not metered.
 - None of this is charged to the confirmatory ceiling, which applies to the confirmatory run.
 
 ## Pilot Observations (non-confirmatory, n = 3; exact one-sided Wilcoxon minimum p = 0.125)
 
-These numbers informed the compute budget. No margin or decision rule was changed in response to them. H2 was re-specified afterwards because the pre-lock review showed, partly with these pilot audits, that the registered H2 was largely true by construction (see "Pre-lock review remediation"); the re-specification narrows the measured quantity to witness-intact rematerialisation and removes H2 from the empirical tally, it does not make a pass more likely.
+These numbers informed the compute budget. Margins, thresholds, comparators and seed counts were not changed in response to them. H2's endpoint and kind, and H1's effective re-proof rule (one retry with the tool-DAG budget), did change before the lock. The registration is therefore prospective for the confirmatory seeds but not blind to pilot outcomes. H2 was re-specified because the pre-lock review showed, partly with these pilot audits, that the registered H2 was largely true by construction (see "Pre-lock review remediation"); the re-specification narrows the measured quantity to witness-intact rematerialisation and removes H2 from the empirical tally, it does not make a pass more likely.
 
 | Contrast (COHERENT vs comparator) | Per-seed diffs (44017, 44021, 44027) | Direction |
 | --- | --- | --- |
@@ -100,6 +109,8 @@ The pilot `join_r` loss (raw join_r rate exceeds COHERENT by `0.023`, `0.027`, `
 ## Registered Confirmatory Compute Budget
 
 `PROTOCOL.json → execution`: ceiling `86,400` CPU-s (sum of worker E2+E3 wall plus E1); projected overrun cancels the attempt, which is recorded as cancelled.
+
+Measured confirmatory cost: E1 `46.26 s` + per-seed E2+E3 `1,495.16 s` = **`1,541.42` process-seconds (1.8 % of the ceiling)**, in the registered unit (summed elapsed time of single-threaded processes, not metered CPU time); run wall `351.107 s`. Strict verification: `279.81 s` run wall with 7 workers (per-worker sum not measured).
 
 ## Environment Notes
 

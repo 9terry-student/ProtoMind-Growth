@@ -101,8 +101,11 @@ re-introductions with laws already carried, and with base re-extraction.
 ## 3. Assumptions
 
 - **A1** The semantic verifier is sound for `PROVED` (inherited; not re-proved here).
-- **A2** Equational proofs built from laws of `T` by instantiation, congruence, symmetry and
-  transitivity are replayed step by step before they are trusted (witness replay).
+- **A2** Witnesses returned by the bounded accessibility procedure are equational proofs from laws
+  of `T` by instantiation, congruence, symmetry and transitivity. The operational gate acts on its
+  own search result without a separate replay; archived witnesses are replayed step by step by the
+  external audit verifier (`fkc044/verify.py`), which checks this assumption on the archived
+  witnesses only.
 - **A3** Every inference operator of construction is a deterministic function of its premise
   tuple, *except* the operators with candidate caps (`law_lgg` bucket cap, ground-overlap and
   refutation-specialisation top-k): their candidate sets depend on the whole pool.
@@ -154,8 +157,10 @@ components of `"coherent"` can be switched off individually for ablations
   is semantically verified, then `M ⊨ ℓ`.
   *Proof.* The witness is an equational proof from laws of `W` (A2); by soundness of equational
   logic `W ⊢ ℓ` implies `M ⊨ ℓ` because `M ⊨ W` (A1). ∎
-- **P2 (complementarity).** For any snapshot `W` and candidate `ℓ ∉ W`, M1 materialises `ℓ` iff the
-  v1.7.0 deletion predicate, evaluated for `ℓ` against the rule set `W`, is false.
+- **P2 (complementarity).** For any fixed pool `W` and candidate `ℓ ∉ W`, the M1 gate decision
+  passes `ℓ` on iff the v1.7.0 deletion predicate, evaluated for `ℓ` against the rule set `W`, is
+  false. Passing the gate is not final materialisation: the candidate still needs a `PROVED`
+  semantic verification and may later be subsumed or revised.
   *Proof.* By D4 the gate's rejection classes are the deletion conditions. ∎
   This is definitional: revision evaluates its predicate against the post-construction set (which
   also contains the other new laws and is reduced sequentially), so a gated-in law can still be

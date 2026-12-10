@@ -53,3 +53,41 @@ FKC-043 is preserved at `6a45e11` with strict registered-text tally **`6 SUPPORT
   - Snapshot violations are now added to the recomputed `studies_law_violations_eq` (same definition as the runner: non-PROVED or K/S snapshot laws plus 5-key conservation failures of `status_5key_cum` and `theory_5key_cum`).
   - Report labels: every `runner_vs_recomputed` check now records the verifier's value as `recomputed` and the runner's as `expected`. This covers the new `law_shape_final` and `audit_counts` checks, the older E3 checks and the E2/E3 integrity checks.
 - Not blocking (reviewer): snapshot laws are checked as a subset of the cycle's active laws; the registry does not define which active laws a snapshot holds, and forged archives are caught by the comparison with the re-execution. The snapshot and 5-key checks fire only on a Core defect, since a forged archive fails the re-execution comparison first.
+
+## 3. Post-Run Independent Blind Review (`fkc044-blind-review`)
+
+**Reviewer and inputs.** A fresh read-only reviewer that had analysed none of the design, runner or verifier. It received the research question, the commit range `6a45e11..5776b21`, the locked registry and the confirmatory archives. It was told to form its own judgement from registry, code and archives before reading the designers' accounts (`DESIGN.md`, `EXECUTION_STATE.md`, this record), and it was not given the Lead's conclusions.
+
+**Judgement: `SUPPORTABLE` (0 CRITICAL / 4 MAJOR / 2 MINOR).** The recorded verdicts are scientifically supportable under the locked criteria. The broader claim that Core v1.8.0 preserves explanation while reducing growth is not; the defensible result is a trade-off.
+
+**Independent recomputation:**
+- seven evaluation sets rebuilt from archived edges and representation trees;
+- 56,344 archived positive prospective witnesses replayed;
+- churn, inventories, refresh times and discovery counts recovered from the archive members;
+- signed-rank null distributions enumerated (zeros dropped, rational mid-ranks);
+- all 12 registered comparisons matched in positive-seed count and `p`;
+- the two registry locks, the manifest hashes and all nine listed result hashes matched.
+
+**Information boundaries:**
+- every frozen P20 theory equals its P20 cycle state and precedes P24;
+- every evaluation key is absent from the P20 edge map, all its supporting edges are new, and none is in the endogenous record of ground keys seen by P20;
+- all 1,400 sample indices match the registered draw;
+- no post-freeze information reached a frozen theory.
+
+| ID | Finding | Severity | Lead disposition |
+| --- | --- | --- | --- |
+| B1 | Reducing-law explanation is the main cost. `join_r` is lower on 6/7 seeds vs RAW and 7/7 vs REVISE_V17 without the margin. `acc` passes the margin, not equality, and shares the gate's bounded machinery; `join_r` shares the gate's `J` routine. `COHERENT_NO_GATE` also restores the v1.7.0 Phase-2 base exemption, so the archive does not isolate the cause. | MAJOR | Accepted. Confirmed in `core.py` (`phase2_exclude_base=not gate_on`) and in the registered arm roles. `RESULTS.md` §0.3, §2 and §6 now describe bundled ablations and unisolated attribution. |
+| B2 | H2 is a mechanism check: an intact witness does not force the bounded, ordered search to find the proof. E2 totals: witness-intact `0/3/0/1,160/3,360` and all rematerialisations `18/156/33/1,220/3,855` (COHERENT/NO_DELTA/NO_SCHEDULE/NO_GATE/REVISE_V17). RAW has no churn without solving accumulation. | MAJOR | Accepted. Totals verified and added to `RESULTS.md` §0.2. H2 was already outside the empirical tally. |
+| B3 | H3/H5 show finite-horizon savings, not bounded growth. COHERENT grew P20→P24 on every seed. RAW is an accumulation reference; REVISE_V17's policy differs from COHERENT's. There is no size-matched or closed-loop ablation comparator. `discovered_unique` counts expression IDs including the two seeded primitives. `final_op_bytes` is the theory payload, not the whole learning state. | MAJOR | Accepted. Verified from the cycle audits: every arm grew on 7/7 seeds in E2 and E3. `RESULTS.md` §0.4, §0.5 and §6 narrowed. |
+| B4 | Registration was prospective for the confirmatory seeds but not blind to pilot outcomes. "No margin or decision rule was changed" was too broad: H2's endpoint and H1's effective re-proof rule changed before the lock. Verifier authorship was not fully independent (disclosed). No pre-lock confirmatory run or post-lock rule change was found; the run starts 12 s after the lock commit. | MAJOR | Accepted. Statements narrowed in `RESULTS.md` §0.1 and `EXECUTION_STATE.md`. |
+| B5 | The cost ledger is honest at its stated boundary but is not total compute. `1,541.42 s` is summed single-worker elapsed time plus E1, not metered CPU. | MINOR | Accepted. `RESULTS.md` header, §0.6 and §7 reworded; excluded components listed. |
+| B6 | DESIGN P2 "materialises iff" should describe the gate decision against a fixed pool, and A2 should separate external audit replay from the operational gate. The registry says `SHA256SUMS` covers every other result file, but `verify_report.json` is excluded by the verifier. | MINOR | `DESIGN.md` A2 and P2 reworded after the run (wording only; code and registry unchanged). The locked registry text cannot change, so the exclusion is disclosed in `RESULTS.md`. |
+
+**Not checked by the reviewer:**
+- re-execution of seeds or of the strict verifier;
+- independent SK re-proof of every law and relation;
+- completeness of bounded searches;
+- pilot and historical runs;
+- off-repository execution records.
+
+The chronology supports the stated order but cannot prove that no unlogged run occurred.
