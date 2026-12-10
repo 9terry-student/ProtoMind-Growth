@@ -1,0 +1,392 @@
+{
+  "study_id": "FKC-044",
+  "title": "Autonomous Knowledge Revision and Regulation of Knowledge Growth: Coherent Construction and Revision",
+  "phase": "FKC-044",
+  "parent_commit": "6a45e11dd0b381bdaa44145455f5c3be7504f84b",
+  "core_version_target": "1.8.0",
+  "compute_mode": "CPU_ONLY_ZERO_GRADIENT",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "design_record": "fkc044/DESIGN.md",
+  "seeds": {
+    "confirmatory": [44101, 44111, 44119, 44123, 44129, 44131, 44159],
+    "pilot": [44017, 44021, 44027],
+    "e1_fixture": 44029,
+    "exploratory_diagnosis_fkc043_seeds": [43019, 43049],
+    "selection_rule": "Confirmatory seeds are the first seven primes >= 44101; pilot and fixture seeds are primes < 44100. Confirmatory seeds are not executed at any scale before the registration lock."
+  },
+  "scale": {
+    "confirmatory": 1.0,
+    "reduced_scale_rule": "periods = max(2 * law_refresh_every, round(periods * scale)) rounded up to a multiple of law_refresh_every; allocs_per_period = max(15000, round(allocs_per_period * scale)); freeze period = periods - law_refresh_every"
+  },
+  "rollout_config": {
+    "periods": 24,
+    "allocs_per_period": 75000,
+    "law_refresh_every": 4
+  },
+  "core_config_fixed": {
+    "charge_theory_to_budget": false,
+    "coherent_gate_witness_sample": 32,
+    "endo_lgg_bucket_cap": 80,
+    "endo_max_lift_vars": 4,
+    "endo_max_pat_size": 11,
+    "endo_max_tree_leaves": 7,
+    "endo_min_erase_support": 3,
+    "endo_min_lgg_support": 2,
+    "endo_min_shared_support": 2,
+    "endo_subsumption_max_steps": 4,
+    "expand": true,
+    "extract_mode": "compact_rel",
+    "flush_final_batch": true,
+    "hindsight_backoff_weights": {
+      "goal_sig": 3.0,
+      "marginal": 1.0,
+      "stack_sig": 2.0,
+      "stack_x_exact_goal": 50.0,
+      "stack_x_goal_sig": 10.0
+    },
+    "hindsight_epsilon_explore": 0.15,
+    "hindsight_iter_decay": 0.6,
+    "hindsight_update_every_eps": 128,
+    "horizon": 9,
+    "limits": {
+      "max_allocs": 1200,
+      "max_arity": 6,
+      "max_canon_tree": 1200,
+      "max_lambda_depth": 12,
+      "max_steps": 400,
+      "max_visits": 4800
+    },
+    "max_consec_cached_eps": 20000,
+    "online_eval_uncached_rewrite": true,
+    "online_law_max_tools_2var": 12,
+    "online_law_max_tools_3var": 8,
+    "online_revision_enable_phase2": true,
+    "online_revision_max_observed_terms": 400,
+    "online_revision_phase2_enable_cm": false,
+    "online_revision_phase2_max_cands": 200,
+    "online_revision_phase2_max_nodes": 18,
+    "online_revision_phase2_max_term_size": 14,
+    "online_revision_phase2_short_steps": 2,
+    "online_revision_rw_steps": 6,
+    "online_revision_verify_max_depth": 512,
+    "online_revision_verify_max_ops": 500000,
+    "online_revision_verify_max_steps": 6000,
+    "online_rewrite_max_steps": 4,
+    "online_unified_max_rounds": 1,
+    "policy_mode": "survival",
+    "policy_prune_threshold": 1e-05,
+    "policy_retain": true,
+    "policy_retain_decay": 0.5,
+    "tool_add_schedule": [4, 4, 4, 4, 4, 4, 4, 4, 4]
+  },
+  "core_config_note": "Every CoreConfig field is either listed in core_config_fixed or set per run from seed, schedule and arm (seed, periods, allocs_per_period, law_refresh_periods, online_law_feedback, law_feedback_source, online_theory_mode, coherent_gate, coherent_delta, coherent_schedule). The admission gate and the revision deletion conditions share online_revision_rw_steps, online_revision_phase2_max_nodes, online_revision_phase2_max_term_size and online_revision_phase2_short_steps by definition (fkc044/DESIGN.md D4).",
+  "function_defaults": {
+    "AccessibilityGate.__init__": {
+      "base_keys": [],
+      "dormant_keys": [],
+      "max_nodes": 18,
+      "max_term_size": 14,
+      "rw_steps": 6,
+      "short_steps": 2
+    },
+    "PersistentEndoState.__init__": {
+      "compact_storage": false,
+      "lgg_bucket_cap": 80,
+      "max_lift_vars": 4,
+      "max_pat_size": 11,
+      "max_tree_leaves": 7,
+      "min_erase_support": 3,
+      "min_lgg_support": 2,
+      "min_shared_support": 2,
+      "propagate_old_edges": true,
+      "subsumption_max_steps": 4,
+      "support_policy": "historical",
+      "track_lineage": false,
+      "verify_dag_max_ops": 8000000,
+      "verify_max_depth": 512,
+      "verify_max_ops": 500000,
+      "verify_max_steps": 6000
+    },
+    "PersistentEndoState.refuted_candidates_list": {
+      "max_pat_sum": 5,
+      "min_support": 4,
+      "nvars": 1
+    },
+    "PersistentEndoState.update": {
+      "accumulate_ledger": false,
+      "classify_weak": true,
+      "measure_state_bytes": false,
+      "verify_direct_mult_all": true,
+      "verify_ground_sample_count": 200
+    },
+    "ProtoMindCore.discover_scoped_knowledge": {
+      "check_cross_conjecture_horn": true,
+      "check_left_wrapper": true,
+      "check_right_wrapper": true,
+      "dag_max_depth": 512,
+      "dag_max_ops": 8000000,
+      "dag_max_steps": 8000,
+      "max_out_size": 10,
+      "max_pat_sum": 5,
+      "min_support": 4,
+      "top_k_refuted": 25,
+      "verify_max_depth": 512,
+      "verify_max_ops": 500000,
+      "verify_max_steps": 4000
+    },
+    "ProtoMindCore.expand_equational_knowledge": {
+      "accumulate_ledger": false,
+      "admission_gate_cfg": null,
+      "bounded_domains": null,
+      "classify_weak": true,
+      "cond_detach_feed_ground": false,
+      "cond_detach_max_ground": 200,
+      "cond_detach_max_open": 120,
+      "conditional_horns": null,
+      "crit_pair_max_lhs_size": 7,
+      "crit_pair_max_out_size": 10,
+      "dag_max_depth": 512,
+      "dag_max_ops": 8000000,
+      "dag_max_steps": 8000,
+      "delta_processed_ground_keys": null,
+      "delta_processed_keys": null,
+      "delta_processed_n_tools": 0,
+      "delta_processed_ref_keys": null,
+      "enable_ground_overlap": true,
+      "enable_law_ops": true,
+      "enable_refutation_spec": true,
+      "gate_witness_sample": 0,
+      "ground_eqs": null,
+      "ground_overlap_direction": "reduce",
+      "ground_overlap_expand_max_cands_per_round": 120,
+      "ground_overlap_max_lhs_size": 2,
+      "ground_overlap_max_out_size": 11,
+      "ground_overlap_max_rhs_size": 1,
+      "ground_overlap_reduce_max_cands_per_round": 300,
+      "ground_overlap_size_unit": "leaves",
+      "join_check_max_steps": 6,
+      "lgg_bucket_cap": 80,
+      "max_lift_vars": 4,
+      "max_pat_size": 11,
+      "max_pool_size_for_next_round": 600,
+      "max_rounds": 3,
+      "refutation_spec_max_out_size": 9,
+      "refutation_spec_max_pat_sum": 5,
+      "refutation_spec_min_support": 4,
+      "refutation_spec_top_k": 40,
+      "refuted_cands": null,
+      "subsumption_max_steps": 4,
+      "verify_max_depth": 512,
+      "verify_max_ops": 500000,
+      "verify_max_steps": 6000
+    },
+    "ProtoMindCore.revise_knowledge_state": {
+      "accumulate_ledger": false,
+      "base_keys": null,
+      "dag_max_depth": 512,
+      "dag_max_ops": 8000000,
+      "dag_max_steps": 8000,
+      "dormant_bal": [],
+      "dormant_sr": [],
+      "enable_finite_magma_2": false,
+      "enable_phase2": true,
+      "examined_keys": null,
+      "hit_counts": null,
+      "lemma_db": null,
+      "max_rules_touching_sk_reinterp": 40,
+      "max_rw_steps": 6,
+      "observed_terms": [],
+      "phase2_enable_cm": false,
+      "phase2_exclude_base": true,
+      "phase2_max_cands": 200,
+      "phase2_max_nodes": 18,
+      "phase2_max_term_size": 14,
+      "phase2_schedule": "largest_first",
+      "short_entail_steps": 2,
+      "tool_eids": null,
+      "verify_max_depth": 512,
+      "verify_max_ops": 500000,
+      "verify_max_steps": 6000
+    },
+    "check_equational_entailment": {
+      "allow_expanding_steps": false,
+      "enable_countermodel": false,
+      "enable_finite_magma_2": true,
+      "finite_magma_max_bt": 1500,
+      "fwd_rewrite_steps": 8,
+      "index": null,
+      "lemma_db": null,
+      "max_nodes": 120,
+      "max_rules_touching_sk_reinterp": 40,
+      "max_term_size": 14,
+      "reinterp_cache": null,
+      "stats": null,
+      "verify_max_depth": 256,
+      "verify_max_ops": 100000,
+      "verify_max_steps": 3000
+    }
+  },
+  "arms": {
+    "STREAM": {
+      "online_theory_mode": "fresh",
+      "coherent_gate": true,
+      "coherent_delta": true,
+      "coherent_schedule": true,
+      "provenance": "EVALUATOR_ONLY",
+      "role": "E2 feedback-free exploration stream shared by every E2 arm; its own online theory is never used"
+    },
+    "RAW": {
+      "online_theory_mode": "raw",
+      "coherent_gate": true,
+      "coherent_delta": true,
+      "coherent_schedule": true,
+      "provenance": "EXTERNAL_RESEARCH_AGENT",
+      "role": "Unchanged accumulation (v1.6.0 behaviour): naive construction, construction output carried without revision"
+    },
+    "REVISE_V17": {
+      "online_theory_mode": "revise_v17",
+      "coherent_gate": true,
+      "coherent_delta": true,
+      "coherent_schedule": true,
+      "provenance": "EXTERNAL_RESEARCH_AGENT",
+      "role": "Established FKC-043 mechanism: naive construction plus v1.7.0 revision (largest-first fixed Phase-2 budget, base laws excluded from Phase 2)"
+    },
+    "COHERENT": {
+      "online_theory_mode": "coherent",
+      "coherent_gate": true,
+      "coherent_delta": true,
+      "coherent_schedule": true,
+      "provenance": "EXTERNAL_RESEARCH_AGENT",
+      "role": "Core v1.8.0: admission gate (with base laws reconsidered in Phase 2), semi-naive construction, unexamined-first reconsideration"
+    },
+    "COHERENT_NO_GATE": {
+      "online_theory_mode": "coherent",
+      "coherent_gate": false,
+      "coherent_delta": true,
+      "coherent_schedule": true,
+      "provenance": "EXTERNAL_RESEARCH_AGENT",
+      "role": "Ablation: COHERENT without the admission gate (base laws excluded from Phase 2 as in v1.7.0)"
+    },
+    "COHERENT_NO_DELTA": {
+      "online_theory_mode": "coherent",
+      "coherent_gate": true,
+      "coherent_delta": false,
+      "coherent_schedule": true,
+      "provenance": "EXTERNAL_RESEARCH_AGENT",
+      "role": "Ablation: COHERENT with naive (non-incremental) construction"
+    },
+    "COHERENT_NO_SCHEDULE": {
+      "online_theory_mode": "coherent",
+      "coherent_gate": true,
+      "coherent_delta": true,
+      "coherent_schedule": false,
+      "provenance": "EXTERNAL_RESEARCH_AGENT",
+      "role": "Ablation: COHERENT with the v1.7.0 largest-first Phase-2 schedule and no examined-law memory"
+    }
+  },
+  "evaluator_budgets": {
+    "tool_dag": {"max_steps": 8000, "max_depth": 512, "max_ops": 8000000},
+    "prospective_reproof": {"max_steps": 6000, "max_depth": 512, "max_ops": 500000},
+    "scoped_certificate": {"max_steps": 4000, "max_depth": 512, "max_ops": 500000},
+    "law_reproof": {"max_steps": 6000, "max_depth": 512, "max_ops": 500000}
+  },
+  "core_call_site_arguments": {
+    "note": "Values passed explicitly at call sites (they override the function defaults listed in function_defaults); fixed in the hash-locked code.",
+    "PersistentEndoState.__init__": {"propagate_old_edges": true, "compact_storage": true, "sites": "ProtoMindCore.step_period (endogenous_unified), fkc044/run.py make_endo_state"},
+    "PersistentEndoState.update": {"verify_direct_mult_all": false, "verify_ground_sample_count": 0, "classify_weak": false, "accumulate_ledger": true, "measure_state_bytes": true, "sites": "ProtoMindCore.step_period (endogenous_unified), fkc044/run.py run_e2_seed"},
+    "ProtoMindCore.expand_equational_knowledge": {"classify_weak": false, "accumulate_ledger": false, "sites": "OnlineTheory.refresh"},
+    "ProtoMindCore.revise_knowledge_state": {"accumulate_ledger": false, "sites": "OnlineTheory.refresh"}
+  },
+  "e1": {
+    "scale": 0.5,
+    "checkpoint_period": 8,
+    "index_equivalence_seed_offset": 440001,
+    "index_equivalence_random_queries": 200,
+    "pinned_sha256": {
+      "sk_engine.py": "4782b82659c4c1f8551653f32489efcb2eba54ec311ce3a301355d5c1274deb0",
+      "verifier.py": "362b75c360e7d160cb5b49df0906c78716cb42996d611698800d638b331af767"
+    },
+    "fixture_arms": ["COHERENT", "REVISE_V17"],
+    "v17_equivalence": "fkc044/diagnostics/equiv_digest.py run on a git archive of parent_commit and on the working Core for arms FRESH, RAW and REVISE of the FKC-043 E4 configuration at e1.scale; every digest field except core_version must be equal"
+  },
+  "e2": {
+    "arms": ["RAW", "REVISE_V17", "COHERENT", "COHERENT_NO_GATE", "COHERENT_NO_DELTA", "COHERENT_NO_SCHEDULE"],
+    "design": "One exploration stream per seed (arm STREAM, online_law_feedback false). After each refresh period of the stream, one PersistentEndoState update produces the base laws, and every arm's OnlineTheory refreshes from the same base laws, ground relations, refuted candidates and tool DAG, in the listed arm order. Arms do not influence exploration.",
+    "freeze": "At the freeze period, after all arms have refreshed, every arm's operational state is serialised, hashed and archived before the stream executes any later period.",
+    "evaluation": {
+      "set": "All ground relations (nvars 0, no primitive K/S, both sides of size <= endo_max_pat_size) of edges in the final app_cache whose ground key does not occur among the freeze-period edges and whose supporting edges are all absent from the freeze-period edge set (ALL_EDGES_NEW), in sorted key order. Built after the final period from archived raw edges and representation trees.",
+      "join_r": "explained iff AccessibilityGate(active reducing laws of the frozen theory, no balanced laws).classify returns MEMBER or J",
+      "acc": "explained iff AccessibilityGate(active reducing and balanced laws of the frozen theory).classify returns MEMBER, J, EQ, S or L",
+      "gate_parameters": "rw_steps, max_nodes, max_term_size and short_steps from core_config_fixed (online_revision_*); base_keys and dormant_keys empty",
+      "reproof_sample_size": 200,
+      "reproof_sample_seed_offset": 440203,
+      "reproof_rule": "each sampled evaluation relation is re-proved with evaluator_budgets.prospective_reproof; a relation not PROVED is retried once with evaluator_budgets.tool_dag; a re-proof failure is a relation PROVED by neither (UNRESOLVED within budget is a budget limit, not falsity, but still counts as a failure)",
+      "leakage": "number of evaluation keys among the ground keys the stream's PersistentEndoState had observed up to the freeze period (every key ever entered in gk_pair or gk_refcount, including superseded representations); this is the endogenous state's own record, not the evaluator's edge classification"
+    },
+    "pairwise_metrics": [
+      "churn.rematerialised_total",
+      "churn.witness_intact",
+      "final_inventory",
+      "final_active",
+      "final_op_bytes",
+      "peak_revision_input",
+      "theory_wall_sec",
+      "theory_vops",
+      "prospective.join_r_rate",
+      "prospective.acc_rate"
+    ]
+  },
+  "e3": {
+    "arms": ["RAW", "REVISE_V17", "COHERENT"],
+    "design": "Closed-loop P1..P24 development per arm with online_law_feedback true (law_feedback_source endogenous_unified); arms run sequentially in the listed order within one worker.",
+    "pairwise_metrics": [
+      "discovered_unique",
+      "final_inventory",
+      "final_active",
+      "peak_revision_input",
+      "theory_wall_sec",
+      "theory_vops",
+      "online_law_hits",
+      "churn.rematerialised_total"
+    ]
+  },
+  "measurement_definitions": {
+    "rematerialisation_event": "In cycle t, a key k of the revision input X_t that was not carried (k not in carried_in_keys_t) and that was removed from the operational state at an earlier cycle s < t (k in carried_in_s, X_s or dormant_in_s and not in active_out_s or dormant_out_s) without having re-entered the operational state since. base if k is a base key of cycle t, derived otherwise. Computed from archived cycle audits only.",
+    "witness_status": "For a rematerialised key whose last removal was a recorded revision decision (DELETE_JOINABLE, DELETE_EQUIVALENT, DELETE_ENTAILED_SHORT, DORMANT_DELETE_NOW_SHORT, MODIFY_*), witness_intact if every rule key of that decision's witness (and the matched or new law key) is in expansion_input_keys_t, witness_broken otherwise; witness_unrecorded if the last removal has no recorded revision decision (e.g. construction subsumption).",
+    "final_inventory": "number of active plus dormant laws after the final refresh",
+    "final_op_bytes": "UTF-8 length of the sorted-key compact strict-JSON serialisation of the retained operational information after the final refresh. E2: OnlineTheory.operational_dict() (laws, provenance fields and coherent-mode metadata). E3: {online_theory: OnlineTheory.operational_dict(), online_law_hit_counts, online_law_snapshot} of the Core (hit counts are read by revision; the latest snapshot is read by law feedback).",
+    "operational_versus_archive": "The Core's checkpoint holds operational state, cumulative counters and per-period counter logs. Cycle and revision audits, every refresh snapshot and each period's rewrite-trace records are emitted as strict-JSON bytes to the external audit sink and are not retained or checkpointed. In COHERENT the Core's law hit counts are restricted to active and dormant laws after every refresh; RAW and REVISE_V17 keep the v1.7.0 hit-count behaviour (keys of removed laws persist) and are accounted for in E3 final_op_bytes.",
+    "peak_revision_input": "maximum over cycles of the number of laws materialised by construction before revision (revision input)",
+    "theory_wall_sec": "OnlineTheory ledger refresh_wall_sec minus audit_ledger.audit_emit_wall_sec (construction, gate, revision, metadata maintenance; the serialisation of the revision audit inside revise_knowledge_state is included, building and emitting the cycle audit and emitting both blobs to the sink are excluded)",
+    "theory_vops": "expansion plus revision semantic-verifier db_ops (the gate's proof search is not counted here)",
+    "prospective_rates": "explained count divided by the size of the evaluation set of the seed"
+  },
+  "statistics": {
+    "test": "exact one-sided Wilcoxon signed-rank test of median(diff) > 0 with zero differences dropped, exact rational mid-ranks for ties, full enumeration of 2^n sign assignments; p = 1 if all differences are zero",
+    "alpha": 0.05,
+    "min_positive_seeds": 6,
+    "n_seeds": 7,
+    "non_inferiority": {
+      "prospective_rate_margin": 0.02,
+      "prospective_rate_margin_rationale": "A loss of at most two percentage points of the post-freeze evaluation set is treated as practically negligible; fixed before any confirmatory execution.",
+      "discovery_relative_margin": 0.02,
+      "discovery_relative_margin_rationale": "A loss of at most 2% of the comparator's discovered_unique is treated as practically negligible; fixed before any confirmatory execution.",
+      "test_form": "diff_i = treatment_i - comparator_i + margin_i; non-inferiority requires the registered number of positive diffs and Wilcoxon p below alpha. Failure is reported as not established, not as inferiority."
+    }
+  },
+  "execution": {
+    "workers": 7,
+    "worker_unit": "one seed per worker process (E2 then E3 in the same process); E1 runs first in the main process",
+    "budget_note": "Confirmatory compute is bounded by the measured pilot cost; every attempt, including cancelled or failed ones, is recorded in fkc044/EXECUTION_STATE.md",
+    "pilot_cost_basis": "pilot_full (seeds 44017, 44021, 44027, scale 1.0, 3 workers): E1 45.0 s; per-seed E2+E3 single-thread process wall 148.7 s, 311.9 s, 871.96 s; run wall 917.8 s",
+    "cpu_budget_ceiling_sec": 86400,
+    "cpu_budget_accounting": "sum over seed worker processes of E2+E3 wall plus E1 wall (each worker is single-threaded); the ceiling is about 65 times the pilot per-seed mean and allows heavy-tailed confirmatory seeds",
+    "cpu_budget_overrun_rule": "if the projected total exceeds the ceiling the attempt is cancelled and recorded as a cancelled attempt; no confirmatory rerun without a disclosed reason"
+  },
+  "archive_layout": {
+    "summary.json": "manifest, E1 result, per-seed results, hypothesis observations, tests, verdicts, pairwise matrices",
+    "e1_fixture.zip": "coherent/P##_{cycle,revision,snapshot,trace}.json, revise_v17/P##_{cycle,revision,snapshot,trace}.json (trace only for periods with rewrite-trace records), scoped_knowledge.json",
+    "seed_<seed>.zip": "e2/<ARM>/P##_cycle.json, e2/<ARM>/P##_revision.json (revision arms), e2/<ARM>/frozen_P##.json (written before any later stream period), e2/prospective_inputs.json, e2/<ARM>/prospective.json, e2/<ARM>/final.json, e3/<ARM>/P##_{cycle,revision,snapshot,trace}.json (revision only in revision arms, trace only for periods with rewrite-trace records), e3/<ARM>/final.json, e3/<ARM>/period_logs.json, seed_result.json",
+    "SHA256SUMS": "sha256 of every other file in the results directory"
+  }
+}

@@ -92,7 +92,11 @@ re-introductions with laws already carried, and with base re-extraction.
 - **D7 Examined law.** An active law whose Phase-2 reconsideration has run since it last entered
   the active set and since it was last *touched* (D8).
 - **D8 Touched.** A law is touched in a cycle when a law that entered the active set in that cycle
-  can rewrite (one step, any position; balanced laws in either direction) a subterm of either side.
+  *after the law's examination* can rewrite (one step, any position; balanced laws in either
+  direction) a subterm of either side. For a law examined in an earlier cycle this is every law
+  that entered in this cycle; for a law examined in this cycle's Phase 2 it is only the Phase-3
+  reactivations, because every other entering law was present during Phase 2. A reactivated law
+  entered after any examination and is unexamined by D7.
 
 ## 3. Assumptions
 
@@ -108,23 +112,36 @@ re-introductions with laws already carried, and with base re-extraction.
 ## 4. Mechanism (Core v1.8.0, `online_theory_mode = "coherent"`)
 
 - **M1 Admission gate (selective materialisation).** Before semantic verification, every
-  candidate law of construction, and every base law not already active, is classified by
-  `Acc(W, ·)` against the construction pool `W` at the start of the round (active laws plus
-  admitted base laws). `MEMBER`, `J`, `EQ`, `S` and an exact dormant key are *not materialised*:
+  candidate law of construction is classified by `Acc(W, ·)` against the construction pool `W` at
+  the start of the round (carried active laws plus admitted base laws), and every base law not
+  already active is classified against the carried active laws alone (base laws are gated before
+  the pool is formed, so they do not see each other). `MEMBER`, `J`, `EQ`, `S` and an exact dormant key are *not materialised*:
   the knowledge stays implicit, no semantic verification is spent, and only counts (plus a
   bounded deterministic sample of witnesses for the audit) are recorded. `L` and `⊥` candidates
   are semantically verified and materialised if `PROVED`.
 - **M2 Semi-naive construction.** An inference is performed only when at least one premise is
   unprocessed (laws), new (ground relations), or new (refuted-conjecture × tool pairs). Laws that
   enter the theory (admitted, modified, reactivated) are unprocessed; laws that leave it lose their
-  flag. No record of a law that left the theory is kept.
+  flag. No record of a law that left the theory is read by any operational decision. The
+  provenance fields of kept laws (`parent_laws`, `revision_parents`) can contain the terms of
+  parents that were removed later; they are write-only (used only when audits are emitted),
+  bounded by the kept laws and counted in `final_op_bytes`.
 - **M3 Revision.** Phase 1 (mutual inter-reduction) and Phase 3 (dormant review) as in v1.7.0.
   Phase 2 examines unexamined laws only (largest first, the same per-cycle budget `b`), base and
   derived laws alike; examined-and-maintained laws keep their decision until touched. Laws kept
-  because the budget ran out are reported as `UNEXAMINED_BUDGET`, distinct from deliberate
-  maintenance.
-- **M4 Archive separation.** Audit records are serialised to immutable bytes and handed to an
-  external sink; the Core keeps no reference to them and its checkpoint does not contain them.
+  because the budget ran out are counted separately (`phase2_deferred_budget` in the revision
+  audit) from deliberate maintenance decisions.
+- **M4 Archive separation.** Cycle and revision audits, every refresh snapshot and each period's
+  rewrite-trace records are serialised to immutable bytes and handed to an external sink; the Core
+  keeps no reference to them and its checkpoint does not contain them. The Core retains only the
+  latest snapshot (read by law feedback). Its law hit counts (read by Phase 2) are restricted to
+  active and dormant laws after every refresh, so no usage record of a removed law survives.
+
+Cost accounting location: `OnlineTheory.ledger` holds construction, gate and revision costs of
+the online theory in every mode. Because `OnlineTheory` calls construction and revision with
+`accumulate_ledger=False`, the Core-level counters `endo_conjectures_*`, `revision_*` and
+`revision_cycles_count` no longer include online-theory work (in v1.7.0 they did); the
+behavioural equivalence digest does not cover these reporting counters.
 
 `online_theory_mode = "revise_v17"` keeps the v1.7.0 construction and revision unchanged
 (control). `"raw"` carries the unrevised construction output (v1.6.0 accumulation). The three
@@ -143,11 +160,15 @@ components of `"coherent"` can be switched off individually for ablations
   This is definitional: revision evaluates its predicate against the post-construction set (which
   also contains the other new laws and is reduced sequentially), so a gated-in law can still be
   deleted because of *other new* laws, which is newly constructed knowledge changing a decision.
+  Phase 2 maintains an entailed law that has online hits (`MAINTAIN_ENTAILED_SHORTCUT`); the gate
+  ignores hit counts. In coherent mode a candidate outside the active and dormant sets has no hit
+  count (M4), so the exemption cannot apply to it and P2 is unaffected.
 - **P3 (what semi-naive construction skips).** Assume A3 for an operator without caps and A4.
   If a candidate `c` is generated by naive construction in cycle `t` but not by M2, then `c` was
   generated, from the same premise tuple, in an earlier cycle `t' < t`, and its outcome then was
-  one of: materialised (and is now in `W` or was later removed by revision), not materialised by
-  the gate or the joinability prefilter, or semantically not `PROVED`. In the last case the outcome
+  one of: materialised (and is now in `W` or was later removed by revision), dropped by
+  construction's own subsumption/minimisation, not materialised by the gate or the joinability
+  prefilter, or semantically not `PROVED`. In the last case the outcome
   in `t` would be the same (A4). Hence M2 can lose, relative to naive recomputation, only
   candidates whose *accessibility* changed between `t'` and `t` ("accessibility drift").
   *Proof.* M2 skips a tuple only if all its premises are processed. By D6 and the flag-reset rule,
@@ -158,9 +179,11 @@ components of `"coherent"` can be switched off individually for ablations
   P3 does not apply to them.
 - **P4 (bounded operational metadata).** The operational information M2/M3 add is: one processed
   flag and one examined flag per active law, the current ground-relation keys, the current
-  refuted-candidate pool keys and one integer (number of processed tools). Each is bounded by the
-  size of a current structure; nothing grows with the number of laws ever deleted. All of it is
-  serialised in the checkpoint and counted in the operational-state byte ledger.
+  refuted-candidate pool keys and one integer (number of processed tools); in addition the Core's
+  law hit counts are restricted to active and dormant laws (M4). Each is bounded by the size of a
+  current structure; nothing grows with the number of laws ever deleted. All of it is serialised in
+  the checkpoint and counted in the operational byte measure (`final_op_bytes`; hit counts and the
+  latest snapshot in E3).
   *Proof.* By inspection of the state (`OnlineTheory.to_dict`) and the replacement rules in M2/M3. ∎
 
 ## 6. Counterexamples and limits
@@ -170,14 +193,18 @@ components of `"coherent"` can be switched off individually for ablations
   so `a = b` is not `J`-accessible from `R2 ⊇ R1`. (It is still `S`-accessible: one step.) Bounded
   normalisation with a fixed strategy can therefore lose accessibility when laws are *added*.
   Consequently a deleted law may be re-admitted although every law of its deletion witness is still
-  present. Such events are counted separately (`witness_intact_readmission`) instead of being
-  assumed impossible.
+  present. Such events are measured (witness-intact rematerialisation, PROTOCOL
+  `measurement_definitions`; H2) instead of being assumed impossible.
 - **C2 (bounded accessibility is not transitive).** If `ℓ1` is deleted with a witness that uses
   `ℓ2` and `ℓ2` is deleted afterwards with its own witness, `ℓ1` remains entailed by the final theory
   but its composed proof can exceed the bounds. Sequential deletion (v1.7.0 and v1.8.0 alike) can
   therefore produce theories from which a deleted law is no longer accessible within budget; M1
   then re-admits it when it is regenerated (legitimate re-introduction after an accessibility change).
 - **C3 (caps).** P3 does not hold for capped operators (A3).
+- **C5 (the gate also prunes generation).** `erase_lift` lifts only materialised intermediates; an
+  intermediate withheld by the gate is not lifted further, so the gate can remove candidates that
+  the naive procedure would have generated from it. Their accessibility is not established; any
+  resulting loss is part of what H4 and H5 measure.
 - **C4 (touched is an approximation).** D8 inspects one rewrite step at the sides of a law; a new
   law can change the Phase-2 outcome through a deeper step without touching the law. D8 is a fixed
   reconsideration principle, not an invariance theorem.

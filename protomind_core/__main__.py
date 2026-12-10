@@ -1,4 +1,4 @@
-"""Minimal standalone CLI for running ProtoMindCore v1.7.0 without any fkc* code."""
+"""Minimal standalone CLI for running ProtoMindCore v1.8.0 without any fkc* code."""
 
 import argparse
 from . import CoreConfig, ProtoMindCore, __version__, dumps_strict_json

@@ -1,7 +1,22 @@
-"""ProtoMindCore v1.7.0 — Standalone autonomous knowledge core with knowledge revision.
+"""ProtoMindCore v1.8.0 — Standalone autonomous knowledge core with coherent construction and revision.
 
 Operates strictly inside pure {S, K} combinatory logic with ZERO imports from
 any fkc* research phase and ZERO exposure to evaluator panels or target sets.
+
+Upgrades in v1.8.0:
+- `OnlineTheory` holds the operational online knowledge state (active and dormant laws plus
+  coherent-mode metadata) and its refresh procedure; modes `fresh`, `raw`, `revise_v17`
+  (v1.7.0 construction and revision) and `coherent`.
+- `coherent` mode: an `AccessibilityGate` applies the revision's own deletion conditions to
+  every construction candidate and every incoming base law before semantic verification, so
+  accessible consequences stay implicit; semi-naive construction combines only premise tuples
+  with at least one unprocessed premise; Phase-2 reconsideration examines unexamined laws first
+  and keeps examined decisions until a law entering the theory touches them.
+- Audit records (cycle, revision, every refresh snapshot, each period's rewrite traces) are
+  emitted as immutable strict-JSON bytes to an external sink and are not part of Core state or
+  checkpoints; only the latest snapshot (read by law feedback) is retained, and in `coherent`
+  mode law hit counts are restricted to active and dormant laws. `state_digest()` hashes the canonical checkpoint
+  without wall-clock fields. `check_equational_entailment` accepts a prebuilt rule index.
 
 Upgrades through v1.7.0:
 - Autonomous knowledge revision (`ProtoMindCore.revise_knowledge_state`) combining
@@ -137,8 +152,11 @@ class CoreConfig:
     law_feedback_source: str = "batch"  # "batch" | "endogenous" | "endogenous_incremental" | "endogenous_unified" | "none"
     online_eval_uncached_rewrite: bool = False
     online_unified_max_rounds: int = 1
-    online_carry_derived_laws: bool = False
-    online_revision_mode: str = "none"  # "none" | "autonomous" | "external_size_cap"
+    online_theory_mode: str = "fresh"  # "fresh" | "raw" | "revise_v17" | "coherent"
+    coherent_gate: bool = True
+    coherent_delta: bool = True
+    coherent_schedule: bool = True
+    coherent_gate_witness_sample: int = 32
     online_revision_rw_steps: int = 6
     online_revision_enable_phase2: bool = True
     online_revision_phase2_max_cands: int = 200
@@ -150,7 +168,6 @@ class CoreConfig:
     online_revision_verify_max_steps: int = 6000
     online_revision_verify_max_depth: int = 512
     online_revision_verify_max_ops: int = 500000
-    online_external_caps: list = field(default_factory=list)
     charge_theory_to_budget: bool = False
     law_refresh_periods: list = field(default_factory=lambda: [2, 4, 6])
     online_law_max_tools_2var: int = 12
@@ -191,8 +208,11 @@ class CoreConfig:
             "law_feedback_source": str(self.law_feedback_source),
             "online_eval_uncached_rewrite": bool(self.online_eval_uncached_rewrite),
             "online_unified_max_rounds": int(self.online_unified_max_rounds),
-            "online_carry_derived_laws": bool(self.online_carry_derived_laws),
-            "online_revision_mode": str(self.online_revision_mode),
+            "online_theory_mode": str(self.online_theory_mode),
+            "coherent_gate": bool(self.coherent_gate),
+            "coherent_delta": bool(self.coherent_delta),
+            "coherent_schedule": bool(self.coherent_schedule),
+            "coherent_gate_witness_sample": int(self.coherent_gate_witness_sample),
             "online_revision_rw_steps": int(self.online_revision_rw_steps),
             "online_revision_enable_phase2": bool(self.online_revision_enable_phase2),
             "online_revision_phase2_max_cands": (
@@ -206,7 +226,6 @@ class CoreConfig:
             "online_revision_verify_max_steps": int(self.online_revision_verify_max_steps),
             "online_revision_verify_max_depth": int(self.online_revision_verify_max_depth),
             "online_revision_verify_max_ops": int(self.online_revision_verify_max_ops),
-            "online_external_caps": [[int(c[0]), int(c[1])] for c in self.online_external_caps],
             "charge_theory_to_budget": bool(self.charge_theory_to_budget),
             "law_refresh_periods": [int(x) for x in self.law_refresh_periods],
             "online_law_max_tools_2var": int(self.online_law_max_tools_2var),
@@ -1023,7 +1042,7 @@ def eq_key_str(l, r):
 
 
 _BASE_ENDO_SOURCES = frozenset({"shared_abs", "erase_abs", "plotkin_lgg", "iter_lift"})
-_VALID_REVISION_MODES = ("none", "autonomous", "external_size_cap")
+_VALID_THEORY_MODES = ("fresh", "raw", "revise_v17", "coherent")
 
 
 def _revision_law_sort_key(d, base_keys):
@@ -1419,7 +1438,7 @@ def verify_revision_audit_sequence(
                     deleted_keys.add(ok)
                 else:
                     (out_dorm_sr if kind == "sr" else out_dorm_bal)[ok] = pair
-            elif act == "REACTIVATE_NOT_ENTAILED":
+            elif act == "REACTIVATE_NOT_PROVED_ENTAILED_2VAL":
                 (alive_sr if kind == "sr" else alive_bal)[ok] = pair
             elif act == "REACTIVATE_OBSERVED_SHORTCUT":
                 if kind != "sr":
@@ -1990,6 +2009,53 @@ def verify_conditional_horn_cert(cert, lemma_db, max_steps=4000, max_depth=512, 
     return True, "ok"
 
 
+def build_entailment_index(rules_red, rules_bal, allow_expanding_steps=False):
+    """Rule index for `check_equational_entailment` over fixed rule lists (built once, reused)."""
+    all_rules = list(rules_red) + list(rules_bal)
+    literal = {}
+    for rid, (rl, rr) in enumerate(all_rules):
+        kl, kr = _pat_to_str_key(rl), _pat_to_str_key(rr)
+        literal.setdefault((kl, kr), (rid, "fwd"))
+        literal.setdefault((kr, kl), (rid, "bwd"))
+    by_h_red = {}
+    wild_red = []
+    n_red = len(rules_red)
+    for rid, (l, r) in enumerate(rules_red):
+        hk = _leftmost_head(l)
+        if hk is not None:
+            by_h_red.setdefault(hk, []).append((rid, l, r))
+        else:
+            wild_red.append((rid, l, r))
+    dirs = []
+    for rid, (l, r) in enumerate(rules_red):
+        dirs.append((rid, "fwd", l, r))
+        if allow_expanding_steps and l != r and pat_vars(l).issubset(pat_vars(r)):
+            dirs.append((rid, "bwd", r, l))
+    for j, (l, r) in enumerate(rules_bal):
+        rid = n_red + j
+        dirs.append((rid, "fwd", l, r))
+        if l != r and pat_vars(l).issubset(pat_vars(r)):
+            dirs.append((rid, "bwd", r, l))
+    by_h = {}
+    wild = []
+    for item in dirs:
+        hk = _leftmost_head(item[2])
+        if hk is not None:
+            by_h.setdefault(hk, []).append(item)
+        else:
+            wild.append(item)
+    return {
+        "all_rules": all_rules,
+        "has_red": bool(n_red),
+        "allow_expanding_steps": bool(allow_expanding_steps),
+        "literal": literal,
+        "by_h_red": by_h_red,
+        "wild_red": wild_red,
+        "by_h": by_h,
+        "wild": wild,
+    }
+
+
 def check_equational_entailment(
     lhs,
     rhs,
@@ -2009,8 +2075,12 @@ def check_equational_entailment(
     verify_max_ops=100000,
     stats=None,
     reinterp_cache=None,
+    index=None,
 ):
     """3-valued equational entailment check seeded from unmodified original (lhs, rhs).
+
+    `index` (from `build_entailment_index(rules_red, rules_bal, allow_expanding_steps)`) may be
+    passed to reuse one index across many queries against the same rules.
 
     Returns status in:
       - ENTAILED_VERIFIED: explicit replayable equational proof trace connecting lhs and rhs.
@@ -2025,53 +2095,25 @@ def check_equational_entailment(
             "left_steps": [],
             "right_steps": [],
         }
-    all_rules = list(rules_red) + list(rules_bal)
-    for rid, (rl, rr) in enumerate(all_rules):
-        if lhs == rl and rhs == rr:
-            return {
-                "status": "ENTAILED_VERIFIED",
-                "method": "literal_member",
-                "meeting_term": rhs,
-                "left_steps": [{"rule_idx": rid, "direction": "fwd", "path": [], "to": rhs}],
-                "right_steps": [],
-            }
-        if lhs == rr and rhs == rl:
-            return {
-                "status": "ENTAILED_VERIFIED",
-                "method": "literal_member",
-                "meeting_term": rhs,
-                "left_steps": [{"rule_idx": rid, "direction": "bwd", "path": [], "to": rhs}],
-                "right_steps": [],
-            }
-
-    by_h_red = {}
-    wild_red = []
-    n_red = len(rules_red)
-    for rid, (l, r) in enumerate(rules_red):
-        hk = _leftmost_head(l)
-        if hk is not None:
-            by_h_red.setdefault(hk, []).append((rid, l, r))
-        else:
-            wild_red.append((rid, l, r))
-
-    dirs = []
-    for rid, (l, r) in enumerate(rules_red):
-        dirs.append((rid, "fwd", l, r))
-        if allow_expanding_steps and l != r and pat_vars(l).issubset(pat_vars(r)):
-            dirs.append((rid, "bwd", r, l))
-    for j, (l, r) in enumerate(rules_bal):
-        rid = n_red + j
-        dirs.append((rid, "fwd", l, r))
-        if l != r and pat_vars(l).issubset(pat_vars(r)):
-            dirs.append((rid, "bwd", r, l))
-    by_h = {}
-    wild = []
-    for item in dirs:
-        hk = _leftmost_head(item[2])
-        if hk is not None:
-            by_h.setdefault(hk, []).append(item)
-        else:
-            wild.append(item)
+    if index is None:
+        index = build_entailment_index(rules_red, rules_bal, allow_expanding_steps)
+    elif bool(index["allow_expanding_steps"]) != bool(allow_expanding_steps):
+        raise ValueError("entailment index built with a different allow_expanding_steps")
+    all_rules = index["all_rules"]
+    lit = index["literal"].get((_pat_to_str_key(lhs), _pat_to_str_key(rhs)))
+    if lit is not None:
+        return {
+            "status": "ENTAILED_VERIFIED",
+            "method": "literal_member",
+            "meeting_term": rhs,
+            "left_steps": [{"rule_idx": lit[0], "direction": lit[1], "path": [], "to": rhs}],
+            "right_steps": [],
+        }
+    has_red = index["has_red"]
+    by_h_red = index["by_h_red"]
+    wild_red = index["wild_red"]
+    by_h = index["by_h"]
+    wild = index["wild"]
 
     def _trace_from(seen_map, key):
         rev = []
@@ -2098,7 +2140,7 @@ def check_equational_entailment(
     def _add_fwd_chain(start_t, start_k, base_d, side_seen, other_seen, q):
         cur_t, cur_k = start_t, start_k
         for _ in range(int(fwd_rewrite_steps)):
-            if not rules_red:
+            if not has_red:
                 break
             step_res = _single_fwd_step(cur_t, by_h_red, wild_red)
             if step_res is None:
@@ -2231,6 +2273,124 @@ def bidir_equational_entailed(
     return res["status"] == "ENTAILED_VERIFIED"
 
 
+GATE_NOT_MATERIALISED = ("MEMBER", "DORMANT_MEMBER", "J", "EQ", "S")
+GATE_MATERIALISE = ("L", "NONE")
+
+
+class AccessibilityGate:
+    """Bounded accessibility `Acc(W, l = r)` of candidate laws from a fixed theory snapshot `W`.
+
+    Outcome classes: `MEMBER` (key is a law of `W`), `DORMANT_MEMBER` (key is a dormant law),
+    `J` (joinable by the reducing laws of `W` under the revision rule order, leftmost-outermost,
+    `rw_steps` per side), `EQ` (the oriented normal-form pair is a law of `W`), `S` (bounded
+    bidirectional proof of at most `short_steps` steps), `L` (longer proof), `NONE` (no proof within
+    budget; unresolved, not non-entailment). `J`, `EQ`, `S` are the v1.7.0 revision deletion
+    conditions and `L` its deactivation condition.
+
+    Mechanism provenance: EXTERNAL_RESEARCH_AGENT.
+    """
+
+    def __init__(
+        self,
+        sr_laws,
+        bal_laws,
+        base_keys=(),
+        dormant_keys=(),
+        rw_steps=6,
+        max_nodes=18,
+        max_term_size=14,
+        short_steps=2,
+    ):
+        bk = set(base_keys)
+        self.sr_pairs = [(d["lhs"], d["rhs"]) for d in sorted(sr_laws, key=lambda d: _revision_law_sort_key(d, bk))]
+        self.bal_pairs = [(d["lhs"], d["rhs"]) for d in sorted(bal_laws, key=lambda d: _revision_law_sort_key(d, bk))]
+        self.keys = {eq_key_str(l, r) for l, r in self.sr_pairs + self.bal_pairs}
+        self.dormant_keys = set(dormant_keys)
+        self.rw_steps = int(rw_steps)
+        self.max_nodes = int(max_nodes)
+        self.max_term_size = int(max_term_size)
+        self.short_steps = int(short_steps)
+        self._nf = _make_rw_nf(self.sr_pairs) if self.sr_pairs else None
+        self._sidx = _SpineRuleIndex(self.sr_pairs) if self.sr_pairs else None
+        self._eidx = build_entailment_index(self.sr_pairs, self.bal_pairs, allow_expanding_steps=False)
+        self.counts = Counter()
+        self.wall_sec = 0.0
+
+    def _traces(self, lhs, rhs):
+        if self._sidx is None:
+            return lhs, rhs, [], []
+        ln, tl = _rewrite_spine_with_trace(lhs, self._sidx, max_steps=self.rw_steps)
+        rn, tr = _rewrite_spine_with_trace(rhs, self._sidx, max_steps=self.rw_steps)
+        return ln, rn, _embed_rewrite_steps(lhs, tl, self.sr_pairs), _embed_rewrite_steps(rhs, tr, self.sr_pairs)
+
+    def classify(self, lhs, rhs, with_witness=False):
+        t0 = time.perf_counter()
+        cls, wit = self._classify(lhs, rhs, with_witness)
+        self.counts[cls] += 1
+        self.wall_sec += time.perf_counter() - t0
+        return cls, wit
+
+    def _classify(self, lhs, rhs, with_witness):
+        k = eq_key_str(lhs, rhs)
+        if k in self.keys:
+            return "MEMBER", ({"kind": "MEMBER"} if with_witness else None)
+        if k in self.dormant_keys:
+            return "DORMANT_MEMBER", ({"kind": "DORMANT_MEMBER"} if with_witness else None)
+        if self._nf is not None:
+            ln = self._nf(lhs, self.rw_steps)
+            rn = self._nf(rhs, self.rw_steps)
+        else:
+            ln, rn = lhs, rhs
+        if ln == rn:
+            if not with_witness:
+                return "J", None
+            tln, trn, tl, tr = self._traces(lhs, rhs)
+            if tln != ln or trn != rn:
+                raise RuntimeError("AccessibilityGate: traced normal form differs from memoized normal form")
+            return "J", {"kind": "J", "meeting_term": ln, "left_trace": tl, "right_trace": tr}
+        ori = _orient_law(ln, rn)
+        if ori is not None and eq_key_str(ori[0], ori[1]) in self.keys:
+            if not with_witness:
+                return "EQ", None
+            tln, trn, tl, tr = self._traces(lhs, rhs)
+            if tln != ln or trn != rn:
+                raise RuntimeError("AccessibilityGate: traced normal form differs from memoized normal form")
+            return "EQ", {
+                "kind": "EQ",
+                "left_trace": tl,
+                "right_trace": tr,
+                "left_nf": ln,
+                "right_nf": rn,
+                "oriented_lhs": ori[0],
+                "oriented_rhs": ori[1],
+            }
+        res = check_equational_entailment(
+            lhs,
+            rhs,
+            self.sr_pairs,
+            self.bal_pairs,
+            max_nodes=self.max_nodes,
+            max_term_size=self.max_term_size,
+            fwd_rewrite_steps=self.rw_steps,
+            allow_expanding_steps=False,
+            enable_countermodel=False,
+            index=self._eidx,
+        )
+        if res["status"] != "ENTAILED_VERIFIED":
+            return "NONE", None
+        n_steps = len(res["left_steps"]) + len(res["right_steps"])
+        cls = "S" if n_steps <= self.short_steps else "L"
+        if not with_witness:
+            return cls, None
+        all_pairs = self._eidx["all_rules"]
+        return cls, {
+            "kind": cls,
+            "meeting_term": res["meeting_term"],
+            "left_steps": _embed_entail_steps(res["left_steps"], all_pairs),
+            "right_steps": _embed_entail_steps(res["right_steps"], all_pairs),
+        }
+
+
 _ENDO_SRC_TO_ID = {"shared_abs": 0, "erase_abs": 1, "plotkin_lgg": 2, "iter_lift": 3}
 _ENDO_ID_TO_SRC = {v: k for k, v in _ENDO_SRC_TO_ID.items()}
 _ENDO_ST_TO_ID = {"PROVED": 0, "REFUTED": 1, "INVALID_EVIDENCE": 2, "UNRESOLVED": 3}
@@ -2239,7 +2399,7 @@ _VALID_SUPPORT_POLICIES = ("historical", "active_only", "prune_superseded_sup1")
 
 
 class PersistentEndoState:
-    """Stateful incremental endogenous relational knowledge base (Core v1.7.0).
+    """Stateful incremental endogenous relational knowledge base (Core v1.8.0).
 
     Mechanism provenance: EXTERNAL_RESEARCH_AGENT.
     Stored knowledge provenance: PROTOMIND_CORE_GENERATED.
@@ -3568,17 +3728,446 @@ class PersistentEndoState:
         return obj
 
 
-class ProtoMindCore:
-    """Versioned standalone autonomous knowledge core (v1.7.0)."""
+def _split_key(k):
+    a, b = k.split("==")
+    return (a, b)
 
-    VERSION = "1.7.0"
+
+def _strip_wall_clock(obj):
+    if isinstance(obj, dict):
+        return {k: _strip_wall_clock(v) for k, v in obj.items() if "wall" not in str(k)}
+    if isinstance(obj, list):
+        return [_strip_wall_clock(x) for x in obj]
+    return obj
+
+
+def _touched_examined_keys(examined_laws, entering_laws):
+    """Keys of examined laws that a law entering the active set can rewrite in one step (D8)."""
+    pairs = []
+    for d in entering_laws:
+        l, r = d["lhs"], d["rhs"]
+        pairs.append((l, r))
+        if _psize(l) == _psize(r):
+            pairs.append((r, l))
+    if not pairs:
+        return set()
+    sidx = _SpineRuleIndex(pairs)
+    touched = set()
+    for k, l, r in examined_laws:
+        hit = False
+        for side in (l, r):
+            for _pth, sub in _nonvar_paths(side):
+                for _i, pl, _pr in sidx.cands(sub):
+                    if _match_pat(pl, sub, {}):
+                        hit = True
+                        break
+                if hit:
+                    break
+            if hit:
+                break
+        if hit:
+            touched.add(k)
+    return touched
+
+
+class OnlineTheory:
+    """Operational online knowledge state and its refresh procedure (Core v1.8.0).
+
+    Retains only operational knowledge: active and dormant laws, the tool prefix they are
+    expressed over, and the coherent-mode metadata (processed and examined keys of active laws,
+    processed ground-relation keys, processed refuted-candidate keys, processed tool count).
+    Audit records are passed to an external sink as immutable bytes and are not retained.
+
+    Modes: `fresh` (no carry), `raw` (carry unrevised construction output), `revise_v17`
+    (v1.7.0 construction and revision), `coherent` (admission gate, semi-naive construction and
+    unexamined-first reconsideration, each switchable for ablations).
+
+    Mechanism provenance: EXTERNAL_RESEARCH_AGENT.
+    """
+
+    _LEDGER_INT_FIELDS = (
+        "cycles",
+        "expansion_verifier_calls",
+        "expansion_verifier_db_steps",
+        "expansion_verifier_db_ops",
+        "expansion_gate_checks",
+        "gate_not_materialised",
+        "gate_passed_to_verification",
+        "base_gate_checks",
+        "base_gate_not_materialised",
+        "revision_verifier_calls",
+        "revision_verifier_db_steps",
+        "revision_verifier_db_ops",
+        "touched_resets",
+        "peak_revision_input",
+        "peak_active",
+        "theory_tested",
+        "theory_proved",
+        "theory_refuted",
+        "theory_invalid",
+        "theory_unresolved",
+        "revision_tested",
+        "revision_proved",
+        "revision_refuted",
+        "revision_invalid",
+        "revision_unresolved",
+    )
+    _LEDGER_WALL_FIELDS = (
+        "expansion_wall_sec",
+        "expansion_gate_wall_sec",
+        "base_gate_wall_sec",
+        "revision_internal_wall_sec",
+        "revision_call_wall_sec",
+        "touched_wall_sec",
+        "refresh_wall_sec",
+    )
+
+    def __init__(self, cfg):
+        if cfg.online_theory_mode not in _VALID_THEORY_MODES:
+            raise ValueError(f"Unknown online_theory_mode: {cfg.online_theory_mode!r}")
+        self.cfg = cfg
+        self.mode = str(cfg.online_theory_mode)
+        self.active_red = []
+        self.active_bal = []
+        self.dormant_red = []
+        self.dormant_bal = []
+        self.teids = []
+        self.processed_keys = set()
+        self.examined_keys = set()
+        self.processed_ground_keys = set()
+        self.processed_ref_keys = set()
+        self.processed_n_tools = 0
+        self.ledger = {k: 0 for k in self._LEDGER_INT_FIELDS}
+        self.ledger.update({k: 0.0 for k in self._LEDGER_WALL_FIELDS})
+        # Cost of producing scientific audit records; not operational state, never checkpointed.
+        self.audit_ledger = {"audit_bytes_total": 0, "audit_emit_wall_sec": 0.0}
+
+    @property
+    def gate_on(self):
+        return self.mode == "coherent" and bool(self.cfg.coherent_gate)
+
+    @property
+    def delta_on(self):
+        return self.mode == "coherent" and bool(self.cfg.coherent_delta)
+
+    @property
+    def schedule_on(self):
+        return self.mode == "coherent" and bool(self.cfg.coherent_schedule)
+
+    def _acc_cfg(self):
+        return {
+            "rw_steps": int(self.cfg.online_revision_rw_steps),
+            "max_nodes": int(self.cfg.online_revision_phase2_max_nodes),
+            "max_term_size": int(self.cfg.online_revision_phase2_max_term_size),
+            "short_steps": int(self.cfg.online_revision_phase2_short_steps),
+        }
+
+    def counts(self):
+        return {
+            "active_red": len(self.active_red),
+            "active_bal": len(self.active_bal),
+            "dormant": len(self.dormant_red) + len(self.dormant_bal),
+            "processed_keys": len(self.processed_keys),
+            "examined_keys": len(self.examined_keys),
+            "processed_ground_keys": len(self.processed_ground_keys),
+            "processed_ref_keys": len(self.processed_ref_keys),
+        }
+
+    def refresh(self, core, endo_state, eres, period_num, audit_sink=None):
+        """Construct and (per mode) revise the online theory from the current base laws."""
+        t0 = time.perf_counter()
+        cfg = self.cfg
+        mode = self.mode
+        gate_on, delta_on, sched_on = self.gate_on, self.delta_on, self.schedule_on
+        snap_teids = [int(e) for e in eres["tool_eids"]]
+        base_sr = list(eres["tier2a_reducing_min"])
+        base_bal = list(eres["tier2b_balanced_min"])
+        bkeys_pair = {_eq_key_pair(lw["lhs"], lw["rhs"]) for lw in (base_sr + base_bal)}
+        dm_eqs = [(l, r) for l, r in endo_state.active_tier1_sorted() if _is_direct_mult(l, r)]
+        carry = mode != "fresh"
+        if carry and (self.active_red or self.active_bal or self.dormant_red or self.dormant_bal):
+            plen = len(self.teids)
+            if len(snap_teids) < plen or snap_teids[:plen] != self.teids:
+                raise RuntimeError("promoted_tool_eids prefix mismatch while carrying online derived laws")
+        prev_active_keys = {eq_key_str(lw["lhs"], lw["rhs"]) for lw in (self.active_red + self.active_bal)}
+        dormant_keys = {eq_key_str(lw["lhs"], lw["rhs"]) for lw in (self.dormant_red + self.dormant_bal)}
+        acc = self._acc_cfg()
+
+        base_gate_records = []
+        if gate_on:
+            tg0 = time.perf_counter()
+            bgate = AccessibilityGate(
+                self.active_red, self.active_bal, base_keys=bkeys_pair, dormant_keys=dormant_keys, **acc
+            )
+            in_sr, in_eq = [], []
+            for dst, src_list in ((in_sr, base_sr), (in_eq, base_bal)):
+                for lw in src_list:
+                    k = eq_key_str(lw["lhs"], lw["rhs"])
+                    if k not in prev_active_keys:
+                        cls, wit = bgate.classify(lw["lhs"], lw["rhs"], with_witness=True)
+                        base_gate_records.append({"lhs": lw["lhs"], "rhs": lw["rhs"], "class": cls, "witness": wit})
+                        if cls in GATE_NOT_MATERIALISED:
+                            continue
+                    dst.append(lw)
+            self.ledger["base_gate_checks"] += int(sum(bgate.counts.values()))
+            self.ledger["base_gate_not_materialised"] += int(
+                sum(v for c, v in bgate.counts.items() if c in GATE_NOT_MATERIALISED)
+            )
+            self.ledger["base_gate_wall_sec"] += time.perf_counter() - tg0
+        else:
+            in_sr, in_eq = list(base_sr), list(base_bal)
+        seen_in = {_eq_key_pair(lw["lhs"], lw["rhs"]) for lw in (in_sr + in_eq)}
+        carried_in_n = 0
+        if carry:
+            for dst, src_list in ((in_sr, self.active_red), (in_eq, self.active_bal)):
+                for lw in src_list:
+                    lk = _eq_key_pair(lw["lhs"], lw["rhs"])
+                    if lk not in seen_in:
+                        seen_in.add(lk)
+                        dst.append(lw)
+                        carried_in_n += 1
+
+        exp_kw = {
+            "ground_eqs": dm_eqs,
+            "refuted_cands": endo_state.refuted_candidates_list(),
+            "max_rounds": int(cfg.online_unified_max_rounds),
+            "classify_weak": False,
+            "accumulate_ledger": False,
+        }
+        if delta_on:
+            exp_kw["delta_processed_keys"] = {_split_key(k) for k in self.processed_keys}
+            exp_kw["delta_processed_ground_keys"] = {_split_key(k) for k in self.processed_ground_keys}
+            exp_kw["delta_processed_ref_keys"] = {_split_key(k) for k in self.processed_ref_keys}
+            exp_kw["delta_processed_n_tools"] = int(self.processed_n_tools)
+        if gate_on:
+            exp_kw["admission_gate_cfg"] = dict(acc, base_keys=bkeys_pair, dormant_keys=dormant_keys)
+            exp_kw["gate_witness_sample"] = int(cfg.coherent_gate_witness_sample)
+        te0 = time.perf_counter()
+        ures = core.expand_equational_knowledge(in_sr, in_eq, **exp_kw)
+        self.ledger["expansion_wall_sec"] += time.perf_counter() - te0
+        ecl = ures["cost_ledger"]
+        self.ledger["expansion_verifier_calls"] += int(ecl["verifier_calls_total"])
+        self.ledger["expansion_verifier_db_steps"] += int(ecl["verifier_db_steps_total"])
+        self.ledger["expansion_verifier_db_ops"] += int(ecl["verifier_db_ops_total"])
+        self.ledger["expansion_gate_checks"] += int(ecl["gate_checks_total"])
+        self.ledger["expansion_gate_wall_sec"] += float(ecl["gate_wall_sec"])
+        self.ledger["gate_not_materialised"] += int(ures["gate"]["not_materialised_total"])
+        self.ledger["gate_passed_to_verification"] += int(ures["gate"]["passed_to_verification_total"])
+        for f in ("tested", "proved", "refuted", "invalid", "unresolved"):
+            self.ledger["theory_" + f] += int(ures["status_5key"][f])
+
+        raw_sr = [dict(lw) for lw in ures["combined_min_reducing"] if lw["status"] == VerifyStatus.PROVED.value]
+        raw_bal = [dict(lw) for lw in ures["combined_min_balanced"] if lw["status"] == VerifyStatus.PROVED.value]
+        rev_in_keys = sorted(eq_key_str(lw["lhs"], lw["rhs"]) for lw in (raw_sr + raw_bal))
+        self.ledger["peak_revision_input"] = max(int(self.ledger["peak_revision_input"]), len(rev_in_keys))
+
+        rev_led = None
+        touched = set()
+        if mode == "fresh":
+            sr_laws = [
+                lw for lw in ures["combined_min_reducing"]
+                if lw["status"] == VerifyStatus.PROVED.value and lw["rhs_size"] < lw["lhs_size"]
+            ]
+        else:
+            if mode == "raw":
+                self.active_red, self.active_bal = raw_sr, raw_bal
+                self.dormant_red, self.dormant_bal = [], []
+            else:
+                rt_map = endo_state.rep_tree
+                max_obs = int(cfg.online_revision_max_observed_terms)
+                obs_slice = [rt_map[k] for k in sorted(rt_map)[-max_obs:]] if max_obs > 0 else []
+                tr0 = time.perf_counter()
+                rev_out, rev_bytes, rev_led = core.revise_knowledge_state(
+                    raw_sr,
+                    raw_bal,
+                    base_keys=bkeys_pair,
+                    tool_eids=snap_teids,
+                    hit_counts=core.online_law_hit_counts,
+                    dormant_sr=self.dormant_red,
+                    dormant_bal=self.dormant_bal,
+                    observed_terms=obs_slice,
+                    max_rw_steps=int(cfg.online_revision_rw_steps),
+                    enable_phase2=bool(cfg.online_revision_enable_phase2),
+                    phase2_max_cands=cfg.online_revision_phase2_max_cands,
+                    phase2_max_nodes=int(cfg.online_revision_phase2_max_nodes),
+                    phase2_max_term_size=int(cfg.online_revision_phase2_max_term_size),
+                    short_entail_steps=int(cfg.online_revision_phase2_short_steps),
+                    phase2_enable_cm=bool(cfg.online_revision_phase2_enable_cm),
+                    verify_max_steps=int(cfg.online_revision_verify_max_steps),
+                    verify_max_depth=int(cfg.online_revision_verify_max_depth),
+                    verify_max_ops=int(cfg.online_revision_verify_max_ops),
+                    accumulate_ledger=False,
+                    phase2_schedule="unexamined_first" if sched_on else "largest_first",
+                    examined_keys=self.examined_keys if sched_on else None,
+                    phase2_exclude_base=not gate_on,
+                )
+                self.ledger["revision_call_wall_sec"] += time.perf_counter() - tr0
+                self.ledger["revision_internal_wall_sec"] += float(rev_led["total_wall_sec"])
+                self.ledger["revision_verifier_calls"] += int(rev_led["verifier_calls_total"])
+                self.ledger["revision_verifier_db_steps"] += int(rev_led["verifier_db_steps_total"])
+                self.ledger["revision_verifier_db_ops"] += int(rev_led["verifier_db_ops_total"])
+                for f in ("tested", "proved", "refuted", "invalid", "unresolved"):
+                    self.ledger["revision_" + f] += int(rev_led["revision_5key"][f])
+                self.active_red = rev_out["active_reducing"]
+                self.active_bal = rev_out["active_balanced"]
+                self.dormant_red = rev_out["dormant_reducing"]
+                self.dormant_bal = rev_out["dormant_balanced"]
+                if audit_sink is not None:
+                    ta0 = time.perf_counter()
+                    audit_sink("revision", int(period_num), rev_bytes)
+                    self.audit_ledger["audit_emit_wall_sec"] += time.perf_counter() - ta0
+                    self.audit_ledger["audit_bytes_total"] += len(rev_bytes)
+                del rev_bytes
+                out_keys = {eq_key_str(lw["lhs"], lw["rhs"]) for lw in (self.active_red + self.active_bal)}
+                if delta_on:
+                    premise = set(ures["delta"]["premise_keys_last_round"])
+                    self.processed_keys = premise & out_keys
+                    self.processed_ground_keys = set(ures["delta"]["ground_keys_eligible"])
+                    self.processed_ref_keys = set(ures["delta"]["ref_keys_eligible"])
+                    self.processed_n_tools = int(ures["delta"]["n_tools"])
+                if sched_on:
+                    tt0 = time.perf_counter()
+                    examined = set(rev_out["examined_keys"])
+                    reactivated = set(rev_led["reactivated_keys"])
+                    active_now = self.active_red + self.active_bal
+                    entering = [lw for lw in active_now if eq_key_str(lw["lhs"], lw["rhs"]) not in prev_active_keys]
+                    entering_after_phase2 = [lw for lw in active_now if eq_key_str(lw["lhs"], lw["rhs"]) in reactivated]
+                    # D7/D8: a law examined in this cycle's Phase 2 already saw every law that entered before
+                    # Phase 2; only Phase-3 reactivations enter after its examination.
+                    ex_earlier, ex_now = [], []
+                    for lw in active_now:
+                        k = eq_key_str(lw["lhs"], lw["rhs"])
+                        if k in examined:
+                            (ex_earlier if k in self.examined_keys else ex_now).append((k, lw["lhs"], lw["rhs"]))
+                    touched = _touched_examined_keys(ex_earlier, entering) | _touched_examined_keys(ex_now, entering_after_phase2)
+                    self.examined_keys = examined - touched
+                    self.ledger["touched_resets"] += len(touched)
+                    self.ledger["touched_wall_sec"] += time.perf_counter() - tt0
+            self.teids = list(snap_teids)
+            sr_laws = [
+                lw for lw in self.active_red
+                if lw["status"] == VerifyStatus.PROVED.value and lw["rhs_size"] < lw["lhs_size"]
+            ]
+        n_active = len(self.active_red) + len(self.active_bal)
+        self.ledger["peak_active"] = max(int(self.ledger["peak_active"]), n_active)
+        self.ledger["cycles"] += 1
+
+        if audit_sink is not None:
+            ta0 = time.perf_counter()
+            new_min = []
+            for lw in ures["new_reducing_min"] + ures["new_balanced_min"]:
+                new_min.append({
+                    "lhs": lw["lhs"],
+                    "rhs": lw["rhs"],
+                    "source": lw["source"],
+                    "round": int(lw["round_discovered"]),
+                    "parent_keys": [eq_key_str(p[0], p[1]) for p in lw.get("parent_laws", ())],
+                })
+            cycle_audit = {
+                "period": int(period_num),
+                "mode": mode,
+                "flags": {"gate": gate_on, "delta": delta_on, "schedule": sched_on},
+                "tool_eids": snap_teids,
+                "base_keys": sorted(f"{a}=={b}" for a, b in bkeys_pair),
+                "carried_in_keys": sorted(prev_active_keys),
+                "dormant_in_keys": sorted(dormant_keys),
+                "base_gate": base_gate_records,
+                "expansion_input_keys": sorted(f"{a}=={b}" for a, b in seen_in),
+                "expansion": {
+                    "status_5key": ures["status_5key"],
+                    "by_operator": ures["by_operator"],
+                    "new_min": new_min,
+                    "gate": ures["gate"],
+                    "delta": {
+                        "enabled": ures["delta"]["enabled"],
+                        "new_premises_round1": ures["delta"]["new_premises_round1"],
+                        "processed_premises_round1": ures["delta"]["processed_premises_round1"],
+                    },
+                    "derivation_dag_all_proved_count": int(ures["derivation_dag_all_proved_count"]),
+                    "cost_ledger": ecl,
+                },
+                "revision_input_keys": rev_in_keys,
+                "revision_ledger": rev_led,
+                "active_out_keys": sorted(eq_key_str(lw["lhs"], lw["rhs"]) for lw in (self.active_red + self.active_bal)),
+                "dormant_out_keys": sorted(eq_key_str(lw["lhs"], lw["rhs"]) for lw in (self.dormant_red + self.dormant_bal)),
+                "processed_keys_out": sorted(self.processed_keys),
+                "examined_keys_out": sorted(self.examined_keys),
+                "touched_reset_keys": sorted(touched),
+            }
+            blob = dumps_strict_json(cycle_audit, separators=(",", ":")).encode("utf-8")
+            audit_sink("cycle", int(period_num), blob)
+            self.audit_ledger["audit_bytes_total"] += len(blob)
+            self.audit_ledger["audit_emit_wall_sec"] += time.perf_counter() - ta0
+        self.ledger["refresh_wall_sec"] += time.perf_counter() - t0
+        return sr_laws, {
+            "period": int(period_num),
+            "carried_in_count": int(carried_in_n),
+            "revision_input_count": len(rev_in_keys),
+            "gate_not_materialised": int(ures["gate"]["not_materialised_total"]),
+            "base_gate_not_materialised": int(
+                sum(1 for b in base_gate_records if b["class"] in GATE_NOT_MATERIALISED)
+            ),
+            "status_5key": dict(ures["status_5key"]),
+            "revision_ledger": rev_led,
+            **self.counts(),
+        }
+
+    def to_dict(self):
+        return {
+            "mode": self.mode,
+            "active_red": list(self.active_red),
+            "active_bal": list(self.active_bal),
+            "dormant_red": list(self.dormant_red),
+            "dormant_bal": list(self.dormant_bal),
+            "teids": [int(e) for e in self.teids],
+            "processed_keys": sorted(self.processed_keys),
+            "examined_keys": sorted(self.examined_keys),
+            "processed_ground_keys": sorted(self.processed_ground_keys),
+            "processed_ref_keys": sorted(self.processed_ref_keys),
+            "processed_n_tools": int(self.processed_n_tools),
+            "ledger": {
+                **{k: int(self.ledger[k]) for k in self._LEDGER_INT_FIELDS},
+                **{k: float(self.ledger[k]) for k in self._LEDGER_WALL_FIELDS},
+            },
+        }
+
+    def operational_dict(self):
+        """Operationally retained information only (laws and coherent-mode metadata, no ledger)."""
+        d = self.to_dict()
+        del d["ledger"]
+        return d
+
+    @classmethod
+    def from_dict(cls, cfg, data):
+        obj = cls(cfg)
+        if str(data["mode"]) != obj.mode:
+            raise ValueError("OnlineTheory checkpoint mode differs from config")
+        obj.active_red = list(data["active_red"])
+        obj.active_bal = list(data["active_bal"])
+        obj.dormant_red = list(data["dormant_red"])
+        obj.dormant_bal = list(data["dormant_bal"])
+        obj.teids = [int(e) for e in data["teids"]]
+        obj.processed_keys = set(data["processed_keys"])
+        obj.examined_keys = set(data["examined_keys"])
+        obj.processed_ground_keys = set(data["processed_ground_keys"])
+        obj.processed_ref_keys = set(data["processed_ref_keys"])
+        obj.processed_n_tools = int(data["processed_n_tools"])
+        for k in cls._LEDGER_INT_FIELDS:
+            obj.ledger[k] = int(data["ledger"][k])
+        for k in cls._LEDGER_WALL_FIELDS:
+            obj.ledger[k] = float(data["ledger"][k])
+        return obj
+
+
+class ProtoMindCore:
+    """Versioned standalone autonomous knowledge core (v1.8.0)."""
+
+    VERSION = "1.8.0"
 
     def __init__(self, config=None):
         self.cfg = CoreConfig() if config is None else config
         if self.cfg.policy_mode not in ("uniform", "survival", "hindsight"):
             raise ValueError(f"Unknown policy_mode: {self.cfg.policy_mode!r}")
-        if self.cfg.online_revision_mode not in _VALID_REVISION_MODES:
-            raise ValueError(f"Unknown online_revision_mode: {self.cfg.online_revision_mode!r}")
         self.rng = random.Random(self.cfg.seed)
         self.completed_periods = 0
 
@@ -3654,16 +4243,12 @@ class ProtoMindCore:
         self._pol_full = {}
         self._pol_exact = {}
 
-        # Online verified-law feedback and operational revision state
+        # Online verified-law feedback and operational theory state
         self._online_endo_state = None
-        self._online_carried_red = []
-        self._online_carried_bal = []
-        self._online_dormant_red = []
-        self._online_dormant_bal = []
-        self._online_carried_teids = []
+        self.online_theory = OnlineTheory(self.cfg)
         self.online_law_hit_counts = {}
-        # Strictly write-only external scientific audit archive (never read during Core operation).
-        self.online_revision_audit = []
+        # External audit sink `sink(kind, period, blob_bytes)`; not part of Core state or checkpoint.
+        self.audit_sink = None
         self.revision_cycles_count = 0
         self.revision_verifier_calls = 0
         self.revision_verifier_db_steps = 0
@@ -3674,8 +4259,11 @@ class ProtoMindCore:
         self.revision_conjectures_invalid = 0
         self.revision_conjectures_unresolved = 0
         self.revision_wall_sec = 0.0
-        self.online_law_snapshots = []  # [{"period", "tool_eids", "laws"}]
-        self.online_trace_records = []  # [{"snapshot_idx", "period", "fi", "ai", "resolved_eid", "orig", "rewritten", "trace"}]
+        # Latest refresh snapshot {"period", "tool_eids", "laws", ...}: operational, read by law feedback.
+        # Every snapshot and each period's rewrite-trace records go to audit_sink ("snapshot", "trace").
+        self.online_law_snapshot = None
+        self.online_law_snapshot_count = 0
+        self._period_trace_records = []
         self.online_law_hits = 0
         self.online_law_evals_saved = 0
         self.online_uncached_rewrite_execs = 0
@@ -3745,7 +4333,11 @@ class ProtoMindCore:
             "online_rw_intermediate_evals": int(self.online_rw_intermediate_evals),
             "online_rw_intermediate_new_bank": int(self.online_rw_intermediate_new_bank),
             "online_law_hits_by_source": {str(k): int(v) for k, v in sorted(self.online_law_hits_by_source.items())},
-            "online_dormant_count": int(len(self._online_dormant_red) + len(self._online_dormant_bal)),
+            "online_theory": {
+                "mode": self.online_theory.mode,
+                **self.online_theory.counts(),
+                **{k: (round(v, 4) if isinstance(v, float) else int(v)) for k, v in self.online_theory.ledger.items()},
+            },
             "revision_cycles_count": int(self.revision_cycles_count),
             "revision_verifier_calls": int(self.revision_verifier_calls),
             "revision_verifier_db_steps": int(self.revision_verifier_db_steps),
@@ -4078,10 +4670,11 @@ class ProtoMindCore:
         use_policy = pmode in ("survival", "hindsight")
         use_goal = pmode == "hindsight"
         max_consec_cached = int(self.cfg.max_consec_cached_eps)
-        use_law_fb = bool(self.cfg.online_law_feedback) and len(self.online_law_snapshots) > 0
+        emit_snapshot = False
+        use_law_fb = bool(self.cfg.online_law_feedback) and self.online_law_snapshot is not None
         if use_law_fb:
-            snap_idx = len(self.online_law_snapshots) - 1
-            snap = self.online_law_snapshots[snap_idx]
+            snap_idx = self.online_law_snapshot_count - 1
+            snap = self.online_law_snapshot
             active_teids = snap["tool_eids"]
             active_n_tools = len(active_teids)
             active_rules = [(lw["lhs"], lw["rhs"]) for lw in snap["laws"]]
@@ -4272,7 +4865,7 @@ class ProtoMindCore:
                                 self.app_cache[(fi, ai)] = ceid
                                 self.alternative_constructions += 1
                                 self.online_law_evals_saved += 1
-                                self.online_trace_records.append({
+                                self._period_trace_records.append({
                                     "snapshot_idx": snap_idx,
                                     "period": period_num,
                                     "resolution_kind": "cached_shortcut",
@@ -4305,7 +4898,7 @@ class ProtoMindCore:
                                     self.app_cache[(fi, ai)] = rw_eid
                                     self.alternative_constructions += 1
                                     self.online_uncached_rewrite_execs += 1
-                                    self.online_trace_records.append({
+                                    self._period_trace_records.append({
                                         "snapshot_idx": snap_idx,
                                         "period": period_num,
                                         "resolution_kind": "uncached_rewrite_exec",
@@ -4411,13 +5004,9 @@ class ProtoMindCore:
                 int(self.endo_conjectures_invalid),
                 int(self.endo_conjectures_unresolved),
             )
-            _pre_rev_5 = (
-                int(self.revision_conjectures_tested),
-                int(self.revision_conjectures_proved),
-                int(self.revision_conjectures_refuted),
-                int(self.revision_conjectures_invalid),
-                int(self.revision_conjectures_unresolved),
-            )
+            _otl0 = self.online_theory.ledger
+            _pre_th_5 = tuple(int(_otl0["theory_" + f]) for f in ("tested", "proved", "refuted", "invalid", "unresolved"))
+            _pre_rev_5 = tuple(int(_otl0["revision_" + f]) for f in ("tested", "proved", "refuted", "invalid", "unresolved"))
             if src_mode == "batch":
                 lres = self.discover_laws(
                     rng_seed=int(self.cfg.seed) * 100 + period_num,
@@ -4477,117 +5066,14 @@ class ProtoMindCore:
                 snap_teids = [int(e) for e in eres["tool_eids"]]
                 prev_carried_n = 0
                 if src_mode == "endogenous_unified":
-                    dm_eqs = [
-                        (l, r) for l, r in self._online_endo_state.active_tier1_sorted()
-                        if _is_direct_mult(l, r)
-                    ]
-                    in_sr = list(eres["tier2a_reducing_min"])
-                    in_eq = list(eres["tier2b_balanced_min"])
-                    if self.cfg.online_carry_derived_laws and (
-                        self._online_carried_red
-                        or self._online_carried_bal
-                        or self._online_dormant_red
-                        or self._online_dormant_bal
-                    ):
-                        plen = len(self._online_carried_teids)
-                        if len(snap_teids) < plen or snap_teids[:plen] != self._online_carried_teids:
-                            raise RuntimeError("promoted_tool_eids prefix mismatch while carrying online derived laws")
-                        seen_in = {_eq_key_pair(lw["lhs"], lw["rhs"]) for lw in (in_sr + in_eq)}
-                        for lw in self._online_carried_red:
-                            lk = _eq_key_pair(lw["lhs"], lw["rhs"])
-                            if lk not in seen_in:
-                                seen_in.add(lk)
-                                in_sr.append(lw)
-                                prev_carried_n += 1
-                        for lw in self._online_carried_bal:
-                            lk = _eq_key_pair(lw["lhs"], lw["rhs"])
-                            if lk not in seen_in:
-                                seen_in.add(lk)
-                                in_eq.append(lw)
-                                prev_carried_n += 1
-                    ures = self.expand_equational_knowledge(
-                        in_sr,
-                        in_eq,
-                        ground_eqs=dm_eqs,
-                        refuted_cands=self._online_endo_state.refuted_candidates_list(),
-                        max_rounds=int(self.cfg.online_unified_max_rounds),
-                        classify_weak=False,
-                        accumulate_ledger=True,
+                    sr_laws, theory_cycle = self.online_theory.refresh(
+                        self, self._online_endo_state, eres, period_num, audit_sink=self.audit_sink
                     )
-                    if self.cfg.online_carry_derived_laws:
-                        raw_sr = [
-                            dict(lw) for lw in ures["combined_min_reducing"]
-                            if lw["status"] == VerifyStatus.PROVED.value
-                        ]
-                        raw_bal = [
-                            dict(lw) for lw in ures["combined_min_balanced"]
-                            if lw["status"] == VerifyStatus.PROVED.value
-                        ]
-                        rmode = str(self.cfg.online_revision_mode)
-                        bkeys_snap = {
-                            _eq_key_pair(lw["lhs"], lw["rhs"])
-                            for lw in (eres["tier2a_reducing_min"] + eres["tier2b_balanced_min"])
-                        }
-                        if rmode == "autonomous":
-                            rt_map = self._online_endo_state.rep_tree
-                            max_obs = int(self.cfg.online_revision_max_observed_terms)
-                            obs_slice = [rt_map[k] for k in sorted(rt_map)[-max_obs:]] if max_obs > 0 else []
-                            rev_out, rev_audit = self.revise_knowledge_state(
-                                raw_sr,
-                                raw_bal,
-                                base_keys=bkeys_snap,
-                                tool_eids=snap_teids,
-                                hit_counts=self.online_law_hit_counts,
-                                dormant_sr=self._online_dormant_red,
-                                dormant_bal=self._online_dormant_bal,
-                                observed_terms=obs_slice,
-                                max_rw_steps=int(self.cfg.online_revision_rw_steps),
-                                enable_phase2=bool(self.cfg.online_revision_enable_phase2),
-                                phase2_max_cands=self.cfg.online_revision_phase2_max_cands,
-                                phase2_max_nodes=int(self.cfg.online_revision_phase2_max_nodes),
-                                phase2_max_term_size=int(self.cfg.online_revision_phase2_max_term_size),
-                                short_entail_steps=int(self.cfg.online_revision_phase2_short_steps),
-                                phase2_enable_cm=bool(self.cfg.online_revision_phase2_enable_cm),
-                                verify_max_steps=int(self.cfg.online_revision_verify_max_steps),
-                                verify_max_depth=int(self.cfg.online_revision_verify_max_depth),
-                                verify_max_ops=int(self.cfg.online_revision_verify_max_ops),
-                                accumulate_ledger=True,
-                            )
-                            self._online_carried_red = rev_out["active_reducing"]
-                            self._online_carried_bal = rev_out["active_balanced"]
-                            self._online_dormant_red = rev_out["dormant_reducing"]
-                            self._online_dormant_bal = rev_out["dormant_balanced"]
-                            self._online_carried_teids = list(snap_teids)
-                            rev_audit["period"] = int(period_num)
-                            rev_audit["snapshot_idx"] = int(len(self.online_law_snapshots))
-                            self.online_revision_audit.append(rev_audit)
-                        elif rmode == "external_size_cap":
-                            cyc_idx = len(self.online_law_snapshots)
-                            if cyc_idx >= len(self.cfg.online_external_caps):
-                                raise ValueError(f"online_external_caps exhausted at refresh index {cyc_idx}")
-                            cap_r, cap_b = int(self.cfg.online_external_caps[cyc_idx][0]), int(self.cfg.online_external_caps[cyc_idx][1])
-                            raw_sr.sort(key=lambda d: _revision_law_sort_key(d, bkeys_snap))
-                            raw_bal.sort(key=lambda d: _revision_law_sort_key(d, bkeys_snap))
-                            self._online_carried_red = raw_sr[:max(0, cap_r)]
-                            self._online_carried_bal = raw_bal[:max(0, cap_b)]
-                            self._online_dormant_red = []
-                            self._online_dormant_bal = []
-                            self._online_carried_teids = list(snap_teids)
-                        else:
-                            self._online_carried_red = raw_sr
-                            self._online_carried_bal = raw_bal
-                            self._online_dormant_red = []
-                            self._online_dormant_bal = []
-                            self._online_carried_teids = list(snap_teids)
-                        sr_laws = [
-                            lw for lw in self._online_carried_red
-                            if lw["status"] == VerifyStatus.PROVED.value and lw["rhs_size"] < lw["lhs_size"]
-                        ]
-                    else:
-                        sr_laws = [
-                            lw for lw in ures["combined_min_reducing"]
-                            if lw["status"] == VerifyStatus.PROVED.value and lw["rhs_size"] < lw["lhs_size"]
-                        ]
+                    prev_carried_n = int(theory_cycle["carried_in_count"])
+                    if self.online_theory.mode == "coherent":
+                        th = self.online_theory
+                        held = {eq_key_str(lw["lhs"], lw["rhs"]) for lw in (th.active_red + th.active_bal + th.dormant_red + th.dormant_bal)}
+                        self.online_law_hit_counts = {k: v for k, v in self.online_law_hit_counts.items() if k in held}
                 else:
                     sr_laws = [
                         lw for lw in eres["tier2a_reducing_min"]
@@ -4607,24 +5093,35 @@ class ProtoMindCore:
             _d_r = _post_5[2] - _pre_5[2]
             _d_i = _post_5[3] - _pre_5[3]
             _d_u = _post_5[4] - _pre_5[4]
-            _post_rev_5 = (
-                int(self.revision_conjectures_tested),
-                int(self.revision_conjectures_proved),
-                int(self.revision_conjectures_refuted),
-                int(self.revision_conjectures_invalid),
-                int(self.revision_conjectures_unresolved),
-            )
-            self.online_law_snapshots.append({
+            _otl = self.online_theory.ledger
+            _post_th_5 = tuple(int(_otl["theory_" + f]) for f in ("tested", "proved", "refuted", "invalid", "unresolved"))
+            _post_rev_5 = tuple(int(_otl["revision_" + f]) for f in ("tested", "proved", "refuted", "invalid", "unresolved"))
+            _ot = self.online_theory
+            self.online_law_snapshot = {
                 "period": int(period_num),
                 "source": src_mode,
-                "revision_mode": str(self.cfg.online_revision_mode),
+                "theory_mode": str(self.cfg.online_theory_mode),
                 "tool_eids": snap_teids,
                 "laws": sr_laws,
                 "carried_laws_in_count": int(prev_carried_n) if src_mode in ("endogenous_incremental", "endogenous_unified") else 0,
-                "carried_laws_out_count": int(len(self._online_carried_red) + len(self._online_carried_bal)),
-                "carried_laws_out_red_count": int(len(self._online_carried_red)),
-                "carried_laws_out_bal_count": int(len(self._online_carried_bal)),
-                "dormant_laws_out_count": int(len(self._online_dormant_red) + len(self._online_dormant_bal)),
+                "carried_laws_out_count": int(len(_ot.active_red) + len(_ot.active_bal)),
+                "carried_laws_out_red_count": int(len(_ot.active_red)),
+                "carried_laws_out_bal_count": int(len(_ot.active_bal)),
+                "dormant_laws_out_count": int(len(_ot.dormant_red) + len(_ot.dormant_bal)),
+                "theory_5key_cum": {
+                    "tested": _post_th_5[0],
+                    "proved": _post_th_5[1],
+                    "refuted": _post_th_5[2],
+                    "invalid": _post_th_5[3],
+                    "unresolved": _post_th_5[4],
+                },
+                "theory_5key_delta": {
+                    "tested": _post_th_5[0] - _pre_th_5[0],
+                    "proved": _post_th_5[1] - _pre_th_5[1],
+                    "refuted": _post_th_5[2] - _pre_th_5[2],
+                    "invalid": _post_th_5[3] - _pre_th_5[3],
+                    "unresolved": _post_th_5[4] - _pre_th_5[4],
+                },
                 "status_5key_cum": {
                     "tested": _post_5[0],
                     "proved": _post_5[1],
@@ -4653,7 +5150,9 @@ class ProtoMindCore:
                     "invalid": _post_rev_5[3] - _pre_rev_5[3],
                     "unresolved": _post_rev_5[4] - _pre_rev_5[4],
                 },
-            })
+            }
+            self.online_law_snapshot_count += 1
+            emit_snapshot = True
             laws_refreshed_count = len(sr_laws)
 
         dt = time.perf_counter() - t0
@@ -4696,11 +5195,17 @@ class ProtoMindCore:
             "online_law_hits_delta": self.online_law_hits - law_hits_start,
             "online_law_evals_saved_delta": self.online_law_evals_saved - law_saved_start,
             "online_laws_active": laws_refreshed_count if laws_refreshed_count else (
-                len(self.online_law_snapshots[-1]["laws"]) if self.online_law_snapshots else 0
+                len(self.online_law_snapshot["laws"]) if self.online_law_snapshot is not None else 0
             ),
             "wall_sec": round(dt, 4),
         }
         self.period_logs.append(rec)
+        if self.audit_sink is not None:
+            if emit_snapshot:
+                self.audit_sink("snapshot", period_num, dumps_strict_json(self.online_law_snapshot, separators=(",", ":")).encode("utf-8"))
+            if self._period_trace_records:
+                self.audit_sink("trace", period_num, dumps_strict_json(self._period_trace_records, separators=(",", ":")).encode("utf-8"))
+        self._period_trace_records = []
         return rec
 
     def run_all_periods(self):
@@ -5644,8 +6149,14 @@ class ProtoMindCore:
         dag_max_ops=8000000,
         classify_weak=True,
         accumulate_ledger=False,
+        delta_processed_keys=None,
+        delta_processed_ground_keys=None,
+        delta_processed_ref_keys=None,
+        delta_processed_n_tools=0,
+        admission_gate_cfg=None,
+        gate_witness_sample=0,
     ):
-        """Uniform iterated equational knowledge expansion (Core v1.7.0, non-staged).
+        """Uniform iterated equational knowledge expansion (Core v1.8.0, non-staged).
 
         `ground_overlap_size_unit` defaults to `"leaves"` (`_pleaves`,
         counting constants and variables rather than AST nodes). Supports reducing
@@ -5653,6 +6164,17 @@ class ProtoMindCore:
         `gr -> gl`), or `"both"` overlap directions, optional verified conditional Horn
         detachment (`cond_detach_ground`, `cond_detach_open`), and complete `parent_laws`
         provenance on every derived law record. Zero sk_engine.eval_demand calls.
+
+        Semi-naive construction (`delta_processed_keys` not None): in round 1 only premise
+        tuples containing an unprocessed law, a ground relation outside
+        `delta_processed_ground_keys`, or a (refuted conjecture, tool) pair outside
+        (`delta_processed_ref_keys`, `delta_processed_n_tools`) are combined. `cond_detach_open`
+        keeps its own rule of combining conditions only with laws new in the round (in round 1 of
+        semi-naive construction these are the unprocessed laws); `cond_detach_ground` is not restricted.
+
+        Admission gate (`admission_gate_cfg` not None): every candidate is classified by an
+        `AccessibilityGate` over the round-start pool before semantic verification; classes in
+        `GATE_NOT_MATERIALISED` are neither verified nor materialised.
         """
         if ground_overlap_size_unit not in ("leaves", "nodes"):
             raise ValueError(f"Invalid ground_overlap_size_unit: {ground_overlap_size_unit!r}")
@@ -5693,10 +6215,23 @@ class ProtoMindCore:
         cur_eq = [dict(d) for d in base_tier2b]
         base_keys = {_eq_key_pair(d["lhs"], d["rhs"]) for d in (cur_sr + cur_eq)}
         seen = set(base_keys)
-        new_in_prev = set(base_keys)
+        delta_on = delta_processed_keys is not None
+        if delta_on:
+            new_in_prev = set(base_keys) - set(delta_processed_keys)
+            proc_ground = set(delta_processed_ground_keys or ())
+            proc_ref = set(delta_processed_ref_keys or ())
+            proc_n_tools = int(delta_processed_n_tools)
+        else:
+            new_in_prev = set(base_keys)
+            proc_ground = set()
+            proc_ref = set()
+            proc_n_tools = 0
+        delta_new_round1 = len(new_in_prev)
 
         g_by_h = {}
         g_exp_by_r = {}
+        g_by_h_new = {}
+        g_exp_by_r_new = {}
         g_seen = set()
         ground_passed = len(ground_eqs) if ground_eqs else 0
         ground_eligible = 0
@@ -5709,13 +6244,19 @@ class ProtoMindCore:
                 ):
                     hk = _leftmost_head(gl)
                     if hk is not None:
-                        g_seen.add(_eq_key_pair(gl, gr))
+                        gk_e = _eq_key_pair(gl, gr)
+                        g_new = delta_on and gk_e not in proc_ground
+                        g_seen.add(gk_e)
                         g_by_h.setdefault(hk, []).append((gl, gr))
+                        if g_new:
+                            g_by_h_new.setdefault(hk, []).append((gl, gr))
                         ground_eligible += 1
                         if do_gl_expand and _psize(gl) > _psize(gr):
                             rk_exp = gr if isinstance(gr, int) else _leftmost_head(gr)
                             if rk_exp is not None:
                                 g_exp_by_r.setdefault(rk_exp, []).append((gl, gr))
+                                if g_new:
+                                    g_exp_by_r_new.setdefault(rk_exp, []).append((gl, gr))
 
         cond_pool = []
         if conditional_horns:
@@ -5769,6 +6310,11 @@ class ProtoMindCore:
         for op in ops_order:
             vstats[op] = {"calls": 0, "db_steps": 0, "db_ops": 0}
         op_counts_total = {op: _blank_vcounts() for op in ops_order}
+        gate_counts = {op: Counter() for op in ops_order}
+        gate_wits = []
+        gate_wall = 0.0
+        gate_on = admission_gate_cfg is not None
+        last_round_premise_keys = set()
         rounds_log = []
         stop_reason = "max_rounds"
         weak_cache = {}
@@ -5905,13 +6451,36 @@ class ProtoMindCore:
                 (d["lhs"], d["rhs"], "bal", _eq_key_pair(d["lhs"], d["rhs"]) in new_in_prev)
                 for d in cur_eq
             ]
+            last_round_premise_keys = {_eq_key_pair(d["lhs"], d["rhs"]) for d in (cur_sr + cur_eq)}
+            pair_needs_new = rd > 1 or delta_on
             raw_proved = {}
+            gate = None
+            if gate_on:
+                t_g0 = time.perf_counter()
+                gate = AccessibilityGate(
+                    cur_sr,
+                    cur_eq,
+                    base_keys=admission_gate_cfg.get("base_keys", ()),
+                    dormant_keys=admission_gate_cfg.get("dormant_keys", ()),
+                    rw_steps=int(admission_gate_cfg["rw_steps"]),
+                    max_nodes=int(admission_gate_cfg["max_nodes"]),
+                    max_term_size=int(admission_gate_cfg["max_term_size"]),
+                    short_steps=int(admission_gate_cfg["short_steps"]),
+                )
+                gate_wall += time.perf_counter() - t_g0
 
             def _test_cand(ol, or_, onv, src, extra):
                 k = _eq_key_pair(ol, or_)
                 if k in seen:
                     return False
                 seen.add(k)
+                if gate is not None:
+                    gcls, gwit = gate.classify(ol, or_, with_witness=len(gate_wits) < int(gate_witness_sample))
+                    gate_counts[src][gcls] += 1
+                    if gcls in GATE_NOT_MATERIALISED:
+                        if gwit is not None:
+                            gate_wits.append({"op": src, "round": int(rd), "lhs": ol, "rhs": or_, "class": gcls, "witness": gwit})
+                        return False
                 st, _ = verify_open_equiv_db(
                     ol, or_, lemma_db,
                     max_steps=int(verify_max_steps),
@@ -5963,7 +6532,7 @@ class ProtoMindCore:
                         l1, r1, _t1, n1 = items[i]
                         for j in range(i + 1, m):
                             l2, r2, _t2, n2 = items[j]
-                            if rd > 1 and not (n1 or n2):
+                            if pair_needs_new and not (n1 or n2):
                                 continue
                             gen = _lgg_pair([l1, r1], [l2, r2])
                             gl, gr = gen[0], gen[1]
@@ -6023,7 +6592,7 @@ class ProtoMindCore:
                     l1_is_list = isinstance(l1, list)
                     for j, pi in cand_locs:
                         l2, r2, _t2, n2 = small_laws[j]
-                        if rd > 1 and not (n1 or n2):
+                        if pair_needs_new and not (n1 or n2):
                             continue
                         sh_entry = sh_map.get(j)
                         if sh_entry is None:
@@ -6063,7 +6632,8 @@ class ProtoMindCore:
             if do_gl_reduce and g_by_h:
                 gl_cands = {}
                 for ll, lr, _tg, is_new in pool_tagged:
-                    if not is_new:
+                    g_map = g_by_h if is_new else (g_by_h_new if rd == 1 else {})
+                    if not g_map:
                         continue
                     parent_sum = int(_psize(ll) + _psize(lr))
                     for s_pat, o_pat in ((ll, lr), (lr, ll)):
@@ -6073,7 +6643,7 @@ class ProtoMindCore:
                             hk = _leftmost_head(sub)
                             if hk is None:
                                 continue
-                            for gl, gr in g_by_h.get(hk, ()):
+                            for gl, gr in g_map.get(hk, ()):
                                 sigma = _unify_pats(gl, sub)
                                 if sigma is None:
                                     continue
@@ -6115,7 +6685,8 @@ class ProtoMindCore:
             if do_gl_expand and g_exp_by_r:
                 gle_cands = {}
                 for ll, lr, _tg, is_new in pool_tagged:
-                    if not is_new:
+                    ge_map = g_exp_by_r if is_new else (g_exp_by_r_new if rd == 1 else {})
+                    if not ge_map:
                         continue
                     parent_sum = int(_psize(ll) + _psize(lr))
                     for s_pat, o_pat in ((ll, lr), (lr, ll)):
@@ -6123,7 +6694,7 @@ class ProtoMindCore:
                             rk_exp = sub if isinstance(sub, int) else _leftmost_head(sub)
                             if rk_exp is None:
                                 continue
-                            for gl, gr in g_exp_by_r.get(rk_exp, ()):
+                            for gl, gr in ge_map.get(rk_exp, ()):
                                 if isinstance(gr, int):
                                     if sub != gr:
                                         continue
@@ -6185,7 +6756,10 @@ class ProtoMindCore:
                 for sup, _rk, rl, rr in ref_pool:
                     rl_s = _shift_vars(rl, 1)
                     rr_s = _shift_vars(rr, 1)
+                    ref_done = delta_on and _rk in proc_ref
                     for f in range(n_tools):
+                        if ref_done and f < proc_n_tools:
+                            continue
                         sub_t = [f, ["V", 0]]
                         nl = _apply_sub(rl_s, {1: sub_t})
                         nr = _apply_sub(rr_s, {1: sub_t})
@@ -6349,6 +6923,8 @@ class ProtoMindCore:
             for op in ops_order:
                 for sk_v in rd_tot_vc:
                     rd_tot_vc[sk_v] += rd_counts[op][sk_v]
+            if gate is not None:
+                gate_wall += gate.wall_sec
             rounds_log.append({
                 "round": int(rd),
                 "raw_proved": len(raw_proved),
@@ -6465,6 +7041,26 @@ class ProtoMindCore:
             "detached_ground_count": len(detached_ground_records),
             "detached_ground_fed_count": int(detached_ground_fed),
             "detached_ground_records": detached_ground_records,
+            "delta": {
+                "enabled": bool(delta_on),
+                "new_premises_round1": int(delta_new_round1),
+                "processed_premises_round1": int(len(base_keys) - delta_new_round1),
+                "premise_keys_last_round": sorted(f"{a}=={b}" for a, b in last_round_premise_keys),
+                "ground_keys_eligible": sorted(f"{a}=={b}" for a, b in g_seen),
+                "ref_keys_eligible": sorted(f"{rk[0]}=={rk[1]}" for _s, rk, _l, _r in ref_pool),
+                "n_tools": int(n_tools),
+            },
+            "gate": {
+                "enabled": bool(gate_on),
+                "counts_by_op": {op: {str(c): int(v) for c, v in sorted(gate_counts[op].items())} for op in ops_order},
+                "not_materialised_total": int(
+                    sum(v for op in ops_order for c, v in gate_counts[op].items() if c in GATE_NOT_MATERIALISED)
+                ),
+                "passed_to_verification_total": int(
+                    sum(v for op in ops_order for c, v in gate_counts[op].items() if c in GATE_MATERIALISE)
+                ),
+                "witness_samples": gate_wits,
+            },
             "verification_budget": {
                 "dag_max_steps": int(dag_max_steps),
                 "dag_max_depth": int(dag_max_depth),
@@ -6482,6 +7078,8 @@ class ProtoMindCore:
                 "verifier_breakdown": vstats,
                 "prune_wall_sec": round(t_prune_total, 4),
                 "weak_class_wall_sec": round(t_weak_total, 4),
+                "gate_checks_total": int(sum(sum(gate_counts[op].values()) for op in ops_order)),
+                "gate_wall_sec": round(gate_wall, 4),
                 "total_wall_sec": round(t_total, 4),
                 "representation_json_bytes": int(repr_bytes),
                 "accounting_boundary": _accounting_boundary(self.cfg.charge_theory_to_budget),
@@ -6515,18 +7113,30 @@ class ProtoMindCore:
         dag_max_depth=512,
         dag_max_ops=8000000,
         accumulate_ledger=False,
+        phase2_schedule="largest_first",
+        examined_keys=None,
+        phase2_exclude_base=True,
     ):
-        """Autonomous knowledge revision over verified equational laws (Core v1.7.0).
+        """Autonomous knowledge revision over verified equational laws (Core v1.8.0).
 
-        Returns `(operational_state, audit_record)` where `operational_state` contains
-        only `active_reducing`, `active_balanced`, `dormant_reducing`, `dormant_balanced`,
-        and `tool_eids`. Permanently deleted laws are physically absent from
-        `operational_state`; `audit_record` is strictly an external write-only
-        scientific archive with full sequential witnesses.
+        Returns `(operational_state, audit_bytes, ledger)`. `operational_state` contains only
+        `active_reducing`, `active_balanced`, `dormant_reducing`, `dormant_balanced`,
+        `examined_keys` and `tool_eids`; permanently deleted laws are physically absent from it.
+        `audit_bytes` is the strict-JSON serialisation (UTF-8 bytes) of the scientific audit
+        record with full sequential witnesses; it shares no object with the operational state.
+        `ledger` holds integer counts and costs only.
+
+        `phase2_schedule="largest_first"` reconsiders the largest candidates up to
+        `phase2_max_cands` in every call (v1.7.0). `"unexamined_first"` skips laws whose keys are in
+        `examined_keys` and reconsiders the largest unexamined candidates up to the same budget;
+        laws examined and maintained are returned in `examined_keys`.
 
         Mechanism provenance: EXTERNAL_RESEARCH_AGENT.
         Concrete decisions/witnesses provenance: PROTOMIND_CORE_GENERATED.
         """
+        if phase2_schedule not in ("largest_first", "unexamined_first"):
+            raise ValueError(f"Unknown phase2_schedule: {phase2_schedule!r}")
+        prev_examined = set() if examined_keys is None else set(examined_keys)
         t_start = time.perf_counter()
         allocs_before = int(self.exec_allocs + self.theory_allocs)
         evals_before = int(self.unique_eval_calls)
@@ -6879,17 +7489,28 @@ class ProtoMindCore:
         new_dorm_sr = []
         new_dorm_bal = []
         phase2_deferred = 0
+        phase2_skipped_examined = 0
+        phase2_examined = 0
+        examined_now = set()
         if enable_phase2:
             all_active = [("sr", d) for d in kept_sr] + [("bal", d) for d in kept_bal]
             all_active.sort(key=lambda x: _revision_law_sort_key(x[1], bkeys))
             act_alive = [True] * len(all_active)
             cand_indices = [
                 i for i in range(len(all_active) - 1, -1, -1)
-                if _eq_key_pair(all_active[i][1]["lhs"], all_active[i][1]["rhs"]) not in bkeys
+                if not (phase2_exclude_base and _eq_key_pair(all_active[i][1]["lhs"], all_active[i][1]["rhs"]) in bkeys)
             ]
+            if phase2_schedule == "unexamined_first":
+                n_all_cands = len(cand_indices)
+                cand_indices = [
+                    i for i in cand_indices
+                    if eq_key_str(all_active[i][1]["lhs"], all_active[i][1]["rhs"]) not in prev_examined
+                ]
+                phase2_skipped_examined = int(n_all_cands - len(cand_indices))
             if phase2_max_cands is not None and len(cand_indices) > int(phase2_max_cands):
                 phase2_deferred = int(len(cand_indices) - int(phase2_max_cands))
                 cand_indices = cand_indices[:int(phase2_max_cands)]
+            phase2_examined = int(len(cand_indices))
             for idx in cand_indices:
                 kind, d = all_active[idx]
                 l, r = d["lhs"], d["rhs"]
@@ -6986,6 +7607,8 @@ class ProtoMindCore:
                         "entailment_status": st_e,
                         "epistemic_status": "THEOREM_MAINTAINED",
                     })
+                if act_alive[idx]:
+                    examined_now.add(ks)
             kept_sr = [all_active[i][1] for i in range(len(all_active)) if act_alive[i] and all_active[i][0] == "sr"]
             kept_bal = [all_active[i][1] for i in range(len(all_active)) if act_alive[i] and all_active[i][0] == "bal"]
         t_p2_sec = time.perf_counter() - t_p2
@@ -7001,6 +7624,7 @@ class ProtoMindCore:
         sr_idx_p3 = build_rule_index(sr_pairs_p3) if sr_pairs_p3 else None
         n_teids = len(teids)
         valid_obs = [t for t in observed_terms if self._tree_max_tool_idx(t) < n_teids]
+        reactivated_keys = set()
 
         for kind, d in [("sr", x) for x in init_dorm_sr] + [("bal", x) for x in init_dorm_bal]:
             l, r = d["lhs"], d["rhs"]
@@ -7049,11 +7673,12 @@ class ProtoMindCore:
                     kept_bal.append(d)
                     bal_pairs_p3.append((l, r))
                 act_keys.add(ks)
-                action_counts["REACTIVATE_NOT_ENTAILED"] += 1
+                reactivated_keys.add(ks)
+                action_counts["REACTIVATE_NOT_PROVED_ENTAILED_2VAL"] += 1
                 decision_log.append({
                     "phase": "phase3_dormant_review",
                     "entailment_mode": "2_valued_bounded_no_cm",
-                    "action": "REACTIVATE_NOT_ENTAILED",
+                    "action": "REACTIVATE_NOT_PROVED_ENTAILED_2VAL",
                     "kind": kind,
                     "orig_lhs": l,
                     "orig_rhs": r,
@@ -7100,6 +7725,7 @@ class ProtoMindCore:
                 sr_pairs_p3.append((l, r))
                 sr_idx_p3 = build_rule_index(sr_pairs_p3)
                 act_keys.add(ks)
+                reactivated_keys.add(ks)
                 action_counts["REACTIVATE_OBSERVED_SHORTCUT"] += 1
                 decision_log.append({
                     "phase": "phase3_dormant_review",
@@ -7173,14 +7799,16 @@ class ProtoMindCore:
             + action_counts["MODIFY_BAL_TO_BAL"]
         )
         deact_cnt = int(action_counts["DEACTIVATE_ENTAILED_COSTLY"])
-        react_cnt = int(action_counts["REACTIVATE_NOT_ENTAILED"] + action_counts["REACTIVATE_OBSERVED_SHORTCUT"])
+        react_cnt = int(action_counts["REACTIVATE_NOT_PROVED_ENTAILED_2VAL"] + action_counts["REACTIVATE_OBSERVED_SHORTCUT"])
         maint_unchanged = int(len((init_sr_keys | init_bal_keys) & (set(out_sr_keys) | set(out_bal_keys))))
+        examined_out = sorted((prev_examined | examined_now) & (set(out_sr_keys) | set(out_bal_keys)))
 
         operational_state = {
             "active_reducing": kept_sr,
             "active_balanced": kept_bal,
             "dormant_reducing": final_dorm_sr,
             "dormant_balanced": final_dorm_bal,
+            "examined_keys": examined_out,
             "tool_eids": list(teids),
         }
         audit_record = {
@@ -7209,11 +7837,17 @@ class ProtoMindCore:
                 "dormant_keep": int(action_counts["DORMANT_KEEP"]),
                 "dormant_already_present": int(action_counts["DORMANT_ALREADY_PRESENT"]),
                 "phase2_deferred_budget": int(phase2_deferred),
+                "phase2_examined": int(phase2_examined),
+                "phase2_skipped_previously_examined": int(phase2_skipped_examined),
                 "phase2_maintain_shortcut": int(action_counts["MAINTAIN_ENTAILED_SHORTCUT"]),
                 "phase2_maintain_independent_cm": int(action_counts["MAINTAIN_INDEPENDENT_CM"]),
                 "phase2_maintain_unestablished_3val": int(action_counts["MAINTAIN_UNESTABLISHED_3VAL"]),
                 "phase2_maintain_not_proved_2val": int(action_counts["MAINTAIN_NOT_PROVED_ENTAILED_2VAL"]),
             },
+            "phase2_schedule": str(phase2_schedule),
+            "phase2_exclude_base": bool(phase2_exclude_base),
+            "examined_keys_in": sorted(prev_examined),
+            "examined_keys_out": examined_out,
             "revision_5key": rev_5,
             "cost_ledger": {
                 "sk_eval_allocs": int((self.exec_allocs + self.theory_allocs) - allocs_before),
@@ -7229,7 +7863,18 @@ class ProtoMindCore:
                 "accounting_boundary": _accounting_boundary(self.cfg.charge_theory_to_budget),
             },
         }
-        return operational_state, audit_record
+        ledger = {
+            "summary_counts": dict(audit_record["summary_counts"]),
+            "action_counts": dict(audit_record["action_counts"]),
+            "revision_5key": dict(rev_5),
+            "verifier_calls_total": int(tot_calls),
+            "verifier_db_steps_total": int(tot_steps),
+            "verifier_db_ops_total": int(tot_ops),
+            "deleted_count": int(len(deleted_keys)),
+            "reactivated_keys": sorted(reactivated_keys),
+            "total_wall_sec": round(t_total, 4),
+        }
+        return operational_state, dumps_strict_json(audit_record, separators=(",", ":")).encode("utf-8"), ledger
 
     def discover_scoped_knowledge(
         self,
@@ -8041,13 +8686,8 @@ class ProtoMindCore:
             "batch_repr_json_bytes": int(self.batch_repr_json_bytes),
             "policy_state": self._serialize_policy_state(),
             "online_endo_state": None if self._online_endo_state is None else self._online_endo_state.to_dict(),
-            "online_carried_red": list(self._online_carried_red),
-            "online_carried_bal": list(self._online_carried_bal),
-            "online_dormant_red": list(self._online_dormant_red),
-            "online_dormant_bal": list(self._online_dormant_bal),
-            "online_carried_teids": [int(e) for e in self._online_carried_teids],
+            "online_theory": self.online_theory.to_dict(),
             "online_law_hit_counts": {str(k): int(v) for k, v in sorted(self.online_law_hit_counts.items())},
-            "online_revision_audit": list(self.online_revision_audit),
             "revision_cycles_count": int(self.revision_cycles_count),
             "revision_verifier_calls": int(self.revision_verifier_calls),
             "revision_verifier_db_steps": int(self.revision_verifier_db_steps),
@@ -8058,8 +8698,8 @@ class ProtoMindCore:
             "revision_conjectures_invalid": int(self.revision_conjectures_invalid),
             "revision_conjectures_unresolved": int(self.revision_conjectures_unresolved),
             "revision_wall_sec": float(self.revision_wall_sec),
-            "online_law_snapshots": list(self.online_law_snapshots),
-            "online_trace_records": list(self.online_trace_records),
+            "online_law_snapshot": self.online_law_snapshot,
+            "online_law_snapshot_count": int(self.online_law_snapshot_count),
             "online_law_hits": int(self.online_law_hits),
             "online_law_evals_saved": int(self.online_law_evals_saved),
             "online_uncached_rewrite_execs": int(self.online_uncached_rewrite_execs),
@@ -8075,6 +8715,11 @@ class ProtoMindCore:
             "discovered": [int(x) for x in self.discovered],
             "period_logs": list(self.period_logs),
         }
+
+    def state_digest(self):
+        """SHA-256 of the checkpoint as sorted-key strict JSON with every wall-clock field removed."""
+        canon = dumps_strict_json(_strip_wall_clock(self.checkpoint()), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canon.encode("utf-8")).hexdigest()
 
     @classmethod
     def from_checkpoint(cls, data):
@@ -8146,13 +8791,8 @@ class ProtoMindCore:
             obj._restore_policy_state(data["policy_state"])
         oes = data.get("online_endo_state")
         obj._online_endo_state = None if oes is None else PersistentEndoState.from_dict(oes)
-        obj._online_carried_red = list(data.get("online_carried_red", []))
-        obj._online_carried_bal = list(data.get("online_carried_bal", []))
-        obj._online_dormant_red = list(data.get("online_dormant_red", []))
-        obj._online_dormant_bal = list(data.get("online_dormant_bal", []))
-        obj._online_carried_teids = [int(e) for e in data.get("online_carried_teids", [])]
+        obj.online_theory = OnlineTheory.from_dict(cfg, data["online_theory"])
         obj.online_law_hit_counts = {str(k): int(v) for k, v in data.get("online_law_hit_counts", {}).items()}
-        obj.online_revision_audit = list(data.get("online_revision_audit", []))
         obj.revision_cycles_count = int(data.get("revision_cycles_count", 0))
         obj.revision_verifier_calls = int(data.get("revision_verifier_calls", 0))
         obj.revision_verifier_db_steps = int(data.get("revision_verifier_db_steps", 0))
@@ -8163,8 +8803,8 @@ class ProtoMindCore:
         obj.revision_conjectures_invalid = int(data.get("revision_conjectures_invalid", 0))
         obj.revision_conjectures_unresolved = int(data.get("revision_conjectures_unresolved", 0))
         obj.revision_wall_sec = float(data.get("revision_wall_sec", 0.0))
-        obj.online_law_snapshots = list(data.get("online_law_snapshots", []))
-        obj.online_trace_records = list(data.get("online_trace_records", []))
+        obj.online_law_snapshot = data["online_law_snapshot"]
+        obj.online_law_snapshot_count = int(data["online_law_snapshot_count"])
         obj.online_law_hits = int(data.get("online_law_hits", 0))
         obj.online_law_evals_saved = int(data.get("online_law_evals_saved", 0))
         obj.online_uncached_rewrite_execs = int(data.get("online_uncached_rewrite_execs", 0))

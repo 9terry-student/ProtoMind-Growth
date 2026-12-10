@@ -1,0 +1,140 @@
+{
+  "study_id": "FKC-044",
+  "registration_status": "PREREGISTERED_CONFIRMATORY",
+  "protocol": "fkc044/registry/PROTOCOL.json",
+  "kinds": {
+    "INTEGRITY": "Implementation, remediation and verification coverage; a failure is a defect, not a scientific finding.",
+    "MECHANISM_CHECK": "The direction is predicted by a design proposition (DESIGN.md P2); the test measures whether the mechanism works in operation, where non-monotone bounded accessibility (C1), budget-bounded search and the gating of base laws against the carried active laws only (witness status refers to the full construction pool) allow exceptions. Not evidence of knowledge preservation or sustainable development.",
+    "EMPIRICAL": "Outcome not determined by construction; the scientific questions of the phase."
+  },
+  "tally_policy": "Verdicts are reported per kind: INTEGRITY (H1), MECHANISM_CHECK (H2), EMPIRICAL (H3, H4, H5). Only EMPIRICAL verdicts bear on whether coherent construction and revision support sustainable development.",
+  "circularity_policy": "No hypothesis uses recovery of removed laws by the procedure that removed them as evidence of preservation. H2 counts re-entries of removed laws whose removal witness is still intact in the current construction pool; the admission gate applies the deletion predicate to candidates (P2), so H2 is registered as a mechanism check, not as an empirical hypothesis. H3 counts laws and measured time. H4 evaluates frozen theories on ground relations of observations made after freezing, with an accessibility procedure that is not the deletion procedure for join_r and is the same bounded procedure for acc. H5 measures closed-loop inventory and exploration yield.",
+  "hypotheses": {
+    "H1": {
+      "kind": "INTEGRITY",
+      "study": "E1, E2, E3",
+      "description": "Integrity, remediation and verification coverage of Core v1.8.0 and of every confirmatory run. E1 (fixture seed, e1.scale): version declarations 1.8.0; sk_engine.py and verifier.py byte-identical to the pinned hashes; 0 fkc imports in protomind_core; verifier lazy import; the full verifier control battery passes; forged VerifyCache rejected as INVALID_EVIDENCE; every CoreConfig field and every registered function default equals the registry; check_equational_entailment returns identical results with and without a prebuilt index on every probe and rejects a mismatched index; a COHERENT run with an audit sink and a COHERENT run without a sink end in the same state digest; every audit blob (cycle, revision, snapshot, trace) is bytes; the checkpoint contains no audit, snapshot-history or trace-record field; in COHERENT every key of the Core's law hit counts belongs to an active or dormant law; every executed refresh produced exactly one cycle audit, one revision audit and one snapshot; a checkpoint at checkpoint_period restored from strict JSON reaches the same canonical state digest (sorted-key JSON without wall-clock fields) as the uninterrupted run; 0 eval_demand calls during theory refresh; coherent metadata stays inside the active set and equals the construction's current ground, refuted-candidate and tool sets; every archived gate witness (all base-gate records except class NONE, and the deterministic sample of at most coherent_gate_witness_sample expansion-gate witnesses per cycle) replays; every revision decision log of the COHERENT and REVISE_V17 fixture runs replays to the exact final state with all modified laws re-proved; 0 deleted keys in the output state of the cycle that deleted them; 0 stale or dishonest entailment labels; 0 missing accounting boundaries; every scoped-knowledge record of discover_scoped_knowledge on the fixture's refuted candidates is archived (archived count equals the Core's reported count) and verified, with at least one conditional Horn certificate; the revise_v17, raw and fresh modes reproduce Core v1.7.0 (parent_commit) exactly on the FKC-043 E4 configuration. E2/E3 (all confirmatory seeds and arms): every executed refresh of every arm produced exactly one cycle audit (and one revision audit in revision arms, and one snapshot in E3), and in E2 every arm executed the stream's refresh count; every archived gate witness replays; every revision decision log replays exactly with modified laws re-proved; 0 deleted keys in the output state of the deleting cycle; 0 label violations; coherent metadata inside the active set; in E3 COHERENT every hit-count key belongs to an active or dormant law; all operational and snapshot laws PROVED without primitive K/S; 0 dangling/cyclic errors and 0 allocation overshoots; 0 non-bytes audit blobs; 0 eval_demand calls during E2 theory refresh; no E2 evaluation key among the ground keys the stream's endogenous state had observed up to the freeze period, and 0 re-proof failures in the evaluation re-proof sample; 0 missing accounting boundaries; the run used the registered seeds and scale with a locked registry and a clean tree.",
+      "pass_criteria": {
+        "core_version_ok": true,
+        "sk_engine_pinned_ok": true,
+        "verifier_pinned_ok": true,
+        "core_fkc_imports_eq": 0,
+        "verifier_lazy_import_ok": true,
+        "control_battery_failures_eq": 0,
+        "control_battery_total_ge": 32,
+        "verifycache_forgery_rejected": true,
+        "config_registration_mismatches_eq": 0,
+        "function_default_mismatches_eq": 0,
+        "entailment_index_mismatches_eq": 0,
+        "entailment_index_queries_ge": 400,
+        "entailment_index_mismatch_raises": true,
+        "audit_isolation_digest_equal": true,
+        "audit_blobs_received_ge": 9,
+        "audit_non_bytes_blobs_eq": 0,
+        "checkpoint_record_fields_eq": 0,
+        "hit_count_keys_outside_theory_eq": 0,
+        "audit_coverage_violations_eq": 0,
+        "checkpoint_roundtrip_digest_equal": true,
+        "theory_eval_demand_calls_eq": 0,
+        "metadata_invariant_violations_eq": 0,
+        "metadata_checked_cycles_ge": 3,
+        "gate_witness_failures_eq": 0,
+        "gate_witnesses_checked_ge": 1,
+        "revision_witness_failures_eq": 0,
+        "revision_cycles_checked_ge": 6,
+        "deleted_keys_in_operational_eq": 0,
+        "label_violations_eq": 0,
+        "accounting_boundary_missing_eq": 0,
+        "accounting_boundary_found_ge": 8,
+        "scoped_archive_count_mismatch_eq": 0,
+        "scoped_certificate_failures_eq": 0,
+        "conditional_horn_certificates_ge": 1,
+        "v17_equivalence_diff_fields_eq": 0,
+        "v17_equivalence_revision_cycles_ge": 3,
+        "studies_audit_coverage_violations_eq": 0,
+        "studies_gate_witness_failures_eq": 0,
+        "studies_gate_witnesses_checked_ge": 1,
+        "studies_revision_failures_eq": 0,
+        "studies_revision_cycles_checked_ge": 1,
+        "studies_deleted_keys_in_operational_eq": 0,
+        "studies_hit_count_keys_outside_theory_eq": 0,
+        "studies_label_violations_eq": 0,
+        "studies_metadata_violations_eq": 0,
+        "studies_law_violations_eq": 0,
+        "studies_runtime_violations_eq": 0,
+        "studies_prospective_leakage_eq": 0,
+        "studies_accounting_boundary_missing_eq": 0,
+        "studies_accounting_boundary_found_min_per_seed_ge": 1,
+        "registered_seeds_and_scale_ok": true,
+        "registration_locked_and_clean": true
+      }
+    },
+    "H2": {
+      "kind": "MECHANISM_CHECK",
+      "study": "E2",
+      "description": "Unnecessary rematerialisation is avoided in operation: from the same experience stream, COHERENT has fewer witness-intact rematerialisation events (removed keys that re-enter the revision input without being carried while every rule key of their last removal witness is still in the construction pool; measurement_definitions rematerialisation_event and witness_status) than REVISE_V17: REVISE_V17 - COHERENT > 0 on >= 6 of 7 seeds with exact one-sided Wilcoxon p < 0.05. Witness-broken and unrecorded re-entries (legitimate re-introductions after an accessibility change, construction subsumption) are reported descriptively for every arm.",
+      "pass_criteria": {
+        "fewer_witness_intact_than_v17_seeds_ge": 6,
+        "fewer_witness_intact_than_v17_p_lt": 0.05
+      }
+    },
+    "H3": {
+      "kind": "EMPIRICAL",
+      "study": "E2",
+      "description": "Sustainable inventory and compute: from the same experience stream, COHERENT ends with fewer operational laws (active plus dormant after the final refresh) than REVISE_V17 and than RAW, and spends less theory wall time (construction, gate, revision, metadata) than REVISE_V17; each difference comparator - COHERENT > 0 on >= 6 of 7 seeds with exact one-sided Wilcoxon p < 0.05.",
+      "pass_criteria": {
+        "smaller_inventory_than_v17_seeds_ge": 6,
+        "smaller_inventory_than_v17_p_lt": 0.05,
+        "smaller_inventory_than_raw_seeds_ge": 6,
+        "smaller_inventory_than_raw_p_lt": 0.05,
+        "lower_theory_wall_than_v17_seeds_ge": 6,
+        "lower_theory_wall_than_v17_p_lt": 0.05
+      }
+    },
+    "H4": {
+      "kind": "EMPIRICAL",
+      "study": "E2",
+      "description": "Non-inferior prospective explanation: theories frozen at the freeze period explain the post-freeze ALL_EDGES_NEW ground relations of the same stream; for both evaluation procedures (join_r: reducing-law joinability; acc: the registered bounded accessibility with reducing and balanced laws) and both comparators (RAW, REVISE_V17), COHERENT_rate - comparator_rate + 0.02 > 0 on >= 6 of 7 seeds with exact one-sided Wilcoxon p < 0.05 (all four comparisons must pass).",
+      "pass_criteria": {
+        "join_r_rate_vs_raw_ni_seeds_ge": 6,
+        "join_r_rate_vs_raw_ni_p_lt": 0.05,
+        "join_r_rate_vs_revise_v17_ni_seeds_ge": 6,
+        "join_r_rate_vs_revise_v17_ni_p_lt": 0.05,
+        "acc_rate_vs_raw_ni_seeds_ge": 6,
+        "acc_rate_vs_raw_ni_p_lt": 0.05,
+        "acc_rate_vs_revise_v17_ni_seeds_ge": 6,
+        "acc_rate_vs_revise_v17_ni_p_lt": 0.05
+      }
+    },
+    "H5": {
+      "kind": "EMPIRICAL",
+      "study": "E3",
+      "description": "Closed-loop sustainable development: with law feedback into exploration, COHERENT ends with fewer operational laws than REVISE_V17 and than RAW (comparator - COHERENT > 0 on >= 6 of 7 seeds, p < 0.05 each), and its discovered_unique is non-inferior to RAW and to REVISE_V17 with a 2% relative margin (COHERENT - comparator + 0.02 * comparator > 0 on >= 6 of 7 seeds, p < 0.05 each).",
+      "pass_criteria": {
+        "smaller_inventory_than_revise_v17_seeds_ge": 6,
+        "smaller_inventory_than_revise_v17_p_lt": 0.05,
+        "smaller_inventory_than_raw_seeds_ge": 6,
+        "smaller_inventory_than_raw_p_lt": 0.05,
+        "discovery_ni_vs_raw_seeds_ge": 6,
+        "discovery_ni_vs_raw_p_lt": 0.05,
+        "discovery_ni_vs_revise_v17_seeds_ge": 6,
+        "discovery_ni_vs_revise_v17_p_lt": 0.05
+      }
+    }
+  },
+  "secondary_diagnostics": {
+    "note": "Reported descriptively; not verdict-gated; no optimisation target.",
+    "fields": [
+      "ablations COHERENT_NO_GATE, COHERENT_NO_DELTA, COHERENT_NO_SCHEDULE on every E2 metric",
+      "rematerialisation split into base and derived, and witness_intact / witness_broken / witness_unrecorded, for every arm",
+      "same-cycle removal of newly materialised laws",
+      "gate classes (MEMBER, DORMANT_MEMBER, J, EQ, S, L, NONE) for base laws and construction candidates",
+      "Phase-2 examined, skipped as previously examined, deferred by budget, touched resets",
+      "operational bytes, metadata counts, peak revision input, peak active",
+      "theory verifier db_ops and wall-time split (construction, gate, revision, touched-reset, audit emission)",
+      "prospective explanation by gate class",
+      "law size and variable-count distributions, modification examples",
+      "E3 online law hits, evaluations saved and hit-count keys"
+    ]
+  }
+}
