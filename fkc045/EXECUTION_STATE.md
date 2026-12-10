@@ -8,7 +8,7 @@ Branch `research/protomind-fkc-045-knowledge-retention-accessibility`, parent `3
 |---|---|
 | `325dfea` | parent (FKC-044 final; Core v1.8.0) |
 | `2d67c4d` | exploratory diagnosis scripts and results (`fkc045/diagnostics/`); its `core.py` still contained the later-removed use-relative prototype |
-| (pending) | Core v1.9.0, runner, verifier, registry (pre-lock) |
+| `9c1884d6ce15c27442835723dcd20722a5e744bc` | registration lock, Core v1.9.0 and official run/verifier code |
 
 ## Stage Status
 
@@ -21,7 +21,8 @@ Branch `research/protomind-fkc-045-knowledge-retention-accessibility`, parent `3
 | historical regressions and FKC-044 reproduction | done (8/8 PASS; FKC-044 PASS on the second attempt) |
 | pre-lock independent review | runner budget and balanced-S coverage rechecks passed; remaining verifier findings reproduced and fixed; final controls passed (`REVIEW_RECORD.md` §1–2) |
 | registration lock | registry hashes fixed in `registry/REGISTRATION_SHA256SUMS` |
-| confirmatory run | not started; no confirmatory seed executed at any scale |
+| confirmatory run | one completed attempt on the locked code; no confirmatory seed executed before the lock |
+| strict verification and blind review | complete; strict PASS, 2,062,870 checks / zero failures / zero provenance drift; independent statistical reconstruction agreed on all 21 tests |
 
 ## Measured Ledger (pre-registration)
 
@@ -59,6 +60,17 @@ Wall-clock values of the diagnosis runs are per seed inside a multi-worker pool 
 ## Registered Confirmatory Compute Budget
 
 PROTOCOL `execution` is authoritative (ceiling 172,800 process-seconds, accounting rule, overrun rule).
+
+## Locked Execution
+
+| operation | measured time | outcome |
+|---|---|---|
+| E1/E2/E3 confirmatory suite; 7 workers; full scale | 1,478.086 s wall; 4,840.357 process-s | all seven registered seeds completed on the first attempt; E1 69.061 process-s; H1 supported |
+| `verify --require-clean --workers 7` | 2,313.97 s wall (verification CPU not measured) | PASS: 2,062,870 checks, zero failures, zero provenance drift |
+| blind scientific review | agent compute not separately metered | supportable under locked criteria; independently reconstructed seven seed panels and 21 statistical contrasts; limits in `REVIEW_RECORD.md` §3 |
+| registered loss anatomy on the archived confirmatory run | 33.6 s wall (CPU not measured) | 7 seeds; no proof-replay or countermodel validation failures; descriptive only |
+
+Per-seed process-seconds in registry order: `1436.828, 1096.750, 1022.234, 246.672, 601.016, 173.062, 194.734`. Runner CPU excludes strict verification, review, and separately run loss anatomy. No gradients or GPU runs were used.
 
 ## Environment Notes
 
