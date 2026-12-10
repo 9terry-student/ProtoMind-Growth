@@ -59,7 +59,8 @@ Historical phases: `python -B -u fkc044/hist_regressions.py <work_dir> [names]` 
 4. **Schedule effect:** explain why the schedule bundle lowers `join_r`, for example by inspecting the laws `COHERENT_NO_SCHEDULE` retains and COHERENT does not.
 5. **Growth over longer horizons:** test whether COHERENT's growth (P20→P24 on every seed) levels off, against size- or coverage-matched comparators and closed-loop ablations.
 6. **Generality:** a second environment family or scale, and multi-lifetime trends (FKC `§10`), before any claim of open-ended sustainable growth.
-7. **Verifier independence:** an independent reimplementation of the Phase-2 order and the 2-valued entailment re-checks would remove the declared dependence on `protomind_core`.
+7. **Byte-stable archives:** `fkc044/run.py` and `verify.py` write `summary.json`, `SHA256SUMS` and `verify_report.json` with `Path.write_text`, which produces CRLF on Windows. FKC-044 preserves these bytes with a `-text` attribute; the next runner should write archive files as bytes with LF.
+8. **Verifier independence:** an independent reimplementation of the Phase-2 order and the 2-valued entailment re-checks would remove the declared dependence on `protomind_core`.
 
 ## Environment Notes
 

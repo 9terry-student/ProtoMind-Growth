@@ -15,7 +15,8 @@
 | `53ca75e` | Core v1.8.0, runner, verifier, registry draft, pre-lock review remediation (pre-lock checkpoint) | Registry written after the Core implementation (deviation from the FKC-043 registry-before-code order; disclosed); no confirmatory seed executed |
 | `88f9b04712134caff7c6e6ee69b3dade06ca2c5b` | Verifier recheck fixes and registry definitions (last pre-lock commit) | `full_set_reproof_rule`, `theory_wall_reproduction`, `law_shape_final`, `audit_counts` registered; `run.py` and the Core unchanged since `53ca75e` |
 | `5776b2136dea572095356bee6401ab65fdba8ab7` | **Registration lock** and code of the official run | `REGISTRATION_SHA256SUMS`: `PROTOCOL.json` `18161550…`, `HYPOTHESES.json` `3d523624…`; manifest `git_head` of the confirmatory run, `code_or_registry_dirty: false`, `dirty_files: []` |
-| *(this commit)* | Confirmatory results, verification report, blind review and documentation | `fkc044/results/`, `RESULTS.md`, `RESUME_HANDOFF.md`, `REVIEW_RECORD.md` §3, `DESIGN.md` wording |
+| `79a83018d2dee980345e2f8cbe07fd4320a900b3` | Confirmatory results, verification report, blind review and documentation (pushed) | `fkc044/results/`, `RESULTS.md`, `RESUME_HANDOFF.md`, `REVIEW_RECORD.md` §3, `DESIGN.md` wording. Git stored the three CRLF text results (`summary.json`, `SHA256SUMS`, `verify_report.json`) LF-normalised, so their blobs in this commit differ from the archived bytes. |
+| *(this commit)* | Byte-exact results | `fkc044/.gitattributes` `results/** -text` and a renormalised index. The git blobs now equal the archived bytes (`git hash-object --no-filters` = index blob for all three), so `SHA256SUMS` holds for any checkout. |
 
 ## Stage Status & Measured Wall-Clock Ledger
 
@@ -64,6 +65,7 @@
 | `fkc001`–`fkc043` integrity | `git diff --stat 6a45e11 5776b21 -- fkc001 … fkc043` | `PASS` | — | Empty diff; historical regressions `hist_044_a`/`hist_044_b` (8/8 `PASS`) ran on `6a45e11` exports, which these directories still equal |
 | Blind review | agent `fkc044-blind-review` (fresh reviewer, read-only) | `SUPPORTABLE` (0 CRITICAL / 4 MAJOR / 2 MINOR) | agent runs not separately metered | Recorded verdicts supportable; MAJOR findings interpretive (trade-off, mechanism-check limits, finite horizon, pilot-informed registration); dispositions in `REVIEW_RECORD.md` §3 |
 | Forgery re-run | final `verify.py` (code of `5776b21`) on the reviewer's c1–c4, c6, c7 (pilot-based copies), 7 workers, two at a time | all 6 `FAIL` (as intended) | `≈ 23 min` wall (each pass `455`–`463 s`) | Mismatch counts c1 6, c2 11, c3 10, c4 1, c6 8, c7 19; drift 2 on each copy (pilot manifest) |
+| Mirror pre-check | `git -c core.autocrlf=false archive` of `79a8301` compared with `fkc044/results/SHA256SUMS` | `FAIL` → fixed | — | `summary.json` mismatch. `run.py` and `verify.py` write text with `Path.write_text` (CRLF on Windows), and git LF-normalised the three text results on commit. Fixed without touching the archived bytes by a `-text` attribute and a new commit (no history rewrite). A partial mirror folder `protomind_fkc_044_79a8301`, created by the failed attempt before its checksum file, was removed. |
 | Post-review documentation | Lead: `RESULTS.md`, `RESUME_HANDOFF.md`, `REVIEW_RECORD.md` §3; `DESIGN.md` A2 and P2 wording | `DONE` | — | Code, registry and results unchanged |
 
 ### Pre-lock review remediation (before registration; no confirmatory seed executed)

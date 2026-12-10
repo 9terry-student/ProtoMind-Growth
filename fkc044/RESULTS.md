@@ -32,6 +32,8 @@
 | `summary.json` | 2,672,817 | `946de01d4aa701229b5c17217fe4b4a65e782f33abc1be28cc8bc99ed54f75b0` |
 | `verify_report.json` | 240,475 | `9390bef0b7ec0b17dcebe1d68fe8fd6aade8f8a1659f78945e395a0ead53981c` |
 
+`summary.json`, `SHA256SUMS` and `verify_report.json` were written as CRLF text on Windows (`Path.write_text`). They are stored byte-exact in git through `fkc044/.gitattributes` (`results/** -text`). The first results commit `79a8301` held LF-normalised copies of these three files; use the final commit.
+
 `SHA256SUMS` lists every file except `verify_report.json`, which the verifier wrote after the run. The locked `PROTOCOL.json` `archive_layout` says "every other file"; the verifier excludes its own report by design.
 
 ## 0. Mandatory Disclosures & Claim Boundaries
