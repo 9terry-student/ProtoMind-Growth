@@ -1488,7 +1488,90 @@ def reproduce_e2(P, seed, scale):
     dbm, dag_ok = _tool_db(stream, teids)
     return {"members": members, "frozen_raw": frozen_raw, "pin": pin, "refreshed": refreshed, "teids": teids,
             "dbm": dbm, "dag_ok": dag_ok, "discovered": len(stream.discovered), "eval_calls": ec.calls,
-            "non_bytes": non_bytes[0], "cycles": {a: int(theories[a].ledger["cycles"]) for a in arms}}
+            "non_bytes": non_bytes[0], "cycles": {a: int(theories[a].ledger["cycles"]) for a in arms},
+            "theory_wall": {a: theory_wall_of(theories[a]) for a in arms}}
+
+
+def theory_wall_of(th):
+    """PROTOCOL measurement_definitions.theory_wall_sec, measured by this verifier's own re-execution."""
+    return round(float(th.ledger["refresh_wall_sec"]) - float(th.audit_ledger["audit_emit_wall_sec"]), 6)
+
+
+AUDIT_MEMBER = re.compile(r"P\d{2}_(cycle|revision|snapshot|trace)\.json")
+
+
+def audit_counts_of(A, prefix):
+    """PROTOCOL measurement_definitions.audit_counts, from the archived audit members of one arm."""
+    out = Counter()
+    for n in A.order:
+        m = AUDIT_MEMBER.fullmatch(n[len(prefix):]) if n.startswith(prefix) else None
+        if m is None:
+            continue
+        out[m.group(1)] += 1
+        out["bytes"] += len(A.raw[n])
+        if m.group(1) == "trace":
+            out["trace_records"] += len(A.data[n])
+    return dict(out)
+
+
+def law_shape(laws):
+    """PROTOCOL measurement_definitions.law_shape_final."""
+    if not laws:
+        return {"n": 0, "mean_size": None, "nvars_hist": {}, "multivar_share": None}
+    sizes = [tsize(l["lhs"]) + tsize(l["rhs"]) for l in laws]
+    nv = Counter(len(pat_vars(l["lhs"]) | pat_vars(l["rhs"])) for l in laws)
+    return {"n": len(laws), "mean_size": round(sum(sizes) / len(sizes), 6),
+            "nvars_hist": {str(k): v for k, v in sorted(nv.items())},
+            "multivar_share": round(sum(v for k, v in nv.items() if k >= 2) / len(laws), 6)}
+
+
+FIVE = ("tested", "proved", "refuted", "invalid", "unresolved")
+
+
+def verify_snapshots(rep, A, prefix, refreshed, ldb_fn, proof_cache, loc):
+    """H1 'snapshot laws PROVED without primitive K/S', from each archived E3 snapshot and the same period's audits."""
+    th, rv = dict.fromkeys(FIVE, 0), dict.fromkeys(FIVE, 0)
+    prev_th, prev_rv = dict(th), dict(rv)
+    outside = checked = violations = 0
+    for p in refreshed:
+        s = A.data.get(f"{prefix}P{p:02d}_snapshot.json")
+        c = A.data.get(f"{prefix}P{p:02d}_cycle.json")
+        r = A.data.get(f"{prefix}P{p:02d}_revision.json")
+        ploc = f"{loc}/P{p:02d}/snapshot"
+        if not rep.check("snapshot_and_cycle_present", s is not None and c is not None, ploc):
+            continue
+        for f in FIVE:
+            th[f] += c["expansion"]["status_5key"][f]
+            rv[f] += r["revision_5key"][f] if r is not None else 0
+        rep.eq("snapshot_period", s["period"], p, ploc)
+        rep.eq("snapshot_tool_eids_equal_cycle", s["tool_eids"], c["tool_eids"], ploc)
+        t = [int(e) for e in c["tool_eids"]]
+        aout = set(c["active_out_keys"])
+        for lw in s["laws"]:
+            k = ekey(lw["lhs"], lw["rhs"])
+            ck = (k, len(t))
+            if ck not in proof_cache:
+                proof_cache[ck] = reprove_law(k, t, ldb_fn(t))
+            ok, why = proof_cache[ck]
+            good = rep.check("snapshot_law_status_proved_and_reproved", ok and lw.get("status") == VerifyStatus.PROVED.value,
+                             f"{ploc}/{k}", [why, lw.get("status")], "PROVED")
+            violations += int(not good)
+            outside += int(k not in aout)
+            checked += 1
+        rep.eq("snapshot_carried_out_count_equals_active_out", s["carried_laws_out_count"], len(c["active_out_keys"]), ploc)
+        rep.eq("snapshot_dormant_out_count_equals_dormant_out", s["dormant_laws_out_count"], len(c["dormant_out_keys"]), ploc)
+        for key in ("status_5key_cum", "theory_5key_cum", "revision_5key_cum"):
+            v = s[key]
+            good = rep.eq("snapshot_5key_conserved:" + key, v["tested"], v["proved"] + v["refuted"] + v["invalid"] + v["unresolved"], ploc)
+            violations += int(not good and key != "revision_5key_cum")
+        rep.eq("snapshot_theory_5key_cum_equals_audits", s["theory_5key_cum"], th, ploc)
+        rep.eq("snapshot_revision_5key_cum_equals_audits", s["revision_5key_cum"], rv, ploc)
+        rep.eq("snapshot_theory_5key_delta_equals_audits", s["theory_5key_delta"], {f: th[f] - prev_th[f] for f in FIVE}, ploc)
+        rep.eq("snapshot_revision_5key_delta_equals_audits", s["revision_5key_delta"], {f: rv[f] - prev_rv[f] for f in FIVE}, ploc)
+        prev_th, prev_rv = dict(th), dict(rv)
+    rep.check("snapshot_laws_within_active_out", outside == 0, loc, outside, 0)
+    rep.check("snapshot_laws_checked_nonvacuous", checked > 0, loc, checked, ">0")
+    return checked, violations
 
 
 def reproduce_e3(P, seed, scale, arm):
@@ -1525,7 +1608,7 @@ def reproduce_e3(P, seed, scale, arm):
         "hit_keys_outside": sum(1 for k in core.online_law_hit_counts if k not in held),
         "state_digest": core.state_digest(), "dangling": int(core.dangling_or_cyclic_errors),
         "overshoot": sum(1 for r in core.period_logs if int(r["exec_allocs_cum"]) > int(r["period_target_cap"])),
-        "snapshots": snaps, "non_bytes": non_bytes[0], "cycles": int(th.ledger["cycles"]),
+        "snapshots": snaps, "non_bytes": non_bytes[0], "cycles": int(th.ledger["cycles"]), "theory_wall": theory_wall_of(th),
     }
 
 
@@ -1609,19 +1692,22 @@ def verify_prospective(rep, P, A, seed, scale, arms, freeze_cycle_teids, ldb_all
                 s, _ = verify_open_equiv_db(l, r, ldb_n, **BUDGETS["tool_dag"])
             bad += int(s != VerifyStatus.PROVED)
         out["reproof_sampled"], out["reproof_failures"] = ns, bad
-        # every evaluation relation (beyond the registered sample): registered budget, then the tool-DAG budget for UNRESOLVED
-        escalated = hard = 0
+        # PROTOCOL e2.evaluation.full_set_reproof_rule (verifier-only)
+        escalated, falsified, unresolved = 0, 0, []
         for k in ek:
             l, r = ev_pairs[k]
             s, _ = verify_open_equiv_db(l, r, ldb_n, **BUDGETS["prospective_reproof"])
             if s != VerifyStatus.PROVED:
                 escalated += 1
-                s2, _ = verify_open_equiv_db(l, r, ldb_n, **BUDGETS["tool_dag"])
-                if s2 != VerifyStatus.PROVED:
-                    hard += 1
-                    rep.check("evaluation_relation_proved_with_escalated_budget", False, f"{loc}/{k}", str(s2), "PROVED")
-        out["reproof_budget_escalations"] = escalated
-        rep.check("evaluation_set_fully_proved", hard == 0, loc, hard, 0)
+                s, _ = verify_open_equiv_db(l, r, ldb_n, **BUDGETS["tool_dag"])
+            if s in (VerifyStatus.REFUTED, VerifyStatus.INVALID_EVIDENCE):
+                falsified += 1
+                rep.check("evaluation_relation_not_refuted_or_invalid", False, f"{loc}/{k}", s.value, "PROVED or UNRESOLVED")
+            elif s != VerifyStatus.PROVED:
+                unresolved.append(k)
+        out["full_set_reproof"] = {"relations": len(ek), "budget_escalations": escalated, "refuted_or_invalid": falsified,
+                                   "unresolved_within_budget": unresolved}
+        rep.check("evaluation_set_has_no_refuted_or_invalid_relation", falsified == 0, loc, falsified, 0)
     acc = {k: P["core_config_fixed"][v] for k, v in (
         ("rw_steps", "online_revision_rw_steps"), ("max_nodes", "online_revision_phase2_max_nodes"),
         ("max_term_size", "online_revision_phase2_max_term_size"), ("short_steps", "online_revision_phase2_short_steps"))}
@@ -1806,8 +1892,12 @@ def verify_e2(rep, P, S, rdir, seed, scale, timing):
         rep.eq("runner_vs_recomputed:phase2", res["phase2"] if mode in REVISION_MODES else {}, ra["phase2"], aloc)
         rep.near("runner_vs_recomputed:theory_wall_sec", res["theory_wall_sec"], ra["theory_wall_sec"], aloc, 1e-9)
         rep.check("wall_theory_vs_ledger_consistent", ra["ledger"] == res["ledger"], aloc)
-        rep.eq("runner_vs_recomputed:audit_counts", [ra["audit_counts"]["cycle"], ra["audit_counts"].get("revision", 0)],
+        rep.eq("audit_counts_structural", [ra["audit_counts"].get("cycle"), ra["audit_counts"].get("revision", 0)],
                [len(cyc), len(cyc) if mode in REVISION_MODES else 0], aloc)
+        rep.eq("runner_vs_recomputed:audit_counts", audit_counts_of(A, f"e2/{arm}/"), ra["audit_counts"], aloc)
+        fin = A.data[f"e2/{arm}/final.json"]
+        rep.eq("runner_vs_recomputed:law_shape_final", law_shape(fin["active_red"] + fin["active_bal"]), ra["law_shape_final"], aloc)
+        res["reproduced_theory_wall_sec"] = R["theory_wall"][arm]
         cov, _ = coverage_violations(A, f"e2/{arm}/", R["refreshed"], mode in REVISION_MODES, False)
         res["audit_coverage_violations"] = cov
         ig = ra["integrity"]
@@ -1824,7 +1914,7 @@ def verify_e2(rep, P, S, rdir, seed, scale, timing):
                          ("revision_modified_reproof_failures", res["revision"]["mod_dag_fail"]),
                          ("revision_bad_epistemic", res["label_violations"])):
             if rk in need:
-                rep.eq("runner_vs_recomputed:integrity." + rk, ig.get(rk), mine, aloc)
+                rep.eq("runner_vs_recomputed:integrity." + rk, mine, ig.get(rk), aloc)
         mods = set()
         if mode in REVISION_MODES:
             for p in cyc:
@@ -1928,7 +2018,13 @@ def verify_e3(rep, P, S, rdir, seed, scale, arm, timing):
            sorted(n for n in A.order if n.startswith(f"e3/{arm}/") and n.endswith("_trace.json")), loc)
     dbm = R["dbm"]
     ldb_fn = lambda t: [dbm[int(e)] for e in t]  # noqa: E731
-    res = analyze_arm(rep, P, A, f"e3/{arm}/", seed, "e3", arm, mode, fl, cyc, ldb_fn, {}, audit_ledger=ra["audit_ledger"])
+    pc = {}
+    res = analyze_arm(rep, P, A, f"e3/{arm}/", seed, "e3", arm, mode, fl, cyc, ldb_fn, pc, audit_ledger=ra["audit_ledger"])
+    res["snapshot_laws_checked"], res["snapshot_violations"] = verify_snapshots(rep, A, f"e3/{arm}/", R["refreshed"], ldb_fn, pc, loc)
+    fin = A.data[f"e3/{arm}/final.json"]
+    rep.eq("runner_vs_recomputed:law_shape_final", law_shape(fin["active_red"] + fin["active_bal"]), ra["law_shape_final"], loc)
+    rep.eq("runner_vs_recomputed:audit_counts", audit_counts_of(A, f"e3/{arm}/"), ra["audit_counts"], loc)
+    res["reproduced_theory_wall_sec"] = R["theory_wall"]
     for k in ("final_inventory", "final_active", "final_dormant", "peak_revision_input", "peak_active", "theory_vops"):
         rep.eq("runner_vs_recomputed:" + k, res.get(k), ra[k], loc)
     rep.eq("runner_vs_recomputed:final_op_bytes", R["op_bytes"], ra["final_op_bytes"], loc)
@@ -1941,13 +2037,13 @@ def verify_e3(rep, P, S, rdir, seed, scale, arm, timing):
     pl = A.data[f"e3/{arm}/period_logs.json"]
     rep.eq("period_logs_length", len(pl), periods, loc)
     rep.eq("period_logs_periods", [x["period"] for x in pl], list(range(1, periods + 1)), loc)
-    rep.eq("runner_vs_recomputed:discovered_unique", ra["discovered_unique"], R["discovered"], loc)
-    rep.eq("runner_vs_recomputed:online_law_hits", ra["online_law_hits"], R["online_law_hits"], loc)
-    rep.eq("runner_vs_recomputed:online_law_evals_saved", ra["online_law_evals_saved"], R["online_law_evals_saved"], loc)
-    rep.eq("runner_vs_recomputed:online_law_hits_by_source", ra["online_law_hits_by_source"], R["hits_by_source"], loc)
-    rep.eq("runner_vs_recomputed:online_law_hit_count_keys", ra["online_law_hit_count_keys"], R["hit_count_keys"], loc)
-    rep.eq("runner_vs_recomputed:state_digest", ra["state_digest"], R["state_digest"], loc)
-    rep.eq("runner_vs_recomputed:snapshots", ra["snapshots"], R["snapshots"], loc)
+    rep.eq("runner_vs_recomputed:discovered_unique", R["discovered"], ra["discovered_unique"], loc)
+    rep.eq("runner_vs_recomputed:online_law_hits", R["online_law_hits"], ra["online_law_hits"], loc)
+    rep.eq("runner_vs_recomputed:online_law_evals_saved", R["online_law_evals_saved"], ra["online_law_evals_saved"], loc)
+    rep.eq("runner_vs_recomputed:online_law_hits_by_source", R["hits_by_source"], ra["online_law_hits_by_source"], loc)
+    rep.eq("runner_vs_recomputed:online_law_hit_count_keys", R["hit_count_keys"], ra["online_law_hit_count_keys"], loc)
+    rep.eq("runner_vs_recomputed:state_digest", R["state_digest"], ra["state_digest"], loc)
+    rep.eq("runner_vs_recomputed:snapshots", R["snapshots"], ra["snapshots"], loc)
     rep.eq("e3_discovered_equals_final_period_log", int(pl[-1]["discovered_unique_cum"]), R["discovered"], loc)
     ig = ra["integrity"]
     acov, scov = coverage_violations(A, f"e3/{arm}/", R["refreshed"], mode in REVISION_MODES, True)
@@ -1967,7 +2063,7 @@ def verify_e3(rep, P, S, rdir, seed, scale, arm, timing):
                      ("revision_bad_epistemic", res["label_violations"]),
                      ("hit_count_keys_outside_theory", R["hit_keys_outside"] if mode == "coherent" else 0)):
         if rk in need:
-            rep.eq("runner_vs_recomputed:integrity." + rk, ig.get(rk), mine, loc)
+            rep.eq("runner_vs_recomputed:integrity." + rk, mine, ig.get(rk), loc)
     res.update({"discovered_unique": R["discovered"], "online_law_hits": R["online_law_hits"], "budget_overshoot": R["overshoot"],
                 "dangling": R["dangling"], "hit_keys_outside": R["hit_keys_outside"] if mode == "coherent" else 0,
                 "hit_keys_outside_by_design_non_coherent": 0 if mode == "coherent" else R["hit_keys_outside"],
@@ -2391,8 +2487,8 @@ def v17_equivalence(rep, P, seed, scale, timing):
     return res
 
 
-def count_fail(rep, loc_prefix, names=None):
-    return sum(1 for m in rep.mismatches if m["location"].startswith(loc_prefix) and (names is None or m["check"] in names))
+def count_fail(rep, loc_prefixes, names=None):
+    return sum(1 for m in rep.mismatches if m["location"].startswith(loc_prefixes) and (names is None or m["check"] in names))
 
 
 def verify_e1(rep, P, S, rdir, manifest, timing, limits_seen):
@@ -2534,6 +2630,7 @@ def verify_e1(rep, P, S, rdir, manifest, timing, limits_seen):
     rep.eq("runner_vs_recomputed:e1.coherent_state_digest", fx["coherent_state_digest"], A["digest"], "e1")
     rep.eq("runner_vs_recomputed:e1.coherent_no_sink_state_digest", fx["coherent_no_sink_state_digest"], B["digest"], "e1")
     rep.eq("runner_vs_recomputed:e1.coherent_checkpoint_roundtrip_digest", fx["coherent_checkpoint_roundtrip_digest"], Cc["digest"], "e1")
+    rep.eq("runner_vs_recomputed:e1.revise_v17_state_digest", fx["revise_v17_state_digest"], D["core"].state_digest(), "e1")
     for tag, bl in (("coherent", A["blobs"]), ("revise_v17", D["blobs"])):
         sn = fx[tag + "_snapshots"]
         mine = []
@@ -2651,8 +2748,10 @@ def verify_provenance(rep, P, rdir, summary, manifest, require_clean, report, re
         rep.eq("manifest_scale_is_registered", float(manifest["scale"]), float(P["scale"]["confirmatory"]), "manifest")
         r = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
         rep.eq("git_head_equals_manifest", r.stdout.strip(), manifest.get("git_head"), "git")
-        st = subprocess.run(["git", "-C", str(REPO_ROOT), "status", "--porcelain", "--", "protomind_core", "fkc044"], capture_output=True, text=True)
-        rep.check("working_tree_clean", not st.stdout.strip(), "git", st.stdout.strip()[:300], "")
+        st = subprocess.run(["git", "-C", str(REPO_ROOT), "status", "--porcelain", "--untracked-files=all", "--", "protomind_core", "fkc044"],
+                            capture_output=True, text=True)
+        dirty_now = [ln[3:] for ln in st.stdout.splitlines() if ln.strip() and not ln[3:].startswith("fkc044/results/")]
+        rep.check("working_tree_clean_outside_results", st.returncode == 0 and not dirty_now, "git", dirty_now[:10], [])
     # SHA256SUMS
     cs = Path(rdir) / "SHA256SUMS"
     if rep.check("sha256sums_present", cs.exists(), "SHA256SUMS"):
@@ -2779,7 +2878,7 @@ def run_verification(rdir, require_clean, workers=1, report_path=None):
     obs1 = dict(e1)
     arms_all = [(sr[st][arm], st) for sr in sres for st in ("e2", "e3") for arm in P[st]["arms"]]
     rev_arms = [a for a, st in arms_all if "revision" in a and a["revision"]["cycles"] > 0]
-    obs1["studies_gate_witness_failures_eq"] = count_fail(rep, "seed=", ("base_gate_witness_replay", "expansion_witness_replay",
+    obs1["studies_gate_witness_failures_eq"] = count_fail(rep, tuple(f"seed={s}/" for s in seeds), ("base_gate_witness_replay", "expansion_witness_replay",
                                                                          "prospective_acc_witness_replay", "prospective_join_r_witness_replay"))
     obs1["studies_gate_witnesses_checked_ge"] = sum(sum(a["gate_witnesses"].values()) for a, _ in arms_all)
     obs1["studies_revision_failures_eq"] = sum(a["revision"]["failures"] for a, _ in arms_all)
@@ -2787,7 +2886,8 @@ def run_verification(rdir, require_clean, workers=1, report_path=None):
     obs1["studies_deleted_keys_in_operational_eq"] = sum(a["deleted_in_operational"] for a, _ in arms_all)
     obs1["studies_label_violations_eq"] = sum(a["label_violations"] for a, _ in arms_all)
     obs1["studies_metadata_violations_eq"] = sum(a["metadata_violations"] for a, _ in arms_all)
-    obs1["studies_law_violations_eq"] = sum(a["law_violations"] for a, _ in arms_all)
+    obs1["studies_law_violations_eq"] = sum(a["law_violations"] for a, _ in arms_all) \
+        + sum(sr["e3"][arm]["snapshot_violations"] for sr in sres for arm in P["e3"]["arms"])
     obs1["studies_audit_coverage_violations_eq"] = sum(a["audit_coverage_violations"] for a, _ in arms_all) \
         + sum(sr["e3"][arm]["snapshot_coverage_violations"] for sr in sres for arm in P["e3"]["arms"])
     obs1["studies_hit_count_keys_outside_theory_eq"] = sum(sr["e3"][arm]["hit_keys_outside"] for sr in sres for arm in P["e3"]["arms"])
@@ -2801,8 +2901,7 @@ def run_verification(rdir, require_clean, workers=1, report_path=None):
     obs1["studies_accounting_boundary_found_min_per_seed_ge"] = min(
         (sum(sr[st][arm]["accounting_found"] for st in ("e2", "e3") for arm in P[st]["arms"]) for sr in sres), default=0)
     obs1["registered_seeds_and_scale_ok"] = (sorted(seeds) == sorted(P["seeds"]["confirmatory"]) and scale == float(P["scale"]["confirmatory"]))
-    obs1["registration_locked_and_clean"] = bool(manifest.get("registration_locked")) and not manifest.get("code_or_registry_dirty") \
-        and (REG_DIR / "REGISTRATION_SHA256SUMS").exists() and report["provenance_drift"]["count"] == 0
+    obs1["registration_locked_and_clean"] = bool(manifest.get("registration_locked")) and not manifest.get("code_or_registry_dirty")
     # scaled minima: registered minima apply at full scale with all seeds; at reduced scale/seed count the structural expectation applies
     crit1 = H["hypotheses"]["H1"]["pass_criteria"]
     nrev_cycles_full = 6
@@ -2911,8 +3010,26 @@ def run_verification(rdir, require_clean, workers=1, report_path=None):
                           and (k in PROBE_DESIGN_KEYS or same_value(rd[k]["observed"], v["observed"])), f"{h}.{k}", v, rd[k])
             else:
                 rep.check("runner_vs_recomputed:criterion." + h, False, f"{h}.{k}", v, "missing in summary")
-    rep.limit("Wall-clock values (theory_wall_sec, refresh/emit seconds, per-cycle wall) cannot be recomputed; only internal consistency "
-              "(refresh-emit identity, monotone cumulative values, component bounds) and statistics over the archived values are checked.")
+    wall_rep = {}
+    if seed_cov_ok and sres:
+        def sgn(x):
+            return (x > 0) - (x < 0)
+        for name, (st, metric, plus, minus, _m) in TEST_DEFS.items():
+            if metric != "theory_wall_sec":
+                continue
+            arch = [float(sr[st][plus]["theory_wall_sec"]) - float(sr[st][minus]["theory_wall_sec"]) for sr in sres]
+            mine = [float(sr[st][plus]["reproduced_theory_wall_sec"]) - float(sr[st][minus]["reproduced_theory_wall_sec"]) for sr in sres]
+            wall_rep[name] = {"seeds": [sr["seed_result"]["seed"] for sr in sres], "archived_diffs": [round(x, 6) for x in arch],
+                              "reproduced_diffs": [round(x, 6) for x in mine],
+                              "sign_agreements": sum(1 for a, b in zip(arch, mine) if sgn(a) == sgn(b)), "n": len(sres)}
+    report["wall_clock_reproduction"] = wall_rep
+    rep.limit("Wall-clock values (theory_wall_sec, refresh/emit seconds, per-cycle wall) cannot be recomputed exactly; internal consistency "
+              "(refresh-emit identity, monotone cumulative values, component bounds) and statistics over the archived values are checked, and "
+              "for every registered wall-time comparison the sign of each seed's archived difference is compared with the sign measured by "
+              "this verifier's own re-execution (wall_clock_reproduction; PROTOCOL measurement_definitions.theory_wall_reproduction). A sign "
+              "disagreement is reported, not failed, because wall time depends on machine load.")
+    rep.limit("Every evaluation relation beyond the registered sample is re-proved (PROTOCOL e2.evaluation.full_set_reproof_rule): "
+              "REFUTED or INVALID_EVIDENCE fails; UNRESOLVED within the tool-DAG budget is listed per seed under full_set_reproof.")
     rep.limit("Prospective NONE classifications (unexplained relations) are produced by core AccessibilityGate and cannot be independently "
               "proved absent: every claimed explanation witness is replayed by this verifier, but completeness of the bounded search is core-only.")
     rep.limit("Every E2 seed and every E3 arm is re-executed deterministically with the registered configuration (the Core under test, "
@@ -2921,8 +3038,9 @@ def run_verification(rdir, require_clean, workers=1, report_path=None):
     rep.limit("The Phase-2 candidate order uses protomind_core's _revision_law_sort_key and the 2-valued label re-checks use "
               "protomind_core.check_equational_entailment (deterministic reproduction of the bounded search, not independent code).")
     rep.limit("Archive zip member order evidences, but cannot prove, write-time ordering of frozen_P## relative to later stream periods.")
-    rep.limit("Runner-measured values that are not derivable from the archive (E3 snapshot 5-key/non-proved counters, per-cycle op_bytes except "
-              "at the freeze period and final, per-cycle wall) are not recomputed.")
+    rep.limit("Runner-measured values that are not derivable from the archive (per-cycle op_bytes except at the freeze period and final, "
+              "per-cycle wall) are not recomputed. The E3 snapshots' endogenous status_5key counters are checked for conservation and by "
+              "re-execution equality only; their theory and revision 5-key counters are recomputed from the cycle and revision audits.")
     rep.limit("fkc044/run.py was never read or imported; only its byte hash is compared with the manifest.")
     rep.limit("E1 probe counts that depend on probe design (entailment_index_queries) are checked against the registered minimum, not "
               "against the runner's count.")

@@ -2,7 +2,7 @@
 
 - **Phase:** `FKC-044` — Autonomous Knowledge Revision and Regulation of Knowledge Growth (`protomind_core` **v1.8.0**)
 - **Branch:** `research/protomind-fkc-044-construction-revision-interaction` (parent `6a45e11dd0b381bdaa44145455f5c3be7504f84b`, FKC-043 final)
-- **Status:** **PRE-REGISTRATION** — exploratory diagnosis, design, Core v1.8.0 implementation, equivalence check and pilots complete; independent verifier under construction; registry not yet locked; no confirmatory seed executed at any scale.
+- **Status:** **PRE-REGISTRATION** — exploratory diagnosis, design, Core v1.8.0 implementation, equivalence check and pilots complete; independent verifier implemented and under a fixes-only independent recheck; registry not yet locked; no confirmatory seed executed at any scale.
 - **Compute Mode:** `CPU_ONLY_ZERO_GRADIENT` (Python `3.13.2`, Windows 11, 16 logical cores, 32 GB RAM, single-threaded worker processes, `0` gradient calls, `0` GPU use)
 - **Seeds:** confirmatory `[44101, 44111, 44119, 44123, 44129, 44131, 44159]` (not executed) | pilot `[44017, 44021, 44027]` | E1 fixture `44029` | exploratory diagnosis `43019`, `43049`, `44017`, `44021`
 
@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | `6a45e11dd0b381bdaa44145455f5c3be7504f84b` | FKC-043 final snapshot (parent) | Core v1.7.0; strict `6/4`, frozen evaluator `8/2`, coded `9/1` |
 | `8a9eacd` | Exploratory diagnosis and design | `fkc044/diagnostics/{diag_churn_v170,summarize_churn}.py`, `results/diag_v170_*.json.gz`, `fkc044/DESIGN.md`; committed before any v1.8.0 code |
-| *(pending)* | Core v1.8.0, runner, verifier, registry draft | Registry written after the Core implementation (deviation from the FKC-043 registry-before-code order; disclosed) |
+| `53ca75e` | Core v1.8.0, runner, verifier, registry draft, pre-lock review remediation (pre-lock checkpoint) | Registry written after the Core implementation (deviation from the FKC-043 registry-before-code order; disclosed); no confirmatory seed executed |
 | *(pending)* | Registration lock | `fkc044/registry/REGISTRATION_SHA256SUMS` |
 
 ## Stage Status & Measured Wall-Clock Ledger
@@ -48,6 +48,15 @@
 | `verify.py` fix round | agent `fkc044-verifier` (resumed after the quota interruption; reconciled the Lead's overlapping edits into one implementation) | `DONE` | `pilot_full_v2` verify `478 s` with 7 workers (critical path: seed 44027 E2 re-execution `280 s`); 12 control passes in three concurrent batches, about `39 min` wall | 468,346 checks, 0 failed, 4 provenance-drift items; reviewer corruptions c1–c7 and controls a–e each exit 1 with a precise mismatch; one evaluation relation UNRESOLVED at the registered re-proof budget and PROVED at the tool-DAG budget |
 | Re-proof rule | Lead: PROTOCOL `e2.evaluation.reproof_rule` (retry a non-PROVED sampled relation once with the tool-DAG budget), applied identically in `run.py` and `verify.py` | `DONE` | — | Avoids a budget-limited relation failing H1 while not hiding falsity (a relation PROVED by neither budget still fails) |
 
+| `pilot_full_v3` | final code and registry, seeds `44017`, `44021`, `44027`, scale `1.0`, 3 workers | `DONE` | run wall `741.75 s`; E1 `45.06 s`; E2 `34.35`, `124.31`, `371.34 s`; E3 `72.66`, `115.41`, `324.63 s` | Integrity criteria pass except the pilot-mode items |
+| `verify_v3` | `fkc044/verify.py` on `pilot_full_v3`, 4 workers, without `--require-clean` | `PASS` | `613.78 s` | 468,346 checks, 0 failed, provenance drift 0 |
+| verify-review recheck | agent `fkc044-verify-review` on a copy of `pilot_full_v3` and regenerated corruptions | `FAIL` (0 CRITICAL / 1 MAJOR / 4 MINOR) | agent runs not separately metered | Earlier eight findings fixed; new findings and their resolution in `REVIEW_RECORD.md` §2.2 |
+| Recheck fixes | Lead (the author's second rejection): full-set re-proof rule, snapshot-law checks, manifest-only registration flag, wall-clock sign report, secondary-diagnostic checks, study-seed failure count, results-directory exclusion | `DONE` | — | `PROTOCOL` `e2.evaluation.full_set_reproof_rule`, `measurement_definitions.theory_wall_reproduction`, `law_shape_final`, `audit_counts` added; `run.py` unchanged |
+| `verify_v4` | updated `verify.py` on `pilot_full_v3`, 7 workers, without `--require-clean` | `PASS` | `434.02 s` | 567,484 checks, 0 failed; drift 2 (`PROTOCOL.json`, `fkc044/verify.py`, both edited after the pilot); 98,417 snapshot laws re-proved; full-set re-proof 5,938 relations, 1 budget escalation, 0 REFUTED/INVALID, 0 UNRESOLVED; wall-sign agreement 3/3 |
+| Recheck corruptions | updated `verify.py` on the reviewer's `n2_secondary_fields` and `n1b_wall_clock_h3_flip`, 6 workers each, concurrently | n2 `FAIL` (as intended), n1b `PASS` | `536.21 s`, `535.13 s` | n2: exactly the 4 forged fields (`law_shape_final` E2 and E3, E3 `audit_counts`, E1 `revise_v17_state_digest`); n1b: `wall_clock_reproduction` sign agreement 0/3 reported, not failed, as registered |
+| verify-review second recheck | agent `fkc044-verify-review` (fixes only) | `PASS` | agent runs not separately metered | Two new MINOR findings (snapshot violations missing from the H1 law-violation count; swapped report labels) fixed by the Lead |
+| `verify_v5` | final `verify.py` on `pilot_full_v3`, 7 workers, without `--require-clean` | `PASS` | `443.33 s` | 567,484 checks, 0 failed; drift 2 (`PROTOCOL.json`, `fkc044/verify.py`) |
+
 ### Pre-lock review remediation (before registration; no confirmatory seed executed)
 
 | Finding | Decision and change |
@@ -63,7 +72,11 @@
 | m6 DESIGN/code mismatches | DESIGN D8, M3, M4, P2–P4, C1 corrected, C5 added; `expand_equational_knowledge` docstring corrected |
 | m7 H1 minima equal schedule maxima | Replaced by exact coverage (every executed refresh produced its audits, E2 arms executed the stream's refresh count) plus non-vacuity minima |
 
-Cumulative measured CPU wall so far (single-threaded processes): diagnosis `1,123.6 s`, smoke `7.7 s`, equivalence `248.9 s`, pilots `108.9 s + 42.9 s + 1,377.6 s` (pilot_full: E1 plus the six per-seed study processes) ≈ **`2,910 s` (≈ 48.5 CPU-min)**. Verifier development runs are recorded when its report arrives.
+Cumulative measured wall before registration:
+- Single-threaded processes: diagnosis `1,123.6 s`, smoke `7.7 s`, equivalence `248.9 s`, pilots `108.9 s + 42.9 s + 1,377.6 s` (pilot_full: E1 plus the six per-seed study processes), historical regressions `714 s + 1,092.08 s`, `pilot_e1_v2` `44.47 s`, `pilot_full_v2` `1,293.47 s` (E1 plus six study processes; run wall `828.0 s`), `pilot_full_v3` `1,087.76 s` (run wall `741.75 s`) ≈ **`7,142 s` (≈ 119 CPU-min)**.
+- Multi-process verifier passes, run wall only (per-worker sums not measured): development `231 s`, `pilot_full_v2` `478 s`, `verify_v3` `613.78 s`, `verify_v4` `434.02 s`, corruptions n2 `536.21 s` and n1b `535.13 s` (run concurrently), 12 controls ≈ `2,340 s` in three concurrent batches ≈ **`5,168 s` run wall**.
+- Reviewer and agent probe runs are not metered.
+- None of this is charged to the confirmatory ceiling, which applies to the confirmatory run.
 
 ## Pilot Observations (non-confirmatory, n = 3; exact one-sided Wilcoxon minimum p = 0.125)
 

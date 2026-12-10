@@ -321,6 +321,7 @@
       "reproof_sample_size": 200,
       "reproof_sample_seed_offset": 440203,
       "reproof_rule": "each sampled evaluation relation is re-proved with evaluator_budgets.prospective_reproof; a relation not PROVED is retried once with evaluator_budgets.tool_dag; a re-proof failure is a relation PROVED by neither (UNRESOLVED within budget is a budget limit, not falsity, but still counts as a failure)",
+      "full_set_reproof_rule": "verifier-only, not a hypothesis criterion: every evaluation relation of every seed is re-proved with evaluator_budgets.prospective_reproof and, if not PROVED, once more with evaluator_budgets.tool_dag; REFUTED or INVALID_EVIDENCE fails verification (a raw edge would contradict the tool DAG); UNRESOLVED within the tool_dag budget is a budget limit, not falsity, and is listed by key without failing",
       "leakage": "number of evaluation keys among the ground keys the stream's PersistentEndoState had observed up to the freeze period (every key ever entered in gk_pair or gk_refcount, including superseded representations); this is the endogenous state's own record, not the evaluator's edge classification"
     },
     "pairwise_metrics": [
@@ -359,7 +360,10 @@
     "peak_revision_input": "maximum over cycles of the number of laws materialised by construction before revision (revision input)",
     "theory_wall_sec": "OnlineTheory ledger refresh_wall_sec minus audit_ledger.audit_emit_wall_sec (construction, gate, revision, metadata maintenance; the serialisation of the revision audit inside revise_knowledge_state is included, building and emitting the cycle audit and emitting both blobs to the sink are excluded)",
     "theory_vops": "expansion plus revision semantic-verifier db_ops (the gate's proof search is not counted here)",
-    "prospective_rates": "explained count divided by the size of the evaluation set of the seed"
+    "prospective_rates": "explained count divided by the size of the evaluation set of the seed",
+    "theory_wall_reproduction": "verifier-only and descriptive: the verifier's deterministic re-execution measures its own theory_wall_sec per arm; for every registered wall-time comparison it reports, per seed, the archived and re-executed differences and whether their signs agree; wall time depends on machine load, so disagreement is reported, not failed",
+    "law_shape_final": "secondary diagnostic over the final active laws (active_red and active_bal of the arm's final OnlineTheory): n; mean_size = mean over laws of node count(lhs) + node count(rhs) (a variable or leaf counts 1, an application 1 plus its two children), rounded to 6 decimals; nvars_hist = number of laws by count of distinct variables of lhs and rhs together; multivar_share = share of laws with at least 2 distinct variables, rounded to 6 decimals; for n = 0 mean_size and multivar_share are null and nvars_hist is empty",
+    "audit_counts": "secondary diagnostic per arm: number of audit blobs received by kind (cycle, revision, snapshot, trace), bytes = total byte length of all blobs, trace_records = total number of rewrite-trace records in trace blobs; a kind with no blob is absent"
   },
   "statistics": {
     "test": "exact one-sided Wilcoxon signed-rank test of median(diff) > 0 with zero differences dropped, exact rational mid-ranks for ties, full enumeration of 2^n sign assignments; p = 1 if all differences are zero",
