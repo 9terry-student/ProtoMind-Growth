@@ -156,9 +156,12 @@ class CoreConfig:
     coherent_gate: bool = True
     coherent_delta: bool = True
     coherent_schedule: bool = True
+    coherent_base_reconsider: bool = True
+    coherent_retention: str = "logical"  # "logical" | "use_relative"
     coherent_gate_witness_sample: int = 32
     online_revision_rw_steps: int = 6
     online_revision_enable_phase2: bool = True
+    online_revision_phase2_order: str = "largest_first"  # "largest_first" | "smallest_first"
     online_revision_phase2_max_cands: int = 200
     online_revision_phase2_max_nodes: int = 18
     online_revision_phase2_max_term_size: int = 14
@@ -212,9 +215,12 @@ class CoreConfig:
             "coherent_gate": bool(self.coherent_gate),
             "coherent_delta": bool(self.coherent_delta),
             "coherent_schedule": bool(self.coherent_schedule),
+            "coherent_base_reconsider": bool(self.coherent_base_reconsider),
+            "coherent_retention": str(self.coherent_retention),
             "coherent_gate_witness_sample": int(self.coherent_gate_witness_sample),
             "online_revision_rw_steps": int(self.online_revision_rw_steps),
             "online_revision_enable_phase2": bool(self.online_revision_enable_phase2),
+            "online_revision_phase2_order": str(self.online_revision_phase2_order),
             "online_revision_phase2_max_cands": (
                 None if self.online_revision_phase2_max_cands is None else int(self.online_revision_phase2_max_cands)
             ),
@@ -551,6 +557,187 @@ def _make_rw_nf(sr_pairs):
         return cur
 
     return _rw_nf
+
+
+def _spine_sig(t):
+    n = 0
+    while type(t) is list and t[0] != "V":
+        t = t[0]
+        n += 1
+    return (t if type(t) is int else None), n
+
+
+class _ExperienceCoverage:
+    """Executable coverage of observed ground relations by bounded forward normalisation.
+
+    A relation `a = b` is executable under a reducing rule list (canonical order, priority = index)
+    when the leftmost-outermost normaliser of `_make_rw_nf` maps `a` and `b` to the same term within
+    `rw_steps` steps each. `contributes_add` asks whether adding one rule makes some unexecutable
+    relation executable; `contributes_remove` whether removing an alive rule makes some executable
+    relation unexecutable. A rule that is never selected on a relation's normalisation path cannot
+    change that path when removed, and a rule whose lhs matches no subterm on the path cannot
+    change it when added, so only those relations are recomputed.
+
+    Mechanism provenance: EXTERNAL_RESEARCH_AGENT.
+    """
+
+    def __init__(self, sr_pairs, relations, rw_steps):
+        self.rules = [(l, r) for l, r in sr_pairs]
+        self.alive = [True] * len(self.rules)
+        self.sidx = _SpineRuleIndex(self.rules)
+        self.steps = int(rw_steps)
+        self.rel = [(a, b) for a, b in relations]
+        self._memo = {}
+        self.explained = [False] * len(self.rel)
+        self.used = [frozenset()] * len(self.rel)
+        self.users = {}
+        self.sub_index = {}
+        self.g_subs = [()] * len(self.rel)
+        for g in range(len(self.rel)):
+            self._set_state(g)
+
+    def _step(self, t, extra):
+        if extra is None:
+            tk = _pat_tkey(t)
+            hit = self._memo.get(tk, _CACHE_MISS)
+            if hit is not _CACHE_MISS:
+                return hit
+        res = self._step_raw(t, extra)
+        if extra is None:
+            self._memo[tk] = res
+        return res
+
+    def _step_raw(self, t, extra, skip=-1):
+        ext_done = extra is None
+        for i, rl, rr in self.sidx.cands(t):
+            if not ext_done and i >= extra[2]:
+                ext_done = True
+                env = {}
+                if _match_pat(extra[0], t, env):
+                    return _subst_pat_int(extra[1], env), -1, []
+            if not self.alive[i] or i == skip:
+                continue
+            env = {}
+            if _match_pat(rl, t, env):
+                return _subst_pat_int(rr, env), i, []
+        if not ext_done:
+            env = {}
+            if _match_pat(extra[0], t, env):
+                return _subst_pat_int(extra[1], env), -1, []
+        if type(t) is list and t[0] != "V":
+            for b in (0, 1):
+                sub = self._step_raw(t[b], extra, skip) if (extra is not None or skip >= 0) else self._step(t[b], None)
+                if sub is not None:
+                    nt = [sub[0], t[1]] if b == 0 else [t[0], sub[0]]
+                    return nt, sub[1], [b] + sub[2]
+        return None
+
+    def _path(self, t, extra=None, skip=-1, trace=False):
+        cur = t
+        used = set()
+        terms = [t]
+        steps = []
+        for _ in range(self.steps):
+            r = self._step(cur, None) if (extra is None and skip < 0) else self._step_raw(cur, extra, skip)
+            if r is None:
+                break
+            nxt, rid, pth = r
+            if trace:
+                rl, rr = extra[:2] if rid < 0 else self.rules[rid]
+                steps.append({"rule_lhs": rl, "rule_rhs": rr, "path": pth, "direction": "fwd", "to": nxt})
+            cur = nxt
+            used.add(rid)
+            terms.append(cur)
+        return cur, used, terms, steps
+
+    def _set_state(self, g):
+        for rid in self.used[g]:
+            s = self.users.get(rid)
+            if s is not None:
+                s.discard(g)
+        for key in self.g_subs[g]:
+            ent = self.sub_index.get(key[0], {}).get(key[1])
+            if ent is not None:
+                ent[1].discard(g)
+        a, b = self.rel[g]
+        na, ua, ta, _ = self._path(a)
+        nb, ub, tb, _ = self._path(b)
+        self.explained[g] = na == nb
+        self.used[g] = frozenset(ua | ub)
+        for rid in self.used[g]:
+            self.users.setdefault(rid, set()).add(g)
+        keys = []
+        if not self.explained[g]:
+            seen = set()
+            for term in ta + tb:
+                for _pth, sub in _nonvar_paths(term):
+                    sk = _pat_tkey(sub)
+                    if sk in seen:
+                        continue
+                    seen.add(sk)
+                    sig = _spine_sig(sub)
+                    bucket = self.sub_index.setdefault(sig, {})
+                    ent = bucket.get(sk)
+                    if ent is None:
+                        ent = [sub, set()]
+                        bucket[sk] = ent
+                    ent[1].add(g)
+                    keys.append((sig, sk))
+        self.g_subs[g] = tuple(keys)
+
+    def _cands_add(self, lhs):
+        head, m = _spine_sig(lhs)
+        out = set()
+        if head is not None:
+            buckets = [self.sub_index.get((head, m), {})]
+        else:
+            buckets = [bk for (h, n), bk in self.sub_index.items() if n >= m]
+        for bk in buckets:
+            for sub, gs in bk.values():
+                if gs and _match_pat(lhs, sub, {}):
+                    out.update(gs)
+        return sorted(g for g in out if not self.explained[g])
+
+    def _witness(self, g, extra=None, skip=-1):
+        a, b = self.rel[g]
+        na0, _, _, _ = self._path(a)
+        nb0, _, _, _ = self._path(b)
+        na, _, _, sa = self._path(a, extra, skip, trace=True)
+        nb, _, _, sb = self._path(b, extra, skip, trace=True)
+        return {"relation_lhs": a, "relation_rhs": b, "left_trace": sa, "right_trace": sb,
+                "left_nf": na, "right_nf": nb, "base_left_nf": na0, "base_right_nf": nb0}
+
+    def contributes_add(self, lhs, rhs, prio):
+        extra = (lhs, rhs, int(prio))
+        for g in self._cands_add(lhs):
+            a, b = self.rel[g]
+            if self._path(a, extra)[0] == self._path(b, extra)[0]:
+                wit = self._witness(g, extra=extra)
+                wit["kind"] = "EXPERIENCE_ADD"
+                return wit
+        return None
+
+    def contributes_remove(self, i):
+        for g in sorted(self.users.get(i, ())):
+            if not self.explained[g]:
+                continue
+            a, b = self.rel[g]
+            if self._path(a, skip=i)[0] != self._path(b, skip=i)[0]:
+                wit = self._witness(g)
+                wit["kind"] = "EXPERIENCE_REMOVE"
+                wit["without_left_nf"] = self._path(a, skip=i)[0]
+                wit["without_right_nf"] = self._path(b, skip=i)[0]
+                return wit
+        return None
+
+    def remove(self, i):
+        self.alive[i] = False
+        self._memo = {}
+        for g in sorted(self.users.get(i, ())):
+            self._set_state(g)
+
+    def coverage(self):
+        return sum(1 for x in self.explained if x)
 
 
 def _rewrite_once_spine_alive(term, skip_idx, sidx, alive):
@@ -1199,6 +1386,41 @@ def audit_tool_dependencies(tool_eids, id_pair, active_laws, dormant_laws=(), ir
     }
 
 
+def _experience_witness_check(wit, allowed_sr, law_key, kind):
+    """Replay an experience witness: the relation's sides reach one term by forward steps with the
+    allowed reducing rules, the law `law_key` is used, and the recorded normal forms without the
+    change differ. Whether those normal forms are the deterministic normaliser's is not checked here."""
+    if not isinstance(wit, dict):
+        return "missing"
+    exp_kind = "EXPERIENCE_REMOVE" if kind == "remove" else "EXPERIENCE_ADD"
+    if wit.get("kind") != exp_kind:
+        return "kind"
+    ends = []
+    used = set()
+    for side, trace in (("relation_lhs", "left_trace"), ("relation_rhs", "right_trace")):
+        cur = wit[side]
+        for st in wit[trace]:
+            rk = eq_key_str(st["rule_lhs"], st["rule_rhs"])
+            if rk not in allowed_sr or st.get("direction", "fwd") != "fwd":
+                return "rule_not_allowed"
+            used.add(rk)
+            nxt = _apply_embedded_step(cur, st)
+            if nxt is None:
+                return "step"
+            cur = nxt
+        ends.append(cur)
+    if ends[0] != ends[1] or ends[0] != wit["left_nf"] or ends[1] != wit["right_nf"]:
+        return "not_joined"
+    if law_key not in used:
+        return "law_unused"
+    if kind == "remove":
+        if wit["without_left_nf"] == wit["without_right_nf"]:
+            return "joined_without"
+    elif wit["base_left_nf"] == wit["base_right_nf"]:
+        return "joined_before"
+    return "ok"
+
+
 def verify_revision_audit_sequence(
     audit,
     lemma_db,
@@ -1298,6 +1520,33 @@ def verify_revision_audit_sequence(
                     continue
                 alive_sr.pop(ok)
                 deleted_keys.add(ok)
+            elif act == "MAINTAIN_EXECUTABLE_FORM":
+                ori = _orient_law(ln, rn)
+                if ln == rn or ori is None or _psize(ori[1]) < _psize(ori[0]):
+                    witness_failures.append((idx, "p1_sr_exec_not_balanced_nf"))
+                    continue
+                nk = eq_key_str(ori[0], ori[1])
+                if nk not in alive_bal or nk in alive_sr:
+                    witness_failures.append((idx, "p1_sr_exec_bal_missing"))
+                    continue
+            elif act == "ADD_BAL_KEEP_SR":
+                ori = _orient_law(ln, rn)
+                nl, nr = ev["new_lhs"], ev["new_rhs"]
+                if ln == rn or ori is None or ori[0] != nl or ori[1] != nr or _psize(nr) != _psize(nl):
+                    witness_failures.append((idx, "p1_sr_add_not_balanced_nf"))
+                    continue
+                if not ev.get("revision_parents") or pat_has_primitive_ks(nl, tool_eids) or pat_has_primitive_ks(nr, tool_eids):
+                    witness_failures.append((idx, "p1_sr_add_parents_or_ks"))
+                    continue
+                if verify_modified:
+                    st_v, _ = verify_open_equiv_db(nl, nr, lemma_db, max_steps=verify_max_steps, max_depth=verify_max_depth, max_ops=verify_max_ops)
+                    if st_v != VerifyStatus.PROVED:
+                        mod_reproof_failures += 1
+                nk = eq_key_str(nl, nr)
+                if nk in alive_sr or nk in alive_bal or nk in deleted_keys:
+                    witness_failures.append((idx, "p1_sr_add_dup"))
+                    continue
+                alive_bal[nk] = (nl, nr)
             elif act in ("MODIFY_SR_TO_SR", "MODIFY_SR_TO_BAL"):
                 ori = _orient_law(ln, rn)
                 nl, nr = ev["new_lhs"], ev["new_rhs"]
@@ -1393,11 +1642,17 @@ def verify_revision_audit_sequence(
             if ok not in pool:
                 witness_failures.append((idx, "p2_orig_not_alive"))
                 continue
-            if act in ("DELETE_ENTAILED_SHORT", "DEACTIVATE_ENTAILED_COSTLY", "MAINTAIN_ENTAILED_SHORTCUT"):
+            if act in ("DELETE_ENTAILED_SHORT", "DEACTIVATE_ENTAILED_COSTLY", "MAINTAIN_ENTAILED_SHORTCUT",
+                       "MAINTAIN_EXECUTABLE_EXPERIENCE"):
                 ln, ml = _replay_trace(ol0, ev["left_steps"], alive_sr, alive_bal, forbid_key=ok)
                 rn, mr = _replay_trace(or0, ev["right_steps"], alive_sr, alive_bal, forbid_key=ok)
                 if ln is None or rn is None or ln != rn or ln != ev["meeting_term"]:
                     witness_failures.append((idx, f"p2_entail_replay:{ml}/{mr}"))
+                    continue
+                if act == "MAINTAIN_EXECUTABLE_EXPERIENCE":
+                    msg_x = _experience_witness_check(ev.get("experience_witness"), alive_sr, ok, "remove")
+                    if msg_x != "ok":
+                        witness_failures.append((idx, f"p2_experience:{msg_x}"))
                     continue
                 if act == "DELETE_ENTAILED_SHORT":
                     pool.pop(ok)
@@ -1440,6 +1695,20 @@ def verify_revision_audit_sequence(
                     (out_dorm_sr if kind == "sr" else out_dorm_bal)[ok] = pair
             elif act == "REACTIVATE_NOT_PROVED_ENTAILED_2VAL":
                 (alive_sr if kind == "sr" else alive_bal)[ok] = pair
+            elif act == "REACTIVATE_EXECUTABLE_EXPERIENCE":
+                if kind != "sr":
+                    witness_failures.append((idx, "p3_experience_not_sr"))
+                    continue
+                ln, ml = _replay_trace(ol0, ev["left_steps"], alive_sr, alive_bal, forbid_key=ok)
+                rn, mr = _replay_trace(or0, ev["right_steps"], alive_sr, alive_bal, forbid_key=ok)
+                if ln is None or rn is None or ln != rn or ln != ev["meeting_term"]:
+                    witness_failures.append((idx, f"p3_entail_replay:{ml}/{mr}"))
+                    continue
+                msg_x = _experience_witness_check(ev.get("experience_witness"), dict(alive_sr, **{ok: pair}), ok, "add")
+                if msg_x != "ok":
+                    witness_failures.append((idx, f"p3_experience:{msg_x}"))
+                    continue
+                alive_sr[ok] = pair
             elif act == "REACTIVATE_OBSERVED_SHORTCUT":
                 if kind != "sr":
                     witness_failures.append((idx, "p3_shortcut_not_sr"))
@@ -2274,7 +2543,8 @@ def bidir_equational_entailed(
 
 
 GATE_NOT_MATERIALISED = ("MEMBER", "DORMANT_MEMBER", "J", "EQ", "S")
-GATE_MATERIALISE = ("L", "NONE")
+GATE_MATERIALISE = ("L", "NONE", "X", "U")
+RETENTION_MODES = ("logical", "use_relative", "experience")
 
 
 class AccessibilityGate:
@@ -2286,6 +2556,16 @@ class AccessibilityGate:
     bidirectional proof of at most `short_steps` steps), `L` (longer proof), `NONE` (no proof within
     budget; unresolved, not non-entailment). `J`, `EQ`, `S` are the v1.7.0 revision deletion
     conditions and `L` its deactivation condition.
+
+    With `use_relative=True` a reducing candidate (`|r| < |l|`) is judged by the mechanism that
+    executes reducing laws, forward normalisation: `EQ` counts only when the oriented normal-form
+    pair is a reducing law of `W`, and a reducing candidate that is neither `MEMBER`,
+    `DORMANT_MEMBER`, `J` nor `EQ` gets `X` (not reproduced by forward normalisation) without a
+    bidirectional search. Balanced candidates are classified as above.
+
+    With `experience` (observed ground relations) a reducing candidate classified `S` gets `U`
+    instead when adding it to the reducing laws of `W` (at its canonical rule position) makes some
+    observed relation executable by forward normalisation that is not executable without it.
 
     Mechanism provenance: EXTERNAL_RESEARCH_AGENT.
     """
@@ -2300,11 +2580,19 @@ class AccessibilityGate:
         max_nodes=18,
         max_term_size=14,
         short_steps=2,
+        use_relative=False,
+        experience=None,
     ):
         bk = set(base_keys)
-        self.sr_pairs = [(d["lhs"], d["rhs"]) for d in sorted(sr_laws, key=lambda d: _revision_law_sort_key(d, bk))]
+        self.base_keys = bk
+        sr_sorted = sorted(sr_laws, key=lambda d: _revision_law_sort_key(d, bk))
+        self.sr_pairs = [(d["lhs"], d["rhs"]) for d in sr_sorted]
+        self.sr_sort_keys = [_revision_law_sort_key(d, bk) for d in sr_sorted]
+        self.cov = None if experience is None else _ExperienceCoverage(self.sr_pairs, experience, rw_steps)
         self.bal_pairs = [(d["lhs"], d["rhs"]) for d in sorted(bal_laws, key=lambda d: _revision_law_sort_key(d, bk))]
-        self.keys = {eq_key_str(l, r) for l, r in self.sr_pairs + self.bal_pairs}
+        self.red_keys = {eq_key_str(l, r) for l, r in self.sr_pairs}
+        self.keys = self.red_keys | {eq_key_str(l, r) for l, r in self.bal_pairs}
+        self.use_relative = bool(use_relative)
         self.dormant_keys = set(dormant_keys)
         self.rw_steps = int(rw_steps)
         self.max_nodes = int(max_nodes)
@@ -2348,8 +2636,9 @@ class AccessibilityGate:
             if tln != ln or trn != rn:
                 raise RuntimeError("AccessibilityGate: traced normal form differs from memoized normal form")
             return "J", {"kind": "J", "meeting_term": ln, "left_trace": tl, "right_trace": tr}
+        exec_only = self.use_relative and _psize(rhs) < _psize(lhs)
         ori = _orient_law(ln, rn)
-        if ori is not None and eq_key_str(ori[0], ori[1]) in self.keys:
+        if ori is not None and eq_key_str(ori[0], ori[1]) in (self.red_keys if exec_only else self.keys):
             if not with_witness:
                 return "EQ", None
             tln, trn, tl, tr = self._traces(lhs, rhs)
@@ -2364,6 +2653,8 @@ class AccessibilityGate:
                 "oriented_lhs": ori[0],
                 "oriented_rhs": ori[1],
             }
+        if exec_only:
+            return "X", None
         res = check_equational_entailment(
             lhs,
             rhs,
@@ -2380,6 +2671,11 @@ class AccessibilityGate:
             return "NONE", None
         n_steps = len(res["left_steps"]) + len(res["right_steps"])
         cls = "S" if n_steps <= self.short_steps else "L"
+        if cls == "S" and self.cov is not None and _psize(rhs) < _psize(lhs):
+            prio = bisect.bisect_left(self.sr_sort_keys, _revision_law_sort_key({"lhs": lhs, "rhs": rhs}, self.base_keys))
+            cwit = self.cov.contributes_add(lhs, rhs, prio)
+            if cwit is not None:
+                return "U", (cwit if with_witness else None)
         if not with_witness:
             return cls, None
         all_pairs = self._eidx["all_rules"]
@@ -3825,6 +4121,8 @@ class OnlineTheory:
     def __init__(self, cfg):
         if cfg.online_theory_mode not in _VALID_THEORY_MODES:
             raise ValueError(f"Unknown online_theory_mode: {cfg.online_theory_mode!r}")
+        if cfg.coherent_retention not in RETENTION_MODES:
+            raise ValueError(f"Unknown coherent_retention: {cfg.coherent_retention!r}")
         self.cfg = cfg
         self.mode = str(cfg.online_theory_mode)
         self.active_red = []
@@ -3853,6 +4151,18 @@ class OnlineTheory:
     @property
     def schedule_on(self):
         return self.mode == "coherent" and bool(self.cfg.coherent_schedule)
+
+    @property
+    def base_reconsider_on(self):
+        return self.mode == "coherent" and bool(self.cfg.coherent_base_reconsider)
+
+    @property
+    def use_relative_on(self):
+        return self.mode == "coherent" and self.cfg.coherent_retention == "use_relative"
+
+    @property
+    def experience_on(self):
+        return self.mode == "coherent" and self.cfg.coherent_retention == "experience"
 
     def _acc_cfg(self):
         return {
@@ -3883,7 +4193,9 @@ class OnlineTheory:
         base_sr = list(eres["tier2a_reducing_min"])
         base_bal = list(eres["tier2b_balanced_min"])
         bkeys_pair = {_eq_key_pair(lw["lhs"], lw["rhs"]) for lw in (base_sr + base_bal)}
-        dm_eqs = [(l, r) for l, r in endo_state.active_tier1_sorted() if _is_direct_mult(l, r)]
+        tier1 = endo_state.active_tier1_sorted()
+        dm_eqs = [(l, r) for l, r in tier1 if _is_direct_mult(l, r)]
+        experience = list(tier1) if self.experience_on else None
         carry = mode != "fresh"
         if carry and (self.active_red or self.active_bal or self.dormant_red or self.dormant_bal):
             plen = len(self.teids)
@@ -3897,7 +4209,8 @@ class OnlineTheory:
         if gate_on:
             tg0 = time.perf_counter()
             bgate = AccessibilityGate(
-                self.active_red, self.active_bal, base_keys=bkeys_pair, dormant_keys=dormant_keys, **acc
+                self.active_red, self.active_bal, base_keys=bkeys_pair, dormant_keys=dormant_keys,
+                use_relative=self.use_relative_on, experience=experience, **acc
             )
             in_sr, in_eq = [], []
             for dst, src_list in ((in_sr, base_sr), (in_eq, base_bal)):
@@ -3940,7 +4253,10 @@ class OnlineTheory:
             exp_kw["delta_processed_ref_keys"] = {_split_key(k) for k in self.processed_ref_keys}
             exp_kw["delta_processed_n_tools"] = int(self.processed_n_tools)
         if gate_on:
-            exp_kw["admission_gate_cfg"] = dict(acc, base_keys=bkeys_pair, dormant_keys=dormant_keys)
+            exp_kw["admission_gate_cfg"] = dict(
+                acc, base_keys=bkeys_pair, dormant_keys=dormant_keys, use_relative=self.use_relative_on,
+                experience=experience,
+            )
             exp_kw["gate_witness_sample"] = int(cfg.coherent_gate_witness_sample)
         te0 = time.perf_counter()
         ures = core.expand_equational_knowledge(in_sr, in_eq, **exp_kw)
@@ -3997,9 +4313,11 @@ class OnlineTheory:
                     verify_max_depth=int(cfg.online_revision_verify_max_depth),
                     verify_max_ops=int(cfg.online_revision_verify_max_ops),
                     accumulate_ledger=False,
-                    phase2_schedule="unexamined_first" if sched_on else "largest_first",
+                    phase2_order=str(cfg.online_revision_phase2_order),
                     examined_keys=self.examined_keys if sched_on else None,
-                    phase2_exclude_base=not gate_on,
+                    phase2_exclude_base=not self.base_reconsider_on,
+                    use_relative=self.use_relative_on,
+                    experience=experience,
                 )
                 self.ledger["revision_call_wall_sec"] += time.perf_counter() - tr0
                 self.ledger["revision_internal_wall_sec"] += float(rev_led["total_wall_sec"])
@@ -4066,7 +4384,13 @@ class OnlineTheory:
             cycle_audit = {
                 "period": int(period_num),
                 "mode": mode,
-                "flags": {"gate": gate_on, "delta": delta_on, "schedule": sched_on},
+                "flags": {
+                    "gate": gate_on,
+                    "delta": delta_on,
+                    "schedule": sched_on,
+                    "base_reconsider": self.base_reconsider_on,
+                    "use_relative": self.use_relative_on,
+                },
                 "tool_eids": snap_teids,
                 "base_keys": sorted(f"{a}=={b}" for a, b in bkeys_pair),
                 "carried_in_keys": sorted(prev_active_keys),
@@ -6466,6 +6790,8 @@ class ProtoMindCore:
                     max_nodes=int(admission_gate_cfg["max_nodes"]),
                     max_term_size=int(admission_gate_cfg["max_term_size"]),
                     short_steps=int(admission_gate_cfg["short_steps"]),
+                    use_relative=bool(admission_gate_cfg["use_relative"]),
+                    experience=admission_gate_cfg["experience"],
                 )
                 gate_wall += time.perf_counter() - t_g0
 
@@ -7113,9 +7439,11 @@ class ProtoMindCore:
         dag_max_depth=512,
         dag_max_ops=8000000,
         accumulate_ledger=False,
-        phase2_schedule="largest_first",
+        phase2_order="largest_first",
         examined_keys=None,
         phase2_exclude_base=True,
+        use_relative=False,
+        experience=None,
     ):
         """Autonomous knowledge revision over verified equational laws (Core v1.8.0).
 
@@ -7126,16 +7454,29 @@ class ProtoMindCore:
         record with full sequential witnesses; it shares no object with the operational state.
         `ledger` holds integer counts and costs only.
 
-        `phase2_schedule="largest_first"` reconsiders the largest candidates up to
-        `phase2_max_cands` in every call (v1.7.0). `"unexamined_first"` skips laws whose keys are in
-        `examined_keys` and reconsiders the largest unexamined candidates up to the same budget;
-        laws examined and maintained are returned in `examined_keys`.
+        Phase 2 reconsiders candidates in `phase2_order` (`"largest_first"`, v1.7.0, or
+        `"smallest_first"`) up to `phase2_max_cands` per call. With `examined_keys=None` it keeps no
+        examined-law memory (v1.7.0); otherwise it skips laws whose keys are in `examined_keys`
+        (unexamined first) and returns the laws examined and maintained in `examined_keys`.
+
+        `use_relative=True` judges a reducing law by forward normalisation, the mechanism that
+        executes it: Phase 1 removes it only when it is joinable or its oriented normal-form pair is
+        another reducing law; when its normal-form pair is balanced it is kept, and the balanced
+        normal-form law is added (`ADD_BAL_KEEP_SR`, verified) unless already present
+        (`MAINTAIN_EXECUTABLE_FORM`). Phase 2 reconsiders balanced laws only.
+
+        With `experience` (observed ground relations), a reducing law that Phase 2 finds entailed by
+        the other laws is maintained (`MAINTAIN_EXECUTABLE_EXPERIENCE`) when removing it would make
+        some observed relation unexecutable by forward normalisation with the other reducing laws,
+        and an entailed dormant reducing law is reactivated (`REACTIVATE_EXECUTABLE_EXPERIENCE`)
+        when adding it would make some observed relation executable.
 
         Mechanism provenance: EXTERNAL_RESEARCH_AGENT.
         Concrete decisions/witnesses provenance: PROTOMIND_CORE_GENERATED.
         """
-        if phase2_schedule not in ("largest_first", "unexamined_first"):
-            raise ValueError(f"Unknown phase2_schedule: {phase2_schedule!r}")
+        if phase2_order not in ("largest_first", "smallest_first"):
+            raise ValueError(f"Unknown phase2_order: {phase2_order!r}")
+        examined_memory = examined_keys is not None
         prev_examined = set() if examined_keys is None else set(examined_keys)
         t_start = time.perf_counter()
         allocs_before = int(self.exec_allocs + self.theory_allocs)
@@ -7211,6 +7552,7 @@ class ProtoMindCore:
         deleted_keys = set()
         rev_vcounts = _blank_vcounts()
         skipped_reintro_same_cycle = 0
+        exec_decided = {}
 
         # Phase 1a: Mutual inter-reduction among strictly reducing laws (largest-first, up to 2 passes)
         t_p1 = time.perf_counter()
@@ -7261,7 +7603,8 @@ class ProtoMindCore:
                 nk_str = eq_key_str(ol, or_)
                 if nk_str == ok_str:
                     continue
-                if nk_str in seen_sr or nk_str in seen_bal:
+                exec_keep = bool(use_relative) and not (_psize(or_) < _psize(ol))
+                if nk_str in seen_sr or (nk_str in seen_bal and not exec_keep):
                     alive[i] = False
                     seen_sr.pop(ok_str, None)
                     deleted_keys.add(ok_str)
@@ -7281,6 +7624,24 @@ class ProtoMindCore:
                         "matched_pool": "sr" if nk_str in seen_sr else "bal",
                     })
                     changed = True
+                    continue
+                if exec_keep and nk_str in seen_bal:
+                    if exec_decided.get(ok_str) != nk_str:
+                        exec_decided[ok_str] = nk_str
+                        action_counts["MAINTAIN_EXECUTABLE_FORM"] += 1
+                        decision_log.append({
+                            "phase": "phase1_inter_reduce_sr",
+                            "action": "MAINTAIN_EXECUTABLE_FORM",
+                            "kind": "sr",
+                            "orig_is_base": bool(ok_pair in bkeys),
+                            "orig_lhs": l,
+                            "orig_rhs": r,
+                            "epistemic_status": "THEOREM_MAINTAINED",
+                            "left_trace": tl,
+                            "right_trace": tr,
+                            "oriented_lhs": ol,
+                            "oriented_rhs": or_,
+                        })
                     continue
                 if nk_str in deleted_keys:
                     skipped_reintro_same_cycle += 1
@@ -7316,6 +7677,28 @@ class ProtoMindCore:
                     "revision_parents": rev_parents,
                     "parent_laws": rev_parents,
                 })
+                if exec_keep:
+                    nd["tier"] = "unified_balanced"
+                    seen_bal[nk_str] = nd
+                    exec_decided[ok_str] = nk_str
+                    action_counts["ADD_BAL_KEEP_SR"] += 1
+                    decision_log.append({
+                        "phase": "phase1_inter_reduce_sr",
+                        "action": "ADD_BAL_KEEP_SR",
+                        "kind": "sr",
+                        "orig_is_base": bool(ok_pair in bkeys),
+                        "orig_lhs": l,
+                        "orig_rhs": r,
+                        "new_lhs": ol,
+                        "new_rhs": or_,
+                        "new_nvars": int(nv),
+                        "epistemic_status": "THEOREM_ADDED_REPRESENTATION",
+                        "left_trace": tl,
+                        "right_trace": tr,
+                        "revision_parents": rev_parents,
+                    })
+                    changed = True
+                    continue
                 seen_sr.pop(ok_str, None)
                 if rsz < lsz:
                     nd["tier"] = "unified_reducing"
@@ -7496,11 +7879,13 @@ class ProtoMindCore:
             all_active = [("sr", d) for d in kept_sr] + [("bal", d) for d in kept_bal]
             all_active.sort(key=lambda x: _revision_law_sort_key(x[1], bkeys))
             act_alive = [True] * len(all_active)
+            order = range(len(all_active) - 1, -1, -1) if phase2_order == "largest_first" else range(len(all_active))
             cand_indices = [
-                i for i in range(len(all_active) - 1, -1, -1)
+                i for i in order
                 if not (phase2_exclude_base and _eq_key_pair(all_active[i][1]["lhs"], all_active[i][1]["rhs"]) in bkeys)
+                and not (use_relative and all_active[i][0] == "sr")
             ]
-            if phase2_schedule == "unexamined_first":
+            if examined_memory:
                 n_all_cands = len(cand_indices)
                 cand_indices = [
                     i for i in cand_indices
@@ -7511,6 +7896,14 @@ class ProtoMindCore:
                 phase2_deferred = int(len(cand_indices) - int(phase2_max_cands))
                 cand_indices = cand_indices[:int(phase2_max_cands)]
             phase2_examined = int(len(cand_indices))
+            cov = None
+            cov_pos = {}
+            if experience is not None:
+                sr_order = [i for i in range(len(all_active)) if all_active[i][0] == "sr"]
+                cov_pos = {i: n for n, i in enumerate(sr_order)}
+                cov = _ExperienceCoverage(
+                    [(all_active[i][1]["lhs"], all_active[i][1]["rhs"]) for i in sr_order], experience, max_rw_steps
+                )
             for idx in cand_indices:
                 kind, d = all_active[idx]
                 l, r = d["lhs"], d["rhs"]
@@ -7547,8 +7940,14 @@ class ProtoMindCore:
                     lsteps = _embed_entail_steps(res["left_steps"], all_oth)
                     rsteps = _embed_entail_steps(res["right_steps"], all_oth)
                     n_steps = len(lsteps) + len(rsteps)
+                    cwit = None
+                    if hc == 0 and cov is not None and kind == "sr":
+                        cwit = cov.contributes_remove(cov_pos[idx])
                     if hc > 0:
                         act_name = "MAINTAIN_ENTAILED_SHORTCUT"
+                        ep_st = "THEOREM_MAINTAINED"
+                    elif cwit is not None:
+                        act_name = "MAINTAIN_EXECUTABLE_EXPERIENCE"
                         ep_st = "THEOREM_MAINTAINED"
                     elif n_steps <= int(short_entail_steps):
                         act_name = "DELETE_ENTAILED_SHORT"
@@ -7563,8 +7962,10 @@ class ProtoMindCore:
                             new_dorm_sr.append(d)
                         else:
                             new_dorm_bal.append(d)
+                    if cov is not None and kind == "sr" and not act_alive[idx]:
+                        cov.remove(cov_pos[idx])
                     action_counts[act_name] += 1
-                    decision_log.append({
+                    ev_rec = {
                         "phase": "phase2_entailment",
                         "entailment_mode": ent_mode,
                         "action": act_name,
@@ -7578,7 +7979,10 @@ class ProtoMindCore:
                         "meeting_term": res["meeting_term"],
                         "left_steps": lsteps,
                         "right_steps": rsteps,
-                    })
+                    }
+                    if cwit is not None:
+                        ev_rec["experience_witness"] = cwit
+                    decision_log.append(ev_rec)
                 elif st_e == "NOT_ENTAILED_ESTABLISHED":
                     action_counts["MAINTAIN_INDEPENDENT_CM"] += 1
                     decision_log.append({
@@ -7625,6 +8029,8 @@ class ProtoMindCore:
         n_teids = len(teids)
         valid_obs = [t for t in observed_terms if self._tree_max_tool_idx(t) < n_teids]
         reactivated_keys = set()
+        cov3 = None
+        cov3_keys = []
 
         for kind, d in [("sr", x) for x in init_dorm_sr] + [("bal", x) for x in init_dorm_bal]:
             l, r = d["lhs"], d["rhs"]
@@ -7669,6 +8075,7 @@ class ProtoMindCore:
                     kept_sr.append(d)
                     sr_pairs_p3.append((l, r))
                     sr_idx_p3 = build_rule_index(sr_pairs_p3)
+                    cov3 = None
                 else:
                     kept_bal.append(d)
                     bal_pairs_p3.append((l, r))
@@ -7689,6 +8096,36 @@ class ProtoMindCore:
             lsteps = _embed_entail_steps(res["left_steps"], all_cur)
             rsteps = _embed_entail_steps(res["right_steps"], all_cur)
             n_steps = len(lsteps) + len(rsteps)
+            if experience is not None and kind == "sr":
+                if cov3 is None:
+                    p3_sorted = sorted(kept_sr, key=lambda x: _revision_law_sort_key(x, bkeys))
+                    cov3_keys = [_revision_law_sort_key(x, bkeys) for x in p3_sorted]
+                    cov3 = _ExperienceCoverage([(x["lhs"], x["rhs"]) for x in p3_sorted], experience, max_rw_steps)
+                prio = bisect.bisect_left(cov3_keys, _revision_law_sort_key(d, bkeys))
+                cwit = cov3.contributes_add(l, r, prio)
+                if cwit is not None:
+                    kept_sr.append(d)
+                    sr_pairs_p3.append((l, r))
+                    sr_idx_p3 = build_rule_index(sr_pairs_p3)
+                    act_keys.add(ks)
+                    reactivated_keys.add(ks)
+                    cov3 = None
+                    action_counts["REACTIVATE_EXECUTABLE_EXPERIENCE"] += 1
+                    decision_log.append({
+                        "phase": "phase3_dormant_review",
+                        "entailment_mode": "2_valued_bounded_no_cm",
+                        "action": "REACTIVATE_EXECUTABLE_EXPERIENCE",
+                        "kind": kind,
+                        "orig_lhs": l,
+                        "orig_rhs": r,
+                        "epistemic_status": "THEOREM_MAINTAINED",
+                        "entailment_steps": int(n_steps),
+                        "meeting_term": res["meeting_term"],
+                        "left_steps": lsteps,
+                        "right_steps": rsteps,
+                        "experience_witness": cwit,
+                    })
+                    continue
             if n_steps <= int(short_entail_steps):
                 deleted_keys.add(ks)
                 action_counts["DORMANT_DELETE_NOW_SHORT"] += 1
@@ -7724,6 +8161,7 @@ class ProtoMindCore:
                 kept_sr.append(d)
                 sr_pairs_p3.append((l, r))
                 sr_idx_p3 = build_rule_index(sr_pairs_p3)
+                cov3 = None
                 act_keys.add(ks)
                 reactivated_keys.add(ks)
                 action_counts["REACTIVATE_OBSERVED_SHORTCUT"] += 1
@@ -7799,7 +8237,11 @@ class ProtoMindCore:
             + action_counts["MODIFY_BAL_TO_BAL"]
         )
         deact_cnt = int(action_counts["DEACTIVATE_ENTAILED_COSTLY"])
-        react_cnt = int(action_counts["REACTIVATE_NOT_PROVED_ENTAILED_2VAL"] + action_counts["REACTIVATE_OBSERVED_SHORTCUT"])
+        react_cnt = int(
+            action_counts["REACTIVATE_NOT_PROVED_ENTAILED_2VAL"]
+            + action_counts["REACTIVATE_OBSERVED_SHORTCUT"]
+            + action_counts["REACTIVATE_EXECUTABLE_EXPERIENCE"]
+        )
         maint_unchanged = int(len((init_sr_keys | init_bal_keys) & (set(out_sr_keys) | set(out_bal_keys))))
         examined_out = sorted((prev_examined | examined_now) & (set(out_sr_keys) | set(out_bal_keys)))
 
@@ -7843,9 +8285,16 @@ class ProtoMindCore:
                 "phase2_maintain_independent_cm": int(action_counts["MAINTAIN_INDEPENDENT_CM"]),
                 "phase2_maintain_unestablished_3val": int(action_counts["MAINTAIN_UNESTABLISHED_3VAL"]),
                 "phase2_maintain_not_proved_2val": int(action_counts["MAINTAIN_NOT_PROVED_ENTAILED_2VAL"]),
+                "phase1_add_representation": int(action_counts["ADD_BAL_KEEP_SR"]),
+                "phase1_maintain_executable_form": int(action_counts["MAINTAIN_EXECUTABLE_FORM"]),
+                "phase2_maintain_executable_experience": int(action_counts["MAINTAIN_EXECUTABLE_EXPERIENCE"]),
+                "phase3_reactivate_executable_experience": int(action_counts["REACTIVATE_EXECUTABLE_EXPERIENCE"]),
             },
-            "phase2_schedule": str(phase2_schedule),
+            "phase2_order": str(phase2_order),
+            "phase2_examined_memory": bool(examined_memory),
             "phase2_exclude_base": bool(phase2_exclude_base),
+            "use_relative": bool(use_relative),
+            "experience_count": None if experience is None else len(experience),
             "examined_keys_in": sorted(prev_examined),
             "examined_keys_out": examined_out,
             "revision_5key": rev_5,
