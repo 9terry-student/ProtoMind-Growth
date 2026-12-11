@@ -1,0 +1,8 @@
+{
+ "date_KST": "2026-12-11",
+ "status": "Post-lock diagnostic. The locked verifier failed its round-start-only parent check. No native output or confirmatory verdict is replaced.",
+ "trigger": "Seed 46147 at P12 records the same valid same-round iterative erase_lift in all three arms.",
+ "correction": "Require every off-input law parent to be an exact raw verified erase_lift available in the same arm and round, connected by an acyclic chain to a supplied parent. Independently check each erase edge by finding the replacement of one explicit constant in the parent's left side by a fresh variable, up to alpha-renaming/orientation. Every raw equation must still independently re-prove. Erase steps only are admitted. Drop already-checked internal edges solely in the projection passed to the locked input-parent checker. Keep native records, causal selection criterion, pure S/K scope, and original integrity verdict unchanged.",
+ "negative_controls": ["forged missing parent", "self-cycle", "malformed same-round edge"],
+ "interpretation": "Rerun on already frozen seed archives. Results are diagnostic under the original scientific endpoint, with corrected intermediate provenance. No confirmatory inference is declared."
+}
