@@ -1,0 +1,7 @@
+# FKC-067 resume handoff
+
+Status: all exact registered confirmation work completed; no confirmatory lineage met the two-later-grounding criterion. Branch `research/protomind-fkc-067-theory-before-experience`, parent `bb24c7305f718e906bc318e03e20aa6b809cef83`, preregistration `72bf143ec73c402ada3d7a84478d1d0c6e8969ff`. Verify the independently restored final owner-only bundle header for exact final commit.
+
+Operational end: P212 all six mature lineages and P172 both disjoint pilots. 72 mature deductions passed the no earlier joint observation criterion, without two later grounds; one exploratory P160 deduction reached two P172 grounds. Exact original raw checkpoints, paired traces, archive hashes and independent results are retained. Reuse these verified states instead of regenerating acquisition. Python 3.13 and `PYTHONHASHSEED=0` for any necessary reproducibility check.
+
+Next FKC-068: preserve the existing pure S/K Core, recover the full earlier unexperienced true-law candidate inclusion set from exact FKC-067 histories without relying on truncated report examples, and freeze only laws still not jointly grounded at entry. Observe whether some become actual carried premises of additional mathematically verified novel theories that also precede any joint ground observation. No input feeding these laws into the learner, no externally selected goals, no Windows and no public push until batch instruction. Keep all original lineages including zero-anchor and negative observations.
