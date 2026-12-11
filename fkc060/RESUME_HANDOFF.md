@@ -1,0 +1,6 @@
+# FKC-060 verified final branch and next stage
+
+- Exact finalized parent `587e1d654f440b535356e3ec4c8c396bbdddecab`; prospective FKC-060 lock `0c5346d6a80fb9150e7af1da0fccacab50abaf5f`. Restore the actual final commit and SHA-validated owner-private bundle separately. The untreated six native states at P124 are exactly verified. The two disjoint untreated pilot states at P84 are separate.
+- Re-run individual verification only if necessary from extracted exact native archive `RAW`: `PYTHONHASHSEED=0 python3.13 -B -m fkc060.verify confirmatory RAW NEW_JSON <seed>`. The scoped proof bank precisely hashes FKC-059 certificates, is read only by the detached research process, and never affects native learning or app-cache observations.
+- Choose a substantive next hypothesis from observed results, not a forced further development. The evidence for learned **common** domains suggests testing law transport across objectively **different**, factored domain actions, preserving all raw/negative results. Image inclusion needs an authorized exact proof; different syntax or action identity alone does not prove it.
+- Publication remains an explicit future batch per owner's instruction. No GitHub writes or user desktop use. Keep stable Core intact and research running only within authorized cloud resources.
