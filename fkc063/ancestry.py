@@ -29,7 +29,7 @@ def observed_old(traces,cp,keys,first):
         if call:
             for k in call["raw"]:remember(k,t,"recorded_raw","untyped")
         if cyc:
-            for category in ("carried_in_keys","active_out_keys","dormant_out_keys"):
+            for category in ("carried_in_keys","active_out_keys","dormant_out_keys","expansion_input_keys"):
                 for k in cyc[category]:remember(k,t,"inventory",category)
     for box in ("active_red","active_bal","dormant_red","dormant_bal"):
         for e in cp["online_theory"][box]:remember(row_key(e),first,"inventory",box)

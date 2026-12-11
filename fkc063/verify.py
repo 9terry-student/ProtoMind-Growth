@@ -34,7 +34,7 @@ def verify_ancestry(report,prior,logs,seedpoint,terminal,ids,p):
             for q in old.get("calls",{}).get(tick,{}).get("raw",[]):
                 first.setdefault(stamp(q),(t,None))
             cycle=old.get("audit",{}).get(tick,{}).get("cycle",{})
-            for group in ("carried_in_keys","active_out_keys","dormant_out_keys"):
+            for group in ("carried_in_keys","active_out_keys","dormant_out_keys","expansion_input_keys"):
                 for k in cycle.get(group,[]):
                     first.setdefault(stamp(k),(t,None))
     for b in ("active_red","active_bal","dormant_red","dormant_bal"):
