@@ -37,7 +37,7 @@ def read_plan(mode):
     file = HERE / "registry" / (mode.upper() + ".json")
     data = json.loads(file.read_bytes())
     for name, digest in data.get("code_sha256", {}).items():
-        if sha256((HERE.parent / name).read_bytes()).hexdigest() != digest:
+        if sha256((HERE.parent / name).read_bytes().replace(b"\r\n", b"\n")).hexdigest() != digest:
             raise ValueError(f"Frozen file changed: {name}")
     return data
 
@@ -84,6 +84,7 @@ class Recorder:
     def __init__(self, core, plan, arm):
         self.core, self.plan, self.arm = core, plan, arm
         self.audit, self.probes, self.sizes, self.prior = {}, {}, {}, set()
+        self.raw_history = {}
         self.justification = {}
         self.original = core.expand_equational_knowledge
         core.expand_equational_knowledge = self.expand
@@ -111,13 +112,17 @@ class Recorder:
     def expand(self, red, bal, **kwargs):
         p = self.core.completed_periods + 1
         full, native_timing = elapsed(lambda: self.original(red, bal, **kwargs))
+        earlier_raw = sorted({k for ids in self.raw_history.values() for k in ids}) if self.arm == "ERE" and p in self.plan["probe_periods"] else []
+        self.raw_history[p] = sorted(full["derivation_dag_all_proved"])
         if self.arm != "ERE" or p not in self.plan["probe_periods"]:
             return full
+        shadow_cpu, shadow_wall = process_time(), perf_counter()
         assert not kwargs["accumulate_ledger"], "Native design changed"
         active = {equation(law) for law in self.core.online_theory.active_red}
         gate = kwargs["admission_gate_cfg"]
         pairs = choose(red, set(self.justification), active, kwargs["delta_processed_keys"], gate["base_keys"])
-        basis = {"predates": sorted(self.prior), "justified": dict(self.justification), "active_red": sorted(active),
+        basis = {"predates": sorted(self.prior), "earlier_raw": earlier_raw,
+                 "justified": dict(self.justification), "active_red": sorted(active),
                  "red": [[lw["lhs"], lw["rhs"], lw["lhs_size"], lw["rhs_size"]] for lw in red],
                  "bal": [[lw["lhs"], lw["rhs"]] for lw in bal], "base": sorted(gate["base_keys"]),
                  "dormant": sorted(gate["dormant_keys"]), "acc": {k: gate[k] for k in ("max_nodes", "max_term_size", "rw_steps", "short_steps")},
@@ -132,6 +137,7 @@ class Recorder:
             complement = [lw for lw in red if equation(lw) not in removal]
             run, t = elapsed(lambda: self.original(complement, bal, **kwargs))
             out[name] = thin(run)
+            out[name]["input_red"] = [equation(law) for law in complement]
             out["timing"][name] = t
         repeat, t = elapsed(lambda: self.original(red, bal, **kwargs))
         out["repeat_raw"] = repeat["derivation_dag_all_proved"]
@@ -139,6 +145,8 @@ class Recorder:
         out["timing"]["unmodified_repeat"] = t
         after = self.core.state_digest()
         out["operational_digest_pair"] = [before, after]
+        out["timing"]["shadow_total"] = {"cpu_s": process_time() - shadow_cpu,
+                                          "wall_s": perf_counter() - shadow_wall}
         self.probes[p] = out
         return full
 
@@ -156,7 +164,8 @@ class Recorder:
                                      if isinstance(v, (dict, list, str))},
                                     "exec_allocs": rec["exec_allocs_cum"]}
         return {"audit": self.audit, "probes": self.probes, "sizes": self.sizes,
-                "log": self.core.period_logs, "state_digest": self.core.state_digest()}
+                "log": self.core.period_logs, "state_digest": self.core.state_digest(),
+                "final_checkpoint": self.core.checkpoint(), "raw_history": self.raw_history}
 
 
 def main():
