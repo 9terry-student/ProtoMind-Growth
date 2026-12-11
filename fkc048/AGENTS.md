@@ -1,0 +1,3 @@
+# FKC-048 local research instructions
+
+Read the design, execution record and registered protocol before resuming. Preserve FKC-001 through FKC-047, the pure S/K reference configurations and both historical verification verdicts. Keep scientific records and all counterfactual recovery probes outside operational learning. Check the plan fingerprint before resuming native checkpoints. Keep exact equations and their witness scope. Treat extraction from pre-retirement records, construction from post-retirement records with inherited tools, and observed native return as distinct results. Use byte-stable export and verify the remote archive.
