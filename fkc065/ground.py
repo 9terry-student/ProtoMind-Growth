@@ -8,6 +8,10 @@ from fkc053 import lambda_check as L
 from fkc053.verify import equation,need
 
 
+class SemanticMismatch(ValueError):
+    pass
+
+
 class Ledger:
     def __init__(self,snapshots,periods):
         self.periods=tuple(periods)
@@ -106,6 +110,6 @@ def truth_witness(ledger,formula,sample):
     values=dict(zip(ids,L.tool_terms(ledger.core,ids),strict=True))
     for n in sorted(extra):
         f,b,x=rows[n]
-        need(L.norm(("A",values[f],values[b]))==values[x],
-             "archived native result failed independent primitive semantics")
+        if L.norm(("A",values[f],values[b]))!=values[x]:
+            raise SemanticMismatch("native application receipt %s disagreed under independent primitive semantics" % n)
     return {**sample,"left":left[1],"right":right[1],"independent_closed_result_digest":digest(values[left[0]])}
