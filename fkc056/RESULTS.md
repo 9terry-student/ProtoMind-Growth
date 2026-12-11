@@ -1,0 +1,19 @@
+# FKC-056: bounded dependence observed, whole-cohort integrity withheld
+
+**The preregistered confirmatory gate did not pass.** All six new P80–P96 tracks sealed completely, and the frozen evaluator verified five complete tracks. It rejected a target-scope discrepancy in seed 54121 at P96. Neither the registration, original verifier, learner, raw outputs nor candidate selection was altered after registration. No acquisition was rerun. This phase preserves a negative integrity result, not a confirmed directional conclusion.
+
+## An actual isolated law was queued as if related
+
+At visit 85 of the final 54121 review, the active law `((8,4),x)=(5,8)` was made dormant. It was an isolated endpoint: the preserved joint-edge graph contained **zero** incident edges through the valid domain. The operational adjacency mapping created an empty reference on lookup while traversing that isolated name. Its final selection therefore emitted the law itself even though no construction relationship connected it. The independent finite fixed point emitted no eligible law. The extra name remained in budget debt; no subsequent visit to that name occurred before the P96 cutoff. The mismatch was scope, not a certificate that the equation was false or proof of a bad mathematical witness. The verified future start for this seed is its exact P88 checkpoint, because the P88–P96 block did not meet the complete preregistered gate. The other five can resume from intact exact P96 checkpoints. The isolated synthetic fixture and actual checkpoint discrepancy were reproduced in a separate post-lock diagnostic without editing the frozen assessor.
+
+## Descriptive evidence from the five fully verified tracks only
+
+Of 20 inspected reviewed boundaries in these tracks, eight yielded the registered earliest mixed-age first-form case, with both older and later inputs in the actual initial native pool. In **each of these eight observed cases**, dropping either actual participant removed that exact child from the copied constructor's successful raw outputs. In the 16 matched nonparticipant deletions the copied constructor returned the child with the same ordered direct laws. One passing lineage had no eligible case and is retained, not silently dropped. These are complete observations of the passing subset, not an inference for the planned six-lineage cohort. The ninth unknown scope condition was not tested by silently skipping the failed lineage or rewriting the registered gate. An absent finite output is not mathematical non-entailment.
+
+For instance, in seed 54113 at P88, the native constructor actually combined `(5,(5,x))=(29,x)` (known P24) and `(5,((34,16),x))=((6,16),x)` (known P84), obtaining `(29,((34,16),x))=(5,((6,16),x))`. Removing either exact input returned no such raw output in those copies. The two match copies still emitted the child by the same ordered pair. These local integers label the lineage's verified pure-S/K tool meanings. The measurement concerns one native pass at unchanged observed evidence and limits, not all possible proofs.
+
+## Scientific follow-through
+
+The safety gate, raw archives, and failure remain intact. A subsequent isolated phase can make the narrowly necessary graph-scope correction without retuning coverage or revision. A separate substantive question is whether previously acquired, independently developed *pure S/K* laws can make a recipient's genuinely new forms accessible when both worlds' learned tool meanings are aligned exactly. Test such reuse in detached copies against comparable capacity controls before contemplating any architectural change.
+
+[Preregistration](registry/CONFIRMATORY.json) · [Locked outcome](results/confirmatory_status.json) · [Post-lock diagnosis](results/postlock_isolated_requeue_diagnosis.json) · [Descriptive subset](results/diagnostic_completed_lineages.json) · [Raw archive receipts](results/confirmatory_archive_receipts.json)
