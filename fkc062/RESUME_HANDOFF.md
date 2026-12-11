@@ -1,0 +1,6 @@
+# FKC-062 exact restart
+
+- Immediate exact parent `84a932067e9e833184059483ca6c5307cd86c371` (final FKC-061). Prospective FKC-062 `739f314897c8789cb91bfdf1b35acb7bd664ec0f`. Resolve actual final phase result, verify and restore its exact bundle against the pinned parent, not a replacement snapshot.
+- Six untreated native exact P132 checkpoints survived independently verified in `results/confirmatory_<seed>.zip`. Disjoint pilots reached P92. Reproduce independent per-seed proof from extracted clean raw folders as `PYTHONHASHSEED=0 python3.13 -B -m fkc062.verify confirmatory RAW NEW_JSON <seed>`. Any prior learned failure banks feed research evaluation only and must not enter native learning.
+- The materially different next question from actual evidence is how deeply *unmodified native learning itself* can keep building across time without receiving the detached hypotheses or their output. Verify a genuine novel cross-review chain with actual active ordered parent participation and persistent outcomes. Do not dictate a target theorem, force the result or make changes simply because another phase begins.
+- User requested continued autonomous pure-S/K research within resources and has explicitly held all further GitHub pushes for a later batch. Do not use the user's desktop or external publication mechanism in the meantime.
