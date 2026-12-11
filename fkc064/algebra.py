@@ -90,10 +90,14 @@ def encode(witness):
 
 
 def foundational(forms,aliases):
-    k=aliases[forms.index(L.K)]
-    s=aliases[forms.index(L.S)]
+    """Represent literal S and K, if named, else use disjoint evaluator-only atoms."""
     x,y,z=("V",0),("V",1),("V",2)
-    return (
-        {"key":"S/K foundational K","period":0,"lane":"foundation","term":(((k,x),y),x)},
-        {"key":"S/K foundational S","period":0,"lane":"foundation","term":((((s,x),y),z),((x,z),(y,z)))},
+    names=lambda v,missing: sorted({a for a,t in zip(aliases,forms,strict=True) if t==v}) or [missing]
+    k=names(L.K,-1)
+    s=names(L.S,-2)
+    return tuple(
+        [{"key":"S/K foundational K","period":0,"lane":"foundation","named_primitive":c>=0,"term":(((c,x),y),x)}
+         for c in k]+
+        [{"key":"S/K foundational S","period":0,"lane":"foundation","named_primitive":c>=0,"term":((((c,x),y),z),((x,z),(y,z)))}
+         for c in s]
     )

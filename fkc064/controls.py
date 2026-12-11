@@ -53,10 +53,12 @@ def run():
     assert match(u,q) is None and not independent_has(u,q)
     w=match(term(g),term(a))
     assert w is not None and checked_application(term(g),term(a),w)
+    absent=foundational([i],[0])
+    assert all(not r["named_primitive"] and not independent_has(r["term"],((0,vv),vv)) for r in absent)
     return {"positive_contextual_operative_generalization":"PASSED","unheld_parent_excluded":"PASSED",
             "previously_seen_generalizer_excluded":"PASSED","older_shared_schema_excluded":"PASSED",
             "older_direct_consequence_scope_excluded":"PASSED","repeated_variable_conflict_excluded":"PASSED",
-            "synthetic_not_native_input":True}
+            "absent_primitive_stays_outside_native_alphabet":"PASSED","synthetic_not_native_input":True}
 
 
 if __name__=="__main__":
