@@ -19,6 +19,8 @@ def lock(pilot_report,control_report,out_dir):
             or set(q["seed"] for q in a["lineages"])!=set(pilot["seeds"]) or set(p["seeds"])&set(pilot["seeds"])
             or p["status"]!="UNLOCKED_NO_EXECUTION" or out_dir.exists()):
         raise ValueError("incomplete disjoint pilots, abnormal registration or existing holdout data")
+    if any("foundational_templates_without_named_atom" not in r["detached"]["scope"] for r in a["lineages"]):
+        raise ValueError("obsolete exploratory schema comparator report")
     if b!=controls():
         raise ValueError("prelock isolated controls failed")
     if subprocess.check_output(["git","diff","--name-only",BASE,"--",".",":(exclude)fkc064"],cwd=ROOT.parent):
