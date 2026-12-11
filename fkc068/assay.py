@@ -45,7 +45,8 @@ def assess(prior,logs,snapshots,p,bank):
         exposed={kpair(z) for typ in ("red","bal") for z in call["context"][typ]}
         j,k=selected["role"],selected["key"]
         need(ps==g["ordered_parents"] and exact["key"]==g["key"] and exact["source"]==g["source"]
-             and k in set(cy["carried_in_keys"])&exposed and ps[j]==k,
+             and k in set(cy["carried_in_keys"])&exposed and ps[j]==k
+             and tag(g["key"]) in set(map(tag,cy["active_out_keys"])),
              "a recorded carried ordered actual proof premise failed its second check")
 
     @lru_cache(maxsize=8)
