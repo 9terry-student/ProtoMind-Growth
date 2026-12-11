@@ -1,0 +1,18 @@
+# FKC-066: does grounded knowledge lead to another grounded law?
+
+FKC-065 found 13 laws across five mature worlds that held through a genuinely new joint ground observation; all 13 stayed active at P180, but no one of those particular laws served as an ordered parent of a later first native proof in that observation window. The next question is about knowledge propagating, not about improving a revision, selection or caching mechanism: does one of these grounded laws later participate in constructing a new law that itself reaches a new ground experience?
+
+## Prospective hypothesis
+
+At least two of the same six independent mature lineages exhibit a new child H fulfilling all four conditions:
+
+1. The root G is exactly one of that lineage's independently certified FKC-065 lived-experience schemas. No anchor is chosen by looking at new results. All eligible old anchors are held as **audit references only**; they are neither fed to the Core nor specially reactivated. The lineage with no certified FKC-065 anchor remains in the analysis and cannot be positive.
+2. H is a first-observed natively proved expansion in this stage. The exact G is a recorded ordered direct parent, is in the carried active inventory and in the actual eligible constructor input. H is open and active at birth. Require the direct expansion record rather than inferred semantic ancestry, constructor co-presence or an arbitrary revision link.
+3. H is not a direct single-substitution instance of any observed proved equation strictly before H's birth review, including G, nor of either foundational S/K axiom in the exact native named alphabet. A fixed primitive atom without a named representative cannot match a named native expression. This is a finite one-law comparison, not unprovability or causal uniqueness. Prove strict exclusion with a separate matcher.
+4. H independently satisfies the FKC-065 experience-grounded scope within the new natural horizon: distinct old receipt-backed concrete evaluations and a genuinely later first joint native grounding whilst H is active. Each side has a distinct successful native root receipt and the later ground pair is not fully recorded at H's birth. No new ground application or synthetic target can be computed into the evidence. A separate exact open and literal ground proof verifies the child.
+
+Count opportunity losses separately: old anchors still active, anchors actually eligible, any ordered anchor use, first new anchored births even if not unary/active or right-censored, first active open anchored births, noninstantiation relative to the old one-law library, and the final fresh-grounded witnesses. For an actual proof, report exact ordered parent, inherited certificate and verified application dates. Secondary description of multiple anchored parents is permitted without changing the primary threshold. An active law not used, a new syntactic form directly expressible from an earlier one, and a true law with no heard ground test are all informative distinct results.
+
+## Native trajectory
+
+The existing pure S/K Core and schedules are unchanged. The two disjoint exploratory states continue from P140 to P156; the six mature states continue from P180 to P196. Four native reviews four periods apart at 22,500 allocations per period and inherited 96 review visits. No proposals, probes, new inputs, objectives, rewards, external replay results or targets enter the native trajectory. The registry must freeze all immutable source states, anchor bank bytes and independent tests before any holdout continuation. Same-investigator independent code and synthetic methodology controls do not constitute separate peer review.
