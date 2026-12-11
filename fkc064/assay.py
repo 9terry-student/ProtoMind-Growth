@@ -123,6 +123,8 @@ def assess(prior,logs,origin,keys,values,p):
     base=foundational(values,aliases)
     cnt=Counter()
     cnt["historical_native_proof_forms"]=book["historic_native_proof_forms"]
+    cnt["foundational_schema_templates"]=len(base)
+    cnt["foundational_templates_without_named_atom"]=sum(not r["named_primitive"] for r in base)
     cnt["eligible_open_births_before_final_review"]=len(book["generalizers"])
     cnt["open_births_actually_reused_for_a_fresh_expansion"]=len(book["consumers"])
     for q in book["review_census"].values():
