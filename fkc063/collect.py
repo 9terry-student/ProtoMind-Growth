@@ -32,7 +32,10 @@ def collect(p,reports,pack,dest):
         accounts.append(r);rows.extend(x["lineages"]);cpu+=x["completed_replay_cpu_s_total"]
     z=summary(p,rows)
     scope=Counter()
-    for y in rows:scope.update(y["detached"]["scope"])
+    for y in rows:
+        scope.update({k:v for k,v in y["detached"]["scope"].items()
+                      if k not in ("longest_observed_chain","verified_deep_depths")})
+    scope["longest_chain_among_seeds"]=z["verified"]["longest_chain_among_seeds"]
     out={"scope":scope,"native_workers_cpu_s":sum(x["acquisition"]["cpu_s"] for x in rows),
          "successful_native_replay_workers_cpu_s":cpu,"process_peak_RSS_KiB":max(x["maxrss_process_kib"] for x in rows),
          "raw_archive_bytes":sum(x["bytes"] for x in accounts),"native_verified_boundaries":[
