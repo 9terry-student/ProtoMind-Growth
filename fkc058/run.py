@@ -59,7 +59,10 @@ def prepare(p,seed):
     pairs,stats=compare(anchor,donor,receipts(p,seed),p)
     if len(pairs)!=stats["matches"]:
         raise ValueError("input pairing does not reconcile")
-    return anchor,{"seed":seed,"donor":donor_id,"anchor_sha256":h,"donor_sha256":k,"pairs":pairs,"inputs":stats}
+    manifest={"seed":seed,"donor":donor_id,"anchor_sha256":h,"donor_sha256":k,"pairs":pairs,"inputs":stats}
+    if p.get("input_digest",{}).get(str(seed),digest(manifest))!=digest(manifest):
+        raise ValueError("prospectively paired input receipt differs")
+    return anchor,manifest
 
 
 def run(cohort,folder,seed):

@@ -1,5 +1,4 @@
 """Exactly one exposed theorem-pool pulse and explicitly bounded washout."""
-from hashlib import sha256
 from fkc047.observe import digest
 from fkc053.verify import need
 from fkc056.counterfactual import row_key
