@@ -61,6 +61,7 @@ class Study(Recorder):
         p = self.core.completed_periods + 1
         native, local = self.variant == "ERE", p in self.plan["probe_periods"]
         fork = p == self.plan["fork_period"]
+        at_fork = self.core.state_digest() if fork else None
         b = None
         if (native and local) or (fork and self.variant in ("restore", "withdraw", "matched")):
             alive = {equation(x) for x in self.core.online_theory.active_red}
@@ -75,6 +76,7 @@ class Study(Recorder):
             self.administration.append({"period": p, "removed": sorted(discard), "scope": b,
                                         "unmodified_context": original_ctx})
         response, rec = self.execute(p, "return", red, bal, kw)
+        rec["pre_expansion_digest"] = at_fork
         self.calls[p] = rec
         self.raw_history[p] = sorted(response["derivation_dag_all_proved"])
         if native and local:
@@ -97,6 +99,7 @@ class Study(Recorder):
             _, t = elapsed(self.core.step_period)
             if prefix_path is not None and p == self.plan["fork_period"] - 1:
                 data = {"checkpoint": self.core.checkpoint(), "state_digest": self.core.state_digest(),
+                        "plan_digest": digest(self.plan), "seed": self.seed,
                         "justification": self.justification, "prior": sorted(self.prior),
                         "raw_history": self.raw_history}
                 _, write = elapsed(lambda: save(prefix_path, data))
@@ -119,6 +122,7 @@ class Study(Recorder):
 
 def run(mode, destination, seed):
     plan = plan_for(mode)
+    plan_digest = digest(plan)
     if seed not in plan["seeds"]:
         raise ValueError("Seed outside registered cohort")
     path = destination / str(seed)
@@ -128,7 +132,9 @@ def run(mode, destination, seed):
         filename = path / f"{variant}.json.gz"
         if filename.exists():
             saved = load(filename)
-            if (saved["seed"], saved["variant"], saved["mode"]) != (seed, variant, mode):
+            if (saved["seed"], saved["variant"], saved["mode"], saved["plan_digest"]) != (
+                seed, variant, mode, plan_digest
+            ):
                 raise ValueError("Completed archive cannot be resumed for this run")
             continue
         if variant in ("ERE", "COH18"):
@@ -136,12 +142,14 @@ def run(mode, destination, seed):
             prefix, restore_timing = None, None
         else:
             prefix = load(prefix_path)
+            if prefix["plan_digest"] != plan_digest or prefix["seed"] != seed:
+                raise ValueError("Common checkpoint belongs to a different study")
             core, restore_timing = elapsed(lambda: ProtoMindCore.from_checkpoint(prefix["checkpoint"]))
             if core.state_digest() != prefix["state_digest"]:
                 raise ValueError("Native checkpoint was not restored exactly")
         result, timing = elapsed(lambda: Study(core, plan, variant, seed, prefix).run(
             prefix_path if variant == "ERE" else None))
-        result.update({"timing": timing, "restore_timing": restore_timing, "mode": mode,
+        result.update({"timing": timing, "restore_timing": restore_timing, "mode": mode, "plan_digest": plan_digest,
                        "parent_digest": None if prefix is None else prefix["state_digest"]})
         save(filename, result)
         print(seed, variant, "done", round(timing["cpu_s"], 3), flush=True)
