@@ -5,3 +5,5 @@ An initial exploratory pair established feasibility. Refined pilots separately b
 
 The implementer and coordinator did not enlist an additional investigator: subagent 1 ran this work as requested. **Independent mathematical verification is not a separate investigator review.** Verification checks chronological construction, actual parents and source syntax, exact returned and retained inventories, native action witnesses and independently reconstructed queue/cost boundaries. Bounded failure is not proof of mathematical independence, blanket equivalence, or a verified decision to maintain. All synthetic test constructions are isolated from all autonomous cohorts.
 
+
+Four additional exploratory acquisition snapshots are preserved, not used for confirmatory analysis: (1) initial feasibility; (2) held-domain and unresolved-context tracking; (3) exact threshold/generator capture before stale-candidate cleanup; (4) corrected cleanup before the extra registration timer. The final pilot.zip includes the timer. Intermediate snapshots are raw evidence, not promises that every intermediate code state has a separate commit.
