@@ -1,0 +1,59 @@
+# FKC-092 | Owning a review is not the same as needing its policy
+
+**A: supported.** The isolated S/K candidate ran on its own at every fourth period. All six fresh histories reproduced the prior operational combination, including when interrupted. Five naturally reassessed a different earlier joint participant and witnessed maintenance or uncertainty. **B: the narrow contribution is supported, blanket superiority is not.** In two histories the candidate used seven particular shortenings that neither control could perform at the time, with the same number of assessments as the blind control. In three histories one or both controls used shortenings the candidate could not perform. The candidate has no additional observable behavior versus the operational callback it reproduces. Keep it as a conformance reference, not a new stable release.
+
+## What belongs to whom
+
+The inherited package is v1.9.0. Its execution, endogenous proposals, certifications, revisions and learning policy are not new discoveries of this investigation. Earlier development also depended on a research-time implementation of integral steps of the review. A live edge remaining after a participant drops out cannot certify the full original proof.
+
+C is the separate package under operational/. The constructor and revision paths themselves now store ordered receipts, including repeated law roles, distinguish actual input from supporting threshold evidence, keep completed pages independent of the mutable eligibility projection, and invoke periodic review from inside the operational refresh. It autoloads neither an analyst nor a list of targets. An external report reader was not inserted into its action loop. The four-period clock, 96 assessment ceiling, candidate and proof budgets, learned-name semantics, S/K primitives, horizon, and ordinary stock revision did not change. An archived receipt does not assert the result remains applicable. A joint role is neither one-premise implication nor individual necessity.
+
+R is what was actually operated before this change: stock plus the FKC-057 repair of the 055/054 reconsideration callback, with the paired recorder. N is standalone stock. Q is the control with the same assessment procedure but no incident-based targeting: only R's per-review charge count, not its keys or results, is made available as the ceiling. N's passive recorder and C's interrupted run are checks, not additional lineages. See registry/DESIGN.md, SCOPE.md, PILOT.md and the frozen CONFIRMATORY.json. Two disjoint calibration histories are excluded from the six votes.
+
+## A | Evidence of ownership and scope
+
+Each 48-period history had 12 reviews. C ran in separate Python processes without the research import root, callback, monitor or audit sink. Every one of 72 review images agreed with R on stable state, actual feedback, eligibility and nonclock assessment evidence. The separate interruption run made 144 exact restores, at the reviews and halfway between them. The passive stock observer agreed with unassisted N. All 216 observed review traces across R, Q and N's passive counterpart were independently checked against their own histories, including proof formation, revision, mathematical validity, ordering and application results. This is separate verification code, not a second investigator.
+
+| Seed | Formation events | Multiple parents | Earlier joint record not intact as live edge at end | Fresh direct referrals, links / distinct tick-targets | C visits / unresolved / final deferred |
+|---|---:|---:|---:|---:|---:|
+|92101|1,102|602|373|2 / 1|666 / 556 / 375|
+|92113|539|89|49|4 / 4|297 / 260 / 0|
+|92123|761|232|170|3 / 3|727 / 645 / 44|
+|92131|877|319|228|2 / 2|838 / 741 / 161|
+|92143|878|240|115|0 / 0|646 / 597 / 93|
+|92153|852|279|106|7 / 5|607 / 502 / 148|
+
+The third numeric column counts distinct (child, ordered parent list) within history, not events. Of 5,009 formation events, 1,761 involved two or more distinct law parents. Already at formation 1,168 were not intact in the live projection, 483 of them even though the child was held. Every historical page nevertheless matched the observed events, including those with retired children. At exit, 99 distinct joint records had dormant children. No historical projection was promoted into an unwitnessed proof: the one read-only legacy migration test per cohort labeled the available edges as routing only (3,481 at P324, 845 at P364); neither ran a learning step. Twelve corruption controls and two invalid schedules were rejected.
+
+The stringent fresh criterion excludes a participant already owed a reassessment, already in uncertainty, or itself changed by native revision. All 18 fresh direct links across 15 distinct tick-targets came from earlier joint records. Fourteen links led to a maintenance or unresolved decision, three to a short-proof deletion and one to deactivation. For example in 92113 P12, receipt 73 (zero-based) formed (27,(0,19)) == 0 from three ordered parents. At P20 stock deleted one parent, ((5,0),x) == (0,19). Its co-parent ((4,5),x) == x was genuinely brought back to review and maintained as a shortcut. No rule forced maintenance. Seed 92143 did not meet the fresh-link test.
+
+Across all previous participants, 60 distinct (seed,tick,target) cases were outside the initial incident closure, including 28 outside the initial queue after carried obligations. The exploratory audit in retrospective/eligibility.py found an actual stock decision about the target at that review in all 28. None showed an old changed key and target held at every review boundary since the receipt. This does not establish universal coverage. It does prevent interpreting those 28 alone as cases of unexamined knowledge or justifying indiscriminate propagation through retired nodes.
+
+## B | An operation, not just an inventory difference
+
+All 72 comparisons had the same ordered vocabulary meanings across arms. R and Q spent identical visit counts at every review. Every successful recorded shortening was checked at the preceding snapshot. Multiple steps and other paths count as coverage. An exclusion requires a finite forward-closed set omitting the exact requested target, verified independently and without the reduction index. No comparison was left open. These are directed reductions, not unrestricted equality or the S/K computations themselves.
+
+| Seed | C, N, Q successful rows | C outside both N and Q | N outside C | Q outside C |
+|---|---:|---:|---:|---:|
+|92101|321, 317, 317|4|0|0|
+|92113|141, 141, 141|0|0|0|
+|92123|395, 395, 395|0|0|0|
+|92131|419, 421, 419|0|5|0|
+|92143|689, 727, 745|3|4|5|
+|92153|626, 556, 626|0|4|0|
+
+Of 2,591 C rows, 14 were outside N and eight outside Q; the intersection is seven, not 22. N and Q had 2,557 and 2,643 rows respectively. The reverse columns compare one control with C and may overlap; they cannot be subtracted from C's intersection to make a score. The secondary open-generator check found differences in both directions too: 281 C arrows outside N and 251 N arrows outside C; 110 C arrows outside Q and 71 Q arrows outside C, counting generator-review instances, not unique meanings. The controls' equal visits are not equal computational cost.
+
+**An acquired identity used sooner.** In 92101, P28 extraction supplied 28 ((4 11) x) = x. Its supplemental status remained unresolved at P28 and P32. At P36 a focused modification used u ((4 11) v) = (20 u) v as the second premise, substituting u = 28 and v = x. The resulting (20 28) x = x was certified and active. P38 actually shortened 22 ((20 28) (28 29)) to 22 (28 29). Neither control could even take a first reducing step on that source. Both controls then formed the same open identity by critical-pair expansion at P40 with the same two parents. The candidate's target was already on the uncertainty list, so this example is not a proof of a uniquely necessary new historical referral. It shows earlier functional use under the policy, not permanent exclusion.
+
+**A reciprocal failure.** In 92153 at P16 the candidate deleted (7 (6 x)) y = x. Its valid two-step proof used the balanced ((5 7) x) = 7 (6 x) backwards inside the source, then ((5 7) x) y = x. The first move is unavailable to the reducing-only online engine. N actually shortened (7 (6 24)) 1 to 24 at P23 and (7 (6 34)) 26 to 34 at P31. C lacked both routes even though it returned the same values on those inputs in those periods. A disjoint pilot had a related loss, not counted here. An equational replacement is not generally a replacement of what a rule does.
+
+**Post hoc value check.** In the seven C-only rows that gives 14 comparator cases. Eight yielded the same value in the same period by other means, two yielded it earlier (N at P44 before C at P45), and four lacked that operand pair in the comparator's finite log. Of the 18 reciprocal comparator cases, 14 yielded the same value in the same period, one later, and three lacked the pair. The archive also records one-sided contrasts outside the seven. Operand matching uses canonical local keys and independent closed computations, never equality of numeric names alone. No observation of the same pair is not evidence of inability. Neither a new meaning nor an overall developmental advantage is demonstrated by these seven actions.
+
+## Costs and decision
+
+Summed over the six mature histories, C, N, R, Q took respectively 89.99, 65.56, 90.88, 92.11 process seconds in period steps and 183.86, 103.69, 164.58, 178.26 in the full workers including their different snapshot and audit work. C and N are the uninstrumented comparison. C used about 37% more step CPU than N. N's passive copy and the interruption test cost 147.46 and 458.17 full worker CPU seconds. Separate mathematical and implementation checking cost 357.75. Neither instrumentation nor unequal snapshots support a speed ranking against R. The maximum full acquisition worker footprint was 527,520 KiB, the maximum verifier footprint 760,624 KiB, the single legacy read-only seam 927,224 KiB and 21.49 CPU seconds. Exact per-worker elapsed costs, handoff digests, primitive allocation counters, stops, pilot costs and all raw evidence are in results/. Two post hoc mature reports added about 23 elapsed seconds; inspection and storage transport are not model compute.
+
+C and Q each assessed 3,781 targets (including repeated obligations). C had 3,301 bounded unresolved, 383 maintained, 27 modified, 56 deleted, 14 deactivated. Its terminal deferred queue summed to 821 and final uncertainty entries to 882; these sets need not be disjoint. Q had 3,240 unresolved, 1,314 deferred, 1,115 uncertainty entries. Neither had a full-context cache hit. C used 6,477,635 execution allocations, N 6,476,418 and Q 6,476,557. Storage matters: the six final C checkpoints occupied 22,776,180 canonical bytes including 3,581,602 for historical pages; reference state plus compact side state 19,192,234 and stock N 18,788,830. No claim of indefinite storage sufficiency.
+
+**Decision.** Freeze this candidate for comparisons. No promotion or extra policy tuning follows from these mixed results. A future retention change should be judged on a substantive later capability, not a demand that every arrow be immortal. The next unresolved dependency is whether the system can choose a subsequent experience because of the content of an unsettled hypothesis it actually produced. The survival policy samples stack actions from prior successful trajectories and consults reducing laws after an operation is selected; it has no direct query path from pending hypotheses to that action choice. Unresolved redundancy is not uncertainty about whether a theorem is true. The two should never be conflated. Keep the minimal S/K comparison unchanged, separate controlled research from native behavior, and keep alternative foundations and heterogeneous integration outside this run.
