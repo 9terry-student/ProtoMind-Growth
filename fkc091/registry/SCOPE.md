@@ -1,0 +1,35 @@
+# FKC-091 | Can actual new values require multiple uses of learned knowledge?
+
+## Registered questions
+
+H1 (room for another application): in at least two of six histories, the next interval supplies at least one mathematically new value with a verified receipt tree of **at most four leaves at birth**, not beta-eta equivalent to any four-leaf-or-smaller tree with at most one use of any one earlier promoted name. The control also receives every pure S/K tree through five leaves. Vote only with a positive conservative lower bound. The extra leaf is enough to combine such a short representation with an atom within the existing horizon. This is room to try, not proof that the application will be attempted, accepted or retained.
+
+H2 (full horizon): take the distinct union of the histories' qualifying new values at **up to five leaves**, and compare against five-leaf-or-shorter trees with at most one use of any single promoted meaning from **any of the six earlier histories**, not just its own. Require a positive conservative lower bound for the pool and also after omitting each individual history's observations in turn, retaining all six comparison alphabets. This rules out attribution of every genuine exclusion to just one history.
+
+The two tests are distinct. Positive H1 need not mean positive H2. In either comparator all primitive-only expressions are free of learned occurrences. A single learned leaf can participate in arbitrarily many internal beta reductions and duplications. We are counting occurrences in a short expression, not different learned functions, proof obligations, computation time or activation of particular revision routines. Both tests are existential, with no probabilistic independence assumption and no substitution of an easier group after exposure.
+
+## Boundaries
+
+Calibration 54001 and 54007 P320→324 cannot contribute to the six mature histories 54101, 54113, 54121, 54133, 54139, 54151 P360→364. Bind the exact latest states in OPENING.md through the latest paired checkpoint and compact first-proof ledger with its last trace appended. Do not replay prior experiments. Use four periods of 22,500 allocations each, one review with at most 96 supplemental visits. Keep the unchanged pure S/K Core, the 057 repair of the 055 path with 054 additional review after stock revision and 072 observation. Neither the test nor its comparison program is available to learning. Replay every new interval exactly and check the new successful feedback with the inherited direct and 087 congruence checks.
+
+Freeze this protocol, the source hashes, disjoint calibration results, limits and controls before computing any mature catalogue. Commit a second complete snapshot of those comparison catalogues before any mature execution. No eligibility decisions based on pilot or mature result size.
+
+## First compute the control languages
+
+Verify the actual horizon of nine actions, two primitive actions, distinct promoted vocabulary, earlier origins and exact prior meanings using both the primitive machine and term DAG. Treat the earlier recorded actions as the fixed vocabulary in all later assessments; any change breaks the intended comparison. Bind the count and digest of the *entire* earlier closed meaning inventory for the later novelty judgment.
+
+See ALGEBRA.md. At each size 1,...,5 split by number of promoted occurrences, 0 or 1. Enumerate all binary application trees by recurrence, independently compare a second enumeration of all valid stack bit strings and assignments. Check exact Catalan counts and syntax multiplicities for each resolved form and residual. For each application attempt the bounded beta-eta referee (4,500 traversal units), followed when resolved by independent beta-eta normalization (6,000 contractions and recursion limits). If either is bounded, retain the exact unreduced application of the represented children, including in every possible larger context. Do not ignore divergent subtrees. Compare all trusted positive normal forms and use unambiguous de Bruijn syntax. Keep exact unresolved terms. Pool over distinct meanings, not raw entity IDs. Since at most one occurrence is allowed, the union of the local languages is the full pooled language.
+
+## Then observe the system's new values
+
+Read all raw application rows newly recorded during the interval and account for every new entity. Its first result must have the same ordered operands as its stored formation pair and the same period as its birth. Require a prior-free new ID and a beta-eta meaning absent from **every earlier stored closed key** in this history. Distinctness uses the complete normal form, never just the identifier or a hash. Deduplicate separately in each local and pooled bound.
+
+For the two operands of its first formation use all earlier successful receipt rows, including rows from the current interval before this birth. Determine each operand's smallest available representation from the earlier actions by ordinary binary application, capped at five leaves. The tree is available in the prefix, not necessarily the original path by which the learner produced a cached ID. In particular an older cache edge can be used with an alternative representation of its input that became available later, but still strictly before the target. Do not use future shortening to change the birth budget. The final root is always the actual fresh receipt. Its leaf count is the sum of the two available operand costs. Preserve all births, including missing short paths and unresolved checks.
+
+Independently compare chronological relaxation with a minimax calculation of earliest prefix availability at each exact leaf count. Verify each credited tree edge against the actual ledger and independently via primitive expansion from the stored construction DAG (lazy 25,000 units), the closed key and lambda normalization (100,000 traversal units and the separate 6,000-contraction check). Unresolved tests do not add observed values. Integrity failures, inconsistent complete readings, broken chronology, altered inputs, missing syntax coverage or changed candidates block a complete judgment.
+
+## Decision and descriptions
+
+For each population subtract the number of **distinct unresolved control residuals** from the number of distinct verified new values outside the resolved control set. Floor at zero. A residual can cover at most one distinct normal form, even under unbounded evaluation. Limits cannot create positive evidence. A zero bound is inconclusive, not proof of control coverage. The omitting-one-history rule in H2 uses set differences and an independent multiplicity check.
+
+Report values by receipt size, three-leaf exact examples only if no control uncertainty for that size, the local full-horizon bounds, terminal shortening, and actual later use as an input in any newly recorded row of a **strictly later period** within this interval. Separate attempts, successful rows, independent checks, and births with no following period. This is not complete telemetry about cache reads. These comparisons, including any application headroom or lack of observed reuse, add no votes.
