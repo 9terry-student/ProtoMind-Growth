@@ -1,0 +1,3 @@
+# Separate calibration histories only
+
+The analytic lead came from 54007 at P296. Use both disjoint calibration histories at the latest P300 seam, never as votes, and continue them once to P304. Reuse the signed terminal graph for these states from FKC-085. Test a literal center AU and two side pairs sharing either B or V as well, so there can be only three semantic stabilizing transformations. A distinction must survive on the same named ground marker at every length. Confirm with two independently implemented tests of compositional factorization and of word choice, plus actual pure S/K normalizations. Verify syntactic freshness and the stronger missing-factor obstruction separately. Keep the fixed controls and no-target learning trajectory unchanged.
