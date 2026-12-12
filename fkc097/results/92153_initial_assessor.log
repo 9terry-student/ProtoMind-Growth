@@ -1,0 +1,71 @@
+START 2026-12-12T16:48:07.270331459Z
+F 92153 128 {'cpu_s': 140.885668638, 'wall_s': 140.94403058700118, 'peak_kib': 615708, 'period_cpu_s': 23.990957106}
+X 92153 128 {'cpu_s': 141.770738663, 'wall_s': 141.8033495599957, 'peak_kib': 626324, 'period_cpu_s': 23.964686732000004}
+T 92153 128 {'cpu_s': 135.963463885, 'wall_s': 135.97713053500047, 'peak_kib': 614308, 'period_cpu_s': 23.194301131999996}
+SEALED 92153 4676629 a26b9f43d243c1bc40aa70e1ccd1ad0815bb0800c69d3cb35a8cfddda9a13a01
+ORIGINAL 2026-12-12T16:55:16.964363341Z
+RECONSTRUCTED 92153 F 16 34 121.47675802900001 1088256
+RECONSTRUCTED 92153 X 16 34 121.741934814 1086272
+RECONSTRUCTED 92153 T 0 27 121.743542451 1088468
+REPLAY 2026-12-12T17:01:39.708622082Z
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "fkc097/verify.py", line 58, in <module>
+    coupled(p,x.home,x.seed)
+    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "fkc097/verify.py", line 29, in coupled
+    outcome=assess(p,cp,docs,aud)
+  File "fkc097/score.py", line 398, in assess
+    report[m]=summarize_arm(p,old,v,audits[m])
+              ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "fkc097/score.py", line 82, in summarize_arm
+    uses=used(old,doc,verified)
+  File "fkc097/score.py", line 51, in used
+    for j in ls|rs|{i}:check(j)
+                       ~~~~~^^^
+  File "fkc097/score.py", line 30, in check
+    _,a,b,c=closed_receipt(ld,i,closed)
+            ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "fkc070/bank.py", line 33, in closed_receipt
+    need(b is not None and L.norm(('A',closed(f),closed(a)))==closed(b),'recorded closed application failed independent proof')
+                           ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "fkc053/lambda_check.py", line 53, in norm
+    return normal(t)
+  File "fkc053/lambda_check.py", line 43, in normal
+    x=head(x)
+  File "fkc053/lambda_check.py", line 40, in head
+    return head(plug(l[1],x[2]))
+  File "fkc053/lambda_check.py", line 40, in head
+    return head(plug(l[1],x[2]))
+  File "fkc053/lambda_check.py", line 40, in head
+    return head(plug(l[1],x[2]))
+  [Previous line repeated 2 more times]
+  File "fkc053/lambda_check.py", line 37, in head
+    l=head(x[1])
+  File "fkc053/lambda_check.py", line 40, in head
+    return head(plug(l[1],x[2]))
+  File "fkc053/lambda_check.py", line 37, in head
+    l=head(x[1])
+  File "fkc053/lambda_check.py", line 40, in head
+    return head(plug(l[1],x[2]))
+  File "fkc053/lambda_check.py", line 40, in head
+    return head(plug(l[1],x[2]))
+  File "fkc053/lambda_check.py", line 40, in head
+    return head(plug(l[1],x[2]))
+  [Previous line repeated 2 more times]
+  File "fkc053/lambda_check.py", line 37, in head
+    l=head(x[1])
+  File "fkc053/lambda_check.py", line 40, in head
+    return head(plug(l[1],x[2]))
+  File "fkc053/lambda_check.py", line 40, in head
+    return head(plug(l[1],x[2]))
+  File "fkc053/lambda_check.py", line 37, in head
+    l=head(x[1])
+  File "fkc053/lambda_check.py", line 39, in head
+    tick()
+    ~~~~^^
+  File "fkc053/lambda_check.py", line 33, in tick
+    assert budget>0,"independent lambda bound reached"
+           ^^^^^^^^
+AssertionError: independent lambda bound reached
