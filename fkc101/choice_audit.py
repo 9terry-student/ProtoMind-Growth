@@ -373,7 +373,9 @@ def extend_candidates(c,when,meta,prior):
 def visited_before(old):
     # Only the earlier turnover and support-neutral intervals defer all displayed items.
     recalled=set()
-    while old["header"]["scheme"] in ("contrast-of-grounded-hypotheses.1","independent-open-results.1","observed-bindings.1"):
+    for scheme,mode in (("self-restriction.1","R"),("observed-bindings.1","A"),
+                        ("independent-open-results.1","P"),("contrast-of-grounded-hypotheses.1","F")):
+        need((old["header"]["scheme"],old["header"]["mode"])==(scheme,mode),"foreign lineage")
         recalled.update(k for pg in old["pages"]for k in pg["search"]["displayed"])
         old=old["prior"]
     need(old["header"]["mode"]=="T","not the registered exploration lineage")
