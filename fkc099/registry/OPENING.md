@@ -1,0 +1,9 @@
+# FKC-099 | Can its own unnamed results reveal an overgeneralization?
+
+Exact parent 1c92757c7fee4260540fc7cc583d5dd7a87f8500.
+
+P could ask whether two unseen returns would agree. It acquired ten such predicted values and demonstrated a real composition history, yet a control recovered the same law and the other proof could already be reached by an earlier balanced equation in reverse. Four of six histories never selected a full pair schedule. This is not a mandate for denser sampling. There is a distinct, demonstrable operational blind spot: the deliberate assignment vocabulary is confined to the promoted actions even when the system itself has already constructed thousands of other values. Earlier evaluator-only failures outside the promoted domain do not establish a native correction.
+
+Can earlier results without an action name themselves be used to try to refute tentative generalizations? Test recorded applications producing an unnamed object against recorded applications of matched depth and shape producing a named object. Give both the same prior evidence, available slots, histories of exclusion and search, disallow preexisting empirical conflicts and external selections. Separate opportunity from obtaining a new negative result, from whether every named input would agree, from a local control and from later independently recorded qualification. The native learner owns the trials, execution, proofs and periodic revision. No given conjecture, counterexample, result, conditional restriction or new primitive.
+
+Use the exact P/P144 histories (P/P72 for the disjoint pilots), alongside the unchanged earlier P operating reference. Stable Core 1.9.0 and prior branches stay untouched. Preserve the same pure S/K environment and the arity and horizon caps. Private registration readback precedes all new confirmatory observations. No cross-system input, publication or paid compute.
