@@ -1,0 +1,5 @@
+# Disjoint pilot targets
+
+Before any new P285 observations, enumerate bounded cross-age structural overlaps in the P284 online set. One input must have had its first proof at the boundary. Limit both parent left sides to seven nodes, both first branch values to ten nodes, continuation by fixed existing priority to eight steps each side. Distinguish unresolved, closed and already joined cases; retain all genuine divergent open witnesses. Pilot checks can inform details of the prospective registration, not change the prior observations.
+
+Tentative H1: in at least two of six future mature histories there is a retained earlier fork, both old source paths intact, one old sink now reaching the other in one priority step with a first-ever exact online law while the other stays a sink. H2: same, with actual ordered expansion parents corresponding to the registered earlier overlap and a direct or one-revision connection. Separate diagnostic of existing explicit balanced equality and later evidence, plus substitutions on old named inputs. Freeze before mature tables and future exposure. Any analogues in disjoint pilots do not count.
