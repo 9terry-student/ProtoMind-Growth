@@ -44,12 +44,17 @@ def run(p,root,s):
     if not bank.is_file():
         raise ValueError("prior transport certificate bank was not sealed before the future horizon")
     data=json.loads(bank.read_bytes()); reg=ROOT/"registry"/(p['cohort'].upper()+'.json')
-    if data['registry_sha256']!=checksum(reg):
-        raise ValueError("prospective bank has different registry")
+    prior=ROOT/"results"/f"{p['cohort']}_prior_certification.json"
+    if data['registry_sha256']!=checksum(reg) or not prior.is_file():
+        raise ValueError("prospective bank or independent proof report was not sealed before future execution")
+    evidence=json.loads(prior.read_bytes())
+    if evidence['transport_bank_sha256']!=checksum(bank) or evidence['status']!='PASSED':
+        raise ValueError("mislabeled prior proof certification")
     if p['cohort']=='confirmatory':
-        blob=subprocess.check_output(['git','show',f'HEAD:{bank.relative_to(ROOT.parent)}'],cwd=ROOT.parent)
-        if blob!=bank.read_bytes():
-            raise ValueError("mature transport bank was not committed before future execution")
+        for f in (bank,prior):
+            blob=subprocess.check_output(['git','show',f'HEAD:{f.relative_to(ROOT.parent)}'],cwd=ROOT.parent)
+            if blob!=f.read_bytes():
+                raise ValueError("mature transport proof evidence was not committed before future execution")
     origin,h=operational(p,s)
     ident={"cohort":p["cohort"],"seed":s,"plan_digest":digest(p),"fkc070_checkpoint_sha256":h}
     folder=root/str(s);folder.mkdir(parents=True,exist_ok=True)
