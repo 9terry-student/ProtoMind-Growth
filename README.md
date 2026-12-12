@@ -1,10 +1,12 @@
 # ProtoMind-Growth
 
-**Cold-start autonomous knowledge formation, causal understanding, and Future Knowledge Construction (FKC)**
+**경험에서 지식을 형성하고, 그 지식으로 다음 지식을 구성하는 연구 (Future Knowledge Construction, FKC)**
 
-정답 개념·과학 이론·표현 좌표를 미리 학습시키는 대신, 제한된 기초 능력과 직접 경험으로 세계를 탐구하고, 내부 지식을 형성·검증·수정하며, 그 지식으로 이후의 학습 능력 자체를 발전시키는 지능을 연구한다. 내부 세계 이해 과정의 관찰 가능성, 인과적 기여, 반증 가능성을 핵심으로 삼는다.
+*Knowledge is not given. It is discovered.*
 
-> **연구 현황 기준: 2026-12-05 KST.** 최신 확인 게시물은 FKC-013(12월 5일 KST)이다. 이 README는 연구 브랜치와 증거의 지도이며, 단일 통합 모델의 출시 또는 범용 자율 지능의 달성을 의미하지 않는다. 연구별 판정과 정보 경계를 원문대로 유지한다.
+ProtoMind-Growth는 정답이나 목표 법칙을 미리 주는 대신, 제한된 기초 연산과 직접 경험에서 내부 지식이 어떻게 생기고 바뀌는지 연구한다. 새로 얻은 지식이 다음 질문, 증명, 실행에 실제로 어떤 역할을 했는지 기록하고 검증한다. 모델은 그 과정을 가능하게 하는 수단이고, 발전의 대상은 지식이다.
+
+> **공개 자료 확인: 2026-12-13 KST.** 공개된 FKC 계보에서 확인한 최신 단계는 [FKC-081](https://github.com/9terry-student/ProtoMind-Growth/blob/696d368c34afa715ab9d35a9074f65e53e7c13a4/fkc081/RESULTS_KO.md)이다. 이 문서는 공개 검증 기록을 정리한다. 진행 중인 다른 실험의 결과나 통합 모델 출시, 범용 자율 지능의 달성을 뜻하지 않는다.
 
 ## 1. 연구 목표
 
@@ -14,6 +16,8 @@
 - **Future Knowledge Construction:** 축적한 지식으로 미경험 지식을 더 정확하고 효율적으로 구성할 수 있는지 측정한다. 단순 전이·압축·추론 속도 개선과 학습 능력 자체의 지속적 발전을 구별한다.
 - **Mechanistic interpretability:** 내부 표현과 상태를 실제로 차단·교체·복원하여 행동 및 학습에서의 인과적 역할을 검증한다. 구조의 분리나 설명문 자체는 해석 가능성의 증거가 아니다.
 
+안정적인 Core는 보존하고, 그 위에서 지식이 쌓이고 재사용되는 과정을 먼저 관찰한다. Core의 한계가 실험으로 확인될 때만 변경을 별도 연구로 검토한다.
+
 개념적 목표 루프 (통합 구현 완료를 뜻하지 않음):
 
 ```text
@@ -22,12 +26,15 @@
 새 지식 구성 ← 재사용·학습 능력 평가 ← 지식 형성·반증·개정
 ```
 
-## 2. 최신 연구 지도
+## 2. 공개 연구 지도
 
 아래 링크는 변경 가능한 브랜치 이름 대신 확인한 커밋의 증거 파일에 고정했다. 별도의 공식 확인 계약이나 독립 평가가 없는 DEV 결과는 확증으로 승격하지 않는다.
 
-| 연구 계열 / 최신 확인 단계 | 현재 증거 | 중요한 한계 | 근거 |
+| 연구 계열 / 공개 대표 단계 | 관찰한 것 | 중요한 한계 | 근거 |
 |---|---|---|---|
+| **FKC-081 — 증명과 실행 규칙** | 기존 방향 규칙으로는 시작할 수 없던 일부 식에 대해 새 규칙이 한 단계 처리를 제공했다. | 두 가설 모두 5개 중 1개 계보만 충족해 사전 기준인 2개에 미달했다. 새 함수의 발견이나 자발적 사용을 보인 것은 아니다. | [결과](https://github.com/9terry-student/ProtoMind-Growth/blob/696d368c34afa715ab9d35a9074f65e53e7c13a4/fkc081/RESULTS_KO.md) |
+| **FKC-073 — 지식이 만든 근거와 추상화** | 이미 얻은 정리가 낳은 실제 근거를 써서 6개 계보 중 5개에서 새 추상화 38개가 검증 기준을 넘었다. | 종료까지 활성 상태인 추상화는 1개. 후보의 최초 생성이나 다른 경로의 불가능성과는 구분한다. | [결과](https://github.com/9terry-student/ProtoMind-Growth/blob/48a77d16c498bcfb5f04c18a29c6193a23e9bed2/fkc073/RESULTS_KO.md) |
+| **FKC-059 — 수정 범위의 합성** | 각각은 실패한 두 변환을 올바른 순서로 합쳐 6개 계보에서 유효한 식 166건을 확인했다. 139건은 이전 기록에 없었다. | 순서를 뒤집으면 반례가 있다. 별도 구성기의 검증 결과이며 Core가 그 범위를 자동으로 찾아 저장한 것은 아니다. | [결과](https://github.com/9terry-student/ProtoMind-Growth/blob/587e1d654f440b535356e3ec4c8c396bbdddecab/fkc059/RESULTS_KO.md) |
 | **FKC-013 — 조건부 지식** (12/05 KST) | 미경험 연산자 전이 기준 3/3 계보 충족; 고정 시험 수 기준 탐색 순서 개선 2/3 | 충분조건은 아님. 전체 탐색의 최종 사실 수 동일, 비용 우위 실패 | [결과](https://github.com/9terry-student/ProtoMind-Growth/blob/57f676a9d5727f05c51ddb89bf5e930c6407cc85/fkc013/RESULTS.md) · [상태](https://github.com/9terry-student/ProtoMind-Growth/blob/57f676a9d5727f05c51ddb89bf5e930c6407cc85/fkc013/EXECUTION_STATE.md) |
 | **FKC-002 R1** (12/04) | 이론 압축 20–50배, 정체 진단 및 일부 완비화 인증; R1 탐색 지속으로 표본 결정 능력 개선 5/6 | 재사용에 의한 후속 발견 능력 향상 미지지; R1 탐색적이며 인증 손실 사례 | [종합 판정](https://github.com/9terry-student/ProtoMind-Growth/blob/069cc93fc4d59ed3e2adc645221d0db637022f09/fkc002/docs/06_판정_및_연구질문.md) · [R1 결과](https://github.com/9terry-student/ProtoMind-Growth/blob/069cc93fc4d59ed3e2adc645221d0db637022f09/fkc002/results/followup_r1.md) |
 | **NOUS-JEPA P1ST-004** (12/03) | 자기 경험 응답 은행의 새 연산 전이 KILL-REP PASS; 비용 회수 KILL-REC 주 INCONCLUSIVE, 후속 PASS | 저차원·재사용에 유리한 블라인드 세계; 후속 PASS 증거력 낮음. 편입 이득·자율 발견·생애 간 성장 미입증 | [최종 보고](https://github.com/9terry-student/ProtoMind-Growth/blob/52017f61d8f4309499547214c43f194ce8eaa87a/mixdog_phase1_single_tool_004/docs/06_P1ST004_FINAL_REPORT_KO.md) |
@@ -40,11 +47,13 @@
 | **AI-Edison / WDG-01c16** | 감각이 다른 세계에서 이전 가중치의 실제 행동 기여 DEV 지지, Primary/Replay 40/40 일치 | 동일 예산 공동 우월성 및 비공통 세계 검증 선택 반증; 공식 WDG-01c 미준비 | [WDG 결과](https://github.com/9terry-student/ProtoMind-Growth/blob/79e43aa4ce486811ac85e1899b2ed99ec01d3491/wdg_c16/REPORT_KO.md) |
 | **Track B v0.10.10** (11/23) | 비대각 기본 전이 학습으로 오차·거짓 관계 승인 감소; 실제 거짓 관계 제거로 일부 계획 실패 구제 | 독립 확인 시드 미추출. 계획 일반화·원본 비열등성 미확증 | [v0.10.10 보고](https://github.com/9terry-student/ProtoMind-Growth/blob/e21fa5bb02816df5dd2ea6eb4d9927078783ddac/docs/TRACK_B_V0_10_10_REPORT_KO.md) |
 
-### FKC: 가장 최근의 연구 진전
+### FKC: 공개 실험을 읽는 법
 
-FKC-001~013은 유한 대수에서 검증 가능한 법칙과 도구의 생성, 이론 조직, 표현, 관계, 탐색 및 지식의 재사용을 연구한 계보이다. [전체 단계별 기록](https://github.com/9terry-student/ProtoMind-Growth/blob/57f676a9d5727f05c51ddb89bf5e930c6407cc85/README.md#future-knowledge-construction)에서 이전 부정적 결과까지 추적할 수 있다.
+FKC-001~013의 공개 초기 계보는 유한 대수에서 법칙과 도구를 구성하고, 근거가 부족하면 유보하며, 조건부 지식을 새 입력에 쓰는 문제를 다뤘다. [초기 단계별 기록](https://github.com/9terry-student/ProtoMind-Growth/blob/57f676a9d5727f05c51ddb89bf5e930c6407cc85/README.md#future-knowledge-construction)에는 성공과 실패가 함께 남아 있다.
 
-FKC-013은 성공·실패 사례로 연산자 역할에 대한 실행 가능한 조건을 구성했다. 독립적으로 생성한 미경험 필수 삼항 연산자 패널에서 조건의 정밀도는 세 계보에서 각각 **56.4%, 63.1%, 48.2%**였고, 같은 예측 수의 빈도 기준선은 **34.5%, 35.5%, 31.3%**였다. 실패 사례를 포함한 조건이 선택적으로 유용했지만, 대부분의 후보에는 유보했고 거짓 주장도 남았다. 새 탐색의 첫 48개 시험에서는 21/41/41개를 확인해 빈도 기준선의 15/41/30개와 비교했다. 전체 탐색을 끝내면 같은 사실 집합을 얻었으며 조건군의 CPU 비용이 더 컸다. 그러므로 **조건부 지식의 구성·전이·탐색 활용은 지지되지만 지식 축적에 의한 일반적인 발견 능력이나 비용 효율의 성장까지 입증된 것은 아니다.**
+이후 공개된 순수 S/K 계열은 기존 변환을 합성하는 방법([FKC-059](https://github.com/9terry-student/ProtoMind-Growth/blob/587e1d654f440b535356e3ec4c8c396bbdddecab/fkc059/RESULTS_KO.md)), 이전 정리가 낳은 경험을 새 추상화의 근거로 쓰는 과정([FKC-073](https://github.com/9terry-student/ProtoMind-Growth/blob/48a77d16c498bcfb5f04c18a29c6193a23e9bed2/fkc073/RESULTS_KO.md)), 이미 증명 가능한 식을 바로 실행할 수 있는 규칙으로 만드는 과정([FKC-081](https://github.com/9terry-student/ProtoMind-Growth/blob/696d368c34afa715ab9d35a9074f65e53e7c13a4/fkc081/RESULTS_KO.md))을 구분해 검증했다. 같은 함수를 다른 형태로 처리한 사례는 새 함수 발견으로 세지 않으며, 후보를 만들었다는 사실과 실제 전개·행동에서 재사용했다는 기록도 따로 판단한다.
+
+공개 자료는 실험별 조건과 한계를 함께 읽어야 한다. 순수 S/K 기반이라고 해서 후보 생성·개정 절차나 검증 조건까지 외부 설계 없이 정해졌다는 뜻은 아니다. 범용 지능이나 지속적 지식 성장의 입증, 새 안정 Core의 출시를 주장하지 않는다.
 
 ### 통합 방향: OMEGA / ASTRA / NOUS
 
@@ -54,9 +63,9 @@ ASTRA의 기존 A3 과학 실패, Stage 0b HOLD, R4-1 공동 실패 및 R4-2 HOL
 
 ## 3. 공식 운영 상태와 과학 판정
 
-[공식 통합 상태](https://github.com/9terry-student/ProtoMind-Growth/blob/infrastructure/project-research-status/PROJECT_STATUS_LATEST.md) · [Drive 사본](https://docs.google.com/document/d/1HEJC9ignpM7YKyMJ5yDWP__i_UTiL2ZE/edit) · [교차 증거 및 조회 규칙](https://github.com/9terry-student/ProtoMind-Growth/tree/infrastructure/project-research-status)
+[공개 통합 상태 스냅샷](https://github.com/9terry-student/ProtoMind-Growth/blob/e5395438fa2d16a392ae69846eb45529c098937d/PROJECT_STATUS_LATEST.md) · [공개 상태 자료와 조회 규칙](https://github.com/9terry-student/ProtoMind-Growth/tree/e5395438fa2d16a392ae69846eb45529c098937d)
 
-통합 상태 문서의 마지막 수집은 2026-12-01 11:19 KST이다. 해당 수집기는 초기 네 연구 스트림을 대상으로 하므로 위 최신 연구 지도와 병행해서 읽어야 한다.
+위 상태 스냅샷의 수집 시각은 2026-12-12 12:39 KST이다. 초기 네 연구 스트림의 기록이므로 FKC 계보의 최신 결과를 대신하지 않는다.
 
 | 공식 스트림 | 마지막 확인된 상태 |
 |---|---|
@@ -96,11 +105,11 @@ ASTRA의 기존 A3 과학 실패, Stage 0b HOLD, R4-1 공동 실패 및 R4-2 HOL
 ## 6. 저장소 이용과 증거 규율
 
 - `main`: 장기 연구 안내 및 초기 문서. 각 최신 연구는 독립 브랜치의 동결 커밋과 증거 원장을 참조한다. 이 README 갱신은 연구 코드의 병합이나 재실행을 수반하지 않는다.
-- [전체 브랜치](https://github.com/9terry-student/ProtoMind-Growth/branches): 연구별 구현과 실험 기록. FKC 최신 계보는 [FKC-013](https://github.com/9terry-student/ProtoMind-Growth/tree/research/protomind-fkc-013-conditional-knowledge), 통합 기반 지능 계보는 [protomind-next](https://github.com/9terry-student/ProtoMind-Growth/tree/research/protomind-next).
-- Google Drive: [초기 Track A](https://drive.google.com/drive/folders/1_oNITQkQr-flj0yheywvdHAFY6eDdO0R) · [초기 Track B](https://drive.google.com/drive/folders/1h26OEu_xXRcRhk0FsQLwY2xrhwGu8PQ6) · [FKC-001](https://drive.google.com/drive/folders/1-eXFnKXqyujQ4Yv3BktZE96h0L9K186I) · [FKC-002](https://drive.google.com/drive/folders/1g4NAU5YaebJ2p0QDIBC0Rbm46ej6mKx5) · [P1ST-004](https://drive.google.com/drive/folders/1dOIy0qQjpucksUHua_fSNGHqleriuwPC). 나머지 아카이브는 각 연구 보고서·게시 영수증을 참조한다.
+- [전체 브랜치](https://github.com/9terry-student/ProtoMind-Growth/branches): 공개 연구별 구현과 실험 기록. [공개 FKC-081 실험 기록](https://github.com/9terry-student/ProtoMind-Growth/tree/696d368c34afa715ab9d35a9074f65e53e7c13a4/fkc081)과 [통합 기반 지능의 공개 기록](https://github.com/9terry-student/ProtoMind-Growth/tree/44fadf8de5bdd040e8071d23b6902d153c3fa0f8)에서 해당 버전의 코드와 문서를 확인할 수 있다. 개별 결과를 인용할 때는 브랜치 이름 대신 고정된 커밋 링크를 사용한다.
+- 대용량 산출물과 원본 체크포인트의 범위는 각 공개 결과 보고서와 보존 안내를 따른다. 공개 저장소에 없는 자료를 근거로 삼아 새 결론을 발표하지 않는다.
 
 연구 결과는 원래 등록 계약, 개발/확증 경계, 독립 단위, 시드, 비교군 정보·자원 예산, 원시 자료 및 해시를 함께 보존한다. 실패, 유보, 미실행 및 미식별 판정을 삭제하지 않는다. 인간이 지정한 선험 구조, 외부 연구 에이전트가 제안한 구조, Core가 실제 경험에서 생성한 내용을 구별한다. 기능적 기여와 강한 대조에 대한 우월성, 재현성, 발견 능력 향상은 각각 검증한다.
 
 > **현재 결론:** 제한된 도메인에서 내부 지식의 형성·압축·조건부 재사용·인과적 기능을 지지하는 증거가 축적됐다. 그러나 열린 세계에서 새로운 개념과 이론을 스스로 창조하고, 축적 지식으로 학습 능력을 지속적으로 성장시키는 범용 Core는 아직 입증되지 않았다.
 
-**갱신 범위:** 2026-12-05 KST에 조회 가능한 GitHub 연구 브랜치 목록, 선택된 최신 원천 보고서와 Drive 게시 자료의 문서 대조. 모든 과거 실험 원시 배열·체크포인트의 재감사나 모든 Drive 파일의 해시 재검증은 이 갱신의 범위가 아니다.
+**갱신 범위:** 2026-12-13 KST 기준 `main` 연구 안내와 공개 FKC-059·073·081 보고서 및 공개 통합 상태 스냅샷. 코드, 실험 판정, 아카이브 접근 권한과 연구 브랜치는 변경하지 않았다.
