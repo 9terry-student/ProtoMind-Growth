@@ -50,3 +50,9 @@ def histories(p,s):
     with ZipFile(f) as z:
         q=[member(z,r,f"{s}/shared-P{t:02d}.trace.json.gz")[0] for t in old["blocks"]]
     return [*history_to_070(old,s),*q]
+
+
+def preserve_guard():
+    import subprocess
+    if subprocess.check_output(["git","diff","--name-only",BASE,"--",".",":(exclude)fkc072"],cwd=ROOT.parent):
+        raise ValueError("immutable earlier phases or stable Core changed")
