@@ -1,0 +1,7 @@
+# FKC-075: what became available only by combining two premises?
+
+FKC-074 showed that an old proof can be recovered through a newly learned specialization, used twice, and still not establish a new relation. In the same data, 21,127 of 21,131 expansions used some earlier premise. An exploratory historical pilot produced a contrasting two-premise result. Neither count resolves the central question.
+
+Can a new true open relation in the native continuation exceed every earlier single-rule explanation under known closed computations, and disappear from the actual constructor's response when either of two distinct direct inputs is individually withheld? At least one must be an earlier carried law, not merely an object supplied by the evaluator. The operational learner receives no target, intervention, formula or score. Detached tests interrogate a copy of one recorded exposure, never the learner's history.
+
+Start only from the already verified P256 pilots and P296 mature endpoints in FKC-074. Do not re-execute or revalidate older experiments. Load only the relevant prior mathematical records for the single-rule exclusion and reuse their recorded verification; retain a compact first-proof index for future stages. Require a disjoint pilot, prospective method and bounded failure rules before any new mature observations. Preserve the pure S/K Core and pre-existing research runtime without change. This opening is not the confirmatory registration.
