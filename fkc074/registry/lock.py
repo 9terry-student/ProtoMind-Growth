@@ -44,6 +44,15 @@ def lock(pilot,controls,untouched):
     need([x["seeds"] for x in receipts]==[[s] for s in pp["seeds"]]
          and all(x["sha256"]==checksum(d/x["name"]) and x["bytes"]==(d/x["name"]).stat().st_size for x in receipts),
          "altered pilot archive")
+    echo,ref=[json.loads((d/f"pilot_{q}.json").read_bytes()) for q in ("birth_children","reference")]
+    historical=json.loads((d/"pilot_prior_frame.json").read_bytes())
+    need(echo["status"]=="SECONDARY_EXACT_KEYS_ONLY" and ref["status"]=="RAW_PARENT_ROLE_CROSSCHECK_ONLY"
+         and echo["complete"] and ref["complete"] and echo["cohort"]==ref["cohort"]=="pilot"
+         and [x["seed"] for x in echo["lineages"]]==[x["seed"] for x in ref["lineages"]]==pp["seeds"]
+         and ref["counts"]["historical_birth_expansion_anchor_slots"]>0
+         and ref["counts"]["new_cross_review_expansion_anchor_slots"]==a["scope"]["anchor_premise_slots_expand"]
+         and sum(len(h["links"]) for x in echo["lineages"] for h in x["birth_children"])==
+             historical["previous_uses"]["birth_review"]["anchor_proof_incidences"],"pilot role sensitivity or secondary coverage")
     preserve_guard()
     source={str(s):sealed_identity(p,s) for s in p["seeds"]}
     old=json.loads((root/"fkc073/registry/CONFIRMATORY.json").read_bytes())
@@ -54,7 +63,8 @@ def lock(pilot,controls,untouched):
                  for key in ("verification","archive_receipts","resource_and_scope"))
     names.update(str(x.relative_to(root)) for x in ROOT.rglob("*.py"))
     names.update(str(x.resolve().relative_to(root)) for x in (pilot,controls,d/"pilot_archive_receipts.json",
-                 d/"pilot_resource_and_scope.json",d/"pilot_prior_frame.json",d/"confirmatory_prior_frame.json"))
+                 d/"pilot_resource_and_scope.json",d/"pilot_reference.json",d/"pilot_birth_children.json",
+                 d/"prior_pilot_bound_scope.txt",d/"pilot_prior_frame.json",d/"confirmatory_prior_frame.json"))
     p.update(status="PREREGISTERED_CONFIRMATORY",locked_utc=datetime.now(timezone.utc).isoformat(),source_sha256=source,
              disjoint_pilot_seeds=pp["seeds"],pilot_report_sha256=checksum(pilot),math_controls_sha256=checksum(controls),
              historical_frame_sha256=checksum(d/"confirmatory_prior_frame.json"),
