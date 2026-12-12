@@ -54,5 +54,5 @@ def histories(p,s):
 
 def preserve_guard():
     import subprocess
-    if subprocess.check_output(["git","diff","--name-only",BASE,"--",".",":(exclude)fkc072"],cwd=ROOT.parent):
+    if subprocess.check_output(["git","diff","--name-only",BASE,"--",".",":(exclude)fkc073"],cwd=ROOT.parent):
         raise ValueError("immutable earlier phases or stable Core changed")
