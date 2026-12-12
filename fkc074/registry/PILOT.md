@@ -1,0 +1,9 @@
+# Disjoint pilot outcome, prior to the mature lock
+
+The two exploratory 073 histories were continued exactly from P240 to P256; the mature P280 histories have not been continued. Both original ZIPs, all eight operational blocks and all mathematical replay records passed. Both historical projections matched the complete decoded archive fields; twenty mathematical fixtures passed. The unchanged FKC-072 observer's earlier control remains pinned. All 755 successful feedback returns were rechecked independently.
+
+Among 12 previous qualifying anchors two were active at entry. Both were exact carried constructor inputs at all four new reviews. None of the twelve supplied a later direct premise slot or verified successful application record; these pilot results do not count toward H1. The independent raw-map control nevertheless recovered all eight direct expansion slots from their earlier birth reviews. Among 6,845 lineage-specific entry-active keys, 722 were expansion premises before any gap in active carry. There were 2,123 expansion events, 2,120 with at least one carried key. The two anchor windows together had no open critical-pair image novel to the current inventory even before joinability and proof filtering. This is not a test of other constructors.
+
+The separate non-gating table tracked 10 distinct immediate birth-review offspring, 3 active at entry, 0 later explicit premise slots and 0 successful application records. It is not a causal analysis or a substitute for anchor use.
+
+Keep the planned horizon, exact active frame, hypothesis, negative-outcome rule and raw constructor-order criterion unchanged. A null outcome is informative. A detection in one eligible mature anchor could only support finite existence. Do not extrapolate the pilot or adjust the threshold. The separate historical closed-spelling audit and direct-operand calculation identify limitations of claims about semantic novelty and necessity; neither is a change to H1.
