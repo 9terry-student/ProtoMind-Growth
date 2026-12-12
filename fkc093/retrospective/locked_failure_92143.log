@@ -1,0 +1,87 @@
+Sat Dec 12 14:31:54 UTC 2026
+I 92143 64 {'cpu_s': 85.26035651299999, 'wall_s': 85.37255027799984, 'peak_kib': 433028, 'period_cpu_s': 12.304810756999984}
+N 92143 64 {'cpu_s': 81.37794676, 'wall_s': 81.43894693399488, 'peak_kib': 428628, 'period_cpu_s': 10.821036725000004}
+B 92143 64 {'cpu_s': 87.95658031900001, 'wall_s': 88.0276015940035, 'peak_kib': 432908, 'period_cpu_s': 11.647212697999997}
+SEALED 92143 3174459 81ebbbb8903609f5552d9369863cd520c210dc0d0bec1cfaed4734f160c4f17e
+RECONSTRUCTED 92143 I 15 64 50.682826518999995 759304
+RECONSTRUCTED 92143 N 0 0 47.133660045 759644
+RECONSTRUCTED 92143 B 0 64 49.927528398 766580
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<CHECKOUT>/fkc093/verify.py", line 58, in <module>
+    coupled(p,x.home,x.seed)
+    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "<CHECKOUT>/fkc093/verify.py", line 29, in coupled
+    outcome=assess(p,cp,docs,aud)
+  File "<CHECKOUT>/fkc093/score.py", line 104, in assess
+    active={m:used(old,v,audits[m]) for m,v in docs.items()}
+              ~~~~^^^^^^^^^^^^^^^^^
+  File "<CHECKOUT>/fkc093/score.py", line 51, in used
+    for j in ls|rs|{i}:check(j)
+                       ~~~~~^^^
+  File "<CHECKOUT>/fkc093/score.py", line 31, in check
+    need(Referee(100000).run(("A",closed(a),closed(b)))==closed(c),"closed operation")
+         ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 64, in run
+    try:return self.full(self.fill(u,x))
+               ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 51, in full
+    body=self.full(t[1])
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 48, in full
+    self.tick();t=self.head(t)
+                  ~~~~~~~~~^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 42, in head
+    self.tick();f=self.head(t[1])
+                  ~~~~~~~~~^^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 44, in head
+    t=self.instantiate(f[1],t[2])
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 30, in instantiate
+    if t[0]=="L":return ("L",self.instantiate(t[1],a,b+1))
+                             ~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 31, in instantiate
+    return ("A",self.instantiate(t[1],a,b),self.instantiate(t[2],a,b))
+                                           ~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 31, in instantiate
+    return ("A",self.instantiate(t[1],a,b),self.instantiate(t[2],a,b))
+                                           ~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 31, in instantiate
+    return ("A",self.instantiate(t[1],a,b),self.instantiate(t[2],a,b))
+                                           ~~~~~~~~~~~~~~~~^^^^^^^^^^
+  [Previous line repeated 6 more times]
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 27, in instantiate
+    if t[1]==b:return self.lift(a,b) if b else a
+                      ~~~~~~~~~^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 22, in lift
+    return ("A",self.lift(t[1],k,b),self.lift(t[2],k,b))
+                                    ~~~~~~~~~^^^^^^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 22, in lift
+    return ("A",self.lift(t[1],k,b),self.lift(t[2],k,b))
+                                    ~~~~~~~~~^^^^^^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 22, in lift
+    return ("A",self.lift(t[1],k,b),self.lift(t[2],k,b))
+                                    ~~~~~~~~~^^^^^^^^^^
+  [Previous line repeated 2 more times]
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 21, in lift
+    if t[0]=="L":return ("L",self.lift(t[1],k,b+1))
+                             ~~~~~~~~~^^^^^^^^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 21, in lift
+    if t[0]=="L":return ("L",self.lift(t[1],k,b+1))
+                             ~~~~~~~~~^^^^^^^^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 22, in lift
+    return ("A",self.lift(t[1],k,b),self.lift(t[2],k,b))
+                                    ~~~~~~~~~^^^^^^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 22, in lift
+    return ("A",self.lift(t[1],k,b),self.lift(t[2],k,b))
+                                    ~~~~~~~~~^^^^^^^^^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 22, in lift
+    return ("A",self.lift(t[1],k,b),self.lift(t[2],k,b))
+                                    ~~~~~~~~~^^^^^^^^^^
+  [Previous line repeated 3 more times]
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 18, in lift
+    self.tick()
+    ~~~~~~~~~^^
+  File "<CHECKOUT>/fkc076/retrospective/bounded_beta.py", line 15, in tick
+    if self.left<0:raise Censored("term traversal limit")
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+fkc076.retrospective.bounded_beta.Censored: term traversal limit
