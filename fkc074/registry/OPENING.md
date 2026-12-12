@@ -1,0 +1,7 @@
+# FKC-074: from induced abstraction to deductive knowledge
+
+Can a new theorem whose actual qualification depended on earlier theory-mediated evidence become an actual premise for another novel theorem, beyond copying a specialization?
+
+FKC-073 verified 38 new marginal abstractions in five of six mature histories. Only one was active at P280: a local erasure law proved on that very review. It did not establish persistence or reuse. We will retain **every** qualifying link, not hand-select an attractive child, and follow the intact P280 trajectories. The terminal-active case is the primary finite target; carry the other 37 as an observational contrast. A one-case positive result cannot establish a population rate. Absence of later premise use under this horizon cannot establish architectural insufficiency.
+
+Use the existing pure S/K Core and existing scheduled mechanisms with no additional learning, selector, prompts, interventions, target exposure, or external theory. Distinguish keeping a law, admitting it to construction, actually invoking its exact ordered identity, and deriving something new. Count independent truth, literal-specialization controls and retention separately. Reconstruct actual native histories; use a disjoint P240 pilot, prospective mature registration, original proof tapes and independent mathematical checks before any claim. This is the start record, **not** the confirmatory lock. Keep the scope of the prior score arithmetic and cache provenance explicit.
