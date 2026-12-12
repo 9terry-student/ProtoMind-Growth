@@ -1,0 +1,7 @@
+# Exploratory lead, recorded 2026-12-12T08:24:23.216449+00:00
+
+This is NOT part of the registration, a new endpoint, or an independent replication. The P328 workers had already been launched. No 54113 result, terminal archive or report has been inspected and the report and archive receipt did not yet exist. The motivating older example is transition.json from FKC-081 in 54139. Nothing below is shown to the learner.
+
+After inspecting only the committed P324 table (8309a028b8f03c0034383b8f31536bb755b3e55c), I noticed that the single latest surviving consumer-form rule at 54113 looks like the older 54139 demonstration. The term A = 23 33 is never itself a training target. The P324 law u (A x) → (16 u) x and P20 flip (20 y) z → z y are two routes from (20 y) (A x). One yields (A x) y, the other (16 (20 y)) x → (0 13) x → x. The earlier census confirms that both endpoints were stuck, with the exact target absent from earlier proofs and observations.
+
+Selected forecast: the terminal P328 snapshot in 54113 will contain the first exact online key (((23,33),v0),v1)==v0, with itself selected at its own open root. Stronger conjecture: a compatible actual expansion uses the consumer and the flip as ordered parents (either order, matching the overlapping offspring); this may be followed by revision. Record failure to adopt, interference and alternate parentage separately. Neither result changes H1/H2. The motivating example, census inspection, and timing make this a selected check only.
