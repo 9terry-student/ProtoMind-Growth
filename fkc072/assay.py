@@ -96,6 +96,7 @@ def verify_feedback(ld,log,before,after,actual_proofs,closed,c):
          "archived active snapshot does not match the exact live native vocabulary and seam")
     values=L.tool_terms(ld.core,s["tool_eids"])
     law_cache={}; rows={}; stats=[0,0,0]; previous_trace_ordinal=-1
+    checked_root=lru_cache(maxsize=None)(lambda i:closed_receipt(ld,i,closed))
     for t in range(start+1,end+1):
         live=e["periods"][str(t)]; p0,p1=live["app"]; q0,q1=live["bank"]
         counts=live["counter_delta"]; native=after["period_logs"][t-1]
@@ -121,9 +122,10 @@ def verify_feedback(ld,log,before,after,actual_proofs,closed,c):
             orig=V.T(z["orig"]); rw=V.T(z["rewritten"]); ids=s["tool_eids"]
             deps=set();inside=set()
             need(tuple(replay_tree(k,ids,ld,i,deps) for k in orig)==(f,g),"native original encoded different raw operands")
-            need(replay_tree(rw,ids,ld,i+(kind=="uncached_rewrite_exec"),inside)==h,
+            need(replay_tree(rw,ids,ld,p1 if kind=="uncached_rewrite_exec" else i,inside)==h,
                  "the exact rewritten native evaluation cannot give the recorded result")
             overlap=i in inside
+            need(overlap or all(j<i for j in inside),"a non-overlapping rewrite must finish all RHS work before outer insertion")
             c["uncached_outer_also_used_in_rewritten_subtree"]+=int(overlap)
             antecedents=[]
             try:
@@ -135,7 +137,10 @@ def verify_feedback(ld,log,before,after,actual_proofs,closed,c):
                         isopen=bool(V.tvars(V.T(G[0]))|V.tvars(V.T(G[1])))
                         law_cache[j]={"law_idx":j,"key":key,"actual_earlier_open_proof":was if isopen and was is not None and was["period"]<=s["period"] else None}
                     antecedents.append(law_cache[j])
-                actual=closed_receipt(ld,i,closed)
+                actual=checked_root(i)
+                for j in deps|inside:checked_root(j)
+                need(all(L.norm(L.lower(x,values))==closed(e) for x,e in zip(orig,(f,g),strict=True)),
+                     "independent raw operand proof does not match the original native expression")
                 norm=closed(h)
                 need(all(L.norm(L.lower(x,values))==norm for x in (orig,rw)),
                      "native rewritten equation or resulting raw return is not independently true")
@@ -185,7 +190,7 @@ def input_support(cp,log,period,ld):
     used={kpair(x["evidence"]["parent_ground"]) for x in call["events"] if x["source"] in OPS}
     need(live["active_exact_raw_support"]=={k:sorted(support[k]) for k in used},
          "constructor-time ground attribution differs from independent extractor checkpoint")
-    return inp,alias,edge,support
+    return inp,alias,edge,support,{tuple(q[:3]) for q in e["edge_to_gk"]}
 
 
 def is_ground_consequence(ev):
@@ -230,17 +235,22 @@ def assess(p,previous,logs,snapshots):
             actual.setdefault(e["child"],{"period":t,"lane":e["lane"],"source":e["source"]})
     need(last==b,"wrong boundary of authenticated prior continuation")
     initial=len(known);c=Counter(); all_rows={}; ground_rows=set(); used_rows=set(); exclusive_rows=set()
-    by_period={}; chains=[]; active={}
+    by_period={}; chains=[]; active={}; seen_as_any_ground=set(); seen_vocabulary_ready=set()
     for log,t,prev in zip(logs,p["blocks"],ts[:-1],strict=True):
         r=log["relations"][str(t)];call=log["calls"][str(t)];cy=log["audit"][str(t)]["cycle"]
         check=Counter()
         fresh=verify_feedback(ld,log,snapshots[prev],snapshots[t],actual,closed,check)
         need(not (set(fresh)&set(all_rows)),"duplicate feedback ordinal across reviews")
         all_rows.update(fresh)
-        inp,g,edges,support=input_support(snapshots[t],log,t,ld)
+        inp,g,edges,support,active_ground_edges=input_support(snapshots[t],log,t,ld)
+        current_tools=set(inp["tools"])
         vals=L.tool_terms(ld.core,inp["tools"]); by_key=defaultdict(list)
         for i,a in all_rows.items():
             f,x,o=a["exact_raw_application"][1:]; k=edges.get((f,x,o))
+            if (f,x,o) in active_ground_edges:
+                check["verified_feedback_active_any_ground_at_review"]+=1;seen_as_any_ground.add(i)
+            if {f,x,o}<=current_tools:
+                check["verified_feedback_raw_triplet_all_promoted_at_review"]+=1;seen_vocabulary_ready.add(i)
             if k is None:continue
             by_key[k].append(i); ground_rows.add(i)
             check["verified_feedback_active_direct_ground_at_review"]+=1
@@ -297,6 +307,8 @@ def assess(p,previous,logs,snapshots):
          and c["native_successful_feedback_rows"]==len(all_rows)+c["feedback_independent_normalization_unresolved"],
          "feedback attribution report misses native observed results")
     c["historical_known_formulae"]=initial
+    c["unique_verified_feedback_records_ever_any_active_ground"]=len(seen_as_any_ground)
+    c["unique_verified_feedback_records_ever_all_three_promoted"]=len(seen_vocabulary_ready)
     c["unique_verified_feedback_records_ever_direct_ground"]=len(ground_rows)
     c["unique_verified_feedback_records_ever_actual_ground_parent"]=len(used_rows)
     c["unique_verified_feedback_records_ever_sole_ground_parent"]=len(exclusive_rows)
