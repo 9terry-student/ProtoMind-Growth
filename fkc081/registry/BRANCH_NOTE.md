@@ -1,0 +1,5 @@
+# Pre-exposure correction of the archive label
+
+Original registration 3fb2715ee06943f7492ac2b03b86ec7d60ce9e55, SHA-256 089c875bcdfc6c66a6dbbd8572a0e5ad9ac56074be99f29d921f8e33a33e3c0b. At 2026-12-12T07:51:26.300509+00:00 the private archive preflight had detected an incorrect numeric tag in the export-only branch label. No mature inventory or future observation had been opened; the archive preflight stopped before creating an export directory. The actual research branch had the correct 081 name from inception.
+
+Changed only the digit 0 to 1 in the branch constant of source.py and the corresponding single source hash in the registered file, which now has SHA-256 a76a7040de5656425087b87036ed575da00301294380e772cba1ab154de34ace. The original registration remains in Git. No parameter, rule, hypothesis, eligibility criterion, evaluator, source data, or previously completed calibration changed. The actual branch name was checked against the corrected export label before proceeding. No mature acquisition or assessment was repeated.

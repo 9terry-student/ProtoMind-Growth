@@ -8,7 +8,7 @@ from fkc053.verify import need
 
 ROOT=Path(__file__).resolve().parent
 BASE="4a5b5bdb3e574326c1113bdf8134520339a99264"
-BRANCH="research/protomind-fkc-080-latent-to-executable"
+BRANCH="research/protomind-fkc-081-latent-to-executable"
 PREVIOUS=ROOT.parent/"fkc080/results"
 
 
