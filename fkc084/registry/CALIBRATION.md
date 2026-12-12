@@ -1,0 +1,3 @@
+# FKC-084 | Disjoint calibration
+
+Capture the full active rule lists, literal online order, the earlier observation boundary and first-proof dates before extending the histories. Use the two disjoint continuations for calibration only and keep their original and replay records. Count prior-to-later and reverse transfer of all changed generators over the same finite vocabulary of subterms, not a list of desired laws. Contrast proof from reducing equations alone, balanced equations alone and their union. Test exact finite partitions separately from unrestricted implication. No use of the mature future to select labels or adjust the decision threshold.
