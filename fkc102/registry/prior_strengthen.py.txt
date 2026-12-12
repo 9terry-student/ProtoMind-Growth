@@ -1,0 +1,132 @@
+from pathlib import Path
+import os,sys,json,zipfile,hashlib,gzip,resource,time
+resource.setrlimit(resource.RLIMIT_AS,(300*2**20,300*2**20))
+resource.setrlimit(resource.RLIMIT_CPU,(55,58));os.nice(16)
+from collections import Counter
+from functools import lru_cache
+from fkc045 import verify as V
+from fkc101.operational.core import _psize, _eq_key_pair,build_rule_index,rewrite_with_trace
+from fkc101.operational.inquiry import close,opening
+def digest(x):return hashlib.sha256(x.encode()).digest()
+def trial(seed):
+ path=Path('fkc100/results');seal=next(q for q in json.loads((path/'pilot_archive_receipts.json').read_bytes())if q['seeds']==[seed])
+ key=f"{seed}/R.json.gz"
+ with zipfile.ZipFile(path/seal["name"])as z:raw=z.read(key)
+ assert hashlib.sha256(raw).hexdigest()==seal["members"][key]
+ cp=json.loads(gzip.decompress(raw))["state"];assert cp["completed_periods"]==88 and cp["config"]["horizon"]==9
+ old=cp['inquiry'];skip=set(old["excluded"])
+ for _ in range(5):
+  skip.update(k for pg in old["pages"]for k in pg["search"]["displayed"])
+  if old["header"]["mode"]=="T":break
+  old=old['prior']
+ assert old["header"]["mode"]=="T"
+ for pg in cp["joint_review"]["pages"]:
+  for ev in pg["receipts"]:
+   k=ev["child"];skip.update((k,"==".join(k.split("==")[::-1])))
+ e=cp["online_endo_state"];pool=e["str_pool"];letters=e["tool_eids"];th=e["params"]
+ skip.update(pool[i]+"=="+pool[j]for i,j,_ in e["verified_cache"])
+ skip.update("==".join(_eq_key_pair(a,b))for t in ("proved","refuted_meta")for a,b,*_ in e[t])
+ cap=cp["config"]["online_rewrite_max_steps"];raw=cp["online_law_snapshot"]["laws"]
+ rules=[(r["lhs"],r["rhs"])for r in raw];index=build_rule_index(rules)
+ prior={(a,b):v for a,b,v in cp["app_cache"]}
+ aliases=dict(e["rep_tree"]);anon=[i for i,v in aliases.items()if i>=2 and i not in letters and 1<_psize(v)<=9]
+ agenda=[]
+ for a,b,n,t,sup,lgg,wit in e["cand_unver"]:
+  if n!=1:continue
+  k="==".join(_eq_key_pair(a,b))
+  if k in skip:continue
+  bound=th[{0:"min_shared_support",1:"min_erase_support"}.get(t,"min_lgg_support")]
+  if not 0<(lgg if t==2 else sup)<bound:continue
+  agenda.append((digest(str(seed)+"/"+k),k,a,b))
+ def known(x,u=None):
+  if type(x)is int:return letters[x]
+  if x[0]=="V":return u
+  i=known(x[0],u)
+  return prior.get((i,known(x[1],u)))if i is not None else None
+ def collapse(x):
+  if type(x)is int:return x
+  y=[collapse(w)for w in x];i=known(y)
+  return aliases[i]if i in aliases and _psize(aliases[i])<_psize(y)else y
+ def simpler(x):
+  return rewrite_with_trace(x,rules,max_steps=cap,rule_index=index)
+ # Dynamic-programming bound: all cache-provable spellings of cost <=9.
+ # The cache can be cyclic, but each application strictly increases integer cost.
+ recipes={v:j for j,v in enumerate(letters)}
+ for size in (3,5,7,9):
+  candidates={}
+  for (u,v),z in prior.items():
+   if z is None or z in recipes or u not in recipes or v not in recipes:continue
+   i,j=recipes[u],recipes[v]
+   if _psize(i)+_psize(j)+1!=size:continue
+   candidates.setdefault(z,[i,j])
+  recipes.update(candidates)
+ def squeeze(t):
+  if type(t)is int or t[0]=="V":return t
+  best=[squeeze(h)for h in t];v=known(best)
+  return recipes.get(v,best)if v is not None and v in recipes and _psize(recipes[v])<_psize(best)else best
+ def via(t):
+  y=squeeze(t);z,path=simpler(y)
+  return squeeze(z)
+ claims=set();results=set();events=set();uncertain=set()
+ count=Counter(unary=len(agenda),reps=len(anon),laws=len(rules))
+ labels=set();pairs=set();active=set();universal=set();depth=Counter();kinds=Counter()
+ for _,k,a,b in sorted(agenda)[:384]:
+  count["visited"]+=1;measured=False
+  for i in range(len(cp["id_key"])):
+   x=known(a,i)
+   if x is None:continue
+   y=known(b,i)
+   if y is None:continue
+   if x!=y:break
+   measured=True
+  else:
+   if not measured:continue
+   count["testable"]+=1
+   order=sorted(anon,key=lambda i:digest(k+"/"+str(i)))[:48]
+   for i in order:
+    assert known(aliases[i])==i
+    calls=[close(expr,[aliases[i]]) for expr in (a,b)]
+    values=[known(expr) for expr in calls]
+    count["assignments"]+=1
+    if values.count(None)!=1:continue
+    p=values.index(None);x=calls[p]
+    if _psize(x)<=9:continue
+    count["too_long"]+=1;base=collapse(x)
+    if opening(base,letters,prior,9):count["cache_shortens"]+=1;continue
+    count["still_blocked"]+=1
+    after,route=simpler(x);dest=collapse(after)
+    if not route:continue
+    if known(dest)is not None:count["answered"]+=1;continue
+    slot=opening(dest,letters,prior,9)
+    if not slot:continue
+    compressed=squeeze(x)
+    if _psize(compressed)<=9:count["under9_no_clear"]+=1;continue
+    if via(a)==via(b):count["open_answer"]+=1;continue
+    point=tuple(slot[0])
+    if any(part not in recipes for part in point):count["missing_alias"]+=1;continue
+    canon=[recipes[v]for v in point]
+    if any(known(via(g))is not None for g in [canon,dest,x]):
+     count["another_answer"]+=1;continue
+    if via(calls[0])==via(calls[1]):
+     count["syntactic_answer"]+=1;continue
+    count["eligible"]+=1;labels.add(k);pairs.add(tuple(slot[0]))
+    used=[v["law_idx"]for v in route]
+    active.update(used)
+    if any(raw[u]["nvars"]>0 for u in used):
+     count["using_open"]+=1;universal.add(k)
+    if _psize(compressed)>9 and route:
+     count["unavailable"]+=1;claims.add(k)
+    if any(known(v)is None for v in x):
+     count["missing_operand"]+=1;events.add(k)
+    typ=set((r["law_idx"] for r in route))
+    available=[w for j,w in enumerate(rules)if j not in typ]
+    fallback=collapse(rewrite_with_trace(x,available,max_steps=cap,rule_index=build_rule_index(available))[0])
+    if not opening(fallback,letters,prior,9):
+     count["sans_path_blocked"]+=1;uncertain.add(k)
+    depth[_psize(x),_psize(dest)]+=1
+    kinds.update(raw[u]["source"] for u in used)
+ return dict(seed=seed,total=count,unique=dict(proposals=len(labels),roots=len(pairs),rules=len(active),open_proposals=len(universal),still_over=len(claims),missing_operand=len(events),blocked_without_path=len(uncertain)),depths=[[*d,v]for d,v in sorted(depth.items())],sources=kinds)
+if __name__=="__main__":
+ t=time.monotonic()
+ for i in (92003,92009):print(json.dumps(trial(i),sort_keys=True),flush=True)
+ print(json.dumps(dict(cpu_s=time.process_time(),wall_s=time.monotonic()-t,peak_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)))
