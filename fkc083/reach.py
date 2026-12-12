@@ -71,3 +71,20 @@ def check(record,key,search):
 
 def decide(machine,key):
     return check(machine.ref(key),key,machine.other)
+
+
+def full_check(record,key,search):
+    """Check finite obstructions directly with no candidate index, at every application."""
+    if record["status"]!="NO":return
+    support=set(map(V.T,record["closed_candidates"]))
+    need(V.parse_key(key)[1] not in support,"goal in invariant")
+    for term in support:
+        positions=[(term,())]
+        while positions:
+            t,site=positions.pop()
+            if V.is_app(t):positions.extend([(t[0],site+(0,)),(t[1],site+(1,))])
+            for _,_,a,b in search.entries:
+                env={}
+                if V.match(a,t,env):
+                    y=V.put_at(term,site,V.subst(b,env))
+                    need(y in support,"nonclosed finite certificate")
