@@ -1,0 +1,8 @@
+# Disjoint exploratory reviews, P256 to P260
+
+The two inherited pilot lineages were each continued once. No older run was re-executed. Both new reviews passed the inherited independent native proof replay. The pilot screen files existed before any detached deletion. Nothing from these seeds is counted as a mature success.
+
+* 54001: 48 expansions; 21 first open two-input spellings with a carried earlier premise. The first eligible class (native event 4) passed both 25,048-law comparisons. Older inputs were first proved at P104 and P256. Exact matching controls had no age or size gap. Counts for baseline, omit 0, sham 0, omit 1, sham 1 were 48, 46, 48, 37 and 38 raw outputs. The target survived only baseline and both shams, each with the original direct parents; no unresolved comparisons. The target itself was **not** active on exit. The sham with 38 outputs illustrates that a control can change the response considerably without losing the specific target.
+* 54007: 707 expansions; 675 first open two-input spellings with a carried earlier premise. Sixteen of sixteen screened classes had single-rule explanations. No detached intervention; no assertion about later unscreened classes.
+
+This establishes that both sides of the screen, including nonselection, can occur. It neither estimates a rate nor warrants widening the window. The independent finite oracle checks positive and negative applications, repeated variables, proper contexts, reversed orientations, missing rows and bound hits. The historical index initially used a plural seed field for a singular FKC-058 receipt. The reader was corrected before obtaining that index; the unchanged native pilot was not repeated. Both source archives and non-selection cases are retained. See results/pilot_*.
