@@ -1,0 +1,14 @@
+# FKC-089 | Two disjoint continuations
+
+The earlier P308→312 feasibility study (FKC-088/DECODING.md) used these two calibration histories and no mature decoder data. This stage sealed complete P312 dictionaries and root tables at 4cc5fb3c13830bf3a686d1e88c8329545e87cd2d **before** either P316 observation.
+
+* 54001: active 30 of 36 (5 direct, 25 further), online only 26 of 36. Active named additions by wave 5, 5, 14, 6. The five direct names reached 498 earlier identifiers through unrestricted prior-receipt closure. No direct pair of decoded single names was missing an earlier receipt. The three-name table contained 901 unseen ordered roots, of which 721 were outside the direct control. There were 328 unresolved predictions.
+* 54007: active 34 of 36 (7 direct, 27 further), online only 32 of 36. Active named additions by wave 7, 9, 12, 6. The seven direct names reached 1,039 earlier identifiers. Again no missing single-name pairs. There were 3,748 ordered roots, 2,731 outside the direct control, 1,369 unresolved predictions.
+
+A normalization limit is not a forecast of failure. An unsuccessful raw application is not evidence for or against a candidate meaning. All precomputed nulls are preserved. In particular neither pilot supplies a vote to the mature study.
+
+At P316, 54001 added 679 raw rows. Of the 35 earlier forecast roots tried, 9 returned no native value and the other 26 matched. Seven gave values absent from the earlier 12,082-key inventory; five both passed that test and went beyond the direct control. One is ordinal 58,314 (zero-based): the exact forecast at index 356 for ordered inputs 656 and 389 matched the first receipt of entity 12,097. These are mathematical terms, not successful predictions of future identifier numbers.
+
+54007 added 697 raw rows, with 68 intersections. Fifteen had no native answer and 53 matched the earlier predictions. Ten delivered meanings absent from the earlier inventory of 15,208; six also went beyond the direct control. For instance, zero-based forecast index 2,531, ordered inputs 1,310 and 580, met the new row 65,431 and entity 15,223. Across pilots all eleven new results beyond the control were first representations at their respective observed formation pairs. This does not mean every predicted root was attempted or that execution success was predicted. Of 4,649 sealed roots only 103 were later tried.
+
+A synthetic fixture exercised an empty dictionary, unresolved cycles, a repeated formal argument, a missing variable, opaque compounds, divergence, earlier unsuccessful roots, negative labels and a changed chronological order. All ten corruption controls were rejected. The two-of-six decision was checked against every possible positive-history count. The pilot counts, these tests and a separate question about the roles of composite keys are calibration only, never mature outcomes.
