@@ -1,0 +1,5 @@
+# Disjoint calibration for FKC-091
+
+Use 54001 and 54007 at P320→324. The distinct P312→316 pilot study in FKC-090/ACCESS.md was exploratory, not a mature result. Here use the actual minimum available receipt cost at each birth, including earlier alternative representations rather than a single forward recipe. Bind the comparison language to the genuine nine-action horizon and every earlier promoted name. Validate all syntax cardinalities and cases including censors. The second test grants the control all names from both histories and asks for replication against the joint bound. It is deliberately hard to demonstrate from just two pilots, which vote on neither question.
+
+No decoder, mathematical catalog, label or trial enters the live pure S/K system. Observe only the unmodified new four periods from each verified pilot boundary. Confirm each new acquisition by independent replay and separate validity checks. Keep the six P360 mature handoffs unopened to this analysis until registration and freeze their comparison before any P364 acquisition.
