@@ -46,9 +46,9 @@ def zipbytes(parts,kind="raw"):
     return b.getvalue()
 def envelope(index,data):
     return zipbytes([("INDEX.json",canon(index)),("DATA.zst",data)])
-def zcompress(data):
+def zcompress(data,level):
     demand(0<len(data)<=WIDE,"total")
-    args=["zstd","-q","-c","--single-thread","-4","--check","--long=26","--stream-size="+str(len(data))]
+    args=["zstd","-q","-c","--single-thread",level,"--check","--long=26","--stream-size="+str(len(data))]
     return subprocess.run(args,input=data,stdout=subprocess.PIPE,check=True).stdout
 def expand(data,expected):
     demand(6<len(data)<=SMALL and data[:4]==bytes.fromhex("28b52ffd") and
@@ -90,7 +90,10 @@ def encode(raw,kind,cohort,seed,arms):
             demand(len(all_raw)+len(data)<=WIDE,"oversize archive")
             catalogue["members"].append(cell(e,len(all_raw),data,part))
             all_raw.extend(data)
-    frame=zcompress(all_raw);catalogue.update(decoded=card(all_raw),frame=card(frame))
+    # Post-acquisition frame choice only. The already sealed two raw pilot
+    # ZIPs remain reproducible. All decoded and logical pins are identical.
+    level="-4" if cohort=="pilot" and kind=="raw" else "-18"
+    frame=zcompress(all_raw,level);catalogue.update(decoded=card(all_raw),frame=card(frame))
     capsule=envelope(catalogue,frame)
     demand(len(capsule)<=SMALL,"capsule too large")
     del all_raw
@@ -139,4 +142,3 @@ def restore(package,expected,kind,cohort,seed,arms):
     check.update(decoded=card(data),frame=card(frame))
     demand(canon(table)==canon(check),"changed ZIP properties")
     return original
-

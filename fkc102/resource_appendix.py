@@ -4,6 +4,7 @@ from pathlib import Path
 import json,sys
 from .source import ROOT
 from .archive import put_atomic
+from .retention import results
 
 def detail(p):
     lines=p.read_text().splitlines()
@@ -46,7 +47,7 @@ def main(home,cohort):
     out={"scope":"Measured new interval only. Child process totals overlap reported individual actor/replay/scoring clocks; within-job totals must not be summed with them. Includes failed/timed exploratory jobs when measured. Counts shared host pressure with no PID-level attribution. The observer's 0.5 s samples are a lower bound on the actual peak, not a certificate of no other load; original tree zeros are not usage measurements.",
          "cohort":cohort,"measurements":rows,"summary":aggregate(rows)}
     data=(json.dumps(out,sort_keys=True,separators=(",",":"),ensure_ascii=True)+"\n").encode()
-    put_atomic(ROOT/"results"/(cohort+"_observed_cost.json"),data)
+    put_atomic(results(cohort)/(cohort+"_observed_cost.json"),data)
     print(cohort,len(data),sha256(data).hexdigest(),out["summary"])
 
 if __name__=="__main__":main(Path(sys.argv[1]),sys.argv[2])

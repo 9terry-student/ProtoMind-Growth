@@ -1,0 +1,22 @@
+OPEN {"utc": "2026-12-12T23:30:00.388937+00:00", "module": "verify", "args": ["pilot", "<WORK>", "92003"], "limits": [3355443200, 1500], "system": {"MemAvailable": 9351864, "oom_kill": 2}}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<PROJECT>/fkc102/verify.py", line 58, in <module>
+    coupled(p,x.home,x.seed)
+    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "<PROJECT>/fkc102/verify.py", line 29, in coupled
+    outcome=assess(p,cp,docs,aud)
+  File "<PROJECT>/fkc102/score.py", line 326, in assess
+    fork=matched(p,docs,audits,out);s=Counter(out["W"]["metrics"])
+  File "<PROJECT>/fkc102/score.py", line 293, in matched
+    need(shared=={k:v for k,v in ml.items()if k!="selected"}and info==earlier["M"][t]["planner_control"]
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         and wl["selected"]==info["informed"]and ml["selected"]==info["masked"],"different access")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PROJECT>/fkc053/verify.py", line 22, in need
+    if not b: raise ValueError(reason)
+              ^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: different access
+CLOSE {"utc": "2026-12-12T23:30:07.060220+00:00", "exit": 1, "cpu_s": 6.64233, "wall_s": 6.671313104001456, "peak_kib": 430484, "sampling_period_s": 0.75, "sampled_tree_kib": 0, "minimum_available_kib": 8908088, "system": {"MemAvailable": 9284688, "oom_kill": 2}}
+TELEMETRY {"counts_by_depth": {"1": 1, "2": 13}, "coverage": true, "exit": 1, "expected_depth": 2, "faults": 0, "maximum_gap_s": 0.5024280820070999, "observer_cpu_s": 0.023163843999999996, "observer_peak_kib": 9344, "peaks_by_depth_kib": {"1": 328, "2": 431832}, "sampled_tree_kib": 431832, "sampling_period_s": 0.5, "seconds": 6.727027692992124, "unit": "verify", "usable_samples": 13, "utc": "2026-12-12T23:30:07.092169+00:00"}

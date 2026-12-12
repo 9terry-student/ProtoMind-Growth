@@ -8,7 +8,7 @@ from fkc054.run import checksum
 from fkc046.run import blob
 from fkc053.verify import need
 from .source import ARMS
-from . import pack,capacity
+from . import pack,capacity,retention
 
 def put_atomic(path,data):
     if path.exists():
@@ -26,7 +26,7 @@ def put_atomic(path,data):
 
 def logical(path,r,kind,c,s):
     need(r["name"]==path.name and r["cohort"]==c and r["seeds"]==[s],"unbound package")
-    data=path.read_bytes()
+    data=retention.physical(path)
     original=pack.restore(data,{a:r[a]for a in ("bytes","sha256")},kind,c,s,ARMS)
     need(pack.card(original)==r["logical_zip"],"independent logical pin mismatch")
     return original
@@ -41,8 +41,12 @@ def save(home,target,record,docs,kind,c,s):
     # actor or verifier can influence another's scheduling or evidence.
     with (home/"allocation.guard").open("a")as f:
         fcntl.flock(f,fcntl.LOCK_EX)
-        capacity.check(home,0 if target.exists()else len(data))
-        put_atomic(target,data)
+        if c=="confirmatory":
+            capacity.check(home,len(data))
+            retention.protect(home,target,data)
+            capacity.check(home)
+        else:
+            put_atomic(target,data)
         need(logical(target,r,kind,c,s)==original,"not a reversible seal")
         put_atomic(record,blob(r)+b"\n")
     return r
