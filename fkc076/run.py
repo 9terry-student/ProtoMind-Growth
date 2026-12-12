@@ -40,7 +40,7 @@ def run(p,dest,s):
     if s not in p["seeds"]:raise ValueError("unregistered seed")
     if p["cohort"]=="confirmatory":
         f=ROOT/"registry"/"CONFIRMATORY.json"
-        if subprocess.check_output(["git","show","HEAD:fkc075/registry/CONFIRMATORY.json"],cwd=ROOT.parent)!=f.read_bytes():
+        if subprocess.check_output(["git","show","HEAD:fkc076/registry/CONFIRMATORY.json"],cwd=ROOT.parent)!=f.read_bytes():
             raise ValueError("registration was not committed before mature execution")
         from .future import sealed_bank
         sealed_bank(p)

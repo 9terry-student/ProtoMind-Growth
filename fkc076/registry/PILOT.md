@@ -1,0 +1,9 @@
+# Calibration and disjoint pilot findings before the focused test
+
+The two disjoint lineages went once from P260 to P264. Both original blocks passed separate native replay. All 204 logged successful feedback rows among 1,377 new application rows were independently verified; 189 included an earlier actual open premise and 15 did not. Ten shortening events without a recorded successful resolution must not be represented as fully traced uses. The review logs contain 429 expansion proofs. These are not answers to the focal P300 access question.
+
+Before any access search in the focal state, two detached calibration trials used the P260 pilot data. Each hid one known root in a private copy while preserving all necessary supports, using a selected active equation. A direct witness recovered the held-out value in each world. When the selected law was omitted, both direct solvers independently found the K axiom as an alternative on each. These are deliberately **not** unattempted roots, and the calibration equations need not resemble the target. No hidden data was passed into a native continuation.
+
+Finite brute-force substitutions on synthetic relation tables agreed on 2,432 one-orientation comparisons: 68 positive, 2,364 negative, including ten right-to-left hits and a hit for a literally specified missing root. Three forced bounds censored. Separate focused join controls check absent inputs, previous failed attempts, deduplication, ordering, fixed slice rejection, missing supports and explicit reverse recovery. The toy relation tables test algorithms, not learned S/K claims. See results/pilot_controls.json and pilot_denials.json.
+
+The pilot-only scaffolding used an inherited previous-stage filename in the not-yet-open mature guard. This was corrected to compare the current committed registry before the mature lock. No mature computation had been opened; no previous or new native acquisition was repeated.
