@@ -1,0 +1,11 @@
+# Calibration, confined to the two pilot histories
+
+Pilot predictions were committed at 6a6bc2d256a1881d95ce540f2d0b978b2cc33fee before opening P276. Neither pilot is counted in the confirmatory verdict. Maturation across these earlier histories is heterogeneous.
+
+* 54001: 44 semantic active proper pairs among 34 decoders and 12 encoders. Of 361 missing combinations, 1/50 with the three-link motif and 0/311 without met the identity check; 4 comparisons were censored. The only true case did not enter the degree-matched overlap. The matched difference was exactly zero, with total overlap weight 7.
+* 54007: 394 active proper pairs among 333 decoders and 38 encoders. Of 12,216 missing combinations, 721/2,646 motif and 437/9,570 comparison cases met the identity check, with 23 and 155 unknowns respectively. Under exact decoder and encoder-degree matching the 956 common strata had total weight 1,781 and an advantage of 26.16 to 28.23 percentage points, assigning all unknowns adversarially in turn.
+* In the new native blocks, no previously missing pair from the tables was expressed. 54001 had no eligible cut. 54007 had six already recorded semantic pairs and four involving a previously unseen decoder in this role; all ten had proper reverse witnesses. The new forecasts and the model's developmental choices are different observations. One cannot be substituted for the other.
+
+The three-edge counting code was cross-checked on all 512 labelled three-by-three incidence patterns (1,152 missing-edge paths). Bounds matched brute-force assignment of unknowns in 729 six-row cases, the unequal-overlap test and an empty stratum. Six syntax cases, seven threshold cases, nine deliberate corruptions, the unresolved-history guard and two finite countermodels are recorded in pilot_controls.json.
+
+Both pilots furnish examples with the same D,A,C but opposing answers. On the displayed 54007 example the failed composition leaves x applied to a fixed function instead of x. This fails concretely at earlier tool 4. On 54001 the negative composition returns a fixed self-application function rather than x. The sandwich-product test agrees on both the compatible and incompatible sides of both examples. These examples are illustrative and cannot change the verdict.
