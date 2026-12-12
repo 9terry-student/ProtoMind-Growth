@@ -58,6 +58,11 @@ def proof_zip(home,c,s):
     need(d["status"]=="PASSED" and d["seed"]==s and d["cohort"]==c and
          d["binding"]==json.loads(seal.read_bytes()),"unverified report")
     docs={str(x.relative_to(home)):x.read_bytes() for x in (report,seal)}
+    for arm in ARMS:
+        for label,ext in (("summary",".json"),("chronology",".trace.json.gz")):
+            f=home/(c+"-replay")/str(s)/(arm+ext);data=f.read_bytes()
+            need(sha256(data).hexdigest()==d["replay_binding"][arm][label],"reconstruction drift")
+            docs[str(f.relative_to(home))]=data
     if not out.exists():
         tmp=out.with_suffix(".prepared")
         with ZipFile(tmp,"w") as z:
