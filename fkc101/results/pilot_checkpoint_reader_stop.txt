@@ -1,0 +1,24 @@
+OPEN {"utc": "2026-12-12T21:28:20.532888+00:00", "module": "replay", "args": ["pilot", "<WORK>", "92003", "J"], "limits": [3355443200, 1500], "system": {"MemAvailable": 9506028, "oom_kill": 2}}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "fkc101/replay.py", line 163, in <module>
+    x=arg.parse_args();run(plan_for(x.cohort),x.home,x.seed,x.arm)
+                       ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "fkc101/replay.py", line 153, in run
+    try:summary,tape=replay(p,s,arm,old,docs[arm])
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "fkc101/replay.py", line 59, in replay
+    chk=Independent(arm,old,doc,row);c._execution_replay=chk
+  File "fkc101/choice_audit.py", line 609, in __init__
+    self.visited=visited_before(origin["inquiry"]);self.inbox=[]
+                 ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "fkc101/choice_audit.py", line 379, in visited_before
+    need(old["header"]["mode"]=="T","not the registered exploration lineage")
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "fkc053/verify.py", line 22, in need
+    if not b: raise ValueError(reason)
+              ^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: not the registered exploration lineage
+CLOSE {"utc": "2026-12-12T21:28:28.103022+00:00", "exit": 1, "cpu_s": 7.529656, "wall_s": 7.570160603005206, "peak_kib": 292056, "sampling_period_s": 0.75, "sampled_tree_kib": 0, "minimum_available_kib": 9215192, "system": {"MemAvailable": 9441368, "oom_kill": 2}}
+TELEMETRY {"counts_by_depth": {"1": 1, "2": 15}, "coverage": true, "exit": 1, "expected_depth": 2, "faults": 0, "maximum_gap_s": 0.5260501769953407, "observer_cpu_s": 0.050431663, "observer_peak_kib": 9344, "peaks_by_depth_kib": {"1": 308, "2": 301528}, "sampled_tree_kib": 301528, "sampling_period_s": 0.5, "seconds": 7.605571307998616, "unit": "replay", "usable_samples": 15, "utc": "2026-12-12T21:28:28.117341+00:00"}
