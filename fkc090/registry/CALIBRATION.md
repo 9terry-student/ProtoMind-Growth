@@ -1,0 +1,5 @@
+# FKC-090 | Two disjoint exploratory continuations
+
+FKC-089/RECURSION.md describes the historical 54001 and 54007 examples at P312 and later P316. This new calibration is a genuine P316→320 continuation of the same two pilots. Take every earlier proved literal meeting the same general one-name schema, with earliest-complete selection made using only the pre-review record. Freeze the determined meaning and countermodels to the two single premises. Count later open incidences which discriminate both alternatives; distinguish this from full sufficiency when other names are free generators.
+
+These alternative interpretations are analytic controls only. No question, proposed equality, formula, label or change to the old data reaches the live pure S/K trajectories. Acquire and independently replay just the new four periods; preserve the separate boundary tapes. Do not use either pilot to vote. Mature trajectories 54101, 54113, 54121, 54133, 54139, 54151 will use P356→360 if the controls are sound and the protocol and the earlier substitutions are locked separately.
