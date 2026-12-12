@@ -64,7 +64,8 @@ def lock(pilot,controls,untouched):
     names.update(str(x.relative_to(root)) for x in ROOT.rglob("*.py"))
     names.update(str(x.resolve().relative_to(root)) for x in (pilot,controls,d/"pilot_archive_receipts.json",
                  d/"pilot_resource_and_scope.json",d/"pilot_reference.json",d/"pilot_birth_children.json",
-                 d/"prior_pilot_bound_scope.txt",d/"pilot_prior_frame.json",d/"confirmatory_prior_frame.json"))
+                 d/"prior_pilot_bound_scope.txt",r/"LEGACY_FINDINGS.md",d/"pilot_earlier_spelling_audit.json",
+                 d/"confirmatory_earlier_spelling_audit.json",d/"pilot_prior_frame.json",d/"confirmatory_prior_frame.json"))
     p.update(status="PREREGISTERED_CONFIRMATORY",locked_utc=datetime.now(timezone.utc).isoformat(),source_sha256=source,
              disjoint_pilot_seeds=pp["seeds"],pilot_report_sha256=checksum(pilot),math_controls_sha256=checksum(controls),
              historical_frame_sha256=checksum(d/"confirmatory_prior_frame.json"),
