@@ -1,0 +1,89 @@
+"""Exploratory fixed planning on the P260 pilots. Unary behavior under old native argument names."""
+from collections import Counter
+from functools import lru_cache
+from itertools import product
+import json
+from zipfile import ZipFile
+from fkc045 import verify as V
+from fkc053 import lambda_check as L
+from fkc053.verify import need
+from fkc058.run import write
+from fkc075 import atlas
+from fkc075.source import ROOT,member
+from fkc075.run import plan_for
+from .pilot_semantics import canonical
+
+
+def freeze(x):
+    return tuple(map(freeze,x)) if isinstance(x,list) else x
+
+
+def specialize(t,env):
+    if t[0]=="F":return env[t[1]]
+    if t[0]=="B":return t
+    return t[0],*(specialize(x,env) for x in t[1:])
+
+
+def study(p,s,examples):
+    need(p["cohort"]=="pilot" and s in (54001,54007) and p["periods"]==260,"pilot exposures only")
+    receipt,=(x for x in json.loads((ROOT/"results"/"pilot_archive_receipts.json").read_bytes()) if x["seeds"]==[s])
+    with ZipFile(ROOT/"results"/receipt["name"]) as z:
+        state,h=member(z,receipt,f"{s}/shared-P260.checkpoint.json.gz")
+        tr,w=member(z,receipt,f"{s}/shared-P260.trace.json.gz")
+    obs=tr["constructor_inputs_exact"]["260"];values=L.tool_terms(state["final_checkpoint"],obs["tools"])
+    targets={freeze(x["value"]):x["ordinal"] for x in examples}
+    hist=atlas.read(p,s);entries=hist["proofs"]
+    forms={};vref={}
+    @lru_cache(maxsize=None)
+    def index(t):
+        if not V.tvars(t):return
+        value,n=canonical(L.norm(L.lower(t,values)))
+        if n:forms[value]=n;vref[value]=V.J(t)
+        if V.is_app(t):
+            index(t[0]);index(t[1])
+    for k in entries:
+        for t in V.parse_key(k):index(t)
+    hist=Counter(forms.values());print(s,"arity",hist,flush=True)
+    x=("F",0);allnames=(*values,L.K,L.S)
+    by_arity=Counter();collisions=[];omitted=Counter();unknown=Counter()
+    for form,n in forms.items():
+        if n>3:
+            omitted[n]+=1;continue
+        for variables in product(range(len(allnames)+1),repeat=n):
+            if len(allnames) not in variables:continue
+            by_arity[n]+=1
+            try:r=L.norm(specialize(form,[x if i==len(allnames) else allnames[i] for i in variables]))
+            except (RecursionError,AssertionError):unknown[n]+=1;continue
+            if r in targets:
+                collisions.append({"order":targets[r],"source":vref[form],"normalized":form,"assignment":variables})
+    baseline=[v for v,n in forms.items() if n==1]
+    def apply(f,arg):
+        try:return L.norm(specialize(f,[arg]))
+        except (AssertionError,RecursionError):return None
+    @lru_cache(maxsize=None)
+    def at(a):
+        return tuple(apply(f,allnames[a]) for f in baseline)
+    witnesses={}
+    for form,order in targets.items():
+        missing=set(range(len(baseline)));known=[]
+        for a,arg in enumerate(allnames):
+            v=apply(form,arg)
+            if v is None:continue
+            ref=at(a)
+            save={i for i in missing if ref[i] is not None and ref[i]!=v}
+            if save:missing.difference_update(save);known.append([a,len(save)])
+            if not missing:break
+        witnesses[str(order)]={"remaining":len(missing),"greedy_cover":known}
+    return {"seed":s,"earlier_distinct_forms_by_live_arity":dict(hist),"assignments_by_arity":dict(by_arity),
+         "omitted_forms_by_arity":dict(omitted),"unresolved_assignments":dict(unknown),
+         "hits":collisions,"native_and_primitive_name_count":len(allnames),"separation_from_old_unary":witnesses}
+
+
+if __name__=="__main__":
+    f=ROOT/"retrospective"
+    x=json.loads((f/"pilot_semantics.json").read_bytes())
+    result={"purpose":"P260 exploratory only; not new or mature data","lineages":[]}
+    for r in x["lineages"]:
+        a=study(plan_for("pilot"),r["seed"],r["first_three"]);result["lineages"].append(a)
+        print(r["seed"],{k:v for k,v in a.items() if k!="hits"},"hits",len(a["hits"]),flush=True)
+    write(f/"open_collision.json",result)
