@@ -1,0 +1,19 @@
+OPEN {"utc": "2026-12-13T07:02:10.599172+00:00", "module": "replay", "args": ["pilot", "../fkc103-machine", "92003", "E"], "limits": [3355443200, 1500], "system": {"MemAvailable": 9498028, "oom_kill": 0}}
+EXACT_MISMATCH 108 2 [[["receipts"], "length", 69, 147], [["receipts", 48], {"child": "((2,v0),(28,29))==(0,31)", "lane": "revision", "parents": ["(((15,(2,v0)),28),29)==(0,31)", "(((15,v0),v1),v2)==(v0,(v1,v2))"], "source": "MODIFY_SR_TO_SR", "typed": {}}, {"child": "(v0,((0,(15,v0)),v1))==((10,(15,v0)),v1)", "lane": "expand", "parents": ["(v0,(0,v0))==(10,v0)", "(((15,v0),v1),v2)==(v0,(v1,v2))"], "source": "crit_pair", "typed": {}}]]
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<REPO>/fkc103/replay.py", line 179, in <module>
+    x=arg.parse_args();run(plan_for(x.cohort),x.home,x.seed,x.arm)
+                       ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>/fkc103/replay.py", line 169, in run
+    try:summary,tape=replay(p,s,arm,old,docs[arm])
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>/fkc103/replay.py", line 134, in replay
+    ledger(h["pages"][int(k)//4-1],r,tape["audit"][k]["revision"])
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>/fkc103/replay.py", line 55, in ledger
+    raise ValueError("pairing error")
+ValueError: pairing error
+CLOSE {"utc": "2026-12-13T07:02:54.645720+00:00", "exit": 1, "cpu_s": 43.96008, "wall_s": 44.046581870999944, "peak_kib": 506888, "sampling_period_s": 0.75, "sampled_tree_kib": 0, "minimum_available_kib": 8987036, "system": {"MemAvailable": 9438588, "oom_kill": 0}}
+TELEMETRY {"counts_by_depth": {"1": 2, "2": 87}, "coverage": true, "exit": 1, "expected_depth": 2, "faults": 0, "maximum_gap_s": 0.5021781209998153, "observer_cpu_s": 0.123769544, "observer_peak_kib": 9856, "peaks_by_depth_kib": {"1": 9324, "2": 516324}, "sampled_tree_kib": 516324, "sampling_period_s": 0.5, "seconds": 44.078387034000116, "unit": "replay", "usable_samples": 87, "utc": "2026-12-13T07:02:54.652685+00:00"}

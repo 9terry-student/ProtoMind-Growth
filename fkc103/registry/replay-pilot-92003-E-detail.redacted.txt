@@ -1,0 +1,13 @@
+OPEN {"utc": "2026-12-13T07:02:02.418219+00:00", "module": "replay", "args": ["pilot", "../fkc103-machine", "92003", "E"], "limits": [3355443200, 1500], "system": {"MemAvailable": 9515672, "oom_kill": 0}}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 189, in _run_module_as_main
+  File "<frozen runpy>", line 159, in _get_module_details
+  File "<frozen importlib._bootstrap_external>", line 1160, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1090, in source_to_code
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "<REPO>/fkc103/replay.py", line 54
+    put_atomic(Path(__file__).resolve().parents[2]/"fkc103-machine"/("pilot-observer-diff-%s.json"%page["period"]),blob(dict(native=seen,ref=proto,diff=diff))+b"
+                                                                                                                                                               ^
+SyntaxError: unterminated string literal (detected at line 54)
+CLOSE {"utc": "2026-12-13T07:02:02.482497+00:00", "exit": 1, "cpu_s": 0.032488, "wall_s": 0.06430393900018316, "peak_kib": 9088, "sampling_period_s": 0.75, "sampled_tree_kib": 0, "minimum_available_kib": 9515672, "system": {"MemAvailable": 9510492, "oom_kill": 0}}
+TELEMETRY {"counts_by_depth": {"1": 1}, "coverage": false, "exit": 1, "expected_depth": 2, "faults": 0, "maximum_gap_s": 0.0, "observer_cpu_s": 0.0009752270000000021, "observer_peak_kib": 9472, "peaks_by_depth_kib": {"1": 616}, "sampled_tree_kib": 616, "sampling_period_s": 0.5, "seconds": 0.114598978000231, "unit": "replay", "usable_samples": 0, "utc": "2026-12-13T07:02:02.510905+00:00"}

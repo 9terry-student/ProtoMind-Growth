@@ -50,7 +50,11 @@ def replay(p,s,arm,old,doc):
     start=process_time();wall=perf_counter();orig=anchor(old,p);b=p["boundary"];end=p["periods"]
     identity={"cohort":p["cohort"],"seed":s,"plan_digest":digest(p),"engine":arm}
     c=ProtoMindCore.from_checkpoint(orig["final_checkpoint"])
-    row={};side=Side(c,orig["side_checkpoint"]);rec=Provenance(c,p,"relational",s)
+    # Local trial slots are NOT requests for FKC-047 withdraw/match/repeat expansions.
+    # Keep immutable p for the learner, scorer, checker identity and the independent audit.
+    need(p["probe_periods"]==list(range(b+1,b+5)) and p["fork_period"]==b,"schedule seam")
+    legacy_observer_plan={**p,"probe_periods":[]}
+    row={};side=Side(c,orig["side_checkpoint"]);rec=Provenance(c,legacy_observer_plan,"relational",s)
     rec.setup={"pre_core":digest(c.checkpoint()),"pre_side":digest(side.checkpoint()),
                "start_period":b,"previous_state":c.state_digest()}
     need(orig["state_digest"]==doc["begin"]==rec.setup["previous_state"] and c.completed_periods==b and
@@ -98,6 +102,9 @@ def replay(p,s,arm,old,doc):
         return r
     c.step_period=period
     with native_taps(side):tape=rec.series(end,identity)
+    need(not rec.probes and not rec.shadow_meter and not rec.administration and
+         sorted(rec.calls)==p["blocks"] and all("/return/" in x["call"] for x in rec.calls.values()),
+         "legacy observer injected a counterfactual expansion")
     full=tape.pop("final_checkpoint")
     need(_strip_wall_clock(same_base(doc))==_strip_wall_clock(full)
          and side.checkpoint()==h["routing"] and previous_tip==h["tip"]

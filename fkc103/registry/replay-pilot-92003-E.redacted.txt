@@ -1,0 +1,26 @@
+OPEN {"utc": "2026-12-13T06:59:11.799998+00:00", "module": "replay", "args": ["pilot", "../fkc103-machine", "92003", "E"], "limits": [3355443200, 1500], "system": {"MemAvailable": 9452536, "oom_kill": 0}}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<REPO>/fkc103/replay.py", line 163, in <module>
+    x=arg.parse_args();run(plan_for(x.cohort),x.home,x.seed,x.arm)
+                       ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>/fkc103/replay.py", line 153, in run
+    try:summary,tape=replay(p,s,arm,old,docs[arm])
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>/fkc103/replay.py", line 118, in replay
+    ledger(h["pages"][int(k)//4-1],r,tape["audit"][k]["revision"])
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>/fkc103/replay.py", line 36, in ledger
+    need(page["receipts"]==row["events"] and page["native"]==changed and page["changes"]==row["native_changes"]
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         and page["assessment"]==visits and page["held"]==row["held_out"] and page["reached"]==row["reached"]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         and page["waves"]==row["waves"],"pairing error")
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>/fkc053/verify.py", line 22, in need
+    if not b: raise ValueError(reason)
+              ^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: pairing error
+CLOSE {"utc": "2026-12-13T06:59:56.597413+00:00", "exit": 1, "cpu_s": 44.6702, "wall_s": 44.79744757000003, "peak_kib": 508372, "sampling_period_s": 0.75, "sampled_tree_kib": 0, "minimum_available_kib": 8959392, "system": {"MemAvailable": 9411984, "oom_kill": 0}}
+TELEMETRY {"counts_by_depth": {"1": 1, "2": 89}, "coverage": true, "exit": 1, "expected_depth": 2, "faults": 0, "maximum_gap_s": 0.5043188100000862, "observer_cpu_s": 0.132622829, "observer_peak_kib": 9856, "peaks_by_depth_kib": {"1": 532, "2": 518088}, "sampled_tree_kib": 518088, "sampling_period_s": 0.5, "seconds": 44.84136762100002, "unit": "replay", "usable_samples": 89, "utc": "2026-12-13T06:59:56.619658+00:00"}
