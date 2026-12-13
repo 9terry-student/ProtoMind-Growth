@@ -1,0 +1,42 @@
+OPEN {"utc": "2026-12-13T16:36:59.811091+00:00", "module": "run", "args": ["confirmatory", "../fkc110-machine", "92153"], "limits": [3355443200, 1500], "system": {"MemAvailable": 9421488, "oom_kill": 0}}
+REVIEW O 92153 248 51770 3a8eca6cb599f4ddda24fd97c1c19e09ee376b8cb8b3ac37f291253673146ff1
+REVIEW O 92153 252 52707 4061d08fdc0a8e705af64081b3290d92943644dc03188a376f9876ae9ee3311e
+REVIEW O 92153 256 53601 cfb4b4dc18817eadedf06f28be9861e746d4488bde98db37cba65d902b009721
+ORIGINAL O 92153 256 11756138 {'cpu_s': 326.000665024, 'wall_s': 326.1914800099985, 'peak_kib': 1240300, 'period_cpu_s': 270.83400421700003}
+SEALED ORIGINAL 92153 O {'bytes': 11756138, 'sha256': 'd87c0126b7dec21bc8a777638eb08a0d764f83e3f664d71668256ef7081d6c8b'}
+REVIEW N 92153 248 51745 847050d234c6a2375bc9e566b3a41f896881907957fbc28aa1a6f3186f865445
+REVIEW N 92153 252 52597 e000ddac620e5cd7ebe2f91e58fa3ac788687c7ca53d2635cd61ce436cac532e
+REVIEW N 92153 256 53449 f914c8094cabd9da28c635e72b78b186efa85a174e04328c73e621b70aedb372
+ORIGINAL N 92153 256 11664976 {'cpu_s': 305.423631315, 'wall_s': 305.79498825300107, 'peak_kib': 1232644, 'period_cpu_s': 252.69964595500005}
+SEALED ORIGINAL 92153 N {'bytes': 11664976, 'sha256': '860b5e4ccc973d1de730a4b5cb443f32a7c81f2c5298d055b122d62f88f1bc2b'}
+REVIEW L 92153 248 51613 ce8dec30b051024d97dea27053af120fb49e1d828845bb3a38b89a0e1c5adbe2
+REVIEW L 92153 252 52368 05af4d560f943cc3d34de3d4265180af12612f5f50be5a49502ec3293aba21e1
+REVIEW L 92153 256 53267 7606db16d379a5100a71cea2718cd4394d47ad371277c70b5fd2928f367dcf86
+ORIGINAL L 92153 256 11601090 {'cpu_s': 303.17565658300003, 'wall_s': 303.42730092900456, 'peak_kib': 1225292, 'period_cpu_s': 251.28489630600006}
+SEALED ORIGINAL 92153 L {'bytes': 11601090, 'sha256': 'e1eb3359dffc749e6094d3bae9431dbb455657b6732f6c5f4f6c3ac3d36892bd'}
+REVIEW F 92153 248 51622 41c368562ba6123891f24d46ef2f18378d018d86214a02037a060a4c3265ef34
+REVIEW F 92153 252 52605 240e997a8f154ff8ad51fd33ae57cad2b53cdd9f3d588e8e260048b2015a353c
+REVIEW F 92153 256 53272 e09ac2be2b003bdece3b46fa3010deb1b4758f8a6c841bee95e26e5e047b598a
+ORIGINAL F 92153 256 11771252 {'cpu_s': 305.710347088, 'wall_s': 305.9618201550038, 'peak_kib': 1240744, 'period_cpu_s': 253.73068058400005}
+SEALED ORIGINAL 92153 F {'bytes': 11771252, 'sha256': '635c9b8f209a72fd36849bacb3959210f67adbf549a48dac053d7789c0f153e8'}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<LAB>/fkc110/run.py", line 37, in <module>
+    run(plan_for(q.cohort),q.home,q.seed)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<LAB>/fkc110/run.py", line 32, in run
+    return package(p,home,s)
+  File "<LAB>/fkc110/archive.py", line 55, in package
+    r=save(directory,target,record,docs,"raw",cohort,seed)
+  File "<LAB>/fkc110/archive.py", line 36, in save
+    data=pack.encode(original,kind,c,s,ARMS)
+  File "<LAB>/fkc110/pack.py", line 90, in encode
+    demand(len(all_raw)+len(data)<=WIDE,"oversize archive")
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<LAB>/fkc110/pack.py", line 20, in demand
+    if not condition:raise ValueError(note)
+                     ^^^^^^^^^^^^^^^^^^^^^^
+ValueError: oversize archive
+CLOSE {"utc": "2026-12-13T16:58:11.354027+00:00", "exit": 1, "cpu_s": 1270.385667, "wall_s": 1271.5429642910021, "peak_kib": 1240744, "sampling_period_s": 0.75, "sampled_tree_kib": 0, "minimum_available_kib": 7521632, "system": {"MemAvailable": 9284284, "oom_kill": 0}}
+TELEMETRY {"counts_by_depth": {"1": 1, "2": 15, "3": 2523}, "coverage": true, "exit": 1, "expected_depth": 3, "faults": 0, "maximum_gap_s": 0.5170067479994032, "observer_cpu_s": 4.436263472, "observer_peak_kib": 30112, "peaks_by_depth_kib": {"1": 828, "2": 501808, "3": 1274784}, "sampled_tree_kib": 1274784, "sampling_period_s": 0.5, "seconds": 1271.575911292006, "unit": "run", "usable_samples": 2523, "utc": "2026-12-13T16:58:11.361993+00:00"}
