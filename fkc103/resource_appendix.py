@@ -46,6 +46,8 @@ def main(home,cohort):
     rows=[detail(p)for p in sorted(logs.glob("*.log"))if p.is_file()and (("-"+cohort+"-")in p.name or p.name.startswith("collect-"+cohort+".")or(cohort=="pilot"and p.name.startswith("control")))]
     out={"scope":"Measured new interval only. Child process totals overlap reported individual actor/replay/scoring clocks; within-job totals must not be summed with them. Includes failed/timed exploratory jobs when measured. Counts shared host pressure with no PID-level attribution. The observer's 0.5 s samples are a lower bound on the actual peak, not a certificate of no other load; original tree zeros are not usage measurements.",
          "cohort":cohort,"measurements":rows,"summary":aggregate(rows)}
+    if cohort=="confirmatory":
+        out["external_pair_checks"]={p.name:json.loads(p.read_bytes())for p in sorted((home/"admission").glob("pair-*.json"))}
     data=(json.dumps(out,sort_keys=True,separators=(",",":"),ensure_ascii=True)+"\n").encode()
     put_atomic(results(cohort)/(cohort+"_observed_cost.json"),data)
     print(cohort,len(data),sha256(data).hexdigest(),out["summary"])
