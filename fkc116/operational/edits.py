@@ -120,13 +120,24 @@ def select(rows,cases,view,previous,valid,cost):
     for i,(pair,y)in enumerate(sample):
         cost["proposal_rows"]+=1
         if not valid(y):continue
+        matched=False
         for code,h,d in proposals(pair,y,cost):
+            matched=True;cost["positive_entries"]+=1
             if code in done:continue
             v=visit(i,rows[i],h,d)
             if any(all(m!=n for m,n in zip(w[1],v[1],strict=True))for w in offered[code]):
                 ready.append(code);done.add(code)
             offered[code].append(v)
+        cost["positive_examples"]+=int(matched)
         if len(ready)>=MAX_CODES:break
+    # Accounting only: no unavailable case is interpolated. A code's entries
+    # stop accumulating once its first diverse witness pair has been found.
+    cost["positive_codes"]=len(offered)
+    cost["fully_varied"]=len(ready)
+    for values in offered.values():
+        cost["recurring"]+=int(len(values)>1)
+        for j,label in enumerate(("producer","head","input","target","host","donor")):
+            cost["varied_"+label]+=int(len({v[1][j]for v in values})>1)
     ready=ready[:MAX_CODES];trials=[];chosen=early=bare=None;best=loose=None
     for index,code in enumerate(ready):
         pos=defaultdict(list);neg=defaultdict(list);skipped=[]

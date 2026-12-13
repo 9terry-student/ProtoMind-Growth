@@ -105,6 +105,7 @@ def check():
     tables=edits.learn(ch,{},data.__getitem__,bounded)
     first=tables[0]["views"]["structure"]
     assert first["selected"] and first["selected"]["right"]==4
+    assert first["attempts"]["fully_varied"]>0 and first["attempts"]["positive_examples"]==4
     assert not tables[1]["rows"] and tables[1]["views"]["structure"]["selected"]is None
     z=edits.restore(json.loads(canonical(dict(tables={str(i):q for i,q in tables.items()}))))
     forms=(br(6,0),br(1,0),br(5,0))
@@ -183,7 +184,7 @@ def check():
     results=survey(frozen,plan)
     c=results["counts"];assert c["transfer"]==0 and c["eligible"]==c["eligible_acquired"]==1 and not c["acquired"]
     assert not c["new_head"]and not c["increment"] and not c["extension"]
-    assert len(results["contacts"])==1
+    assert len(results["contacts"])==1 and results["contacts"][0]["new_id"]
     assert not c["advantage"] and results["readouts"]["family_early"]["score"]==1
     endpoint=json.loads(Path(__file__).with_name("registry").joinpath("ENDPOINTS.json").read_text())
     assert len(endpoint)==8 and set(endpoint)==set(ballots({}))

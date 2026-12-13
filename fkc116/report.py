@@ -551,7 +551,9 @@ def survey(doc,p):
             if pred:assert len(pred)==64
         sel=model(cut,fold,"structure")
         view=edits[cut]["tables"][str(fold)]["views"]["structure"]
+        y=event["answer"]
         measured=physical(event);unseen=measured and y==v["bank"]
+        assert y==desc(event)[1] and (not unseen or (y in new and event["row"]==i))
         clean=not (embedded(shapes[f],shapes[u])or embedded(shapes[f],shapes[x]))
         peers=n>=2;eligible=bool(clean and fresh(event));outside=eligible and a>=2
         post=f>=model_info["bank"]
@@ -615,6 +617,10 @@ def survey(doc,p):
             if fresh(event):expanded.add(val)
             extensions.append(dict(period=t,ep=ep,step=j,origin=root["physical"][2],
                                    value=val,contact=desc(event),extension=fresh(event)))
+    assert 0<=stats["eligible_acquired"]<=stats["eligible"]<=stats["direct_nonnested"]<=stats["direct_bank"]<=stats["cold_direct"]
+    assert stats["direct_bank"]==sum(e["direct"]and e["physical"][1]==e["bank"]for e in rows)
+    assert all(not e["eligible"]or (e["new_id"]and e["contained_in"]is None)for e in rows)
+    assert all(v==z["physical"][1]==z["bank"]for v,z in productions.items())
     stats["later_direct"]=len(reused);stats["extension"]=len(expanded)
     stats["acquired_with_time"]=sum(r["t"]<end for r in productions.values())
     stats["advantage"]=int(stats["specific"]>0 and
