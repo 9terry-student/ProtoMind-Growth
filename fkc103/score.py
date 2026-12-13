@@ -145,6 +145,10 @@ def fresh_roles(cp,base,linked,audit,online):
                 r=int(raw)
                 if r not in linked or not slot["first"]or slot["count"]!=1 or slot["key"]not in named:continue
                 need(linked[r]["t"]<=int(h),"temporal support")
+                # Ground representatives may change or receive a second source.
+                # Require the same singleton edge at the review where its role is consumed.
+                live=audit["query_ground"][str(t)].get(raw)
+                if live is None or live["key"]!=slot["key"] or live["count"]!=1:continue
                 links.append(dict(row=r,tick=int(h),key=slot["key"],positions=named[slot["key"]]))
         if not links:continue
         threshold=heads[{"erase_abs":"min_erase_support","shared_abs":"min_shared_support","plotkin_lgg":"min_lgg_support"}[e["source"]]]
