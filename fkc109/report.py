@@ -158,7 +158,7 @@ def read_events(doc,p,snap):
         assert sorted(u["role"]for u in issue["cards"])==["C","H"]
         track={u["x"]:u for u in issue["cases"]}
         assert len(track)==len(issue["cases"])
-        assert [(u["x"],u["y"],u["reference"])for u in issue["cases"]if u["training"]]==[
+        assert [[u["x"],u["y"],u["reference"]]for u in issue["cases"]if u["training"]]==[
                      v[:3]for v in m["support"]]
         paid={}
         for x,u in track.items():

@@ -38,6 +38,95 @@
   "name_budget": 0,
   "parent": "651470fb041e1cb58a57fd7626fdb1eb853bf244",
   "periods": 164,
+  "pilot_observer_erratum": {
+    "corrected_at": "2026-12-13T15:19:12.397671+00:00",
+    "failed_read_only_log": {
+      "close": {
+        "cpu_s": 2.25207,
+        "exit": 1,
+        "minimum_available_kib": 9150036,
+        "peak_kib": 224360,
+        "sampled_tree_kib": 0,
+        "sampling_period_s": 0.75,
+        "system": {
+          "MemAvailable": 9297980,
+          "oom_kill": 0
+        },
+        "utc": "2026-12-13T15:18:28.547418+00:00",
+        "wall_s": 2.2577060430012352
+      },
+      "conservative_peak_kib": 243224,
+      "log_bytes": 1879,
+      "log_sha256": "d2c722d47eacbc0326357c46d47f3d32751f3647cab57c76d9163072b49b958e",
+      "open": {
+        "args": [
+          "pilot",
+          "<WORK>",
+          "92003"
+        ],
+        "limits": [
+          3355443200,
+          1500
+        ],
+        "module": "report",
+        "system": {
+          "MemAvailable": 9355672,
+          "oom_kill": 0
+        },
+        "utc": "2026-12-13T15:18:26.289742+00:00"
+      },
+      "sample_note": "original tree sample unavailable, not zero usage",
+      "tree": {
+        "counts_by_depth": {
+          "1": 1,
+          "2": 4
+        },
+        "coverage": true,
+        "exit": 1,
+        "expected_depth": 2,
+        "faults": 0,
+        "maximum_gap_s": 0.5010091770018335,
+        "observer_cpu_s": 0.010920722,
+        "observer_peak_kib": 9472,
+        "peaks_by_depth_kib": {
+          "1": 312,
+          "2": 233752
+        },
+        "sampled_tree_kib": 233752,
+        "sampling_period_s": 0.5,
+        "seconds": 2.371131495001464,
+        "unit": "report",
+        "usable_samples": 4,
+        "utc": "2026-12-13T15:18:28.583867+00:00"
+      },
+      "unit": "report-pilot-92003.log"
+    },
+    "initial_registry_sha256": "9621d5e626c7e97b369e0637cff26e51ed653f0d6001a97510176453f5252d6d",
+    "original_commit": "d4ec317ec7ef9f0835d48e45b2b374e3fa54f3ce",
+    "prior_pin": "1d05e027fe7c9e7e114fcf9d70b89ebb8da82fe7335f932ba996f0503c81bf2c",
+    "reason": "Line 161 constructed Python tuples, but the JSON support records were Python lists, so the corresponding triples could never compare equal when nonempty. Use lists on both sides. No actor code, input, outcome threshold, element, row order or sampling changed. First pilot recorded before this correction; 92009 still unexposed. No experimental repeats.",
+    "replacement": [
+      "[(u[\"x\"],u[\"y\"],u[\"reference\"])for",
+      "[[u[\"x\"],u[\"y\"],u[\"reference\"]]for"
+    ],
+    "same_original_92003": {
+      "bytes": 2855061,
+      "cohort": "pilot",
+      "logical_zip": {
+        "bytes": 7108637,
+        "sha256": "048d53e21d957bdb054ae9aa9bbaa2ff8c4546e1fd7b6ddd36239019cf3bffb4"
+      },
+      "members": {
+        "92003/M.json.gz": "c14b19ebc3c0e05a23db001dee3378a7915276f83939085ce2a1b8b9c0ea4dd0",
+        "92003/Z.json.gz": "a56006139ae82c23ad9dbf13068df46dabb83afc870c3362e51cbcb936bc2de2"
+      },
+      "name": "pilot_92003.zip",
+      "seeds": [
+        92003
+      ],
+      "sha256": "befaf255fcbeac73c147c928bba93788d7c6e3e043bb2e3f3faf6a2b7464a057"
+    }
+  },
   "pins": {
     "fkc108/SHA256SUMS.txt": "d3072fb2221fba32cef0f3dc696119ee09d483ff02373b38c5df5090ea1b6a77",
     "fkc108/operational/__init__.py": "9e933254f585c6524f910b98f2e1b57f9f592f2dfdd7500568f4903215ab59aa",
@@ -109,7 +198,7 @@
     "fkc109/registry/RETENTION.md": "bf626cf4da2acdeb386721a88c3076bc676e0d4994eedc22895362e59f35500a",
     "fkc109/registry/SCOPE.md": "bd23156e3c546720054d053f5ed3384bee47ca31b7780c4829ce7fe90dee999e",
     "fkc109/registry/lock.py": "31defb752633ce424c9e19750483e37bc894c0407af1bd8d5b26b309cc654ff1",
-    "fkc109/report.py": "1d05e027fe7c9e7e114fcf9d70b89ebb8da82fe7335f932ba996f0503c81bf2c",
+    "fkc109/report.py": "96c2f1f83443f70a678b3befccf25d9ff4c2ef155d1927f90278cb2741c662b9",
     "fkc109/resource_appendix.py": "f4897f01f5e0a8103c8f119d437187ebc0add70d5d407c6af52d8ae9fd5473e6",
     "fkc109/retention.py": "02bc8156151233b89a296c23a847ea66ea037089a3667ac8d40b07c4906b32f0",
     "fkc109/run.py": "d2cdc8f95443b5a32404b9564e0734c20223945c95b84003549b2eb96d72be6a",
