@@ -97,7 +97,7 @@ class Passive:
         # A threshold witness is linked only to a newly entered native ground
         # with an actual physical producer. Multiplicities stay explicit.
         p=c.formation.history()[-1]
-        needed={tuple(g.split("=="))for r in p["receipts"]if r["lane"]=="extract"
+        needed={tuple(g.split("=="))for r in p["receipts"]if r["lane"]=="extract"and r["source"]!="iter_lift"
                 for _,forms in r["typed"]["threshold_roles"]for g in forms}
         found=defaultdict(list)
         for (a,b,y),k in ex.edge_to_gk.items():

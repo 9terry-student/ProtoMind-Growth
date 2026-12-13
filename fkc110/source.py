@@ -9,7 +9,7 @@ PARENT=ROOT.parent/"fkc109"
 BASE="f59c1b2ecf49d888287fc210320557126b152ca5"
 BRANCH="research/protomind-fkc-110-unprompted-development"
 ARMS=("O","N","L","F")
-SETS={"pilot":([92003,92009],164,176),"confirmatory":([92113,92123,92131,92143,92153],244,256)}
+SETS={"pilot":([92009],164,176),"confirmatory":([92113,92123,92131,92143,92153],244,256)}
 INPUT_SHA="da8cf79a9a30ea37201fff062746b20a31213a9815776d32a377a81fd0df711c"
 
 def git(*args):
@@ -23,7 +23,7 @@ def inputs(c):
     return d[c]["inputs"]
 
 def schedule(c):
-    s,b,t=SETS[c];z=inputs(c)
+    s,b,t=SETS[c];z={str(i):inputs(c)[str(i)]for i in s}
     return dict(cohort=c,seeds=s,boundary=b,periods=t,blocks=[b+4,b+8,t],minimum=2,
                 parent=BASE,review_stride=4,visits=96,allocs_per_period=22500,horizon=9,
                 members=list(ARMS),arms=list(ARMS),trajectories_per_seed=4,
@@ -39,7 +39,7 @@ def plan_for(c):
             or git("rev-parse","HEAD:protomind_core").decode().strip()!="dd1e3f572f408dff9a76d6fb5723de435820b9b5"
             or git("rev-parse","HEAD:fkc109")!=git("rev-parse",BASE+":fkc109")):
         raise ValueError("branch, runtime or stable reference changed")
-    file=ROOT/"registry"/(c.upper()+".json");p=json.loads(file.read_bytes())
+    file=ROOT/"registry"/("PILOT_REMAINDER.json"if c=="pilot"else "CONFIRMATORY.json");p=json.loads(file.read_bytes())
     if any(p[k]!=v for k,v in schedule(c).items()):raise ValueError("unexpected plan")
     if git("show","HEAD:fkc110/registry/"+file.name)!=file.read_bytes():raise ValueError("uncommitted plan")
     if c=="confirmatory" and (p["status"]!="PREREGISTERED_CONFIRMATORY" or

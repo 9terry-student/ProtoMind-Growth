@@ -231,7 +231,7 @@ def survey(doc,p):
         opportunities["first_used"]+=int(reused)
         opportunities["first_online"]+=int(bool(by_execution))
         opportunities["first_as_parent"]+=int(bool(by_child))
-        if rec["lane"]!="extract"or not a:continue
+        if rec["lane"]!="extract"or rec["source"]=="iter_lift"or not a:continue
         gks=dict(u["grounds"]);typed=rec["typed"]
         roles=typed["threshold_roles"];n=typed["support"]
         threshold=u["thresholds"][rec["source"]]

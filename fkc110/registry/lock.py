@@ -16,8 +16,14 @@ def add(path):
 
 c,=sys.argv[1:]
 assert c in ("pilot","confirmatory")and __debug__
-p=schedule(c);check(HOME);target=ROOT/"registry"/(c.upper()+".json")
-assert not target.exists() and not (HOME/c).exists()and not (HOME/(c+"-pack")).exists()
+p=schedule(c);check(HOME);target=ROOT/"registry"/("PILOT_REMAINDER.json"if c=="pilot"else"CONFIRMATORY.json")
+assert not target.exists() and not (HOME/(c+"-pack")).exists()
+assert sha(ROOT/"registry/PILOT.json")=="5673ddd62e330bee7d52c184cccf4d699d5a336d60f6e91f6dc13403773ac2f9"
+assert sha(HOME/"logs/run-pilot-92003.log")=="79ef6c60018b97c4f6fa4a5931cf28c2b610c51ab4f599ff1e55a62fdfae45d2"
+assert list((HOME/"pilot/92003").iterdir())==[] and 92003 not in p["seeds"]
+if c=="pilot":assert not (HOME/"pilot/92009").exists()
+else:assert not (HOME/c).exists()
+p.update(stopped_calibration=[92003],calibration_complete_eligible=[92009])
 assert git("branch","--show-current").decode().strip()==BRANCH
 assert not git("diff","--name-only",BASE,"--",".",":(exclude)fkc110")
 assert git("rev-parse","HEAD:protomind_core").decode().strip()=="dd1e3f572f408dff9a76d6fb5723de435820b9b5"
@@ -30,7 +36,7 @@ if c=="confirmatory":
     assert pilot["status"]=="ORIGINAL_LOG_CHECKED"and not pilot["reproduced"]
     claims=json.loads((ROOT/"registry/ENDPOINTS.json").read_bytes())
     assert claims and len(claims)==len(set(claims))
-    p.update(claims=claims,status="PREREGISTERED_CONFIRMATORY",disjoint_pilot_seeds=schedule("pilot")["seeds"])
+    p.update(claims=claims,status="PREREGISTERED_CONFIRMATORY",disjoint_pilot_seeds=[92003,92009])
 else:
     p.update(status="PILOT_ONLY",claims={})
 for f in sorted(ROOT.rglob("*")):
