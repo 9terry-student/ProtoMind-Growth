@@ -1,0 +1,15 @@
+# FKC-118 · Private experimental handoff
+
+Branch research/protomind-fkc-118-endogenous-calculation-questions. Incoming 117 D 61b056a5627409d6c4b13af9e67729d950ccf642 / 51dd4b93be8ea32bd405f92bd5a0d6a372ff2e74. Prospective lock 69ecb3551c9bb31f65b672796a1ca06f636fd071 / 30bebf302882ae18616bcda7e58d5ac306551cb0 at 2026-12-14T07:14:02+09:00. Both original registration files privately returned at 22:14:27.993 UTC, with independent strict restoration on the returned parent and final receipt at 22:15:17.727 UTC (13 Dec 2026 UTC). Preregistration bundle 7340508 bytes, SHA-256 39b5662f76e1ca38f48f10eeacbbc0dbd5048563129043cfdea0c3e511af6d35; receipt 8352 bytes, SHA-256 12824b2bdadc2ab1c9d1a6c432daa8109c98b2b890dec6d6a4ae27ec5eb07ad8. Mature opening followed those returns.
+
+Preserve every individual D seal, encoded original and digest exactly. One disjoint calibration endpoint P280, not a vote. Use only the five authenticated D terminals P360 below as continuation inputs for mature histories. Match the branch, pins, original receipts, sorted member paths, formation and notebook cuts and exact full state digest, including the inherited history. Continue only on a fresh research branch after documented independent final private restore with no existing target or Lab reference. No additional execution before its own prospective gates. Do not reapply a completed actor or assessment to the same interval.
+
+| history | period | state | notebook | formation |
+|---:|---:|---|---|---|
+| 92113 | 360 | 71699a04da4c11b8d0a04229d94bf22f075b28757350bf11e5f892441074ea0d | 5f75f75b9f33c7df57b74f567161b492a4c9da1bbe67650077c1031a44bfe70e | 351a1da495a712a01b029f7fcaab4046184aa75e7e37c5ab2d255a78f4b61c47 |
+| 92123 | 360 | 817a733d5eb24234d3a9d5bab37069de80b0e86e5a0ecc176bbd4da01591cbcd | 67e765a3e82d0fb09d40619ede771e58e494d3ca7514d40bf90339269ea20187 | 72f68b4730de98717d4a15a66eb737d8ff2a5f33e7754a1d80f8a44f3df47808 |
+| 92131 | 360 | 113ca076c42f81bd842d64ea33cfaa796940d810cc1ee9034f9a3bcd579498ce | ed3e05aac218ecfcbc1fdbe5356e938efaf3e5a2bacb78e36cddf527fee6da17 | e81b15ab17fe7db6e8aa1431a605a70701231152a0cdde3da652caf4029619c6 |
+| 92143 | 360 | 6f7670dee9aafea1e5f76f2924dde54cd238e9c81c1a74c119a8508742081e47 | 1e02af6f03a784abc6112cbff78e88096be74a3b09a717b6c4c074e346392ff7 | 7f69fe85592f6c6bb73f9b874f931d5ccfcd6cde9e5bc0ed88299e3cb2f3289e |
+| 92153 | 360 | 22dcee536ec3080b56d43c71287e382861b4b514bd84f0f98a91197fa35b59d2 | c1b1bd53bdcc4747b04e072b19706ca4bda1813b6cb67b3d95d611182baeaf0a | 88746a4c727cda9a9246973f83a4d79e6897eca049ac93d29a476779cad05385 |
+
+Eight endpoints below threshold. One lineage raised a single conflict twice, no targeted contact. No between-assignment comparison qualified. Optional post-ballot scope arithmetic is explicitly nonvoting. The private archive receipt verifies durable transport, not experimental replication. Do not promote, publish, merge, change the stable Core, substitute a missing history, or cross-feed answers. Retain the interrupted 105, 110 and 111 adjudications, the 92101 exclusion and the 92003 stop. The 105 matched and original-only provenance strata are still reported separately.
