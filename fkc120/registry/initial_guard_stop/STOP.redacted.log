@@ -1,0 +1,30 @@
+OPEN {"utc": "2026-12-13T23:17:18.356596+00:00", "module": "run", "args": ["pilot", "../fkc120-machine", "92009"], "limits": [3355443200, 1500], "system": {"MemAvailable": 9458280, "oom_kill": 0}}
+Traceback (most recent call last):
+  File "<RESEARCH>/LabNext/fkc120/standalone.py", line 105, in <module>
+    execute(json.load(sys.stdin),destination)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RESEARCH>/LabNext/fkc120/standalone.py", line 40, in execute
+    exact(checksum(_strip_wall_clock(old))==packet["expected"]and b==old["config"]["periods"]
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+          and last==b+12 and b%4==0,"origin or schedule")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RESEARCH>/LabNext/fkc120/operational/formation.py", line 27, in exact
+    raise ValueError(message)
+ValueError: origin or schedule
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<RESEARCH>/LabNext/fkc120/run.py", line 38, in <module>
+    run(plan_for(q.cohort),q.home,q.seed)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RESEARCH>/LabNext/fkc120/run.py", line 24, in run
+    subprocess.run([sys.executable,"-BS",str(ROOT/"standalone.py"),m,str(dest.resolve())],
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                   env={**os.environ,"PYTHONHASHSEED":"0","PYTHONPATH":""},input=packet,check=True)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/usr/bin/python3', '-BS', '<RESEARCH>/LabNext/fkc120/standalone.py', 'D', '<RESEARCH>/fkc120-machine/pilot/92009/D.json.gz']' returned non-zero exit status 1.
+CLOSE {"utc": "2026-12-13T23:17:30.639005+00:00", "exit": 1, "cpu_s": 12.218212, "wall_s": 12.282439476002764, "peak_kib": 711436, "sampling_period_s": 0.75, "sampled_tree_kib": 0, "minimum_available_kib": 8605316, "system": {"MemAvailable": 9318304, "oom_kill": 0}}
+TELEMETRY {"counts_by_depth": {"1": 1, "2": 11, "3": 13}, "coverage": true, "exit": 1, "expected_depth": 3, "faults": 0, "maximum_gap_s": 0.5050847210004576, "observer_cpu_s": 0.047896117, "observer_peak_kib": 9472, "peaks_by_depth_kib": {"1": 460, "2": 720884, "3": 735700}, "sampled_tree_kib": 735700, "sampling_period_s": 0.5, "seconds": 12.340568660998542, "unit": "run", "usable_samples": 13, "utc": "2026-12-13T23:17:30.667780+00:00"}

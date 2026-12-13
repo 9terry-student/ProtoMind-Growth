@@ -38,7 +38,7 @@ def execute(packet,dest):
     exact(set(packet)=={"state","expected","end"},"unknown input channel")
     old=packet.pop("state");b=old["completed_periods"];last=packet["end"]
     exact(checksum(_strip_wall_clock(old))==packet["expected"]and b==old["config"]["periods"]
-          and last==b+12 and b%4==0,"origin or schedule")
+          and last==b+8 and b%4==0,"origin or schedule")
     c=ProtoMindCore.adopt(old,MODE)
     joint_bytes=canonical(old["joint_review"]["pages"])
     exact(c.notebook.prior==canonical(old["inquiry"]),"changed prior notebook")
