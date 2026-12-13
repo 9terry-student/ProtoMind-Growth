@@ -1,0 +1,118 @@
+"""Inert receipt-structure checks only, no engine, notebook, fit or history."""
+from .operational.policy import digest,bounded,mix,shift,mask,addresses
+from .operational.transduction import relative
+from .report import shape,signature,nested
+from .collect import ballots
+from pathlib import Path
+import json
+
+def check():
+    y=0
+    for _ in range(560):y=[0,y]
+    deep=[1,y]
+    for test in [deep,[1,[0,0]],[1,[0,["L",2,[1,2]]]],[2,0],[2,1]]:
+        a=relative(test);b=shape(test)
+        assert bounded(a)and a==b and signature(b)==digest(a)
+    assert shape([2,0])==((1,),)and not bounded(((2,),))
+    assert not bounded((0,(0,)))
+    assert nested([((0,),(0,)),(0,)],[1])[1][0]==0
+    assert addresses([9,3,4],[21,22],0)==(3,4,9)and addresses([4,6],[21,22],2)==(6,22,4)
+    for k in range(4):
+        d={0:2,2:1,5:2};h=shift([2,3,4,5],d,k)
+        assert h[0]==d[0] and sorted(h.values())==sorted(d.values()) and (h==d)==(k==0)
+        assert mask(h)[1]&1 and not mask(h)[0]&2
+        for u in range(200):
+            acts=range(6);w=[2]*6;val=(u+0.5)/200
+            baseline=mix(acts,w,12,None,False,val)
+            assert baseline==int(6*val)
+            for signal in (False,True):
+                x=mix(acts,w,12,d,signal,val);y=mix(acts,w,12,h,signal,val)
+                assert bool(x)==bool(y)
+                if signal and x:assert mix(acts,w,12,d,False,val)
+    # Observer on made-up slot masks only. No actor, RNG, interpreter, fit,
+    # stored trace or experiment is read or run by this transport test.
+    from types import SimpleNamespace
+    from collections import Counter
+    from .operational.policy import ChoiceBook,freeze
+    class CounterOnly:
+        active={"cost":Counter()}
+        def offer(self,c,fm,f,x,g,gm):
+            if f==11 and x==8 and fm=="learner":return ((0,),None)
+            if f==11 and x==12 and fm=="previous":return ((1,),None)
+            if f==11 and x==12 and fm=="initial":return ((2,),None)
+            if f==9 and x==11 and fm=="learner":return ((0,),None)
+            return None
+    toy=SimpleNamespace(actions=[8,8,12,15],app_cache={})
+    opts=list(range(5));base=5;w=[1]*5
+    for u in (0.01,0.25,0.5,0.72,0.95):
+        act=ChoiceBook.shadow(CounterOnly(),toy,[9,11],opts,w,base,u,{0:1,1:1,2:1},1)
+        assert act["head"]==11 and act["scores"]==[[8,0],[8,0],[9,0]]
+        assert act["views"]==[mix(opts,w,base,x,False,u)for x in ({3:1},{3:1},{0:1,3:1})]
+        assert act["focal"]==mix(opts,w,base,{0:1},False,u)
+        assert act["projections"]==[freeze(None)]*3
+    # Fabricated action/row IDs only; never open study state. No engine.
+    from .operational.retrieval import witnesses,offers,Retrieval,LOTS
+    from .operational.formation import checksum
+    from .report import survey
+    from copy import deepcopy
+    lookup=[0,1,2,3]
+    seen={(2,3):4,(3,2):5,(4,0):3,(4,1):5,(5,0):3,(5,1):4}
+    make=lambda rows,role:dict(status=role,training=2,learner=dict(pair=rows,support=rows,
+        code=("a",("s",()),("s",())),adverse=[]))
+    models={4:make([2,3],"PROPOSE"),5:make([4,5],"MAINTAIN")}
+    block,counts=offers(lookup,seen,models,4)
+    assert counts["address_row_visits"]==18 and block["pre"]["candidates"]==[[4,"PROPOSE",3]]
+    assert block["pre"]["options"][0]["R"]["route"]==[[3,2,None],[4,3,None],[0,4,0]]
+    assert block["pre"]["options"][0]["C"]["route"]==[[4,3,None],[3,2,None],[0,5,1]]
+    cascade={(0,1):2,(2,1):3,(3,0):4,(4,1):5,(2,2):None}
+    paths,_=witnesses([0,1,0],cascade)
+    assert paths[0]==[[1,0,None]] and [len(paths[k])for k in [2,3,4]]==[3,5,7] and 5 not in paths
+    for j in range(3):
+        c=SimpleNamespace(actions=lookup,app_cache=seen,rng=SimpleNamespace(random=lambda:0.11,randrange=lambda n:j),
+                          id_key=[None]*6,exec_allocs=0,theory_allocs=0,cache_hits=0,total_steps=0)
+        b=SimpleNamespace(review=4,episode=1,rows={k:i for i,k in enumerate(seen)},
+                          active=dict(cost=Counter(),addresses=[]))
+        a=Retrieval(block)
+        fst=a.compete(c,b,[1,2,3,4],1,0.1)
+        assert b.active["addresses"][0]["pre"]["route"]==LOTS[j] and not a.remaining
+        if j==2:assert fst is None and a.pending is None;continue
+        second=4 if j==0 else 3
+        assert fst==(3 if j==0 else 4)
+        assert a.step(c,b,1,[1,2,3,4],[lookup[fst-1]])==second
+        assert a.step(c,b,2,[0,1,2,3,4],[lookup[fst-1],lookup[second-1]])==0
+        c.total_steps=3;c.cache_hits=1
+        assert a.step(c,b,3,[1,2,3,4],[4+j])is None and a.pending is None
+        if not j:attempt=deepcopy(b.active["addresses"][0])
+    # Check positive-case arithmetic and old/initial view separation.
+    attempt["end_paid"]=[7,0,1,5]
+    bank=[[1,0],[2,0],[2,1],[2,[0,1]],[2,[1,0]],[2,[0,0]],[3,[0,[1,2]]]]
+    word=signature(shape(bank[-1]));empty=[None,None];forecast=[word,None]
+    def signed(z):return dict(pre=z,seal=checksum(z))
+    entry=dict(ep=1,step=3,cut=4,before=6,bank=6,f=4,x=3,g=None,legal=[1,4],views=[4,1,1,1],rotation=1,
+               possible=30,scores=[[16,0],[2,0],[0,0]],sampled="weighted",draw="0x1.0p-1",d=forecast,e=empty,
+               shadow=dict(head=4,views=[1,4,1],focal=1,scores=[[0,0],[16,0],[0,0]],projections=[empty,forecast,empty]))
+    pay={**{k:v for k,v in entry.items() if k!="shadow"},"step":4,"legal":[0,5],
+         "views":[0]*4,"scores":[[1,0],[1,0],[0,0]],"rotation":0,"sampled":"explore","draw":None}
+    tx=signed(dict(pair=[4,3],ep=1,step=4,g=None,before=6,bank=6,review=4,ticket=checksum(pay),d=forecast,e=empty))
+    tx.update(kind="DIRECT",status="ANSWER",after=7,answer=6,row=6,returned=word,hits=[True,False])
+    recent=dict(period=4,through=6,procedures={str(k):v for k,v in models.items()},effort={})
+    later=deepcopy(recent);later.update(period=8,previous_cut=4,through=7)
+    later["procedures"]["4"]["learner"]["support"]=[2,3,6]
+    page=[dict(period=t,cut=4,turns=[],decisions=[],offers=[],cost=dict(choice_positions=0),
+               rows_before=7,addresses=[],address_remaining=[])for t in range(5,9)]
+    page[0].update(turns=[[3,4,0,4,0]],decisions=[tx],offers=[signed(entry),signed(pay)],
+                   cost=dict(choice_positions=5,address_steps=3),rows_before=6,addresses=[attempt],address_book=block)
+    page[-1].update(review=later,formation={})
+    iq=dict(pages=page,header=dict(views=["D","H","E","N"],measured=["previous","initial","local"],
+                  access=list(LOTS),witness_max=7),prior=dict(pages=[dict(period=0,review=dict(through=3)),dict(period=4,review=recent)]))
+    cp=dict(actions=lookup,id_key=bank,app_cache=[[*k,v]for k,v in seen.items()]+[[4,3,6]],inquiry=iq)
+    mock=dict(state=cp,arm="D",periods={str(t):[0,7,0,7] for t in range(5,9)})
+    plan=dict(boundary=4,periods=8,blocks=[8],horizon=9,retrieval=list(LOTS),developmental_shadows=iq["header"]["measured"])
+    check=survey(mock,plan)
+    assert all(check["counts"][q]==1 for q in ("access","contact","production","increment","specific","incorporated"))
+    assert not check["counts"]["advantage"] and not check["counts"].get("extension")
+    endpoint=json.loads(Path(__file__).with_name("registry").joinpath("ENDPOINTS.json").read_text())
+    assert len(endpoint)==8 and set(endpoint)==set(ballots({}))
+    print("inert syntax (560 levels), binding checks, physical action aliases, cyclic shifts, probability, synthetic 3/5/7 routes, interleaving and gate identities OK")
+
+if __name__=="__main__":check()
