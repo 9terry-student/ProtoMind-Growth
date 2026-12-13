@@ -25,7 +25,7 @@ s=92143
 p=plan_for("confirmatory")
 first=[r for r in data if r['open']['args'][2]==str(s)]
 assert len(first)==5 and sorted(x['open']['module'] for x in first)==['replay','replay','replay','run','verify']
-assert sorted(x['open']['args'][-1]for x in first if x['open']['module']=='replay')==['A','E','M']
+assert sorted(x['open']['args'][-1]for x in first if x['open']['module']=='replay')==sorted(ARMS)
 assert json.loads((HOME/'confirmatory-reports'/(str(s)+'.json')).read_bytes())['status']=='PASSED'
 for r in data:
  assert r['close'] and r['tree']['coverage'] and r['close']['exit']==r['tree']['exit']==0
