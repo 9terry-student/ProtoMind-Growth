@@ -1,0 +1,29 @@
+OPEN {"utc": "2026-12-13T00:59:38.953364+00:00", "module": "replay", "args": ["confirmatory", "<WORK>", "92101", "M"], "limits": [3355443200, 1500], "system": {"MemAvailable": 8280556, "oom_kill": 2}}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<PROJECT>/fkc102/replay.py", line 163, in <module>
+    x=arg.parse_args();run(plan_for(x.cohort),x.home,x.seed,x.arm)
+                       ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PROJECT>/fkc102/replay.py", line 153, in run
+    try:summary,tape=replay(p,s,arm,old,docs[arm])
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PROJECT>/fkc102/replay.py", line 100, in replay
+    with native_taps(side):tape=rec.series(end,identity)
+                                ~~~~~~~~~~^^^^^^^^^^^^^^
+  File "<PROJECT>/fkc072/run.py", line 77, in series
+    _,schedule[period]=elapsed(c.step_period)
+                       ~~~~~~~^^^^^^^^^^^^^^^
+  File "<PROJECT>/fkc046/run.py", line 73, in elapsed
+    result = job()
+  File "<PROJECT>/fkc102/replay.py", line 84, in period
+    r=chk.step(c)
+  File "<PROJECT>/fkc102/choice_audit.py", line 640, in step
+    need(page["plans"]==plans and search==page["search"],"inquiry reconstruction disagreed")
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PROJECT>/fkc053/verify.py", line 22, in need
+    if not b: raise ValueError(reason)
+              ^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: inquiry reconstruction disagreed
+CLOSE {"utc": "2026-12-13T01:00:38.725800+00:00", "exit": 1, "cpu_s": 59.731849999999994, "wall_s": 59.77246710000327, "peak_kib": 590768, "sampling_period_s": 0.75, "sampled_tree_kib": 0, "minimum_available_kib": 7457832, "system": {"MemAvailable": 8099104, "oom_kill": 2}}
+TELEMETRY {"counts_by_depth": {"1": 1, "2": 119}, "coverage": true, "exit": 1, "expected_depth": 2, "faults": 0, "maximum_gap_s": 0.5023137190000853, "observer_cpu_s": 0.196891505, "observer_peak_kib": 9600, "peaks_by_depth_kib": {"1": 376, "2": 575036}, "sampled_tree_kib": 575036, "sampling_period_s": 0.5, "seconds": 59.815740404010285, "unit": "replay", "usable_samples": 119, "utc": "2026-12-13T01:00:38.745644+00:00"}
