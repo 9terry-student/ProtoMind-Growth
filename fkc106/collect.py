@@ -18,6 +18,8 @@ def ballots(data):
         gain=a["correct_L"]>a["correct_C"],
         robust=a["correct_L"]>max(a["correct_C"],a["correct_base"],a["correct_all_negative"])
                and a["specific_gain"]>a["specific_loss"],
+        selective=a["correct_L"]>max(a["correct_C"],a["correct_rival_B"],a["correct_base"],
+                                      a["correct_all_negative"],a["correct_all_positive"],a["correct_repeat_answer"]),
         steered=a["fork"]>0,
         joined=a["gain_and_fork"]>a["loss_and_fork"],
         motivation=a["motivated_switch"]>0)

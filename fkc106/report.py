@@ -261,6 +261,10 @@ def measure(z):
         result.update(changed=delta,check_sign=x["sign"],prediction=predicted,base=x["base"],specific=strict)
         scores=[int(v==x["sign"])for v in [*predicted,x["base"]]]
         for k,f in zip(("L","C","base"),scores,strict=True):counts["correct_"+k]+=f
+        counts["correct_rival_B"]+=int(x["prior_sign"][1]==x["sign"])
+        counts["correct_repeat_answer"]+=int(x["sign"]==lesson["sign"])
+        counts["teach_answered_yes_in_pair"]+=lesson["sign"]
+        counts["nonrepeating_correction"]+=int(delta and scores[0] and x["sign"]!=lesson["sign"])
         counts["correct_all_negative"]+=1-x["sign"]
         counts["correct_all_positive"]+=x["sign"]
         counts["changed"]+=delta
