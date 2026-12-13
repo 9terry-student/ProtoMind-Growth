@@ -1,0 +1,31 @@
+OPEN {"utc": "2026-12-13T10:51:49.583881+00:00", "module": "replay", "args": ["pilot", "../fkc105-machine", "92003", "Q"], "limits": [3355443200, 1500], "system": {"MemAvailable": 9477092, "oom_kill": 0}}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<REPO>/fkc105/replay.py", line 172, in <module>
+    x=arg.parse_args();run(plan_for(x.cohort),x.home,x.seed,x.arm)
+                       ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>/fkc105/replay.py", line 162, in run
+    try:summary,tape=replay(p,s,arm,old,docs[arm])
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>/fkc105/replay.py", line 106, in replay
+    with native_taps(side):tape=rec.series(end,identity)
+                                ~~~~~~~~~~^^^^^^^^^^^^^^
+  File "<REPO>/fkc072/run.py", line 77, in series
+    _,schedule[period]=elapsed(c.step_period)
+                       ~~~~~~~^^^^^^^^^^^^^^^
+  File "<REPO>/fkc046/run.py", line 73, in elapsed
+    result = job()
+  File "<REPO>/fkc105/replay.py", line 88, in period
+    r=chk.step(c)
+  File "<REPO>/fkc105/choice_audit.py", line 687, in step
+    result=replay_period(c)
+  File "<REPO>/fkc105/shadow_period.py", line 91, in replay_period
+    self._execution_replay.begin(self, gen_eps)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "<REPO>/fkc105/choice_audit.py", line 714, in begin
+    self.named.start()
+    ~~~~~~~~~~~~~~~~^^
+TypeError: 'int' object is not callable
+CLOSE {"utc": "2026-12-13T10:52:07.417625+00:00", "exit": 1, "cpu_s": 17.772225, "wall_s": 17.83378562299913, "peak_kib": 440032, "sampling_period_s": 0.75, "sampled_tree_kib": 0, "minimum_available_kib": 9049620, "system": {"MemAvailable": 9456352, "oom_kill": 0}}
+TELEMETRY {"counts_by_depth": {"1": 1, "2": 35}, "coverage": true, "exit": 1, "expected_depth": 2, "faults": 0, "maximum_gap_s": 0.5020383840001159, "observer_cpu_s": 0.061303494, "observer_peak_kib": 9472, "peaks_by_depth_kib": {"1": 372, "2": 438976}, "sampled_tree_kib": 438976, "sampling_period_s": 0.5, "seconds": 17.897946176000914, "unit": "replay", "usable_samples": 35, "utc": "2026-12-13T10:52:07.458413+00:00"}

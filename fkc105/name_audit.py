@@ -112,7 +112,7 @@ class Access:
         self.at=origin["completed_periods"]+4;self.offer=None
         self.missing,self.low=barrier(origin["actions"],{(a,b):v for a,b,v in origin["app_cache"]})
         self.exposure=[];self.direct=[];self.admission=None;self.presses=Counter()
-        self.outside={};self.edges={};self.start=len(origin["app_cache"])
+        self.outside={};self.edges={};self.cursor=len(origin["app_cache"])
     def promote(self,c,t,amount):
         need(amount==0,"ordinary late names present")
         if t!=self.at:return c._promote_tools(t,amount)
@@ -143,7 +143,7 @@ class Access:
         self.edges[pair]=[t,ep,num,len(c.app_cache),len(c.id_key),self.prefix[i:],planned]
     def finish(self,c,t):
         for row,((a,b),v)in enumerate(c.app_cache.items()):
-            if row<self.start:continue
+            if row<self.cursor:continue
             note=self.edges.get((a,b))
             if note is not None:
                 when,ep,num,count,n,code,paid=note
@@ -155,7 +155,7 @@ class Access:
             if a not in self.low and b not in self.low:
                 need(self.missing or (t>self.at and self.admission["installed"]),"unguarded blocked call")
                 self.outside[row]=[t,a,b,v,note is not None]
-        self.start=len(c.app_cache);self.edges.clear()
+        self.cursor=len(c.app_cache);self.edges.clear()
     def pressure(self,c,t,ordered,chosen):
         if t<=self.at or self.offer is None:return
         # A read-only slice of the fully reconstructed actual ordinary list;
