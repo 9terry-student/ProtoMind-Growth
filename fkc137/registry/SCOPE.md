@@ -58,3 +58,26 @@ Use the preflight admission record, current availability before each wave, logs 
 Current canonical D body and complete joint each at most 256 MiB, P0 up to 1 MiB, no synthetic inflated previous volume. Joint is contained directly as an ordinary field. No references or multipart substitution. Physical envelope, gzip, frame/window and uncompressed logical ZIP each at most 64 MiB; independent custody one at a time under 329 MiB AS/60 CPU s with the frame/ZIP memory preflight, and arithmetic/registration without policy execution. Cumulative recorded domain bytes through all four fits and responses at most 4,000,000, head commitments at most 4,000,000 and separately all signed early and later slate/debit commitments together at most 4,000,000. Stop before exceeding any limit. Disk guards: >4,880,000,000 B opening and prospective final room as recorded, working source at most 1,600,000,000 B, stage at most 350,000,000 B, local Git at most 500,000,000 B, minimum 4,380,000,000 B plus relevant incoming bytes, independent final reserve 180,000,000 B in addition to measured restore needs. No policy of deleting evidence to fit. The estimates are conservative planning checks, not assurances that the measured limits will pass. Crypto byte comparisons are independent from the author; no formal evidence is a replay.
 
 The disjoint pilot registry and pilot original precede the final lock. A calibration stop does not yield a new scientific attempt. If successful, freeze CONFIRMATORY.json, this SCOPE, all endpoints, opening, code and calibration evidence immutably. Actual same-owner private byte returns of both registration documents AND strict independent Git reconstruction from returned bytes on the previous authenticated object stores only (target absent before restore) with verified receipt required before any mature original. Bind each D to the exact acquisition manifest and each observed report to its D. After sentinel, three and five originals respectively transfer only newly sealed raw records; save signed history headers, tips, independent full volume checks, witnesses and measured limits. No source commitment or result can be retroactively changed. Missing or inconsistent measurements, failed recovery, resource refusal, task failure or broken chronology are not negative scientific votes. Preserve the failing trace, report where observation was lost and do not rerun or fill in the missing denominator. On incomplete study maintain denominator five, no subset votes, all twelve decisions INCOMPLETE. For five complete usable originals, report SUPPORTED_IN_ORIGINALS or NOT_SUPPORTED_IN_ORIGINALS only; three positive histories needed for benefit, three for all other counts. These are descriptive predeclared thresholds, not statistical significance. Write CALIBRATION_ONLY instead throughout the pilot.
+
+## Disjoint calibration (1370001 only; no vote)
+
+First and only pilot, from raw K/S P0 through P32. Unmodified contract.
+Three metered units used 13.866527 CPU seconds, 0.123159218 seconds of
+separate observer CPU; 183712 KiB maximum observed tree with observer,
+zero kills. Short collection was incompletely sampled, not free. The
+prior limits and conditional sentinel controls remain mandatory.
+Signed choices 572129 B, head 1101782 B, domain 454215 B, embedded joint
+394228 B. No reproduction or flight to alternate thresholds.
+
+152 distinct predicted new IDs had supported source rows; 139 had
+positive-cache paths of length three (29), five (84) or seven (26).
+256 nonempty slates (the cap bound in each of four periods) produced
+97 assignments, 91 unique (h,y) pairs and 67 targets. R 43, N 54.
+43 changes and returns, 43 nominated operand attempts, 38 answers,
+35 strict births there, 34 forecast hits and 33 credited hits. Two
+of those 34 forecast hits arose from a previously held W source; no stock-tail
+strict use of these hit values. Any strict episode 35/43 vs 8/54
+(cross +1546), any locally predicted strict 34/43 vs 7/54 (+1535).
+This one exploratory observation does not identify an effect separately
+from planning to use a fresh operand and may depend on this history.
+It enters neither the independent founders nor any confirmatory vote.
