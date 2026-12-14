@@ -37,7 +37,7 @@ def manifest(c,flag):
                                 decoded=x["decoded"],files=[filecard(f),filecard(loc)],raw_seal=filecard(seal)))
         complete.append(s)
     require(entries,"no complete original set in context")
-    z=pack.canon(dict(phase=135,kind=flag,cohort=c,arms=list(ARMS),member_roles=schedule(c)["member_roles"],
+    z=pack.canon(dict(phase=136,kind=flag,cohort=c,arms=list(ARMS),member_roles=schedule(c)["member_roles"],
                        trajectories_per_seed=1,entries=entries,envelope_policy="PER_ARM",branch=BRANCH,anchor=lock))
     name=c+"-"+flag+"-"+"-".join(map(str,complete))+".json"
     put_atomic(HOME/name,z)
