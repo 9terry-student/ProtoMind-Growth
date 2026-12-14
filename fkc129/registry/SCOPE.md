@@ -29,3 +29,27 @@ Each separately registered criterion gets one vote per history if its count is p
 Reattach the exact 126 prefix and overlapping terminal to the five signed frames through the 128 terminal. Recompute the entire formation bytes, SHA, seal, tip and actor-input hash before adoption. The earlier inquiry chain 120 through 128 and every original D remain required. Preserve the five frames and two new reviews at exit, rejoin and verify every prior byte and complete logical object. No quantity is waived for a small delta. Respect prior 64 MiB frame/physical/ZIP limits, 256 MiB individual expanded authority, complete joint and input, 329 MiB separate custody reader, 3200 MiB and 1500 CPU seconds per heavy job, protected free and stage limits. Across a trajectory, the domain blocks plus all new commitment values together must fit 4,000,000 canonical bytes or stop. Report training and application costs (including qualifications), origin/terminal and physical charges separately. Transfer verification previously matched all original fixed digests, mandatory chains and frontier evidence. An auxiliary transfer reader compared terminal keys when present but did not separately assert the final empty missing-key set; do not portray this handoff as a new independent original attestation on top of the original checks. Explicit missing-field rejection remains required for this stage.
 
 Calibration only after code and pilot lock. Mature execution only after private actual-return verification of both registration documents and strict independent restoration of the locked Git bytes. Process 92143 first alone, then only measured quiet admission of 92113/92123 and 92131/92153; no overlap with heavy preservation. Archive all immutable original envelopes and check them independently; resource and archive verification are not replication. Never thin a panel, shorten a window, silently amend a lock, substitute a reader or rerun a failed scientific attempt. No automatic promotion, external publication or fusion.
+
+## Disjoint calibration (92009 only, not a vote)
+
+The sole pre-registered calibration continued P364 through P372. All 3 metered units exited
+normally, 83.363195 CPU s in total excluding the telemetry observer. The short collection had
+no usable tree sample; the sampled maximum with observer for the other units was 857,408 KiB.
+The actor signed 320,106 canonical bytes of domain material. It made 2,048 qualification
+attempts and 995 projected domain calls in the measured computation. The original report
+recorded 368 held-out contacts, 287 valid, 124 scope opportunities. Both openings selected the
+same two-sided code using seven fine cells each, with 65/458 and 63/474 correct available
+qualifications. The held-out decision rule correctly classified 119 of 124 (20 correct
+acceptances, three mistaken acceptances, 99 correct rejections, two mistaken rejections).
+Always accepting classified 22 correctly; rejecting, the global majority, and rotated-label
+control each classified 102 correctly. These are accept/reject decisions, not 119 predicted
+values. Of 30 strict fresh opportunities, it admitted 17 correct answers, missed one correct
+forecast and rejected 12 errors. Sixteen of the admitted hits passed the two-side literal
+check, eleven met the repeat criterion, and four of the 17 had later productive uses.
+No novel hit had an explicitly wrong P, none was unmatched by all other forecasters,
+and none had both operands new in their roles to the combined donor and qualification samples.
+This last point is especially important: an unseen combination is not necessarily two
+unseen materials.
+
+No code, criteria, comparison, seed, horizon, resource limit or protocol changes after
+calibration. No outcome from 92009 enters the five-history ballot.
