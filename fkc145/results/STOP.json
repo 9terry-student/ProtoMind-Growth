@@ -1,0 +1,120 @@
+{
+  "status": "PILOT_REPORT_STOP",
+  "stop": "ValueError",
+  "arm": "D",
+  "actor_count": 1,
+  "actor_exit": 0,
+  "report_attempts": 1,
+  "report_exit": 1,
+  "report_saved": false,
+  "collect_attempts": 0,
+  "collector_exit": null,
+  "collector_tallies": 0,
+  "confirmatory_registered": false,
+  "confirmatory_launched": false,
+  "anchor": "faa1434b3f6e6f8bc942ba47e3789ca5ad8810c6",
+  "condition": "invalid event index, order, review or seal",
+  "location": "head_log.py:149 in audit",
+  "mechanism": "The recorded ValueError groups keys, position, index, review and seal. Static inspection: the new encoder can add pre.om; the legacy head audit excludes this key. No assertion about which clause rejected the first event, its contents or whether the new field occurred. No retry, diagnostic replay, outcome aggregation, fallback scoring, or altered ballot.",
+  "redacted_stack": [
+    [
+      "report.py",
+      277,
+      "analyse"
+    ],
+    [
+      "report.py",
+      245,
+      "survey"
+    ],
+    [
+      "head_log.py",
+      149,
+      "audit"
+    ],
+    [
+      "head_log.py",
+      20,
+      "_check"
+    ]
+  ],
+  "inventory": {
+    "bytes": 965,
+    "sha256": "7f75e475887f53fc85fdfb1461385f9458e23def006b5a9fb5b0605377fbb7bd"
+  },
+  "execution_mode": "ORIGINAL_RUN_ONLY",
+  "origin": "COLD",
+  "original_sealed": true,
+  "open_registration": "PILOT_ONLY",
+  "phase": 145,
+  "seed": 1450001,
+  "signed_payload": "D",
+  "released": 1,
+  "reproduced": false,
+  "rerun": false,
+  "substitute": false,
+  "retained_exceptions": [
+    105,
+    110,
+    111,
+    123,
+    132,
+    139
+  ],
+  "persisted_original": {
+    "bytes": 1646124,
+    "cohort": "pilot",
+    "logical_zip": {
+      "bytes": 1894776,
+      "sha256": "ceaaa7506ddc3b94dd7efeba3e5bb90fce6c0795f1e22536dd9f0b535d9326ad"
+    },
+    "members": {
+      "1450001/D.json.gz": "759d439dd6ed4953944d85961ea926898502e811021eb029214aa6d07ef71c9b"
+    },
+    "name": "pilot_1450001_D.zip",
+    "seeds": [
+      1450001
+    ],
+    "sha256": "bccec4147c467c18f4b8dc2c2a51f0750aeec348f2bfd1ad35da3af44c53132d"
+  },
+  "report": null,
+  "logs": {
+    "run": {
+      "unit": "run-pilot-1450001.log",
+      "log_bytes": 2123,
+      "log_sha256": "84794490c90d173fafe0512e0260ce7f98b5c429abf4f3eab06ed9ae4ae08924"
+    },
+    "report": {
+      "unit": "report-pilot-1450001.log",
+      "log_bytes": 2653,
+      "log_sha256": "398411cff777250ca4f5203c3368b7342f0c0cfcc86db4be5075961ef500ea65"
+    }
+  },
+  "resource": {
+    "bytes": 3004,
+    "sha256": "6c779f18bc1bd6d985aee4aac337d589851719cb205742fec48c4d40eb43923c"
+  },
+  "earlier_pilot_exception_only": 1360001,
+  "decoded": {
+    "bytes": 8931341,
+    "sha256": "ad6098ba895eb8505b2225b49db81163edfe6da4e66a97131ff2d999b996b7cd"
+  },
+  "native_receipt": {
+    "bytes": 365,
+    "name": "pilot-pack/1450001_D.json",
+    "sha256": "a5f88ad8ab1001ecbb2f3bb8bb9280d250ca88726242017b2db0cb633b9f5dd8"
+  },
+  "raw_seal": {
+    "bytes": 94,
+    "name": "pilot/1450001/D.seal",
+    "sha256": "21e800dbc475b3f5f6951c07d40a5b942a8ffe33295fbe0ca09d573db99e50a6"
+  },
+  "external_report_absent": true,
+  "preservation": {
+    "utc": "2026-12-14T18:32:27.010Z",
+    "evidence_sha256": "8aebcec8c0117a63bbc6c082d04318dc910f7f7f55f4f2b23763286b7fdf5e43",
+    "reader_sha256": "56496dedcf2105d64a2d327fd9447646213979b52d1c5bb0e47a5359674f40a2",
+    "external_report_absent": true,
+    "verification": "Original container, embedded seals and internal boundaries only. No scientific readout."
+  }
+}
