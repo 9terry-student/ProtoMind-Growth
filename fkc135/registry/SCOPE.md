@@ -79,3 +79,32 @@ Current canonical D body and complete joint each at most 256 MiB, P0 up to 1 MiB
 The disjoint pilot registry and pilot original precede the final lock. A calibration stop does not yield a new scientific attempt. If successful, freeze CONFIRMATORY.json, this SCOPE, all endpoints, opening, code and calibration evidence immutably. Actual same-owner private byte returns of both registration documents AND strict independent Git reconstruction from returned bytes on the previous authenticated object stores only (target absent before restore) with verified receipt required before any mature original. Bind each D to the exact acquisition manifest and each observed report to its D. After sentinel, three and five originals respectively transfer only newly sealed raw records; save signed history headers, tips, independent full volume checks, witnesses and measured limits. No source commitment or result can be retroactively changed. Missing or inconsistent measurements, failed recovery, resource refusal, task failure or broken chronology are not negative scientific votes. Preserve the failing trace, report where observation was lost and do not rerun or fill in the missing denominator. On incomplete study maintain denominator five, no subset votes, all twelve decisions INCOMPLETE. For five complete usable originals, report SUPPORTED_IN_ORIGINALS or NOT_SUPPORTED_IN_ORIGINALS only; three positive histories needed for the four specified rates, two for all other counts. These are descriptive predeclared thresholds, not statistical significance. Write CALIBRATION_ONLY instead throughout the pilot.
 
 The explicit pre-registered estimands and interface above take precedence over illustrative commentary. In addition to charged projections, trial_pairs counts every ordered candidate pair inspected, including sweeps without a full slate. Record both PUSH receipts whenever the second draw is reached; a missing step is preserved without imputation, not omitted from a disagreement rate denominator. All of a history's assignments may be affected by its own earlier draws. The comparison is of realized yields in the supported disagreements, not an estimate of a change in intrinsic ability across alternate histories. Equal slates remain descriptive only.
+
+## Disjoint calibration (1350001 only; no vote)
+
+The freshly seeded pilot completed 32 periods. Three units required
+10.477678 metered CPU seconds plus 0.096644203 observer seconds;
+maximum measured tree including observer 179,204 KiB, zero kills. The
+short collection's observer did not see enough samples at depth; its
+CPU is included and lack of tree coverage is not reported as zero cost.
+The later pair gate remains on the confirmatory actor and report units.
+
+248 t5 contexts included 210 nonprimitive and 84 with learned models;
+84 had at least two routes, all were probed (121,296 pair inspections,
+26,147 indirect targets before truncation, 1,344 ranked tests). Of 20
+actual assignments 12 selected W and 8 selected B. W changed a draw
+and led to a strictly new, correctly predicted result in all 12; ten
+entered the same model's support at the next review. B led to five strict
+births and four strict hits. The assignment targets differed in just eight
+cases: W 5/5 and B 1/3 strict, W 5/5 and B 0/3 strict hits. B did not
+issue L in these three cases. Neither arm led to a productive later
+contact. This one history can neither show reproducibility nor identify
+intrinsic usefulness or an inability to make later use. The comparison
+may be underexposed, even where overall availability appears sufficient.
+The signed selection, endpoints, costs and five disjoint original histories
+are unchanged.
+
+The common summary may list positive pilot incidence in its votes field;
+all twelve pilot decisions are CALIBRATION_ONLY. No pilot contributes a vote.
+No changes to eligibility, rollout, costs, exposure, code, cohort, horizon,
+comparisons, thresholds or endpoints were made after calibration.
