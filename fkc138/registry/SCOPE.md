@@ -63,3 +63,26 @@ Current canonical D body and complete joint each at most 256 MiB, P0 up to 1 MiB
 
 The disjoint pilot registry and pilot original precede the final lock. A calibration stop does not yield a new scientific attempt. If successful, freeze CONFIRMATORY.json, this SCOPE, all endpoints, opening, code and calibration evidence immutably. Actual same-owner private byte returns of both registration documents AND strict independent Git reconstruction from returned bytes on the previous authenticated object stores only (target absent before restore) with verified receipt required before any mature original. Bind each D to the exact acquisition manifest and each observed report to its D. After sentinel, three and five originals respectively transfer only newly sealed raw records; save signed history headers, tips, independent full volume checks, witnesses and measured limits. No source commitment or result can be retroactively changed. Missing or inconsistent measurements, failed recovery, resource refusal, task failure or broken chronology are not negative scientific votes. Preserve the failing trace, report where observation was lost and do not rerun or fill in the missing denominator. On incomplete study maintain denominator five, no subset votes, all twelve decisions INCOMPLETE. For five complete usable originals, report SUPPORTED_IN_ORIGINALS or NOT_SUPPORTED_IN_ORIGINALS only; three positive histories needed for benefit, three for all other counts. These are descriptive predeclared thresholds, not statistical significance. Write CALIBRATION_ONLY instead throughout the pilot.
 
+
+## Disjoint calibration (1380001 only; no vote)
+
+First and only pilot, independent P0–P32. No change to policy, gates, limits,
+measurements, admission or votes. Three metered units completed; CPU
+14.417099 s + observer 0.122310248 s separately, largest observed tree with
+observer 202,240 KiB, no kills. The short collection path was not fully
+sampled; do not infer zero cost. Signed choice 638,344 B, head 1,377,917 B,
+domain 512,063 B, embedded joint 304,292 B.
+
+Of 170 distinct supported IDs, 159 had eligible positive-cache paths
+(length 3/5/7: 19/108/32). 256 panels met width and cap, of which 179 had
+no R nominee. Of 77 assignments (44 R, 33 B), 62 were identical proposals.
+Among the 15 differing assignments, R 10 and B 5, all reached their own
+target. Strict 6/10 vs 1/5 (cross +20); any strict episode 7/10 vs 1/5
+(+25); strict without literal inclusion of the recovered value 3/10 vs
+0/5 (+15). All 6 differing R strict results matched predictions and had
+review credit. One came from a previously effective W episode. None
+had a later unforced measured contact. All five differing assigned B had
+silent predictions. These are diagnostics on a single history selected
+for calibration only; no historical grant of causal benefit, vote, or
+change to predeclared criteria. Identical proposals are not a test of
+selection. Exact group denominators and failed opportunities are retained.
