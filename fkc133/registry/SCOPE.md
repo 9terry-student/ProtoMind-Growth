@@ -75,3 +75,30 @@ The disjoint pilot registry and pilot original precede the final lock. A calibra
 ## Pre-data audit
 
 Every 133 actor starts independently of the failed 132 calibration. No 132 actor or formal reading is repeated here. Five direct diagnostic maps now use explicit string keys and lexical canonical ordering before serialization, not numeric-order conversion partway through persistence. The local head generator and independent chronological join each had one isolated no-data mock before integration. The custody-only reader has its own single positive/64-rejection synthetic verification. These do not count as observations. The operational genesis seals each event's post-bank size in addition to the pre-bank size; a row's operands are checked against the immediately preceding physical bank, never against a stale beginning-of-period limit.
+
+## Disjoint calibration (1330001 only; no vote)
+
+The sealed pilot and original report completed P0 to P32 with no parent trajectory.
+All three measured units completed, 14.139623 CPU seconds excluding the external
+observer and 204,108 KiB maximum observed tree including that observer on covered
+units. Short collection had only one sample at expected depth; unavailable peak
+is not zero usage. Physical reads: 8,368 uncached decisions with 8,396 physical
+cache rows, including new rows inside rewrites. Canonical forecast bytes were
+1,362,265 (head) and 533,174 (domain). There were 5,546 head projections and
+22,240 units of program weight, distinct from 30,530 local training applications.
+
+Of 1,877 eligible P17-24 origins, 590 had an L, 121 issued a new forecast,
+116 matched strict fresh births and those 116 entered next-review support.
+37 of those source values returned after the boundary; 36 were operands of
+uncached contacts. Nine had productive use (all on the right); seven had
+linked and maintained follow-ups. These are source incidences. In all nine
+productive cases G was silent and O, U and X were correct at birth. Three
+covered neither of E and S, with E silent. No one was correct against all
+three explicit wrong answers. This is a feasibility observation, not evidence
+of causal value or broad transfer. Absence of an operative broad control must
+not be read as superiority over it.
+
+The common reporting schema lists the pilot seed in its positive rows, but
+all twelve pilot decisions are CALIBRATION_ONLY. No pilot contributes a vote.
+No change to eligibility, comparison, code, cohort, horizon, resources or
+endpoints after calibration. Only the five still-unseen fresh histories can vote.
