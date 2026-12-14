@@ -47,3 +47,19 @@ private stop SHA256 a5653a6d32d61cc77dd04bbf3b5d42c47fb1999298f70ae48b902681a9f3
 Only that mock namespace gained its header. The synthetic suite then passed
 (log SHA256 bebf9b66431b033a67ae457a8d26ea4cba60f76a69d3131f46ea73bf164ba239).
 No change to the actor, qualification, readout, endpoints or material budgets.
+
+## Disjoint calibration (92009 only, not a vote)
+
+The original continued from P372 to P380. All three metered units exited normally;
+84.099972 CPU seconds excluding the monitoring process, and a sampled 880,596 KiB peak
+including that observer on the covered units. The short collection had no usable tree
+sample. Seven opportunities were assigned: one to scope, three to novelty and three to
+ordinary. All seven had a negative qualification judgment. The sole scope offer was
+declined; all three novelty offers were applied. Two of those produced a DIRECT ANSWER,
+both contrary to the forecast. No suffix in any lot produced a strict fresh answer.
+The three-way common width mass was one (at remaining width three), below the registered
+minimum of two. The two direct observations do not distinguish the learned gate from
+declining every offer. Neither the small sample nor a PUSH supplies an unobserved answer.
+
+No change to code, endpoints, cohort, horizon, comparison, or resource limits after
+calibration. Only the five still-unseen original continuations can enter the ballot.
