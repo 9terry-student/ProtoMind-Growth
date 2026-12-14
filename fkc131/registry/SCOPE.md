@@ -98,3 +98,21 @@ paid projection. Archive contents and signatures are integrity material, not
 alternative experiments.
 
 Calibration only after code and pilot lock. Mature execution only after private actual-return verification of both registration documents and strict independent restoration of the locked Git bytes. Process 92143 first alone, then only measured quiet admission of 92113/92123 and 92131/92153; no overlap with heavy preservation. Archive all immutable original envelopes and check them independently; resource and archive verification are not replication. Never thin a panel, shorten a window, silently amend a lock, substitute a reader or rerun a failed scientific attempt. No automatic promotion, external publication or fusion.
+
+## Disjoint calibration (92009 only, not a vote)
+
+The original continued from P380 to P388. All three metered units exited normally;
+92.092581 CPU seconds excluding the monitoring process, and a sampled 885,876 KiB peak
+including that observer on the covered units. The short collection had no usable tree
+sample. There were 282 eligible contacts, 47 complete G outputs and 23 forecasts of
+two different absent words. Of those 23, five first forecasts exactly matched strict
+fresh answers; four had an immediate DIRECT ANSWER on the waiting head. No two-word G
+sequence was a strict double hit. The symmetric inventory contained 15 strict physical
+pairs: G and E emitted both words twice each and got no pair right. The local P and X
+controls got one pair right each. This is not evidence of impossibility, superiority or
+a causal effect; it illustrates why silence and a wrong two-step forecast are separate.
+The extra commitments used 179,999 canonical bytes, 1,578 charged projections with
+14,670 units of program weight.
+
+No change to code, endpoints, cohort, horizon, comparison, or resource limits after
+calibration. Only the five still-unseen original continuations can enter the ballot.
