@@ -1,0 +1,23 @@
+from fkc154 import fixtures, reentry_log as v
+import resource, sys, traceback
+print("NON_SCIENTIFIC_DIAGNOSTIC_ONLY")
+before=v._offer
+def inspect(seed,at,ticket,menu,models,panel,roster,known,observed,bill,names,cues):
+    fields=('period','ep','before','bank','y','total','width')
+    d=ticket['data']
+    obj=tuple((d[k],type(d[k]).__name__) for k in fields)
+    q=(*at,panel[1],panel[0],len(panel[2]))
+    print("context",mode,"seed",seed,obj,"vs",q,sorted(roster),"known",len(known),"obs",len(observed),flush=True)
+    try:
+        return before(seed,at,ticket,menu,models,panel,roster,known,observed,bill,names,cues)
+    except ValueError as e:
+        a=sys._getframe(1).f_locals
+        print("why",str(e),"opening",a.get("opening"),"cursor",a.get("cursor"),"seen",a.get("seen"),"before_cache",sorted(a.get("prior",set())),"panel",panel,flush=True)
+        raise
+v._offer=inspect
+try:
+    for mode in range(7):
+        fixtures.bridge(mode)
+finally:
+    u=resource.getrusage(resource.RUSAGE_SELF)
+    print("rss",u.ru_maxrss,"cpu",u.ru_utime+u.ru_stime,flush=True)
