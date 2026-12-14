@@ -79,3 +79,47 @@ Current canonical D body and complete joint each at most 256 MiB, P0 up to 1 MiB
 
 The disjoint pilot registry and pilot original precede the final lock. A calibration stop does not yield a new scientific attempt. If successful, freeze CONFIRMATORY.json, this SCOPE, all endpoints, opening, code and calibration evidence immutably. Actual same-owner private byte returns of both registration documents AND strict independent Git reconstruction from returned bytes on the previous authenticated object stores only (target absent before restore) with verified receipt required before any mature original. Bind each D to the exact acquisition manifest and each observed report to its D. After sentinel, three and five originals respectively transfer only newly sealed raw records; save signed history headers, tips, independent full volume checks, witnesses and measured limits. No source commitment or result can be retroactively changed. Missing or inconsistent measurements, failed recovery, resource refusal, task failure or broken chronology are not negative scientific votes. Preserve the failing trace, report where observation was lost and do not rerun or fill in the missing denominator. On incomplete study maintain denominator five, no subset votes, all twelve decisions INCOMPLETE. For five complete usable originals, report SUPPORTED_IN_ORIGINALS or NOT_SUPPORTED_IN_ORIGINALS only; three positive histories needed for separation, two for all other counts. These are descriptive predeclared thresholds, not statistical significance. Write CALIBRATION_ONLY instead throughout the pilot.
 
+
+## Disjoint calibration (1360001 only; no vote)
+
+One K/S founder completed all 32 periods. Three units required 12.175166
+metered CPU seconds plus 0.112031579 observer seconds. Maximum observed
+tree including observer 197,712 KiB, zero kills. The short collector had
+incomplete observer depth coverage, not a zero charge. Pair admission
+remains conditional on confirmed actor and log-reader measurements.
+
+Out of 315 t5 contexts, 111 were probed and 16 were assigned, eight W and
+eight B. W changed eight actual choices, leading to eight strict forecast
+hits credited at first review. Four B strict hits in six strict births.
+For each held W origin a recipe of at most seven actions and a possible
+new input test were certified by its review. None was seen on the stack
+again after review. The unchanged head later made another credited
+forecast for all eight origins, including during P25–32. These are origin
+incidences; neither heads nor downstream rows need be distinct. No
+primary separation witness, no contrary hit and no evidence that any
+particular origin caused this later performance. A lack of expensive
+outcomes can leave the primary test without opportunity. Do not change
+the registered cost, eligibility or exposure on that account.
+
+The common summary may list positive pilot incidence in its votes field;
+all twelve pilot decisions are CALIBRATION_ONLY. No pilot contributes a vote.
+No changes to eligibility, rollout, costs, exposure, scientific code, cohort, horizon,
+comparisons, thresholds or endpoints were made after calibration.
+
+### Pilot-only acquisition manifest exception (preservation metadata)
+
+The pre-opening independent custody gate refused the pilot acquisition
+manifest because handoff.py wrote phase=135 while assigning the correct
+136 pilot seed, branch, commit, paths, role and all other bindings. The
+unchanged original manifest is 971 B, SHA-256
+d58b4526a28ed8a8d8f4fda08055b9c91fe8aef08af224db0bab78f2685e2914.
+PILOT_MANIFEST_EXCEPTION.json binds it and all 77 registration pins
+at 7ea5c50a6e1b3567b4a9f8d5b51c9ab43db91246, with SHA-256
+a7b849023db01bbb68ef7156306f2c22dff40c390853a534254ff535b083bafd.
+Only that exact manifest, only its top-level integer, is excepted.
+The pilot script and scope are available verbatim at the stated commit.
+The only prospective code change before the confirmatory registration
+is its handoff generator's integer 135 to 136. All further manifests
+must state 136 without exception. No original, seal, rule of choice,
+ballot criterion, measurement or interpretation was changed. No new
+scientific actions were run on the calibration history.
