@@ -1,0 +1,293 @@
+"""Prospective non-scientific tests. Never instantiate a learner or apply a program."""
+from copy import deepcopy
+from collections import Counter
+from hashlib import sha256
+import json,gzip,ast
+from .source import ROOT,BASE,git,schedule,inputs
+from .report import chronology,digest
+from .head_log import audit
+from .use_log import score,LABELS,TESTS,trace_models
+from .operational import h7
+from .outcomes import TESTS as CURRENT, observe, compare
+from .syntax import signature,nested,contains
+from . import pack
+from .operational import CoreConfig
+from .operational.formation import canonical
+def cold():
+    p,q=schedule("pilot"),schedule("confirmatory")
+    assert p["seeds"]==[1440001] and q["seeds"]==list(range(1440002,1440007))
+    assert all(y["boundary"]==0 and y["periods"]==32 and not y["incoming_trajectory"] and y["acting_head"] and y["choice_limit"]==64 for y in (p,q))
+    assert p["head_labels"]==list(LABELS) and set(CURRENT)==set(json.loads((ROOT/"registry/ENDPOINTS.json").read_bytes()))
+    assert git("rev-parse","HEAD:fkc143")==git("rev-parse",BASE+":fkc143")
+    cc=dict(inputs("pilot"),seed=37)
+    assert CoreConfig(**cc).to_dict()==cc
+    for name in ROOT.rglob("*.py"):
+        ast.parse(name.read_text())
+    member=gzip.compress(canonical({"mock":True}),compresslevel=5,mtime=0)
+    data=pack.zipbytes([("37/D.json.gz",member)],"raw")
+    envelope=pack.encode(data,"raw","pilot",37,("D",))
+    assert pack.restore(envelope,pack.card(envelope),"raw","pilot",37,("D",))==data
+    d={str(k):k for k in range(1,33)}
+    assert list(json.loads(canonical(d)))==sorted(d)
+    print("cold configuration, disjoint seeds, parent, metadata and physical round trip ok")
+def example():
+    # These are made-up ID transitions, not claims about the value of K or S.
+    def term(n):
+        z=0
+        for _ in range(n):z=(z,0)
+        return (z,)
+    shapes=[term(i) for i in range(9)];names=list(map(signature,shapes))
+    assert nested(shapes,{7,8})=={} and contains((shapes[7],shapes[5]),shapes[7])
+    assert nested([(shapes[8],shapes[4]),shapes[8]],{1})=={1:[0,"0"]}
+    owner=dict(code=["s",[]],n=1,guard=None)
+    code=digest([owner["code"],None])
+    vs=digest({k:code if k in "LX" else None for k in LABELS})
+    def event(t,ep,j,inp,g,lo,hi,left,right,row,ans,kind="DIRECT"):
+        cut=(t-1)//4*4
+        pre=dict(ep=ep,step=j,pair=inp,g=g,before=lo,bank=left,review=cut)
+        if t>16:
+            pre["head"]=h7.commit(dict(cut=cut,versions=vs,readings={k:(["available",names[ans],True] if k in "LX"
+                       else ["absent",None,False]) for k in LABELS}))
+        return dict(pre=pre,seal=digest(pre),row=row,status="STOP" if row is None else "ANSWER",kind=kind,
+                    after=hi,bank_after=right,answer=ans,returned=None if ans is None else names[ans])
+    base=[2,1,0,2,0]
+    pages=[];frontiers={};lo=0;bank=2
+    cuts={}
+    for n in range(1,33):
+        cut=(n-1)//4*4
+        row=dict(period=n,cut=cut,rows_before=lo,bank_before=bank,actions=[0,1],decisions=[],turns=[base],cost={})
+        if n==1:
+            row.update(turns=[base,[1,1,1,0,0],[1,2,0],base],decisions=[
+                event(n,1,2,[1,0],None,0,1,2,3,0,2),
+                event(n,1,4,[2,1],None,1,2,3,4,1,3),
+                event(n,2,3,[0,0],0,2,3,4,5,2,4),
+                event(n,2,4,[0,4],None,3,4,5,6,3,5),
+                event(n,3,2,[0,1],None,4,4,6,6,None,None,"UNEVALUATED")])
+            lo,bank=4,6
+        if n==5:
+            e=event(n,1,2,[1,1],None,4,6,6,7,5,6,"RULE")
+            e["bridge"]=dict(refs=[[0,"zero"]],snapshot_index=0)
+            row.update(turns=[[2,2,0]],decisions=[e]);lo,bank=6,7
+        if n in (17,21,25,29):row["domain"]=dict(cut=cut,seed=37,G=None,through=lo)
+        if n in (17,25):
+            inp=[3,1] if n==17 else [7,0];seq=base+[2,0]+([] if n==17 else[1,0])
+            e=event(n,1,len(seq)-1,inp,None,lo,lo+1,bank,bank+1,lo,bank)
+            row.update(turns=[seq],decisions=[e],
+                       cost={"head_"+k+v:1 for k in "LX" for v in ("_calls","_weight")})
+            lo+=1;bank+=1
+        pages.append(row)
+        if n%4==0:
+            models={}
+            if n in(16,20):models["3"]=dict(learner=dict(owner,support=[6]),status="MAINTAIN")
+            if n in(24,28):models["7"]=dict(learner=dict(owner,support=[7]),status="MAINTAIN")
+            cuts[n]=dict(period=n,through=lo,procedures=models)
+        frontiers[str(n)]=[row["rows_before"],lo,row["bank_before"],bank]
+    cache=[[1,0,2],[2,1,3],[0,0,4],[0,4,5],[2,0,6],[1,1,6],[3,1,7],[7,0,8]]
+    cp=dict(app_cache=cache,id_pair=[None,None]+[c[:2] for j,c in enumerate(cache) if j!=5],
+            id_period=[0,0,1,1,1,1,5,17,25],inquiry=dict(pages=pages))
+    return dict(state=cp,snapshots={"4":["zero"]},periods=frontiers),cuts,shapes,names
+def run():
+    cold()
+    doc,cuts,shapes,names=example()
+    cp=doc["state"];pages=cp["inquiry"]["pages"];q=pages[0]["decisions"]
+    ev,stats,trace,ops=chronology(doc,shapes,names)
+    assert len(ev)==8 and stats["STOP"]==stats["RULE"]==1 and stats["cached_root"]>=5
+    assert trace[25,1,8]["input_steps"]==[[6,"cached"],[7,"push"]]
+    print("32 pages, newborn left and right inputs; cached, rowless and nested chronology ok")
+    def reject():
+        try:chronology(doc,shapes,names)
+        except (AssertionError,ValueError):return
+        raise AssertionError("accepted a mutated physical ledger")
+    for ref,key,bad in ((q[0],"bank_after",2),(q[1],"after",3),(q[0],"returned",names[1]),(q[4],"row",1),
+        (cp["id_pair"],2,[0,1]),(cp["id_period"],7,21),(cp["app_cache"][4],2,7),
+        (cp["app_cache"][4],0,6),(doc["periods"]["1"],3,5),
+        (pages[4]["decisions"][0],"row",4),(pages[16],"bank_before",6),(q[2],"seal","a")):
+        old=ref[key];ref[key]=bad;reject();ref[key]=old
+    for i,x in ((1,2),(2,3),(3,7)):
+        u=q[i]["pre"];old=u["bank"];u["bank"]=x;q[i]["seal"]=digest(u)
+        reject();u["bank"]=old;q[i]["seal"]=digest(u)
+    assert chronology(doc,shapes,names)==(ev,stats,trace,ops)
+    print("15 malformed pre/post, operand, hidden row and boundary cases rejected")
+    samples=audit(37,pages[16:],{a:e for a,e in ev.items() if a[0]>16},cuts,names)
+    assert [s["at"][0] for s in samples]==[17,25]
+    def mock(s=samples,mode=contains):
+        return score(s,ev,trace,cuts,shapes,lambda m:m["kind"]=="DIRECT",mode)
+    a=mock();c=a["counts"];assert all(c[k]==int(k not in ("contested","contrary")) for k in TESTS)
+    assert a["productive_rows"]=={"7":[6]} and a["census"]["sources_returned_cached"]==1
+    assert json.loads(json.dumps(a))["counts"]==c
+    b=deepcopy(samples)
+    for k in "GES":b[0]["readings"][k]=["available",names[6],False]
+    altered=mock(b)["counts"]
+    assert altered["contrary"]==altered["contested"]==1 and altered["silent"]==0
+    cuts[28]["procedures"]["7"]["learner"]["support"]=[]
+    assert mock()["counts"]["advanced"]==0 and mock()["counts"]["linked"]==1
+    assert mock(mode=lambda a,b:True)["counts"]["productive"]==0
+    assert sum(score([],{}, {},{}, [], None,None)["counts"].values())==0
+    assert len(trace_models({k:dict(through=0,procedures={},observations=0,unanswered=0,effort={})
+                              for k in range(4,33,4)},[]))==8
+    data=[[2,0,3],[2,1,4],[2,2,None]]
+    fit=dict(code=["s",[]],n=1,guard=None,pair=[0,1],support=[0,1],positive=[0,1],
+             adverse=[],undefined=[])
+    audits={}
+    for c in range(4,33,4):
+        status="MAINTAIN" if c>4 else "PROPOSE"
+        model=dict(training=2,learner=fit,rival=None,early=None,single=None,incumbent_objections=[],status=status)
+        audits[c]=dict(through=3,procedures={"2":model},observations=2,unanswered=1,effort={status:1})
+    assert trace_models(audits,data)["32"]["states"]=={"MAINTAIN":1}
+    fit["adverse"]=[0]
+    try:trace_models(audits,data)
+    except (AssertionError,ValueError):pass
+    else:raise AssertionError("accepted conflicting evidence")
+    print("seven-slot identity join, measured positions, crossing, advancement, silence, opposition, literal and empty controls ok")
+def bridge(mode):
+    from types import SimpleNamespace as NS
+    from .operational.genesis import Genesis,digest as sig
+    from .operational import reentry
+    def lottery():
+        # Artificial digest search over fake labels, no experimental seed or state.
+        for s in range(11,99999):
+            for j,t in enumerate((21,25,29)):
+                y=j+4
+                other=min((digest(["head144",s,t,1,y,h]),h) for h in (2,3))[1]
+                if j<2 and other!=3:break
+                if int(digest(["lot144",s,t,1,y,j+1+int(j==2),y+1]),16)%2!=int(not j or (j==2 and bool(mode))):break
+            else:return s
+        raise AssertionError("synthetic fixture")
+    seed=lottery();menu=[0,1,2,3];names=[sig((j,))for j in range(12)]
+    pages=[dict(period=t,cut=4*((t-1)//4),actions=menu,cost=Counter(),turns=[],returns=[],probes=[],seconds=[],decisions=[],
+                debits=[],rows_before=0,bank_before=4) for t in range(1,33)]
+    p=dict(n=3,code=["mock",3],guard=None,support=list(range(8)))
+    p2=dict(p,code=["mock",2],guard=[[],-1]); case2=dict(learner=p2,status="MAINTAIN")
+    case=dict(learner=p,status="MAINTAIN")
+    old2=dict(learner=dict(p2,guard=None),status="MAINTAIN")
+    replaced=dict(case2,status="REVISE",incumbent_objections=[3])
+    cuts={b:dict(procedures={"2":old2 if b<28 else replaced if b==28 else case2,"3":case})for b in (16,20,24,28,32)}
+    records={};tr={};samples=[];ops=[];cache=[]
+    def fresh(t,ep,step,f,x,y):
+        at=t,ep,step
+        reads={k:["available",names[0],False] if k in "OG" else ["absent",None,False] for k in "LSEUXOG"}
+        reads["L"]=["available",names[y],True]
+        reads["X"]=list(reads["L"])
+        if f==3: reads["O"]=list(reads["L"])
+        if t==29 and mode:
+            reads["L"]=["outside",None,False]
+            reads["X"]=["available",names[y if mode==2 else 11],True]
+            reads["O"]=list(reads["X"])
+        if (f,x)==(2,0):
+            reads["L"]=["available",names[11],True]
+            reads["X"]=list(reads["L"])
+        u=dict(pair=[f,x],before=len(cache),bank=y,ep=ep,step=step,
+               head=dict(readings=reads))
+        records[at]=dict(pre=u,status="ANSWER",kind="DIRECT",returned=names[y],row=len(cache),answer=y)
+        if (f,x)==(2,0): u["bank"]=7
+        pages[t-1]["decisions"].append(records[at])
+        samples.append(dict(at=list(at),pair=[f,x],cut=(t-1)//4*4,learner=digest([["mock",f],p2["guard"] if t==29 and f==2 else None]),readings=u["head"]["readings"]))
+        tr[at]=dict(mode="measured",row=len(cache),pair=[f,x],answer=y)
+        cache.append([f,x,y])
+    fresh(17,1,2,2,1,4)
+    def fake(prog,word,bounded,cost,prefix):
+        if prog.get("guard"):return "outside",None
+        cost[prefix+"_calls"]+=1
+        cost[prefix+"_weight"]+=prog["n"]
+        return "available",(word[0]+1,) if prog["code"][-1]==3 or (mode==2 and word[0]==6) else (11,)
+    saved=reentry.project
+    reentry.project=fake
+    try:
+        for j in range(3):
+            b=20+4*j;t=b+1;lo=4+j
+            q=pages[b]
+            q["cost"]["return_history"]=sum(len(a["decisions"])for a in pages[b-4:b])
+            for entry in pages[b:b+4]:
+                entry["rows_before"]=len(cache)+int(entry is not q)
+                entry["bank_before"]=lo+1+int(entry is not q)
+            paths=reentry.build(menu,{(u,v):w for u,v,w in cache},{lo},q["cost"])
+            for ep,h in [(1,2 if mode and j==2 else 3)]:
+                y=lo;bank=y+1
+                c=NS(cfg=NS(seed=seed),actions=menu,id_key=range(bank),app_cache={(u,v):w for u,v,w in cache})
+                obj=NS(active=q,current={2:old2 if j<2 else replaced,3:case},
+                       previous={2:old2,3:case},challenged=({2} if j==2 else set()),through=0,known=set(),form=lambda c,i:(i,),rows=range(len(cache)),
+                       choice_bytes=sum(len(canonical(r))for r in q["returns"]+q["debits"]),
+                       review=b,open_event=None,predict_cpu=0.,path_menu=menu,route=None,episode=ep)
+                obj._charge_ticket=lambda x:Genesis._charge_ticket(obj,x)
+                obj.paths=paths
+                turn=[];q["turns"].append(turn);stack=[]
+                ops.append((t,ep,len(cache),bank))
+                n=3+j*2
+                assert len(obj.paths[y][0])==n
+                for step in range(n+2):
+                    legal=list(range(int(len(stack)<2),len(menu)+1 if len(stack)<9-step else 1))
+                    obj.step=step-1
+                    a=Genesis.attend(obj,c,step,legal,stack,legal[0]);turn.append(a)
+                    if a:stack.append(menu[a-1]);continue
+                    right=stack.pop();left=stack.pop()
+                    if step<=n:
+                        k=c.app_cache[left,right];stack.append(k)
+                        tr[t,ep,step]=dict(mode="cached",row=cache.index([left,right,k]),pair=[left,right],answer=k)
+                    else:
+                        assert [left,right]==[h,y]
+                        fresh(t,ep,step,h,y,bank)
+                assert obj.route is None and obj.choice_bytes==sum(len(canonical(r))for r in q["returns"]+q["debits"])
+            if j==1:
+                # Second mock turn has just one remaining eligible receiver. No ticket.
+                q["cost"]["return_visits"]+=1
+                q["cost"]["return_pairs"]+=4
+                q["turns"].append([3,1,0]);ops.append((25,2,3,7))
+                fresh(25,2,2,2,0,1)
+                for later in pages[b+1:b+4]:later["rows_before"]=4
+    finally:reentry.project=saved
+    def calc():
+        return observe(seed,samples,records,tr,cuts,pages,cache,list(range(12)),names,
+                       lambda m:bool(m and m["kind"]=="DIRECT"),lambda x,y:False,ops)
+    z=calc()
+    if mode:
+        rec=z["records"][-1]
+        assert rec["lot"]=="B" and "earned" in rec["groups"] and rec["head"]==2
+        assert rec["proposal"][1:3]==["outside","available"] and rec["flags"]["strict"]
+        assert rec["flags"]["x_hits"]==(mode==2) and not rec["flags"]["hits"] and not rec["flags"]["credits"]
+        assert not z["third_roots"] and z["counts"]["linked"]==1 and z["counts"]["joined"]==0 and z["counts"]["stale_error"]==int(mode==1)
+        assert z["groups"]["earned"]["B"]["x_hits"]==int(mode==2)
+        return
+    assert z["counts"]==dict(assigned=3,different=1,target=0,episode=0,linked=2,third=1,x_hit=0,after=0,opportunity=0,bridge=0,joined=1,stale_error=0)
+    assert z["third_roots"]==[5] and z["credits"][-1]["chain"]==[5,6,7]
+    assert z["right_censored"]==1 and z["groups"]["earned"]["assessed"] is False
+    assert z["groups"]["earned"]["R"]["n"]==1 and z["groups"]["equal"]["B"]["n"]==1
+    assert z["joint"]=={"O:correct G:wrong":1}
+    assert json.loads(json.dumps(z))["counts"]==z["counts"]
+    pages[28]["debits"][0]["data"]["chosen"]=0
+    try:calc()
+    except (AssertionError,ValueError):pass
+    else:raise AssertionError("bad debit accepted")
+    for r,n,ok in ((2,4,0),(4,2,0),(3,3,1),(5,3,1)):
+        inp=[dict(lot=k,groups=["earned"],flags=Counter(n=1,strict=int(k=="R"),x_hits=int(k=="R")))for k in "RB"for _ in range(r if k=="R"else n)]
+        a=compare(inp)["earned"]
+        assert a["cross"]==r*n and a["positive"]==ok and a["episode_positive"]==0 and a["x_positive"]==ok and a["x_cross"]==r*n
+    print("H7, equal/different B/R, 3/5/7-stock chains, adjacent support, one identifiable third root, same code stale-control error, floor checks passed")
+def contradictory_equal_guard():
+    """Separate coordinator integration case; never re-run the T worker fixture."""
+    from collections import Counter
+    from .operational import reentry
+    menu=[0,1,2,3]
+    case=dict(learner=dict(code=["dummy"],guard=[[0],3],n=2))
+    seen=[]
+    def fake(program,operand,bounded,bill,key):
+        assert program is case["learner"]
+        seen.append(key)
+        if key=="return_L":return "outside",None
+        return "available",(0,)
+    saved=reentry.project
+    try:
+        reentry.project=fake
+        try:
+            reentry.offer(13,21,1,menu,1,5,1,{4:((3,2,0),(0,))},{(2,1):4},
+                          {h:case for h in [2,3]}, {}, set(),lambda x:(x,),None,
+                          lambda x:"0"*64,set(),Counter())
+        except ValueError as err:
+            assert str(err)=="inconsistent return states"
+            assert seen==["return_L","return_C"]
+        else:
+            raise AssertionError("contradiction under identical gate was not refused")
+    finally:
+        reentry.project=saved
+    print("Independent integration: contradictory states under identical gates refused")
+
+if __name__=="__main__":run();contradictory_equal_guard();bridge(0);bridge(1);bridge(2);print("same-code guard veto with B correct and B wrong separately verified")
