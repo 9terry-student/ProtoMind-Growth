@@ -1,0 +1,19 @@
+# FKC-141 | Frozen handoff
+
+Custody only; not an instruction to repeat any actor, measurement, collection, comparison or decision. ORIGINAL_LOG_CHECKED / ORIGINAL_RUN_ONLY, five independent originals. No adoption of learned state, stable release, reproduction or publication. Branch research/protomind-fkc-141-matched-bridges. Official 105/110/111/123/132/139 incompletes unchanged.
+
+Documentary parent 779deee866d0c78d30cdafe6e44411b6a6d6891c tree b6957b70eb2d235f2da70b10736edc673bc71289 actual return 2026-12-14T16:54:41.754Z, receipt SHA 5f4d456ba9660f5a05543b7adfc059e13181aa36d36b2dcd4e5bb3a8e1c3cc17. Opening 2dc5e1d310fba7f2188edd15bfdb01f1f4a9a801. See registry/INPUTS.json, DESIGN.md, ENDPOINTS.json and SCOPE.md for settings and guards. Pilot-only 1410001 prelock 509d021dcee8638afaa1a6b5f1a47ef83fec772a, commit 3876ec694efcdbb437d005775cee774068971b9b tree 3d9da7b0eb21cd30e11ea915c891e122510f48cf, PILOT.json 92e650004eb04207eb8e52814e1523d85741b747df737fcf42bdbd45c816f9d0; owner-only D returned 17:02:18.463Z. Seven gate-proof files under results and separate mock log under registry are non-scientific; marker befbe0ce9b26f781583361d7bf73921277c8310c84b9d25e4e6fd2ab23a062e5, log b492a79ecbe93d48bddb47b4fb7acc5932efae7564673f8d4efdf96dd9a87217. All three telemetry tasks successful, with coverage; pilot only. 140 pilot flag unchanged.
+
+Prospective confirmatory prelock b5fe6e07004b2348aae47b6eaf71910ed5985c66, lock 262823a5be478c728ceeddcc6fda6bb5d338f283 / 5a5561fd03d8b4cda8cd885cc384164fb460a92d, CONFIRMATORY.json 0e5c290058028aebb99dbf4b467f7edebfbfdf8d9767407199b34da819b75c6c, SCOPE.md e9d6072b4ead439062ca0f602742c86c0d27a9099b92cbec5a3ba926ff8f8403, lock-frozen e46222f401bf949a05bd3cf31129dad77687aa133dd435371309206053df206f, index 3b0202ffeb82bfcfc725b59fd6be7c2fc94fb52df53f21060d57b97b1a49a758, listing 2fd7d923e81ff030a2070bf95409818a614d4e87205b046ec1feb209b6811b39. First gate 17:03:38.260Z. Strict second gate: actual Git 1943102 B f07f9d13a4b7c23f02f7a051c61d4a04fbe9ad1ca11dfe1dbfb4e071c7509048 returned 17:05:01.615Z; 22 preceding independent bases only, Lab excluded, 57 new objects absent before restoration; 73 files. Receipt returned 17:06:00.106Z, SHA 1cc47bc99e7ee43b9907683ce8568ade156977027abbd88721a225e126c867f9. No confirmatory job before that receipt.
+
+Sentinel 1410002; after resource and custody checks only 1410003/4, then only 1410005/6. Original report SHA by seed:
+- 1410002  522318 B  1aca837ead6495283dab6ee9da89f68cf045ee8f431b3b4cf46e341b93f0f8b6
+- 1410003  487760 B  00ed7eb58075fd75aff62eaff81f182002d994e0d2df24fc5b80bd4c32bf479f
+- 1410004  451992 B  ee1397e222ac96c872239ca6a22d246f3f3c98ec4f134d03b547d342a39f7285
+- 1410005  572865 B  6fd50362aa77e17b4d6db5df20f6a39cd87e050d11310d196225d5f23bac2dab
+- 1410006  312680 B  12e4ba147e35c2eb18039e59172c8d52d21e87873c181ffc554ba3da76cd4709
+
+2349646 fkc141/results/confirmatory_verification.json  
+139a22917d39917408cad34e62d52c3d65ec8ad5cd5d3ff6736aba9adfcfb7ed  fkc141/results/confirmatory_verification.json
+
+H1 sentinel was returned 17:07:36.934Z. H3 at 17:09:21.459Z. H5 at 17:11:44.516Z, all owner-only original records. Native cards 9188 B 5019518d7b5f77b3b4a859dedd2b76eefafcc38435de92ba73918d34abbdc34a, joint cards 9006 B 40022783d76cd2b16da1c95dc22fadb04e1813998b5ce36912b748c5e74b5f54. Custody maxima: D 11,705,279; notebook 8,430,634; joint 644,218; review 257,747; physical 1,634,631; logical 2,518,742; H7 952,010 to 1,898,664 B. Peak 35,952 KiB CPU 4.496601s for a check. Matched disagreement, not pooled credit, is the discriminating comparison. The scarce comparison of different previous credits on both sides was not resolved. 7 supported, 5 not supported; no promotions. The independent custody cards, physical bytes, native receipts and strict index evidence must be bound to the final owner-only actual-return proof. This record does not presume its success.
