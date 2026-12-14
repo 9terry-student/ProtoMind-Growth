@@ -82,3 +82,33 @@ For each precommitted eligible slate, the current full menu and chronological ca
 In groups.all and groups.matched, n counts all assignments, including no observed application. Each W birth has one t8 event at most. Strict hits of the code X require a measured strict new answer equal to the pre-action prediction. Explicit disagreement requires an observed DIRECT nonmatching answer, independent of newness. Support always means the row was incorporated for a matching local L hit, not merely a changed choice; for W this necessarily matches X as well. A productive use need not be forecast. Linked means changed W, maintained hit at origin, an actually productive later use that L also anticipated under the later head, and that use supported in its own next unchanged review. The follow-up window is strictly after the origin's next cut, so P17-20 origins can be reused P21-32 including during steering, and P21-24 origins may be reused P25-32. Implementation does not censor the first window at the end of P24. All cross-products compare event counts divided by assigned n. Binary comparison votes count histories, not event differences. No offer, missing arm, or insufficient opportunities can produce a winning rate; they are reported explicitly. Primary specificity uses matched W and R, not all-series W and N. All non-chosen outcomes remain unknown.
 
 The deployment branch is a candidate extension to the private stock copy in this stage alone. P0 input, tests, signed operational code, cost reports and all raw evidence are stage-local. Prior work is immutable and no previously measured trajectory informs this learner. The first host precheck read the wrong metadata field (period instead of D.period); before branching we checked that wrapper and pinned all five terminal tuples to the independently returned cards. There was no earlier run of this experiment.
+
+## Disjoint calibration (1340001 only; no vote)
+
+The P0-P32 pilot completed without a previous trajectory. All three units
+completed in 12.443872 metered CPU seconds (observer another 0.107430454),
+192,132 KiB maximum observed tree including observer, zero kills. The short
+collection lacked adequate depth samples so is not zero cost. Cumulative
+allocations 719,927, uncached decisions 8,091, physical rows 8,090,
+choice/head/domain bytes 23,459 / 1,291,137 / 525,880. The local formulas
+incurred 209 pre-choice execution charges (weight 488) over 197 tests;
+the direct denominator is not the number of distinct visible suggestions.
+
+At P17-24 there were 351 final PUSH events at depth 1; 321 had a nonprimitive
+head and 73 had a guarded model. 27 had at least two nonself, unmeasured legal
+arguments, all inspected, W present four times, no slate with an R proposal.
+W/N/R assignments 2/1/1. Both W selections changed the stock action, yielded
+a correctly predicted strict new answer, were credited in the next unchanged
+review and later appeared in another answered uncached contact; neither later
+made a strict new output. N and fallback R both used cached results. There
+was no matched opportunity whatsoever and all four rate outcomes were
+unassessable. This is an important exposure risk going into the unobserved
+histories, not a reason to condition the denominators, add an operand, change
+the sample, delete an endpoint, or convert a calibration result into a vote.
+The study retains its signed purpose and diagnostics in case comparison is
+rare or impossible. All five disjoint original histories are still required.
+
+The common summary may list positive pilot incidence in its votes field;
+all twelve pilot decisions are CALIBRATION_ONLY. No pilot contributes a vote.
+No changes to eligibility, rollout, costs, exposure, code, cohort, horizon,
+comparisons, thresholds or endpoints were made after calibration.
