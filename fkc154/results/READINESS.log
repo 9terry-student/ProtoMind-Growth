@@ -1,0 +1,18 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/workspace/scratch/51e97607759c/A2-research-continuity/Lab/fkc154/storage_check.py", line 135, in <module>
+    run(sys.argv[1])
+    ~~~^^^^^^^^^^^^^
+  File "/workspace/scratch/51e97607759c/A2-research-continuity/Lab/fkc154/storage_check.py", line 94, in run
+    readiness(stage)
+    ~~~~~~~~~^^^^^^^
+  File "/workspace/scratch/51e97607759c/A2-research-continuity/Lab/fkc154/storage_check.py", line 34, in readiness
+    assert validate(stage,payload) is True
+           ~~~~~~~~^^^^^^^^^^^^^^^
+  File "/workspace/scratch/51e97607759c/A2-research-continuity/Lab/fkc154/stage_guard.py", line 63, in validate
+    _require(entries == ["author-mocks.log", "gate-source"], "invalid pilot source")
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/51e97607759c/A2-research-continuity/Lab/fkc154/stage_guard.py", line 6, in _require
+    raise ValueError(message)
+ValueError: invalid pilot source
