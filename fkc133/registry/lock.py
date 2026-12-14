@@ -1,0 +1,53 @@
+"""Pin current code and exact historical source identities, not ancestor reruns."""
+if __name__!="__main__":raise RuntimeError("use -m only")
+from pathlib import Path
+from hashlib import sha256
+from datetime import datetime,timezone
+import json,sys
+from fkc133.source import ROOT,BASE,BRANCH,PARENT,schedule,git
+from fkc133.retention import HOME
+from fkc133.capacity import check
+
+def sha(path):return sha256(path.read_bytes()).hexdigest()
+def add(path):
+    rel=str(path.relative_to(ROOT.parent))
+    assert path.is_file()and not path.is_symlink()and not rel.startswith("..")
+    pins[rel]=sha(path)
+
+c,=sys.argv[1:]
+assert c in ("pilot","confirmatory")and __debug__
+p=schedule(c);check(HOME);target=ROOT/"registry"/("PILOT.json"if c=="pilot"else"CONFIRMATORY.json")
+assert not target.exists() and not (HOME/(c+"-pack")).exists()
+assert not (HOME/c).exists()
+assert 92003 not in p["seeds"]
+p.update(calibration_complete_eligible=[1330001])
+assert git("branch","--show-current").decode().strip()==BRANCH
+assert not git("diff","--name-only",BASE,"--",".",":(exclude)fkc133")
+assert git("rev-parse","HEAD:protomind_core").decode().strip()=="dd1e3f572f408dff9a76d6fb5723de435820b9b5"
+assert set(schedule("pilot")["seeds"]).isdisjoint(schedule("confirmatory")["seeds"])
+pins={}
+if c=="confirmatory":
+    assert not git("status","--porcelain")
+    assert not list((ROOT/"results").glob("confirmatory*"))
+    pilot=json.loads((ROOT/"results/pilot_verification.json").read_bytes())
+    assert pilot["status"]=="ORIGINAL_LOG_CHECKED"and not pilot["reproduced"]
+    claims=json.loads((ROOT/"registry/ENDPOINTS.json").read_bytes())
+    assert claims and len(claims)==len(set(claims))
+    p.update(claims=claims,status="PREREGISTERED_CONFIRMATORY",disjoint_pilot_seeds=[1330001])
+else:
+    p.update(status="PILOT_ONLY",claims={})
+for f in sorted(ROOT.rglob("*")):
+    if f.is_file():add(f)
+# Pin the identity of the earlier Git calibration/evidence without ingesting
+# any earlier trajectory at registration or acting time.
+for rel in ('SHA256SUMS.txt','RESULTS.md','registry/PILOT.json','results/UNASSESSED.json','results/STOP.json',
+            'operational/core.py','operational/formation.py','operational/construction.py','operational/domain.py',
+            'operational/transduction.py','operational/forward.py','operational/genesis.py','domain_log.py','syntax.py'):
+    add(PARENT/rel)
+assert git("rev-parse","HEAD:fkc132")==git("rev-parse",BASE+":fkc132")
+p.update(locked_utc=datetime.now(timezone.utc).isoformat(),prelock_commit=git("rev-parse","HEAD").decode().strip(),
+         pins=dict(sorted(pins.items())),
+         limits=dict(heavy_address_mib=3200,heavy_cpu_s=1500,first_serial=1330002,max_after_thresholds=2,
+                     protected_reserve_bytes=180000000,required_free_bytes=4380000000))
+with target.open("x")as f:json.dump(p,f,indent=2,sort_keys=True);f.write("\n")
+print(target.name,sha(target),len(pins),p["locked_utc"])

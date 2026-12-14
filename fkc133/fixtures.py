@@ -1,0 +1,144 @@
+"""Prospective non-scientific tests. Never instantiate a learner or apply a program."""
+from copy import deepcopy
+from collections import Counter
+from hashlib import sha256
+import json,gzip,ast
+from .source import ROOT,BASE,git,schedule,inputs
+from .report import chronology,digest
+from .head_log import audit
+from .use_log import score,LABELS,TESTS,trace_models
+from .syntax import signature,nested,contains
+from . import pack
+from .operational import CoreConfig
+from .operational.formation import canonical
+
+def cold():
+    p,q=schedule("pilot"),schedule("confirmatory")
+    assert p["seeds"]==[1330001] and q["seeds"]==list(range(1330002,1330007))
+    assert all(y["boundary"]==0 and y["periods"]==32 and not y["incoming_trajectory"] and not y["acting_head"] for y in (p,q))
+    assert p["head_labels"]==list(LABELS) and set(TESTS)==set(json.loads((ROOT/"registry/ENDPOINTS.json").read_bytes()))
+    assert git("rev-parse","HEAD:fkc132")==git("rev-parse",BASE+":fkc132")
+    cc=dict(inputs("pilot"),seed=37)
+    assert CoreConfig(**cc).to_dict()==cc
+    for name in ROOT.rglob("*.py"):
+        ast.parse(name.read_text())
+    member=gzip.compress(canonical({"mock":True}),compresslevel=5,mtime=0)
+    data=pack.zipbytes([("37/D.json.gz",member)],"raw")
+    envelope=pack.encode(data,"raw","pilot",37,("D",))
+    assert pack.restore(envelope,pack.card(envelope),"raw","pilot",37,("D",))==data
+    d={str(k):k for k in range(1,33)}
+    assert list(json.loads(canonical(d)))==sorted(d)
+    print("cold configuration, disjoint seeds, parent, metadata and physical round trip ok")
+
+def example():
+    # These are made-up ID transitions, not claims about the value of K or S.
+    def term(n):
+        z=0
+        for _ in range(n):z=(z,0)
+        return (z,)
+    shapes=[term(i) for i in range(9)];names=list(map(signature,shapes))
+    assert nested(shapes,{7,8})=={} and contains((shapes[7],shapes[5]),shapes[7])
+    assert nested([(shapes[8],shapes[4]),shapes[8]],{1})=={1:[0,"0"]}
+    owner=dict(code=["s",[]],n=1,guard=None)
+    code=digest([owner["code"],None])
+    vs=digest({k:code if k in "LX" else None for k in LABELS})
+    def event(t,ep,j,inp,g,lo,hi,left,right,row,ans,kind="DIRECT"):
+        cut=(t-1)//4*4
+        pre=dict(ep=ep,step=j,pair=inp,g=g,before=lo,bank=left,review=cut)
+        if t>16:
+            pre["head"]=dict(cut=cut,versions=vs,readings={k:(["available",names[ans],True] if k in "LX"
+                       else ["absent",None,False]) for k in LABELS})
+        return dict(pre=pre,seal=digest(pre),row=row,status="STOP" if row is None else "ANSWER",kind=kind,
+                    after=hi,bank_after=right,answer=ans,returned=None if ans is None else names[ans])
+    base=[2,1,0,2,0]
+    pages=[];frontiers={};lo=0;bank=2
+    cuts={}
+    for n in range(1,33):
+        cut=(n-1)//4*4
+        row=dict(period=n,cut=cut,rows_before=lo,bank_before=bank,actions=[0,1],decisions=[],turns=[base],cost={})
+        if n==1:
+            row.update(turns=[base,[1,1,1,0,0],[1,2,0],base],decisions=[
+                event(n,1,2,[1,0],None,0,1,2,3,0,2),
+                event(n,1,4,[2,1],None,1,2,3,4,1,3),
+                event(n,2,3,[0,0],0,2,3,4,5,2,4),
+                event(n,2,4,[0,4],None,3,4,5,6,3,5),
+                event(n,3,2,[0,1],None,4,4,6,6,None,None,"UNEVALUATED")])
+            lo,bank=4,6
+        if n==5:
+            e=event(n,1,2,[1,1],None,4,6,6,7,5,6,"RULE")
+            e["bridge"]=dict(refs=[[0,"zero"]],snapshot_index=0)
+            row.update(turns=[[2,2,0]],decisions=[e]);lo,bank=6,7
+        if n in (17,21,25,29):row["domain"]=dict(cut=cut,seed=37,G=None,through=lo)
+        if n in (17,25):
+            inp=[3,1] if n==17 else [7,0];seq=base+[2,0]+([] if n==17 else[1,0])
+            e=event(n,1,len(seq)-1,inp,None,lo,lo+1,bank,bank+1,lo,bank)
+            row.update(turns=[seq],decisions=[e],
+                       cost={"head_"+k+v:1 for k in "LX" for v in ("_calls","_weight")})
+            lo+=1;bank+=1
+        pages.append(row)
+        if n%4==0:
+            models={}
+            if n in(16,20):models["3"]=dict(learner=dict(owner,support=[6]),status="MAINTAIN")
+            if n in(24,28):models["7"]=dict(learner=dict(owner,support=[7]),status="MAINTAIN")
+            cuts[n]=dict(period=n,through=lo,procedures=models)
+        frontiers[str(n)]=[row["rows_before"],lo,row["bank_before"],bank]
+    cache=[[1,0,2],[2,1,3],[0,0,4],[0,4,5],[2,0,6],[1,1,6],[3,1,7],[7,0,8]]
+    cp=dict(app_cache=cache,id_pair=[None,None]+[c[:2] for j,c in enumerate(cache) if j!=5],
+            id_period=[0,0,1,1,1,1,5,17,25],inquiry=dict(pages=pages))
+    return dict(state=cp,snapshots={"4":["zero"]},periods=frontiers),cuts,shapes,names
+
+def run():
+    cold()
+    doc,cuts,shapes,names=example()
+    cp=doc["state"];pages=cp["inquiry"]["pages"];q=pages[0]["decisions"]
+    ev,stats,trace=chronology(doc,shapes,names)
+    assert len(ev)==8 and stats["STOP"]==stats["RULE"]==1 and stats["cached_root"]>=5
+    assert trace[25,1,8]["input_steps"]==[[6,"cached"],[7,"push"]]
+    print("32 pages, newborn left and right inputs; cached, rowless and nested chronology ok")
+    def reject():
+        try:chronology(doc,shapes,names)
+        except (AssertionError,ValueError):return
+        raise AssertionError("accepted a mutated physical ledger")
+    for ref,key,bad in ((q[0],"bank_after",2),(q[1],"after",3),(q[0],"returned",names[1]),(q[4],"row",1),
+        (cp["id_pair"],2,[0,1]),(cp["id_period"],7,21),(cp["app_cache"][4],2,7),
+        (cp["app_cache"][4],0,6),(doc["periods"]["1"],3,5),
+        (pages[4]["decisions"][0],"row",4),(pages[16],"bank_before",6),(q[2],"seal","a")):
+        old=ref[key];ref[key]=bad;reject();ref[key]=old
+    for i,x in ((1,2),(2,3),(3,7)):
+        u=q[i]["pre"];old=u["bank"];u["bank"]=x;q[i]["seal"]=digest(u)
+        reject();u["bank"]=old;q[i]["seal"]=digest(u)
+    assert chronology(doc,shapes,names)==(ev,stats,trace)
+    print("15 malformed pre/post, operand, hidden row and boundary cases rejected")
+    samples=audit(37,pages[16:],{a:e for a,e in ev.items() if a[0]>16},cuts,names)
+    assert [s["at"][0] for s in samples]==[17,25]
+    def mock(s=samples,mode=contains):
+        return score(s,ev,trace,cuts,shapes,lambda m:m["kind"]=="DIRECT",mode)
+    a=mock();c=a["counts"];assert all(c[k]==int(k not in ("contested","contrary")) for k in TESTS)
+    assert a["productive_rows"]=={"7":[6]} and a["census"]["sources_returned_cached"]==1
+    assert json.loads(json.dumps(a))["counts"]==c
+    b=deepcopy(samples)
+    for k in "GES":b[0]["readings"][k]=["available",names[6],False]
+    altered=mock(b)["counts"]
+    assert altered["contrary"]==altered["contested"]==1 and altered["silent"]==0
+    cuts[28]["procedures"]["7"]["learner"]["support"]=[]
+    assert mock()["counts"]["advanced"]==0 and mock()["counts"]["linked"]==1
+    assert mock(mode=lambda a,b:True)["counts"]["productive"]==0
+    assert sum(score([],{}, {},{}, [], None,None)["counts"].values())==0
+    assert len(trace_models({k:dict(through=0,procedures={},observations=0,unanswered=0,effort={})
+                              for k in range(4,33,4)},[]))==8
+    data=[[2,0,3],[2,1,4],[2,2,None]]
+    fit=dict(code=["s",[]],n=1,guard=None,pair=[0,1],support=[0,1],positive=[0,1],
+             adverse=[],undefined=[])
+    audits={}
+    for c in range(4,33,4):
+        status="MAINTAIN" if c>4 else "PROPOSE"
+        model=dict(training=2,learner=fit,rival=None,early=None,single=None,incumbent_objections=[],status=status)
+        audits[c]=dict(through=3,procedures={"2":model},observations=2,unanswered=1,effort={status:1})
+    assert trace_models(audits,data)["32"]["states"]=={"MAINTAIN":1}
+    fit["adverse"]=[0]
+    try:trace_models(audits,data)
+    except (AssertionError,ValueError):pass
+    else:raise AssertionError("accepted conflicting evidence")
+    print("seven-slot identity join, measured positions, crossing, advancement, silence, opposition, literal and empty controls ok")
+
+if __name__=="__main__":run()
