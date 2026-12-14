@@ -1,0 +1,11 @@
+# FKC-122 · From an episode chain to learning
+
+## Commit before implementation
+
+The candidate will operate with the same empirical training and action policy as FKC-121, including ordinary four-period reviews, the one-use charged temporary input and the prospective A/C/N lottery. Retain the real six D boundaries of FKC-121 only; pilot 92009 P308, then 92113/92123/92131/92143/92153 P388. Disjoint eight-period originals (through P316 or P396). Never retrieve a missing arm, swap a lineage, rehearse an earlier outcome or add a task. No stable release.
+
+1. Does the working value actually enter a fresh calculation which does **not** leave the whole input intact? Do not confuse a wholly embedded input with an idle input, a non-embedded input with understanding, a syntax test with mathematical irreducibility or a literal selector with causal necessity. Both kinds of product are retained.
+2. Do the observations from the same physical channel take explicit roles in changing a still-live calculation, then predict a new answer on a different input across a review? A postmeasurement role is joint provenance, not sole attribution. Track hits, mistakes and old returns, not just productive trials. A correct contact never refutes its own exact commitment.
+3. Register structural readouts and actual procedural revision separately. Different latencies and access constraints matter. Preserve maintained programs, changed guards, changed expressions, withdrawals, missing candidate roles and insufficient follow-up. Short exposure does not license a general absence claim. A product getting used and its producing procedure improving are different phenomena.
+
+Two cooperating read-only observers are assigned separately. Extra comparisons are passive, pre-response, charged, provide no policy input, and never execute the environment. No decline earns a fictitious comparator answer. All outcomes use new primary records only. One history-level vote if positive, require at least two of all five histories per claim, never pool opportunistic post hoc samples into votes. C measured separately, N normal exposure reported separately. Original-only, no replay. Immutable 120 predecessor throughout this direct reference chain. See INTERFACE.md and ENDPOINTS.json.
