@@ -1,0 +1,43 @@
+"""H7 evidence qualification; synthetic records only."""
+from itertools import product
+from copy import deepcopy
+from hashlib import sha256
+import json,sys,resource
+K = "LSEUXOG"
+H = lambda x: sha256(str(x).encode("ascii")).hexdigest()
+def row(code,i):
+    if code in "vn":return ["available",H(i),code=="n"]
+    return [{"a":"absent","m":"missing","b":"bound","o":"outside"}[code],None,False]
+
+def make(t,s):
+    return dict(cut=t,versions=H(t),readings={l:row(c,i)for i,(l,c)in enumerate(zip(K,s,strict=True))})
+def test(module):
+    assert sys.version_info[:3] == (3,13,5) and __debug__
+    n=reject=0
+    src=sha256();dst=sha256()
+    for t in (16,20,24,28):
+        for x in range(8):
+            s="n"*x+"b"*(7-x)
+            full=make(t,s);z=module.commit(full)
+            assert len(module.wire(full))==276+65*x and len(module.wire(z))==81+67*x
+        for bits in product("bn",repeat=7):
+            s="".join(bits)
+            for r in (s,s.replace("n","v"),s.replace("b","a"),s.replace("b","m"),s.replace("b","o"),"amobvnn"[n%7:]+"amobvnn"[:n%7]):
+                orig=make(t,r); keep=deepcopy(orig)
+                rep=[t,H(t),r]+[H(i)for i,c in enumerate(r)if c in "vn"]
+                old=module.wire(orig);new=module.wire(rep)
+                assert module.commit(orig)==rep and module.restore(rep)==orig and orig==keep
+                assert module.wire(module.restore(json.loads(new)))==old and module.wire(module.commit(json.loads(old)))==new
+                src.update(old);dst.update(new);n+=1
+    badw=[None,True,[],(),[20,H(2),"aaaaaaa",H(1)],[20,H(2),"aaaaaax"],[20,H(2),"b"*8],[20,H(2),"n"*6],[21,H(2),"a"*7],[20.,H(2),"a"*7],[20,0,"a"*7],[20,H(2).upper(),"a"*7],[20,H(2),"v"*7],[20,H(2),"vaaaaba",H(1)[:-1]],[20,H(2),"aaaaaav","A"*64]]
+    base=make(20,"vaaaaab")
+    bado=[None,[],{},dict(base,bad=1),dict(base,cut="20"),dict(base,versions="a"*63),dict(base,readings={}),dict(base,readings=dict(base["readings"],A=1))]
+    for v in (0,["available",None,False],["available",H(1),1],["outside",H(1),False],["outside",None,True],["absent",None,0],["miss",None,False],["missing",None],["available",H(1).upper(),False]):
+        bado.append(dict(base,readings=dict(base["readings"],L=v)))
+    for f,xs in ((module.restore,badw),(module.commit,bado)):
+        for item in xs:
+            try:f(item)
+            except ValueError:reject+=1
+            else:raise AssertionError("malformed record survived")
+    assert n==3072 and reject==32
+    print(json.dumps(dict(n=n,reject=reject,old=src.hexdigest(),compact=dst.hexdigest(),rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss),sort_keys=True))
