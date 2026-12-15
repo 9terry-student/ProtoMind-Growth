@@ -1,0 +1,128 @@
+{
+  "phase": 158,
+  "branch": "research/protomind-fkc-158-learning-room",
+  "status": "PRE_ACTOR_MOCK_STOP",
+  "opening": "ab9ed6f987553f7a26d85207f12e77be0b8533de",
+  "opening_tree": "62c39bc94dfaec700bda23bd8b8c0d1cf0573ac8",
+  "parent": "9235550020c0bfe1f91cbd6abd1bb69f92464045",
+  "stable_tree": "dd1e3f572f408dff9a76d6fb5723de435820b9b5",
+  "opening_index_sha256": "df88f0470784d111e2a0dc2aa3c83d425bbf85e25856bf56cd76b4739b76f04e",
+  "preflight_utc": "2026-12-15T04:11:26.783177763Z",
+  "prior_owner_return_sha256": "5c8f9f09d7e0b37a162d2c9e54e3bebca21d912f0b8b1c510391ba9ec0ee5fa3",
+  "pins": {
+    "fkc158/registry/INPUTS.json": {
+      "bytes": 3312,
+      "sha256": "f021d409ddbb1b3634c932ad42d0615d9b073d8c2be0bbc5af75bb59b85dbaaf"
+    },
+    "fkc158/registry/DESIGN.md": {
+      "bytes": 35440,
+      "sha256": "137dfe9246c51c1dde0bf8e45c8004a17081e42b103fbb35c30b718164328f07"
+    },
+    "fkc158/registry/INTERFACE.md": {
+      "bytes": 12045,
+      "sha256": "e8ddeb475ef739746c4c6547cf6769133622bb7e9f2de3233ce6353a940ea3ec"
+    },
+    "fkc158/registry/ADMISSION.json": {
+      "bytes": 3469,
+      "sha256": "3a7f923cf9cdbbd851267a4d1efd6fa02f2e079df79cca724ef091d83eb7b5f3"
+    },
+    "fkc158/registry/COLD_CHECK.sh": {
+      "bytes": 89928,
+      "sha256": "fefd3a634461ac0bc5eb79b1b33e35ff79e07ef6e8fc0b4d7cb26fd593f9d81e"
+    },
+    "fkc158/operational/reentry.py": {
+      "bytes": 12456,
+      "sha256": "0e6c026fdb4bc6ae0a7268bce244d69312526273ff76ad845d5b01c6e02ab8ac"
+    },
+    "fkc158/reentry_log.py": {
+      "bytes": 21351,
+      "sha256": "032e6d59e857ea74630f98da0a5d93bcb7c367c8b04456b796539b4794a3bd98"
+    }
+  },
+  "actor_synthetic": {
+    "size": 12456,
+    "sha": "0e6c026fdb4bc6ae0a7268bce244d69312526273ff76ad845d5b01c6e02ab8ac",
+    "ready": true,
+    "peak": 14208,
+    "status": "FABRICATED_CHECK_ONLY",
+    "calls": 1,
+    "exit": 0,
+    "rss_kib": 14208,
+    "tickets": 924,
+    "slots": 7392,
+    "reads": 5880,
+    "negative_rejections": 93,
+    "middle": 708,
+    "comparisons": 2832,
+    "nominations": 684,
+    "flags": [
+      144,
+      144,
+      396
+    ],
+    "max_commitment": 1145
+  },
+  "reader_synthetic": {
+    "size": 21351,
+    "sha": "032e6d59e857ea74630f98da0a5d93bcb7c367c8b04456b796539b4794a3bd98",
+    "ready": false,
+    "status": "INCOMPLETE_CHECK",
+    "calls": 1,
+    "exit": 1,
+    "rss_kib": 15360,
+    "module_loaded": true,
+    "audit_calls": 0,
+    "first_error": "KeyError: 135",
+    "reason": "Development fixture set paths[28][12] then requested paths[28][135] while constructing the first mock history. No module audit call had started.",
+    "evidence": "Worker terminal output as relayed in UTF-8; capture is not a scientific report, has no independent telemetry, and carries no claim that error and standard streams were independently identified.",
+    "reported_tool_wall_s": 4.1245e-05,
+    "tool_wall_is_not_process_cpu": true,
+    "process_cpu": null,
+    "static_trace": [
+      "31: def route(b,u,j,y,k,start):",
+      "41: paths[b][y]=tuple(word),tuple(rows)",
+      "191: route(28,135,15,12,5,134)",
+      "194: emit(29,140,[(h,135,151) for h in hs],1,2,0,limit=3)",
+      "76: word,rows=paths[b][y]",
+      "200: g=mock(*a,**kw)",
+      "202: out=audit(*g) (not reached)",
+      "227: original author in-memory builder range(16), actual sole call range(40)",
+      "228: f=good(s,p)"
+    ]
+  },
+  "synthetic_limits": {
+    "executables": "Python 3.13 -BS, nice 19, PYTHONHASHSEED=0, standalone in-memory fabricated dependencies only, one release per author",
+    "as_mib": 120,
+    "cpu_s": 3
+  },
+  "independent_reader": {
+    "bytes": 45184,
+    "sha256": "6eac7f2649a622efdc89fe8152aaa429af94147440a072ad9150b805017994f0",
+    "mode": "STATIC_ONLY",
+    "mock_calls": 0,
+    "real_calls": 0
+  },
+  "machine_contents_before_final_freeze": [],
+  "auxiliary_contents": [],
+  "no_fix_or_rerun": true,
+  "integrated_development_check": false,
+  "storage_mock_files": 0,
+  "pilot_registration": null,
+  "pilot_seed_unused": 1580001,
+  "confirmatory_lock": false,
+  "scientific_tasks_started": {
+    "actor": 0,
+    "report": 0,
+    "collect": 0
+  },
+  "scientific_cost_observed": null,
+  "scientific_sampling_started": false,
+  "scientific_claims": 12,
+  "endpoint_state": "INCOMPLETE",
+  "overwrite": false,
+  "capture": {
+    "name": "fkc158/results/READER_MOCK.log",
+    "bytes": 417,
+    "sha256": "a37db3cf71b6bd1cda689394feb99fb8585fefeabead681cb8e689312715d563"
+  }
+}
