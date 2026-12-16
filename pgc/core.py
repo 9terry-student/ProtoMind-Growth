@@ -1,0 +1,496 @@
+"""ProtoMind Grounded Core (PGC-001).
+
+PROVENANCE
+- HUMAN_SPECIFIED_PRIOR: the {S, K} substrate and its reducer (protomind_core.sk_engine),
+  the Church-numeral sensory encoding and its decoder, size-ordered enumeration,
+  the shortest-consistent-hypothesis preference, the probe and establishment
+  rules, and every budget below.
+- CORE_GENERATED: every library atom beyond S and K, every hypothesis, probe choice,
+  establishment, retraction, and the construction provenance of each atom.
+- The Core never reads world expressions, tables or levels; it only calls
+  WorldInterface.observe and pays one observation per call.
+"""
+
+import random
+import time
+from dataclasses import dataclass, field, asdict
+
+from protomind_core.sk_engine import DEFAULT_LIMITS, eval_demand, description_length, is_intrinsic_relevant_tool
+
+NUMERIC_LIMITS = dict(
+    max_steps=2000,
+    max_allocs=6000,
+    max_visits=24000,
+    max_arity=6,
+    max_lambda_depth=12,
+    max_canon_tree=1200,
+)
+
+_I = (("S", "K"), "K")
+_B = (("S", ("K", "S")), "K")
+_SUCC = ("S", _B)
+
+
+def church_term(n):
+    t = ("K", _I)
+    for _ in range(n):
+        t = (_SUCC, t)
+    return t
+
+
+def decode_key(key):
+    arity, body = key
+    if arity == 2 and body == 1:
+        return 0
+    if arity == 1 and body == 0:
+        return 1
+    if arity != 2:
+        return None
+    n = 0
+    while isinstance(body, tuple) and len(body) == 2 and body[0] == 0:
+        n += 1
+        body = body[1]
+    if body == 1 and n >= 2:
+        return n
+    return None
+
+
+class Substrate:
+    """Interned canonical behaviours, memoised application and compute accounting.
+
+    Construction and first screening run under the legacy Core's DEFAULT_LIMITS;
+    numeric read-outs of screened elements run under NUMERIC_LIMITS. Each limit
+    regime has its own memo so a bounded failure never masks the other.
+    """
+
+    def __init__(self):
+        self.limits = NUMERIC_LIMITS
+        self.rules = []
+        self.keys = []
+        self.key_id = {}
+        self.app = {}
+        self.app_num = {}
+        self.evals = 0
+        self.allocs = 0
+        self.fails = 0
+        self._decoded = {}
+        self.K = self.intern_term("K")
+        self.S = self.intern_term("S")
+        self._num = {}
+
+    def intern_term(self, term):
+        ok, rsn, ca, raw, cb, _ps, _ms, ea, cal = eval_demand(term, rules=self.rules, need_raw=True, **self.limits)
+        if not ok:
+            raise RuntimeError(f"substrate term failed: {rsn}")
+        return self._intern(ca, cb, raw)
+
+    def _intern(self, ca, cb, raw):
+        k = (ca, cb)
+        e = self.key_id.get(k)
+        if e is None:
+            e = len(self.keys)
+            self.keys.append(k)
+            self.rules.append(raw)
+            self.key_id[k] = e
+        return e
+
+    def numeral(self, n):
+        e = self._num.get(n)
+        if e is None:
+            e = self.intern_term(church_term(n))
+            self._num[n] = e
+        return e
+
+    def apply(self, f, a, numeric=False):
+        memo = self.app_num if numeric else self.app
+        p = (f, a)
+        r = memo.get(p)
+        if r is not None:
+            return None if r < 0 else r
+        limits = NUMERIC_LIMITS if numeric else DEFAULT_LIMITS
+        ok, _rsn, ca, raw, cb, _ps, _ms, ea, cal = eval_demand(
+            (("D", f), ("D", a)), rules=self.rules, need_raw=True, **limits
+        )
+        self.evals += 1
+        self.allocs += ea + cal
+        if not ok:
+            self.fails += 1
+            memo[p] = -1
+            return None
+        e = self._intern(ca, cb, raw)
+        memo[p] = e
+        return e
+
+    def decode(self, e):
+        v = self._decoded.get(e, -2)
+        if v == -2:
+            v = decode_key(self.keys[e])
+            self._decoded[e] = v
+        return v
+
+
+@dataclass
+class CoreConfig:
+    seed: int = 0
+    periods: int = 12
+    allocs_per_period: int = 25000000
+    probes_per_period: int = 8
+    initial_probes: int = 3
+    max_size: int = 16
+    top_k: int = 6
+    min_obs_to_establish: int = 4
+    reuse: str = "explain"
+    probe_choice: str = "disagree"
+    yoke: list = field(default_factory=list)
+
+
+class Core:
+    def __init__(self, iface, cfg):
+        self.iface = iface
+        self.cfg = cfg
+        self.rng = random.Random(("pgc-core", cfg.seed).__repr__())
+        self.sub = Substrate()
+        sub = self.sub
+        self.library = [sub.K, sub.S]
+        self.atom_meta = {
+            sub.K: {"source": "primitive", "label": "K"},
+            sub.S: {"source": "primitive", "label": "S"},
+        }
+        self.size_now = {sub.K: 1, sub.S: 1}
+        self.parent = {}
+        self.screened = set()
+        self.unary_cap = set()
+        self.binary_cap = set()
+        self.out1 = {}
+        self.out2 = {}
+        n = iface.n
+        self.n = n
+        self.arity = [iface.arity(i) for i in range(n)]
+        self.domain = [iface.domain(i) for i in range(n)]
+        self.battery = {}
+        for ar in sorted(set(self.arity)):
+            dom = list(self.domain[self.arity.index(ar)])
+            self.battery[ar] = self.rng.sample(dom, cfg.initial_probes)
+        self.obs = [dict() for _ in range(n)]
+        self.cands = [[] for _ in range(n)]
+        self.status = ["open"] * n
+        self.expl = [None] * n
+        self.passed = [dict() for _ in range(n)]
+        self.events = []
+        self.period_logs = []
+        self.period = 0
+        self.promotions = []
+        self._dl = {}
+
+    # ---- internal experiments on the Core's own constructions -------------------
+
+    def out_u(self, e, x, numeric=True):
+        k = (e, x)
+        v = self.out1.get(k, -2)
+        if v == -2:
+            r = self.sub.apply(e, self.sub.numeral(x), numeric)
+            v = None if r is None else self.sub.decode(r)
+            self.out1[k] = v
+        return v
+
+    def out_b(self, e, xy, numeric=True):
+        k = (e, xy)
+        v = self.out2.get(k, -2)
+        if v == -2:
+            sub = self.sub
+            r = sub.apply(e, sub.numeral(xy[0]), numeric)
+            r = None if r is None else sub.apply(r, sub.numeral(xy[1]), numeric)
+            v = None if r is None else sub.decode(r)
+            self.out2[k] = v
+        return v
+
+    def predict(self, e, pid, inp):
+        return self.out_u(e, inp) if self.arity[pid] == 1 else self.out_b(e, inp)
+
+    def consistent(self, e, pid):
+        for inp, y in self.obs[pid].items():
+            if self.predict(e, pid, inp) != y:
+                return False
+        return True
+
+    def screen(self, e):
+        self.screened.add(e)
+        if self.out_u(e, self.battery[1][0], numeric=False) is not None:
+            self.unary_cap.add(e)
+            arity = 1
+        elif self.out_b(e, self.battery[2][0], numeric=False) is not None:
+            self.binary_cap.add(e)
+            arity = 2
+        else:
+            return
+        for pid in range(self.n):
+            if self.arity[pid] == arity and self.consistent(e, pid):
+                self.cands[pid].append(e)
+
+    # ---- construction ------------------------------------------------------------
+
+    def enumerate(self, until):
+        sub = self.sub
+        lib = list(dict.fromkeys(self.library))
+        by_size = {1: lib}
+        seen = set(lib)
+        for e in lib:
+            self.size_now[e] = 1
+        full = 1
+        started = 1
+        s = 2
+        stop = False
+        while s <= self.cfg.max_size and not stop:
+            started = s
+            new = []
+            for i in range(1, s):
+                left = by_size[i]
+                right = by_size[s - i]
+                for f in left:
+                    for a in right:
+                        if sub.allocs >= until:
+                            stop = True
+                            break
+                        r = sub.apply(f, a)
+                        if r is None or r in seen:
+                            continue
+                        seen.add(r)
+                        self.size_now[r] = s
+                        self.parent[r] = (f, a)
+                        new.append(r)
+                        if r not in self.screened:
+                            self.screen(r)
+                    if stop:
+                        break
+                if stop:
+                    break
+            by_size[s] = new
+            if not stop:
+                full = s
+            s += 1
+        return full, started, len(seen)
+
+    def tree(self, e, depth=0):
+        if e in self.atom_meta:
+            return e
+        if depth > 64 or e not in self.parent:
+            return None
+        f, a = self.parent[e]
+        return [self.tree(f, depth + 1), self.tree(a, depth + 1)]
+
+    # ---- inquiry -----------------------------------------------------------------
+
+    def ranked(self, pid):
+        return sorted(self.cands[pid], key=lambda e: (self.size_now.get(e, 99), e))
+
+    def _disagreement(self, pid, top, unobs):
+        best_x, best = None, 1
+        for inp in unobs:
+            preds = {self.predict(e, pid, inp) for e in top}
+            if len(preds) > best:
+                best_x, best = inp, len(preds)
+        return best_x, best
+
+    def choose_probes(self):
+        tasks = []
+        for pid in range(self.n):
+            unobs = [x for x in self.domain[pid] if x not in self.obs[pid]]
+            if not unobs:
+                continue
+            ranked = self.ranked(pid)
+            if not ranked:
+                continue
+            top = ranked[: self.cfg.top_k]
+            if self.status[pid] == "open":
+                bx, score = self._disagreement(pid, top, unobs)
+                lead = top[0]
+                if bx is not None:
+                    tasks.append(((0, -score, pid), pid, "question", bx, unobs))
+                elif self.passed[pid].get(lead, 0) == 0:
+                    tasks.append(((1, pid), pid, "risky_test", None, unobs))
+            else:
+                tasks.append(((2, self.rng.random()), pid, "spot_check", None, unobs))
+        tasks.sort(key=lambda t: t[0])
+        chosen = []
+        for _prio, pid, kind, bx, unobs in tasks[: self.cfg.probes_per_period]:
+            if kind == "question" and self.cfg.probe_choice == "disagree":
+                inp = bx
+            else:
+                inp = unobs[self.rng.randrange(len(unobs))]
+            chosen.append((pid, kind, inp))
+        return chosen
+
+    def observe(self, pid, inp, kind):
+        ranked = self.ranked(pid)
+        lead = ranked[0] if ranked else None
+        pred = self.predict(lead, pid, inp) if lead is not None else None
+        y = self.iface.observe(pid, inp)
+        self.obs[pid][inp] = y
+        if lead is not None and pred == y:
+            self.passed[pid][lead] = self.passed[pid].get(lead, 0) + 1
+        self.cands[pid] = [e for e in self.cands[pid] if self.predict(e, pid, inp) == y]
+        if self.status[pid] == "established" and self.predict(self.expl[pid], pid, inp) != y:
+            h = self.expl[pid]
+            self.status[pid] = "open"
+            self.expl[pid] = None
+            self.passed[pid].pop(h, None)
+            self.events.append({
+                "type": "retract", "period": self.period, "pid": pid, "eid": h,
+                "input": list(inp) if isinstance(inp, tuple) else inp, "observed": y,
+                "atom_kept": h in self.atom_meta,
+            })
+        return y
+
+    # ---- establishment and knowledge reuse ------------------------------------------
+
+    def establish(self):
+        newly = []
+        for pid in range(self.n):
+            if self.status[pid] != "open" or len(self.obs[pid]) < self.cfg.min_obs_to_establish:
+                continue
+            ranked = self.ranked(pid)
+            if not ranked:
+                continue
+            lead = ranked[0]
+            if self.passed[pid].get(lead, 0) < 1:
+                continue
+            self.status[pid] = "established"
+            self.expl[pid] = lead
+            newly.append((pid, lead))
+            self.events.append({
+                "type": "establish", "period": self.period, "pid": pid, "eid": lead,
+                "size": self.size_now.get(lead), "tree": self.tree(lead), "n_obs": len(self.obs[pid]),
+            })
+        return newly
+
+    def _add_atom(self, e, meta):
+        if e in self.atom_meta:
+            return False
+        meta = dict(meta)
+        meta["period"] = self.period
+        meta["size_at_promotion"] = self.size_now.get(e)
+        meta["tree"] = self.tree(e)
+        meta["parents"] = sorted({x for x in _flatten(meta["tree"]) if x is not None})
+        self.atom_meta[e] = meta
+        self.library.append(e)
+        self.promotions.append({"period": self.period, "eid": e, "size": meta["size_at_promotion"], "source": meta["source"]})
+        return True
+
+    def dl(self, e):
+        v = self._dl.get(e)
+        if v is None:
+            k = self.sub.keys[e]
+            v = description_length(k[0], k[1])
+            self._dl[e] = v
+        return v
+
+    def promote(self, newly):
+        mode = self.cfg.reuse
+        if mode == "explain":
+            for pid, e in newly:
+                self._add_atom(e, {"source": "explanation", "pid": pid})
+            return
+        if mode == "none":
+            return
+        quota = [y for y in self.cfg.yoke if y["period"] == self.period]
+        if not quota:
+            return
+        if mode == "intrinsic":
+            pool = [
+                e for e in self.size_now
+                if e not in self.atom_meta and is_intrinsic_relevant_tool(self.sub.keys[e])
+            ]
+            pool.sort(key=lambda e: (self.dl(e), e))
+            for e in pool[: len(quota)]:
+                self._add_atom(e, {"source": "intrinsic_dl"})
+            return
+        if mode == "random":
+            for q in quota:
+                same = [e for e in self.size_now if e not in self.atom_meta and self.size_now[e] == q["size"]]
+                pool = same or [e for e in self.size_now if e not in self.atom_meta]
+                if pool:
+                    pool.sort()
+                    self._add_atom(pool[self.rng.randrange(len(pool))], {"source": "random_matched_size"})
+            return
+        raise ValueError(mode)
+
+    # ---- lifetime ----------------------------------------------------------------
+
+    def run(self):
+        for pid in range(self.n):
+            for inp in self.battery[self.arity[pid]]:
+                self.obs[pid][inp] = self.iface.observe(pid, inp)
+        cpu0 = time.process_time()
+        for p in range(1, self.cfg.periods + 1):
+            self.period = p
+            full, started, seen = self.enumerate(p * self.cfg.allocs_per_period)
+            probes = self.choose_probes()
+            kinds = {}
+            for pid, kind, inp in probes:
+                self.observe(pid, inp, kind)
+                kinds[kind] = kinds.get(kind, 0) + 1
+            newly = self.establish()
+            self.promote(newly)
+            self.period_logs.append({
+                "period": p, "full_size": full, "started_size": started, "seen": seen,
+                "library": len(self.library), "evals": self.sub.evals, "allocs": self.sub.allocs,
+                "fails": self.sub.fails, "bank": len(self.sub.keys), "probes": kinds,
+                "observations": self.iface.observations,
+                "established": sum(1 for s in self.status if s == "established"),
+                "newly_established": len(newly),
+                "cpu_sec": round(time.process_time() - cpu0, 2),
+            })
+        return self.record()
+
+    def record(self):
+        keys = self.sub.keys
+        atoms = {}
+        for e, m in self.atom_meta.items():
+            atoms[str(e)] = {**m, "key": _key_json(keys[e])}
+        phen = []
+        for pid in range(self.n):
+            h = self.expl[pid]
+            ranked = self.ranked(pid)
+            phen.append({
+                "pid": pid,
+                "arity": self.arity[pid],
+                "status": self.status[pid],
+                "explanation": h,
+                "explanation_tree": self.tree(h) if h is not None else None,
+                "explanation_size": self.size_now.get(h) if h is not None else None,
+                "n_candidates": len(self.cands[pid]),
+                "leading": ranked[0] if ranked else None,
+                "observations": [[list(k) if isinstance(k, tuple) else k, v] for k, v in sorted(self.obs[pid].items())],
+            })
+        return {
+            "config": asdict(self.cfg),
+            "atoms": atoms,
+            "library_order": list(self.library),
+            "phenomena": phen,
+            "events": self.events,
+            "period_logs": self.period_logs,
+            "promotions": self.promotions,
+            "totals": {
+                "evals": self.sub.evals, "allocs": self.sub.allocs, "fails": self.sub.fails,
+                "bank": len(self.sub.keys), "observations": self.iface.observations,
+            },
+        }
+
+
+def _flatten(t):
+    if t is None:
+        return [None]
+    if isinstance(t, int):
+        return [t]
+    out = []
+    for c in t:
+        out.extend(_flatten(c))
+    return out
+
+
+def _key_json(k):
+    def conv(x):
+        if isinstance(x, tuple):
+            return [conv(y) for y in x]
+        return x
+    return [k[0], conv(k[1])]

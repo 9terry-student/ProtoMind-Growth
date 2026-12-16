@@ -1,0 +1,192 @@
+"""Pre-registered PGC-001 analysis. Reads one JSON per (world, condition) and applies the
+fixed decision rules in pgc/registry/PREREGISTRATION.md."""
+
+import argparse
+import itertools
+import json
+import os
+import statistics
+
+MIN_WINS = 7
+ALPHA = 0.05
+DEPTH_TARGET = 3
+DEPTH_WORLDS = 5
+
+
+def load(out_dir):
+    docs = {}
+    for name in os.listdir(out_dir):
+        if name.endswith(".json"):
+            with open(os.path.join(out_dir, name), encoding="utf-8") as fh:
+                d = json.load(fh)
+            docs[(d["world_seed"], d["condition"])] = d
+    return docs
+
+
+def sign_flip_p(diffs):
+    """Exact one-sided p for mean(diffs) > 0 under random sign flips."""
+    obs = sum(diffs)
+    n = len(diffs)
+    hits = 0
+    total = 0
+    for signs in itertools.product((1, -1), repeat=n):
+        total += 1
+        if sum(s * d for s, d in zip(signs, diffs)) >= obs:
+            hits += 1
+    return hits / total
+
+
+def paired(docs, seeds, a, b, metric):
+    rows = []
+    for s in seeds:
+        va = metric(docs[(s, a)])
+        vb = metric(docs[(s, b)])
+        rows.append((s, va, vb, va - vb))
+    diffs = [r[3] for r in rows]
+    wins = sum(1 for d in diffs if d > 0)
+    p = sign_flip_p(diffs)
+    return {
+        "rows": rows,
+        "wins": wins,
+        "ties": sum(1 for d in diffs if d == 0),
+        "mean_diff": statistics.mean(diffs),
+        "p_one_sided": p,
+        "supported": wins >= MIN_WINS and p <= ALPHA and statistics.mean(diffs) > 0,
+    }
+
+
+def n_correct(d):
+    return d["evaluator"]["score"]["n_correct_final"]
+
+
+def n_false(d):
+    return d["evaluator"]["score"]["n_false_establish_events"]
+
+
+def correct_chain_depth(d, flag):
+    nec = d["evaluator"]["necessity"]
+    if not nec:
+        return 0
+    atoms = nec["atoms"]
+    ok = d["evaluator"]["score"]["atom_correct"]
+    memo = {}
+
+    def depth(a):
+        if a not in memo:
+            memo[a] = 1
+            best = 1
+            for b, v in atoms[a]["parents"].items():
+                if v[flag] and b in atoms and ok.get(b):
+                    best = max(best, 1 + depth(b))
+            memo[a] = best
+        return memo[a]
+
+    return max((depth(a) for a in atoms if ok.get(a)), default=0)
+
+
+def correct_by_period(d):
+    """Evaluator-correct established phenomena at the end of each period, replaying events."""
+    verdict = {(e["pid"], e["eid"], e["period"]): e["correct"] for e in d["evaluator"]["score"]["establish_events"]}
+    state = {}
+    counts = {}
+    events = d["core"]["events"]
+    i = 0
+    for lg in d["core"]["period_logs"]:
+        p = lg["period"]
+        while i < len(events) and events[i]["period"] <= p:
+            ev = events[i]
+            if ev["type"] == "establish":
+                state[ev["pid"]] = verdict[(ev["pid"], ev["eid"], ev["period"])]
+            elif ev["type"] == "retract":
+                state[ev["pid"]] = False
+            i += 1
+        counts[p] = sum(1 for v in state.values() if v)
+    return counts
+
+
+def cpu_matched_correct(d, cpu_budget):
+    """Correct count at the last period whose cumulative Core CPU does not exceed cpu_budget."""
+    by_p = correct_by_period(d)
+    best = 0
+    for lg in d["core"]["period_logs"]:
+        if lg["cpu_sec"] <= cpu_budget:
+            best = by_p[lg["period"]]
+    return best
+
+
+def analyze(out_dir):
+    docs = load(out_dir)
+    seeds = sorted({s for s, _ in docs})
+    conds = sorted({c for _, c in docs})
+    per = {}
+    for s in seeds:
+        per[s] = {}
+        for c in conds:
+            d = docs.get((s, c))
+            if d is None:
+                continue
+            sc = d["evaluator"]["score"]
+            per[s][c] = {
+                "correct": sc["n_correct_final"],
+                "wrong_final": sc["n_wrong_final"],
+                "false_establish": sc["n_false_establish_events"],
+                "retractions": sc["n_retractions"],
+                "library": len(d["core"]["library_order"]),
+                "evals": d["core"]["totals"]["evals"],
+                "observations": d["core"]["totals"]["observations"],
+                "cpu_sec": d["cost"]["total_cpu_sec"],
+                "correct_levels": sc["correct_levels"],
+            }
+            if c == "full":
+                per[s][c]["dl_chain_depth"] = correct_chain_depth(d, "dl_necessary")
+                per[s][c]["frontier_chain_depth"] = correct_chain_depth(d, "frontier_necessary")
+    complete = [s for s in seeds if all((s, c) in docs for c in ("full", "noreuse", "intrinsic", "random", "probe_random"))]
+    out = {"seeds": seeds, "complete_seeds": complete, "per_world": per}
+    if complete:
+        out["H1_full_vs_noreuse"] = paired(docs, complete, "full", "noreuse", n_correct)
+        cpu_rows = []
+        for s in complete:
+            budget_cpu = docs[(s, "noreuse")]["core"]["period_logs"][-1]["cpu_sec"]
+            f = cpu_matched_correct(docs[(s, "full")], budget_cpu)
+            cpu_rows.append(f - n_correct(docs[(s, "noreuse")]))
+        out["H1_cpu_matched_robustness"] = {
+            "diffs": cpu_rows,
+            "wins": sum(1 for x in cpu_rows if x > 0),
+            "p_one_sided": sign_flip_p(cpu_rows),
+        }
+        out["correct_by_period"] = {
+            f"{s}_{c}": correct_by_period(docs[(s, c)]) for s in complete
+            for c in ("full", "noreuse", "intrinsic", "random", "probe_random")
+        }
+        out["H2a_full_vs_intrinsic"] = paired(docs, complete, "full", "intrinsic", n_correct)
+        out["H2b_full_vs_random"] = paired(docs, complete, "full", "random", n_correct)
+        depths = [correct_chain_depth(docs[(s, "full")], "dl_necessary") for s in complete]
+        fdepths = [correct_chain_depth(docs[(s, "full")], "frontier_necessary") for s in complete]
+        out["H3_chain_depth"] = {
+            "dl_depths": depths,
+            "frontier_depths": fdepths,
+            "worlds_dl_depth_ge_target": sum(1 for x in depths if x >= DEPTH_TARGET),
+            "supported": sum(1 for x in depths if x >= DEPTH_TARGET) >= DEPTH_WORLDS,
+        }
+        out["H4_probe_design"] = {
+            "false_establish_random_minus_full": paired(docs, complete, "probe_random", "full", n_false),
+            "correct_full_minus_random": paired(docs, complete, "full", "probe_random", n_correct),
+        }
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out_dir")
+    ap.add_argument("--save")
+    args = ap.parse_args()
+    res = analyze(args.out_dir)
+    text = json.dumps(res, indent=1, default=str)
+    if args.save:
+        with open(args.save, "w", encoding="utf-8") as fh:
+            fh.write(text)
+    print(text)
+
+
+if __name__ == "__main__":
+    main()

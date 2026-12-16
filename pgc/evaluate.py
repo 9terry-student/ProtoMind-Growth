@@ -1,0 +1,266 @@
+"""EVALUATOR_ONLY scoring for PGC lifetimes. Runs strictly after Core.run() returns.
+
+Correctness uses the independent de Bruijn normaliser in protomind_core.verifier on
+the Core's construction trees expanded to pure {S, K}; the Core's own reducer is not
+consulted. Necessity analysis re-enumerates the library a parent atom was used with,
+minus that atom, inside the finished lifetime's memo.
+"""
+
+import sys
+
+from protomind_core.verifier import DB_K, DB_S, VerifyStatus, db_normalize
+
+from .world import EVAL_BINARY, EVAL_CAP, EVAL_UNARY, UNARY_DOMAIN, BINARY_DOMAIN
+
+sys.setrecursionlimit(20000)
+MAX_LEAVES = 60000
+DB_LIMITS = dict(max_steps=200000, max_depth=4000, max_ops=40000000)
+
+
+def expand_sk(atoms, tree, memo=None):
+    memo = {} if memo is None else memo
+
+    def go(t):
+        if isinstance(t, int):
+            if t in memo:
+                return memo[t]
+            m = atoms[str(t)]
+            if m["source"] == "primitive":
+                memo[t] = (m["label"], 1)
+            else:
+                memo[t] = go(m["tree"])
+            return memo[t]
+        if t is None:
+            raise ValueError("incomplete construction tree")
+        lt, lc = go(t[0])
+        rt, rc = go(t[1])
+        if lt is None or rt is None or lc + rc > MAX_LEAVES:
+            return (None, MAX_LEAVES + 1)
+        return ((lt, rt), lc + rc)
+
+    return go(tree)
+
+
+def db_of_sk(t):
+    stack = [(0, t)]
+    out = []
+    while stack:
+        mode, cur = stack.pop()
+        if mode == 1:
+            r = out.pop()
+            l = out.pop()
+            out.append(("a", l, r))
+        elif cur == "K":
+            out.append(DB_K)
+        elif cur == "S":
+            out.append(DB_S)
+        else:
+            stack.append((1, None))
+            stack.append((0, cur[1]))
+            stack.append((0, cur[0]))
+    return out[0]
+
+
+def db_numeral(n):
+    body = ("v", 0)
+    for _ in range(n):
+        body = ("a", ("v", 1), body)
+    if n == 1:
+        return ("l", ("v", 0))
+    return ("l", ("l", body))
+
+
+def db_decode(nf):
+    if nf == ("l", ("v", 0)):
+        return 1
+    if nf[0] != "l" or nf[1][0] != "l":
+        return None
+    body = nf[1][1]
+    n = 0
+    while body[0] == "a" and body[1] == ("v", 1):
+        n += 1
+        body = body[2]
+    if body == ("v", 0) and n != 1:
+        return n
+    return None
+
+
+def check_explanation(phen, db_term):
+    inputs = EVAL_UNARY if phen.arity == 1 else EVAL_BINARY
+    checked = mismatched = unresolved = 0
+    for inp in inputs:
+        truth = phen.truth(inp) if phen.arity == 1 else phen.truth(*inp)
+        if truth > EVAL_CAP:
+            continue
+        if phen.arity == 1:
+            term = ("a", db_term, db_numeral(inp))
+        else:
+            term = ("a", ("a", db_term, db_numeral(inp[0])), db_numeral(inp[1]))
+        st, nf = db_normalize(term, **DB_LIMITS)
+        checked += 1
+        if st != VerifyStatus.PROVED:
+            unresolved += 1
+            continue
+        if db_decode(nf) != truth:
+            mismatched += 1
+    return {"checked": checked, "mismatched": mismatched, "unresolved": unresolved,
+            "correct": checked > 0 and mismatched == 0 and unresolved == 0}
+
+
+class Scorer:
+    def __init__(self, world, rec):
+        self.world = world
+        self.atoms = rec["atoms"]
+        self._memo = {}
+        self._cache = {}
+
+    def score_tree(self, pid, tree):
+        k = (pid, repr(tree))
+        if k not in self._cache:
+            sk, leaves = expand_sk(self.atoms, tree, self._memo)
+            if sk is None:
+                self._cache[k] = {"correct": False, "too_large": True, "leaves": leaves}
+            else:
+                res = check_explanation(self.world.phenomena[pid], db_of_sk(sk))
+                res["leaves"] = leaves
+                self._cache[k] = res
+        return self._cache[k]
+
+
+def score_lifetime(world, rec):
+    sc = Scorer(world, rec)
+    final = []
+    for p in rec["phenomena"]:
+        if p["status"] == "established":
+            r = sc.score_tree(p["pid"], p["explanation_tree"])
+            final.append({"pid": p["pid"], **r})
+    establish_events = []
+    for ev in rec["events"]:
+        if ev["type"] == "establish":
+            r = sc.score_tree(ev["pid"], ev["tree"])
+            establish_events.append({"pid": ev["pid"], "eid": ev["eid"], "period": ev["period"], "correct": r["correct"]})
+    correct_final = sorted(f["pid"] for f in final if f["correct"])
+    wrong_final = sorted(f["pid"] for f in final if not f["correct"])
+    levels = {p.pid: p.level for p in world.phenomena}
+    return {
+        "correct_final": correct_final,
+        "n_correct_final": len(correct_final),
+        "wrong_final": wrong_final,
+        "n_wrong_final": len(wrong_final),
+        "n_establish_events": len(establish_events),
+        "n_false_establish_events": sum(1 for e in establish_events if not e["correct"]),
+        "n_retractions": sum(1 for e in rec["events"] if e["type"] == "retract"),
+        "final_detail": final,
+        "establish_events": establish_events,
+        "correct_levels": sorted(levels[p] if levels[p] is not None else 99 for p in correct_final),
+        "atom_correct": {
+            k: sc.score_tree(m["pid"], m["tree"])["correct"]
+            for k, m in rec["atoms"].items() if m["source"] == "explanation"
+        },
+    }
+
+
+def _truth_table(phen):
+    dom = UNARY_DOMAIN if phen.arity == 1 else BINARY_DOMAIN
+    return {inp: (phen.truth(inp) if phen.arity == 1 else phen.truth(*inp)) for inp in dom}
+
+
+def necessity_analysis(world, core, eval_cap=60000):
+    """For each explanation atom a promoted after period q, and each acquired parent b of a's
+    construction, search library(q) minus b for any construction correct on the full probe
+    domain. DL-necessity: none of size <= size(a). Frontier-necessity: none of size <= the
+    period's started enumeration size. A search that exhausts eval_cap is undetermined."""
+    rec_atoms = core.atom_meta
+    prim = {e for e, m in rec_atoms.items() if m["source"] == "primitive"}
+    logs = {lg["period"]: lg for lg in core.period_logs}
+    order = list(core.library)
+    sub = core.sub
+    analysis_start = sub.evals
+    results = {}
+    for a in order:
+        m = rec_atoms[a]
+        if m["source"] != "explanation":
+            continue
+        q = m["period"]
+        lib_q = [e for e in order if e in prim or rec_atoms[e]["period"] < q]
+        acquired_parents = [b for b in m["parents"] if b not in prim]
+        kappa = m["size_at_promotion"]
+        frontier = max(logs[q]["started_size"], kappa)
+        phen = world.phenomena[m["pid"]]
+        table = _truth_table(phen)
+        per_parent = {}
+        for b in acquired_parents:
+            lib = [e for e in lib_q if e != b]
+            found, size, hit = _search_correct(core, lib, kappa, table, phen.arity, eval_cap)
+            entry = {"dl_found_size": size, "dl_necessary": not found and not hit, "dl_undetermined": hit}
+            if found:
+                entry.update(frontier_necessary=False, frontier_undetermined=False, frontier_found_size=size)
+            elif hit:
+                entry.update(frontier_necessary=False, frontier_undetermined=True, frontier_found_size=None)
+            else:
+                f_found, f_size, f_hit = _search_correct(core, lib, frontier, table, phen.arity, eval_cap)
+                entry.update(frontier_necessary=not f_found and not f_hit,
+                             frontier_undetermined=f_hit, frontier_found_size=f_size)
+            per_parent[str(b)] = entry
+        results[str(a)] = {"pid": m["pid"], "period": q, "size_at_promotion": kappa,
+                           "frontier": frontier, "parents": per_parent}
+
+    def depths(flag):
+        memo = {}
+
+        def d(a):
+            if a not in memo:
+                memo[a] = 1
+                best = 1
+                for b, v in results[a]["parents"].items():
+                    if v[flag] and b in results:
+                        best = max(best, 1 + d(b))
+                memo[a] = best
+            return memo[a]
+
+        return {a: d(a) for a in results}
+
+    dl_depth = depths("dl_necessary")
+    fr_depth = depths("frontier_necessary")
+    for a in results:
+        results[a]["dl_depth"] = dl_depth[a]
+        results[a]["frontier_depth"] = fr_depth[a]
+    return {"atoms": results, "extra_evals": sub.evals - analysis_start}
+
+
+def _search_correct(core, lib, frontier, table, arity, eval_cap):
+    sub = core.sub
+    start_evals = sub.evals
+    pred = core.out_u if arity == 1 else core.out_b
+    by_size = {1: list(dict.fromkeys(lib))}
+    seen = set(by_size[1])
+    screen_inp = core.battery[arity][0]
+    rest = [(k, v) for k, v in table.items() if k != screen_inp]
+
+    def ok(e):
+        if pred(e, screen_inp, numeric=False) != table[screen_inp]:
+            return False
+        for inp, y in rest:
+            if pred(e, inp) != y:
+                return False
+        return True
+
+    for e in by_size[1]:
+        if ok(e):
+            return True, 1, False
+    for s in range(2, frontier + 1):
+        new = []
+        for i in range(1, s):
+            for f in by_size[i]:
+                for a in by_size[s - i]:
+                    if sub.evals - start_evals > eval_cap:
+                        return False, None, True
+                    r = sub.apply(f, a)
+                    if r is None or r in seen:
+                        continue
+                    seen.add(r)
+                    new.append(r)
+                    if ok(r):
+                        return True, s, False
+        by_size[s] = new
+    return False, None, False
