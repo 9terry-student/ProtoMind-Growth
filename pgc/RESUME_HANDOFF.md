@@ -1,6 +1,12 @@
 # PGC | Resume handoff
 
-## PGC-003 (active)
+## PGC-004 (active)
+
+- Question and rules: `pgc/registry/PREREGISTRATION_PGC004.md`; registered by the commit that adds that file on branch `research/protomind-pgc-004-parent-atom-withdrawal`. One shared history to the end of period 2, then three arms: `full_keep` (unchanged), `full_control` (parent atoms of open derived phenomena withdrawn, hypotheses built on them dropped, size-matched controls added), `full_remove` (withdrawn without controls). Seeds 9601–9610, 30 lifetimes; single primary contrast keep − control on eligible phenomena identified. Commands in §11.
+- Code review: FAIL then PASS (2 P1, 2 P2, 1 P3 fixed with regression tests; the screened-lockout test fails on a copy with the defect restored). A full-budget smoke started on the defective code was cancelled; its two finished files are kept in `pgc/results/pgc004_smoke_prefix_defective/`. Smoke on the fixed code: `pgc/results/pgc004_smoke/` (seed 9352).
+- CPU ledger PGC-004 (cap 9 CPU-h): defective smoke 1,355 s measured + ≈ 700 s unfinished (estimate); fixed smoke 2,039 s measured; tests, equivalence check, small runs and design data ≈ 1,000 s (estimate); review probes not measured.
+
+## PGC-003 (complete, `f0ed592`)
 
 - Question and rules: `pgc/registry/PREREGISTRATION_PGC003.md`; registered by the commit that adds that file. 2 × 2 size order: `full`, `gen1` × `hier`, `hier_ablate` (first derived rung replaced by fillers), seeds 9501–9510, 40 lifetimes; commands in §10 of the registration. Each lifetime file is written atomically and skipped if present, so rerunning a command resumes.
 - Why not the owner reviewer's penalty-relaxation 2 × 2: PGC-002 post-hoc diagnostics (`pgc/diagnose_pgc002.py`) showed the audited starved atoms were mostly old unused atoms, which an exposure correction makes more expensive, and no usage-based code beat the uniform code on size-order trees.

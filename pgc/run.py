@@ -7,7 +7,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 
 from .core import Core, CoreConfig
-from .evaluate import necessity_analysis, score_lifetime
+from .evaluate import necessity_analysis, parent_atoms, score_lifetime
 from .world import World, WorldInterface
 
 CONDITIONS = {
@@ -19,6 +19,9 @@ CONDITIONS = {
     "gen1": dict(reuse="explain_gen1", probe_choice="disagree"),
     "full_contrib": dict(reuse="explain", probe_choice="disagree", order="contrib"),
     "gen1_contrib": dict(reuse="explain_gen1", probe_choice="disagree", order="contrib"),
+    "full_keep": dict(reuse="explain", probe_choice="disagree", fork_period=2, withdraw="keep"),
+    "full_control": dict(reuse="explain", probe_choice="disagree", fork_period=2, withdraw="control"),
+    "full_remove": dict(reuse="explain", probe_choice="disagree", fork_period=2, withdraw="remove"),
 }
 YOKED = {"intrinsic", "random"}
 
@@ -38,8 +41,15 @@ def run_one(seed, cond, out_dir, budget, family, necessity):
     cfg = CoreConfig(seed=seed, yoke=yoke, **budget, **CONDITIONS[cond])
     world = World(seed, family=family)
     iface = WorldInterface(world)
+    selection = {}
+
+    def intervene(core):
+        eligible, atoms = parent_atoms(world, core)
+        selection.update(fork_period=cfg.fork_period, eligible=eligible, parent_atoms=sorted(atoms))
+        return atoms
+
     t0, c0 = time.perf_counter(), time.process_time()
-    core = Core(iface, cfg)
+    core = Core(iface, cfg, intervene if cfg.withdraw != "none" else None)
     rec = core.run()
     core_wall, core_cpu = time.perf_counter() - t0, time.process_time() - c0
     score = score_lifetime(world, rec)
@@ -53,6 +63,7 @@ def run_one(seed, cond, out_dir, budget, family, necessity):
             "world": world.describe(),
             "score": score,
             "necessity": nec,
+            "intervention": selection or None,
         },
         "cost": {
             "core_wall_sec": round(core_wall, 2),

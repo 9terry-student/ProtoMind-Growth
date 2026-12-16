@@ -188,6 +188,25 @@ def score_lifetime(world, rec):
     }
 
 
+def parent_atoms(world, core):
+    """Experimenter-side selection for the withdrawal intervention (uses the evaluator-only
+    derivation graph): open derived phenomena with at least one established parent whose
+    current explanation is an acquired library atom ("eligible"), and those parent atoms."""
+    lib = set(core.library)
+    by_parent = {q: core.expl[q] for q in range(core.n)
+                 if core.status[q] == "established" and core.expl[q] in lib
+                 and core.atom_meta[core.expl[q]]["source"] == "explanation"}
+    eligible, atoms = [], set()
+    for p in world.phenomena:
+        if not p.parents or core.status[p.pid] == "established":
+            continue
+        hit = {by_parent[q.pid] for q in p.parents if q.pid in by_parent}
+        if hit:
+            eligible.append(p.pid)
+            atoms |= hit
+    return sorted(eligible), atoms
+
+
 def _truth_table(phen):
     dom = UNARY_DOMAIN if phen.arity == 1 else BINARY_DOMAIN
     return {inp: (phen.truth(inp) if phen.arity == 1 else phen.truth(*inp)) for inp in dom}

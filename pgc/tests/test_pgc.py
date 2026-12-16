@@ -137,7 +137,7 @@ class OrderTests(unittest.TestCase):
                 lg.pop(k)
         for lg in ref["period_logs"]:
             lg.pop("cpu_sec")
-        for k in ("order", "contrib_alpha", "cost_units_per_bit"):
+        for k in ("order", "contrib_alpha", "cost_units_per_bit", "fork_period", "withdraw"):
             rec["config"].pop(k)
         self.assertEqual(json.dumps(rec, sort_keys=True), json.dumps(ref, sort_keys=True))
 
@@ -222,6 +222,117 @@ class AnalysisTests(unittest.TestCase):
                         "phenomena": [{"pid": p, "explanation_tree": 9} for p in range(3)]},
                "evaluator": {"score": {"correct_final": [0, 1, 2]}}}
         self.assertEqual(n_correct_using_gen2(doc), 1)
+
+
+class WithdrawTests(unittest.TestCase):
+    """End-to-end through pgc.run on a small budget: the arms share their history up to the
+    fork, and withdrawn atoms and hypotheses built on them stay out of later search."""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        from pgc.run import run_one
+        cls.dir = tempfile.mkdtemp()
+        budget = dict(periods=4, allocs_per_period=1500000, probes_per_period=8)
+        cls.docs = {}
+        for cond in ("full", "full_keep", "full_control", "full_remove"):
+            path, _ = run_one(4245, cond, cls.dir, budget, "hier", False)
+            with open(path, encoding="utf-8") as fh:
+                cls.docs[cond] = json.load(fh)
+
+    def test_keep_arm_is_the_unchanged_full_core(self):
+        full, keep = (_strip_cpu(self.docs[c]["core"]) for c in ("full", "full_keep"))
+        for rec in (full, keep):
+            for k in ("fork_period", "withdraw"):
+                rec["config"].pop(k)
+        self.assertEqual(json.dumps(full, sort_keys=True), json.dumps(keep, sort_keys=True))
+        self.assertTrue(self.docs["full_keep"]["evaluator"]["intervention"]["parent_atoms"])
+
+    def test_arms_share_the_history_up_to_the_fork(self):
+        from pgc.analyze_withdraw import ARMS, history_identical
+        docs = {(1, a): self.docs[a] for a in ARMS}
+        self.assertTrue(history_identical(docs, 1))
+
+    def test_withdrawn_atoms_and_hypotheses_built_on_them_stay_out_of_later_search(self):
+        from pgc.analyze_withdraw import leaves
+        keep_lib = self.docs["full_keep"]["core"]["library_order"]
+        for cond in ("full_control", "full_remove"):
+            core = self.docs[cond]["core"]
+            parent = set(self.docs[cond]["evaluator"]["intervention"]["parent_atoms"])
+            (wd,) = [ev for ev in core["events"] if ev["type"] == "withdraw"]
+            self.assertEqual(set(wd["atoms"]), parent)
+            self.assertFalse(parent & set(core["library_order"]))
+            for ev in core["events"]:
+                if ev["type"] == "establish" and ev["period"] > wd["period"] - 1:
+                    self.assertFalse(parent & set(leaves(ev["tree"])), cond)
+            self.assertFalse(parent & {p["eid"] for p in core["promotions"] if p["period"] >= wd["period"]})
+            if cond == "full_control":
+                controls = [int(a) for a, m in core["atoms"].items() if m["source"] == "control_matched_size"]
+                self.assertEqual(sorted(controls), sorted(wd["controls"]))
+                self.assertEqual(len(controls), len(parent))
+                self.assertEqual(sorted(core["atoms"][str(c)]["size_at_promotion"] for c in controls),
+                                 sorted(core["atoms"][str(a)]["size_at_promotion"] for a in parent))
+            else:
+                self.assertFalse(wd["controls"])
+        self.assertTrue(parent <= set(keep_lib))
+
+    def test_dropped_hypotheses_return_when_rebuilt_and_controls_carry_no_withdrawn_knowledge(self):
+        from pgc.core import _flatten
+        from pgc.evaluate import parent_atoms
+        world = World(4245, family="hier")
+        cfg = CoreConfig(seed=4245, periods=4, allocs_per_period=1500000, fork_period=2, withdraw="control")
+        core = Core(WorldInterface(world), cfg, lambda c: parent_atoms(world, c)[1])
+        seen = {}
+        real = core.withdraw
+
+        def spy(atoms):
+            seen["before"] = {e for c in core.cands for e in c} | {e for e in core.expl if e is not None}
+            real(atoms)
+            seen["dropped"] = seen["before"] - {e for c in core.cands for e in c} - set(core.expl)
+            seen["gone"] = set(core.withdrawn)
+
+        core.withdraw = spy
+        rec = core.run()
+        self.assertTrue(seen["dropped"])
+        rebuilt = [e for e in seen["dropped"] if e in core.screened]
+        self.assertTrue(rebuilt)
+        for e in rebuilt:
+            for pid in range(core.n):
+                if core.consistent(e, pid):
+                    self.assertIn(e, core.cands[pid])
+        controls = [int(a) for a, m in rec["atoms"].items() if m["source"] == "control_matched_size"]
+        self.assertEqual(len(controls), len(seen["gone"]))
+        for c in controls:
+            meta = rec["atoms"][str(c)]
+            self.assertNotIn(c, seen["before"])
+            self.assertFalse(seen["gone"] & set(_flatten(meta["tree"])))
+            self.assertFalse(seen["gone"] & set(meta["first_parents"]))
+
+    def test_analysis_stops_when_a_world_lacks_an_arm(self):
+        import tempfile
+        from pgc.analyze_withdraw import ARMS, analyze
+        d = tempfile.mkdtemp()
+        for seed, arms in ((1, ARMS), (2, ARMS[:2])):
+            for a in arms:
+                doc = dict(self.docs[a], world_seed=seed)
+                with open(os.path.join(d, f"{seed}_{a}.json"), "w", encoding="utf-8") as fh:
+                    json.dump(doc, fh)
+        out = analyze(d)
+        self.assertEqual(out["incomplete_seeds"], [2])
+        self.assertNotIn("H_keep_vs_control", out)
+
+    def test_floor_and_ceiling_boundaries(self):
+        from pgc.analyze_withdraw import at_ceiling, at_floor
+        self.assertTrue(at_floor(9, 10))
+        self.assertFalse(at_floor(10, 10))
+        self.assertTrue(at_ceiling(117, 117, 130))
+        self.assertFalse(at_ceiling(117, 116, 130))
+
+    def test_reading_floor_comes_before_ceiling_and_the_primary_test(self):
+        from pgc.analyze_withdraw import registered_reading
+        self.assertTrue(registered_reading(True, True, True).startswith("inconclusive at floor"))
+        self.assertTrue(registered_reading(False, True, True).startswith("inconclusive at ceiling"))
+        self.assertTrue(registered_reading(False, False, True).startswith("parent knowledge needed"))
 
 
 class SteppingAnalysisTests(unittest.TestCase):

@@ -149,12 +149,23 @@ class CoreConfig:
     contrib_alpha: float = 1.0
     cost_units_per_bit: int = 4
     yoke: list = field(default_factory=list)
+    fork_period: int = 0
+    withdraw: str = "none"
 
 
 class Core:
-    def __init__(self, iface, cfg):
+    def __init__(self, iface, cfg, intervention=None):
+        """intervention(core) -> atoms, called by the experimenter at the start of period
+        cfg.fork_period + 1 when cfg.withdraw is "keep", "control" or "remove"; the Core
+        receives no information from it other than the change to its own library."""
+        if (cfg.withdraw == "none") != (intervention is None):
+            raise ValueError("an intervention needs withdraw in (keep, control, remove) and vice versa")
         self.iface = iface
         self.cfg = cfg
+        self.intervention = intervention
+        self.withdrawn = {}
+        self.rebuilt = set()
+        self.gone_mask = 0
         self.rng = random.Random(("pgc-core", cfg.seed).__repr__())
         self.sub = Substrate()
         sub = self.sub
@@ -320,13 +331,16 @@ class Core:
                         new.append(r)
                         if r in leaf:
                             continue
+                        if r in self.withdrawn:
+                            self.rebuilt.add(r)
                         s = self.size_now[f] + self.size_now[a]
                         max_size = max(max_size, s)
                         self.size_now[r] = s
                         self.parent[r] = (f, a)
                         mask = self.mask_now[f] | self.mask_now[a]
                         self.mask_now[r] = mask
-                        if r not in self.first:
+                        # provenance first recorded through a withdrawn atom restarts at the rebuild
+                        if r not in self.first or self.first[r][2] & self.gone_mask:
                             self.first[r] = (self.period, s, mask)
                         if r not in self.screened:
                             self.screen(r)
@@ -340,7 +354,9 @@ class Core:
         return full, started, len(seen), max_size, stop
 
     def tree(self, e, depth=0):
-        if e in self.atom_meta:
+        # A withdrawn atom's construction pointer dates from before its promotion and may lead
+        # back through terms later built on it; it is a leaf until rebuilt after withdrawal.
+        if e in self.atom_meta or (e in self.withdrawn and e not in self.rebuilt):
             return e
         if depth > 64 or e not in self.parent:
             return None
@@ -450,7 +466,8 @@ class Core:
             meta["first_period"] = first_period
             meta["first_size"] = first_size
             meta["first_parents"] = sorted(a for a, bit in self.atom_bit.items() if first_mask >> bit & 1)
-            meta["generation"] = 1 + max((self.atom_meta[b]["generation"] for b in meta["first_parents"]), default=0)
+            meta["generation"] = 1 + max(((self.atom_meta.get(b) or self.withdrawn[b])["generation"]
+                                          for b in meta["first_parents"]), default=0)
             self.atom_meta[e] = meta
             self.atom_bit[e] = len(self.atom_bit)
             self.library.append(e)
@@ -469,6 +486,8 @@ class Core:
         if mode in ("explain", "explain_gen1"):
             batch = {}
             for pid, e in newly:
+                if e in self.withdrawn:
+                    continue
                 if e in self.atom_meta:
                     self.atom_meta[e]["pids"].append(pid)
                 elif mode == "explain_gen1" and self.first[e][2] != 0:
@@ -493,17 +512,78 @@ class Core:
             self._add_atoms([(e, {"source": "intrinsic_dl"}) for e in pool[: len(quota)]])
             return
         if mode == "random":
-            chosen = []
-            for q in quota:
-                taken = set(chosen)
-                same = [e for e in self.size_now if e not in self.atom_meta and e not in taken and self.size_now[e] == q["size"]]
-                pool = same or [e for e in self.size_now if e not in self.atom_meta and e not in taken]
-                if pool:
-                    pool.sort()
-                    chosen.append(pool[self.rng.randrange(len(pool))])
+            chosen = self._matched_draw([q["size"] for q in quota], self.rng, set())
             self._add_atoms([(e, {"source": "random_matched_size"}) for e in chosen])
             return
         raise ValueError(mode)
+
+    def _matched_draw(self, sizes, rng, excluded, accept=None):
+        """One constructed behaviour per requested size, drawn uniformly among non-atoms of that
+        size (any size if none), excluding `excluded` and earlier draws; a draw that `accept`
+        rejects is excluded and redrawn."""
+        chosen = []
+        excluded = set(excluded)
+        for size in sizes:
+            while True:
+                taken = set(chosen)
+                free = [e for e in self.size_now if e not in self.atom_meta and e not in excluded and e not in taken]
+                pool = [e for e in free if self.size_now[e] == size] or free
+                if not pool:
+                    break
+                pool.sort()
+                e = pool[rng.randrange(len(pool))]
+                if accept is None or accept(e):
+                    chosen.append(e)
+                    break
+                excluded.add(e)
+        return chosen
+
+    def withdraw(self, atoms):
+        """Remove acquired atoms from the library for all later construction, and drop every
+        candidate hypothesis built on them unless it is a current explanation; a dropped
+        hypothesis is screened afresh if search rebuilds it. Under withdraw="control" each atom
+        is replaced by a behaviour of the same promotion size drawn from the Core's own
+        constructions that is not built on a withdrawn atom and was no candidate or explanation
+        of any phenomenon at the fork."""
+        atoms = [a for a in self.library if a in atoms and self.atom_meta[a]["source"] == "explanation"]
+        if self.cfg.withdraw == "keep" or not atoms:
+            return
+        if self.cfg.withdraw not in ("control", "remove"):
+            raise ValueError(self.cfg.withdraw)
+        gone = set(atoms)
+        for a in atoms:
+            self.gone_mask |= 1 << self.atom_bit[a]
+        no_record = (0, 0, 0)
+
+        def masked(e):
+            return bool((self.mask_now.get(e, 0) | self.first.get(e, no_record)[2]) & self.gone_mask)
+
+        def built_on_gone(e):
+            return masked(e) or bool(gone & set(_flatten(self.tree(e))))
+
+        explanations = {e for e in self.expl if e is not None}
+        grounded = {e for c in self.cands for e in c} | explanations
+        dropped = {e for c in self.cands for e in c if e not in explanations and built_on_gone(e)}
+        purged = 0
+        for pid in range(self.n):
+            kept = [e for e in self.cands[pid] if e not in dropped]
+            purged += len(self.cands[pid]) - len(kept)
+            self.cands[pid] = kept
+        self.screened -= dropped
+        sizes = [self.atom_meta[a]["size_at_promotion"] for a in atoms]
+        chosen = []
+        if self.cfg.withdraw == "control":
+            excluded = grounded | gone | {e for e in self.size_now if masked(e)}
+            rng = random.Random(("pgc-control", self.cfg.seed).__repr__())
+            chosen = self._matched_draw(sizes, rng, excluded,
+                                        lambda e: not gone & set(_flatten(self.tree(e))))
+        for a in atoms:
+            self.withdrawn[a] = {**self.atom_meta.pop(a), "withdrawn_period": self.period}
+            self.library.remove(a)
+            self.size_now[a] = self.first[a][1]
+        self._add_atoms([(e, {"source": "control_matched_size"}) for e in chosen])
+        self.events.append({"type": "withdraw", "period": self.period, "atoms": atoms,
+                            "controls": chosen, "purged_candidates": purged})
 
     # ---- lifetime ----------------------------------------------------------------
 
@@ -514,6 +594,8 @@ class Core:
         cpu0 = time.process_time()
         for p in range(1, self.cfg.periods + 1):
             self.period = p
+            if self.intervention is not None and p == self.cfg.fork_period + 1:
+                self.withdraw(self.intervention(self))
             full, started, seen, max_size, budget_stop = self.enumerate(p * self.cfg.allocs_per_period)
             probes = self.choose_probes()
             kinds = {}
@@ -538,7 +620,7 @@ class Core:
     def record(self):
         keys = self.sub.keys
         atoms = {}
-        for e, m in self.atom_meta.items():
+        for e, m in list(self.atom_meta.items()) + list(self.withdrawn.items()):
             atoms[str(e)] = {**m, "key": _key_json(keys[e])}
         phen = []
         for pid in range(self.n):
