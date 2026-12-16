@@ -27,8 +27,8 @@ CPU-matched robustness (full at the last period whose Core CPU ≤ control's tot
 | intrinsic | 12.6 | 0 | 0.7 | 0.7 | 31.4 | 334 |
 | random | 9.5 | 0 | 0.7 | 0.7 | 31.4 | 385 |
 
-All conditions consumed 300.0 M allocations. Correct identifications by hidden level (levels 4/5/6 present: 87/102/26): full 81/85/25, gen1 84/87/24, noreuse 31/15/1, intrinsic 34/6/0, random 21/6/0. full's explanation atoms by provenance generation: 87 / 138 / 62 / 7 (generations 1–4). Phenomena missed: full 29 (17 involve ^), gen1 20 (8 involve ^). No final explanation remained unresolved; evaluator fallback inputs per world: full 5.7, gen1 10.4.
+Atom counts include the primitives S and K (gen1 range 9–13). Every lifetime consumed 300.0–300.15 M allocations. Correct identifications by hidden level (levels 4/5/6 present: 87/102/26): full 81/85/25, gen1 84/87/24, noreuse 31/15/1, intrinsic 34/6/0, random 21/6/0. full's acquired explanation atoms (S, K excluded) by provenance generation: 87 / 138 / 62 / 7 (generations 1–4); counting only evaluator-correct atoms: 79 / 137 / 61 / 7. Phenomena equal to 2^x (9 across worlds): gen1 9, full 5; gen1 used size 4–5 constructions such as `((S I) (K 2))` while full's final complete enumeration reached size 3. That branching cost explains the gap is an interpretation, not an intervention result. Phenomena missed: full 29 (17 involve ^), gen1 20 (8 involve ^). No final explanation remained unresolved; evaluator fallback inputs per world: full 5.7, gen1 10.4.
 
 ## Not established
 
-Compounding beyond one generation as a causal contributor to identification; sustained development (the finite world saturates by period ~5); generality beyond the succ/+/×/^ world family.
+Compounding beyond one generation as a causal contributor to identification; sustained development (the finite world saturates by period ~5); generality beyond the succ/+/×/^ world family; cross-domain reuse independent of the researcher-chosen Church encoding (e.g. the multiplication explanation is the B combinator, and Church 2 applied to x is x²). "Not supported" verdicts are not equivalence claims.
