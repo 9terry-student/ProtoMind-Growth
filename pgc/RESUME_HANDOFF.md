@@ -7,7 +7,9 @@
 - Calibration (non-voting, `gen1` only): seeds 9351, 9352 in `pgc/results/pgc002_calibration/`.
 - Not part of PGC-002: atom deletion/consolidation (separate later experiment); held-out grammar or other representations (needed before any claim beyond the Church arithmetic family).
 - Owner review of PGC-001 (2026-12-16), recorded in `pgc/REASSESSMENT_KO.md` §6 with the audit-scope correction (FKC work after 160, reported by the owner up to at least FKC-175, was not available and not audited).
-- CPU ledger PGC-002 (cap 15 CPU-h): calibration 1,901 s measured; unit tests and review probes ≈ 900 s estimate.
+- CPU ledger PGC-002 (cap 15 CPU-h): calibration 1,901 s measured; unit tests and review probes ≈ 900 s estimate; confirmatory 40 lifetimes 34,341 s measured (sum of `cost.total_cpu_sec`, 100 min wall, 6 workers). Total ≈ 10.3 CPU-h.
+- State: confirmatory run complete (40/40, exit 0, code at `78ab768` unchanged). Registered analysis in `pgc/results/pgc002_confirmatory_analysis.json`: H2 supported (8–1–1, +3.3, p = 0.0078); H1, H3, H4, R not supported; registered reading 5 (no registered pattern). Report: `pgc/RESULTS_PGC002_KO.md`. Independent result audit (recomputation from raw files without project analysis code): 0 discrepancies, no P1; P2 observation counts differ across conditions in 4/10 worlds (registration §6 wording), P3 `order_cpu_sec` below the Windows timer tick; both stated in the report.
+- Open problem found: contribution order starves atoms not yet used in established trees (leaf cost 26–32 vs 10–16), so phenomena needing them get no candidate (9408, 9401, 9409). Candidate next question, not yet registered: does the value of higher-generation knowledge depend on search order once this starvation is removed, and is the hier-family gain (R +1.7, H2 +3.3) a world-structure effect? Atom deletion and held-out grammars remain separate later experiments.
 
 # PGC-001 | Resume handoff
 
