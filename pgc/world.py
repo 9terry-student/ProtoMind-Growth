@@ -6,7 +6,11 @@ count, arity, probe domain, and paid observations).
 
 Families: "flat" (PGC-001) samples every expression independently; "hier" (PGC-002)
 samples shallow roots and derives every further phenomenon from earlier phenomena by
-one operation, so later phenomena contain earlier ones as subexpressions.
+one operation, so later phenomena contain earlier ones as subexpressions; "hier_ablate"
+(PGC-003) is the "hier" world of the same seed with every phenomenon of derivation
+depth 1 replaced by an unrelated filler of the same arity and expression size, so the
+roots and the depth >= 2 phenomena are unchanged (same expression, same pid) but the
+first derived rung is gone.
 """
 
 import random
@@ -60,6 +64,12 @@ def _sample(rng, size, leaves):
         return ("succ", _sample(rng, size - 1, leaves))
     left = rng.randint(1, size - 2)
     return (rng.choice(BINOPS), _sample(rng, left, leaves), _sample(rng, size - 1 - left, leaves))
+
+
+def expr_size(e):
+    if e[0] in ("x", "y", "c"):
+        return 1
+    return 1 + sum(expr_size(a) for a in e[1:])
 
 
 def expr_str(e):
@@ -162,9 +172,9 @@ def _derive(rng, arity, unary, binary):
 
 
 class Phenomenon:
-    __slots__ = ("pid", "arity", "expr", "obs_table", "level", "parents", "depth")
+    __slots__ = ("pid", "arity", "expr", "obs_table", "level", "parents", "depth", "filler")
 
-    def __init__(self, pid, arity, expr, obs_table, level, parents=(), depth=0):
+    def __init__(self, pid, arity, expr, obs_table, level, parents=(), depth=0, filler=False):
         self.pid = pid
         self.arity = arity
         self.expr = expr
@@ -172,6 +182,7 @@ class Phenomenon:
         self.level = level
         self.parents = parents
         self.depth = depth
+        self.filler = filler
 
     def truth(self, x, y=0):
         return evaluate(self.expr, x, y)
@@ -180,6 +191,8 @@ class Phenomenon:
 HIER_ROOTS = {1: 8, 2: 3}
 HIER_ROOT_MAX_SIZE = 4
 HIER_LEVEL_HORIZON = {1: 7, 2: 5}
+ABLATED_DEPTH = 1
+FILLER_TRIES_PER_SIZE = 1000
 
 
 class World:
@@ -190,9 +203,11 @@ class World:
         if family == "flat":
             rng = random.Random(("pgc-world", seed).__repr__())
             self._flat(rng, n_unary, n_binary, max_unary_size, max_binary_size)
-        elif family == "hier":
+        elif family in ("hier", "hier_ablate"):
             rng = random.Random(("pgc-world-hier", seed).__repr__())
             self._hier(rng, n_unary, n_binary)
+            if family == "hier_ablate":
+                self._ablate(random.Random(("pgc-world-hier-ablate", seed).__repr__()))
         else:
             raise ValueError(family)
         order = list(range(len(self.phenomena)))
@@ -247,10 +262,40 @@ class World:
                 e, parents = _derive(rng, arity, made[1], made[2])
                 add(arity, e, parents)
 
+    def _ablate(self, rng):
+        """Replace each phenomenon of depth ABLATED_DEPTH by a filler of the same arity and
+        expression size whose table differs from every table of the original world; a size
+        with no such filler after FILLER_TRIES_PER_SIZE samples moves to the next size."""
+        levels = {a: min_levels(a, HIER_LEVEL_HORIZON[a]) for a in (1, 2)}
+        seen = {1: set(), 2: set()}
+        for p in self.phenomena:
+            seen[p.arity].add(p.obs_table)
+        removed = set()
+        for i, p in enumerate(self.phenomena):
+            if p.depth != ABLATED_DEPTH:
+                continue
+            leaves = LEAVES_UNARY if p.arity == 1 else LEAVES_BINARY
+            domain = UNARY_DOMAIN if p.arity == 1 else BINARY_DOMAIN
+            size = expr_size(p.expr)
+            tries = 0
+            while True:
+                e = _sample(rng, size, leaves)
+                t = table(e, p.arity, domain)
+                if _admissible(t, p.arity, domain, seen[p.arity]):
+                    break
+                tries += 1
+                if tries == FILLER_TRIES_PER_SIZE:
+                    size, tries = size + 1, 0
+            seen[p.arity].add(t)
+            removed.add(id(p))
+            self.phenomena[i] = Phenomenon(p.pid, p.arity, e, t, levels[p.arity].get(t), filler=True)
+        for p in self.phenomena:
+            p.parents = tuple(q for q in p.parents if id(q) not in removed)
+
     def describe(self):
         return [
             {"pid": p.pid, "arity": p.arity, "expr": expr_str(p.expr), "level": p.level,
-             "parents": [q.pid for q in p.parents], "depth": p.depth}
+             "parents": [q.pid for q in p.parents], "depth": p.depth, "filler": p.filler}
             for p in self.phenomena
         ]
 

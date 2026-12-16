@@ -224,6 +224,35 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(n_correct_using_gen2(doc), 1)
 
 
+class SteppingAnalysisTests(unittest.TestCase):
+    def test_holm_fails_both_when_the_smaller_p_misses_half_alpha(self):
+        from pgc.analyze_stepping import holm
+        res = holm({"H1": {"p_one_sided": 0.03, "supported": True},
+                    "H2": {"p_one_sided": 0.04, "supported": True}})
+        self.assertEqual((res["H1"]["supported"], res["H2"]["supported"]), (False, False))
+        res = holm({"H1": {"p_one_sided": 0.02, "supported": True},
+                    "H2": {"p_one_sided": 0.04, "supported": True}})
+        self.assertEqual((res["H1"]["supported"], res["H2"]["supported"]), (True, True))
+
+    def test_ceiling_holds_at_exactly_ninety_percent(self):
+        from pgc.analyze_stepping import at_ceiling
+        self.assertTrue(at_ceiling(117, 130))
+        self.assertFalse(at_ceiling(116, 130))
+
+    def test_ceiling_is_read_before_the_hypotheses(self):
+        from pgc.analyze_stepping import registered_reading
+        self.assertTrue(registered_reading(True, True, True, True).startswith("inconclusive"))
+        self.assertTrue(registered_reading(False, True, True, False).startswith("stepping stones did not"))
+        self.assertTrue(registered_reading(False, True, True, True).startswith("stepping-stone dependent"))
+
+    def test_swapped_world_directories_are_rejected(self):
+        from pgc.analyze_stepping import check_families
+        doc = {"world_family": "hier_ablate"}
+        with self.assertRaises(ValueError):
+            check_families({"hier": {(1, "full"): doc}, "ablate": {}})
+        check_families({"hier": {}, "ablate": {(1, "full"): doc}})
+
+
 class HierWorldTests(unittest.TestCase):
     def test_derived_phenomena_sit_one_step_above_their_parents(self):
         for seed in (4242, 4243):
@@ -238,6 +267,29 @@ class HierWorldTests(unittest.TestCase):
                     self.assertEqual(p.depth, 0)
             self.assertEqual([d["expr"] for d in world.describe()],
                              [d["expr"] for d in World(seed, family="hier").describe()])
+
+    def test_ablation_replaces_only_the_first_derived_rung(self):
+        from pgc.world import ABLATED_DEPTH, expr_size
+        for seed in (4242, 4243, 9351):
+            hier, abl = World(seed, family="hier"), World(seed, family="hier_ablate")
+            hier_tables = {p.obs_table for p in hier.phenomena}
+            n_targets = 0
+            for h, a in zip(hier.phenomena, abl.phenomena):
+                self.assertEqual((h.pid, h.arity), (a.pid, a.arity))
+                if h.depth != ABLATED_DEPTH:
+                    n_targets += h.depth > ABLATED_DEPTH
+                    self.assertEqual((a.expr, a.depth, a.filler), (h.expr, h.depth, False))
+                    self.assertTrue(all(q.depth != ABLATED_DEPTH and not q.filler for q in a.parents))
+                    self.assertEqual({q.pid for q in a.parents},
+                                     {q.pid for q in h.parents if q.depth != ABLATED_DEPTH})
+                else:
+                    self.assertTrue(a.filler)
+                    self.assertEqual((a.parents, a.depth), ((), 0))
+                    self.assertNotIn(a.obs_table, hier_tables)
+                    # no filler of these seeds needs a larger size than the phenomenon it replaces
+                    self.assertEqual(expr_size(a.expr), expr_size(h.expr))
+            self.assertGreater(n_targets, 0)
+            self.assertEqual(len({p.obs_table for p in abl.phenomena}), 32)
 
 
 class LifetimeTests(unittest.TestCase):

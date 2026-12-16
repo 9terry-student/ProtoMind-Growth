@@ -1,6 +1,12 @@
 # PGC | Resume handoff
 
-## PGC-002 (active)
+## PGC-003 (active)
+
+- Question and rules: `pgc/registry/PREREGISTRATION_PGC003.md`; registered by the commit that adds that file. 2 × 2 size order: `full`, `gen1` × `hier`, `hier_ablate` (first derived rung replaced by fillers), seeds 9501–9510, 40 lifetimes; commands in §10 of the registration. Each lifetime file is written atomically and skipped if present, so rerunning a command resumes.
+- Why not the owner reviewer's penalty-relaxation 2 × 2: PGC-002 post-hoc diagnostics (`pgc/diagnose_pgc002.py`) showed the audited starved atoms were mostly old unused atoms, which an exposure correction makes more expensive, and no usage-based code beat the uniform code on size-order trees.
+- CPU ledger PGC-003 (cap 12 CPU-h): smoke 473 s measured + ≈ 120 s deleted first smoke (estimate); post-hoc diagnostics ≈ 60 s (estimate).
+
+## PGC-002 (complete, `bb855ee`)
 
 - Branch `research/protomind-pgc-002-knowledge-shaped-search`, from PGC-001 final `a02139e`. Question and rules: `pgc/registry/PREREGISTRATION_PGC002.md`; registered by the commit that adds that file (code review PASS after one fix round: 1 P2, 2 P3 fixed with regression tests).
 - 2 × 2: `full`, `gen1` (size order) and `full_contrib`, `gen1_contrib` (contribution order), hier world family, confirmatory seeds 9401–9410, 40 lifetimes. Run: `python -m pgc.run --seeds 9401-9410 --conds full,gen1,full_contrib,gen1_contrib --family hier --out pgc/results/pgc002_confirmatory --workers 6`; analysis: `python -m pgc.analyze_order pgc/results/pgc002_confirmatory --save pgc/results/pgc002_confirmatory_analysis.json`. Each lifetime file is written atomically and skipped if present, so rerunning the same command resumes.

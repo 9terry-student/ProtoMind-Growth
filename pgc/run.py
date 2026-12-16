@@ -77,7 +77,7 @@ def main():
     ap.add_argument("--periods", type=int, default=12)
     ap.add_argument("--allocs-per-period", type=int, default=25000000)
     ap.add_argument("--probes-per-period", type=int, default=8)
-    ap.add_argument("--family", default="flat", choices=("flat", "hier"))
+    ap.add_argument("--family", default="flat", choices=("flat", "hier", "hier_ablate"))
     ap.add_argument("--necessity", action="store_true", help="PGC-001 necessity analysis (size order only)")
     args = ap.parse_args()
     if "-" in args.seeds:
