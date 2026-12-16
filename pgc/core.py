@@ -1,16 +1,20 @@
-"""ProtoMind Grounded Core (PGC-001).
+"""ProtoMind Grounded Core (PGC-001, PGC-002).
 
 PROVENANCE
 - HUMAN_SPECIFIED_PRIOR: the {S, K} substrate and its reducer (protomind_core.sk_engine),
-  the Church-numeral sensory encoding and its decoder, size-ordered enumeration,
-  the shortest-consistent-hypothesis preference, the probe and establishment
-  rules, and every budget below.
+  the Church-numeral sensory encoding and its decoder, cost-ordered enumeration with
+  either uniform leaf costs (size order) or contribution costs (the code length of an
+  atom under Laplace-smoothed counts of its leaf occurrences in the Core's currently
+  established explanations), the shortest-consistent-hypothesis preference, the probe
+  and establishment rules, and every budget below.
 - CORE_GENERATED: every library atom beyond S and K, every hypothesis, probe choice,
-  establishment, retraction, and the construction provenance of each atom.
+  establishment, retraction, the construction provenance of each atom, and the
+  contribution counts that set the search order.
 - The Core never reads world expressions, tables or levels; it only calls
   WorldInterface.observe and pays one observation per call.
 """
 
+import math
 import random
 import time
 from dataclasses import dataclass, field, asdict
@@ -141,6 +145,9 @@ class CoreConfig:
     min_obs_to_establish: int = 4
     reuse: str = "explain"
     probe_choice: str = "disagree"
+    order: str = "size"
+    contrib_alpha: float = 1.0
+    cost_units_per_bit: int = 4
     yoke: list = field(default_factory=list)
 
 
@@ -181,7 +188,10 @@ class Core:
         self.cands = [[] for _ in range(n)]
         self.status = ["open"] * n
         self.expl = [None] * n
+        self.expl_tree = {}
         self.passed = [dict() for _ in range(n)]
+        self.visited = 0
+        self.order_cpu = 0.0
         self.events = []
         self.period_logs = []
         self.period = 0
@@ -248,51 +258,86 @@ class Core:
 
     # ---- construction ------------------------------------------------------------
 
+    def leaf_costs(self, lib):
+        """Integer leaf costs and application cost. Size order: every leaf 1, application 0.
+        Contribution order: one bit per tree node plus -log2 p(a) per leaf, p(a) Laplace-smoothed
+        over leaf occurrences in currently established explanation trees, in 1/units-per-bit bits.
+        With no established explanation every leaf has the same cost, so both orders coincide."""
+        if self.cfg.order == "size":
+            return {e: 1 for e in lib}, 0
+        if self.cfg.order != "contrib":
+            raise ValueError(self.cfg.order)
+        t0 = time.process_time()
+        use = {}
+        for t in self.expl_tree.values():
+            for a in _flatten(t):
+                if a is not None:
+                    use[a] = use.get(a, 0) + 1
+        alpha = self.cfg.contrib_alpha
+        q = self.cfg.cost_units_per_bit
+        denom = sum(use.get(e, 0) for e in lib) + alpha * len(lib)
+        leaf = {e: max(1, round(q * (1 - math.log2((use.get(e, 0) + alpha) / denom)))) for e in lib}
+        self.order_cpu += time.process_time() - t0
+        return leaf, q
+
     def enumerate(self, until):
         sub = self.sub
         lib = list(dict.fromkeys(self.library))
-        by_size = {1: lib}
-        seen = set(lib)
+        leaf, app = self.leaf_costs(lib)
+        by_cost = {}
         for e in lib:
+            by_cost.setdefault(leaf[e], []).append(e)
             self.size_now[e] = 1
             self.mask_now[e] = (1 << self.atom_bit[e]) if e in self.atom_bit else 0
-        full = 1
-        started = 1
-        s = 2
+        seen = set()
+        lo = min(by_cost)
+        c_max = max(by_cost) * self.cfg.max_size + app * (self.cfg.max_size - 1)
+        full = lo
+        started = lo
+        max_size = 1
+        c = lo
         stop = False
-        while s <= self.cfg.max_size and not stop:
-            started = s
-            new = []
-            for i in range(1, s):
-                left = by_size[i]
-                right = by_size[s - i]
-                for f in left:
+        while c <= c_max and not stop:
+            started = c
+            # an atom already reached by a cheaper construction keeps that cheaper place
+            new = [e for e in by_cost.get(c, ()) if e not in seen]
+            seen.update(new)
+            by_cost[c] = new
+            for cl in sorted(k for k in by_cost if k <= c - app - lo):
+                right = by_cost.get(c - app - cl)
+                if not right:
+                    continue
+                for f in by_cost[cl]:
                     for a in right:
                         if sub.allocs >= until:
                             stop = True
                             break
+                        self.visited += 1
                         r = sub.apply(f, a)
                         if r is None or r in seen:
                             continue
                         seen.add(r)
+                        new.append(r)
+                        if r in leaf:
+                            continue
+                        s = self.size_now[f] + self.size_now[a]
+                        max_size = max(max_size, s)
                         self.size_now[r] = s
                         self.parent[r] = (f, a)
                         mask = self.mask_now[f] | self.mask_now[a]
                         self.mask_now[r] = mask
                         if r not in self.first:
                             self.first[r] = (self.period, s, mask)
-                        new.append(r)
                         if r not in self.screened:
                             self.screen(r)
                     if stop:
                         break
                 if stop:
                     break
-            by_size[s] = new
             if not stop:
-                full = s
-            s += 1
-        return full, started, len(seen)
+                full = c
+            c += 1
+        return full, started, len(seen), max_size, stop
 
     def tree(self, e, depth=0):
         if e in self.atom_meta:
@@ -357,6 +402,7 @@ class Core:
             h = self.expl[pid]
             self.status[pid] = "open"
             self.expl[pid] = None
+            self.expl_tree.pop(pid, None)
             self.passed[pid].pop(h, None)
             self.events.append({
                 "type": "retract", "period": self.period, "pid": pid, "eid": h,
@@ -380,10 +426,12 @@ class Core:
                 continue
             self.status[pid] = "established"
             self.expl[pid] = lead
+            tree = self.tree(lead)
+            self.expl_tree[pid] = tree
             newly.append((pid, lead))
             self.events.append({
                 "type": "establish", "period": self.period, "pid": pid, "eid": lead,
-                "size": self.size_now.get(lead), "tree": self.tree(lead), "n_obs": len(self.obs[pid]),
+                "size": self.size_now.get(lead), "tree": tree, "n_obs": len(self.obs[pid]),
             })
         return newly
 
@@ -466,7 +514,7 @@ class Core:
         cpu0 = time.process_time()
         for p in range(1, self.cfg.periods + 1):
             self.period = p
-            full, started, seen = self.enumerate(p * self.cfg.allocs_per_period)
+            full, started, seen, max_size, budget_stop = self.enumerate(p * self.cfg.allocs_per_period)
             probes = self.choose_probes()
             kinds = {}
             for pid, kind, inp in probes:
@@ -475,7 +523,9 @@ class Core:
             newly = self.establish()
             self.promote(newly)
             self.period_logs.append({
-                "period": p, "full_size": full, "started_size": started, "seen": seen,
+                "period": p, "full_cost": full, "started_cost": started, "max_size": max_size,
+                "budget_stop": budget_stop, "seen": seen, "visited": self.visited,
+                "order_cpu_sec": round(self.order_cpu, 4),
                 "library": len(self.library), "evals": self.sub.evals, "allocs": self.sub.allocs,
                 "fails": self.sub.fails, "bank": len(self.sub.keys), "probes": kinds,
                 "observations": self.iface.observations,

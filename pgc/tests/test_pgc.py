@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 from unittest import mock
 
@@ -98,23 +99,145 @@ class ScreeningTests(unittest.TestCase):
         self.assertEqual(core.out_u(e, 3, numeric=True), 64)
 
 
+def _strip_cpu(rec):
+    for lg in rec["period_logs"]:
+        lg.pop("cpu_sec")
+        lg.pop("order_cpu_sec")
+    return rec
+
+
 class BoundaryTests(unittest.TestCase):
     def test_core_record_depends_only_on_observations(self):
-        world = World(4242)
-        real = WorldInterface(world)
-        answers = {}
-        for p in world.phenomena:
-            for inp in real.domain(p.pid):
-                answers[(p.pid, inp)] = real.observe(p.pid, inp)
-        table = TableInterface(
-            real.n, [real.arity(i) for i in range(real.n)], [real.domain(i) for i in range(real.n)], answers
-        )
-        rec_world = Core(WorldInterface(world), CoreConfig(seed=4242, **SMALL)).run()
-        rec_table = Core(table, CoreConfig(seed=4242, **SMALL)).run()
-        for rec in (rec_world, rec_table):
-            for lg in rec["period_logs"]:
-                lg.pop("cpu_sec")
-        self.assertEqual(json.dumps(rec_world, sort_keys=True), json.dumps(rec_table, sort_keys=True))
+        for family, order in (("flat", "size"), ("hier", "contrib")):
+            world = World(4242, family=family)
+            real = WorldInterface(world)
+            answers = {}
+            for p in world.phenomena:
+                for inp in real.domain(p.pid):
+                    answers[(p.pid, inp)] = real.observe(p.pid, inp)
+            table = TableInterface(
+                real.n, [real.arity(i) for i in range(real.n)], [real.domain(i) for i in range(real.n)], answers
+            )
+            rec_world = _strip_cpu(Core(WorldInterface(world), CoreConfig(seed=4242, order=order, **SMALL)).run())
+            rec_table = _strip_cpu(Core(table, CoreConfig(seed=4242, order=order, **SMALL)).run())
+            self.assertEqual(json.dumps(rec_world, sort_keys=True), json.dumps(rec_table, sort_keys=True), order)
+
+
+class OrderTests(unittest.TestCase):
+    def test_size_order_reproduces_the_pgc001_core(self):
+        path = os.path.join(os.path.dirname(__file__), "..", "results", "engineering_smoke_v2c", "9004_full.json")
+        with open(path, encoding="utf-8") as fh:
+            ref = json.load(fh)["core"]
+        cfg = dict(ref["config"])
+        rec = Core(WorldInterface(World(9004)), CoreConfig(**cfg)).run()
+        for lg in rec["period_logs"]:
+            lg["full_size"] = lg.pop("full_cost")
+            lg["started_size"] = lg.pop("started_cost")
+            for k in ("max_size", "budget_stop", "visited", "order_cpu_sec", "cpu_sec"):
+                lg.pop(k)
+        for lg in ref["period_logs"]:
+            lg.pop("cpu_sec")
+        for k in ("order", "contrib_alpha", "cost_units_per_bit"):
+            rec["config"].pop(k)
+        self.assertEqual(json.dumps(rec, sort_keys=True), json.dumps(ref, sort_keys=True))
+
+    def test_contribution_order_equals_size_order_before_any_explanation(self):
+        world = World(4245, family="hier")
+        recs = [Core(WorldInterface(world), CoreConfig(seed=4245, order=o, periods=1, allocs_per_period=1500000)).run()
+                for o in ("size", "contrib")]
+        size_log, contrib_log = (r["period_logs"][0] for r in recs)
+        for k in ("seen", "visited", "evals", "allocs", "established", "max_size", "library"):
+            self.assertEqual(size_log[k], contrib_log[k], k)
+        self.assertEqual(recs[0]["events"], recs[1]["events"])
+
+    def test_atoms_in_established_explanations_cost_less_until_retracted(self):
+        core = Core(WorldInterface(World(4245, family="hier")), CoreConfig(seed=4245, order="contrib", **SMALL))
+        K, S = core.sub.K, core.sub.S
+        a, b = 1001, 1002
+        lib = [K, S, a, b]
+        core.expl_tree = {0: [[S, a], [a, K]], 1: [S, a]}
+        leaf, app = core.leaf_costs(lib)
+        self.assertGreater(app, 0)
+        self.assertLess(leaf[a], leaf[b])
+        self.assertLess(leaf[S], leaf[K])
+        core.expl_tree = {}
+        leaf, _ = core.leaf_costs(lib)
+        self.assertEqual(len(set(leaf.values())), 1)
+
+    def test_an_atom_reached_more_cheaply_is_used_at_the_cheaper_cost(self):
+        core = Core(WorldInterface(World(4245, family="hier")), CoreConfig(seed=4245, order="contrib", **SMALL))
+        sub = core.sub
+        K, S = sub.K, sub.S
+        sk = sub.intern_term(("S", "K"))
+        identity = sub.intern_term(_I)
+        core.library = [K, S, sk]
+        core.expl_tree = {i: [[S, K], [S, K]] for i in range(100)}
+        leaf, app = core.leaf_costs(core.library)
+        cheapest = min(leaf[S], leaf[K])
+        self.assertLess(leaf[S] + leaf[K] + app, leaf[sk])
+        # identity reached only through the atom's own leaf would cost more than any 4-leaf construction
+        self.assertGreater(leaf[sk] + cheapest + app, 4 * cheapest + 3 * app)
+        screened = []
+        real = core.screen
+
+        def spy(e):
+            screened.append((e, core.size_now[e]))
+            real(e)
+
+        core.screen = spy
+        core.period = 1
+        core.enumerate(sub.allocs + 3000000)
+        order = [e for e, _ in screened]
+        self.assertIn(identity, order)
+        before = [s for _e, s in screened[: order.index(identity)]]
+        self.assertTrue(all(s <= 3 for s in before), before)
+
+    def test_contributions_come_only_from_currently_established_explanations(self):
+        core = Core(WorldInterface(World(4243, family="hier")), CoreConfig(seed=4243, order="contrib", **SMALL))
+        core.run()
+        established = {pid for pid, s in enumerate(core.status) if s == "established"}
+        self.assertTrue(established)
+        self.assertEqual(set(core.expl_tree), established)
+        last = {}
+        for ev in core.events:
+            if ev["type"] == "establish":
+                last[ev["pid"]] = ev["tree"]
+        for pid in established:
+            self.assertEqual(core.expl_tree[pid], last[pid])
+
+
+class AnalysisTests(unittest.TestCase):
+    def test_generation_use_is_read_from_the_establishment_tree_not_the_promoted_atom(self):
+        from pgc.analyze_order import n_correct_using_gen2
+        atoms = {"0": {"source": "primitive"}, "1": {"source": "primitive"},
+                 "5": {"source": "explanation", "generation": 1},
+                 "7": {"source": "explanation", "generation": 2},
+                 "9": {"source": "explanation", "generation": 2}}
+        events = [{"type": "establish", "pid": 0, "tree": [[1, 5], [0, 5]]},
+                  {"type": "establish", "pid": 1, "tree": [[1, 7], 0]},
+                  {"type": "retract", "pid": 1},
+                  {"type": "establish", "pid": 1, "tree": [5, 0]},
+                  {"type": "establish", "pid": 2, "tree": [7, 0]}]
+        doc = {"core": {"atoms": atoms, "events": events,
+                        "phenomena": [{"pid": p, "explanation_tree": 9} for p in range(3)]},
+               "evaluator": {"score": {"correct_final": [0, 1, 2]}}}
+        self.assertEqual(n_correct_using_gen2(doc), 1)
+
+
+class HierWorldTests(unittest.TestCase):
+    def test_derived_phenomena_sit_one_step_above_their_parents(self):
+        for seed in (4242, 4243):
+            world = World(seed, family="hier")
+            self.assertEqual(sorted(p.pid for p in world.phenomena), list(range(32)))
+            roots = [p for p in world.phenomena if not p.parents]
+            self.assertEqual(len(roots), 11)
+            for p in world.phenomena:
+                if p.parents:
+                    self.assertEqual(p.depth, 1 + max(q.depth for q in p.parents))
+                else:
+                    self.assertEqual(p.depth, 0)
+            self.assertEqual([d["expr"] for d in world.describe()],
+                             [d["expr"] for d in World(seed, family="hier").describe()])
 
 
 class LifetimeTests(unittest.TestCase):

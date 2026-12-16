@@ -198,7 +198,9 @@ def necessity_analysis(world, core, eval_cap=60000):
     parents P, and each b in P: search library(q) minus b, with the Core's own screening rule,
     for any construction correct on the full probe domain. DL-necessity: none of size <= k.
     Frontier-necessity: none of size <= period q's started enumeration size. A search that
-    exhausts eval_cap is undetermined, never necessary."""
+    exhausts eval_cap is undetermined, never necessary. Defined for size order only."""
+    if core.cfg.order != "size":
+        raise ValueError("necessity analysis is defined for size order")
     rec_atoms = core.atom_meta
     prim = {e for e, m in rec_atoms.items() if m["source"] == "primitive"}
     logs = {lg["period"]: lg for lg in core.period_logs}
@@ -214,7 +216,7 @@ def necessity_analysis(world, core, eval_cap=60000):
         lib_q = [e for e in order if e in prim or rec_atoms[e]["period"] < q]
         acquired_parents = list(m["first_parents"])
         kappa = m["first_size"]
-        frontier = max(logs[q]["started_size"], kappa)
+        frontier = max(logs[q]["started_cost"], kappa)
         phen = world.phenomena[m["pid"]]
         table = _truth_table(phen)
         per_parent = {}

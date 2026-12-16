@@ -1,10 +1,21 @@
+# PGC | Resume handoff
+
+## PGC-002 (active)
+
+- Branch `research/protomind-pgc-002-knowledge-shaped-search`, from PGC-001 final `a02139e`. Question and rules: `pgc/registry/PREREGISTRATION_PGC002.md`; registered by the commit that adds that file (code review PASS after one fix round: 1 P2, 2 P3 fixed with regression tests).
+- 2 × 2: `full`, `gen1` (size order) and `full_contrib`, `gen1_contrib` (contribution order), hier world family, confirmatory seeds 9401–9410, 40 lifetimes. Run: `python -m pgc.run --seeds 9401-9410 --conds full,gen1,full_contrib,gen1_contrib --family hier --out pgc/results/pgc002_confirmatory --workers 6`; analysis: `python -m pgc.analyze_order pgc/results/pgc002_confirmatory --save pgc/results/pgc002_confirmatory_analysis.json`. Each lifetime file is written atomically and skipped if present, so rerunning the same command resumes.
+- Calibration (non-voting, `gen1` only): seeds 9351, 9352 in `pgc/results/pgc002_calibration/`.
+- Not part of PGC-002: atom deletion/consolidation (separate later experiment); held-out grammar or other representations (needed before any claim beyond the Church arithmetic family).
+- Owner review of PGC-001 (2026-12-16), recorded in `pgc/REASSESSMENT_KO.md` §6 with the audit-scope correction (FKC work after 160, reported by the owner up to at least FKC-175, was not available and not audited).
+- CPU ledger PGC-002 (cap 15 CPU-h): calibration 1,901 s measured; unit tests and review probes ≈ 900 s estimate.
+
 # PGC-001 | Resume handoff
 
 ## Where things are
 
 - Lab repository: `C:\Users\Home1\PROTOMIND_FKC_LAB\repo`, branch `research/protomind-pgc-001-grounded-compounding`, rooted on FKC-160 final `59e92e3` (restored from the Drive bundle chain 129→160 on top of GitHub `research/protomind-fkc-128-two-input-constructions`, partial clone `--filter=blob:none`). Sparse checkout; add paths with `git sparse-checkout add`.
 - Registration v1 `0cacd99` (retired, seeds 9101–9110 never analysed); registration v2 `e30c485` (seeds 9201–9210). Results commit `3726505` (all lifetimes and the v2 analysis); the next commit revises the result documents after the independent results audit and is the branch head that is preserved. The SHA256 manifest of the preserved files is `SHA256SUMS.txt` in the Drive folder, mirrored through the Drive API as `PGC-001_FINAL_<head>_SHA256SUMS.txt` at the Drive root.
-- GitHub `9terry-student/ProtoMind-Growth` is **public**. Nothing from PGC is pushed there. Private preservation is the Drive folder `ProtoMind-Archive/PGC-001-grounded-compounding/` (Git bundle relative to `59e92e3`, results, documents, `SHA256SUMS.txt`).
+- GitHub `9terry-student/ProtoMind-Growth` is **public**. On the owner's instruction (2026-12-16) each PGC stage is pushed there on its own branch: PGC-001 is `research/protomind-pgc-001-grounded-compounding` at `a02139e` (verified with `git ls-remote`); that push also made the FKC-129–160 ancestor commits reachable on GitHub. Drive preservation continues in parallel: `ProtoMind-Archive/PGC-001-grounded-compounding/` (Git bundle relative to `59e92e3`, results, documents, `SHA256SUMS.txt`).
 - Stable legacy Core `protomind_core` v1.9.0 is untouched; PGC imports its `sk_engine` reducer and `verifier.db_normalize`.
 
 ## Reproduce

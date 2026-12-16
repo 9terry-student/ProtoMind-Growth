@@ -17,6 +17,8 @@ CONDITIONS = {
     "random": dict(reuse="random", probe_choice="disagree"),
     "probe_random": dict(reuse="explain", probe_choice="random"),
     "gen1": dict(reuse="explain_gen1", probe_choice="disagree"),
+    "full_contrib": dict(reuse="explain", probe_choice="disagree", order="contrib"),
+    "gen1_contrib": dict(reuse="explain_gen1", probe_choice="disagree", order="contrib"),
 }
 YOKED = {"intrinsic", "random"}
 
@@ -25,7 +27,7 @@ def out_path(out_dir, seed, cond):
     return os.path.join(out_dir, f"{seed}_{cond}.json")
 
 
-def run_one(seed, cond, out_dir, budget):
+def run_one(seed, cond, out_dir, budget, family, necessity):
     path = out_path(out_dir, seed, cond)
     if os.path.exists(path):
         return path, "skipped"
@@ -34,22 +36,23 @@ def run_one(seed, cond, out_dir, budget):
         with open(out_path(out_dir, seed, "full"), encoding="utf-8") as fh:
             yoke = json.load(fh)["core"]["promotions"]
     cfg = CoreConfig(seed=seed, yoke=yoke, **budget, **CONDITIONS[cond])
-    world = World(seed)
+    world = World(seed, family=family)
     iface = WorldInterface(world)
     t0, c0 = time.perf_counter(), time.process_time()
     core = Core(iface, cfg)
     rec = core.run()
     core_wall, core_cpu = time.perf_counter() - t0, time.process_time() - c0
     score = score_lifetime(world, rec)
-    necessity = necessity_analysis(world, core) if cfg.reuse == "explain" else None
+    nec = necessity_analysis(world, core) if necessity and cfg.reuse == "explain" and cfg.order == "size" else None
     doc = {
         "world_seed": seed,
+        "world_family": family,
         "condition": cond,
         "core": rec,
         "evaluator": {
             "world": world.describe(),
             "score": score,
-            "necessity": necessity,
+            "necessity": nec,
         },
         "cost": {
             "core_wall_sec": round(core_wall, 2),
@@ -74,6 +77,8 @@ def main():
     ap.add_argument("--periods", type=int, default=12)
     ap.add_argument("--allocs-per-period", type=int, default=25000000)
     ap.add_argument("--probes-per-period", type=int, default=8)
+    ap.add_argument("--family", default="flat", choices=("flat", "hier"))
+    ap.add_argument("--necessity", action="store_true", help="PGC-001 necessity analysis (size order only)")
     args = ap.parse_args()
     if "-" in args.seeds:
         a, b = args.seeds.split("-")
@@ -88,7 +93,8 @@ def main():
     second = [c for c in conds if c in YOKED]
     with ProcessPoolExecutor(max_workers=args.workers) as ex:
         for stage in (first, second):
-            futs = [ex.submit(run_one, s, c, args.out, budget) for s in seeds for c in stage]
+            futs = [ex.submit(run_one, s, c, args.out, budget, args.family, args.necessity)
+                    for s in seeds for c in stage]
             for f in futs:
                 path, status = f.result()
                 print(status, path, flush=True)

@@ -1,8 +1,12 @@
 """Hidden numeric world for the ProtoMind Grounded Core (PGC).
 
-PROVENANCE: EVALUATOR_ONLY. Expressions, value tables and levels never reach
-the Core; the Core only receives a WorldInterface (phenomenon count, arity,
-probe domain, and paid observations).
+PROVENANCE: EVALUATOR_ONLY. Expressions, value tables, levels and the derivation
+graph never reach the Core; the Core only receives a WorldInterface (phenomenon
+count, arity, probe domain, and paid observations).
+
+Families: "flat" (PGC-001) samples every expression independently; "hier" (PGC-002)
+samples shallow roots and derives every further phenomenon from earlier phenomena by
+one operation, so later phenomena contain earlier ones as subexpressions.
 """
 
 import random
@@ -101,25 +105,103 @@ def min_levels(arity, max_size):
     return _LEVEL_CACHE[key]
 
 
-class Phenomenon:
-    __slots__ = ("pid", "arity", "expr", "obs_table", "level")
+def subst(e, var, by):
+    tag = e[0]
+    if tag == var:
+        return by
+    if tag in ("x", "y", "c"):
+        return e
+    return (tag,) + tuple(subst(a, var, by) for a in e[1:])
 
-    def __init__(self, pid, arity, expr, obs_table, level):
+
+def _admissible(t, arity, domain, seen):
+    if max(t) > OBS_CAP or len(set(t)) == 1 or t in seen:
+        return False
+    if arity == 2:
+        by_x = {}
+        by_y = {}
+        for (x, y), v in zip(domain, t):
+            by_x.setdefault(x, set()).add(v)
+            by_y.setdefault(y, set()).add(v)
+        if all(len(v) == 1 for v in by_x.values()) or all(len(v) == 1 for v in by_y.values()):
+            return False
+    return True
+
+
+def _derive(rng, arity, unary, binary):
+    """One derivation step from earlier phenomena; returns (expression, parents)."""
+    op = rng.choice(BINOPS)
+    c = ("c", rng.randrange(4))
+    p = rng.choice(unary)
+    q = rng.choice(unary)
+    if arity == 1:
+        kind = rng.randrange(6)
+        if kind == 0:
+            return ("succ", p.expr), [p]
+        if kind == 1:
+            return (op, p.expr, c), [p]
+        if kind == 2:
+            return (op, c, p.expr), [p]
+        if kind == 3:
+            return (op, p.expr, q.expr), [p, q]
+        if kind == 4:
+            return subst(p.expr, "x", q.expr), [p, q]
+        return (op, p.expr, ("x",)), [p]
+    b = rng.choice(binary)
+    b2 = rng.choice(binary)
+    kind = rng.randrange(5)
+    if kind == 0:
+        return (op, b.expr, c), [b]
+    if kind == 1:
+        return (op, b.expr, p.expr), [b, p]
+    if kind == 2:
+        return (op, b.expr, subst(p.expr, "x", ("y",))), [b, p]
+    if kind == 3:
+        return subst(b.expr, "x", p.expr), [b, p]
+    return (op, b.expr, b2.expr), [b, b2]
+
+
+class Phenomenon:
+    __slots__ = ("pid", "arity", "expr", "obs_table", "level", "parents", "depth")
+
+    def __init__(self, pid, arity, expr, obs_table, level, parents=(), depth=0):
         self.pid = pid
         self.arity = arity
         self.expr = expr
         self.obs_table = obs_table
         self.level = level
+        self.parents = parents
+        self.depth = depth
 
     def truth(self, x, y=0):
         return evaluate(self.expr, x, y)
 
 
+HIER_ROOTS = {1: 8, 2: 3}
+HIER_ROOT_MAX_SIZE = 4
+HIER_LEVEL_HORIZON = {1: 7, 2: 5}
+
+
 class World:
-    def __init__(self, seed, n_unary=24, n_binary=8, max_unary_size=6, max_binary_size=5):
-        rng = random.Random(("pgc-world", seed).__repr__())
+    def __init__(self, seed, n_unary=24, n_binary=8, max_unary_size=6, max_binary_size=5, family="flat"):
         self.seed = seed
+        self.family = family
         self.phenomena = []
+        if family == "flat":
+            rng = random.Random(("pgc-world", seed).__repr__())
+            self._flat(rng, n_unary, n_binary, max_unary_size, max_binary_size)
+        elif family == "hier":
+            rng = random.Random(("pgc-world-hier", seed).__repr__())
+            self._hier(rng, n_unary, n_binary)
+        else:
+            raise ValueError(family)
+        order = list(range(len(self.phenomena)))
+        rng.shuffle(order)
+        self.phenomena = [self.phenomena[i] for i in order]
+        for i, p in enumerate(self.phenomena):
+            p.pid = i
+
+    def _flat(self, rng, n_unary, n_binary, max_unary_size, max_binary_size):
         lv1 = min_levels(1, max_unary_size)
         lv2 = min_levels(2, max_binary_size)
         seen = {1: set(), 2: set()}
@@ -131,29 +213,44 @@ class World:
             while made < count:
                 e = _sample(rng, rng.randint(1, max_size), leaves)
                 t = table(e, arity, domain)
-                if max(t) > OBS_CAP or len(set(t)) == 1 or t in seen[arity]:
+                if not _admissible(t, arity, domain, seen[arity]):
                     continue
-                if arity == 2:
-                    by_x = {}
-                    by_y = {}
-                    for (x, y), v in zip(domain, t):
-                        by_x.setdefault(x, set()).add(v)
-                        by_y.setdefault(y, set()).add(v)
-                    if all(len(v) == 1 for v in by_x.values()) or all(len(v) == 1 for v in by_y.values()):
-                        continue
                 seen[arity].add(t)
                 level = (lv1 if arity == 1 else lv2).get(t)
                 self.phenomena.append(Phenomenon(len(self.phenomena), arity, e, t, level))
                 made += 1
-        order = list(range(len(self.phenomena)))
-        rng.shuffle(order)
-        self.phenomena = [self.phenomena[i] for i in order]
-        for i, p in enumerate(self.phenomena):
-            p.pid = i
+
+    def _hier(self, rng, n_unary, n_binary):
+        levels = {a: min_levels(a, HIER_LEVEL_HORIZON[a]) for a in (1, 2)}
+        seen = {1: set(), 2: set()}
+        made = {1: [], 2: []}
+        counts = {1: n_unary, 2: n_binary}
+
+        def add(arity, e, parents):
+            domain = UNARY_DOMAIN if arity == 1 else BINARY_DOMAIN
+            t = table(e, arity, domain)
+            if not _admissible(t, arity, domain, seen[arity]):
+                return
+            seen[arity].add(t)
+            parents = list(dict.fromkeys(parents))
+            depth = 1 + max(p.depth for p in parents) if parents else 0
+            ph = Phenomenon(len(self.phenomena), arity, e, t, levels[arity].get(t), tuple(parents), depth)
+            self.phenomena.append(ph)
+            made[arity].append(ph)
+
+        for arity in (1, 2):
+            leaves = LEAVES_UNARY if arity == 1 else LEAVES_BINARY
+            while len(made[arity]) < HIER_ROOTS[arity]:
+                add(arity, _sample(rng, rng.randint(1, HIER_ROOT_MAX_SIZE), leaves), [])
+        for arity in (1, 2):
+            while len(made[arity]) < counts[arity]:
+                e, parents = _derive(rng, arity, made[1], made[2])
+                add(arity, e, parents)
 
     def describe(self):
         return [
-            {"pid": p.pid, "arity": p.arity, "expr": expr_str(p.expr), "level": p.level}
+            {"pid": p.pid, "arity": p.arity, "expr": expr_str(p.expr), "level": p.level,
+             "parents": [q.pid for q in p.parents], "depth": p.depth}
             for p in self.phenomena
         ]
 
