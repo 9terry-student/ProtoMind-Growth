@@ -158,6 +158,9 @@ class Core:
         }
         self.size_now = {sub.K: 1, sub.S: 1}
         self.parent = {}
+        self.atom_bit = {}
+        self.mask_now = {sub.K: 0, sub.S: 0}
+        self.first = {}
         self.screened = set()
         self.unary_cap = set()
         self.binary_cap = set()
@@ -167,9 +170,12 @@ class Core:
         self.n = n
         self.arity = [iface.arity(i) for i in range(n)]
         self.domain = [iface.domain(i) for i in range(n)]
+        self.pids_by_arity = {}
+        for pid, ar in enumerate(self.arity):
+            self.pids_by_arity.setdefault(ar, []).append(pid)
         self.battery = {}
-        for ar in sorted(set(self.arity)):
-            dom = list(self.domain[self.arity.index(ar)])
+        for ar in sorted(self.pids_by_arity):
+            dom = list(self.domain[self.pids_by_arity[ar][0]])
             self.battery[ar] = self.rng.sample(dom, cfg.initial_probes)
         self.obs = [dict() for _ in range(n)]
         self.cands = [[] for _ in range(n)]
@@ -184,25 +190,40 @@ class Core:
 
     # ---- internal experiments on the Core's own constructions -------------------
 
+    def _read_out(self, memo, e, inp, numeric, compute):
+        # A value resolved under the smaller construction limits is final under any larger limits.
+        vc = memo.get((e, inp, False), -2)
+        if vc is not None and vc != -2:
+            return vc
+        if not numeric:
+            if vc == -2:
+                vc = compute(False)
+                memo[(e, inp, False)] = vc
+            return vc
+        vn = memo.get((e, inp, True), -2)
+        if vn == -2:
+            vn = compute(True)
+            memo[(e, inp, True)] = vn
+        return vn
+
     def out_u(self, e, x, numeric=True):
-        k = (e, x)
-        v = self.out1.get(k, -2)
-        if v == -2:
-            r = self.sub.apply(e, self.sub.numeral(x), numeric)
-            v = None if r is None else self.sub.decode(r)
-            self.out1[k] = v
-        return v
+        sub = self.sub
+
+        def compute(num):
+            r = sub.apply(e, sub.numeral(x), num)
+            return None if r is None else sub.decode(r)
+
+        return self._read_out(self.out1, e, x, numeric, compute)
 
     def out_b(self, e, xy, numeric=True):
-        k = (e, xy)
-        v = self.out2.get(k, -2)
-        if v == -2:
-            sub = self.sub
-            r = sub.apply(e, sub.numeral(xy[0]), numeric)
-            r = None if r is None else sub.apply(r, sub.numeral(xy[1]), numeric)
-            v = None if r is None else sub.decode(r)
-            self.out2[k] = v
-        return v
+        sub = self.sub
+
+        def compute(num):
+            r = sub.apply(e, sub.numeral(xy[0]), num)
+            r = None if r is None else sub.apply(r, sub.numeral(xy[1]), num)
+            return None if r is None else sub.decode(r)
+
+        return self._read_out(self.out2, e, xy, numeric, compute)
 
     def predict(self, e, pid, inp):
         return self.out_u(e, inp) if self.arity[pid] == 1 else self.out_b(e, inp)
@@ -215,17 +236,15 @@ class Core:
 
     def screen(self, e):
         self.screened.add(e)
-        if self.out_u(e, self.battery[1][0], numeric=False) is not None:
-            self.unary_cap.add(e)
-            arity = 1
-        elif self.out_b(e, self.battery[2][0], numeric=False) is not None:
-            self.binary_cap.add(e)
-            arity = 2
-        else:
-            return
-        for pid in range(self.n):
-            if self.arity[pid] == arity and self.consistent(e, pid):
-                self.cands[pid].append(e)
+        for ar, pids in self.pids_by_arity.items():
+            probe = self.battery[ar][0]
+            out = self.out_u(e, probe, numeric=False) if ar == 1 else self.out_b(e, probe, numeric=False)
+            if out is None:
+                continue
+            (self.unary_cap if ar == 1 else self.binary_cap).add(e)
+            for pid in pids:
+                if self.consistent(e, pid):
+                    self.cands[pid].append(e)
 
     # ---- construction ------------------------------------------------------------
 
@@ -236,6 +255,7 @@ class Core:
         seen = set(lib)
         for e in lib:
             self.size_now[e] = 1
+            self.mask_now[e] = (1 << self.atom_bit[e]) if e in self.atom_bit else 0
         full = 1
         started = 1
         s = 2
@@ -257,6 +277,10 @@ class Core:
                         seen.add(r)
                         self.size_now[r] = s
                         self.parent[r] = (f, a)
+                        mask = self.mask_now[f] | self.mask_now[a]
+                        self.mask_now[r] = mask
+                        if r not in self.first:
+                            self.first[r] = (self.period, s, mask)
                         new.append(r)
                         if r not in self.screened:
                             self.screen(r)
@@ -363,18 +387,26 @@ class Core:
             })
         return newly
 
-    def _add_atom(self, e, meta):
-        if e in self.atom_meta:
-            return False
-        meta = dict(meta)
-        meta["period"] = self.period
-        meta["size_at_promotion"] = self.size_now.get(e)
-        meta["tree"] = self.tree(e)
-        meta["parents"] = sorted({x for x in _flatten(meta["tree"]) if x is not None})
-        self.atom_meta[e] = meta
-        self.library.append(e)
-        self.promotions.append({"period": self.period, "eid": e, "size": meta["size_at_promotion"], "source": meta["source"]})
-        return True
+    def _add_atoms(self, batch):
+        trees = {e: self.tree(e) for e, _ in batch}
+        for e, meta in batch:
+            if e in self.atom_meta:
+                continue
+            first_period, first_size, first_mask = self.first[e]
+            meta = dict(meta)
+            meta.setdefault("pids", [meta["pid"]] if "pid" in meta else [])
+            meta["period"] = self.period
+            meta["size_at_promotion"] = self.size_now.get(e)
+            meta["tree"] = trees[e]
+            meta["parents"] = sorted({x for x in _flatten(trees[e]) if x is not None})
+            meta["first_period"] = first_period
+            meta["first_size"] = first_size
+            meta["first_parents"] = sorted(a for a, bit in self.atom_bit.items() if first_mask >> bit & 1)
+            meta["generation"] = 1 + max((self.atom_meta[b]["generation"] for b in meta["first_parents"]), default=0)
+            self.atom_meta[e] = meta
+            self.atom_bit[e] = len(self.atom_bit)
+            self.library.append(e)
+            self.promotions.append({"period": self.period, "eid": e, "size": meta["size_at_promotion"], "source": meta["source"]})
 
     def dl(self, e):
         v = self._dl.get(e)
@@ -386,9 +418,18 @@ class Core:
 
     def promote(self, newly):
         mode = self.cfg.reuse
-        if mode == "explain":
+        if mode in ("explain", "explain_gen1"):
+            batch = {}
             for pid, e in newly:
-                self._add_atom(e, {"source": "explanation", "pid": pid})
+                if e in self.atom_meta:
+                    self.atom_meta[e]["pids"].append(pid)
+                elif mode == "explain_gen1" and self.first[e][2] != 0:
+                    continue
+                elif e in batch:
+                    batch[e]["pids"].append(pid)
+                else:
+                    batch[e] = {"source": "explanation", "pid": pid, "pids": [pid]}
+            self._add_atoms(list(batch.items()))
             return
         if mode == "none":
             return
@@ -401,16 +442,18 @@ class Core:
                 if e not in self.atom_meta and is_intrinsic_relevant_tool(self.sub.keys[e])
             ]
             pool.sort(key=lambda e: (self.dl(e), e))
-            for e in pool[: len(quota)]:
-                self._add_atom(e, {"source": "intrinsic_dl"})
+            self._add_atoms([(e, {"source": "intrinsic_dl"}) for e in pool[: len(quota)]])
             return
         if mode == "random":
+            chosen = []
             for q in quota:
-                same = [e for e in self.size_now if e not in self.atom_meta and self.size_now[e] == q["size"]]
-                pool = same or [e for e in self.size_now if e not in self.atom_meta]
+                taken = set(chosen)
+                same = [e for e in self.size_now if e not in self.atom_meta and e not in taken and self.size_now[e] == q["size"]]
+                pool = same or [e for e in self.size_now if e not in self.atom_meta and e not in taken]
                 if pool:
                     pool.sort()
-                    self._add_atom(pool[self.rng.randrange(len(pool))], {"source": "random_matched_size"})
+                    chosen.append(pool[self.rng.randrange(len(pool))])
+            self._add_atoms([(e, {"source": "random_matched_size"}) for e in chosen])
             return
         raise ValueError(mode)
 

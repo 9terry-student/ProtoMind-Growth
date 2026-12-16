@@ -7,10 +7,12 @@ import json
 import os
 import statistics
 
+N_WORLDS = 10
 MIN_WINS = 7
 ALPHA = 0.05
 DEPTH_TARGET = 3
 DEPTH_WORLDS = 5
+CONDS = ("full", "noreuse", "intrinsic", "random", "probe_random", "gen1")
 
 
 def load(out_dir):
@@ -36,12 +38,7 @@ def sign_flip_p(diffs):
     return hits / total
 
 
-def paired(docs, seeds, a, b, metric):
-    rows = []
-    for s in seeds:
-        va = metric(docs[(s, a)])
-        vb = metric(docs[(s, b)])
-        rows.append((s, va, vb, va - vb))
+def decide(rows):
     diffs = [r[3] for r in rows]
     wins = sum(1 for d in diffs if d > 0)
     p = sign_flip_p(diffs)
@@ -53,6 +50,26 @@ def paired(docs, seeds, a, b, metric):
         "p_one_sided": p,
         "supported": wins >= MIN_WINS and p <= ALPHA and statistics.mean(diffs) > 0,
     }
+
+
+def paired(docs, seeds, a, b, metric):
+    rows = []
+    for s in seeds:
+        va = metric(docs[(s, a)])
+        vb = metric(docs[(s, b)])
+        rows.append((s, va, vb, va - vb))
+    return decide(rows)
+
+
+def cpu_matched(docs, seeds, control):
+    """full's correct count at the last period whose cumulative Core CPU <= control's total Core CPU."""
+    rows = []
+    for s in seeds:
+        budget_cpu = docs[(s, control)]["core"]["period_logs"][-1]["cpu_sec"]
+        f = cpu_matched_correct(docs[(s, "full")], budget_cpu)
+        c = n_correct(docs[(s, control)])
+        rows.append((s, f, c, f - c))
+    return decide(rows)
 
 
 def n_correct(d):
@@ -82,6 +99,20 @@ def correct_chain_depth(d, flag):
         return memo[a]
 
     return max((depth(a) for a in atoms if ok.get(a)), default=0)
+
+
+def generation_profile(d):
+    """Counts of explanation atoms by provenance generation, all and evaluator-correct."""
+    ok = d["evaluator"]["score"]["atom_correct"]
+    allg, corr = {}, {}
+    for k, m in d["core"]["atoms"].items():
+        if m["source"] != "explanation":
+            continue
+        g = m["generation"]
+        allg[g] = allg.get(g, 0) + 1
+        if ok.get(k):
+            corr[g] = corr.get(g, 0) + 1
+    return {"all": dict(sorted(allg.items())), "correct": dict(sorted(corr.items()))}
 
 
 def correct_by_period(d):
@@ -129,45 +160,42 @@ def analyze(out_dir):
             per[s][c] = {
                 "correct": sc["n_correct_final"],
                 "wrong_final": sc["n_wrong_final"],
+                "unresolved_final": len(sc["unresolved_final"]),
+                "fallback_inputs_final": sc["n_fallback_inputs_final"],
                 "false_establish": sc["n_false_establish_events"],
+                "unresolved_establish": sc["n_unresolved_establish_events"],
                 "retractions": sc["n_retractions"],
                 "library": len(d["core"]["library_order"]),
                 "evals": d["core"]["totals"]["evals"],
+                "allocs": d["core"]["totals"]["allocs"],
                 "observations": d["core"]["totals"]["observations"],
-                "cpu_sec": d["cost"]["total_cpu_sec"],
+                "core_cpu_sec": d["core"]["period_logs"][-1]["cpu_sec"],
+                "total_cpu_sec": d["cost"]["total_cpu_sec"],
                 "correct_levels": sc["correct_levels"],
             }
+            if c in ("full", "gen1"):
+                gens = generation_profile(d)
+                per[s][c]["generations_all"] = gens["all"]
+                per[s][c]["generations_correct"] = gens["correct"]
             if c == "full":
-                per[s][c]["dl_chain_depth"] = correct_chain_depth(d, "dl_necessary")
-                per[s][c]["frontier_chain_depth"] = correct_chain_depth(d, "frontier_necessary")
-    complete = [s for s in seeds if all((s, c) in docs for c in ("full", "noreuse", "intrinsic", "random", "probe_random"))]
-    out = {"seeds": seeds, "complete_seeds": complete, "per_world": per}
+                per[s][c]["single_parent_dl_chain_depth"] = correct_chain_depth(d, "dl_necessary")
+                per[s][c]["single_parent_frontier_chain_depth"] = correct_chain_depth(d, "frontier_necessary")
+    complete = [s for s in seeds if all((s, c) in docs for c in CONDS)]
+    out = {"seeds": seeds, "complete_seeds": complete, "complete_ok": len(complete) == N_WORLDS, "per_world": per}
     if complete:
         out["H1_full_vs_noreuse"] = paired(docs, complete, "full", "noreuse", n_correct)
-        cpu_rows = []
-        for s in complete:
-            budget_cpu = docs[(s, "noreuse")]["core"]["period_logs"][-1]["cpu_sec"]
-            f = cpu_matched_correct(docs[(s, "full")], budget_cpu)
-            cpu_rows.append(f - n_correct(docs[(s, "noreuse")]))
-        out["H1_cpu_matched_robustness"] = {
-            "diffs": cpu_rows,
-            "wins": sum(1 for x in cpu_rows if x > 0),
-            "p_one_sided": sign_flip_p(cpu_rows),
-        }
-        out["correct_by_period"] = {
-            f"{s}_{c}": correct_by_period(docs[(s, c)]) for s in complete
-            for c in ("full", "noreuse", "intrinsic", "random", "probe_random")
-        }
         out["H2a_full_vs_intrinsic"] = paired(docs, complete, "full", "intrinsic", n_correct)
         out["H2b_full_vs_random"] = paired(docs, complete, "full", "random", n_correct)
-        depths = [correct_chain_depth(docs[(s, "full")], "dl_necessary") for s in complete]
-        fdepths = [correct_chain_depth(docs[(s, "full")], "frontier_necessary") for s in complete]
-        out["H3_chain_depth"] = {
-            "dl_depths": depths,
-            "frontier_depths": fdepths,
-            "worlds_dl_depth_ge_target": sum(1 for x in depths if x >= DEPTH_TARGET),
-            "supported": sum(1 for x in depths if x >= DEPTH_TARGET) >= DEPTH_WORLDS,
+        dl_depths = [correct_chain_depth(docs[(s, "full")], "dl_necessary") for s in complete]
+        out["H3a_structural_chain_depth"] = {
+            "dl_depths": dl_depths,
+            "frontier_depths": [correct_chain_depth(docs[(s, "full")], "frontier_necessary") for s in complete],
+            "worlds_depth_ge_target": sum(1 for x in dl_depths if x >= DEPTH_TARGET),
+            "supported": sum(1 for x in dl_depths if x >= DEPTH_TARGET) >= DEPTH_WORLDS,
         }
+        out["H3b_full_vs_gen1"] = paired(docs, complete, "full", "gen1", n_correct)
+        out["cpu_matched_robustness"] = {c: cpu_matched(docs, complete, c) for c in ("noreuse", "intrinsic", "random", "gen1")}
+        out["correct_by_period"] = {f"{s}_{c}": correct_by_period(docs[(s, c)]) for s in complete for c in CONDS}
         out["H4_probe_design"] = {
             "false_establish_random_minus_full": paired(docs, complete, "probe_random", "full", n_false),
             "correct_full_minus_random": paired(docs, complete, "full", "probe_random", n_correct),

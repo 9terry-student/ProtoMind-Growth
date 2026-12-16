@@ -1,20 +1,25 @@
 """EVALUATOR_ONLY scoring for PGC lifetimes. Runs strictly after Core.run() returns.
 
 Correctness uses the independent de Bruijn normaliser in protomind_core.verifier on
-the Core's construction trees expanded to pure {S, K}; the Core's own reducer is not
-consulted. Necessity analysis re-enumerates the library a parent atom was used with,
-minus that atom, inside the finished lifetime's memo.
+the Core's construction trees expanded to pure {S, K}; only inputs it cannot resolve are
+retried with the Core's reducer under larger limits, and those are counted. Necessity
+analysis re-enumerates the library an atom was first constructed with, minus one parent,
+inside the finished lifetime's memo.
 """
 
 import sys
 
+from protomind_core.sk_engine import eval_demand
 from protomind_core.verifier import DB_K, DB_S, VerifyStatus, db_normalize
 
+from .core import church_term, decode_key
 from .world import EVAL_BINARY, EVAL_CAP, EVAL_UNARY, UNARY_DOMAIN, BINARY_DOMAIN
 
 sys.setrecursionlimit(20000)
 MAX_LEAVES = 60000
 DB_LIMITS = dict(max_steps=200000, max_depth=4000, max_ops=40000000)
+FALLBACK_LIMITS = dict(max_steps=300000, max_allocs=3000000, max_visits=12000000,
+                       max_arity=6, max_lambda_depth=12, max_canon_tree=4000)
 
 
 def expand_sk(atoms, tree, memo=None):
@@ -85,9 +90,21 @@ def db_decode(nf):
     return None
 
 
-def check_explanation(phen, db_term):
+def _sk_fallback(sk, inp, arity):
+    if arity == 1:
+        term = (sk, church_term(inp))
+    else:
+        term = ((sk, church_term(inp[0])), church_term(inp[1]))
+    ok, _rsn, ca, _raw, cb, *_ = eval_demand(term, rules=None, need_raw=False, **FALLBACK_LIMITS)
+    return ok, (decode_key((ca, cb)) if ok else None)
+
+
+def check_explanation(phen, sk):
+    """Independent normaliser first; an input it cannot resolve is retried once with the
+    Core's reducer under much larger limits and counted as a fallback route."""
+    db_term = db_of_sk(sk)
     inputs = EVAL_UNARY if phen.arity == 1 else EVAL_BINARY
-    checked = mismatched = unresolved = 0
+    checked = mismatched = unresolved = fallback = 0
     for inp in inputs:
         truth = phen.truth(inp) if phen.arity == 1 else phen.truth(*inp)
         if truth > EVAL_CAP:
@@ -98,12 +115,17 @@ def check_explanation(phen, db_term):
             term = ("a", ("a", db_term, db_numeral(inp[0])), db_numeral(inp[1]))
         st, nf = db_normalize(term, **DB_LIMITS)
         checked += 1
-        if st != VerifyStatus.PROVED:
-            unresolved += 1
-            continue
-        if db_decode(nf) != truth:
+        if st == VerifyStatus.PROVED:
+            value = db_decode(nf)
+        else:
+            resolved, value = _sk_fallback(sk, inp, phen.arity)
+            if not resolved:
+                unresolved += 1
+                continue
+            fallback += 1
+        if value != truth:
             mismatched += 1
-    return {"checked": checked, "mismatched": mismatched, "unresolved": unresolved,
+    return {"checked": checked, "mismatched": mismatched, "unresolved": unresolved, "fallback": fallback,
             "correct": checked > 0 and mismatched == 0 and unresolved == 0}
 
 
@@ -119,9 +141,10 @@ class Scorer:
         if k not in self._cache:
             sk, leaves = expand_sk(self.atoms, tree, self._memo)
             if sk is None:
-                self._cache[k] = {"correct": False, "too_large": True, "leaves": leaves}
+                self._cache[k] = {"correct": False, "too_large": True, "leaves": leaves,
+                                  "checked": 0, "mismatched": 0, "unresolved": 1, "fallback": 0}
             else:
-                res = check_explanation(self.world.phenomena[pid], db_of_sk(sk))
+                res = check_explanation(self.world.phenomena[pid], sk)
                 res["leaves"] = leaves
                 self._cache[k] = res
         return self._cache[k]
@@ -138,23 +161,28 @@ def score_lifetime(world, rec):
     for ev in rec["events"]:
         if ev["type"] == "establish":
             r = sc.score_tree(ev["pid"], ev["tree"])
-            establish_events.append({"pid": ev["pid"], "eid": ev["eid"], "period": ev["period"], "correct": r["correct"]})
+            establish_events.append({"pid": ev["pid"], "eid": ev["eid"], "period": ev["period"],
+                                     "correct": r["correct"], "false": r["mismatched"] > 0})
     correct_final = sorted(f["pid"] for f in final if f["correct"])
-    wrong_final = sorted(f["pid"] for f in final if not f["correct"])
+    wrong_final = sorted(f["pid"] for f in final if f["mismatched"] > 0)
+    unresolved_final = sorted(f["pid"] for f in final if not f["correct"] and f["mismatched"] == 0)
     levels = {p.pid: p.level for p in world.phenomena}
     return {
         "correct_final": correct_final,
         "n_correct_final": len(correct_final),
         "wrong_final": wrong_final,
         "n_wrong_final": len(wrong_final),
+        "unresolved_final": unresolved_final,
+        "n_fallback_inputs_final": sum(f.get("fallback", 0) for f in final),
         "n_establish_events": len(establish_events),
-        "n_false_establish_events": sum(1 for e in establish_events if not e["correct"]),
+        "n_false_establish_events": sum(1 for e in establish_events if e["false"]),
+        "n_unresolved_establish_events": sum(1 for e in establish_events if not e["correct"] and not e["false"]),
         "n_retractions": sum(1 for e in rec["events"] if e["type"] == "retract"),
         "final_detail": final,
         "establish_events": establish_events,
         "correct_levels": sorted(levels[p] if levels[p] is not None else 99 for p in correct_final),
         "atom_correct": {
-            k: sc.score_tree(m["pid"], m["tree"])["correct"]
+            k: any(sc.score_tree(pid, m["tree"])["correct"] for pid in m["pids"])
             for k, m in rec["atoms"].items() if m["source"] == "explanation"
         },
     }
@@ -166,10 +194,11 @@ def _truth_table(phen):
 
 
 def necessity_analysis(world, core, eval_cap=60000):
-    """For each explanation atom a promoted after period q, and each acquired parent b of a's
-    construction, search library(q) minus b for any construction correct on the full probe
-    domain. DL-necessity: none of size <= size(a). Frontier-necessity: none of size <= the
-    period's started enumeration size. A search that exhausts eval_cap is undetermined."""
+    """For each explanation atom a, first constructed in period q with size k from acquired
+    parents P, and each b in P: search library(q) minus b, with the Core's own screening rule,
+    for any construction correct on the full probe domain. DL-necessity: none of size <= k.
+    Frontier-necessity: none of size <= period q's started enumeration size. A search that
+    exhausts eval_cap is undetermined, never necessary."""
     rec_atoms = core.atom_meta
     prim = {e for e, m in rec_atoms.items() if m["source"] == "primitive"}
     logs = {lg["period"]: lg for lg in core.period_logs}
@@ -181,10 +210,10 @@ def necessity_analysis(world, core, eval_cap=60000):
         m = rec_atoms[a]
         if m["source"] != "explanation":
             continue
-        q = m["period"]
+        q = m["first_period"]
         lib_q = [e for e in order if e in prim or rec_atoms[e]["period"] < q]
-        acquired_parents = [b for b in m["parents"] if b not in prim]
-        kappa = m["size_at_promotion"]
+        acquired_parents = list(m["first_parents"])
+        kappa = m["first_size"]
         frontier = max(logs[q]["started_size"], kappa)
         phen = world.phenomena[m["pid"]]
         table = _truth_table(phen)
@@ -202,8 +231,8 @@ def necessity_analysis(world, core, eval_cap=60000):
                 entry.update(frontier_necessary=not f_found and not f_hit,
                              frontier_undetermined=f_hit, frontier_found_size=f_size)
             per_parent[str(b)] = entry
-        results[str(a)] = {"pid": m["pid"], "period": q, "size_at_promotion": kappa,
-                           "frontier": frontier, "parents": per_parent}
+        results[str(a)] = {"pid": m["pid"], "first_period": q, "promotion_period": m["period"],
+                           "first_size": kappa, "frontier": frontier, "parents": per_parent}
 
     def depths(flag):
         memo = {}

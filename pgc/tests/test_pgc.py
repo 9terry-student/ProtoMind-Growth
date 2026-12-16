@@ -1,6 +1,8 @@
 import json
 import unittest
+from unittest import mock
 
+from pgc import evaluate
 from pgc.core import Core, CoreConfig, Substrate, church_term, _SUCC, _B
 from pgc.evaluate import db_decode, db_numeral, db_of_sk, score_lifetime
 from pgc.world import World, WorldInterface
@@ -46,12 +48,54 @@ class SubstrateTests(unittest.TestCase):
                 r = sub.apply(sub.apply(mul, sub.numeral(n), numeric=True), sub.numeral(m), numeric=True)
                 self.assertEqual(sub.decode(r), n * m)
 
+    def test_fallback_counts_a_proved_non_numeral_as_a_mismatch(self):
+        phen = next(p for p in World(4246).phenomena if p.arity == 1)
+        with mock.patch.dict(evaluate.DB_LIMITS, max_steps=0):
+            res = evaluate.check_explanation(phen, "K")
+        self.assertGreater(res["fallback"], 0)
+        self.assertGreater(res["mismatched"], 0)
+        self.assertEqual(res["unresolved"], 0)
+
     def test_independent_normaliser_agrees_on_numerals(self):
         for n in range(8):
             st, nf = db_normalize(db_of_sk(church_term(n)))
             self.assertEqual(st, VerifyStatus.PROVED)
             self.assertEqual(db_decode(nf), n)
             self.assertEqual(db_decode(db_numeral(n)), n)
+
+
+_I = (("S", "K"), "K")
+_T = (("S", ("K", ("S", _I))), "K")
+_C2 = (("S", _B), _I)
+_ADD = ((_B, "S"), (_B, _B))
+
+
+def _compose(f, g):
+    return ((_B, f), g)
+
+
+class ScreeningTests(unittest.TestCase):
+    def _core(self, unary_probe):
+        core = Core(WorldInterface(World(4244)), CoreConfig(seed=4244, **SMALL))
+        core.battery = {1: [unary_probe, 3, 5], 2: [(2, 3), (1, 1), (3, 0)]}
+        return core
+
+    def test_binary_functions_are_binary_candidates_whatever_the_unary_probe(self):
+        for probe in range(7):
+            core = self._core(probe)
+            sub = core.sub
+            for term in (_ADD, _B, _I):
+                e = sub.intern_term(term)
+                core.screen(e)
+                self.assertIn(e, core.binary_cap, (probe, term))
+
+    def test_construction_limit_failure_does_not_mask_numeric_readout(self):
+        core = self._core(2)
+        sub = core.sub
+        plus3 = _compose(_SUCC, _compose(_SUCC, _SUCC))
+        e = sub.intern_term(_compose((_T, _C2), plus3))
+        self.assertIsNone(core.out_u(e, 3, numeric=False))
+        self.assertEqual(core.out_u(e, 3, numeric=True), 64)
 
 
 class BoundaryTests(unittest.TestCase):
@@ -90,6 +134,38 @@ class LifetimeTests(unittest.TestCase):
             for p in rec["promotions"]:
                 got[p["period"]] = got.get(p["period"], 0) + 1
             self.assertEqual(got, per_period, mode)
+
+    def test_acquired_parents_predate_first_construction(self):
+        atoms = self.full["atoms"]
+        explained = [m for m in atoms.values() if m["source"] == "explanation"]
+        self.assertTrue(explained)
+        for m in explained:
+            self.assertLessEqual(m["first_period"], m["period"])
+            for b in m["first_parents"]:
+                self.assertLess(atoms[str(b)]["period"], m["first_period"])
+
+    def test_first_construction_records_the_acquired_atom_it_used(self):
+        core = Core(WorldInterface(self.world), CoreConfig(seed=4243, **SMALL))
+        core.period = 1
+        core.enumerate(400000)
+        atom = max(core.size_now, key=lambda e: (core.size_now[e], e))
+        core._add_atoms([(atom, {"source": "explanation", "pid": 0})])
+        core.period = 2
+        core.enumerate(core.sub.allocs + 200000)
+        built_now = [x for x, (p, s, _m) in core.first.items() if p == 2 and s == 2]
+        self.assertTrue(built_now)
+        core._add_atoms([(built_now[0], {"source": "explanation", "pid": 1})])
+        meta = core.atom_meta[built_now[0]]
+        self.assertEqual(meta["first_parents"], [atom])
+        self.assertEqual(meta["generation"], 2)
+
+    def test_gen1_promotes_only_explanations_first_built_from_primitives(self):
+        rec = Core(WorldInterface(self.world), CoreConfig(seed=4243, reuse="explain_gen1", **SMALL)).run()
+        acquired = [m for m in rec["atoms"].values() if m["source"] != "primitive"]
+        self.assertTrue(acquired)
+        for m in acquired:
+            self.assertEqual(m["first_parents"], [])
+            self.assertEqual(m["generation"], 1)
 
     def test_no_reuse_keeps_only_primitives(self):
         rec = Core(WorldInterface(self.world), CoreConfig(seed=4243, reuse="none", **SMALL)).run()

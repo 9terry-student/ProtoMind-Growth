@@ -16,6 +16,7 @@ CONDITIONS = {
     "intrinsic": dict(reuse="intrinsic", probe_choice="disagree"),
     "random": dict(reuse="random", probe_choice="disagree"),
     "probe_random": dict(reuse="explain", probe_choice="random"),
+    "gen1": dict(reuse="explain_gen1", probe_choice="disagree"),
 }
 YOKED = {"intrinsic", "random"}
 

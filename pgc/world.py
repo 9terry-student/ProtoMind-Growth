@@ -34,6 +34,10 @@ def evaluate(expr, x, y=0):
         return a + b
     if tag == "mul":
         return a * b
+    if b == 0:
+        return 1
+    if b == 1 or a <= 1:
+        return a
     if a > 64 or b > 12:
         return 10 ** 9
     return a ** b
