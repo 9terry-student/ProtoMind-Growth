@@ -48,7 +48,7 @@ The verdicts point at one likely bottleneck (an interpretation, not yet tested b
 
 1. Knowledge-shaped search: make an atom's search cost depend on its measured contribution, and consolidate atoms that never contribute; re-test full vs gen1. Separates "higher-generation knowledge is useless here" from "it is drowned by branching".
 2. Deeper worlds in which first-generation knowledge cannot compensate, to re-test H3b.
-3. Concept invention: every atom is now the explanation of an observed phenomenon; test whether compressing structure shared across established explanations lets the Core form auxiliary concepts no phenomenon names. (The ^ gap itself is not evidence for this: gen1 solved all nine 2^x phenomena with size 4–5 constructions from S, K and explained atoms.)
+3. Concept invention: every atom is now the explanation of an observed phenomenon; test whether compressing structure shared across established explanations lets the Core form auxiliary concepts no phenomenon names. (The ^ gap itself is not evidence for this: gen1 solved all nine 2^x phenomena, eight with size 4–5 constructions from S, K and explained atoms.)
 4. An unending stream of phenomena, to test whether knowledge-construction ability itself improves rather than saturating.
 
 Heterogeneous-foundation fusion is not started.
