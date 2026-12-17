@@ -1,6 +1,14 @@
 # PGC | Resume handoff
 
-## PGC-005 (active)
+## PGC-005 (complete)
+
+- State: registration `b344845` pushed before any confirmatory lifetime. Confirmatory run complete (40/40, exit 0, 106 min wall). Registered analysis `pgc/results/pgc005_analysis.json`: primary I 6–3–1, mean +1.3, one-sided p = 32/1024; mean and p conditions met, ≥ 7 wins not met, so reading 4 "specificity not shown" (insufficient evidence, not equivalence). Report `pgc/RESULTS_PGC005_KO.md`.
+- Independent result audit (`pgc005-result-audit`): 0 mismatches on recomputation from the 40 raw files; no P1/P2; fork reconstructions of 9706, 9708, 9710 confirm the registered optimum split. P3: secondary `dropped_candidates` counts (phenomenon, candidate) pairs, not distinct hypotheses; `own_descendants_retained` includes post-fork atoms built on retained descendants; control use counts direct leaves only (one indirect use). Key caveat: first-construction lineage crosses the halves (7 B atoms descend from A, 14 A atoms from B; 9705: 5 of 6 A atoms descend from B), so the other half is not a lineage-clean non-parent control.
+- Post-hoc (not tests): 44 of 94 targets unidentified in both control arms; of 25 discordant targets 19 favour own-parents-kept; 28 of 31 targets identified without own parents used other or kept parent atoms, 16 used descendants of the withdrawn atoms; remove − control +0.8 / +0.7 (4–6–0 each), same direction as PGC-004; 9703 and 9708 carry 8 of 13 of sum I.
+- CPU ledger PGC-005 final: design 1,577 s, smoke 2,632 s, confirmatory 35,924 s, audit probes 351 s measured; tests and checks ≈ 2,400 s estimated; ≈ 11.9 CPU-h of 14; pre-registration reviewer probes unmeasured (≤ 0.5 CPU-h instructed).
+- Candidate next question, not registered: lineage-closed specificity, i.e. withdraw each parent atom with its acquired first-construction descendants as one unit and form the halves from disjoint closures, with a design-data feasibility check on the existing `pgc/results/pgc005_design/` fork states before any new lifetime.
+
+## PGC-005 (registration record)
 
 - Question and rules: `pgc/registry/PREREGISTRATION_PGC005.md`; registered by the commit that adds that file on branch `research/protomind-pgc-005-specificity-split`. After a shared history to the end of period 2, the acquired parent atoms are split into matched halves A and B (`pgc/evaluate.py` `parent_split`: eight imbalance measures, tolerance 0.35, most targets); four arms withdraw A or B, with size-matched controls or without. Seeds 9701–9710, 40 lifetimes. Single primary I = [B(T_A) − A(T_A)] − [B(T_B) − A(T_B)] on the control arms. Commands in §11.
 - Design data: `pgc/results/pgc005_design/` (`pgc/design_split.py`, seeds 9601–9610, 9351, 9352). Smoke: `pgc/results/pgc005_smoke/` (seed 9351, control arms).
