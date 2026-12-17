@@ -1,6 +1,7 @@
-"""PGC-005 design data (exploratory, no decision role): the Core's state at the fork (end of
-period 2, before period 3 starts) on non-confirmatory hier seeds, summarised for choosing the
-split of parent atoms.
+"""Design data (exploratory, no decision role): the Core's state at the fork (end of period 2,
+before period 3 starts) on non-confirmatory hier seeds, summarised for choosing the split of
+parent atoms (PGC-005) and for the lineage-unit feasibility check (PGC-006, `acquired_meta` and
+`candidates_built_on_acquired`).
 
 Usage: python -m pgc.design_split --seeds 9601-9610,9351,9352 --out pgc/results/pgc005_design
 """
@@ -30,19 +31,27 @@ def fork_state(core, world):
     parents = sorted(set().union(*links.values()))
     bit = {a: 1 << core.atom_bit[a] for a in parents}
     expl = {e for e in core.expl if e is not None}
-    rows = []
+    acquired = [a for a in core.library if core.atom_meta[a]["source"] == "explanation"]
+    bit.update({a: 1 << core.atom_bit[a] for a in acquired})
+    rows, rows_acquired = [], []
     for e in sorted({e for c in core.cands for e in c} - expl):
+        shape = [e, core.size_now[e], tree_depth(core.tree(e))]
         used = [a for a in parents if core.built_on(e, {a}, bit[a])]
         if used:
-            rows.append([e, core.size_now[e], tree_depth(core.tree(e)), used])
+            rows.append(shape + [used])
+        used = [a for a in acquired if core.built_on(e, {a}, bit[a])]
+        if used:
+            rows_acquired.append(shape + [used])
     memo = {}
-    acquired = [a for a in core.library if core.atom_meta[a]["source"] == "explanation"]
     return {
         "links": {str(p): sorted(s) for p, s in links.items()},
         "parents": {str(a): {"size": core.atom_meta[a]["size_at_promotion"], "pids": core.atom_meta[a]["pids"],
                              "ancestors": sorted(ancestors(core, a, memo))} for a in parents},
         "acquired": {str(a): sorted(ancestors(core, a, memo)) for a in acquired},
         "candidates_built_on_parents": rows,
+        "acquired_meta": {str(a): {"size": core.atom_meta[a]["size_at_promotion"],
+                                   "first_parents": core.atom_meta[a].get("first_parents", [])} for a in acquired},
+        "candidates_built_on_acquired": rows_acquired,
         "n_candidates": len({e for c in core.cands for e in c}),
         "library": len(core.library),
         "phenomena": [{"pid": p.pid, "arity": p.arity, "level": p.level, "depth": p.depth,
