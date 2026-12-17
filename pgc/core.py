@@ -635,6 +635,7 @@ class Core:
             if self.intervention is not None and p == self.cfg.fork_period + 1:
                 self.withdraw(self.intervention(self))
             full, started, seen, max_size, budget_stop = self.enumerate(p * self.cfg.allocs_per_period)
+            allocs_after_enumeration = self.sub.allocs
             probes = self.choose_probes()
             kinds = {}
             for pid, kind, inp, where in probes:
@@ -645,6 +646,7 @@ class Core:
             self.period_logs.append({
                 "period": p, "full_cost": full, "started_cost": started, "max_size": max_size,
                 "budget_stop": budget_stop, "seen": seen, "visited": self.visited,
+                "allocs_after_enumeration": allocs_after_enumeration,
                 "order_cpu_sec": round(self.order_cpu, 4),
                 "library": len(self.library), "evals": self.sub.evals, "allocs": self.sub.allocs,
                 "fails": self.sub.fails, "bank": len(self.sub.keys), "probes": kinds,

@@ -8,7 +8,8 @@ from concurrent.futures import ProcessPoolExecutor
 
 from .core import Core, CoreConfig
 from .evaluate import necessity_analysis, parent_atoms, parent_split, score_lifetime
-from .world import World, WorldInterface
+from .inq_pilot import score_wide
+from .world import WIDE_FAMILIES, World, WorldInterface
 
 CONDITIONS = {
     "full": dict(reuse="explain", probe_choice="disagree"),
@@ -61,7 +62,7 @@ def run_one(seed, cond, out_dir, budget, family, necessity):
     core = Core(iface, cfg, intervene if cfg.withdraw != "none" else None)
     rec = core.run()
     core_wall, core_cpu = time.perf_counter() - t0, time.process_time() - c0
-    score = score_lifetime(world, rec)
+    score = score_wide(world, rec) if family in WIDE_FAMILIES else score_lifetime(world, rec)
     nec = necessity_analysis(world, core) if necessity and cfg.reuse == "explain" and cfg.order == "size" else None
     doc = {
         "world_seed": seed,
@@ -97,7 +98,7 @@ def main():
     ap.add_argument("--periods", type=int, default=12)
     ap.add_argument("--allocs-per-period", type=int, default=25000000)
     ap.add_argument("--probes-per-period", type=int, default=8)
-    ap.add_argument("--family", default="flat", choices=("flat", "hier", "hier_ablate"))
+    ap.add_argument("--family", default="flat", choices=("flat", "hier", "hier_ablate") + WIDE_FAMILIES)
     ap.add_argument("--necessity", action="store_true", help="PGC-001 necessity analysis (size order only)")
     args = ap.parse_args()
     if "-" in args.seeds:

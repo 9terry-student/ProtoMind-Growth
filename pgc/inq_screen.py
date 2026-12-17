@@ -1,13 +1,16 @@
-"""Evaluator-side identifiability screen of the iterflip family (INQ-001 design v7, section 10b).
+"""Evaluator-side identifiability screen of a wide-domain family (INQ-001 design v7 section 10b
+for iterflip, design v8 section 10d for parsel).
 
 PROVENANCE: EVALUATOR_ONLY. Uses the generator law, the locked holdout rule and the Core's initial
 battery; runs no Core lifetime. A pass is not evidence that the Core finds the answers: the teacher
 minimum k* is the fewest inputs a teacher who knows the answer would show, not the Core's search cost.
 
-    python -m pgc.inq_screen --save pgc/results/inq001_screen_iterflip.json
+    python -m pgc.inq_screen --family iterflip --save pgc/results/inq001_screen_iterflip.json
+    python -m pgc.inq_screen --family parsel --save pgc/results/inq001_screen_parsel.json
 """
 
 import argparse
+import itertools
 import json
 import math
 import random
@@ -15,16 +18,16 @@ import time
 from collections import defaultdict
 
 from .core import Core, CoreConfig
-from .world import (ITERFLIP_DOMAIN, ITERFLIP_EXTRA, ITERFLIP_MAX_SIZE, ITERFLIP_OPS, LEAVES_BINARY,
-                    LEAVES_UNARY, SUCC_PROB, allowed_inputs, evaluate, iterflip_admissible,
-                    iterflip_draw, locked_inputs)
+from .world import (ITERFLIP_MAX_SIZE, ITERFLIP_OPS, LEAVES_BINARY, LEAVES_UNARY, PARSEL_RANGES,
+                    PARSEL_SELECTORS, PERIODS, SUCC_PROB, WIDE_DOMAIN, WIDE_EXTRA, allowed_inputs,
+                    evaluate, iterflip_admissible, iterflip_draw, locked_inputs, parsel_admissible,
+                    parsel_draw, parsel_expr, phase)
 
 N_PHEN = {1: 24, 2: 8}
 DRAWS = 64
 CHECK_SAMPLES = 200000
 CHECK_MIN_P = 0.001
 CHECK_SIGMAS = 5
-MAX_PERIOD = 4
 CPU_CAP_SEC = 1800
 CRITERIA = {"S1_I0_max": 0.10, "S2_I2_I3_min": 0.50, "S3_I3_I4_max": 0.10, "S5_period_max": 0.25}
 _CFG = CoreConfig()
@@ -35,7 +38,15 @@ def _point(e, inp):
     return evaluate(e, inp) if isinstance(inp, int) else evaluate(e, inp[0], inp[1])
 
 
-def generator_law(arity):
+def parsel_law(arity):
+    """Every parsel expression with its probability: uniform over selectors and coefficients."""
+    selectors = PARSEL_SELECTORS[arity]
+    combos = list(itertools.product(*(range(n) for n in PARSEL_RANGES[arity])))
+    p = 1.0 / (len(selectors) * len(combos))
+    return {parsel_expr(arity, s, c): p for s in selectors for c in combos}
+
+
+def iterflip_law(arity):
     """Exact probability of every expression the iterflip draw can return, by size."""
     leaves = LEAVES_UNARY if arity == 1 else LEAVES_BINARY
     max_size = ITERFLIP_MAX_SIZE[arity]
@@ -58,34 +69,42 @@ def generator_law(arity):
     return law
 
 
-def table_law(arity):
+FAMILIES = {
+    "iterflip": {"design": "INQ-001 v7 section 10b", "law": iterflip_law, "draw": iterflip_draw,
+                 "admissible": iterflip_admissible},
+    "parsel": {"design": "INQ-001 v8 section 10d", "law": parsel_law, "draw": parsel_draw,
+               "admissible": parsel_admissible},
+}
+
+
+def table_law(arity, law):
     """Full tables (observable then extra inputs) with generator probability, before acceptance."""
-    inputs = ITERFLIP_DOMAIN[arity] + ITERFLIP_EXTRA[arity]
+    inputs = WIDE_DOMAIN[arity] + WIDE_EXTRA[arity]
     of_expr = {}
     mass = defaultdict(float)
-    for e, p in generator_law(arity).items():
+    for e, p in law.items():
         t = tuple(_point(e, inp) for inp in inputs)
         of_expr[e] = t
         mass[t] += p
     return of_expr, dict(mass)
 
 
-def accepted(mass, arity, need_itf=True):
-    n_obs = len(ITERFLIP_DOMAIN[arity])
-    keep = {t: p for t, p in mass.items()
-            if iterflip_admissible(t[:n_obs], t[n_obs:], arity, frozenset(), need_itf)}
+def accepted(mass, arity, admissible, strict=True):
+    """strict=False keeps tables that fail only the family-specific acceptance conditions."""
+    n_obs = len(WIDE_DOMAIN[arity])
+    keep = {t: p for t, p in mass.items() if admissible(t[:n_obs], t[n_obs:], arity, frozenset(), strict)}
     z = sum(keep.values())
     return {t: p / z for t, p in keep.items()}, z
 
 
-def generator_check(arity, of_expr, law_acc):
+def generator_check(arity, of_expr, law_acc, draw):
     """Frequencies of accepted tables from the world generator against the exact law."""
     rng = random.Random(("inq-screen-check", arity).__repr__())
     counts = defaultdict(int)
     n = draws = 0
     while n < CHECK_SAMPLES:
         draws += 1
-        t = of_expr[iterflip_draw(rng, arity)]
+        t = of_expr[draw(rng, arity)]
         if t in law_acc:
             counts[t] += 1
             n += 1
@@ -125,19 +144,12 @@ def draw_setting(r):
 def _period_prediction(obs, held, arity):
     """Smallest period (p, or p and q for binary) consistent with obs; None if none or a held
     input's phase is unobserved."""
-    if arity == 1:
-        periods = [(p,) for p in range(1, MAX_PERIOD + 1)]
-        phase = lambda x, pq: x % pq[0]
-    else:
-        periods = sorted(((p, q) for p in range(1, MAX_PERIOD + 1) for q in range(1, MAX_PERIOD + 1)),
-                         key=lambda pq: (pq[0] * pq[1], pq[0]))
-        phase = lambda x, pq: (x[0] % pq[0], x[1] % pq[1])
-    for pq in periods:
+    for per in PERIODS[arity]:
         val = {}
-        if all(val.setdefault(phase(x, pq), v) == v for x, v in obs):
-            if any(phase(x, pq) not in val for x in held):
+        if all(val.setdefault(phase(x, per), v) == v for x, v in obs):
+            if any(phase(x, per) not in val for x in held):
                 return None
-            return tuple(val[phase(x, pq)] for x in held)
+            return tuple(val[phase(x, per)] for x in held)
     return None
 
 
@@ -157,7 +169,7 @@ def _hits(alive, depth, cand, eq, tv):
 
 
 def screen_arity(arity, law_acc, law_ext, locked, allowed, battery):
-    dom = ITERFLIP_DOMAIN[arity]
+    dom = WIDE_DOMAIN[arity]
     n_obs = len(dom)
     pos = {x: i for i, x in enumerate(dom)}
     a_idx = [pos[x] for x in allowed]
@@ -248,18 +260,35 @@ def _summary(rows):
                 "max": max(r[k] for r in rows)} for k in keys}
 
 
+def parsel_theorems_hold(rows):
+    """The values proved in design v8 section 10d before computing (theorems 1-3)."""
+    for r in rows:
+        for a in (1, 2):
+            res = r["by_arity"][a]
+            if res["classes"]["I0"] or res["extrapolation_split"] or res["I0_extended"] or res["period_baseline"]:
+                return False
+        if r["by_arity"][1]["classes"]["I3"] or r["by_arity"][1]["classes"]["I4"]:
+            return False
+    return True
+
+
+THEOREMS = {"parsel": parsel_theorems_hold}
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--family", required=True, choices=sorted(FAMILIES))
     ap.add_argument("--save", required=True)
     args = ap.parse_args()
+    fam = FAMILIES[args.family]
     cpu0 = time.process_time()
     laws, ext, checks, accept_rate = {}, {}, {}, {}
     for a in (1, 2):
-        of_expr, mass = table_law(a)
-        laws[a], accept_rate[a] = accepted(mass, a)
-        ext[a] = {t[:len(ITERFLIP_DOMAIN[a])] for t in accepted(mass, a, need_itf=False)[0]}
-        checks[a] = generator_check(a, of_expr, laws[a])
-    out = {"design": "INQ-001 v7 section 10b", "draws": DRAWS, "criteria": CRITERIA,
+        of_expr, mass = table_law(a, fam["law"](a))
+        laws[a], accept_rate[a] = accepted(mass, a, fam["admissible"])
+        ext[a] = {t[:len(WIDE_DOMAIN[a])] for t in accepted(mass, a, fam["admissible"], strict=False)[0]}
+        checks[a] = generator_check(a, of_expr, laws[a], fam["draw"])
+    out = {"design": fam["design"], "draws": DRAWS, "criteria": CRITERIA,
            "world_probes": WORLD_PROBES, "acceptance_rate": accept_rate,
            "generator_check": checks, "per_draw": [], "stopped_at_cpu_cap": False}
     weight = {a: N_PHEN[a] / sum(N_PHEN.values()) for a in (1, 2)}
@@ -296,8 +325,11 @@ def main():
         "S5": s["period_baseline"]["mean"] <= CRITERIA["S5_period_max"],
     }
     valid = all(checks[a]["passed"] for a in (1, 2)) and not out["stopped_at_cpu_cap"]
+    if args.family in THEOREMS:
+        out["theorems_hold"] = THEOREMS[args.family](rows)
+        valid = valid and out["theorems_hold"]
     out["verdict"] = verdict
-    out["reading"] = ("not read: generator check failed or CPU cap reached" if not valid
+    out["reading"] = ("not read: generator check, CPU cap or a proved value failed" if not valid
                       else "screen passed" if all(verdict.values()) else "screen failed")
     out["cpu_sec"] = round(time.process_time() - cpu0, 1)
     with open(args.save, "w", encoding="utf-8") as fh:

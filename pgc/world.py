@@ -12,7 +12,10 @@ depth 1 replaced by an unrelated filler of the same arity and expression size, s
 roots and the depth >= 2 phenomena are unchanged (same expression, same pid) but the
 first derived rung is gone. "iterflip" (INQ-001 design v7, section 10b) samples like "flat"
 from succ, add, mul and the flip iteration itf(a, b) = flip^a(b), flip(n) = 1 if n = 0 else 0,
-on wider domains, keeping only tables that need itf.
+on wider domains, keeping only tables that need itf. "parsel" (INQ-001 design v8, section 10d)
+draws a parity selection sel(s, p, q) = p if s is even else q between two lines (unary) or
+planes (binary) with uniform coefficients, keeping tables that are neither affine nor periodic.
+Both wide families lock part of the observable domain per world and arity (H_lock).
 """
 
 import random
@@ -29,11 +32,18 @@ BINOPS = ("add", "mul", "pow")
 
 ITERFLIP_OPS = ("add", "mul", "itf")
 ITERFLIP_FREE_OPS = ("add", "mul")
-ITERFLIP_DOMAIN = {1: tuple(range(12)), 2: tuple((x, y) for x in range(6) for y in range(6))}
-ITERFLIP_EXTRA = {1: tuple(range(12, 16)),
+WIDE_DOMAIN = {1: tuple(range(12)), 2: tuple((x, y) for x in range(6) for y in range(6))}
+WIDE_EXTRA = {1: tuple(range(12, 16)),
                   2: tuple((x, y) for x in range(8) for y in range(8) if x >= 6 or y >= 6)}
 ITERFLIP_MAX_SIZE = {1: 7, 2: 6}
-ITERFLIP_LOCKED = {1: 3, 2: 9}
+WIDE_LOCKED = {1: 3, 2: 9}
+WIDE_FAMILIES = ("iterflip", "parsel")
+MAX_PERIOD = 4
+PERIODS = {1: [(p,) for p in range(1, MAX_PERIOD + 1)],
+           2: sorted(((p, q) for p in range(1, MAX_PERIOD + 1) for q in range(1, MAX_PERIOD + 1)),
+                     key=lambda pq: (pq[0] * pq[1], pq[0]))}
+PARSEL_SELECTORS = {1: (("x",),), 2: (("x",), ("y",), ("add", ("x",), ("y",)))}
+PARSEL_RANGES = {1: (4, 4, 12, 12), 2: (2, 2, 8, 2, 2, 8)}
 
 
 def evaluate(expr, x, y=0):
@@ -46,6 +56,8 @@ def evaluate(expr, x, y=0):
         return expr[1]
     if tag == "succ":
         return evaluate(expr[1], x, y) + 1
+    if tag == "sel":
+        return evaluate(expr[2] if evaluate(expr[1], x, y) % 2 == 0 else expr[3], x, y)
     a = evaluate(expr[1], x, y)
     b = evaluate(expr[2], x, y)
     if tag == "add":
@@ -97,8 +109,8 @@ def expr_str(e):
         return str(e[1])
     if tag == "succ":
         return f"succ({expr_str(e[1])})"
-    if tag == "itf":
-        return f"itf({expr_str(e[1])},{expr_str(e[2])})"
+    if tag in ("itf", "sel"):
+        return f"{tag}({','.join(expr_str(a) for a in e[1:])})"
     op = {"add": "+", "mul": "*", "pow": "^"}[tag]
     return f"({expr_str(e[1])}{op}{expr_str(e[2])})"
 
@@ -163,26 +175,79 @@ def iterflip_draw(rng, arity):
     return _sample(rng, rng.randint(1, ITERFLIP_MAX_SIZE[arity]), leaves, ITERFLIP_OPS)
 
 
-def iterflip_admissible(t_obs, t_extra, arity, seen, need_itf=True):
-    """t_obs: table on ITERFLIP_DOMAIN[arity]; t_extra: table on ITERFLIP_EXTRA[arity]."""
-    if not _admissible(t_obs, arity, ITERFLIP_DOMAIN[arity], seen) or max(t_extra) > EVAL_CAP:
+def iterflip_admissible(t_obs, t_extra, arity, seen, strict=True):
+    """t_obs: table on WIDE_DOMAIN[arity]; t_extra: table on WIDE_EXTRA[arity]; strict=False
+    drops the condition that the table needs itf."""
+    if not _admissible(t_obs, arity, WIDE_DOMAIN[arity], seen) or max(t_extra) > EVAL_CAP:
         return False
-    if not need_itf:
+    if not strict:
         return True
-    free = min_levels(arity, ITERFLIP_MAX_SIZE[arity], ITERFLIP_FREE_OPS, ITERFLIP_DOMAIN[arity])
+    free = min_levels(arity, ITERFLIP_MAX_SIZE[arity], ITERFLIP_FREE_OPS, WIDE_DOMAIN[arity])
     return t_obs not in free
 
 
+def phase(inp, period):
+    return inp % period[0] if isinstance(inp, int) else (inp[0] % period[0], inp[1] % period[1])
+
+
+def periodic(t, arity, domain):
+    """True if the table is a function of the phase for some period in PERIODS[arity]."""
+    for per in PERIODS[arity]:
+        val = {}
+        if all(val.setdefault(phase(x, per), v) == v for x, v in zip(domain, t)):
+            return True
+    return False
+
+
+def affine(t, arity, domain):
+    v = dict(zip(domain, t))
+    if arity == 1:
+        return all(v[x] == v[0] + (v[1] - v[0]) * x for x in domain)
+    return all(v[(x, y)] == v[(0, 0)] + (v[(1, 0)] - v[(0, 0)]) * x + (v[(0, 1)] - v[(0, 0)]) * y
+               for (x, y) in domain)
+
+
+def _line(a, b):
+    return ("add", ("mul", ("c", a), ("x",)), ("c", b))
+
+
+def _plane(a, c, b):
+    return ("add", ("add", ("mul", ("c", a), ("x",)), ("mul", ("c", c), ("y",))), ("c", b))
+
+
+def parsel_expr(arity, selector, params):
+    if arity == 1:
+        ae, ao, be, bo = params
+        return ("sel", selector, _line(ae, be), _line(ao, bo))
+    a1, c1, b1, a2, c2, b2 = params
+    return ("sel", selector, _plane(a1, c1, b1), _plane(a2, c2, b2))
+
+
+def parsel_draw(rng, arity):
+    selector = PARSEL_SELECTORS[arity][0] if arity == 1 else rng.choice(PARSEL_SELECTORS[arity])
+    return parsel_expr(arity, selector, [rng.randrange(n) for n in PARSEL_RANGES[arity]])
+
+
+def parsel_admissible(t_obs, t_extra, arity, seen, strict=True):
+    """strict=False drops the conditions that the table is neither affine nor periodic."""
+    if not _admissible(t_obs, arity, WIDE_DOMAIN[arity], seen) or max(t_extra) > EVAL_CAP:
+        return False
+    if not strict:
+        return True
+    dom = WIDE_DOMAIN[arity]
+    return not affine(t_obs, arity, dom) and not periodic(t_obs, arity, dom)
+
+
 def locked_inputs(seed, arity):
-    """H_lock of an iterflip world: the observable inputs of this arity kept from the Core."""
+    """H_lock of a wide-domain world: the observable inputs of this arity kept from the Core."""
     rng = random.Random(("inq-hlock", seed, arity).__repr__())
-    return tuple(sorted(rng.sample(ITERFLIP_DOMAIN[arity], ITERFLIP_LOCKED[arity])))
+    return tuple(sorted(rng.sample(WIDE_DOMAIN[arity], WIDE_LOCKED[arity])))
 
 
 def allowed_inputs(seed, arity):
-    """The Core's probe domain in an iterflip world: observable inputs minus H_lock, in order."""
+    """The Core's probe domain in a wide-domain world: observable inputs minus H_lock, in order."""
     locked = locked_inputs(seed, arity)
-    return tuple(x for x in ITERFLIP_DOMAIN[arity] if x not in locked)
+    return tuple(x for x in WIDE_DOMAIN[arity] if x not in locked)
 
 
 def _derive(rng, arity, unary, binary):
@@ -257,7 +322,10 @@ class World:
                 self._ablate(random.Random(("pgc-world-hier-ablate", seed).__repr__()))
         elif family == "iterflip":
             rng = random.Random(("pgc-world-iterflip", seed).__repr__())
-            self._iterflip(rng, n_unary, n_binary)
+            self._wide(rng, n_unary, n_binary, iterflip_draw, iterflip_admissible)
+        elif family == "parsel":
+            rng = random.Random(("pgc-world-parsel", seed).__repr__())
+            self._wide(rng, n_unary, n_binary, parsel_draw, parsel_admissible)
         else:
             raise ValueError(family)
         order = list(range(len(self.phenomena)))
@@ -285,13 +353,13 @@ class World:
                 self.phenomena.append(Phenomenon(len(self.phenomena), arity, e, t, level))
                 made += 1
 
-    def _iterflip(self, rng, n_unary, n_binary):
+    def _wide(self, rng, n_unary, n_binary, draw, admissible):
         for arity, count in ((1, n_unary), (2, n_binary)):
             seen = set()
             while len(seen) < count:
-                e = iterflip_draw(rng, arity)
-                t = table(e, arity, ITERFLIP_DOMAIN[arity])
-                if not iterflip_admissible(t, table(e, arity, ITERFLIP_EXTRA[arity]), arity, seen):
+                e = draw(rng, arity)
+                t = table(e, arity, WIDE_DOMAIN[arity])
+                if not admissible(t, table(e, arity, WIDE_EXTRA[arity]), arity, seen):
                     continue
                 seen.add(t)
                 self.phenomena.append(Phenomenon(len(self.phenomena), arity, e, t, None))
@@ -368,7 +436,7 @@ class WorldInterface:
         self._world = world
         self.n = len(world.phenomena)
         self.observations = 0
-        if world.family == "iterflip":
+        if world.family in WIDE_FAMILIES:
             self._domains = {a: allowed_inputs(world.seed, a) for a in (1, 2)}
         else:
             self._domains = {1: UNARY_DOMAIN, 2: BINARY_DOMAIN}
@@ -381,6 +449,8 @@ class WorldInterface:
 
     def observe(self, pid, inp):
         p = self._world.phenomena[pid]
+        if inp not in self._domains[p.arity]:
+            raise ValueError(f"input {inp!r} is outside the domain of phenomenon {pid}")
         self.observations += 1
         if p.arity == 1:
             return p.truth(inp)

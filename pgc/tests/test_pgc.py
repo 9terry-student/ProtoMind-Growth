@@ -184,7 +184,7 @@ class OrderTests(unittest.TestCase):
         for lg in rec["period_logs"]:
             lg["full_size"] = lg.pop("full_cost")
             lg["started_size"] = lg.pop("started_cost")
-            for k in ("max_size", "budget_stop", "visited", "order_cpu_sec", "cpu_sec"):
+            for k in ("max_size", "budget_stop", "visited", "order_cpu_sec", "cpu_sec", "allocs_after_enumeration"):
                 lg.pop(k)
         for lg in ref["period_logs"]:
             lg.pop("cpu_sec")
@@ -609,7 +609,7 @@ class HierWorldTests(unittest.TestCase):
             self.assertEqual(len({p.obs_table for p in abl.phenomena}), 32)
 
 
-class IterflipTests(unittest.TestCase):
+class WideWorldTests(unittest.TestCase):
     def test_itf_is_the_church_flip_iteration_the_core_computes(self):
         from pgc.sk_translate import abstract
         from pgc.world import evaluate as world_value
@@ -623,29 +623,115 @@ class IterflipTests(unittest.TestCase):
                 self.assertEqual(sub.decode(r), world_value(("itf", ("x",), ("y",)), a, b))
 
     def test_iterflip_worlds_keep_only_admissible_tables_that_need_itf(self):
-        from pgc.world import ITERFLIP_DOMAIN, ITERFLIP_EXTRA, iterflip_admissible, min_levels, table
+        from pgc.world import WIDE_DOMAIN, WIDE_EXTRA, iterflip_admissible, min_levels, table
         from pgc.world import ITERFLIP_FREE_OPS, ITERFLIP_MAX_SIZE
         for seed in (4242, 4243):
             world = World(seed, family="iterflip")
             self.assertEqual(sorted(p.arity for p in world.phenomena), [1] * 24 + [2] * 8)
             for p in world.phenomena:
-                extra = table(p.expr, p.arity, ITERFLIP_EXTRA[p.arity])
+                extra = table(p.expr, p.arity, WIDE_EXTRA[p.arity])
                 self.assertTrue(iterflip_admissible(p.obs_table, extra, p.arity, frozenset()))
                 free = min_levels(p.arity, ITERFLIP_MAX_SIZE[p.arity], ITERFLIP_FREE_OPS,
-                                  ITERFLIP_DOMAIN[p.arity])
+                                  WIDE_DOMAIN[p.arity])
                 self.assertNotIn(p.obs_table, free)
             for arity in (1, 2):
                 tables = [p.obs_table for p in world.phenomena if p.arity == arity]
                 self.assertEqual(len(set(tables)), len(tables))
 
-    def test_the_core_is_never_offered_a_locked_input(self):
-        from pgc.world import ITERFLIP_DOMAIN, locked_inputs
+    def test_locked_inputs_are_neither_offered_nor_observable(self):
+        from pgc.world import WIDE_DOMAIN, locked_inputs
+        for family in ("iterflip", "parsel"):
+            for seed in (4242, 4243):
+                iface = WorldInterface(World(seed, family=family))
+                for pid in range(iface.n):
+                    arity = iface.arity(pid)
+                    locked = locked_inputs(seed, arity)
+                    self.assertEqual(set(iface.domain(pid)), set(WIDE_DOMAIN[arity]) - set(locked))
+                    with self.assertRaises(ValueError):
+                        iface.observe(pid, locked[0])
+                self.assertEqual(iface.observations, 0)
+
+    def test_sel_is_the_church_parity_selection_the_core_computes(self):
+        from pgc.sk_translate import abstract
+        from pgc.world import evaluate as world_value
+        true, false = "K", ("K", (("S", "K"), "K"))
+        neg = abstract("$b", (("$b", false), true))
+        sel = abstract("$a", abstract("$p", abstract("$q", (((("$a", neg), true), "$p"), "$q"))))
+        sub = Substrate()
+        term = sub.intern_term(sel)
+        for a in range(7):
+            for p, q in ((0, 3), (5, 2), (4, 4)):
+                r = sub.apply(sub.apply(sub.apply(term, sub.numeral(a), numeric=True), sub.numeral(p),
+                                        numeric=True), sub.numeral(q), numeric=True)
+                self.assertEqual(sub.decode(r), world_value(("sel", ("x",), ("c", p), ("c", q)), a))
+
+    def test_holdout_scoring_separates_correct_wrong_and_open_and_counts_locked_observations(self):
+        from pgc.inq_pilot import determined, score_wide
+        from pgc.sk_translate import ADD, abstract
+        from pgc.world import allowed_inputs, locked_inputs
+        world = World(4242, family="parsel")
+        unary = [p for p in world.phenomena if p.arity == 1][:3]
+        true, false = "K", ("K", (("S", "K"), "K"))
+        neg = abstract("$b", (("$b", false), true))
+
+        def line(e):
+            return ((ADD, ((_B, church_term(e[1][1][1])), "$x")), church_term(e[2][1]))
+
+        def term(p, swap=False):
+            even, odd = line(p.expr[2]), line(p.expr[3])
+            if swap:
+                even, odd = odd, even
+            return abstract("$x", (((("$x", neg), true), even), odd))
+
+        def tree(t):
+            return {"K": 0, "S": 1}[t] if isinstance(t, str) else [tree(t[0]), tree(t[1])]
+
+        allowed, locked = allowed_inputs(4242, 1), locked_inputs(4242, 1)
+
+        def entry(p, status, sk, extra=()):
+            return {"pid": p.pid, "status": status, "explanation_tree": tree(sk) if sk else None,
+                    "observations": [[x, p.truth(x)] for x in allowed[:4] + tuple(extra)]}
+
+        rec = {"atoms": {"0": {"source": "primitive", "label": "K"}, "1": {"source": "primitive", "label": "S"}},
+               "events": [],
+               "phenomena": [entry(unary[0], "established", term(unary[0])),
+                             entry(unary[1], "established", term(unary[1], swap=True)),
+                             entry(unary[2], "open", None, extra=(locked[0],))]}
+        score = score_wide(world, rec)
+        self.assertEqual([r["class"] for r in score["phenomena"]], ["C_lock", "F_lock", "U"])
+        self.assertEqual(score["outside_allowed_observations"], 1)
+        p = unary[0]
+        self.assertTrue(determined("parsel", 1, {x: p.truth(x) for x in allowed}, locked))
+        self.assertFalse(determined("parsel", 1, {}, locked))
+
+    def test_parsel_draws_coefficients_in_the_registered_order(self):
+        import random as _random
+        from pgc.world import PARSEL_SELECTORS, parsel_draw
+        line = lambda a, b: ("add", ("mul", ("c", a), ("x",)), ("c", b))
+        plane = lambda a, c, b: ("add", ("add", ("mul", ("c", a), ("x",)), ("mul", ("c", c), ("y",))), ("c", b))
+        for seed in range(20):
+            spec = _random.Random(seed)
+            ae, ao, be, bo = spec.randrange(4), spec.randrange(4), spec.randrange(12), spec.randrange(12)
+            self.assertEqual(parsel_draw(_random.Random(seed), 1), ("sel", ("x",), line(ae, be), line(ao, bo)))
+            spec = _random.Random(seed)
+            s = spec.choice(PARSEL_SELECTORS[2])
+            a1, c1, b1, a2, c2, b2 = (spec.randrange(n) for n in (2, 2, 8, 2, 2, 8))
+            self.assertEqual(parsel_draw(_random.Random(seed), 2), ("sel", s, plane(a1, c1, b1), plane(a2, c2, b2)))
+
+    def test_parsel_worlds_keep_only_tables_that_are_neither_affine_nor_periodic(self):
+        from pgc.world import WIDE_DOMAIN, WIDE_EXTRA, affine, parsel_admissible, periodic, table
         for seed in (4242, 4243):
-            iface = WorldInterface(World(seed, family="iterflip"))
-            for pid in range(iface.n):
-                arity = iface.arity(pid)
-                locked = locked_inputs(seed, arity)
-                self.assertEqual(set(iface.domain(pid)), set(ITERFLIP_DOMAIN[arity]) - set(locked))
+            world = World(seed, family="parsel")
+            self.assertEqual(sorted(p.arity for p in world.phenomena), [1] * 24 + [2] * 8)
+            for p in world.phenomena:
+                dom = WIDE_DOMAIN[p.arity]
+                extra = table(p.expr, p.arity, WIDE_EXTRA[p.arity])
+                self.assertTrue(parsel_admissible(p.obs_table, extra, p.arity, frozenset()))
+                self.assertFalse(affine(p.obs_table, p.arity, dom))
+                self.assertFalse(periodic(p.obs_table, p.arity, dom))
+            for arity in (1, 2):
+                tables = [p.obs_table for p in world.phenomena if p.arity == arity]
+                self.assertEqual(len(set(tables)), len(tables))
 
     def test_teacher_minimum_equals_exhaustive_search(self):
         import itertools

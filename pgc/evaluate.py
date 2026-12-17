@@ -100,11 +100,13 @@ def _sk_fallback(sk, inp, arity):
     return ok, (decode_key((ca, cb)) if ok else None)
 
 
-def check_explanation(phen, sk):
+def check_explanation(phen, sk, inputs=None):
     """Independent normaliser first; an input it cannot resolve is retried once with the
-    Core's reducer under much larger limits and counted as a fallback route."""
+    Core's reducer under much larger limits and counted as a fallback route. `inputs`
+    defaults to the evaluation inputs of the flat domains."""
     db_term = db_of_sk(sk)
-    inputs = EVAL_UNARY if phen.arity == 1 else EVAL_BINARY
+    if inputs is None:
+        inputs = EVAL_UNARY if phen.arity == 1 else EVAL_BINARY
     checked = mismatched = unresolved = fallback = 0
     for inp in inputs:
         truth = phen.truth(inp) if phen.arity == 1 else phen.truth(*inp)
