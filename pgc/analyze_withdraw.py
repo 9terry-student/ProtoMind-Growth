@@ -53,9 +53,13 @@ def leaves(t):
     return [t]
 
 
-def eligible_correct_using(d, atoms):
+def correct_using(d, pids, atoms):
     trees = final_trees(d)
-    return sum(1 for p in eligible(d) & correct(d) if set(leaves(trees[p])) & atoms)
+    return sum(1 for p in set(pids) & correct(d) if set(leaves(trees[p])) & atoms)
+
+
+def eligible_correct_using(d, atoms):
+    return correct_using(d, eligible(d), atoms)
 
 
 def descendants(d, roots):
@@ -73,19 +77,18 @@ def descendants(d, roots):
     return {int(a) for a, m in atoms.items() if m["source"] == "explanation" and int(a) not in roots and hit(int(a))}
 
 
-def history_identical(docs, s):
-    """Every arm shares the keep arm's record up to the fork: the same per-period logs (CPU
-    excluded), the same events and the same eligible set."""
-    k = docs[(s, ARMS[0])]["evaluator"]["intervention"]["fork_period"]
+def history_identical(docs, s, arms=ARMS):
+    """Every arm shares the first arm's record up to the fork: the same per-period logs (CPU
+    excluded), the same events and the same intervention selection."""
+    k = docs[(s, arms[0])]["evaluator"]["intervention"]["fork_period"]
 
     def view(d):
-        iv = d["evaluator"]["intervention"]
-        return (iv["fork_period"], iv["parent_atoms"], iv["eligible"],
+        return (d["evaluator"]["intervention"],
                 [{x: lg[x] for x in HISTORY_KEYS} for lg in d["core"]["period_logs"][:k]],
                 [ev for ev in d["core"]["events"] if ev["period"] <= k])
 
-    ref = view(docs[(s, ARMS[0])])
-    return all(view(docs[(s, a)]) == ref for a in ARMS[1:])
+    ref = view(docs[(s, arms[0])])
+    return all(view(docs[(s, a)]) == ref for a in arms[1:])
 
 
 def at_floor(sum_keep, n_worlds):

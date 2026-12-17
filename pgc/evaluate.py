@@ -7,13 +7,14 @@ analysis re-enumerates the library an atom was first constructed with, minus one
 inside the finished lifetime's memo.
 """
 
+import itertools
 import sys
 
 from protomind_core.sk_engine import eval_demand
 from protomind_core.verifier import DB_K, DB_S, VerifyStatus, db_normalize
 
 from .core import church_term, decode_key
-from .world import EVAL_BINARY, EVAL_CAP, EVAL_UNARY, UNARY_DOMAIN, BINARY_DOMAIN
+from .world import EVAL_BINARY, EVAL_CAP, EVAL_UNARY, HIER_LEVEL_HORIZON, UNARY_DOMAIN, BINARY_DOMAIN
 
 sys.setrecursionlimit(20000)
 MAX_LEAVES = 60000
@@ -188,23 +189,108 @@ def score_lifetime(world, rec):
     }
 
 
-def parent_atoms(world, core):
-    """Experimenter-side selection for the withdrawal intervention (uses the evaluator-only
-    derivation graph): open derived phenomena with at least one established parent whose
-    current explanation is an acquired library atom ("eligible"), and those parent atoms."""
+def parent_links(world, core):
+    """Experimenter-side (uses the evaluator-only derivation graph): for each open derived
+    phenomenon, the acquired library atoms that currently explain its established parents;
+    phenomena with none are omitted."""
     lib = set(core.library)
     by_parent = {q: core.expl[q] for q in range(core.n)
                  if core.status[q] == "established" and core.expl[q] in lib
                  and core.atom_meta[core.expl[q]]["source"] == "explanation"}
-    eligible, atoms = [], set()
+    links = {}
     for p in world.phenomena:
         if not p.parents or core.status[p.pid] == "established":
             continue
         hit = {by_parent[q.pid] for q in p.parents if q.pid in by_parent}
         if hit:
-            eligible.append(p.pid)
-            atoms |= hit
-    return sorted(eligible), atoms
+            links[p.pid] = hit
+    return links
+
+
+def parent_atoms(world, core):
+    """PGC-004 selection: open derived phenomena with a parent link ("eligible") and all their
+    parent atoms."""
+    links = parent_links(world, core)
+    return sorted(links), set().union(*links.values())
+
+
+SPLIT_TOLERANCE = 0.35
+
+
+def tree_depth(t):
+    return 1 + max(tree_depth(x) for x in t) if isinstance(t, list) else 0
+
+
+def _rel(x, y):
+    m = max(x, y)
+    return abs(x - y) / m if m else 0.0
+
+
+def _mean(xs):
+    return sum(xs) / len(xs) if xs else 0.0
+
+
+def parent_split(world, core, tolerance=SPLIT_TOLERANCE):
+    """PGC-005 experimenter-side split (uses the evaluator-only derivation graph and levels).
+    Every parent atom goes to half A, half B or neither; targets_A (targets_B) are the open
+    derived phenomena all of whose parent links lie in A (B). Among assignments with both target
+    groups non-empty, take the most targets whose largest relative imbalance over eight measures
+    is at most `tolerance`; if none is, the smallest largest imbalance ("fallback"). Remaining
+    ties go to the smaller (A, B) in sorted atom order; A always holds the smallest atom of A | B."""
+    links = parent_links(world, core)
+    parents = sorted(set().union(*links.values()))
+    idx = {a: i for i, a in enumerate(parents)}
+    link_mask = {p: sum(1 << idx[a] for a in s) for p, s in links.items()}
+    expl = {e for e in core.expl if e is not None}
+    hyps = []
+    for e in sorted({e for c in core.cands for e in c} - expl):
+        m = sum(1 << idx[a] for a in parents if core.built_on(e, {a}, 1 << core.atom_bit[a]))
+        if m:
+            hyps.append((m, core.size_now[e], tree_depth(core.tree(e))))
+    size = [core.atom_meta[a]["size_at_promotion"] for a in parents]
+
+    def level(p):
+        ph = world.phenomena[p]
+        return ph.level if ph.level is not None else HIER_LEVEL_HORIZON[ph.arity] + 1
+
+    best = None
+    for assign in itertools.product((0, 1, 2), repeat=len(parents)):
+        am = sum(1 << i for i, g in enumerate(assign) if g == 1)
+        bm = sum(1 << i for i, g in enumerate(assign) if g == 2)
+        if not am or not bm or (am & -am) > (bm & -bm):
+            continue
+        ta = sorted(p for p, m in link_mask.items() if m & ~am == 0)
+        tb = sorted(p for p, m in link_mask.items() if m & ~bm == 0)
+        if not ta or not tb:
+            continue
+        a_atoms = [parents[i] for i in range(len(parents)) if am >> i & 1]
+        b_atoms = [parents[i] for i in range(len(parents)) if bm >> i & 1]
+        ha = [h for h in hyps if h[0] & am]
+        hb = [h for h in hyps if h[0] & bm]
+        imbalance = {
+            "atoms": _rel(len(a_atoms), len(b_atoms)),
+            "atom_size": _rel(sum(size[idx[a]] for a in a_atoms), sum(size[idx[a]] for a in b_atoms)),
+            "hypotheses": _rel(len(ha), len(hb)),
+            "hypothesis_size": _rel(_mean([h[1] for h in ha]), _mean([h[1] for h in hb])),
+            "hypothesis_depth": _rel(_mean([h[2] for h in ha]), _mean([h[2] for h in hb])),
+            "targets": _rel(len(ta), len(tb)),
+            "target_level": _rel(_mean([level(p) for p in ta]), _mean([level(p) for p in tb])),
+            "target_depth": _rel(_mean([world.phenomena[p].depth for p in ta]),
+                                 _mean([world.phenomena[p].depth for p in tb])),
+        }
+        worst = max(imbalance.values())
+        n = len(ta) + len(tb)
+        key = ((0, -n, worst) if worst <= tolerance else (1, worst, -n)) + (a_atoms, b_atoms)
+        if best is None or key < best[0]:
+            best = (key, {"A": a_atoms, "B": b_atoms, "targets_A": ta, "targets_B": tb,
+                          "hypotheses_A": len(ha), "hypotheses_B": len(hb), "imbalance": imbalance,
+                          "fallback": worst > tolerance})
+    split = best[1] if best else {"A": [], "B": [], "targets_A": [], "targets_B": [],
+                                  "hypotheses_A": 0, "hypotheses_B": 0, "imbalance": None, "fallback": None}
+    scored = set(split["targets_A"]) | set(split["targets_B"])
+    return {"tolerance": tolerance, "parent_links": {str(p): sorted(s) for p, s in sorted(links.items())},
+            "parent_atoms": parents, "kept": [a for a in parents if a not in split["A"] and a not in split["B"]],
+            "unscored": sorted(set(links) - scored), "no_split": best is None, **split}
 
 
 def _truth_table(phen):

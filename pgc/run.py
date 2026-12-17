@@ -7,7 +7,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 
 from .core import Core, CoreConfig
-from .evaluate import necessity_analysis, parent_atoms, score_lifetime
+from .evaluate import necessity_analysis, parent_atoms, parent_split, score_lifetime
 from .world import World, WorldInterface
 
 CONDITIONS = {
@@ -22,8 +22,13 @@ CONDITIONS = {
     "full_keep": dict(reuse="explain", probe_choice="disagree", fork_period=2, withdraw="keep"),
     "full_control": dict(reuse="explain", probe_choice="disagree", fork_period=2, withdraw="control"),
     "full_remove": dict(reuse="explain", probe_choice="disagree", fork_period=2, withdraw="remove"),
+    "split_a_control": dict(reuse="explain", probe_choice="disagree", fork_period=2, withdraw="control"),
+    "split_b_control": dict(reuse="explain", probe_choice="disagree", fork_period=2, withdraw="control"),
+    "split_a_remove": dict(reuse="explain", probe_choice="disagree", fork_period=2, withdraw="remove"),
+    "split_b_remove": dict(reuse="explain", probe_choice="disagree", fork_period=2, withdraw="remove"),
 }
 YOKED = {"intrinsic", "random"}
+SPLIT_HALF = {"split_a_control": "A", "split_b_control": "B", "split_a_remove": "A", "split_b_remove": "B"}
 
 
 def out_path(out_dir, seed, cond):
@@ -44,6 +49,10 @@ def run_one(seed, cond, out_dir, budget, family, necessity):
     selection = {}
 
     def intervene(core):
+        if cond in SPLIT_HALF:
+            split = parent_split(world, core)
+            selection.update(fork_period=cfg.fork_period, **split)
+            return set(split[SPLIT_HALF[cond]])
         eligible, atoms = parent_atoms(world, core)
         selection.update(fork_period=cfg.fork_period, eligible=eligible, parent_atoms=sorted(atoms))
         return atoms

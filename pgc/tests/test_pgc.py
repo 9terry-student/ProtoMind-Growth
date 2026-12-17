@@ -335,6 +335,161 @@ class WithdrawTests(unittest.TestCase):
         self.assertTrue(registered_reading(False, False, True).startswith("parent knowledge needed"))
 
 
+class SplitTests(unittest.TestCase):
+    """PGC-005 end-to-end on a small budget: four arms share the history to the fork and the
+    same split; each withdraws its own half."""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        from pgc.analyze_split import ARMS
+        from pgc.run import run_one
+        cls.dir = tempfile.mkdtemp()
+        budget = dict(periods=4, allocs_per_period=1500000, probes_per_period=8)
+        cls.docs = {}
+        for arm in ARMS:
+            path, _ = run_one(4245, arm, cls.dir, budget, "hier", False)
+            with open(path, encoding="utf-8") as fh:
+                cls.docs[arm] = json.load(fh)
+
+    def test_arms_share_history_and_withdraw_their_own_half(self):
+        from pgc.analyze_split import ARMS, HALF
+        from pgc.analyze_withdraw import history_identical
+        self.assertTrue(history_identical({(1, a): self.docs[a] for a in ARMS}, 1, ARMS))
+        for arm in ARMS:
+            core = self.docs[arm]["core"]
+            sp = self.docs[arm]["evaluator"]["intervention"]
+            (wd,) = [ev for ev in core["events"] if ev["type"] == "withdraw"]
+            self.assertEqual(sorted(wd["atoms"]), sorted(sp[HALF[arm]]))
+            other = "B" if HALF[arm] == "A" else "A"
+            self.assertTrue(set(sp[other]) <= set(core["library_order"]))
+            self.assertEqual(len(wd["controls"]), len(sp[HALF[arm]]) if arm.endswith("control") else 0)
+
+    def test_split_groups_lie_inside_their_half_and_meet_the_tolerance(self):
+        sp = self.docs["split_a_control"]["evaluator"]["intervention"]
+        a, b, kept = set(sp["A"]), set(sp["B"]), set(sp["kept"])
+        self.assertFalse(sp["no_split"])
+        self.assertTrue(a and b and not a & b)
+        self.assertEqual(a | b | kept, set(sp["parent_atoms"]))
+        self.assertEqual(min(a | b), min(a))
+        links = {int(p): set(v) for p, v in sp["parent_links"].items()}
+        self.assertEqual(set(sp["targets_A"]), {p for p, s in links.items() if s <= a})
+        self.assertEqual(set(sp["targets_B"]), {p for p, s in links.items() if s <= b})
+        self.assertTrue(sp["fallback"] or max(sp["imbalance"].values()) <= sp["tolerance"])
+
+    @staticmethod
+    def _fork(sizes, children):
+        """A fork state with established parents 1..k explained by acquired atoms 100+i of the
+        given promotion sizes, open children with the given parent pids, and no candidates."""
+        from types import SimpleNamespace
+        from pgc.world import Phenomenon
+        n = 20
+        ph = [Phenomenon(i, 1, ("x",), (i,), 4, (), 0) for i in range(n)]
+        for c, parents in children.items():
+            ph[c].parents = tuple(ph[q] for q in parents)
+            ph[c].depth = 1
+        atoms = {100 + i: {"source": "explanation", "size_at_promotion": s} for i, s in enumerate(sizes, 1)}
+        status = ["open"] * n
+        expl = [None] * n
+        for i in range(1, len(sizes) + 1):
+            status[i], expl[i] = "established", 100 + i
+        core = SimpleNamespace(library=[0, 1] + list(atoms), n=n, status=status, expl=expl, atom_meta=atoms,
+                               cands=[[] for _ in range(n)])
+        return SimpleNamespace(phenomena=ph), core
+
+    def test_split_takes_the_most_targets_within_tolerance(self):
+        from pgc.evaluate import parent_split
+        world, core = self._fork([5, 5, 5, 5], {10: [1], 11: [2], 12: [3], 13: [4], 14: [1, 3]})
+        sp = parent_split(world, core)
+        # {101,103} vs {102,104}: targets 3 vs 2 (imbalance 1/3); any split covering child 14
+        # needs 101 and 103 together, and a 3-vs-1 split of atoms has imbalance 2/3
+        self.assertEqual((sp["A"], sp["B"]), ([101, 103], [102, 104]))
+        self.assertEqual((sp["targets_A"], sp["targets_B"], sp["unscored"]), ([10, 12, 14], [11, 13], []))
+        self.assertFalse(sp["fallback"])
+        self.assertAlmostEqual(max(sp["imbalance"].values()), 1 / 3)
+
+    def test_split_falls_back_or_reports_no_split(self):
+        from pgc.evaluate import parent_split
+        world, core = self._fork([1, 10], {10: [1], 11: [2]})
+        sp = parent_split(world, core)
+        self.assertTrue(sp["fallback"])
+        self.assertAlmostEqual(sp["imbalance"]["atom_size"], 0.9)
+        world, core = self._fork([5], {10: [1]})
+        sp = parent_split(world, core)
+        self.assertTrue(sp["no_split"])
+        self.assertEqual((sp["A"], sp["B"], sp["targets_A"]), ([], [], []))
+
+    def test_analysis_reads_specificity_from_the_arms(self):
+        import copy
+        import tempfile
+        from pgc.analyze_split import ARMS, HALF, analyze
+        from pgc.analyze_withdraw import final_trees
+        sp = self.docs["split_a_control"]["evaluator"]["intervention"]
+        ta, tb = set(sp["targets_A"]), set(sp["targets_B"])
+
+        def write(identified):
+            d = tempfile.mkdtemp()
+            for seed in range(1, 11):
+                for arm in ARMS:
+                    doc = copy.deepcopy(self.docs[arm])
+                    doc["world_seed"] = seed
+                    got = sorted(identified(HALF[arm]))
+                    established = final_trees(doc)
+                    # a correct final explanation is an established one; add it after the fork
+                    doc["core"]["events"] += [{"type": "establish", "period": 4, "pid": p, "eid": 0, "tree": 0}
+                                              for p in got if p not in established]
+                    doc["evaluator"]["score"]["correct_final"] = got
+                    doc["evaluator"]["score"]["n_correct_final"] = len(got)
+                    with open(os.path.join(d, f"{seed}_{arm}.json"), "w", encoding="utf-8") as fh:
+                        json.dump(doc, fh)
+            return analyze(d)
+
+        # each arm identifies the targets of the half it kept: the loss falls only on the withdrawn half's children
+        out = write(lambda half: tb if half == "A" else ta)
+        self.assertEqual((out["H_specificity"]["wins"], out["H_specificity"]["mean_diff"]), (10, len(ta) + len(tb)))
+        self.assertTrue(out["registered_reading"].startswith("specific"))
+        # each arm identifies only the withdrawn half's children: nothing with its own parents kept
+        out = write(lambda half: ta if half == "A" else tb)
+        self.assertEqual(out["H_specificity"]["mean_diff"], -(len(ta) + len(tb)))
+        self.assertTrue(out["registered_reading"].startswith("inconclusive at floor"))
+        # both arms identify the same children: no difference
+        out = write(lambda half: ta)
+        self.assertEqual((out["H_specificity"]["ties"], out["floor"], out["ceiling"]), (10, False, False))
+        self.assertTrue(out["registered_reading"].startswith("specificity not shown"))
+
+    def test_specificity_contrast_counts_own_minus_other_withdrawal_loss(self):
+        from pgc.analyze_split import target_difference
+
+        def doc(correct):
+            return {"evaluator": {"intervention": {"targets_A": [1, 2], "targets_B": [3, 4]},
+                                  "score": {"correct_final": correct}}}
+        # withdrawing A loses both A-targets; withdrawing B loses one B-target
+        arm_a, arm_b = doc([3, 4]), doc([1, 2, 3])
+        self.assertEqual(target_difference(arm_b) - target_difference(arm_a), (2 - 0) - (1 - 2))
+
+    def test_analysis_stops_when_a_world_lacks_an_arm(self):
+        import tempfile
+        from pgc.analyze_split import ARMS, analyze
+        d = tempfile.mkdtemp()
+        for seed, arms in ((1, ARMS), (2, ARMS[:3])):
+            for a in arms:
+                with open(os.path.join(d, f"{seed}_{a}.json"), "w", encoding="utf-8") as fh:
+                    json.dump(dict(self.docs[a], world_seed=seed), fh)
+        out = analyze(d)
+        self.assertEqual(out["incomplete_seeds"], [2])
+        self.assertNotIn("H_specificity", out)
+
+    def test_floor_then_ceiling_then_primary(self):
+        from pgc.analyze_split import at_ceiling, at_floor, registered_reading
+        self.assertTrue(at_floor(9, 10))
+        self.assertFalse(at_floor(10, 10))
+        self.assertTrue(at_ceiling(90, 90, 100))
+        self.assertFalse(at_ceiling(90, 89, 100))
+        self.assertTrue(registered_reading(True, True, True).startswith("inconclusive at floor"))
+        self.assertTrue(registered_reading(False, True, True).startswith("inconclusive at ceiling"))
+        self.assertTrue(registered_reading(False, False, True).startswith("specific"))
+
+
 class SteppingAnalysisTests(unittest.TestCase):
     def test_holm_fails_both_when_the_smaller_p_misses_half_alpha(self):
         from pgc.analyze_stepping import holm

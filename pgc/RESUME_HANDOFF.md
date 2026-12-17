@@ -1,6 +1,14 @@
 # PGC | Resume handoff
 
-## PGC-004 (active)
+## PGC-005 (active)
+
+- Question and rules: `pgc/registry/PREREGISTRATION_PGC005.md`; registered by the commit that adds that file on branch `research/protomind-pgc-005-specificity-split`. After a shared history to the end of period 2, the acquired parent atoms are split into matched halves A and B (`pgc/evaluate.py` `parent_split`: eight imbalance measures, tolerance 0.35, most targets); four arms withdraw A or B, with size-matched controls or without. Seeds 9701–9710, 40 lifetimes. Single primary I = [B(T_A) − A(T_A)] − [B(T_B) − A(T_B)] on the control arms. Commands in §11.
+- Design data: `pgc/results/pgc005_design/` (`pgc/design_split.py`, seeds 9601–9610, 9351, 9352). Smoke: `pgc/results/pgc005_smoke/` (seed 9351, control arms).
+- Code review: one round with 2 P2 (secondary "unscored" definition, missing end-to-end and hand-derived tests), both fixed.
+- CPU ledger PGC-005 (cap 14 CPU-h incl. 0.75 reviewer reserve): design data 1,577 s and smoke 2,632 s measured; tests, identity checks, exploratory split computations ≈ 2,400 s (estimate).
+- PGC-004 report narrowed on the owner reviewer's evaluation (`c32c106`): bundle of atom + pre-built hypotheses; usage is not necessity; controls not assumed harmless; post-hoc matching is supporting evidence. Drive keeps the original and a corrected copy.
+
+## PGC-004 (complete, `c32c106`)
 
 - Question and rules: `pgc/registry/PREREGISTRATION_PGC004.md`; registered by the commit that adds that file on branch `research/protomind-pgc-004-parent-atom-withdrawal`. One shared history to the end of period 2, then three arms: `full_keep` (unchanged), `full_control` (parent atoms of open derived phenomena withdrawn, hypotheses built on them dropped, size-matched controls added), `full_remove` (withdrawn without controls). Seeds 9601–9610, 30 lifetimes; single primary contrast keep − control on eligible phenomena identified. Commands in §11.
 - Code review: FAIL then PASS (2 P1, 2 P2, 1 P3 fixed with regression tests; the screened-lockout test fails on a copy with the defect restored). A full-budget smoke started on the defective code was cancelled; its two finished files are kept in `pgc/results/pgc004_smoke_prefix_defective/`. Smoke on the fixed code: `pgc/results/pgc004_smoke/` (seed 9352).

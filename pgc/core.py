@@ -538,6 +538,14 @@ class Core:
                 excluded.add(e)
         return chosen
 
+    def recorded_mask(self, e):
+        """Atom bits of the term's last and first recorded constructions."""
+        return self.mask_now.get(e, 0) | self.first.get(e, (0, 0, 0))[2]
+
+    def built_on(self, e, atoms, mask):
+        """Whether term e's recorded construction uses an atom of `atoms` (whose bits are `mask`)."""
+        return bool(self.recorded_mask(e) & mask) or bool(atoms & set(_flatten(self.tree(e))))
+
     def withdraw(self, atoms):
         """Remove acquired atoms from the library for all later construction, and drop every
         candidate hypothesis built on them unless it is a current explanation; a dropped
@@ -551,19 +559,13 @@ class Core:
         if self.cfg.withdraw not in ("control", "remove"):
             raise ValueError(self.cfg.withdraw)
         gone = set(atoms)
+        mask = 0
         for a in atoms:
-            self.gone_mask |= 1 << self.atom_bit[a]
-        no_record = (0, 0, 0)
-
-        def masked(e):
-            return bool((self.mask_now.get(e, 0) | self.first.get(e, no_record)[2]) & self.gone_mask)
-
-        def built_on_gone(e):
-            return masked(e) or bool(gone & set(_flatten(self.tree(e))))
-
+            mask |= 1 << self.atom_bit[a]
+        self.gone_mask |= mask
         explanations = {e for e in self.expl if e is not None}
         grounded = {e for c in self.cands for e in c} | explanations
-        dropped = {e for c in self.cands for e in c if e not in explanations and built_on_gone(e)}
+        dropped = {e for c in self.cands for e in c if e not in explanations and self.built_on(e, gone, mask)}
         purged = 0
         for pid in range(self.n):
             kept = [e for e in self.cands[pid] if e not in dropped]
@@ -573,7 +575,7 @@ class Core:
         sizes = [self.atom_meta[a]["size_at_promotion"] for a in atoms]
         chosen = []
         if self.cfg.withdraw == "control":
-            excluded = grounded | gone | {e for e in self.size_now if masked(e)}
+            excluded = grounded | gone | {e for e in self.size_now if self.recorded_mask(e) & mask}
             rng = random.Random(("pgc-control", self.cfg.seed).__repr__())
             chosen = self._matched_draw(sizes, rng, excluded,
                                         lambda e: not gone & set(_flatten(self.tree(e))))
