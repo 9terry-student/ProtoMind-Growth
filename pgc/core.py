@@ -249,6 +249,17 @@ class Core:
     def predict(self, e, pid, inp):
         return self.out_u(e, inp) if self.arity[pid] == 1 else self.out_b(e, inp)
 
+    def unresolved(self, e, pid, inp):
+        """Why the already computed prediction of e at inp is None, read from the numeric memo
+        without computing: "limit" when an application failed under the numeric limits,
+        "non_numeral" when it terminated in a term that is not a Church numeral."""
+        f = e
+        for x in ((inp,) if self.arity[pid] == 1 else inp):
+            f = self.sub.app_num[(f, self.sub._num[x])]
+            if f < 0:
+                return "limit"
+        return "non_numeral"
+
     def consistent(self, e, pid):
         for inp, y in self.obs[pid].items():
             if self.predict(e, pid, inp) != y:
@@ -430,10 +441,12 @@ class Core:
         self.cands[pid] = [e for e in self.cands[pid] if self.predict(e, pid, inp) == y]
         after = self.ranked(pid)
         # The screening above computed every top candidate's prediction; these reads add no computation.
+        preds = [self.predict(e, pid, inp) for e in top]
         self.events.append({
             "type": "probe", "period": self.period, "pid": pid, "kind": kind, "status": status,
             "input": list(inp) if isinstance(inp, tuple) else inp, "observed": y,
-            "top": top, "top_predictions": [self.predict(e, pid, inp) for e in top],
+            "top": top, "top_predictions": preds,
+            "top_unresolved": [self.unresolved(e, pid, inp) if v is None else None for e, v in zip(top, preds)],
             "candidates_before": len(ranked), "candidates_after": len(after),
             "lead_after": after[0] if after else None, "disagreement": where, **before,
         })

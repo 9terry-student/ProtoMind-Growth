@@ -124,6 +124,22 @@ class BoundaryTests(unittest.TestCase):
 
 
 class ProbeLogTests(unittest.TestCase):
+    def test_unresolved_predictions_separate_limit_failures_from_non_numerals(self):
+        from pgc import core as core_module
+        core = Core(WorldInterface(World(4245, family="hier")), CoreConfig(seed=4245, **SMALL))
+        pid = next(p for p in range(core.n) if core.arity[p] == 1)
+        x, x2 = core.domain[pid][2], core.domain[pid][3]
+        core.sub.numeral(x)
+        core.sub.numeral(x2)
+        # K applied to a numeral terminates in a constant function, which is no numeral
+        self.assertIsNone(core.predict(core.sub.K, pid, x))
+        self.assertEqual(core.unresolved(core.sub.K, pid, x), "non_numeral")
+        succ = core.sub.intern_term(_SUCC)
+        self.assertEqual(core.predict(succ, pid, x), x + 1)
+        with mock.patch.dict(core_module.NUMERIC_LIMITS, max_steps=1, max_allocs=1):
+            self.assertIsNone(core.predict(succ, pid, x2))
+        self.assertEqual(core.unresolved(succ, pid, x2), "limit")
+
     def test_each_probe_records_where_the_top_candidates_split_and_which_survived(self):
         world = World(4245, family="hier")
         rec = Core(WorldInterface(world), CoreConfig(seed=4245, periods=3, allocs_per_period=1500000)).run()
@@ -149,6 +165,7 @@ class ProbeLogTests(unittest.TestCase):
             if survived:
                 # screening only removes candidates, so the first surviving top candidate leads
                 self.assertEqual(ev["lead_after"], survived[0])
+            self.assertEqual([k is None for k in ev["top_unresolved"]], [y is not None for y in ev["top_predictions"]])
             self.assertEqual(ev["top_sizes"], sorted(ev["top_sizes"]))
             self.assertLess(ev["n_obs"], len(world.phenomena[ev["pid"]].obs_table))
             if ev["kind"] == "question":
