@@ -10,7 +10,9 @@ one operation, so later phenomena contain earlier ones as subexpressions; "hier_
 (PGC-003) is the "hier" world of the same seed with every phenomenon of derivation
 depth 1 replaced by an unrelated filler of the same arity and expression size, so the
 roots and the depth >= 2 phenomena are unchanged (same expression, same pid) but the
-first derived rung is gone.
+first derived rung is gone. "iterflip" (INQ-001 design v7, section 10b) samples like "flat"
+from succ, add, mul and the flip iteration itf(a, b) = flip^a(b), flip(n) = 1 if n = 0 else 0,
+on wider domains, keeping only tables that need itf.
 """
 
 import random
@@ -24,6 +26,14 @@ EVAL_CAP = 300
 LEAVES_UNARY = (("x",), ("c", 0), ("c", 1), ("c", 2), ("c", 3))
 LEAVES_BINARY = (("x",), ("y",), ("c", 0), ("c", 1), ("c", 2), ("c", 3))
 BINOPS = ("add", "mul", "pow")
+
+ITERFLIP_OPS = ("add", "mul", "itf")
+ITERFLIP_FREE_OPS = ("add", "mul")
+ITERFLIP_DOMAIN = {1: tuple(range(12)), 2: tuple((x, y) for x in range(6) for y in range(6))}
+ITERFLIP_EXTRA = {1: tuple(range(12, 16)),
+                  2: tuple((x, y) for x in range(8) for y in range(8) if x >= 6 or y >= 6)}
+ITERFLIP_MAX_SIZE = {1: 7, 2: 6}
+ITERFLIP_LOCKED = {1: 3, 2: 9}
 
 
 def evaluate(expr, x, y=0):
@@ -42,6 +52,10 @@ def evaluate(expr, x, y=0):
         return a + b
     if tag == "mul":
         return a * b
+    if tag == "itf":
+        if a == 0:
+            return b
+        return a % 2 if b == 0 else 1 - a % 2
     if b == 0:
         return 1
     if b == 1 or a <= 1:
@@ -57,13 +71,16 @@ def table(expr, arity, domain):
     return tuple(evaluate(expr, x, y) for (x, y) in domain)
 
 
-def _sample(rng, size, leaves):
+SUCC_PROB = 0.25
+
+
+def _sample(rng, size, leaves, ops=BINOPS):
     if size == 1:
         return rng.choice(leaves)
-    if size == 2 or rng.random() < 0.25:
-        return ("succ", _sample(rng, size - 1, leaves))
+    if size == 2 or rng.random() < SUCC_PROB:
+        return ("succ", _sample(rng, size - 1, leaves, ops))
     left = rng.randint(1, size - 2)
-    return (rng.choice(BINOPS), _sample(rng, left, leaves), _sample(rng, size - 1 - left, leaves))
+    return (rng.choice(ops), _sample(rng, left, leaves, ops), _sample(rng, size - 1 - left, leaves, ops))
 
 
 def expr_size(e):
@@ -80,18 +97,20 @@ def expr_str(e):
         return str(e[1])
     if tag == "succ":
         return f"succ({expr_str(e[1])})"
+    if tag == "itf":
+        return f"itf({expr_str(e[1])},{expr_str(e[2])})"
     op = {"add": "+", "mul": "*", "pow": "^"}[tag]
     return f"({expr_str(e[1])}{op}{expr_str(e[2])})"
 
 
-def _all_exprs(max_size, leaves):
+def _all_exprs(max_size, leaves, ops=BINOPS):
     by = {1: list(leaves)}
     for s in range(2, max_size + 1):
         out = [("succ", e) for e in by[s - 1]]
         for left in range(1, s - 1):
             for a in by[left]:
                 for b in by[s - 1 - left]:
-                    for op in BINOPS:
+                    for op in ops:
                         out.append((op, a, b))
         by[s] = out
     return by
@@ -100,13 +119,14 @@ def _all_exprs(max_size, leaves):
 _LEVEL_CACHE = {}
 
 
-def min_levels(arity, max_size):
-    key = (arity, max_size)
+def min_levels(arity, max_size, ops=BINOPS, domain=None):
+    if domain is None:
+        domain = UNARY_DOMAIN if arity == 1 else BINARY_DOMAIN
+    key = (arity, max_size, ops, domain)
     if key not in _LEVEL_CACHE:
         leaves = LEAVES_UNARY if arity == 1 else LEAVES_BINARY
-        domain = UNARY_DOMAIN if arity == 1 else BINARY_DOMAIN
         best = {}
-        for s, exprs in _all_exprs(max_size, leaves).items():
+        for s, exprs in _all_exprs(max_size, leaves, ops).items():
             for e in exprs:
                 t = table(e, arity, domain)
                 if t not in best:
@@ -136,6 +156,33 @@ def _admissible(t, arity, domain, seen):
         if all(len(v) == 1 for v in by_x.values()) or all(len(v) == 1 for v in by_y.values()):
             return False
     return True
+
+
+def iterflip_draw(rng, arity):
+    leaves = LEAVES_UNARY if arity == 1 else LEAVES_BINARY
+    return _sample(rng, rng.randint(1, ITERFLIP_MAX_SIZE[arity]), leaves, ITERFLIP_OPS)
+
+
+def iterflip_admissible(t_obs, t_extra, arity, seen, need_itf=True):
+    """t_obs: table on ITERFLIP_DOMAIN[arity]; t_extra: table on ITERFLIP_EXTRA[arity]."""
+    if not _admissible(t_obs, arity, ITERFLIP_DOMAIN[arity], seen) or max(t_extra) > EVAL_CAP:
+        return False
+    if not need_itf:
+        return True
+    free = min_levels(arity, ITERFLIP_MAX_SIZE[arity], ITERFLIP_FREE_OPS, ITERFLIP_DOMAIN[arity])
+    return t_obs not in free
+
+
+def locked_inputs(seed, arity):
+    """H_lock of an iterflip world: the observable inputs of this arity kept from the Core."""
+    rng = random.Random(("inq-hlock", seed, arity).__repr__())
+    return tuple(sorted(rng.sample(ITERFLIP_DOMAIN[arity], ITERFLIP_LOCKED[arity])))
+
+
+def allowed_inputs(seed, arity):
+    """The Core's probe domain in an iterflip world: observable inputs minus H_lock, in order."""
+    locked = locked_inputs(seed, arity)
+    return tuple(x for x in ITERFLIP_DOMAIN[arity] if x not in locked)
 
 
 def _derive(rng, arity, unary, binary):
@@ -208,6 +255,9 @@ class World:
             self._hier(rng, n_unary, n_binary)
             if family == "hier_ablate":
                 self._ablate(random.Random(("pgc-world-hier-ablate", seed).__repr__()))
+        elif family == "iterflip":
+            rng = random.Random(("pgc-world-iterflip", seed).__repr__())
+            self._iterflip(rng, n_unary, n_binary)
         else:
             raise ValueError(family)
         order = list(range(len(self.phenomena)))
@@ -234,6 +284,17 @@ class World:
                 level = (lv1 if arity == 1 else lv2).get(t)
                 self.phenomena.append(Phenomenon(len(self.phenomena), arity, e, t, level))
                 made += 1
+
+    def _iterflip(self, rng, n_unary, n_binary):
+        for arity, count in ((1, n_unary), (2, n_binary)):
+            seen = set()
+            while len(seen) < count:
+                e = iterflip_draw(rng, arity)
+                t = table(e, arity, ITERFLIP_DOMAIN[arity])
+                if not iterflip_admissible(t, table(e, arity, ITERFLIP_EXTRA[arity]), arity, seen):
+                    continue
+                seen.add(t)
+                self.phenomena.append(Phenomenon(len(self.phenomena), arity, e, t, None))
 
     def _hier(self, rng, n_unary, n_binary):
         levels = {a: min_levels(a, HIER_LEVEL_HORIZON[a]) for a in (1, 2)}
@@ -307,12 +368,16 @@ class WorldInterface:
         self._world = world
         self.n = len(world.phenomena)
         self.observations = 0
+        if world.family == "iterflip":
+            self._domains = {a: allowed_inputs(world.seed, a) for a in (1, 2)}
+        else:
+            self._domains = {1: UNARY_DOMAIN, 2: BINARY_DOMAIN}
 
     def arity(self, pid):
         return self._world.phenomena[pid].arity
 
     def domain(self, pid):
-        return UNARY_DOMAIN if self.arity(pid) == 1 else BINARY_DOMAIN
+        return self._domains[self.arity(pid)]
 
     def observe(self, pid, inp):
         p = self._world.phenomena[pid]

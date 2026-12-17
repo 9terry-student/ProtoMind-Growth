@@ -609,6 +609,66 @@ class HierWorldTests(unittest.TestCase):
             self.assertEqual(len({p.obs_table for p in abl.phenomena}), 32)
 
 
+class IterflipTests(unittest.TestCase):
+    def test_itf_is_the_church_flip_iteration_the_core_computes(self):
+        from pgc.sk_translate import abstract
+        from pgc.world import evaluate as world_value
+        flip = abstract("$n", (("$n", ("K", church_term(0))), church_term(1)))
+        itf = abstract("$a", abstract("$b", (("$a", flip), "$b")))
+        sub = Substrate()
+        term = sub.intern_term(itf)
+        for a in range(7):
+            for b in range(5):
+                r = sub.apply(sub.apply(term, sub.numeral(a), numeric=True), sub.numeral(b), numeric=True)
+                self.assertEqual(sub.decode(r), world_value(("itf", ("x",), ("y",)), a, b))
+
+    def test_iterflip_worlds_keep_only_admissible_tables_that_need_itf(self):
+        from pgc.world import ITERFLIP_DOMAIN, ITERFLIP_EXTRA, iterflip_admissible, min_levels, table
+        from pgc.world import ITERFLIP_FREE_OPS, ITERFLIP_MAX_SIZE
+        for seed in (4242, 4243):
+            world = World(seed, family="iterflip")
+            self.assertEqual(sorted(p.arity for p in world.phenomena), [1] * 24 + [2] * 8)
+            for p in world.phenomena:
+                extra = table(p.expr, p.arity, ITERFLIP_EXTRA[p.arity])
+                self.assertTrue(iterflip_admissible(p.obs_table, extra, p.arity, frozenset()))
+                free = min_levels(p.arity, ITERFLIP_MAX_SIZE[p.arity], ITERFLIP_FREE_OPS,
+                                  ITERFLIP_DOMAIN[p.arity])
+                self.assertNotIn(p.obs_table, free)
+            for arity in (1, 2):
+                tables = [p.obs_table for p in world.phenomena if p.arity == arity]
+                self.assertEqual(len(set(tables)), len(tables))
+
+    def test_the_core_is_never_offered_a_locked_input(self):
+        from pgc.world import ITERFLIP_DOMAIN, locked_inputs
+        for seed in (4242, 4243):
+            iface = WorldInterface(World(seed, family="iterflip"))
+            for pid in range(iface.n):
+                arity = iface.arity(pid)
+                locked = locked_inputs(seed, arity)
+                self.assertEqual(set(iface.domain(pid)), set(ITERFLIP_DOMAIN[arity]) - set(locked))
+
+    def test_teacher_minimum_equals_exhaustive_search(self):
+        import itertools
+        import random as _random
+        from pgc.inq_screen import _hits
+        rng = _random.Random(7)
+        for _ in range(200):
+            n_inputs, n_tables = rng.randint(1, 6), rng.randint(1, 12)
+            truth = tuple(rng.randrange(2) for _ in range(n_inputs))
+            others = [tuple(rng.randrange(2) for _ in range(n_inputs)) for _ in range(n_tables)]
+            members = [truth] + others
+            eq = {j: {} for j in range(n_inputs)}
+            for m, u in enumerate(members):
+                for j in range(n_inputs):
+                    eq[j][u[j]] = eq[j].get(u[j], 0) | 1 << m
+            bad = sum(1 << m for m, u in enumerate(members) if u != truth)
+            got = next((k for k in range(n_inputs + 1) if _hits(bad, k, range(n_inputs), eq, truth)), None)
+            want = next((k for k in range(n_inputs + 1)
+                         if any(all(any(u[j] != truth[j] for j in s) for u in members if u != truth)
+                                for s in itertools.combinations(range(n_inputs), k))), None)
+            self.assertEqual(got, want)
+
+
 class LifetimeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
