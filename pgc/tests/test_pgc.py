@@ -718,6 +718,18 @@ class WideWorldTests(unittest.TestCase):
             a1, c1, b1, a2, c2, b2 = (spec.randrange(n) for n in (2, 2, 8, 2, 2, 8))
             self.assertEqual(parsel_draw(_random.Random(seed), 2), ("sel", s, plane(a1, c1, b1), plane(a2, c2, b2)))
 
+    def test_diagnostic_search_finds_a_table_that_a_small_term_computes(self):
+        from pgc.inq_diagnose import Search
+        from pgc.world import WIDE_DOMAIN, WIDE_EXTRA
+        succ = {"key": ("t", 0), "arity": 1, "table": tuple(x + 1 for x in WIDE_DOMAIN[1]),
+                "extra": tuple(x + 1 for x in WIDE_EXTRA[1])}
+        search = Search([succ], cap_sec=600, max_size=6)
+        search.search()
+        found = search.found[("t", 0)]
+        self.assertLessEqual(found["cost"], 5)
+        self.assertTrue(found["exact_on_extra"])
+        self.assertEqual([search.value(found["element"], 1, x) for x in WIDE_DOMAIN[1]], list(succ["table"]))
+
     def test_parsel_worlds_keep_only_tables_that_are_neither_affine_nor_periodic(self):
         from pgc.world import WIDE_DOMAIN, WIDE_EXTRA, affine, parsel_admissible, periodic, table
         for seed in (4242, 4243):
