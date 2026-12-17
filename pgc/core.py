@@ -369,12 +369,13 @@ class Core:
         return sorted(self.cands[pid], key=lambda e: (self.size_now.get(e, 99), e))
 
     def _disagreement(self, pid, top, unobs):
-        best_x, best = None, 1
+        best_x, best, split = None, 1, 0
         for inp in unobs:
             preds = {self.predict(e, pid, inp) for e in top}
+            split += len(preds) > 1
             if len(preds) > best:
                 best_x, best = inp, len(preds)
-        return best_x, best
+        return best_x, best, split
 
     def choose_probes(self):
         tasks = []
@@ -387,33 +388,55 @@ class Core:
                 continue
             top = ranked[: self.cfg.top_k]
             if self.status[pid] == "open":
-                bx, score = self._disagreement(pid, top, unobs)
+                bx, score, split = self._disagreement(pid, top, unobs)
                 lead = top[0]
+                where = {"inputs_split": split, "unobserved": len(unobs), "max_distinct": score}
                 if bx is not None:
-                    tasks.append(((0, -score, pid), pid, "question", bx, unobs))
+                    tasks.append(((0, -score, pid), pid, "question", bx, unobs, where))
                 elif self.passed[pid].get(lead, 0) == 0:
-                    tasks.append(((1, pid), pid, "risky_test", None, unobs))
+                    tasks.append(((1, pid), pid, "risky_test", None, unobs, where))
             else:
-                tasks.append(((2, self.rng.random()), pid, "spot_check", None, unobs))
+                tasks.append(((2, self.rng.random()), pid, "spot_check", None, unobs, None))
         tasks.sort(key=lambda t: t[0])
         chosen = []
-        for _prio, pid, kind, bx, unobs in tasks[: self.cfg.probes_per_period]:
+        for _prio, pid, kind, bx, unobs, where in tasks[: self.cfg.probes_per_period]:
             if kind == "question" and self.cfg.probe_choice == "disagree":
                 inp = bx
             else:
                 inp = unobs[self.rng.randrange(len(unobs))]
-            chosen.append((pid, kind, inp))
+            chosen.append((pid, kind, inp, where))
+        self.events.append({
+            "type": "probe_plan", "period": self.period, "candidates": len(tasks),
+            "open_split": [[pid, kind, w["max_distinct"], w["inputs_split"]]
+                           for _prio, pid, kind, _bx, _unobs, w in tasks if w is not None],
+            "chosen": [pid for pid, _kind, _inp, _where in chosen],
+        })
         return chosen
 
-    def observe(self, pid, inp, kind):
+    def observe(self, pid, inp, kind, where=None):
+        """`where`: the split of the top candidates over the unobserved inputs, as computed when
+        the probe was chosen (None when choosing it computed none)."""
         ranked = self.ranked(pid)
         lead = ranked[0] if ranked else None
+        top = ranked[: self.cfg.top_k]
+        status = self.status[pid]
+        before = {"n_obs": len(self.obs[pid]), "top_sizes": [self.size_now.get(e) for e in top],
+                  "top_passed": [self.passed[pid].get(e, 0) for e in top]}
         pred = self.predict(lead, pid, inp) if lead is not None else None
         y = self.iface.observe(pid, inp)
         self.obs[pid][inp] = y
         if lead is not None and pred == y:
             self.passed[pid][lead] = self.passed[pid].get(lead, 0) + 1
         self.cands[pid] = [e for e in self.cands[pid] if self.predict(e, pid, inp) == y]
+        after = self.ranked(pid)
+        # The screening above computed every top candidate's prediction; these reads add no computation.
+        self.events.append({
+            "type": "probe", "period": self.period, "pid": pid, "kind": kind, "status": status,
+            "input": list(inp) if isinstance(inp, tuple) else inp, "observed": y,
+            "top": top, "top_predictions": [self.predict(e, pid, inp) for e in top],
+            "candidates_before": len(ranked), "candidates_after": len(after),
+            "lead_after": after[0] if after else None, "disagreement": where, **before,
+        })
         if self.status[pid] == "established" and self.predict(self.expl[pid], pid, inp) != y:
             h = self.expl[pid]
             self.status[pid] = "open"
@@ -601,8 +624,8 @@ class Core:
             full, started, seen, max_size, budget_stop = self.enumerate(p * self.cfg.allocs_per_period)
             probes = self.choose_probes()
             kinds = {}
-            for pid, kind, inp in probes:
-                self.observe(pid, inp, kind)
+            for pid, kind, inp, where in probes:
+                self.observe(pid, inp, kind, where)
                 kinds[kind] = kinds.get(kind, 0) + 1
             newly = self.establish()
             self.promote(newly)

@@ -123,6 +123,39 @@ class BoundaryTests(unittest.TestCase):
             self.assertEqual(json.dumps(rec_world, sort_keys=True), json.dumps(rec_table, sort_keys=True), order)
 
 
+class ProbeLogTests(unittest.TestCase):
+    def test_each_probe_records_where_the_top_candidates_split_and_which_survived(self):
+        world = World(4245, family="hier")
+        rec = Core(WorldInterface(world), CoreConfig(seed=4245, periods=3, allocs_per_period=1500000)).run()
+        probes = [ev for ev in rec["events"] if ev["type"] == "probe"]
+        self.assertEqual(len(probes), sum(sum(lg["probes"].values()) for lg in rec["period_logs"]))
+        self.assertIn("question", {ev["kind"] for ev in probes})
+        plans = {ev["period"]: ev for ev in rec["events"] if ev["type"] == "probe_plan"}
+        self.assertEqual(sorted(plans), [lg["period"] for lg in rec["period_logs"]])
+        for period, plan in plans.items():
+            self.assertEqual(plan["chosen"], [ev["pid"] for ev in probes if ev["period"] == period])
+            split = {row[0]: row for row in plan["open_split"]}
+            for ev in probes:
+                if ev["period"] == period and ev["kind"] != "spot_check":
+                    self.assertEqual(split[ev["pid"]][1:], [ev["kind"], ev["disagreement"]["max_distinct"],
+                                                            ev["disagreement"]["inputs_split"]])
+        for ev in probes:
+            inp = ev["input"]
+            truth = world.phenomena[ev["pid"]].truth(*inp) if isinstance(inp, list) else world.phenomena[ev["pid"]].truth(inp)
+            self.assertEqual(ev["observed"], truth)
+            survived = [e for e, y in zip(ev["top"], ev["top_predictions"]) if y == ev["observed"]]
+            self.assertLessEqual(ev["candidates_after"], ev["candidates_before"])
+            self.assertLessEqual(len(survived), ev["candidates_after"])
+            if survived:
+                # screening only removes candidates, so the first surviving top candidate leads
+                self.assertEqual(ev["lead_after"], survived[0])
+            self.assertEqual(ev["top_sizes"], sorted(ev["top_sizes"]))
+            self.assertLess(ev["n_obs"], len(world.phenomena[ev["pid"]].obs_table))
+            if ev["kind"] == "question":
+                self.assertEqual(len(set(ev["top_predictions"])), ev["disagreement"]["max_distinct"])
+                self.assertGreaterEqual(ev["disagreement"]["inputs_split"], 1)
+
+
 class OrderTests(unittest.TestCase):
     def test_size_order_reproduces_the_pgc001_core(self):
         path = os.path.join(os.path.dirname(__file__), "..", "results", "engineering_smoke_v2c", "9004_full.json")
@@ -130,6 +163,7 @@ class OrderTests(unittest.TestCase):
             ref = json.load(fh)["core"]
         cfg = dict(ref["config"])
         rec = Core(WorldInterface(World(9004)), CoreConfig(**cfg)).run()
+        rec["events"] = [ev for ev in rec["events"] if ev["type"] not in ("probe", "probe_plan")]
         for lg in rec["period_logs"]:
             lg["full_size"] = lg.pop("full_cost")
             lg["started_size"] = lg.pop("started_cost")
