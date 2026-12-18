@@ -7,7 +7,7 @@
 
 - 모델: `Qwen/Qwen3-1.7B` (revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`), 파라미터 고정, greedy, non-thinking chat template.
 - 금지 조건 준수: latent/Coconut 학습, 새 모듈·adapter 학습, gradient 없음. 정답이나 생략 대상 CoT는 제안 방법에 주지 않았고, 정답을 쓰는 조건은 oracle 진단으로만 분리했습니다.
-- 실행: 클라우드 CPU fp32, 2 threads. 탐색 예산 8 CPU core-hours 중 3.37 core-hours를 사용했습니다(실패 실행 포함).
+- 실행: 클라우드 CPU fp32, 2 threads. 탐색 예산 8 CPU core-hours 중 3.89 core-hours를 사용했습니다(실패 실행 포함).
 - 데이터: 자동 생성 산술식, cal/dev 분할을 서로 겹치지 않게 사용. 2단계(`(a+b)*c`, `(a-b)*c`, `(a*b)+c` 등)와 3단계(`((a+b)*c)-a`) 문제.
 - 통계: 문항 단위 paired 비교, exact McNemar, bootstrap CI, Wilson CI. 다중비교 보정은 하지 않았습니다(탐색적).
 
@@ -21,12 +21,13 @@
 | EXP4-004 | 정확도–순차 연산 frontier (dev 64) | full 64/64(행당 24.9 pass). 답 강제 40/64, direct prompt 49/64, pause 효과 없음, 기존 블록 band 재실행(E4-P) 개선 없음. CoT를 12토큰에서 자르면 58/64(retention 0.906, pass −39%) |
 | EXP4-005 | 메커니즘 재검증 (32문항) | 중간값 logit-lens rank 1: 블록 20까지 0/32, 21에서 21/32, 23부터 32/32. native KV slot은 실제로 읽힘(donor 값 복사 8/26 대 0/26, p=0.008). hidden feedback의 값 전달은 숫자 embedding span을 통함(shuffle 17/26, span 제거 시 1/26) |
 | EXP4-006 | prefill 중 부분식 결과 readout 후 재주입 (dev 44) | 질문의 `)` 주변 digit lens readout이 우연 수준(4/44). 단독 숫자 줄을 넣으면 모델이 그 숫자를 답으로 씀(oracle 숫자로도 6/44) |
+| EXP4-007 | prefill 인과 추적: donor 질문의 residual을 위치·블록별 이식 (32문항, eligible 26) | 두 번째 피연산자 위치가 블록 16에서 donor 답 13/26(블록 0–12에서는 그 피연산자 하나만 바뀐 답이 우세). `)`와 곱하는 수 위치는 모든 블록에서 0/26. 답 위치들은 블록 20–24에서 15–16/26 |
 
 ## 단계별 판정
 
 | 단계 | 판정 | 근거 |
 |---|---|---|
-| 1. token 선택 전 중간 결과 관찰 | 지지(기술적 관찰) | CoT의 `a + b = ` 위치에서 블록 21–23부터 rank 1. 질문을 읽는 prefill 단계에서는 lens로 관찰되지 않음 |
+| 1. token 선택 전 중간 결과 관찰 | 지지 | CoT의 `a + b = ` 위치에서 블록 21–23부터 lens rank 1. 질문을 읽는 prefill에서는 lens로 읽히지 않지만, 인과 이식으로 보면 두 번째 피연산자 위치에 블록 16 무렵 두 피연산자 정보가 모임(비어휘적 표현; 합인지 피연산자 쌍인지는 미분리) |
 | 2. 후속 연산에 인과적 기여 | 지지 | donor KV/hidden 교체 시 답이 donor 값 방향으로 이동 |
 | 3. oracle 상태 복원 시 기능 회복 | 지지 | 결과 토큰 KV 복원 32/32. 블록 14–27의 V만 남겨도 32/32, 0–13만 남기면 17/32 |
 | 4. 정답 CoT 없이 내부 상태로 전달 | 부분적 | native slot은 값을 운반하며 pass 1회 절감, 엄격 기준 28/32. 그러나 모델은 slot 없이도 문맥에서 값을 다시 계산함(복사 29/32). hidden feedback은 사실상 어휘적 재부호화 |
