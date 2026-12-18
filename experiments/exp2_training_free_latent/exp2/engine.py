@@ -131,6 +131,9 @@ class Runner:
 
         self.answer_ids = single(["Answer", " Answer", "**Answer", " **Answer"])
         self.colon_ids = single([":", ":**"])
+        self.single_digit_ids = single([str(d) for d in range(10)])
+        assert len(self.single_digit_ids) == 10
+        (self.sp_id,), (self.sp_minus_id,), (self.minus_id,) = (single([s]).tolist() for s in (" ", " -", "-"))
 
     # ---------------- hooks ----------------
     def _layer_hook(self, i):
@@ -340,12 +343,16 @@ class Runner:
             out.append([] if (e or m) else self.text_ids(closed_txt if c else open_txt))
         return out
 
-    def finalize(self, st, finalizer="think_answer", max_new=6, mask_fn=None):
+    def finalize(self, st, finalizer="think_answer", max_new=6, mask_fn=None, numeric=True):
+        """Append the final text and decode the answer: numeric-constrained (primary) or free greedy."""
         st.phase = "final"
         self.append_texts(st, self.finalize_texts(st, finalizer), FIXED, mask_fn=mask_fn)
+        if numeric:
+            return self.generate_numeric(st, max_new=max_new, mask_fn=mask_fn)
         return self.generate_answer(st, max_new=max_new, parse=FINALIZERS[finalizer][2], mask_fn=mask_fn)
 
     def generate_answer(self, st, max_new=6, parse="anchored", mask_fn=None):
+        """Free greedy decoding of the answer (secondary readout; the model may choose any format)."""
         toks = []
         for i in range(max_new):
             nxt = self.logits(st.post, st).argmax(-1)
@@ -360,6 +367,47 @@ class Runner:
             texts.append(txt)
             n_eff.append(n)
         return preds, texts, n_eff
+
+    def generate_numeric(self, st, max_new=6, mask_fn=None):
+        """Primary readout: greedy decoding constrained to an integer. Before the first digit only ' ', ' -', '-'
+        and single digits are allowed (' -'/'-' at most once); after the first digit decoding is free and the
+        first non-digit token ends the number. No explicit recomputation fits in this format."""
+        B, dev = st.B, self.device
+        lead = torch.tensor([self.sp_id, self.sp_minus_id, self.minus_id], device=dev)
+        allow_start = torch.zeros(self.W.shape[0], dtype=torch.bool, device=dev)
+        allow_start[self.single_digit_ids] = True
+        allow_after_sp, allow_after_sign = allow_start.clone(), allow_start.clone()
+        allow_start[lead] = True
+        allow_after_sp[self.minus_id] = True
+        state = torch.zeros(B, dtype=torch.long, device=dev)  # 0 start, 1 after ' ', 2 after sign, 3 digits, 4 done
+        toks, n_eff = [], torch.full((B,), max_new, dtype=torch.long, device=dev)
+        for i in range(max_new):
+            lg = self.logits(st.post, st)
+            st.n_argmax += 1
+            allow = torch.ones_like(lg, dtype=torch.bool)
+            for s, a in ((0, allow_start), (1, allow_after_sp), (2, allow_after_sign)):
+                allow[state == s] = a
+            nxt = lg.masked_fill(~allow, float("-inf")).argmax(-1)
+            dig = torch.isin(nxt, self.digit_ids)
+            ending = (state == 3) & ~dig
+            n_eff = torch.where(ending, torch.full_like(n_eff, i + 1), n_eff)
+            state = torch.where(state == 4, state,
+                    torch.where(dig, torch.full_like(state, 3),
+                    torch.where(ending, torch.full_like(state, 4),
+                    torch.where(nxt == self.sp_id, torch.full_like(state, 1), torch.full_like(state, 2)))))
+            toks.append(nxt)
+            if bool((state == 4).all()):
+                break
+            if i < max_new - 1:
+                self.forward(st, ids=nxt[:, None], col_type=GEN, mask_fn=mask_fn)
+        preds, texts = [], []
+        for b, row in enumerate(torch.stack(toks, 1).tolist()):
+            body = row[:int(n_eff[b]) - 1] if int(n_eff[b]) <= len(row) and bool(state[b] == 4) else row
+            text = self.tok.decode(body)
+            m = ANSWER_RE["anchored"].match(text)
+            preds.append(int(m.group(1)) if m else None)
+            texts.append(self.tok.decode(row))
+        return preds, texts, [min(int(n), len(toks)) for n in n_eff]
 
     def parse_answer(self, row, parse="anchored"):
         """Parse greedy answer tokens, truncated at the first EOS. Returns (pred, text, effective token count):

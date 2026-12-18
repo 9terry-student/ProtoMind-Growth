@@ -13,8 +13,9 @@ Frozen Qwen3-1.7B(thinking 모드 지원)가 중간 추론을 discrete token 생
 ## 3. 추론 프로토콜
 1. Problem encoding: chat template(user = `USER_TEMPLATES["base"]`) + `<think>\n` prefill.
 2. Continuous reasoning: K step, 각 step에서 정책이 만든 벡터 e_t를 `inputs_embeds`로 입력. vocab-free 정책은 trajectory에 LM head를 쓰지 않는다(진단 logits는 별도 함수, trajectory 비영향, 테스트로 검증).
-3. Finalization(주): `\n</think>\n\nAnswer: ` 고정 텍스트 후 greedy 최대 6 token, 선두 정수 파싱. 같은 finalization의 K=0 조건이 zero-latent 대조군(=A1 direct answer).
-   보조 finalization: readout(텍스트 없이 바로 decode), answer_prefix(`</think>` 없이 `Answer: `), instruction(짧은 지시 + `</think>`).
+3. Finalization(주, 2026-12-18 08:30 UTC 개정): `\n</think>\n\nAnswer:` 고정 텍스트 뒤 **숫자 제약 greedy decoding**(첫 숫자 전에는 ` `, ` -`, `-`, 한 자리 숫자만 허용하고, 숫자 시작 후 첫 비숫자 token에서 종료, 최대 6 token). 제약 없는 greedy readout도 모든 행에 `pred_free`로 함께 기록. 같은 finalization의 K=0 조건이 zero-latent 대조군(=A1 direct answer).
+   개정 사유: Stage 2b dev에서 제약 없는 readout으로 K=0이 300/300 파싱 실패했다. 빈 think 뒤 `Answer:`에서 모델이 숫자 대신 설명을 시작했기 때문이며, 이는 계산 능력이 아닌 형식 혼입이고 K>0의 이득을 부풀린다. 선택 규칙과 판정 기준은 바꾸지 않았고, 선택은 개정된 readout으로 다시 돌린 Stage 2R dev 결과로만 한다. Stage 2/2b/2c의 latent 조건 결과는 제약 없는 readout의 탐색 자료로만 남긴다.
+   보조 finalization: readout(텍스트 없이 바로 decode), answer_prefix(`</think>` 없이 `Answer:`), instruction(짧은 지시 + `</think>`).
 
 ## 4. 조건 분류
 | 범주 | 조건 |
@@ -46,7 +47,7 @@ Frozen Qwen3-1.7B(thinking 모드 지원)가 중간 추론을 discrete token 생
 - Stage 4: struct_quads/transplant, hybrid 대체, 효율(timing) 측정, 가능 시 Qwen3-4B 반복.
 
 ## 7. 사전등록(Stage 3) — Stage 2 결과를 보기 전(2026-12-18 07:50 UTC)에 작성
-선택은 `scripts/select_stage3.py`가 Stage 2 dev(n=300) 결과에 아래 규칙을 기계적으로 적용해서 한다.
+선택은 `scripts/select_stage3.py`가 Stage 2R dev(n=300, 숫자 제약 readout) 결과에 아래 규칙을 기계적으로 적용해서 한다.
 
 **선택 규칙(dev만 사용)**
 - VF*(strict zero-calibration, vocab-free): `B1_`, `B2_`, `B3_`, `B4_`, `B4i_`, `B5_`, `B9_` 조건(thinking 모드, mask 없음)의 (조건, K>0) 쌍 중 dev 정확도 최대. 동률이면 작은 K, 다음은 id 사전순. (`B4i_` = depth-matched injection, Stage 2b; Stage 2 결과를 보기 전인 2026-12-18 08:05 UTC에 추가. `B8lin_` = soft embedding의 1차 고온 전개 E^T softmax(Wh/T) = ē + C_EW h / T + O(T⁻²)에서 얻은 frozen-weight 선형 정렬, Stage 2c; 08:25 UTC에 Stage 2 결과를 보기 전에 추가)

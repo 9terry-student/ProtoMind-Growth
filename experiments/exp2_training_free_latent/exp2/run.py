@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .engine import MODEL_ID, REVISION, Runner, load_frozen, parse_cot_text, window_mask
+from .engine import FINALIZERS, MODEL_ID, REVISION, Runner, load_frozen, parse_cot_text, window_mask
 from .policies import RandomEmb, Replay, build_policy, unit
 
 
@@ -177,7 +177,13 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
             snap = R.snapshot(st)
             fixed_lens = [len(t) for t in R.finalize_texts(st, final)]
             pre_vocab, pre_argmax = st.n_vocab_proj.clone(), st.n_argmax.clone()
-            preds, texts, n_ans = R.finalize(st, final, max_new=max_new, mask_fn=mask_fn)
+            st.phase = "final"
+            R.append_texts(st, R.finalize_texts(st, final), mask_fn=mask_fn)
+            snap_final = R.snapshot(st)
+            free_preds, free_texts, _ = R.generate_answer(st, max_new=max_new, parse=FINALIZERS[final][2],
+                                                          mask_fn=mask_fn)
+            R.restore(st, snap_final)
+            preds, texts, n_ans = R.generate_numeric(st, max_new=max_new, mask_fn=mask_fn)
             R.restore(st, snap)
             for i, r in enumerate(batch):
                 steps = int(st.n_latent[i] + st.n_thought[i])
@@ -189,12 +195,13 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
                 if bool(st.eos_stop[i]):
                     # finished explicit text: scored from the text; production cost excludes feeding the EOS
                     pred, src = parse_cot_text(thought)
+                    pred_free, ans_text, ans_free = pred, None, None
                     acct = {"fixed_len": 0, "n_answer": 0, "forward_passes": steps,
                             "vocab_proj": int(pre_vocab[i]), "argmax_ops": int(pre_argmax[i]),
                             "kv_entries": prompt + steps - 1}
-                    ans_text = None
                 else:
-                    pred, src, ans_text = preds[i], "final", texts[i]
+                    pred, src, ans_text = preds[i], "final_numeric", texts[i]
+                    pred_free, ans_free = free_preds[i], free_texts[i]
                     # </think> is fed together with the final text (no fusion when no text is appended)
                     fused = 1 if bool(st.think_closed[i]) and fixed_lens[i] > 0 else 0
                     acct = {"fixed_len": fixed_lens[i], "n_answer": n_ans[i],
@@ -204,7 +211,9 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
                 out_rows.append(dict({
                     "example_id": r["example_id"], "K": k, "pred": pred, "answer_source": src,
                     "correct": pred is not None and pred == r["final_answer"],
-                    "ans_text": ans_text, "n_latent": int(st.n_latent[i]), "n_thought": int(st.n_thought[i]),
+                    "pred_free": pred_free, "correct_free": pred_free is not None and pred_free == r["final_answer"],
+                    "ans_text": ans_text, "ans_text_free": ans_free,
+                    "n_latent": int(st.n_latent[i]), "n_thought": int(st.n_thought[i]),
                     "stopped": bool(not active[i]), "think_closed": bool(st.think_closed[i]),
                     "eos_stop": bool(st.eos_stop[i]), "marker_stop": bool(st.marker_stop[i]),
                     "prompt_len": prompt, "kv_latent_attended": steps if W is None else min(W, steps),
@@ -252,6 +261,8 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
         rk = [r for r in out_rows if r["K"] == k]
         acc[str(k)] = {"n": len(rk), "acc": sum(r["correct"] for r in rk) / max(len(rk), 1),
                        "parse_fail": sum(r["pred"] is None for r in rk) / max(len(rk), 1),
+                       "acc_free": sum(r["correct_free"] for r in rk) / max(len(rk), 1),
+                       "parse_fail_free": sum(r["pred_free"] is None for r in rk) / max(len(rk), 1),
                        "mean_forward": float(np.mean([r["forward_passes"] for r in rk])),
                        "mean_thought": float(np.mean([r["n_thought"] for r in rk])),
                        "mean_latent": float(np.mean([r["n_latent"] for r in rk])),

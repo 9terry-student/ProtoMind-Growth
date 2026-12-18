@@ -338,6 +338,23 @@ def test_linsoft_matches_soft_at_high_temperature(R):
     assert R.path_vocab_calls == c0
 
 
+def test_numeric_readout_always_integer_and_free_readout_recorded(R, tmp_path):
+    """The primary readout is constrained to an integer (never a parse failure, never non-numeric text before the
+    digits); the free readout is still recorded; accounting uses the numeric readout."""
+    ps = prompts(R)
+    st = R.prefill(ps)
+    preds, texts, n = R.finalize(st, "think_answer")
+    assert all(p is not None for p in preds)
+    assert all(t.lstrip(" -")[:1].isdigit() for t in texts), texts
+    rows = [json.loads(l) for l in open(ROOT / "data" / "gen_negative.jsonl", encoding="utf-8")][:4]
+    s = runmod.run_condition(R, {"id": "num", "policy": {"type": "pause", "token": "."}, "K": [0, 2]}, "gen_negative",
+                             rows, {"batch_size": 4, "diag": False}, tmp_path, {}, None)
+    out = [json.loads(l) for l in open(tmp_path / "num__gen_negative.jsonl")]
+    assert all(r["pred"] is not None and "pred_free" in r for r in out)
+    assert all(r["vocab_proj"] == r["n_answer"] for r in out)  # vocab-free trajectory: projections = answer tokens
+    assert "acc_free" in s["acc_by_K"]["0"]
+
+
 def test_parse_answer_truncates_at_eos(R):
     t = lambda s: R.text_ids(s)
     row = [R.im_end_id] + t("\n2 +")

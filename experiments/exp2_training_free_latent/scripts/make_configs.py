@@ -171,6 +171,18 @@ def stage2c_linsoft():
     return finish("stage2_screen", conds, {"dev": {}}, n_rows=300)
 
 
+def stage2r_screen():
+    """Dev screening rerun with the numeric-constrained primary readout (and the free readout recorded):
+    every selection-relevant thinking-mode condition of stage2/2b/2c. Explicit CoT baselines (A2-A4), Phase G and
+    the KV ablations are not rerun here (unaffected / rerun on test in stages 3-4)."""
+    conds = []
+    for c in stage2_screen()["conditions"] + stage2b_inject()["conditions"] + stage2c_linsoft()["conditions"]:
+        if c["id"].startswith(("A2_", "A3_", "A4_", "G_", "D_")):
+            continue
+        conds.append(c)
+    return finish("stage2r_screen", conds, {"dev": {}}, n_rows=300)
+
+
 TEST_SPLITS = {"test": {}}
 REP_GEN = ["test_s17", "test_s123", "gen_unseen_values", "gen_unseen_structure", "gen_unseen_opcomp",
            "gen_deeper", "gen_negative", "single_token"]
@@ -333,7 +345,7 @@ def finish(run_name, conds, splits, n_rows, n_groups=2):
 
 STAGES = {"stage1_smoke": stage1_smoke, "stage2_screen": stage2_screen, "stage3_confirm": stage3_confirm,
           "stage4_struct": stage4_struct, "stage4_timing": stage4_timing, "stage2b_inject": stage2b_inject,
-          "stage5_qwen3_4b": stage5_qwen3_4b, "stage2c_linsoft": stage2c_linsoft}
+          "stage5_qwen3_4b": stage5_qwen3_4b, "stage2c_linsoft": stage2c_linsoft, "stage2r_screen": stage2r_screen}
 
 if __name__ == "__main__":
     name = sys.argv[1]
