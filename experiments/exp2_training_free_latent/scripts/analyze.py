@@ -160,8 +160,11 @@ def main():
         plt.tight_layout()
         plt.savefig(out / "layer_sweep.png", dpi=130)
         plt.close()
-    if not st.empty:
-        sid = [i for i in stage2["methods_vs_controls"] + ["B1_post_raw", "B1_pre_raw"] if i in ids] or ids[:10]
+    if not st.empty and (st.split == split).any():
+        if "B2_post_mean" in ids:
+            sid = [i for i in stage2["methods_vs_controls"] + ["B1_post_raw", "B1_pre_raw"] if i in ids]
+        else:
+            sid = ids[:10]
         plot_stability(st, sid, ["e_norm", "cos_prev", "pair_cos", "eff_rank", "nn_cos"], out / "stability.png", split)
     d = tab[(tab.split == split) & (tab.forward_passes > 0)]
     if not d.empty:

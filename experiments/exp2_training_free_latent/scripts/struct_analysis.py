@@ -81,7 +81,7 @@ def main():
                 c = sum(y and not x for x, y in zip(hit_t, hit_o))
                 infl[role] = {"n": len(ids), "donor_answer_rate_transplant": rate(hit_t),
                               "donor_answer_rate_own_trajectory": rate(hit_o),
-                              "pred_changed_vs_own": rate(not same(t[e]["pred"], o[e]["pred"]) for e in ids),
+                              "pred_changed_vs_own": rate(t[e]["pred"] != o[e]["pred"] for e in ids),
                               "p_mcnemar": mcnemar_exact(b, c) if ids else None}
             out[tr][K]["influence_vs_own"] = infl
     Path(sys.argv[2]).parent.mkdir(parents=True, exist_ok=True)

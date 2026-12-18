@@ -65,9 +65,12 @@ def main():
         r["acc_K0"] = acc_ci(R("VF", split), 0)[0]
         if ("A3_cot_concise", split) in res:
             r["acc_A3_cot_concise"] = acc_ci(R("A3_cot_concise", split), 384)[0]
-        if split.startswith("test_s"):  # registered replication rule: same sign and unadjusted p < 0.05
-            r["replicated"] = {k: v["diff"] > 0 and v["p_mcnemar"] < 0.05
-                               for k, v in r.items() if k.startswith("VF_vs_")}
+        if split.startswith("test_s"):  # registered rule: same sign as the primary test split and unadjusted p < 0.05
+            primary = {"VF_vs_K0": "P1_VF_vs_K0", "VF_vs_A6": "P2a_VF_vs_A6", "VF_vs_A7_random": "P2b_VF_vs_A7",
+                       "VF_vs_A8_static_VF": "P2c_VF_vs_A8", "VF_vs_A9_shuffle_VF": "P2d_VF_vs_A9"}
+            sign = lambda x: (x > 0) - (x < 0)
+            r["replicated"] = {k: sign(r[k]["diff"]) == sign(fam[p]["diff"]) != 0 and r[k]["p_mcnemar"] < 0.05
+                               for k, p in primary.items()}
         rep[split] = r
     result["replication_generalization"] = rep
     # breakdowns and diagnostic subsets on the main test split
