@@ -1,0 +1,28 @@
+{
+ "experiment": "EXP2_training_free_latent",
+ "updated_utc": "2026-12-18T08:08Z",
+ "authoritative_sources": {
+  "plan_and_preregistration": "RESEARCH_PLAN.md",
+  "registry_ledger_state": "REGISTRY.json",
+  "design_decisions": "DESIGN_LOG.md",
+  "failures_costs": "FAILURE_AND_COST_LOG.md"
+ },
+ "workspace": {
+  "local_repo": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/repo (branch exp2_training_free_latent, orphan)",
+  "kaggle_kernel_dirs": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/kaggle/<slug>",
+  "raw_results_local": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/results_raw/<stage>",
+  "drive_mirror": "G:/내 드라이브/LatentCoT-SFT-001/experiments/exp2_training_free_latent/{code,results_raw}"
+ },
+ "how_to_resume": [
+  "kaggle kernels status terryterry9/<slug>; kaggle kernels output terryterry9/<slug> -p results_raw/<stage>",
+  "stage selection: python scripts/select_stage3.py <stage2 run dir merged with stage2b> -> configs/selection.json",
+  "configs: python scripts/make_configs.py <stage>; kernel: python scripts/make_kernel.py --config configs/<stage>.json --slug <slug> [--resume-from terryterry9/<old slug>]",
+  "push: kaggle kernels push -p <kernel dir> --accelerator NvidiaTeslaT4 (account limit: 2 concurrent GPU sessions)",
+  "analysis: python scripts/analyze.py <run dir> <out dir>; confirmatory: python scripts/confirm.py <stage3 run dir> <out json>"
+ ],
+ "status": {
+  "completed": ["dataset", "engine+tests", "probe", "stage1 smoke (pre-review engine; smoke only)", "review rounds 1-3 fixed"],
+  "running": ["exp2-stage2-screen v1 (88 conditions, dev)", "exp2-stage2b-inject-v2 (may stop at the real-model test gate)"],
+  "pending": ["exp2-stage2b-inject-v3 push when a GPU slot frees (if v2 failed)", "selection", "stage3 confirm", "stage4 struct/hybrid/timing", "optional Qwen3-4B replication (fp16)", "report", "preservation"]
+ }
+}
