@@ -182,6 +182,9 @@ class Hybrid(Policy):
     uses_vocab = True
 
     def __init__(self, inner, rule="even", ratio=0.5):
+        # per-row rules call the inner policy on the whole batch, so a stateful inner would make rows interact
+        assert rule == "even" or not (isinstance(inner, Static) or getattr(inner, "beta", None) is not None), \
+            "per-row hybrid rules need a stateless inner policy"
         self.inner, self.rule, self.ratio = inner, rule, ratio
         self.needs = inner.needs
         self.calibration = inner.calibration

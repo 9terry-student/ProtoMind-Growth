@@ -134,10 +134,105 @@ def stage2_screen():
     return finish("stage2_screen", conds, {"dev": {}}, n_rows=300)
 
 
+TEST_SPLITS = {"test": {}}
+REP_GEN = ["test_s17", "test_s123", "gen_unseen_values", "gen_unseen_structure", "gen_unseen_opcomp",
+           "gen_deeper", "gen_negative", "single_token"]
+
+
+def stage3_confirm():
+    """Preregistered confirmatory runs (RESEARCH_PLAN section 7) from configs/selection.json."""
+    sel = json.loads((ROOT / "configs" / "selection.json").read_text(encoding="utf-8"))
+    vf, K = sel["vf"], sel["vf"]["K"]
+    KT = sorted(set(KS) | {K})
+    every = dict(TEST_SPLITS, **{s: {} for s in REP_GEN})
+    conds = [
+        C("VF", vf["policy"], KT, keep_bank=True, splits=every),
+        C("A6", sel["a6"]["policy"], KT, splits=every),
+        C("A7_random", {"type": "random", "seed": 42}, KT, splits=every),
+        C("A8_static_VF", {"type": "static", "inner": vf["policy"]}, KT, splits=every),
+        C("A9_shuffle_VF", {"type": "replay", "bank": "VF"}, KT, donor="derangement", splits=every),
+        C("A5_greedy", {"type": "greedy"}, sorted(set(KS + [128, 256]) | {K}), stop=True, splits=every),
+        C("A3_cot_concise", {"type": "greedy"}, [384], stop=True, mode="nonthinking", variant="concise",
+          final="nonthinking", batch_size=32, splits=every),
+        C("VOC", sel["voc"]["policy"], sorted(set(KS) | {sel["voc"]["K"]}), splits=TEST_SPLITS),
+        C("CAL", sel["cal"]["policy"], sorted(set(KS) | {sel["cal"]["K"]}), splits=TEST_SPLITS),
+        C("P5", sel["p5"]["policy"], sorted(set(KS) | {sel["p5"]["K"]}), splits=TEST_SPLITS),
+        C("A2_cot_think", {"type": "greedy"}, [1536], stop=True, batch_size=16, splits={"test": {"limit": 300}}),
+        C("A4_cot_rewrite", {"type": "greedy"}, [384], stop=True, mode="nonthinking", variant="rewrite",
+          final="nonthinking", batch_size=32, splits=TEST_SPLITS),
+    ]
+    if "p4_raw" in sel:
+        conds.append(C("P4_raw", sel["p4_raw"]["policy"], KT, splits=TEST_SPLITS))
+    # exploratory mechanism ablations on test with VF*
+    for W in [0, 1, 4, 16]:
+        conds.append(C(f"D_W{W}_VF", vf["policy"], KT, mask={"W": W}, splits=TEST_SPLITS))
+    conds += [
+        C("D_maskexpr_lat_VF", vf["policy"], KT, mask={"mask_expr": ["latent"]}, splits=TEST_SPLITS),
+        C("D_maskexpr_all_VF", vf["policy"], KT, mask={"mask_expr": ["latent", "final"]}, splits=TEST_SPLITS),
+        C("D_maskprompt_fin_VF", vf["policy"], KT, mask={"mask_prompt": ["final"]}, splits=TEST_SPLITS),
+        C("D_maskprompt_fin_A6", sel["a6"]["policy"], KT, mask={"mask_prompt": ["final"]}, splits=TEST_SPLITS),
+    ]
+    n_rows = {c["id"]: sum(1000 if s == "test" else (500 if s.startswith("test_s") else 300)
+                           for s in c["splits"]) for c in conds}
+    return finish("stage3_confirm", conds, TEST_SPLITS, n_rows=n_rows)
+
+
+def stage4_struct():
+    """Phase F (struct_quads + trajectory transplants) and Phase G on test, from configs/selection.json and
+    configs/selection_g.json (Phase G conditions chosen on dev)."""
+    sel = json.loads((ROOT / "configs" / "selection.json").read_text(encoding="utf-8"))
+    selg = json.loads((ROOT / "configs" / "selection_g.json").read_text(encoding="utf-8"))
+    vf, K = sel["vf"], sel["vf"]["K"]
+    KT = sorted(set(KS) | {K})
+    Q = {"struct_quads": {}}
+    conds = [
+        C("Q_VF", vf["policy"], KT, keep_bank=True, splits=Q),
+        C("Q_VF_trA", {"type": "replay", "bank": "Q_VF"}, KT, donor="quad:A", splits=Q),
+        C("Q_VF_trB", {"type": "replay", "bank": "Q_VF"}, KT, donor="quad:B", splits=Q),
+        C("Q_A6", sel["a6"]["policy"], KT, splits=Q),
+        # positive control for the transplant measurement: explicit greedy thoughts of the donor
+        C("Q_greedy", {"type": "greedy"}, sorted(set(KS + [128, 256]) | {K}), stop=True, keep_bank=True, splits=Q),
+        C("Q_greedy_trA", {"type": "replay", "bank": "Q_greedy"}, sorted(set(KS + [128, 256]) | {K}),
+          donor="quad:A", splits=Q),
+        C("Q_A3_cot_concise", {"type": "greedy"}, [384], stop=True, mode="nonthinking", variant="concise",
+          final="nonthinking", batch_size=32, splits=Q),
+    ]
+    for g in selg["conditions"]:
+        conds.append(dict(g, splits={"test": {}}))
+    n_rows = {c["id"]: sum(600 if s == "struct_quads" else 1000 for s in c["splits"]) for c in conds}
+    return finish("stage4_struct", conds, Q, n_rows=n_rows)
+
+
+def stage4_timing():
+    """Production-style latency (no diagnostics); run alone on one GPU."""
+    sel = json.loads((ROOT / "configs" / "selection.json").read_text(encoding="utf-8"))
+    vf, K = sel["vf"], sel["vf"]["K"]
+    conds = [
+        C("T_K0", vf["policy"], 0),
+        C(f"T_VF_K{K}", vf["policy"], K),
+        C("T_VF_K64", vf["policy"], 64),
+        C(f"T_A6_K{K}", sel["a6"]["policy"], K),
+        C(f"T_VOC_K{K}", sel["voc"]["policy"], K),
+        C(f"T_greedy_K{K}", {"type": "greedy"}, K, stop=True),
+        C("T_greedy_K64", {"type": "greedy"}, 64, stop=True),
+        C("T_A3_cot_concise", {"type": "greedy"}, 384, stop=True, mode="nonthinking", variant="concise",
+          final="nonthinking"),
+        C("T_A2_cot_think", {"type": "greedy"}, 1536, stop=True),
+    ]
+    return {"run_name": "stage4_timing", "batch_size": 64, "diag": False, "splits": {"test": {}},
+            "conditions": conds, "timing": {"split": "test", "limit": 400, "batch_sizes": [1, 16], "reps": 4,
+                                            "reps_b1": 12}}
+
+
 def est_cost(c, n_rows, default_bs=64):
+    if isinstance(n_rows, dict):
+        n_rows = n_rows[c["id"]]
     bs = c.get("batch_size", default_bs)
     K = c["K"] if isinstance(c["K"], list) else [c["K"]]
-    return math.ceil(n_rows / bs) * (max(K) + 8 * len(K)) * (1.0 if bs >= 32 else 0.8)
+    steps = max(K)
+    if c.get("stop") and c.get("mode") == "nonthinking" and c["policy"]["type"] == "greedy":
+        steps = min(steps, 100)  # explicit concise/rewrite CoT stops at the Answer marker (~50 tokens)
+    return math.ceil(n_rows / bs) * (steps + 8 * len(K)) * (1.0 if bs >= 32 else 0.8)
 
 
 def finish(run_name, conds, splits, n_rows, n_groups=2):
@@ -162,7 +257,8 @@ def finish(run_name, conds, splits, n_rows, n_groups=2):
             "groups": groups}
 
 
-STAGES = {"stage1_smoke": stage1_smoke, "stage2_screen": stage2_screen}
+STAGES = {"stage1_smoke": stage1_smoke, "stage2_screen": stage2_screen, "stage3_confirm": stage3_confirm,
+          "stage4_struct": stage4_struct, "stage4_timing": stage4_timing}
 
 if __name__ == "__main__":
     name = sys.argv[1]

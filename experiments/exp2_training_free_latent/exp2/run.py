@@ -185,7 +185,8 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
                     ans_text = None
                 else:
                     pred, src, ans_text = preds[i], "final", texts[i]
-                    fused = 1 if bool(st.think_closed[i]) else 0  # </think> is fed together with the final text
+                    # </think> is fed together with the final text (no fusion when no text is appended)
+                    fused = 1 if bool(st.think_closed[i]) and fixed_lens[i] > 0 else 0
                     acct = {"fixed_len": fixed_lens[i], "n_answer": n_ans[i],
                             "forward_passes": 1 + steps - fused + (1 if fixed_lens[i] else 0) + max(n_ans[i] - 1, 0),
                             "vocab_proj": int(pre_vocab[i]) + n_ans[i], "argmax_ops": int(pre_argmax[i]) + n_ans[i],
