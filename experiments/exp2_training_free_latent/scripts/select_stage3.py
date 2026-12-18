@@ -46,18 +46,23 @@ def main():
            "dev_k0_acc": acc.get((vf[2], 0))}
     # P4: raw counterpart of the same source when VF* is a normalized single-source method
     src = vf_pol.get("source")
-    if vf_pol.get("transform") != "raw" and src in ("post", "pre"):
+    if vf_pol["type"] == "inject":
+        # alignment for depth-matched injection = norm matching of the injected residual vs none
+        if vf_pol.get("scale", "match") == "match":
+            sel["p4_raw"] = {"id": "B4i_rawscale", "policy": dict(vf_pol, scale="raw")}
+    elif vf_pol.get("transform") != "raw" and src in ("post", "pre"):
         sel["p4_raw"] = {"id": f"B1_{src}_raw", "policy": conds[f"B1_{src}_raw"]["policy"]}
     elif vf_pol.get("transform") != "raw" and not isinstance(src, list):
         sel["p4_raw"] = {"id": f"B1raw_L{src}", "policy": {"type": "hidden", "source": src, "transform": "raw"}}
-    # P5: final layer vs intermediate layers
-    if src == "post" and not vf_pol.get("beta"):
-        layer = best([(a, k, c) for (a, k, c) in family(("B4_", "B5_"))])
+    # P5: final layer vs intermediate / distributed layers
+    if vf_pol["type"] == "hidden" and src == "post" and not vf_pol.get("beta"):
+        layer = best([(a, k, c) for (a, k, c) in family(("B4_", "B4i_", "B5_"))])
         sel["p5"] = {"id": layer[2], "K": layer[1], "dev_acc": layer[0], "policy": conds[layer[2]]["policy"]}
     else:
         sel["p5"] = {"id": "B2_post_mean", "K": K, "policy": conds["B2_post_mean"]["policy"]}
-    (ROOT / "configs").mkdir(exist_ok=True)
-    (ROOT / "configs" / "selection.json").write_text(json.dumps(sel, indent=1), encoding="utf-8")
+    out = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "configs" / "selection.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps(sel, indent=1), encoding="utf-8")
     print(json.dumps(sel, indent=1))
 
 

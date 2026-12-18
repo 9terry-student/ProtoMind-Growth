@@ -58,8 +58,8 @@ Frozen Qwen3-1.7B(thinking 모드 지원)가 중간 추론을 discrete token 생
 - P1(H1): VF*@K* vs 같은 finalization의 K=0.
 - P2a–d(H6): VF*@K* vs A6*@K*, A7@K*, A8@K*, A9@K*. 네 비교 모두 보정 p<0.05이고 차이가 양수일 때만 H6 지지.
 - P3(H2 대비): VF*@K* vs VOC*@K_voc*.
-- P4(H3): VF*가 정규화 방법이면 같은 source의 raw(B1)@K*와 비교(해당 없으면 생략하고 family에서 제외).
-- P5(H4): VF*가 중간층/multi-layer면 `B2_post_mean`@K*와 비교, VF*가 post면 dev 최고 중간층 조건@그 K와 비교.
+- P4(H3): VF*가 정규화 방법이면 같은 source의 raw(B1)@K*와 비교. VF*가 B4i면 같은 주입의 scale `raw`(norm 맞춤 없음)와 비교. 해당 없으면 생략하고 family에서 제외.
+- P5(H4): VF*가 중간층/multi-layer/B4i면 `B2_post_mean`@K*와 비교, VF*가 post면 dev 최고 중간층 조건(`B4_`, `B4i_`, `B5_`)@그 K와 비교.
 - 판정: 보정 p<0.05이고 방향이 맞으면 "지지". 95% CI가 0을 포함하면 "증거 불충분"(동등성 주장 아님). 동등성은 주장하지 않는다.
 
 **반복·일반화(탐색적, 보정 없음)**: test_s17, test_s123(n=500)에서 P1·P2 방향과 p를 보고. 같은 부호이고 p<0.05면 "반복됨". generalization split 6종은 P1·P2를 기술 통계로 보고.
