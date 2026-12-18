@@ -49,7 +49,7 @@ Frozen Qwen3-1.7B(thinking 모드 지원)가 중간 추론을 discrete token 생
 선택은 `scripts/select_stage3.py`가 Stage 2 dev(n=300) 결과에 아래 규칙을 기계적으로 적용해서 한다.
 
 **선택 규칙(dev만 사용)**
-- VF*(strict zero-calibration, vocab-free): `B1_`, `B2_`, `B3_`, `B4_`, `B5_`, `B9_` 조건(thinking 모드, mask 없음)의 (조건, K>0) 쌍 중 dev 정확도 최대. 동률이면 작은 K, 다음은 id 사전순.
+- VF*(strict zero-calibration, vocab-free): `B1_`, `B2_`, `B3_`, `B4_`, `B4i_`, `B5_`, `B9_` 조건(thinking 모드, mask 없음)의 (조건, K>0) 쌍 중 dev 정확도 최대. 동률이면 작은 K, 다음은 id 사전순. (`B4i_` = depth-matched injection, Stage 2b; Stage 2 결과를 보기 전인 2026-12-18 08:05 UTC에 추가)
 - CAL*: `B8cal_` 중 같은 규칙. VOC*: `B6_`, `B7_` 중 같은 규칙.
 - A6*: K*에서 dev 정확도가 가장 높은 pause token 조건(가장 강한 정보 없는 대조군).
 - A8/A9: VF*의 정책으로 static(첫 벡터 반복)과 shuffle(derangement donor)을 test에서 새로 생성.

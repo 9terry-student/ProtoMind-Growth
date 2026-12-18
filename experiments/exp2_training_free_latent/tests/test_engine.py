@@ -82,18 +82,56 @@ def test_embeds_equal_ids(R):
     torch.testing.assert_close(a.post, b.post, **tol(R))
 
 
-def latent_traj(R, ps, K, mask_fn=None):
+def latent_traj(R, ps, K, mask_fn=None, policy=None):
     st = R.prefill(ps)
     rec = runmod.Recorder(R, diag_vocab=False, keep_bank=True)
-    R.run_steps(st, [K], Hidden("post", "norm", "mean"), None, mask_fn, rec, None)
-    return torch.stack(rec.bank, 1), st
+    R.run_steps(st, [K], policy or Hidden("post", "norm", "mean"), None, mask_fn, rec, None)
+    return torch.stack([b[0] for b in rec.bank], 1), st, rec
+
+
+def test_inject_identity_and_effect(R):
+    """Injecting at layer i exactly what layer i would receive is a no-op; injecting something else is not."""
+    ps = prompts(R)
+    a, b, c = R.prefill(ps), R.prefill(ps), R.prefill(ps)
+    e = R.E[:a.B][:, None, :]
+    R.capture = {0}
+    R.forward(a, embeds=e)
+    R.inject = {1: a.cap[0]}
+    R.forward(b, embeds=e)
+    R.inject = {1: a.cap[0] * 3}
+    R.forward(c, embeds=e)
+    R.inject = None
+    torch.testing.assert_close(a.post, b.post, **tol(R))
+    assert not torch.allclose(a.post, c.post, atol=1e-4)
+
+
+def test_inject_policy_batch_replay_static(R):
+    from exp2.policies import Inject, Static
+    ps = prompts(R)
+    R.capture = {1, 2, "pre"}
+    pol = lambda: Inject(2, "pre", "match")
+    eb, sb, rec = latent_traj(R, ps, 5, policy=pol())
+    for i, p in enumerate(ps[:2]):
+        es, ss, _ = latent_traj(R, [p], 5, policy=pol())
+        torch.testing.assert_close(sb.post[i], ss.post[0], **tol(R))
+    a = R.finalize(sb, "think_answer")[1]
+    rp = Replay(rec.bank_entries())
+    rp.donors = list(range(len(ps)))
+    st2 = R.prefill(ps)
+    R.run_steps(st2, [5], rp, None, None, None, None)
+    assert R.finalize(st2, "think_answer")[1] == a
+    st3 = R.prefill(ps)
+    rec3 = runmod.Recorder(R, diag_vocab=False, keep_bank=True)
+    R.run_steps(st3, [3], Static(pol()), None, None, rec3, None)
+    inj = [b[1] for b in rec3.bank]
+    assert torch.equal(inj[0], inj[2]) and rec3.bank[0][2] == 2
 
 
 def test_batch_equals_single(R):
     ps = prompts(R)
-    eb, sb = latent_traj(R, ps, 6)
+    eb, sb, _ = latent_traj(R, ps, 6)
     for i, p in enumerate(ps):
-        es, ss = latent_traj(R, [p], 6)
+        es, ss, _ = latent_traj(R, [p], 6)
         torch.testing.assert_close(eb[i], es[0], **tol(R))
         torch.testing.assert_close(sb.post[i], ss.post[0], **tol(R))
 
@@ -113,10 +151,10 @@ def test_masked_columns_are_invisible(R):
 
 def test_window_semantics(R):
     ps = prompts(R)
-    e_full, s_full = latent_traj(R, ps, 5)
-    e_big, s_big = latent_traj(R, ps, 5, window_mask(W=10 ** 6))
+    e_full, s_full, _ = latent_traj(R, ps, 5)
+    e_big, s_big, _ = latent_traj(R, ps, 5, window_mask(W=10 ** 6))
     torch.testing.assert_close(e_full, e_big, **tol(R))
-    e_0, s_0 = latent_traj(R, ps, 5, window_mask(W=0))
+    e_0, s_0, _ = latent_traj(R, ps, 5, window_mask(W=0))
     torch.testing.assert_close(e_full[:, :2], e_0[:, :2], **tol(R))  # step 0,1 identical: no older latent yet
     assert not torch.allclose(e_full[:, 3:], e_0[:, 3:], atol=1e-6)
 
@@ -140,9 +178,9 @@ def test_checkpoint_restore_equals_fresh(R):
 
 def test_replay_identity_reproduces(R):
     ps = prompts(R)
-    bank_e, st = latent_traj(R, ps, 6)
+    bank_e, st, rec = latent_traj(R, ps, 6)
     a = R.finalize(st, "think_answer")[1]
-    rp = Replay({i: bank_e[i] for i in range(len(ps))})
+    rp = Replay(rec.bank_entries())
     rp.donors = list(range(len(ps)))
     st2 = R.prefill(ps)
     R.run_steps(st2, [6], rp, None, None, None, None)

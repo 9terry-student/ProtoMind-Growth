@@ -32,7 +32,7 @@ def main():
                 if K > 0 and cid.startswith(prefixes) and not conds[cid].get("mask")
                 and conds[cid].get("mode", "thinking") == "thinking" and conds[cid].get("final", "think_answer") == "think_answer"]
 
-    vf = best(family(("B1_", "B2_", "B3_", "B4_", "B5_", "B9_")))
+    vf = best(family(("B1_", "B2_", "B3_", "B4_", "B4i_", "B5_", "B9_")))
     cal = best(family(("B8cal_",)))
     voc = best(family(("B6_", "B7_")))
     K = vf[1]

@@ -101,9 +101,11 @@ class Runner:
         self.capture = set()
         self.capture_all = False
         self._cap = {}
+        self.inject = None  # {layer index: (B, d)} residual replacing the input of that layer at the last position
         self.path_vocab_calls = 0
         for i, layer in enumerate(self.layers):
             layer.register_forward_hook(self._layer_hook(i))
+            layer.register_forward_pre_hook(self._inject_hook(i), with_kwargs=True)
         self.base.norm.register_forward_hook(self._norm_hook)
         n_real = len(tok)
         rows = self.E[:n_real].float()
@@ -141,6 +143,19 @@ class Runner:
     def _norm_hook(self, mod, inp, out):
         if "pre" in self.capture:
             self._cap["pre"] = inp[0].float() if self.capture_all else inp[0][:, -1].float()
+
+    def _inject_hook(self, i):
+        def f(mod, args, kwargs):
+            if self.inject is None or i not in self.inject:
+                return None
+            in_kw = "hidden_states" in kwargs
+            hs = (kwargs["hidden_states"] if in_kw else args[0]).clone()
+            hs[:, -1] = self.inject[i].to(hs.dtype)
+            if in_kw:
+                kwargs["hidden_states"] = hs
+                return args, kwargs
+            return (hs,) + tuple(args[1:]), kwargs
+        return f
 
     # ---------------- vocabulary ----------------
     def logits(self, h, st, rows=None):
@@ -265,8 +280,12 @@ class Runner:
                              torch.full_like(disc, LATENT, dtype=torch.long))
             if recorder is not None:
                 recorder.record(self, st, t, step, active)
-            self.forward(st, embeds=emb[:, None, :].to(self.dtype), col_type=ct, valid=active[:, None],
-                         mask_fn=mask_fn)
+            self.inject = step.get("inject")
+            try:
+                self.forward(st, embeds=emb[:, None, :].to(self.dtype), col_type=ct, valid=active[:, None],
+                             mask_fn=mask_fn)
+            finally:
+                self.inject = None
             st.n_latent += (active & ~disc).long()
             st.n_thought += (active & disc).long()
             ids = step.get("ids")

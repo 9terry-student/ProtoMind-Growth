@@ -68,7 +68,16 @@ class Recorder:
         else:
             self.cross.append(None)
         if self.keep_bank:
-            self.bank.append(e.cpu())
+            inj = step.get("inject")
+            (layer, v), = inj.items() if inj else ((None, None),)
+            self.bank.append((e.cpu(), None if v is None else v.float().cpu(), layer))
+
+    def bank_entries(self):
+        """Per-row trajectories: {row: {"e": (K, d), "inj": (K, d) or None, "layer": int or None}}."""
+        E = torch.stack([b[0] for b in self.bank], 1)
+        layer = self.bank[0][2]
+        I = torch.stack([b[1] for b in self.bank], 1) if layer is not None else None
+        return {i: {"e": E[i], "inj": None if I is None else I[i], "layer": layer} for i in range(E.shape[0])}
 
     def arrays(self):
         if not self.steps:
@@ -206,9 +215,8 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
             diag_arrays.append(a)
         cross_all.append(rec.cross)
         if keep_bank:
-            E = torch.stack(rec.bank, 1)  # (B, K, d)
-            for i in range(E.shape[0]):
-                bank[b0 + i] = E[i]
+            for i, entry in rec.bank_entries().items():
+                bank[b0 + i] = entry
         del st
     wall = time.time() - t0
     peak = torch.cuda.max_memory_allocated() / 2 ** 30 if torch.cuda.is_available() else None

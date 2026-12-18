@@ -1,0 +1,412 @@
+{
+ "run_name": "stage2_screen",
+ "batch_size": 64,
+ "diag": true,
+ "splits": {
+  "dev": {}
+ },
+ "conditions": [
+  {
+   "id": "B4i_L4_same",
+   "policy": {
+    "type": "inject",
+    "layer": 4,
+    "source": 3,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": false
+  },
+  {
+   "id": "B4i_L4_pre",
+   "policy": {
+    "type": "inject",
+    "layer": 4,
+    "source": "pre",
+    "scale": "match"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": false
+  },
+  {
+   "id": "B4i_L8_same",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 7,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": false
+  },
+  {
+   "id": "B4i_L8_pre",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": "pre",
+    "scale": "match"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": false
+  },
+  {
+   "id": "B4i_L12_same",
+   "policy": {
+    "type": "inject",
+    "layer": 12,
+    "source": 11,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": false
+  },
+  {
+   "id": "B4i_L12_pre",
+   "policy": {
+    "type": "inject",
+    "layer": 12,
+    "source": "pre",
+    "scale": "match"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": true
+  },
+  {
+   "id": "A9_shuffle_B4i_L12_pre",
+   "policy": {
+    "type": "replay",
+    "bank": "B4i_L12_pre"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "donor": "derangement"
+  },
+  {
+   "id": "B4i_L16_same",
+   "policy": {
+    "type": "inject",
+    "layer": 16,
+    "source": 15,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": false
+  },
+  {
+   "id": "B4i_L16_pre",
+   "policy": {
+    "type": "inject",
+    "layer": 16,
+    "source": "pre",
+    "scale": "match"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": false
+  },
+  {
+   "id": "B4i_L20_same",
+   "policy": {
+    "type": "inject",
+    "layer": 20,
+    "source": 19,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": true
+  },
+  {
+   "id": "A9_shuffle_B4i_L20_same",
+   "policy": {
+    "type": "replay",
+    "bank": "B4i_L20_same"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "donor": "derangement"
+  },
+  {
+   "id": "B4i_L20_pre",
+   "policy": {
+    "type": "inject",
+    "layer": 20,
+    "source": "pre",
+    "scale": "match"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": false
+  },
+  {
+   "id": "B4i_L24_same",
+   "policy": {
+    "type": "inject",
+    "layer": 24,
+    "source": 23,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": false
+  },
+  {
+   "id": "B4i_L24_pre",
+   "policy": {
+    "type": "inject",
+    "layer": 24,
+    "source": "pre",
+    "scale": "match"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": false
+  },
+  {
+   "id": "B4i_L8_from16",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 16,
+    "scale": "match"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ]
+  },
+  {
+   "id": "B4i_L14_from21",
+   "policy": {
+    "type": "inject",
+    "layer": 14,
+    "source": 21,
+    "scale": "match"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ]
+  },
+  {
+   "id": "B4i_L16_from24",
+   "policy": {
+    "type": "inject",
+    "layer": 16,
+    "source": 24,
+    "scale": "match"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ]
+  },
+  {
+   "id": "A8_static_B4i_L12_pre",
+   "policy": {
+    "type": "static",
+    "inner": {
+     "type": "inject",
+     "layer": 12,
+     "source": "pre",
+     "scale": "match"
+    }
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ]
+  },
+  {
+   "id": "A8_static_B4i_L20_same",
+   "policy": {
+    "type": "static",
+    "inner": {
+     "type": "inject",
+     "layer": 20,
+     "source": 19,
+     "scale": "raw"
+    }
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ]
+  }
+ ],
+ "groups": [
+  [
+   "B4i_L12_pre",
+   "A9_shuffle_B4i_L12_pre",
+   "B4i_L4_same",
+   "B4i_L8_same",
+   "B4i_L12_same",
+   "B4i_L16_pre",
+   "B4i_L24_same",
+   "B4i_L8_from16",
+   "B4i_L16_from24",
+   "A8_static_B4i_L20_same"
+  ],
+  [
+   "B4i_L20_same",
+   "A9_shuffle_B4i_L20_same",
+   "B4i_L4_pre",
+   "B4i_L8_pre",
+   "B4i_L16_same",
+   "B4i_L20_pre",
+   "B4i_L24_pre",
+   "B4i_L14_from21",
+   "A8_static_B4i_L12_pre"
+  ]
+ ]
+}

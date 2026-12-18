@@ -143,8 +143,36 @@ class RandomEmb(Policy):
         return self._out(st, scale_of(R, st, self.scale) * unit(z))
 
 
+class Inject(Policy):
+    """Depth-matched injection (B4i): at the new position, the input residual of decoder layer `layer` is
+    replaced by the previous position's representation `source` (int m = output of layer m, 'pre', 'post').
+    scale 'match' rescales it to the norm of the previous position's own input to that layer (output of
+    layer-1); 'raw' uses it as-is. Layers below `layer` see a fixed base-token embedding."""
+
+    def __init__(self, layer, source, scale="match", base="."):
+        assert layer >= 1
+        self.layer, self.source, self.scale, self.base = layer, source, scale, base
+        need = {source} if source != "post" else set()
+        if scale == "match":
+            need.add(layer - 1)
+        self.needs = frozenset(need)
+
+    def start(self, R, st):
+        ids = R.text_ids(self.base)
+        assert len(ids) == 1, (self.base, ids)
+        self.e = R.E[ids[0]].float()
+
+    def next(self, R, st, t, active):
+        v = st.post if self.source == "post" else st.cap[self.source]
+        if self.scale == "match":
+            v = st.cap[self.layer - 1].norm(dim=-1, keepdim=True) * unit(v)
+        out = self._out(st, self.e[None].expand(st.B, -1).contiguous())
+        out["inject"] = {self.layer: v}
+        return out
+
+
 class Static(Policy):
-    """First vector of an inner policy repeated without update (A8)."""
+    """First step (input vector and any injected residual) of an inner policy repeated without update (A8)."""
 
     def __init__(self, inner):
         self.inner = inner
@@ -154,25 +182,31 @@ class Static(Policy):
 
     def start(self, R, st):
         self.inner.start(R, st)
-        self.e0 = None
+        self.s0 = None
 
     def next(self, R, st, t, active):
-        if self.e0 is None:
-            self.e0 = self.inner.next(R, st, t, active)["embeds"]
-        return self._out(st, self.e0)
+        if self.s0 is None:
+            self.s0 = self.inner.next(R, st, t, active)
+        out = self._out(st, self.s0["embeds"])
+        if self.s0.get("inject") is not None:
+            out["inject"] = self.s0["inject"]
+        return out
 
 
 class Replay(Policy):
-    """Open-loop injection of stored vectors (A9 shuffled feedback, own-replay check, structural transplants).
-    bank: {example_index: tensor (K, d)}; donors set per batch: list of bank keys."""
+    """Open-loop injection of stored steps (A9 shuffled feedback, own-replay check, structural transplants).
+    bank: {example_index: {"e": (K, d), "inj": (K, d) or None, "layer": int or None}}; donors set per batch."""
 
     def __init__(self, bank):
         self.bank = bank
         self.donors = None
 
     def next(self, R, st, t, active):
-        e = torch.stack([self.bank[d][t] for d in self.donors]).to(R.device)
-        return self._out(st, e)
+        entries = [self.bank[d] for d in self.donors]
+        out = self._out(st, torch.stack([b["e"][t] for b in entries]).to(R.device))
+        if entries[0]["inj"] is not None:
+            out["inject"] = {entries[0]["layer"]: torch.stack([b["inj"][t] for b in entries]).to(R.device)}
+        return out
 
 
 class Hybrid(Policy):
@@ -231,6 +265,8 @@ def build_policy(spec, cal_stats=None, banks=None):
         return Pause(spec["token"])
     if t == "random":
         return RandomEmb(spec.get("seed", 42), spec.get("scale", "mean"))
+    if t == "inject":
+        return Inject(spec["layer"], spec["source"], spec.get("scale", "match"), spec.get("base", "."))
     if t == "static":
         return Static(build_policy(spec["inner"], cal_stats, banks))
     if t == "replay":

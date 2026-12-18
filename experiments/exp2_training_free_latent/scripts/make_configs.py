@@ -134,6 +134,25 @@ def stage2_screen():
     return finish("stage2_screen", conds, {"dev": {}}, n_rows=300)
 
 
+def stage2b_inject():
+    """B4i depth-matched injection screening on dev (same split and engine as stage2)."""
+    I = lambda layer, source, scale="match": {"type": "inject", "layer": layer, "source": source, "scale": scale}
+    conds = []
+    for l in [4, 8, 12, 16, 20, 24]:
+        conds.append(C(f"B4i_L{l}_same", I(l, l - 1, "raw"), keep_bank=(l == 20)))
+        conds.append(C(f"B4i_L{l}_pre", I(l, "pre"), keep_bank=(l == 12)))
+    conds += [
+        C("B4i_L8_from16", I(8, 16)),
+        C("B4i_L14_from21", I(14, 21)),
+        C("B4i_L16_from24", I(16, 24)),
+        C("A8_static_B4i_L12_pre", {"type": "static", "inner": I(12, "pre")}),
+        C("A9_shuffle_B4i_L12_pre", {"type": "replay", "bank": "B4i_L12_pre"}, donor="derangement"),
+        C("A8_static_B4i_L20_same", {"type": "static", "inner": I(20, 19, "raw")}),
+        C("A9_shuffle_B4i_L20_same", {"type": "replay", "bank": "B4i_L20_same"}, donor="derangement"),
+    ]
+    return finish("stage2_screen", conds, {"dev": {}}, n_rows=300)
+
+
 TEST_SPLITS = {"test": {}}
 REP_GEN = ["test_s17", "test_s123", "gen_unseen_values", "gen_unseen_structure", "gen_unseen_opcomp",
            "gen_deeper", "gen_negative", "single_token"]
@@ -258,7 +277,7 @@ def finish(run_name, conds, splits, n_rows, n_groups=2):
 
 
 STAGES = {"stage1_smoke": stage1_smoke, "stage2_screen": stage2_screen, "stage3_confirm": stage3_confirm,
-          "stage4_struct": stage4_struct, "stage4_timing": stage4_timing}
+          "stage4_struct": stage4_struct, "stage4_timing": stage4_timing, "stage2b_inject": stage2b_inject}
 
 if __name__ == "__main__":
     name = sys.argv[1]
