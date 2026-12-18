@@ -110,11 +110,17 @@ def emb_cross_cov(R):
     embedding mixes (the full projection), plus the mean deviation norm of the input rows of real tokens.
     Cached on the runner (frozen weights only)."""
     if not hasattr(R, "_emb_cov"):
-        X, Y = R.E.double(), R.W.double()
-        mx, my = X.mean(0), Y.mean(0)
-        C = (X.T @ Y) / X.shape[0] - torch.outer(mx, my)
-        dev = (X[:len(R.tok)] - mx).norm(dim=1).mean().item()
-        R._emb_cov = (mx.float(), C.float(), dev)
+        V, d, chunk = R.E.shape[0], R.E.shape[1], 16384
+        rows = lambda M: (M[i:i + chunk].double() for i in range(0, V, chunk))  # float64 without a full copy
+        mx = sum(x.sum(0) for x in rows(R.E)) / V
+        my = sum(y.sum(0) for y in rows(R.W)) / V
+        C = torch.zeros(d, d, dtype=torch.float64, device=R.E.device)
+        for x, y in zip(rows(R.E), rows(R.W)):
+            C += (x - mx).T @ (y - my)
+        C /= V
+        n_real = len(R.tok)
+        dev = sum((x - mx).norm(dim=1).sum() for x in rows(R.E[:n_real])) / n_real
+        R._emb_cov = (mx.float(), C.float(), float(dev))
     return R._emb_cov
 
 

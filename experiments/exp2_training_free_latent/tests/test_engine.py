@@ -38,6 +38,16 @@ def R():
     return Runner(model, tok)
 
 
+@pytest.fixture(autouse=True)
+def _free_memory():
+    """Batch states captured in closures form reference cycles; collect them so GPU tests do not accumulate."""
+    yield
+    import gc
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
 def tol(R):
     return dict(atol=2e-3, rtol=2e-3) if REAL else dict(atol=1e-5, rtol=1e-4)
 
@@ -322,14 +332,18 @@ def test_linsoft_matches_soft_at_high_temperature(R):
     from exp2.policies import LinSoft
     st = R.prefill(prompts(R))
     h = st.post.double()
-    E, W = R.E.double(), R.W.double()
+    V, chunk = R.E.shape[0], 16384
+    rows = lambda M: [M[i:i + chunk] for i in range(0, V, chunk)]
+    z = torch.cat([h @ w.double().T for w in rows(R.W)], 1)  # float64 logits without a full float64 copy of W
+    e_mean = sum(e.double().sum(0) for e in rows(R.E)) / V
     errs = []
     for T in ((200.0, 2000.0) if REAL else (20.0, 200.0)):  # real logits span ~40, so linearity needs larger T
-        s = torch.softmax((h @ W.T) / T, -1) @ E  # exact soft embedding, float64 reference
+        p = torch.softmax(z / T, -1)
+        s = sum(p[:, i:i + chunk] @ e.double() for i, e in zip(range(0, V, chunk), rows(R.E)))  # exact soft embedding
         lin = LinSoft(T)
         lin.start(R, st)
         l = lin.next(R, st, 0, None)["embeds"].double()
-        errs.append(((s - l).norm(dim=-1) / (s - E.mean(0)).norm(dim=-1)).max().item())
+        errs.append(((s - l).norm(dim=-1) / (s - e_mean).norm(dim=-1)).max().item())
     assert errs[1] < errs[0] / 3 and errs[1] < 0.05, errs  # relative error of the first-order term ~ 1/T
     c0 = R.path_vocab_calls
     lin = LinSoft("dev")
