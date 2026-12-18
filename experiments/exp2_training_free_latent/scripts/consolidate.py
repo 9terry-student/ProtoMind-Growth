@@ -22,7 +22,7 @@ def selected(sel):
     rows = [("VF", k), ("VF", 0), ("VF", 64), ("A6", k), ("A7_random", k),
             ("A8_static_VF", k), ("A9_shuffle_VF", k), ("VOC", k), ("VOC", sel["voc"]["K"]),
             ("CAL", sel["cal"]["K"]), ("P5", sel["p5"]["K"]), ("A5_greedy", k),
-            ("A5_greedy", 64), ("A2_cot_think", 1536), ("A3_cot_concise", 384),
+            ("A5_greedy", 64), ("A5_greedy", sel["voc"]["K"]), ("A2_cot_think", 1536), ("A3_cot_concise", 384),
             ("A4_cot_rewrite", 384)]
     if "p4_raw" in sel:
         rows.append(("P4_raw", k))
@@ -154,9 +154,25 @@ def main():
     refs = {}
     for key in keys[1:]:
         cid, k = key
-        ref = ("VF", k) if a.selection and cid == "A5_greedy" else keys[0]
+        ref = keys[0]
+        if a.selection and cid == "A5_greedy":
+            ref = ("VF", k) if ("VF", k) in panel else ("VOC", k)
         refs[key] = ref
         lines.append(comparison(f"{cid}@{k}", f"{ref[0]}@{ref[1]}", panel[key], panel[ref]))
+    if not timing:
+        lines += ["", "## 진단 포함 실측 시간", "",
+                  "단일 K의 독립 timing은 미실행이다. 아래 시간은 같은 궤적의 여러 K, 두 답변 방식, "
+                  "진단 연산을 모두 포함한 조건 전체의 경과 시간이다. 독립 추론 지연이나 가속률로 해석하지 않는다.", "",
+                  "| 조건 | 측정 K 전체 | n | 배치 | 전체 초 | 초/문항(처리량 역수) |",
+                  "|---|---|---|---|---|---|"]
+        for (cid, split), v in res.items():
+            if split == a.split:
+                s = v["summary"]
+                ks = ", ".join(s["acc_by_K"])
+                lines.append(f"| {cid} | {ks} | {s['n']} | {s['batch_size']} | {s['wall_s']:.2f} | "
+                             f"{s['wall_s'] / s['n']:.4f} |")
+        a.out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return
     lines += ["", "## 단일 K 추론 실측", "",
               "Stage 4는 진단 없이 CUDA 동기화 후 워밍업을 제외한 배치 시간이다. "
               "동일 조건·K·배치의 원시 반복을 합산하고 표본 표준편차와 최대 할당 피크(워밍업 포함)를 보고한다. "

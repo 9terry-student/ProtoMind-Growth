@@ -1,28 +1,34 @@
 {
  "experiment": "EXP2_training_free_latent",
- "updated_utc": "2026-12-18T08:08Z",
+ "updated_utc": "2026-12-18T13:25Z",
+ "head_commit": "4edb054 (branch exp2_training_free_latent, orphan; not pushed, not merged)",
  "authoritative_sources": {
-  "plan_and_preregistration": "RESEARCH_PLAN.md",
+  "plan_and_preregistration": "RESEARCH_PLAN.md (section 7 = Stage 3 confirmatory rules)",
+  "selection": "configs/selection.json (from Stage 2R dev, commit 97b0c62)",
   "registry_ledger_state": "REGISTRY.json",
   "design_decisions": "DESIGN_LOG.md",
-  "failures_costs": "FAILURE_AND_COST_LOG.md"
+  "failures_costs": "FAILURE_AND_COST_LOG.md",
+  "report": "REPORT_KO.md"
  },
  "workspace": {
-  "local_repo": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/repo (branch exp2_training_free_latent, orphan)",
+  "local_repo": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/repo/experiments/exp2_training_free_latent",
   "kaggle_kernel_dirs": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/kaggle/<slug>",
   "raw_results_local": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/results_raw/<stage>",
-  "drive_mirror": "G:/내 드라이브/LatentCoT-SFT-001/experiments/exp2_training_free_latent/{code,results_raw}"
+  "analysis_local": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/analysis/<stage>",
+  "drive_mirror": "G:/내 드라이브/LatentCoT-SFT-001/experiments/exp2_training_free_latent/{code,code_snapshots,results_raw,analysis}"
  },
  "how_to_resume": [
   "kaggle kernels status terryterry9/<slug>; kaggle kernels output terryterry9/<slug> -p results_raw/<stage>",
-  "stage selection: python scripts/select_stage3.py <stage2 run dir merged with stage2b> -> configs/selection.json",
-  "configs: python scripts/make_configs.py <stage>; kernel: python scripts/make_kernel.py --config configs/<stage>.json --slug <slug> [--resume-from terryterry9/<old slug>]",
-  "push: kaggle kernels push -p <kernel dir> --accelerator NvidiaTeslaT4 (account limit: 2 concurrent GPU sessions)",
-  "analysis: python scripts/analyze.py <run dir> <out dir>; confirmatory: python scripts/confirm.py <stage3 run dir> <out json>"
+  "check results/<run>/env.json: tests_real_rc == 0 and return_codes all 0",
+  "confirmatory: python scripts/confirm.py <stage3 run dir> <out json>; Phase G: python scripts/phase_g_analysis.py <stage4 run dir> <out json>",
+  "struct: python scripts/struct_analysis.py; cost table: python scripts/consolidate.py <stage3 run dir> <analysis dir> <out md> --selection configs/selection.json --timing <timing json...>",
+  "push: kaggle kernels push -p <kernel dir> --accelerator NvidiaTeslaT4 (never T4Highmem; account limit 2 concurrent GPU sessions; no CLI cancel)",
+  "GPU quota: kagglesdk get_accelerator_quota_statistics (30 h/week, refresh 2026-12-19T00:00Z)"
  ],
+ "selection": {"VF": "B4i_L8_same@K=16 (dev 0.290)", "A6": "A6_pause_dot", "VOC": "B6_soft_T1@256 (dev 0.630)", "CAL": "B8cal_pre@64 (dev 0.257)", "P4": "omitted by rule (VF is raw-scale injection)", "P5": "VF@16 - B2_post_mean@16", "dev_K0": 0.223},
  "status": {
-  "completed": ["dataset", "engine+tests", "probe", "stage1 smoke (pre-review engine; smoke only)", "review rounds 1-3 fixed"],
-  "running": ["exp2-stage2-screen v1 (88 conditions, dev)", "exp2-stage2b-inject-v2 (may stop at the real-model test gate)"],
-  "pending": ["exp2-stage2b-inject-v3 push when a GPU slot frees (if v2 failed)", "selection", "stage3 confirm", "stage4 struct/hybrid/timing", "optional Qwen3-4B replication (fp16)", "report", "preservation"]
+  "completed": ["dataset exp2-data-v1 (shared byte-identically with EXP1, verified)", "engine+tests (57 CPU tests)", "probe", "stage1 smoke (pre-review engine; smoke only)", "stage2/2b/2c exploratory (free readout; stage2 group 0 OOM)", "stage2R dev screen (83 conditions, selection source)", "selection fixed", "eos_final Phase G readout (reviewed)"],
+  "running": ["exp2-stage3-confirm v2 (payload 97b54e65..., commit 97b0c62, NvidiaTeslaT4); a duplicate v1 on T4Highmem also runs and is ignored"],
+  "pending": ["exp2-stage4-struct (kernel built from 4edb054, payload 4e52b181...; push when a slot frees)", "stage4 timing (configs/stage4_timing.json; alone)", "optional Qwen3-4B replication (stage5, fp16)", "analysis + report sections 2.2-4", "Drive API checksum verification", "GitHub push (research branch only)"]
  }
 }

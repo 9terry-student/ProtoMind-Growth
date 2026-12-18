@@ -22,6 +22,7 @@ def main():
         for k in sorted({r["K"] for r in rows}):
             acc, ci, n = acc_ci(rows, k)
             rk = list(by_K(rows, k).values())
+            eos = [r for r in rk if r.get("eos_stop")]
             by_k[str(k)] = {
                 "n": n, "acc": acc, "ci95": list(ci),
                 "parse_fail": sum(r["pred"] is None for r in rk) / max(n, 1),
@@ -29,6 +30,12 @@ def main():
                 "mean_latent": sum(r["n_latent"] for r in rk) / max(n, 1),
                 "mean_forward": sum(r["forward_passes"] for r in rk) / max(n, 1),
                 "mean_vocab_proj": sum(r["vocab_proj"] for r in rk) / max(n, 1),
+                "mean_argmax": sum(r["argmax_ops"] for r in rk) / n,
+                "mean_answer": sum(r["n_answer"] for r in rk) / n,
+                "eos_count": len(eos),
+                "eos_text_differs": sum(r["pred_cot"] != r["pred"] for r in eos),
+                "marker_count": sum(bool(r.get("marker_stop")) for r in rk),
+                "limit_count": sum(not r.get("stopped") for r in rk),
                 "mean_kv": sum(r["kv_entries"] for r in rk) / max(n, 1),
                 "stopped_rate": sum(bool(r.get("stopped")) for r in rk) / max(n, 1),
             }

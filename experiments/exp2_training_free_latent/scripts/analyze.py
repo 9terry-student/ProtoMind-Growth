@@ -47,7 +47,8 @@ def stability(run_dir, res):
         p = Path(run_dir) / f"{cid}__{split}.diag.npz"
         if not p.exists():
             continue
-        z = np.load(p)
+        with np.load(p) as archive:
+            z = {k: archive[k] for k in archive.files}
         cross = v["summary"].get("cross_by_step") or []
         T = z["e_norm"].shape[0]
         for t in range(T):
@@ -58,7 +59,8 @@ def stability(run_dir, res):
             for k in ("e_norm", "post_norm", "pre_norm", "cos_prev", "top1_p", "ent", "cos_top1emb", "nn_cos",
                       "mix_maxp", "mix_eff"):
                 if k in z:
-                    r[k] = float(np.nanmean(z[k][t][act]))
+                    values = z[k][t][act]
+                    r[k] = float(np.nanmean(values)) if not np.isnan(values).all() else np.nan
             if t < len(cross) and cross[t]:
                 r.update(cross[t])
             out.append(r)

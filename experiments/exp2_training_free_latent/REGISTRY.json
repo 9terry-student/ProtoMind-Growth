@@ -34,19 +34,23 @@
  "gradient_registration": "none: EXP2 executes no gradient computation and updates no parameter",
  "budget": {"gpu_hours_cap": 20, "unit": "T4 GPU-hour; a T4x2 session counts 2 per wall hour"},
  "ledger": [
-  {"run": "exp2-latent-probe v1", "date": "2026-12-18", "kind": "environment probe (T4x2 session)", "wall_min_est": 4, "gpu_hours": 0.13, "status": "complete"},
-  {"run": "exp2-stage1-smoke v1", "date": "2026-12-18", "kind": "smoke, pre-review engine (smoke only)", "wall_min_measured_run": 10.6, "wall_min_est_total": 14, "gpu_hours": 0.47, "status": "complete"},
-  {"run": "exp2-stage2-screen v1", "date": "2026-12-18", "kind": "dev screening, 88 conditions, free readout (latent results exploratory after F-007), payload sha256 865cf9d9...", "wall_min_est_total": 130, "gpu_hours_reserved": 4.4, "status": "running"},
-  {"run": "exp2-stage2b-inject v1", "date": "2026-12-18", "kind": "B4i screening, stopped at real-model test gate (F-004/F-005)", "gpu_hours": 0.1, "status": "failed"},
-  {"run": "exp2-stage2b-inject-v2 v1", "date": "2026-12-18", "kind": "B4i screening, stopped at real-model test gate (F-005)", "gpu_hours": 0.1, "status": "failed"},
-  {"run": "exp2-stage2b-inject-v3 v1", "date": "2026-12-18", "kind": "B4i screening 19 conditions, free readout (exploratory after F-007)", "wall_min_est_total": 45, "gpu_hours": 1.5, "status": "complete"},
-  {"run": "exp2-stage2c-linsoft v1", "date": "2026-12-18", "kind": "B8lin screening, OOM at test gate (F-006)", "gpu_hours": 0.1, "status": "failed"},
-  {"run": "exp2-stage2r-screen v1", "date": "2026-12-18", "kind": "selection dev rerun, 83 conditions, numeric-constrained readout, payload sha256 8267fef4...", "wall_min_est_total": 100, "gpu_hours_reserved": 3.4, "status": "running"}
+  {"run": "exp2-latent-probe v1", "date": "2026-12-18", "kind": "environment probe (T4x2 session)", "wall_min_est": 4, "gpu_hours": 0.13, "measured": false, "status": "complete"},
+  {"run": "exp2-stage1-smoke v1", "date": "2026-12-18", "kind": "smoke, pre-review engine (smoke only)", "launcher_wall_h": 0.177, "gpu_hours": 0.354, "measured": true, "status": "complete"},
+  {"run": "exp2-stage2-screen v1", "date": "2026-12-18", "kind": "dev screening, 88 conditions, free readout (exploratory after F-007); group 0 CUDA OOM at A2 (F-008), group 1 49 conditions complete", "launcher_wall_h": 2.391, "gpu_hours": 4.783, "measured": true, "status": "failed (group 0)"},
+  {"run": "exp2-stage2b-inject v1", "date": "2026-12-18", "kind": "B4i screening, stopped at real-model test gate (F-004/F-005)", "gpu_hours": 0.1, "measured": false, "status": "failed"},
+  {"run": "exp2-stage2b-inject-v2 v1", "date": "2026-12-18", "kind": "B4i screening, stopped at real-model test gate (F-005)", "gpu_hours": 0.1, "measured": false, "status": "failed"},
+  {"run": "exp2-stage2b-inject-v3 v1", "date": "2026-12-18", "kind": "B4i screening 19 conditions, free readout (exploratory after F-007)", "launcher_wall_h": 0.359, "gpu_hours": 0.717, "measured": true, "status": "complete"},
+  {"run": "exp2-stage2c-linsoft v1", "date": "2026-12-18", "kind": "B8lin screening, OOM at test gate (F-006)", "gpu_hours": 0.1, "measured": false, "status": "failed"},
+  {"run": "exp2-stage2r-screen v1", "date": "2026-12-18", "kind": "selection dev rerun, 83 conditions, numeric-constrained readout, payload sha256 8267fef4...", "launcher_wall_h": 1.793, "gpu_hours": 3.585, "measured": true, "status": "complete"},
+  {"run": "exp2-stage3-confirm v1", "date": "2026-12-18", "kind": "duplicate of v2 (wrong accelerator, F-009); outputs byte-identical to v2, not used", "launcher_wall_h": 3.348, "gpu_hours": 6.695, "measured": true, "status": "complete (duplicate)"},
+  {"run": "exp2-stage3-confirm v2", "date": "2026-12-18", "kind": "preregistered confirmatory test run, 22 conditions / 78 condition-splits, payload sha256 97b54e65...", "launcher_wall_h": 3.356, "gpu_hours": 6.712, "measured": true, "status": "complete"},
+  {"run": "exp2-stage4-struct v2", "date": "2026-12-18", "kind": "struct_quads/transplants + Phase G on test[:500] (exploratory), payload sha256 4e52b181...; submitted 16:20 UTC by the retry loop before the overrun was noticed (F-010)", "status": "running"}
  ],
+ "budget_status": "cap exceeded (F-010): measured launcher intervals 22.85 GPU-h + unmeasured ~0.43 + stage4 in progress; no further GPU submissions without user approval",
  "execution_state": {
-  "stage": "stage2 (free readout) and stage2r (selection, numeric readout) running on Kaggle",
-  "active_kernels": ["terryterry9/exp2-stage2-screen v1", "terryterry9/exp2-stage2r-screen v1"],
-  "completed": ["dataset exp2-data-v1", "engine + tests (51 pass tiny)", "probe", "stage1 smoke", "engine reviews rounds 1-3, analysis reviews rounds 1-2 (all findings fixed)", "preregistration (cc40db3; amendments before stage2 results; readout amendment 061a933)", "stage2b v3 (exploratory)"],
-  "next": "stage2r -> scripts/select_stage3.py -> stage3_confirm (test) -> stage4 struct/G + timing -> optional Qwen3-4B -> report"
+  "stage": "stage3 confirmatory complete and analysed; stage4 struct/Phase G running on Kaggle",
+  "active_kernels": ["terryterry9/exp2-stage4-struct v2"],
+  "completed": ["dataset exp2-data-v1", "engine + tests", "probe", "stage1 smoke", "engine/analysis/math reviews", "preregistration (cc40db3; amendments 5f766bd B8lin, 061a933 readout)", "stage2b v3 (exploratory)", "stage2r selection (97b0c62)", "stage3 v2 confirmatory (verified, independently reproduced)"],
+  "next": "stage4 results -> struct_analysis / phase_g_analysis -> report; timing and Qwen3-4B only after user approval of additional GPU budget"
  }
 }
