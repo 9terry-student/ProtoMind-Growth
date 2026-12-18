@@ -13,7 +13,7 @@ def wilson(k, n, z=1.959964):
     d = 1 + z * z / n
     c = (p + z * z / (2 * n)) / d
     h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return (c - h, c + h)
+    return (min(max(c - h, 0.0), p), max(min(c + h, 1.0), p))
 
 
 def mcnemar_exact(b, c):
@@ -50,7 +50,7 @@ def load_run(run_dir):
     run_dir = Path(run_dir)
     res = {}
     for s in sorted(run_dir.glob("*.summary.json")):
-        summ = json.load(open(s))
+        summ = json.load(open(s, encoding="utf-8"))
         rows = [json.loads(l) for l in open(s.with_name(s.name.replace(".summary.json", ".jsonl")), encoding="utf-8")]
         res[(summ["id"], summ["split"])] = {"summary": summ, "rows": rows}
     return res
@@ -63,7 +63,8 @@ def by_K(rows, K):
 def compare(rows_a, Ka, rows_b, Kb):
     """Paired comparison of condition A at Ka vs B at Kb on their common examples."""
     a, b = by_K(rows_a, Ka), by_K(rows_b, Kb)
-    ids = sorted(set(a) & set(b))
+    assert a and set(a) == set(b), "paired comparison needs the same non-empty example set"
+    ids = sorted(a)
     xa = np.array([a[i]["correct"] for i in ids], float)
     xb = np.array([b[i]["correct"] for i in ids], float)
     n10 = int(((xa == 1) & (xb == 0)).sum())

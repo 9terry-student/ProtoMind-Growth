@@ -27,16 +27,23 @@ def main():
         for K, a in v["summary"]["acc_by_K"].items():
             acc[(cid, int(K))] = a["acc"]
 
+    def eligible(cid):
+        c = conds[cid]
+        return (not c.get("mask") and c.get("mode", "thinking") == "thinking"
+                and c.get("final", "think_answer") == "think_answer")
+
     def family(prefixes):
-        return [(a, K, cid) for (cid, K), a in acc.items()
-                if K > 0 and cid.startswith(prefixes) and not conds[cid].get("mask")
-                and conds[cid].get("mode", "thinking") == "thinking" and conds[cid].get("final", "think_answer") == "think_answer"]
+        return [(a, K, cid) for (cid, K), a in acc.items() if K > 0 and cid.startswith(prefixes) and eligible(cid)]
 
     vf = best(family(("B1_", "B2_", "B3_", "B4_", "B4i_", "B5_", "B9_")))
     cal = best(family(("B8cal_",)))
     voc = best(family(("B6_", "B7_")))
     K = vf[1]
-    a6 = best([(acc[(c, K)], K, c) for c in conds if c.startswith("A6_") and (c, K) in acc])
+    pauses = [c for c in conds if c.startswith("A6_") and eligible(c)]
+    missing = [c for c in pauses if (c, K) not in acc]
+    if missing:
+        raise SystemExit(f"A6* rule needs every pause control at K*={K}; run them on dev first: {missing}")
+    a6 = best([(acc[(c, K)], K, c) for c in pauses])
     vf_pol = conds[vf[2]]["policy"]
     sel = {"rule": "RESEARCH_PLAN.md section 7", "source_run": str(sys.argv[1]),
            "vf": {"id": vf[2], "K": K, "dev_acc": vf[0], "policy": vf_pol},
@@ -54,12 +61,14 @@ def main():
         sel["p4_raw"] = {"id": f"B1_{src}_raw", "policy": conds[f"B1_{src}_raw"]["policy"]}
     elif vf_pol.get("transform") != "raw" and not isinstance(src, list):
         sel["p4_raw"] = {"id": f"B1raw_L{src}", "policy": {"type": "hidden", "source": src, "transform": "raw"}}
-    # P5: final layer vs intermediate / distributed layers
-    if vf_pol["type"] == "hidden" and src == "post" and not vf_pol.get("beta"):
-        layer = best([(a, k, c) for (a, k, c) in family(("B4_", "B4i_", "B5_"))])
-        sel["p5"] = {"id": layer[2], "K": layer[1], "dev_acc": layer[0], "policy": conds[layer[2]]["policy"]}
+    # P5 (H4: intermediate / distributed > final layer); oriented as intermediate minus final
+    final_layer = vf_pol["type"] == "hidden" and src in ("post", "pre")
+    if final_layer:
+        layer = best(family(("B4_", "B4i_", "B5_")))
+        sel["p5"] = {"id": layer[2], "K": layer[1], "dev_acc": layer[0], "policy": conds[layer[2]]["policy"],
+                     "role": "intermediate"}
     else:
-        sel["p5"] = {"id": "B2_post_mean", "K": K, "policy": conds["B2_post_mean"]["policy"]}
+        sel["p5"] = {"id": "B2_post_mean", "K": K, "policy": conds["B2_post_mean"]["policy"], "role": "final"}
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "configs" / "selection.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(sel, indent=1), encoding="utf-8")

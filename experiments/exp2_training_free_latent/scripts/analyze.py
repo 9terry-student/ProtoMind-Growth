@@ -1,6 +1,6 @@
 """Summaries and figures for one run directory.
 
-python scripts/analyze.py <run_dir> <out_dir> [--data data]
+python scripts/analyze.py <run_dir> <out_dir> [--split <split>]
 Writes table.csv (condition x split x K), stability.csv (per-step trajectory statistics), and figures.
 """
 import argparse
@@ -72,7 +72,8 @@ def plot_acc_vs_K(tab, ids, path, title, split="dev"):
         if g.empty:
             continue
         x = g.K.clip(lower=0.5)
-        plt.errorbar(x, g.acc, yerr=[g.acc - g.ci_lo, g.ci_hi - g.acc], marker="o", ms=3, capsize=2, label=cid)
+        yerr = [(g.acc - g.ci_lo).clip(lower=0), (g.ci_hi - g.acc).clip(lower=0)]
+        plt.errorbar(x, g.acc, yerr=yerr, marker="o", ms=3, capsize=2, label=cid)
     plt.xscale("log", base=2)
     plt.xlabel("continuous / discrete steps K (K=0 drawn at 0.5)")
     plt.ylabel("accuracy")
@@ -107,6 +108,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("run_dir")
     ap.add_argument("out_dir")
+    ap.add_argument("--split", default=None, help="split for figures (default: dev if present, else test)")
     a = ap.parse_args()
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -115,8 +117,10 @@ def main():
     tab.to_csv(out / "table.csv", index=False)
     st = stability(a.run_dir, res)
     st.to_csv(out / "stability.csv", index=False)
-    ids = set(tab.id)
-    groups = {
+    splits = sorted(set(tab.split))
+    split = a.split or ("dev" if "dev" in splits else "test" if "test" in splits else splits[0])
+    ids = sorted(set(tab[tab.split == split].id))
+    stage2 = {
         "methods_vs_controls": ["A5_greedy", "B2_post_mean", "B4_L14_mean", "B6_soft_T1", "A6_pause_dot",
                                 "A7_random", "A8_static_post_mean", "A9_shuffle_post_mean"],
         "raw_vs_normalized": ["B1_post_raw", "B1_pre_raw", "B2_post_mean", "B2_pre_mean", "B3_post_rms",
@@ -125,48 +129,55 @@ def main():
         "multilayer_residual": ["B2_post_mean", "B5_L14_L21_post", "B5_L7_L14_L21", "B5_L21_pre",
                                 "B5_sum_L14_L21_pre", "B9_post_beta25", "B9_post_beta50", "B9_post_beta75"],
         "soft": ["A5_greedy", "B6_soft_T05", "B6_soft_T1", "B6_soft_T2", "B7_top2", "B7_top8", "B7_top32"],
-        "cache": [i for i in sorted(ids) if i.startswith("D_")][:12],
         "pauses": ["A6_pause_dot", "A6_pause_nl", "A6_pause_space", "A7_random", "B2_post_mean"],
+        "inject": [i for i in ids if i.startswith("B4i_") or i.endswith("B4i_L12_pre") or i.endswith("B4i_L20_same")],
     }
-    for name, g in groups.items():
+    d_ids = [i for i in ids if i.startswith("D_")]
+    for j in range(0, len(d_ids), 8):
+        stage2[f"cache_{j // 8}"] = d_ids[j:j + 8]
+    covered = {i for g in stage2.values() for i in g}
+    rest = [i for i in ids if i not in covered]
+    for j in range(0, len(rest), 8):
+        stage2[f"other_{j // 8}"] = rest[j:j + 8]
+    for name, g in stage2.items():
         g = [i for i in g if i in ids]
         if g:
-            plot_acc_vs_K(tab, g, out / f"acc_vs_K_{name}.png", name)
+            plot_acc_vs_K(tab, g, out / f"acc_vs_K_{name}.png", f"{name} ({split})", split)
     layer_ids = sorted([i for i in ids if i.startswith("B4_L")], key=lambda s: int(s.split("_L")[1].split("_")[0]))
     if layer_ids:
         plt.figure(figsize=(7, 4))
         for K in (1, 4, 16, 64):
-            ys = [tab[(tab.id == i) & (tab.K == K) & (tab.split == "dev")].acc.mean() for i in layer_ids]
+            ys = [tab[(tab.id == i) & (tab.K == K) & (tab.split == split)].acc.mean() for i in layer_ids]
             xs = [int(i.split("_L")[1].split("_")[0]) for i in layer_ids]
             plt.plot(xs, ys, marker="o", label=f"K={K}")
-        k0 = tab[(tab.K == 0) & (tab.split == "dev") & (tab.id == "B2_post_mean")].acc
+        k0 = tab[(tab.K == 0) & (tab.split == split) & (tab.id == "B2_post_mean")].acc
         if len(k0):
             plt.axhline(float(k0.iloc[0]), color="k", ls="--", label="K=0")
         plt.xlabel("source layer (residual after decoder layer l)")
-        plt.ylabel("dev accuracy")
+        plt.ylabel(f"{split} accuracy")
         plt.legend()
         plt.grid(alpha=0.3)
         plt.tight_layout()
         plt.savefig(out / "layer_sweep.png", dpi=130)
         plt.close()
     if not st.empty:
-        plot_stability(st, [i for i in groups["methods_vs_controls"] + ["B1_post_raw", "B1_pre_raw"] if i in ids],
-                       ["e_norm", "cos_prev", "pair_cos", "eff_rank", "nn_cos"], out / "stability.png")
-    # accuracy vs mean forward passes (cost) for all conditions
-    plt.figure(figsize=(7, 4.5))
-    d = tab[tab.split == "dev"]
-    for vocab, mk in ((False, "o"), (True, "^")):
-        g = d[d.uses_vocab == vocab]
-        plt.scatter(g.forward_passes, g.acc, s=8, marker=mk, alpha=0.6, label=f"uses_vocab={vocab}")
-    plt.xscale("log")
-    plt.xlabel("mean forward passes per example")
-    plt.ylabel("accuracy")
-    plt.legend()
-    plt.grid(alpha=0.3)
-    plt.tight_layout()
-    plt.savefig(out / "acc_vs_forward_passes.png", dpi=130)
-    plt.close()
-    print(out, len(tab), "rows")
+        sid = [i for i in stage2["methods_vs_controls"] + ["B1_post_raw", "B1_pre_raw"] if i in ids] or ids[:10]
+        plot_stability(st, sid, ["e_norm", "cos_prev", "pair_cos", "eff_rank", "nn_cos"], out / "stability.png", split)
+    d = tab[(tab.split == split) & (tab.forward_passes > 0)]
+    if not d.empty:
+        plt.figure(figsize=(7, 4.5))
+        for vocab, mk in ((False, "o"), (True, "^")):
+            g = d[d.uses_vocab == vocab]
+            plt.scatter(g.forward_passes, g.acc, s=8, marker=mk, alpha=0.6, label=f"uses_vocab={vocab}")
+        plt.xscale("log")
+        plt.xlabel("mean forward passes per example")
+        plt.ylabel(f"{split} accuracy")
+        plt.legend()
+        plt.grid(alpha=0.3)
+        plt.tight_layout()
+        plt.savefig(out / "acc_vs_forward_passes.png", dpi=130)
+        plt.close()
+    print(out, len(tab), "rows; figures for split", split)
 
 
 if __name__ == "__main__":

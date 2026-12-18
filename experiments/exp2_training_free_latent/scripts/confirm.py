@@ -18,6 +18,10 @@ def main():
     res = load_run(run_dir)
     R = lambda cid, split="test": res[(cid, split)]["rows"]
     K = sel["vf"]["K"]
+    if sel["p5"]["role"] == "intermediate":  # H4 oriented as intermediate/distributed minus final layer
+        p5 = compare(R("P5"), sel["p5"]["K"], R("VF"), K)
+    else:
+        p5 = compare(R("VF"), K, R("P5"), sel["p5"]["K"])
     fam = {
         "P1_VF_vs_K0": compare(R("VF"), K, R("VF"), 0),
         "P2a_VF_vs_A6": compare(R("VF"), K, R("A6"), K),
@@ -25,24 +29,28 @@ def main():
         "P2c_VF_vs_A8": compare(R("VF"), K, R("A8_static_VF"), K),
         "P2d_VF_vs_A9": compare(R("VF"), K, R("A9_shuffle_VF"), K),
         "P3_VF_vs_VOC": compare(R("VF"), K, R("VOC"), sel["voc"]["K"]),
-        "P5_VF_vs_P5": compare(R("VF"), K, R("P5"), sel["p5"]["K"]),
+        "P5_intermediate_minus_final": p5,
     }
-    if ("P4_raw", "test") in res:
+    if "p4_raw" in sel:  # registered by the selection; a missing result must fail, not shrink the family
         fam["P4_VF_vs_raw"] = compare(R("VF"), K, R("P4_raw"), K)
+    n_expected = 7 + ("p4_raw" in sel)
+    assert len(fam) == n_expected and all(v["n"] == 1000 for v in fam.values()), {k: v["n"] for k, v in fam.items()}
     adj = holm({k: v["p_mcnemar"] for k, v in fam.items()})
     for k in fam:
-        fam[k]["p_holm"] = adj[k]
-        fam[k]["verdict"] = ("supported" if adj[k] < 0.05 and fam[k]["diff"] > 0 else
-                             "opposite_direction" if adj[k] < 0.05 else "insufficient_evidence")
+        f = fam[k]
+        f["p_holm"] = adj[k]
+        sig = adj[k] < 0.05 and (f["ci95"][0] > 0 or f["ci95"][1] < 0)
+        f["verdict"] = ("supported" if sig and f["diff"] > 0 else
+                        "opposite_direction" if sig else "insufficient_evidence")
     h6 = all(fam[k]["verdict"] == "supported" for k in ("P2a_VF_vs_A6", "P2b_VF_vs_A7", "P2c_VF_vs_A8", "P2d_VF_vs_A9"))
     result = {"selection": sel, "K": K, "family": fam,
               "H1": fam["P1_VF_vs_K0"]["verdict"], "H6_all_controls_beaten": h6}
-    # failure check 3: does the answer depend on the latent content? identical-prediction rate vs controls
+    # failure check 3: does the answer depend on the latent content? identical parsed predictions vs controls
     vf = by_K(R("VF"), K)
     agree = {}
     for c, kk in (("VF", 0), ("A6", K), ("A7_random", K), ("A8_static_VF", K), ("A9_shuffle_VF", K)):
         o = by_K(R(c), kk)
-        agree[f"{c}@{kk}"] = sum(vf[e]["pred"] == o[e]["pred"] for e in vf) / len(vf)
+        agree[f"{c}@{kk}"] = sum(vf[e]["pred"] is not None and vf[e]["pred"] == o[e]["pred"] for e in vf) / len(vf)
     result["prediction_agreement_with_VF"] = agree
     # replication and generalization (exploratory, unadjusted)
     rep = {}
@@ -57,19 +65,22 @@ def main():
         r["acc_K0"] = acc_ci(R("VF", split), 0)[0]
         if ("A3_cot_concise", split) in res:
             r["acc_A3_cot_concise"] = acc_ci(R("A3_cot_concise", split), 384)[0]
+        if split.startswith("test_s"):  # registered replication rule: same sign and unadjusted p < 0.05
+            r["replicated"] = {k: v["diff"] > 0 and v["p_mcnemar"] < 0.05
+                               for k, v in r.items() if k.startswith("VF_vs_")}
         rep[split] = r
     result["replication_generalization"] = rep
     # breakdowns and diagnostic subsets on the main test split
     data = load_rows(ROOT / "data", "test")
     bd = {}
     for key in ("operator_count", "dependency_depth", "shape", "multi_token_answer", "n_ready_ops_initial"):
-        bd[key] = {c: breakdown(R(c), kk, data, key) for c, kk in (("VF", K), ("VF", 0), ("A6", K),
-                                                                   ("A3_cot_concise", 384), ("A5_greedy", K))}
+        bd[key] = {f"{c}@{kk}": breakdown(R(c), kk, data, key)
+                   for c, kk in (("VF", K), ("VF", 0), ("A6", K), ("A3_cot_concise", 384), ("A5_greedy", K))}
     meta = {d["example_id"]: d for d in data}
     ops = {}
     for op in "+-*/":
         ids = {e for e, d in meta.items() if op in d["operator_types"]}
-        ops[op] = {c: sum(r["correct"] for r in by_K(R(c), kk).values() if r["example_id"] in ids) / len(ids)
+        ops[op] = {f"{c}@{kk}": sum(r["correct"] for r in by_K(R(c), kk).values() if r["example_id"] in ids) / len(ids)
                    for c, kk in (("VF", K), ("VF", 0), ("A6", K), ("A3_cot_concise", 384))}
     bd["operator_present"] = ops
     k0 = by_K(R("VF"), 0)
