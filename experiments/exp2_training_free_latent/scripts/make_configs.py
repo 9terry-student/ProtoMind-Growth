@@ -1,11 +1,17 @@
 """Single source of the stage configs: python scripts/make_configs.py <stage>  -> configs/<stage>.json"""
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 KS = [0, 1, 2, 4, 8, 16, 32, 64]
+
+
+def load_selection():
+    """configs/selection.json (written by select_stage3.py); EXP2_SELECTION overrides the path for dry runs."""
+    return json.loads(Path(os.environ.get("EXP2_SELECTION", ROOT / "configs" / "selection.json")).read_text(encoding="utf-8"))
 
 
 def H(source="post", transform="norm", scale="mean", **kw):
@@ -190,7 +196,7 @@ REP_GEN = ["test_s17", "test_s123", "gen_unseen_values", "gen_unseen_structure",
 
 def stage3_confirm():
     """Preregistered confirmatory runs (RESEARCH_PLAN section 7) from configs/selection.json."""
-    sel = json.loads((ROOT / "configs" / "selection.json").read_text(encoding="utf-8"))
+    sel = load_selection()
     vf, K = sel["vf"], sel["vf"]["K"]
     KT = sorted(set(KS) | {K})
     every = dict(TEST_SPLITS, **{s: {} for s in REP_GEN})
@@ -229,7 +235,7 @@ def stage3_confirm():
 def stage4_struct():
     """Phase F (struct_quads + trajectory transplants) from configs/selection.json, and every Phase G condition of
     stage2 rerun unchanged on the first 500 test problems (exploratory; no selection)."""
-    sel = json.loads((ROOT / "configs" / "selection.json").read_text(encoding="utf-8"))
+    sel = load_selection()
     g_conds = [c for c in stage2_screen()["conditions"] if c["id"].startswith("G_")]
     vf, K = sel["vf"], sel["vf"]["K"]
     KT = sorted(set(KS) | {K})
@@ -255,7 +261,7 @@ def stage4_struct():
 
 def stage4_timing():
     """Production-style latency (no diagnostics); run alone on one GPU."""
-    sel = json.loads((ROOT / "configs" / "selection.json").read_text(encoding="utf-8"))
+    sel = load_selection()
     vf, K = sel["vf"], sel["vf"]["K"]
     conds = [
         C("T_K0", vf["policy"], 0),
@@ -289,7 +295,7 @@ def map_layers(policy, L_from=28, L_to=36):
 def stage5_qwen3_4b():
     """Exploratory cross-model replication: Qwen3-4B (fp16; fp32 does not fit a 15 GiB T4), selected 1.7B
     configuration transferred without re-selection, first 500 test problems."""
-    sel = json.loads((ROOT / "configs" / "selection.json").read_text(encoding="utf-8"))
+    sel = load_selection()
     vf, K = map_layers(sel["vf"]["policy"]), sel["vf"]["K"]
     KT = sorted(set(KS) | {K})
     S = {"test": {"limit": 500}}
@@ -355,6 +361,7 @@ if __name__ == "__main__":
     if "groups" in cfg:
         flat = [i for g in cfg["groups"] for i in g]
         assert sorted(flat) == sorted(ids), set(ids) ^ set(flat)
-    (ROOT / "configs").mkdir(exist_ok=True)
-    (ROOT / "configs" / f"{name}.json").write_text(json.dumps(cfg, indent=1), encoding="utf-8")
+    out = Path(os.environ.get("EXP2_CONFIG_DIR", ROOT / "configs"))
+    out.mkdir(exist_ok=True)
+    (out / f"{name}.json").write_text(json.dumps(cfg, indent=1), encoding="utf-8")
     print(name, len(ids), "conditions")
