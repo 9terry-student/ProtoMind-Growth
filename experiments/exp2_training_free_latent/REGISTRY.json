@@ -34,12 +34,14 @@
  "gradient_registration": "none: EXP2 executes no gradient computation and updates no parameter",
  "budget": {"gpu_hours_cap": 20, "unit": "T4 GPU-hour; a T4x2 session counts 2 per wall hour"},
  "ledger": [
-  {"run": "exp2-latent-probe v1", "date": "2026-12-18", "kind": "environment probe", "wall_min_est": 4, "gpu_hours": 0.13, "status": "complete"}
+  {"run": "exp2-latent-probe v1", "date": "2026-12-18", "kind": "environment probe (T4x2 session)", "wall_min_est": 4, "gpu_hours": 0.13, "status": "complete"},
+  {"run": "exp2-stage1-smoke v1", "date": "2026-12-18", "kind": "smoke, pre-review engine (smoke only)", "wall_min_measured_run": 10.6, "wall_min_est_total": 14, "gpu_hours": 0.47, "status": "complete"},
+  {"run": "exp2-stage2-screen v1", "date": "2026-12-18", "kind": "dev screening, 88 conditions, payload sha256 865cf9d9...", "wall_min_est_total": 130, "gpu_hours_reserved": 4.4, "status": "running"}
  ],
  "execution_state": {
-  "stage": "stage1_smoke running",
-  "active_kernels": ["terryterry9/exp2-stage1-smoke v1"],
-  "completed": ["dataset exp2-data-v1", "engine + tests (43 pass, tiny model)", "probe"],
-  "next": "inspect stage1 outputs, then stage2 dev screening"
+  "stage": "stage2_screen running on Kaggle",
+  "active_kernels": ["terryterry9/exp2-stage2-screen v1"],
+  "completed": ["dataset exp2-data-v1", "engine + tests (46 pass tiny; 12 pass real model in stage1)", "probe", "stage1 smoke", "independent engine review round 1 (8 findings fixed)"],
+  "next": "stage2 results -> dev-only selection -> write preregistration in RESEARCH_PLAN section 7 and commit -> stage3 test runs"
  }
 }

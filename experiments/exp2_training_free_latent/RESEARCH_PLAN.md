@@ -45,8 +45,26 @@ Frozen Qwen3-1.7B(thinking 모드 지원)가 중간 추론을 discrete token 생
 - Stage 3 confirmatory(test seed 42, n=1000; 반복 seed 17/123; generalization split): Stage 2 dev 결과로만 선택한 구성. 기준은 Stage 3 실행 전 아래 §7에 고정하고 commit한다.
 - Stage 4: struct_quads/transplant, hybrid 대체, 효율(timing) 측정, 가능 시 Qwen3-4B 반복.
 
-## 7. 사전등록(Stage 3) — Stage 2 종료 후, Stage 3 실행 전에 작성
-(미작성)
+## 7. 사전등록(Stage 3) — Stage 2 결과를 보기 전(2026-12-18 07:50 UTC)에 작성
+선택은 `scripts/select_stage3.py`가 Stage 2 dev(n=300) 결과에 아래 규칙을 기계적으로 적용해서 한다.
+
+**선택 규칙(dev만 사용)**
+- VF*(strict zero-calibration, vocab-free): `B1_`, `B2_`, `B3_`, `B4_`, `B5_`, `B9_` 조건(thinking 모드, mask 없음)의 (조건, K>0) 쌍 중 dev 정확도 최대. 동률이면 작은 K, 다음은 id 사전순.
+- CAL*: `B8cal_` 중 같은 규칙. VOC*: `B6_`, `B7_` 중 같은 규칙.
+- A6*: K*에서 dev 정확도가 가장 높은 pause token 조건(가장 강한 정보 없는 대조군).
+- A8/A9: VF*의 정책으로 static(첫 벡터 반복)과 shuffle(derangement donor)을 test에서 새로 생성.
+
+**확증 비교(test seed 42, n=1000; paired 양측 exact McNemar, family {P1, P2a–d, P3, P4, P5}에 Holm 보정, α=0.05)**
+- P1(H1): VF*@K* vs 같은 finalization의 K=0.
+- P2a–d(H6): VF*@K* vs A6*@K*, A7@K*, A8@K*, A9@K*. 네 비교 모두 보정 p<0.05이고 차이가 양수일 때만 H6 지지.
+- P3(H2 대비): VF*@K* vs VOC*@K_voc*.
+- P4(H3): VF*가 정규화 방법이면 같은 source의 raw(B1)@K*와 비교(해당 없으면 생략하고 family에서 제외).
+- P5(H4): VF*가 중간층/multi-layer면 `B2_post_mean`@K*와 비교, VF*가 post면 dev 최고 중간층 조건@그 K와 비교.
+- 판정: 보정 p<0.05이고 방향이 맞으면 "지지". 95% CI가 0을 포함하면 "증거 불충분"(동등성 주장 아님). 동등성은 주장하지 않는다.
+
+**반복·일반화(탐색적, 보정 없음)**: test_s17, test_s123(n=500)에서 P1·P2 방향과 p를 보고. 같은 부호이고 p<0.05면 "반복됨". generalization split 6종은 P1·P2를 기술 통계로 보고.
+
+**변경 금지**: 위 규칙과 기준은 Stage 2 결과를 본 뒤 바꾸지 않는다. 바꿔야 할 사유가 생기면 탐색적 분석으로 별도 표기한다.
 
 ## 8. 정보 경계
 - 추론 입력은 `original_expression` 문자열뿐이다. 정답·중간값·reduction step은 채점에만 쓰인다(라벨 변경 시 예측 불변 테스트).
