@@ -1,34 +1,45 @@
 {
  "experiment": "EXP2_training_free_latent",
- "updated_utc": "2026-12-18T13:25Z",
- "head_commit": "4edb054 (branch exp2_training_free_latent, orphan; not pushed, not merged)",
+ "updated_utc": "2026-12-18T18:40Z",
+ "status": "COMPLETE_WITHOUT_LATENCY: confirmatory (stage3 v2) and exploratory stage4 done; independent timing and Qwen3-4B replication not run (GPU budget exceeded, needs user approval)",
+ "branch": "exp2_training_free_latent (orphan; not merged into main)",
+ "model": {"id": "Qwen/Qwen3-1.7B", "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e", "dtype": "float32", "attention": "sdpa", "decoding": "greedy", "frozen": true, "transformers": "5.20.2", "torch": "2.11.0+cu130", "gpu": "Kaggle Tesla T4 x2"},
+ "data": {"generator": "exp2/data.py (exp2-data-v1), byte-identical to EXP1 src/exp1/exp2_data_v1.py", "manifest": "data/MANIFEST.json", "primary": "test seed 42 n=1000", "replication": ["test_s17 n=500", "test_s123 n=500"], "selection_split": "dev n=300 only"},
  "authoritative_sources": {
-  "plan_and_preregistration": "RESEARCH_PLAN.md (section 7 = Stage 3 confirmatory rules)",
-  "selection": "configs/selection.json (from Stage 2R dev, commit 97b0c62)",
-  "registry_ledger_state": "REGISTRY.json",
-  "design_decisions": "DESIGN_LOG.md",
+  "report": "REPORT_KO.md",
+  "preregistration": "RESEARCH_PLAN.md section 7",
+  "selection": "configs/selection.json (commit 97b0c62, before any test run)",
+  "ledger_state": "REGISTRY.json",
+  "design_changes": "DESIGN_LOG.md",
   "failures_costs": "FAILURE_AND_COST_LOG.md",
-  "report": "REPORT_KO.md"
+  "confirmatory_stats": "analysis/stage3/confirm.json (Drive analysis_stage3.zip)",
+  "struct_and_hybrid": "analysis/stage4/struct.json, analysis/stage4/phase_g.json (Drive analysis_stage4.zip)",
+  "raw_results": "Drive results_raw/stage3_v1_v2_97b0c62.zip (use stage3_v2), results_raw/stage4_v2_4e52b18.zip"
  },
- "workspace": {
-  "local_repo": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/repo/experiments/exp2_training_free_latent",
-  "kaggle_kernel_dirs": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/kaggle/<slug>",
-  "raw_results_local": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/results_raw/<stage>",
-  "analysis_local": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/analysis/<stage>",
-  "drive_mirror": "G:/내 드라이브/LatentCoT-SFT-001/experiments/exp2_training_free_latent/{code,code_snapshots,results_raw,analysis}"
+ "selection": {"VF": {"id": "B4i_L8_same", "policy": "layer-8 output of previous position replaces layer-8 input residual, raw scale, layers 0-7 see '.' embedding", "K": 16, "dev_acc": 0.29}, "A6": "A6_pause_dot", "VOC": {"id": "B6_soft_T1", "K": 256, "dev_acc": 0.63}, "CAL": {"id": "B8cal_pre", "K": 64}, "P4": "omitted by rule", "P5": "VF@16 - B2_post_mean@16"},
+ "confirmatory_test_n1000": {
+  "acc": {"K0": 0.220, "VF@16": 0.262, "A6_pause@16": 0.258, "A7_random@16": 0.205, "A8_static@16": 0.259, "A9_other_problem@16": 0.262, "VOC@256": 0.659, "P5_B2post@16": 0.234, "A5_hidden_explicit@256": 0.617, "A3_concise_cot@384": 0.952, "A4_rewrite_cot@384": 0.959, "A2_thinking_cot@1536_n300": 0.993},
+  "family_holm": {"P1_VF_vs_K0": [0.042, 0.000194, "supported"], "P2a_vs_A6": [0.004, 1.0, "insufficient_evidence"], "P2b_vs_A7": [0.057, 5.86e-7, "supported"], "P2c_vs_A8": [0.003, 1.0, "insufficient_evidence"], "P2d_vs_A9": [0.0, 1.0, "insufficient_evidence"], "P3_VF_vs_VOC": [-0.397, 3.29e-99, "opposite_direction"], "P5_layer": [0.028, 0.0119, "supported_but_confounded"]},
+  "independent_reproduction": "reviewer exp2-confirm-audit reproduced all 7 p-values exactly from raw JSONL"
  },
+ "verdicts": {"H1": "supported_narrow (gain reproduced by information-free controls)", "H2": "supported_narrow", "H3": "no_confirmatory_test", "H4": "significant_but_confounded", "H5": "supported_context_access (exploratory)", "H6": "not_supported", "H7": "not_supported", "H8": "not_supported (exploratory; transplant positive control valid)"},
+ "exploratory_key_numbers": {
+  "kv_window_K16": {"W0": 0.199, "W1": 0.230, "W4": 0.241, "W16_full": 0.262},
+  "prompt_masked_at_answer_VF": "0.0 (constant prediction 100)",
+  "transplant_VF_donor_answer_rate": "equal to own-trajectory rate (e.g. 0.027 vs 0.027 at K=16)",
+  "transplant_explicit_tokens_K256": 0.98,
+  "phase_g_test500_K256": {"explicit": 0.952, "softT1_50pct": 0.956, "post_10pct": 0.506, "post_50pct": 0.148, "post_digits": 0.278, "pause_digits": 0.286, "random_digits": 0.282, "rewrite_explicit": 0.960, "rewrite_post_digits": 0.194},
+  "replaced_vector_nearest_embedding_cos": {"softT1": 0.998, "post": "0.15-0.26", "VF_injection": "0.10-0.13"},
+  "VF_injection_norm_steps_1_16_64": [57.8, 2370, 16566]
+ },
+ "costs_logical_per_item": {"VF@16": {"forward": 20.62, "vocab_proj": 3.62}, "A3@384": {"forward": 47.93, "vocab_proj": 47.92}, "VOC@256": {"forward": 260.43, "vocab_proj": 259.43}, "G_softT1_50pct": {"forward": 51.6, "vocab_proj": 51.6, "discrete_thought": 24.5}, "latency": "not measured"},
+ "known_failure_mechanisms": ["vocab-free states lie off the input-embedding manifold (nearest-token cos 0.1-0.3)", "same-layer injection loop: norm growth and loss of cross-example diversity", "high-temperature soft / B8lin become a near-constant mean embedding", "extra positions alone give a content-independent gain", "answer is read from the original prompt context, not from latent states"],
+ "exp1_integration": "EXP1 (PARTIAL_A_D_ONLY, fp16) linearly decodes the first intermediate value at prompt-end L18 (0.503 vs majority 0.144); EXP2 shows no training-free feedback lets the frozen model reuse such information. L18 injection itself was not tested in EXP2.",
+ "next_candidates_untested": ["learned (trained) interface mapping hidden states to usable input vectors, with the same information-free controls", "independent latency timing (configs/stage4_timing.json, ~1 h on one session)", "Qwen3-4B replication (configs via scripts/make_configs.py stage5_qwen3_4b)"],
+ "budget": {"cap_gpu_h": 20, "measured_gpu_h": 26.24, "unmeasured_est_gpu_h": 0.43, "note": "T4x2 counted 2 per wall hour; includes 6.70 duplicate stage3 v1 (F-009, F-010)"},
  "how_to_resume": [
-  "kaggle kernels status terryterry9/<slug>; kaggle kernels output terryterry9/<slug> -p results_raw/<stage>",
-  "check results/<run>/env.json: tests_real_rc == 0 and return_codes all 0",
-  "confirmatory: python scripts/confirm.py <stage3 run dir> <out json>; Phase G: python scripts/phase_g_analysis.py <stage4 run dir> <out json>",
-  "struct: python scripts/struct_analysis.py; cost table: python scripts/consolidate.py <stage3 run dir> <analysis dir> <out md> --selection configs/selection.json --timing <timing json...>",
-  "push: kaggle kernels push -p <kernel dir> --accelerator NvidiaTeslaT4 (never T4Highmem; account limit 2 concurrent GPU sessions; no CLI cancel)",
-  "GPU quota: kagglesdk get_accelerator_quota_statistics (30 h/week, refresh 2026-12-19T00:00Z)"
- ],
- "selection": {"VF": "B4i_L8_same@K=16 (dev 0.290)", "A6": "A6_pause_dot", "VOC": "B6_soft_T1@256 (dev 0.630)", "CAL": "B8cal_pre@64 (dev 0.257)", "P4": "omitted by rule (VF is raw-scale injection)", "P5": "VF@16 - B2_post_mean@16", "dev_K0": 0.223},
- "status": {
-  "completed": ["dataset exp2-data-v1 (shared byte-identically with EXP1, verified)", "engine+tests (57 CPU tests)", "probe", "stage1 smoke (pre-review engine; smoke only)", "stage2/2b/2c exploratory (free readout; stage2 group 0 OOM)", "stage2R dev screen (83 conditions, selection source)", "selection fixed", "eos_final Phase G readout (reviewed)"],
-  "running": ["exp2-stage3-confirm v2 (payload 97b54e65..., commit 97b0c62, NvidiaTeslaT4); a duplicate v1 on T4Highmem also runs and is ignored"],
-  "pending": ["exp2-stage4-struct (kernel built from 4edb054, payload 4e52b181...; push when a slot frees)", "stage4 timing (configs/stage4_timing.json; alone)", "optional Qwen3-4B replication (stage5, fp16)", "analysis + report sections 2.2-4", "Drive API checksum verification", "GitHub push (research branch only)"]
- }
+  "verify: python scripts/check_results.py <run dir> <kaggle/<slug>/run.py> <out json>",
+  "confirmatory: python scripts/confirm.py <stage3 run dir> <out json>; struct: python scripts/struct_analysis.py <stage4 dir> <out>; hybrid: python scripts/phase_g_analysis.py <stage4 dir> <out>",
+  "push only with --accelerator NvidiaTeslaT4; kernel sessions cannot be cancelled from the CLI"
+ ]
 }

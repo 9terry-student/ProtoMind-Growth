@@ -44,13 +44,13 @@
   {"run": "exp2-stage2r-screen v1", "date": "2026-12-18", "kind": "selection dev rerun, 83 conditions, numeric-constrained readout, payload sha256 8267fef4...", "launcher_wall_h": 1.793, "gpu_hours": 3.585, "measured": true, "status": "complete"},
   {"run": "exp2-stage3-confirm v1", "date": "2026-12-18", "kind": "duplicate of v2 (wrong accelerator, F-009); outputs byte-identical to v2, not used", "launcher_wall_h": 3.348, "gpu_hours": 6.695, "measured": true, "status": "complete (duplicate)"},
   {"run": "exp2-stage3-confirm v2", "date": "2026-12-18", "kind": "preregistered confirmatory test run, 22 conditions / 78 condition-splits, payload sha256 97b54e65...", "launcher_wall_h": 3.356, "gpu_hours": 6.712, "measured": true, "status": "complete"},
-  {"run": "exp2-stage4-struct v2", "date": "2026-12-18", "kind": "struct_quads/transplants + Phase G on test[:500] (exploratory), payload sha256 4e52b181...; submitted 16:20 UTC by the retry loop before the overrun was noticed (F-010)", "status": "running"}
+  {"run": "exp2-stage4-struct v2", "date": "2026-12-18", "kind": "struct_quads/transplants + Phase G on test[:500] (exploratory), payload sha256 4e52b181...; submitted 16:20 UTC by the retry loop before the overrun was noticed (F-010); 23 real-model tests passed, 23 condition-splits, 63,800 rows verified", "launcher_wall_h": 1.697, "gpu_hours": 3.394, "measured": true, "status": "complete"}
  ],
- "budget_status": "cap exceeded (F-010): measured launcher intervals 22.85 GPU-h + unmeasured ~0.43 + stage4 in progress; no further GPU submissions without user approval",
+ "budget_status": "cap exceeded (F-010): measured launcher intervals 26.24 GPU-h + unmeasured ~0.43; no further GPU submissions without user approval",
  "execution_state": {
-  "stage": "stage3 confirmatory complete and analysed; stage4 struct/Phase G running on Kaggle",
-  "active_kernels": ["terryterry9/exp2-stage4-struct v2"],
-  "completed": ["dataset exp2-data-v1", "engine + tests", "probe", "stage1 smoke", "engine/analysis/math reviews", "preregistration (cc40db3; amendments 5f766bd B8lin, 061a933 readout)", "stage2b v3 (exploratory)", "stage2r selection (97b0c62)", "stage3 v2 confirmatory (verified, independently reproduced)"],
-  "next": "stage4 results -> struct_analysis / phase_g_analysis -> report; timing and Qwen3-4B only after user approval of additional GPU budget"
+  "stage": "complete except independent latency timing and Qwen3-4B replication (both need user approval of additional GPU budget)",
+  "active_kernels": [],
+  "completed": ["dataset exp2-data-v1", "engine + tests", "probe", "stage1 smoke", "engine/analysis/math/eos_final reviews", "preregistration (cc40db3; amendments 5f766bd B8lin, 061a933 readout)", "stage2b v3 (exploratory)", "stage2r selection (97b0c62)", "stage3 v2 confirmatory (verified, independently reproduced)", "stage4 struct + Phase G (verified)", "report and handoff"],
+  "next": "optional with approval: stage4 timing, stage5 Qwen3-4B"
  }
 }
