@@ -32,7 +32,9 @@ class Recorder:
             R._E_rownorm = R.E.float().norm(dim=1)
 
     def record(self, R, st, t, step, active):
-        e = step["embeds"].float()
+        # the fed state: the injected residual when the policy injects, else the input vector
+        inj = step.get("inject")
+        e = next(iter(inj.values())).float() if inj else step["embeds"].float()
         nan = torch.full((st.B,), float("nan"), device=e.device)
         r = {"e_norm": e.norm(dim=-1), "post_norm": st.post.norm(dim=-1),
              "cos_prev": torch.nn.functional.cosine_similarity(e, self.prev, -1) if self.prev is not None else nan,
@@ -68,9 +70,8 @@ class Recorder:
         else:
             self.cross.append(None)
         if self.keep_bank:
-            inj = step.get("inject")
             (layer, v), = inj.items() if inj else ((None, None),)
-            self.bank.append((e.cpu(), None if v is None else v.float().cpu(), layer))
+            self.bank.append((step["embeds"].float().cpu(), None if v is None else v.float().cpu(), layer))
 
     def bank_entries(self):
         """Per-row trajectories: {row: {"e": (K, d), "inj": (K, d) or None, "layer": int or None}}."""

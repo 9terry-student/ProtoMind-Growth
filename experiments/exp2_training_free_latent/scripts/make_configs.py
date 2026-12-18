@@ -139,7 +139,8 @@ def stage2b_inject():
     I = lambda layer, source, scale="match": {"type": "inject", "layer": layer, "source": source, "scale": scale}
     conds = []
     for l in [4, 8, 12, 16, 20, 24]:
-        conds.append(C(f"B4i_L{l}_same", I(l, l - 1, "raw"), keep_bank=(l == 20)))
+        # one-layer loop: the previous position's output of layer l becomes the new position's input to layer l
+        conds.append(C(f"B4i_L{l}_same", I(l, l, "raw"), keep_bank=(l == 20)))
         conds.append(C(f"B4i_L{l}_pre", I(l, "pre"), keep_bank=(l == 12)))
     conds += [
         C("B4i_L8_from16", I(8, 16)),
@@ -147,7 +148,7 @@ def stage2b_inject():
         C("B4i_L16_from24", I(16, 24)),
         C("A8_static_B4i_L12_pre", {"type": "static", "inner": I(12, "pre")}),
         C("A9_shuffle_B4i_L12_pre", {"type": "replay", "bank": "B4i_L12_pre"}, donor="derangement"),
-        C("A8_static_B4i_L20_same", {"type": "static", "inner": I(20, 19, "raw")}),
+        C("A8_static_B4i_L20_same", {"type": "static", "inner": I(20, 20, "raw")}),
         C("A9_shuffle_B4i_L20_same", {"type": "replay", "bank": "B4i_L20_same"}, donor="derangement"),
     ]
     return finish("stage2_screen", conds, {"dev": {}}, n_rows=300)
@@ -210,7 +211,8 @@ def stage4_struct():
         C("Q_VF_trB", {"type": "replay", "bank": "Q_VF"}, KT, donor="quad:B", splits=Q),
         C("Q_A6", sel["a6"]["policy"], KT, splits=Q),
         # positive control for the transplant measurement: explicit greedy thoughts of the donor
-        C("Q_greedy", {"type": "greedy"}, sorted(set(KS + [128, 256]) | {K}), stop=True, keep_bank=True, splits=Q),
+        # no stopping: a replay bank needs every donor step (a donor's own answer text may enter the transplant)
+        C("Q_greedy", {"type": "greedy"}, sorted(set(KS + [128, 256]) | {K}), keep_bank=True, splits=Q),
         C("Q_greedy_trA", {"type": "replay", "bank": "Q_greedy"}, sorted(set(KS + [128, 256]) | {K}),
           donor="quad:A", splits=Q),
         C("Q_A3_cot_concise", {"type": "greedy"}, [384], stop=True, mode="nonthinking", variant="concise",

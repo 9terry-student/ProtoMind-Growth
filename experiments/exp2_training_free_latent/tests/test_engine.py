@@ -105,6 +105,30 @@ def test_inject_identity_and_effect(R):
     assert not torch.allclose(a.post, c.post, atol=1e-4)
 
 
+def test_inject_is_closed_loop(R):
+    """The injected source must depend on what the previous injection produced (no open-loop base-token copy)."""
+    from exp2.policies import Inject
+    with pytest.raises(AssertionError):
+        Inject(2, 1, "raw")
+    ps = prompts(R)
+    R.capture = {1, 2, "pre"}
+    _, _, rec_a = latent_traj(R, ps, 4, policy=Inject(2, 2, "raw"))
+
+    class Kick(Inject):
+        def next(self, R, st, t, active):
+            out = super().next(R, st, t, active)
+            if t == 0:
+                out["inject"] = {self.layer: out["inject"][self.layer] * 3}
+            return out
+
+    _, _, rec_b = latent_traj(R, ps, 4, policy=Kick(2, 2, "raw"))
+    assert not torch.allclose(rec_a.bank[3][1], rec_b.bank[3][1], atol=1e-4)
+    rec = runmod.Recorder(R, diag_vocab=False)
+    st = R.prefill(ps)
+    R.run_steps(st, [3], Inject(2, "pre"), None, None, rec, None)
+    assert rec.cross[1]["total_var"] > 0  # diagnostics measure the injected residual, not the fixed base token
+
+
 def test_inject_policy_batch_replay_static(R):
     from exp2.policies import Inject, Static
     ps = prompts(R)

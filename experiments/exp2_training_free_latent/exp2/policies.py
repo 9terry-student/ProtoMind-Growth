@@ -150,7 +150,8 @@ class Inject(Policy):
     layer-1); 'raw' uses it as-is. Layers below `layer` see a fixed base-token embedding."""
 
     def __init__(self, layer, source, scale="match", base="."):
-        assert layer >= 1
+        # a source below `layer` is computed from the base token before the injection: no closed loop
+        assert layer >= 1 and (isinstance(source, str) or source >= layer), (layer, source)
         self.layer, self.source, self.scale, self.base = layer, source, scale, base
         need = {source} if source != "post" else set()
         if scale == "match":
@@ -158,6 +159,7 @@ class Inject(Policy):
         self.needs = frozenset(need)
 
     def start(self, R, st):
+        assert self.layer < R.L and (isinstance(self.source, str) or self.source < R.L)
         ids = R.text_ids(self.base)
         assert len(ids) == 1, (self.base, ids)
         self.e = R.E[ids[0]].float()
@@ -219,6 +221,7 @@ class Hybrid(Policy):
         # per-row rules call the inner policy on the whole batch, so a stateful inner would make rows interact
         assert rule == "even" or not (isinstance(inner, Static) or getattr(inner, "beta", None) is not None), \
             "per-row hybrid rules need a stateless inner policy"
+        assert not isinstance(inner, (Inject, Replay)), "hybrid mixes input vectors only; it cannot carry injections"
         self.inner, self.rule, self.ratio = inner, rule, ratio
         self.needs = inner.needs
         self.calibration = inner.calibration
