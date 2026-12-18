@@ -49,7 +49,7 @@ Frozen Qwen3-1.7B(thinking 모드 지원)가 중간 추론을 discrete token 생
 선택은 `scripts/select_stage3.py`가 Stage 2 dev(n=300) 결과에 아래 규칙을 기계적으로 적용해서 한다.
 
 **선택 규칙(dev만 사용)**
-- VF*(strict zero-calibration, vocab-free): `B1_`, `B2_`, `B3_`, `B4_`, `B4i_`, `B5_`, `B9_` 조건(thinking 모드, mask 없음)의 (조건, K>0) 쌍 중 dev 정확도 최대. 동률이면 작은 K, 다음은 id 사전순. (`B4i_` = depth-matched injection, Stage 2b; Stage 2 결과를 보기 전인 2026-12-18 08:05 UTC에 추가)
+- VF*(strict zero-calibration, vocab-free): `B1_`, `B2_`, `B3_`, `B4_`, `B4i_`, `B5_`, `B9_` 조건(thinking 모드, mask 없음)의 (조건, K>0) 쌍 중 dev 정확도 최대. 동률이면 작은 K, 다음은 id 사전순. (`B4i_` = depth-matched injection, Stage 2b; Stage 2 결과를 보기 전인 2026-12-18 08:05 UTC에 추가. `B8lin_` = soft embedding의 1차 고온 전개 E^T softmax(Wh/T) = ē + C_EW h / T + O(T⁻²)에서 얻은 frozen-weight 선형 정렬, Stage 2c; 08:25 UTC에 Stage 2 결과를 보기 전에 추가)
 - CAL*: `B8cal_` 중 같은 규칙. VOC*: `B6_`, `B7_` 중 같은 규칙.
 - A6*: K*에서 dev 정확도가 가장 높은 pause token 조건(가장 강한 정보 없는 대조군).
 - A8/A9: VF*의 정책으로 static(첫 벡터 반복)과 shuffle(derangement donor)을 test에서 새로 생성.
@@ -58,7 +58,7 @@ Frozen Qwen3-1.7B(thinking 모드 지원)가 중간 추론을 discrete token 생
 - P1(H1): VF*@K* vs 같은 finalization의 K=0.
 - P2a–d(H6): VF*@K* vs A6*@K*, A7@K*, A8@K*, A9@K*. 네 비교 모두 보정 p<0.05이고 차이가 양수일 때만 H6 지지.
 - P3(H2 대비): VF*@K* vs VOC*@K_voc*.
-- P4(H3): VF*가 정규화 방법이면 같은 source의 raw(B1)@K*와 비교. VF*가 B4i면 같은 주입의 scale `raw`(norm 맞춤 없음)와 비교. 해당 없으면 생략하고 family에서 제외.
+- P4(H3): VF*가 정규화 방법이면 같은 source의 raw(B1)@K*와 비교. VF*가 B4i면 같은 주입의 scale `raw`(norm 맞춤 없음), B8lin이면 `B1_post_raw`와 비교. 해당 없으면 생략하고 family에서 제외. (P5에서 B8lin은 최종층 방법으로 분류)
 - P5(H4): 항상 "중간층/분산 − 최종층" 방향으로 계산한다. VF*가 최종층 방법(source `post`/`pre`, B9 포함)이면 dev 최고 중간층 조건(`B4_`, `B4i_`, `B5_`)@그 K − VF*@K*, 그렇지 않으면 VF*@K* − `B2_post_mean`@K*. 양수이고 유의하면 H4 지지.
 - 절차: K*에서 dev 결과가 없는 pause 대조군이 있으면 선택 전에 그 대조군을 dev에서 K*까지 보충 실행한다(규칙 자체는 바꾸지 않음).
 - 판정: 보정 p<0.05이고 방향이 맞으면 "지지". 95% CI가 0을 포함하면 "증거 불충분"(동등성 주장 아님). 동등성은 주장하지 않는다.

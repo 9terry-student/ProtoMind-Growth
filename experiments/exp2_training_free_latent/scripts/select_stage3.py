@@ -35,7 +35,7 @@ def main():
     def family(prefixes):
         return [(a, K, cid) for (cid, K), a in acc.items() if K > 0 and cid.startswith(prefixes) and eligible(cid)]
 
-    vf = best(family(("B1_", "B2_", "B3_", "B4_", "B4i_", "B5_", "B9_")))
+    vf = best(family(("B1_", "B2_", "B3_", "B4_", "B4i_", "B5_", "B8lin_", "B9_")))
     cal = best(family(("B8cal_",)))
     voc = best(family(("B6_", "B7_")))
     K = vf[1]
@@ -57,12 +57,14 @@ def main():
         # alignment for depth-matched injection = norm matching of the injected residual vs none
         if vf_pol.get("scale", "match") == "match":
             sel["p4_raw"] = {"id": "B4i_rawscale", "policy": dict(vf_pol, scale="raw")}
+    elif vf_pol["type"] == "linsoft":
+        sel["p4_raw"] = {"id": "B1_post_raw", "policy": conds["B1_post_raw"]["policy"]}
     elif vf_pol.get("transform") != "raw" and src in ("post", "pre"):
         sel["p4_raw"] = {"id": f"B1_{src}_raw", "policy": conds[f"B1_{src}_raw"]["policy"]}
     elif vf_pol.get("transform") != "raw" and not isinstance(src, list):
         sel["p4_raw"] = {"id": f"B1raw_L{src}", "policy": {"type": "hidden", "source": src, "transform": "raw"}}
     # P5 (H4: intermediate / distributed > final layer); oriented as intermediate minus final
-    final_layer = vf_pol["type"] == "hidden" and src in ("post", "pre")
+    final_layer = (vf_pol["type"] == "hidden" and src in ("post", "pre")) or vf_pol["type"] == "linsoft"
     if final_layer:
         layer = best(family(("B4_", "B4i_", "B5_")))
         sel["p5"] = {"id": layer[2], "K": layer[1], "dev_acc": layer[0], "policy": conds[layer[2]]["policy"],

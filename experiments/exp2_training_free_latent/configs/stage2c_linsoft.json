@@ -1,0 +1,165 @@
+{
+ "run_name": "stage2_screen",
+ "batch_size": 64,
+ "diag": true,
+ "splits": {
+  "dev": {}
+ },
+ "conditions": [
+  {
+   "id": "B8lin_post_dev",
+   "policy": {
+    "type": "linsoft",
+    "scale": "dev"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": true
+  },
+  {
+   "id": "A9_shuffle_B8lin_post_dev",
+   "policy": {
+    "type": "replay",
+    "bank": "B8lin_post_dev"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "donor": "derangement"
+  },
+  {
+   "id": "A8_static_B8lin_post_dev",
+   "policy": {
+    "type": "static",
+    "inner": {
+     "type": "linsoft",
+     "scale": "dev"
+    }
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ]
+  },
+  {
+   "id": "B8lin_post_T32",
+   "policy": {
+    "type": "linsoft",
+    "scale": 32.0
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ]
+  },
+  {
+   "id": "B8lin_post_T128",
+   "policy": {
+    "type": "linsoft",
+    "scale": 128.0
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ]
+  },
+  {
+   "id": "B6_soft_T8",
+   "policy": {
+    "type": "soft",
+    "T": 8.0
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ]
+  },
+  {
+   "id": "B6_soft_T32",
+   "policy": {
+    "type": "soft",
+    "T": 32.0
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ]
+  },
+  {
+   "id": "B6_soft_T128",
+   "policy": {
+    "type": "soft",
+    "T": 128.0
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ]
+  }
+ ],
+ "groups": [
+  [
+   "B8lin_post_dev",
+   "A9_shuffle_B8lin_post_dev",
+   "B8lin_post_T128",
+   "B6_soft_T32"
+  ],
+  [
+   "A8_static_B8lin_post_dev",
+   "B8lin_post_T32",
+   "B6_soft_T8",
+   "B6_soft_T128"
+  ]
+ ]
+}

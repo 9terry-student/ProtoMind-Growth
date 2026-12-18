@@ -317,6 +317,27 @@ def test_hybrid_accounting(R):
     assert st.n_vocab_proj.tolist() == [0] * len(ps)
 
 
+def test_linsoft_matches_soft_at_high_temperature(R):
+    """First-order expansion: E^T softmax(W h / T) - (e_bar + C h / T) = O(1/T^2), so the residual shrinks ~T^-2."""
+    from exp2.policies import LinSoft
+    st = R.prefill(prompts(R))
+    h = st.post.double()
+    E, W = R.E.double(), R.W.double()
+    errs = []
+    for T in ((200.0, 2000.0) if REAL else (20.0, 200.0)):  # real logits span ~40, so linearity needs larger T
+        s = torch.softmax((h @ W.T) / T, -1) @ E  # exact soft embedding, float64 reference
+        lin = LinSoft(T)
+        lin.start(R, st)
+        l = lin.next(R, st, 0, None)["embeds"].double()
+        errs.append(((s - l).norm(dim=-1) / (s - E.mean(0)).norm(dim=-1)).max().item())
+    assert errs[1] < errs[0] / 3 and errs[1] < 0.05, errs  # relative error of the first-order term ~ 1/T
+    c0 = R.path_vocab_calls
+    lin = LinSoft("dev")
+    lin.start(R, st)
+    lin.next(R, st, 0, None)
+    assert R.path_vocab_calls == c0
+
+
 def test_parse_answer_truncates_at_eos(R):
     t = lambda s: R.text_ids(s)
     row = [R.im_end_id] + t("\n2 +")

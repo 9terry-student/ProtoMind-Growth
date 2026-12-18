@@ -154,6 +154,23 @@ def stage2b_inject():
     return finish("stage2_screen", conds, {"dev": {}}, n_rows=300)
 
 
+def stage2c_linsoft():
+    """B8lin (first-order soft embedding through the embedding cross-covariance) and exact soft embeddings at the
+    matching high temperatures, dev screening (same split and engine as stage2)."""
+    L = lambda s: {"type": "linsoft", "scale": s}
+    conds = [
+        C("B8lin_post_dev", L("dev"), keep_bank=True),
+        C("A8_static_B8lin_post_dev", {"type": "static", "inner": L("dev")}),
+        C("A9_shuffle_B8lin_post_dev", {"type": "replay", "bank": "B8lin_post_dev"}, donor="derangement"),
+        C("B8lin_post_T32", L(32.0)),
+        C("B8lin_post_T128", L(128.0)),
+        C("B6_soft_T8", {"type": "soft", "T": 8.0}),
+        C("B6_soft_T32", {"type": "soft", "T": 32.0}),
+        C("B6_soft_T128", {"type": "soft", "T": 128.0}),
+    ]
+    return finish("stage2_screen", conds, {"dev": {}}, n_rows=300)
+
+
 TEST_SPLITS = {"test": {}}
 REP_GEN = ["test_s17", "test_s123", "gen_unseen_values", "gen_unseen_structure", "gen_unseen_opcomp",
            "gen_deeper", "gen_negative", "single_token"]
@@ -316,7 +333,7 @@ def finish(run_name, conds, splits, n_rows, n_groups=2):
 
 STAGES = {"stage1_smoke": stage1_smoke, "stage2_screen": stage2_screen, "stage3_confirm": stage3_confirm,
           "stage4_struct": stage4_struct, "stage4_timing": stage4_timing, "stage2b_inject": stage2b_inject,
-          "stage5_qwen3_4b": stage5_qwen3_4b}
+          "stage5_qwen3_4b": stage5_qwen3_4b, "stage2c_linsoft": stage2c_linsoft}
 
 if __name__ == "__main__":
     name = sys.argv[1]

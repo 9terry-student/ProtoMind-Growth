@@ -105,6 +105,37 @@ class Soft(Policy):
         return self._out(st, e, mix={"maxp": p.max(-1).values, "ent": H, "eff": H.exp()})
 
 
+def emb_cross_cov(R):
+    """mean input embedding e_bar and C = (1/V) sum_i (E_i - e_bar)(W_i - w_bar)^T over the same V rows the soft
+    embedding mixes (the full projection), plus the mean deviation norm of the input rows of real tokens.
+    Cached on the runner (frozen weights only)."""
+    if not hasattr(R, "_emb_cov"):
+        X, Y = R.E.double(), R.W.double()
+        mx, my = X.mean(0), Y.mean(0)
+        C = (X.T @ Y) / X.shape[0] - torch.outer(mx, my)
+        dev = (X[:len(R.tok)] - mx).norm(dim=1).mean().item()
+        R._emb_cov = (mx.float(), C.float(), dev)
+    return R._emb_cov
+
+
+class LinSoft(Policy):
+    """B8lin: first-order (high-temperature) expansion of the soft embedding,
+    E^T softmax(W h / T) = e_bar + (1/T) C h + O(1/T^2), with C the input/output embedding cross-covariance.
+    scale 'dev': e = e_bar + (mean row deviation norm) * unit(C h); float T: the literal first-order term.
+    Frozen weights only; no per-step vocabulary projection (C is d x d)."""
+
+    def __init__(self, scale="dev"):
+        self.scale = scale
+
+    def start(self, R, st):
+        self.mx, self.C, self.dev = emb_cross_cov(R)
+
+    def next(self, R, st, t, active):
+        d = st.post @ self.C.T
+        e = self.mx + (self.dev * unit(d) if self.scale == "dev" else d / float(self.scale))
+        return self._out(st, e)
+
+
 class Greedy(Policy):
     """Ordinary discrete greedy decoding (explicit thought tokens)."""
     uses_vocab = True
@@ -262,6 +293,8 @@ def build_policy(spec, cal_stats=None, banks=None):
                       spec.get("beta"), cal=(cal_stats or {}).get(key))
     if t == "soft":
         return Soft(spec.get("T", 1.0), spec.get("topk"))
+    if t == "linsoft":
+        return LinSoft(spec.get("scale", "dev"))
     if t == "greedy":
         return Greedy()
     if t == "pause":
