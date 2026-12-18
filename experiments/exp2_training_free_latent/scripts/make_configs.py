@@ -1,5 +1,6 @@
 """Single source of the stage configs: python scripts/make_configs.py <stage>  -> configs/<stage>.json"""
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -113,27 +114,52 @@ def stage2_screen():
         conds.append(C(f"D_maskprompt_fin_{name}", pol, mask={"mask_prompt": ["final"]}))
     conds.append(C("D_maskexpr_all_greedy", {"type": "greedy"}, KL, stop=True, mask={"mask_expr": ["latent", "final"]}))
     conds.append(C("D_maskprompt_fin_greedy", {"type": "greedy"}, KL, stop=True, mask={"mask_prompt": ["final"]}))
-    # order: bank sources before their replays
+    # Phase G: partial replacement inside concise explicit CoT (non-thinking), causal schedules only
+    G = dict(stop=True, mode="nonthinking", variant="concise", final="nonthinking", batch_size=32)
+    KG = [64, 128, 256]
+    for r in [0.25, 0.5, 0.75, 1.0]:
+        conds.append(C(f"G_even{int(r * 100)}_post", {"type": "hybrid", "inner": H("post"), "rule": "even", "ratio": r}, KG, **G))
+    conds += [
+        C("G_even50_softT1", {"type": "hybrid", "inner": {"type": "soft", "T": 1.0}, "rule": "even", "ratio": 0.5}, KG, **G),
+        C("G_even50_softT2", {"type": "hybrid", "inner": {"type": "soft", "T": 2.0}, "rule": "even", "ratio": 0.5}, KG, **G),
+        C("G_even50_pause", {"type": "hybrid", "inner": {"type": "pause", "token": "."}, "rule": "even", "ratio": 0.5}, KG, **G),
+        C("G_digits_post", {"type": "hybrid", "inner": H("post"), "rule": "digits_latent"}, KG, **G),
+        C("G_digits_softT1", {"type": "hybrid", "inner": {"type": "soft", "T": 1.0}, "rule": "digits_latent"}, KG, **G),
+        C("G_digits_pause", {"type": "hybrid", "inner": {"type": "pause", "token": "."}, "rule": "digits_latent"}, KG, **G),
+        C("G_digits_random", {"type": "hybrid", "inner": {"type": "random", "seed": 42}, "rule": "digits_latent"}, KG, **G),
+        C("G_nondigits_post", {"type": "hybrid", "inner": H("post"), "rule": "nondigits_latent"}, KG, **G),
+        C("G_rewrite_digits_post", {"type": "hybrid", "inner": H("post"), "rule": "digits_latent"}, KG,
+          **dict(G, variant="rewrite")),
+    ]
+    return finish("stage2_screen", conds, {"dev": {}}, n_rows=300)
+
+
+def est_cost(c, n_rows, default_bs=64):
+    bs = c.get("batch_size", default_bs)
+    K = c["K"] if isinstance(c["K"], list) else [c["K"]]
+    return math.ceil(n_rows / bs) * (max(K) + 8 * len(K)) * (1.0 if bs >= 32 else 0.8)
+
+
+def finish(run_name, conds, splits, n_rows, n_groups=2):
+    """Order bank sources before replays and pack conditions into GPU groups by estimated cost
+    (a replay shares a process with its bank source)."""
     order = {c["id"]: i for i, c in enumerate(conds)}
     for c in conds:
         if c["policy"]["type"] == "replay":
             order[c["id"]] = order[c["policy"]["bank"]] + 0.5
     conds.sort(key=lambda c: order[c["id"]])
-    heavy = ["A2_cot_think"]
-    g0 = heavy + ["A3_cot_concise", "A4_cot_rewrite"]
-    rest = [c["id"] for c in conds if c["id"] not in g0]
-    # replays must share a process with their bank source
-    pairs = {c["id"]: c["policy"]["bank"] for c in conds if c["policy"]["type"] == "replay"}
-    g1 = []
-    for i in rest:
-        if i in pairs or i in pairs.values():
-            g1.append(i)
-    others = [i for i in rest if i not in g1]
-    # balance: A2 (~45 min) + A3/A4 on g0, plus a share of the light conditions
-    g0 += others[:len(others) // 4]
-    g1 += others[len(others) // 4:]
-    return {"run_name": "stage2_screen", "batch_size": 64, "diag": True, "splits": {"dev": {}},
-            "conditions": conds, "groups": [g0, g1]}
+    units = {}
+    for c in conds:
+        root = c["policy"]["bank"] if c["policy"]["type"] == "replay" else c["id"]
+        units.setdefault(root, []).append(c)
+    groups, load = [[] for _ in range(n_groups)], [0.0] * n_groups
+    for root, cs in sorted(units.items(), key=lambda kv: -sum(est_cost(c, n_rows) for c in kv[1])):
+        g = load.index(min(load))
+        groups[g] += [c["id"] for c in cs]
+        load[g] += sum(est_cost(c, n_rows) for c in cs)
+    print("estimated group loads (forward-steps x batches):", [round(x) for x in load])
+    return {"run_name": run_name, "batch_size": 64, "diag": True, "splits": splits, "conditions": conds,
+            "groups": groups}
 
 
 STAGES = {"stage1_smoke": stage1_smoke, "stage2_screen": stage2_screen}

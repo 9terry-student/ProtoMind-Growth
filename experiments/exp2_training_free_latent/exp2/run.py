@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .engine import (LATENT, MODEL_ID, REVISION, COT_ANSWER_RE, FINALIZERS, Runner, load_frozen, window_mask)
+from .engine import MODEL_ID, REVISION, Runner, load_frozen, parse_cot_text, window_mask
 from .policies import RandomEmb, Replay, build_policy, unit
 
 
@@ -138,57 +138,68 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
     mask_fn = window_mask(**cond.get("mask", {}))
     stop_ids = stop_tensor(R, cond)
     cps = cond["K"] if isinstance(cond["K"], list) else [cond["K"]]
-    kmax = max(cps)
     mode, variant, final = cond.get("mode", "thinking"), cond.get("variant", "base"), cond.get("final", "think_answer")
+    marker = mode == "nonthinking" and bool(cond.get("stop"))
+    final_masked = "final" in (cond.get("mask", {}).get("mask_expr") or []) + (cond.get("mask", {}).get("mask_prompt") or [])
+    # the first answer token must come from a forward pass made under the final-phase mask
+    assert not (final_masked and (final == "readout" or marker)), "final-phase masks need appended final text"
     max_new = cond.get("max_answer", 6 if final != "readout" else 8)
     keep_bank = cond.get("keep_bank", False)
     donors = donor_map(rows, cond["donor"]) if isinstance(policy, Replay) else None
     bs = cond.get("batch_size", cfg.get("batch_size", 64))
     out_rows, diag_arrays, cross_all, bank = [], [], [], {}
     torch.cuda.reset_peak_memory_stats() if torch.cuda.is_available() else None
+    R.path_vocab_calls = 0
     t0 = time.time()
     for b0 in range(0, len(rows), bs):
         batch = rows[b0:b0 + bs]
         st = R.prefill([R.build_prompt(r["original_expression"], mode, variant) for r in batch])
-        if isinstance(policy, RandomEmb):
-            policy.batch_key = b0 // bs
+        p = policy
+        while p is not None:
+            if isinstance(p, RandomEmb):
+                p.batch_key = b0 // bs
+            p = getattr(p, "inner", None)
         if donors is not None:
             policy.donors = donors[b0:b0 + bs]
         rec = Recorder(R, diag_vocab=diag, keep_bank=keep_bank)
 
         def on_cp(st, k, active):
             snap = R.snapshot(st)
-            fixed_lens = [len(R.text_ids(FINALIZERS[final][1] if c else FINALIZERS[final][0]))
-                          for c in st.think_closed.tolist()]
+            fixed_lens = [len(t) for t in R.finalize_texts(st, final)]
             pre_vocab, pre_argmax = st.n_vocab_proj.clone(), st.n_argmax.clone()
             preds, texts, n_ans = R.finalize(st, final, max_new=max_new, mask_fn=mask_fn)
             R.restore(st, snap)
             for i, r in enumerate(batch):
                 steps = int(st.n_latent[i] + st.n_thought[i])
                 thought = None
-                src = "final"
-                pred = preds[i]
-                if k == kmax and int(st.n_thought[i]) > 0:
+                if int(st.n_thought[i]) > 0 and (k == max(cps) or bool(st.eos_stop[i])):
                     ids = [int(s["tok_id"][i]) for s in rec.steps[:steps] if s["discrete"][i] > 0]
                     thought = R.tok.decode(ids)
-                    if mode != "thinking":
-                        m = COT_ANSWER_RE.findall(thought)
-                        if m:
-                            pred, src = int(m[-1]), "cot_text"
-                out_rows.append({
+                prompt = int(st.prompt_len[i])
+                if bool(st.eos_stop[i]):
+                    # finished explicit text: scored from the text; production cost excludes feeding the EOS
+                    pred, src = parse_cot_text(thought)
+                    acct = {"fixed_len": 0, "n_answer": 0, "forward_passes": steps,
+                            "vocab_proj": int(pre_vocab[i]), "argmax_ops": int(pre_argmax[i]),
+                            "kv_entries": prompt + steps - 1}
+                    ans_text = None
+                else:
+                    pred, src, ans_text = preds[i], "final", texts[i]
+                    fused = 1 if bool(st.think_closed[i]) else 0  # </think> is fed together with the final text
+                    acct = {"fixed_len": fixed_lens[i], "n_answer": n_ans[i],
+                            "forward_passes": 1 + steps - fused + (1 if fixed_lens[i] else 0) + max(n_ans[i] - 1, 0),
+                            "vocab_proj": int(pre_vocab[i]) + n_ans[i], "argmax_ops": int(pre_argmax[i]) + n_ans[i],
+                            "kv_entries": prompt + steps + fixed_lens[i] + max(n_ans[i] - 1, 0)}
+                out_rows.append(dict({
                     "example_id": r["example_id"], "K": k, "pred": pred, "answer_source": src,
                     "correct": pred is not None and pred == r["final_answer"],
-                    "ans_text": texts[i], "n_latent": int(st.n_latent[i]), "n_thought": int(st.n_thought[i]),
+                    "ans_text": ans_text, "n_latent": int(st.n_latent[i]), "n_thought": int(st.n_thought[i]),
                     "stopped": bool(not active[i]), "think_closed": bool(st.think_closed[i]),
-                    "prompt_len": int(st.prompt_len[i]), "fixed_len": fixed_lens[i], "n_answer": n_ans[i],
-                    "forward_passes": 1 + steps + (1 if fixed_lens[i] else 0) + max(n_ans[i] - 1, 0),
-                    "vocab_proj": int(pre_vocab[i]) + n_ans[i], "argmax_ops": int(pre_argmax[i]) + n_ans[i],
-                    "kv_entries": int(st.prompt_len[i]) + steps + fixed_lens[i] + max(n_ans[i] - 1, 0),
-                    "kv_latent_attended": steps if W is None else min(W, steps),
-                    "thought": thought,
-                })
+                    "eos_stop": bool(st.eos_stop[i]), "marker_stop": bool(st.marker_stop[i]),
+                    "prompt_len": prompt, "kv_latent_attended": steps if W is None else min(W, steps),
+                    "thought": thought}, **acct))
 
-        R.run_steps(st, cps, policy, on_cp, mask_fn, rec, stop_ids)
+        R.run_steps(st, cps, policy, on_cp, mask_fn, rec, stop_ids, marker)
         a = rec.arrays()
         if a:
             diag_arrays.append(a)
@@ -246,14 +257,15 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
     return summary
 
 
-def time_condition(R, cond, rows, bs, reps, warmup=1):
+def time_condition(R, cond, rows, bs, reps, cal_stats=None, warmup=1):
     """Production-style latency: no recorder, no diagnostics, single K, cuda-synchronized."""
-    policy = build_policy(cond["policy"], None, None)
+    policy = build_policy(cond["policy"], cal_stats, None)
     R.capture = set(policy.needs)
     mask_fn = window_mask(**cond.get("mask", {}))
     stop_ids = stop_tensor(R, cond)
     K = cond["K"] if not isinstance(cond["K"], list) else max(cond["K"])
     mode, variant, final = cond.get("mode", "thinking"), cond.get("variant", "base"), cond.get("final", "think_answer")
+    marker = mode == "nonthinking" and bool(cond.get("stop"))
     times, toks = [], []
     batches = [rows[i:i + bs] for i in range(0, len(rows), bs)][:warmup + reps]
     torch.cuda.reset_peak_memory_stats()
@@ -261,7 +273,7 @@ def time_condition(R, cond, rows, bs, reps, warmup=1):
         torch.cuda.synchronize()
         t0 = time.perf_counter()
         st = R.prefill([R.build_prompt(r["original_expression"], mode, variant) for r in batch])
-        R.run_steps(st, [K], policy, None, mask_fn, None, stop_ids)
+        R.run_steps(st, [K], policy, None, mask_fn, None, stop_ids, marker)
         R.finalize(st, final, max_new=cond.get("max_answer", 6), mask_fn=mask_fn)
         torch.cuda.synchronize()
         if j >= warmup:
@@ -301,9 +313,12 @@ def main():
     meta["transformers"] = transformers.__version__
     json.dump(meta, open(out_dir / f"meta_g{args.group}.json", "w"), indent=1)
     cal_stats = None
-    cal_sources = sorted({json.dumps(c["policy"].get("source", "post")) for c in conds
-                          if c["policy"].get("transform") == "cal"
-                          or c["policy"].get("inner", {}).get("transform") == "cal"})
+    def cal_source(p):
+        if p.get("transform") == "cal":
+            return p.get("source", "post")
+        return cal_source(p["inner"]) if "inner" in p else None
+
+    cal_sources = sorted({json.dumps(cal_source(c["policy"])) for c in conds if cal_source(c["policy"]) is not None})
     if cal_sources:
         srcs = [json.loads(s) for s in cal_sources]
         cal_stats = calibrate(R, load_rows(args.data, "dev"), srcs + (["pre"] if "post" in srcs else []),
@@ -315,7 +330,7 @@ def main():
             rows = load_rows(args.data, cfg["timing"]["split"], cfg["timing"].get("limit"))
             for bs in cfg["timing"]["batch_sizes"]:
                 reps = cfg["timing"]["reps"] if bs > 1 else cfg["timing"].get("reps_b1", 16)
-                r = time_condition(R, c, rows, bs, reps)
+                r = time_condition(R, c, rows, bs, reps, cal_stats)
                 print("[time]", json.dumps(r), flush=True)
                 res.append(r)
                 json.dump(res, open(out_dir / f"timing_g{args.group}.json", "w"), indent=1)

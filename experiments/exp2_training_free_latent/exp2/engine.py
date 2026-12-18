@@ -27,16 +27,28 @@ USER_TEMPLATES = {
 }
 
 FINALIZERS = {
-    # name: (text appended when </think> not yet emitted, text when the model emitted </think> itself, parse mode)
-    "think_answer": ("\n</think>\n\nAnswer: ", "\n\nAnswer: ", "anchored"),
-    "answer_prefix": ("\nAnswer: ", "\n\nAnswer: ", "anchored"),
-    "instruction": ("\nNow state only the final integer.\n</think>\n\nAnswer: ", "\n\nAnswer: ", "anchored"),
+    # name: (text when thinking is still open, text after the model emitted </think>, answer-parse mode).
+    # Rows that stopped at the 'Answer:' marker get no text; rows that stopped at EOS are scored from their text.
+    # No trailing space after 'Answer:' so the model chooses ' ' or ' -' itself (Qwen splits digits, keeps ' -').
+    "think_answer": ("\n</think>\n\nAnswer:", "\n\nAnswer:", "anchored"),
+    "answer_prefix": ("\nAnswer:", "\n\nAnswer:", "anchored"),
+    "instruction": ("\nNow state only the final integer.\n</think>\n\nAnswer:", "\n\nAnswer:", "anchored"),
     "readout": ("", "", "search"),
-    "nonthinking": ("\nAnswer: ", "\nAnswer: ", "anchored"),
+    "nonthinking": ("\nAnswer:", "\nAnswer:", "anchored"),
 }
 
 ANSWER_RE = {"anchored": re.compile(r"^\s*(-?\d+)"), "search": re.compile(r"(-?\d+)")}
-COT_ANSWER_RE = re.compile(r"Answer:\s*(-?\d+)")
+COT_ANSWER_RE = re.compile(r"answer\W{0,6}?(-?\d+)", re.IGNORECASE)
+LAST_INT_RE = re.compile(r"-?\d+")
+
+
+def parse_cot_text(text):
+    """Answer from a finished explicit CoT text: last 'Answer: N' (lenient), else the last integer."""
+    m = COT_ANSWER_RE.findall(text)
+    if m:
+        return int(m[-1]), "cot_text"
+    m = LAST_INT_RE.findall(text)
+    return (int(m[-1]), "cot_last_int") if m else (None, "cot_none")
 
 
 def load_frozen(model_id=MODEL_ID, revision=REVISION, dtype=torch.float32, device="cuda"):
@@ -67,6 +79,8 @@ class State:
         self.cap = {}
         self.phase = "prompt"
         self.think_closed = torch.zeros(B, dtype=torch.bool, device=device)
+        self.eos_stop = torch.zeros(B, dtype=torch.bool, device=device)
+        self.marker_stop = torch.zeros(B, dtype=torch.bool, device=device)
         z = lambda: torch.zeros(B, dtype=torch.long, device=device)
         self.n_forward, self.n_tokens, self.n_latent, self.n_thought = z(), z(), z(), z()
         self.n_vocab_proj, self.n_argmax, self.n_fixed = z(), z(), z()
@@ -108,6 +122,13 @@ class Runner:
         self.pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.convert_tokens_to_ids("<|endoftext|>")
         self.digit_ids = torch.tensor([i for i in range(n_real) if re.fullmatch(r"\d+", tok.decode([i]) or "")],
                                       device=self.device)
+
+        def single(strings):
+            ids = [tok(s, add_special_tokens=False)["input_ids"] for s in strings]
+            return torch.tensor(sorted({i[0] for i in ids if len(i) == 1}), device=self.device)
+
+        self.answer_ids = single(["Answer", " Answer", "**Answer", " **Answer"])
+        self.colon_ids = single([":", ":**"])
 
     # ---------------- hooks ----------------
     def _layer_hook(self, i):
@@ -173,8 +194,13 @@ class Runner:
                         past_key_values=st.cache, use_cache=True)
         st.cache = out.past_key_values
         st.next_pos = st.next_pos + valid.long().sum(1)
-        st.post = out.last_hidden_state[:, -1].float()
-        st.cap = self._cap
+        new_post = out.last_hidden_state[:, -1].float()
+        keep = valid.any(1)
+        if st.post is None or self.capture_all or bool(keep.all()):
+            st.post, st.cap = new_post, self._cap
+        else:  # rows with no real column keep their previous state
+            st.post = torch.where(keep[:, None], new_post, st.post)
+            st.cap = {k: torch.where(keep[:, None], v, st.cap[k]) if k in st.cap else v for k, v in self._cap.items()}
         anyv = valid.any(1).long()
         st.n_forward += anyv
         st.n_tokens += valid.long().sum(1)
@@ -214,14 +240,17 @@ class Runner:
         st.n_fixed += valid.long().sum(1)
 
     # ---------------- reasoning phase ----------------
-    def run_steps(self, st, checkpoints, policy, on_checkpoint=None, mask_fn=None, recorder=None, stop_ids=None):
+    def run_steps(self, st, checkpoints, policy, on_checkpoint=None, mask_fn=None, recorder=None, stop_ids=None,
+                  marker=False):
         """Transitions up to max(checkpoints); on_checkpoint(st, k, active) is called after k transitions.
         policy.next returns dict(embeds (B,d), discrete (B,) bool, ids (B,) or None).
-        Examples whose discrete token is in stop_ids stop (their later columns are masked)."""
+        A row stops when its discrete token is in stop_ids (</think> or EOS), or, with marker=True, when its
+        discrete tokens complete the 'Answer' + ':' marker. Later columns of stopped rows are masked."""
         cps = sorted(set(checkpoints))
         assert set(policy.needs) <= self.capture, (policy.needs, self.capture)
         assert all(k in st.cap for k in policy.needs), "captures must be enabled before prefill"
         active = torch.ones(st.B, dtype=torch.bool, device=self.device)
+        prev_disc = torch.full((st.B,), -1, dtype=torch.long, device=self.device)
         policy.start(self, st)
         done = 0
         if on_checkpoint is not None and 0 in cps:
@@ -240,9 +269,20 @@ class Runner:
                          mask_fn=mask_fn)
             st.n_latent += (active & ~disc).long()
             st.n_thought += (active & disc).long()
-            if stop_ids is not None and step.get("ids") is not None:
-                hit = disc & active & torch.isin(step["ids"], stop_ids)
-                st.think_closed |= hit & (step["ids"] == self.think_close_id)
+            ids = step.get("ids")
+            if ids is not None and (stop_ids is not None or marker):
+                d = disc & active
+                hit = torch.zeros_like(d)
+                if stop_ids is not None:
+                    hs = d & torch.isin(ids, stop_ids)
+                    st.think_closed |= hs & (ids == self.think_close_id)
+                    st.eos_stop |= hs & (ids != self.think_close_id)
+                    hit |= hs
+                if marker:
+                    hm = d & torch.isin(ids, self.colon_ids) & torch.isin(prev_disc, self.answer_ids) & ~hit
+                    st.marker_stop |= hm
+                    hit |= hm
+                prev_disc = torch.where(d, ids, prev_disc)
                 active = active & ~hit
             done = t + 1
             if on_checkpoint is not None and done in cps:
@@ -259,7 +299,8 @@ class Runner:
 
     def snapshot(self, st):
         return {"T": st.mask.shape[1], "mask": st.mask, "ctype": st.ctype, "next_pos": st.next_pos.clone(),
-                "post": st.post, "cap": st.cap, "think_closed": st.think_closed.clone(), "phase": st.phase,
+                "post": st.post, "cap": st.cap, "phase": st.phase,
+                "flags": {k: getattr(st, k).clone() for k in ("think_closed", "eos_stop", "marker_stop")},
                 "counters": {k: getattr(st, k).clone() for k in self.COUNTERS}}
 
     def restore(self, st, snap):
@@ -268,17 +309,22 @@ class Runner:
             st.cache.crop(-extra)
         assert st.cache.get_seq_length() == snap["T"]
         st.mask, st.ctype, st.next_pos = snap["mask"], snap["ctype"], snap["next_pos"]
-        st.post, st.cap, st.think_closed, st.phase = snap["post"], snap["cap"], snap["think_closed"], snap["phase"]
-        for k, v in snap["counters"].items():
-            setattr(st, k, v)
+        st.post, st.cap, st.phase = snap["post"], snap["cap"], snap["phase"]
+        for k, v in list(snap["flags"].items()) + list(snap["counters"].items()):
+            setattr(st, k, v.clone())
 
     # ---------------- finalization ----------------
+    def finalize_texts(self, st, finalizer):
+        open_txt, closed_txt, _ = FINALIZERS[finalizer]
+        out = []
+        for c, e, m in zip(st.think_closed.tolist(), st.eos_stop.tolist(), st.marker_stop.tolist()):
+            out.append([] if (e or m) else self.text_ids(closed_txt if c else open_txt))
+        return out
+
     def finalize(self, st, finalizer="think_answer", max_new=6, mask_fn=None):
         st.phase = "final"
-        open_txt, closed_txt, parse = FINALIZERS[finalizer]
-        lists = [self.text_ids(closed_txt if c else open_txt) for c in st.think_closed.tolist()]
-        self.append_texts(st, lists, FIXED, mask_fn=mask_fn)
-        return self.generate_answer(st, max_new=max_new, parse=parse, mask_fn=mask_fn)
+        self.append_texts(st, self.finalize_texts(st, finalizer), FIXED, mask_fn=mask_fn)
+        return self.generate_answer(st, max_new=max_new, parse=FINALIZERS[finalizer][2], mask_fn=mask_fn)
 
     def generate_answer(self, st, max_new=6, parse="anchored", mask_fn=None):
         toks = []
@@ -288,29 +334,35 @@ class Runner:
             toks.append(nxt)
             if i < max_new - 1:
                 self.forward(st, ids=nxt[:, None], col_type=GEN, mask_fn=mask_fn)
-        toks = torch.stack(toks, 1).tolist()
         preds, texts, n_eff = [], [], []
-        for row in toks:
-            text = self.tok.decode(row)
-            m = ANSWER_RE[parse].search(text) if parse == "search" else ANSWER_RE[parse].match(text)
-            preds.append(int(m.group(1)) if m else None)
-            texts.append(text)
-            n_eff.append(self._effective_answer_tokens(row, m is not None))
+        for row in torch.stack(toks, 1).tolist():
+            p, txt, n = self.parse_answer(row, parse)
+            preds.append(p)
+            texts.append(txt)
+            n_eff.append(n)
         return preds, texts, n_eff
 
-    def _effective_answer_tokens(self, row, matched):
-        """Tokens a production decoder would generate: leading non-digit tokens, the digits, one terminator."""
-        if not matched:
-            return len(row)
+    def parse_answer(self, row, parse="anchored"):
+        """Parse greedy answer tokens, truncated at the first EOS. Returns (pred, text, effective token count):
+        the tokens a production decoder emits = leading tokens, the digits, and one terminator (or the EOS)."""
+        cut = len(row)
+        for j, t in enumerate(row):
+            if t in self.eos_ids:
+                cut = j + 1
+                break
+        body = [t for t in row[:cut] if t not in self.eos_ids]
+        text = self.tok.decode(body)
+        m = ANSWER_RE[parse].search(text) if parse == "search" else ANSWER_RE[parse].match(text)
+        if not m:
+            return None, text, cut
         n, seen = 0, False
-        for t in row:
+        for t in row[:cut]:
             n += 1
-            s = self.tok.decode([t])
-            if re.fullmatch(r"\d+", s):
+            if re.fullmatch(r"\d+", self.tok.decode([t])):
                 seen = True
             elif seen:
-                return n
-        return n
+                return int(m.group(1)), text, n
+        return int(m.group(1)), text, n
 
 
 def window_mask(W=None, mask_expr=None, mask_prompt=None):

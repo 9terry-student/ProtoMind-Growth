@@ -92,8 +92,8 @@ class Soft(Policy):
     def __init__(self, T=1.0, topk=None):
         self.T, self.topk = T, topk
 
-    def next(self, R, st, t, active):
-        lg = R.logits(st.post, st, active) / self.T
+    def next(self, R, st, t, active, lg=None):
+        lg = (R.logits(st.post, st, active) if lg is None else lg) / self.T
         if self.topk:
             v, ix = lg.topk(self.topk, dim=-1)
             p = torch.softmax(v, -1)
@@ -184,20 +184,32 @@ class Hybrid(Policy):
     def __init__(self, inner, rule="even", ratio=0.5):
         self.inner, self.rule, self.ratio = inner, rule, ratio
         self.needs = inner.needs
+        self.calibration = inner.calibration
 
     def start(self, R, st):
         self.inner.start(R, st)
 
+    def _inner(self, R, st, t, active, lg=None):
+        if isinstance(self.inner, Soft):
+            return self.inner.next(R, st, t, active, lg=lg)["embeds"]
+        return self.inner.next(R, st, t, active)["embeds"]
+
     def next(self, R, st, t, active):
-        ids = R.logits(st.post, st, active).argmax(-1)
-        st.n_argmax += active.long()
-        cont = self.inner.next(R, st, t, active)["embeds"]
         if self.rule == "even":
-            lat = torch.full_like(active, math.floor((t + 1) * self.ratio) > math.floor(t * self.ratio))
-        else:
-            dig = torch.isin(ids, R.digit_ids)
-            lat = dig if self.rule == "digits_latent" else ~dig
-        e = torch.where(lat[:, None], cont, R.E[ids].float())
+            # the schedule is fixed in advance: continuous steps need no vocabulary projection
+            if math.floor((t + 1) * self.ratio) > math.floor(t * self.ratio):
+                return self._out(st, self._inner(R, st, t, active), discrete=False)
+            ids = R.logits(st.post, st, active).argmax(-1)
+            st.n_argmax += active.long()
+            return self._out(st, R.E[ids].float(), ids=ids, discrete=True)
+        lg = R.logits(st.post, st, active)
+        ids = lg.argmax(-1)
+        st.n_argmax += active.long()
+        dig = torch.isin(ids, R.digit_ids)
+        lat = dig if self.rule == "digits_latent" else ~dig
+        e = R.E[ids].float()
+        if bool((lat & active).any()):
+            e = torch.where(lat[:, None], self._inner(R, st, t, active, lg), e)
         return self._out(st, e, ids=ids, discrete=~lat)
 
 

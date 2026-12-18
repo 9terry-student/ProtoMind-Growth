@@ -175,19 +175,85 @@ def test_predictions_do_not_depend_on_labels(R, tmp_path):
     assert p1 == p2 and s1["n"] == 4
 
 
+class Script(Greedy):
+    """Discrete policy emitting fixed token ids per row (test only)."""
+
+    def __init__(self, seqs):
+        self.seqs = seqs
+
+    def next(self, R, st, t, active):
+        ids = torch.tensor([s[min(t, len(s) - 1)] for s in self.seqs], device=R.device)
+        return self._out(st, R.E[ids].float(), ids=ids, discrete=True)
+
+
 def test_stop_masks_finished_examples(R):
-    """A finished example's later (masked) steps must not change its finalization."""
-    ps = prompts(R)[:2]
-    st = R.prefill(ps)
-    first = R.logits(st.post, st).argmax(-1)
-    stop = first[:1]  # example 0 stops at its first greedy token
+    """Row 0 stops at step 0 while row 1 keeps running: row 0's finalization (incl. readout, which appends
+    no text) must not change with the later masked steps and must equal its unbatched result."""
+    ps = [R.build_prompt(EXPRS[0]), R.build_prompt(EXPRS[1], mode="nonthinking")]
+    stop_tok = R.think_close_id
+    other = R.text_ids(" so")[0]
+    pol = lambda: Script([[stop_tok], [other]])
     got = {}
 
     def cp(st, k, active):
-        snap = R.snapshot(st)
-        got[k] = R.finalize(st, "think_answer")[1]
-        R.restore(st, snap)
+        if k == 1:
+            assert not active[0] and active[1]
+        for fin in ("think_answer", "readout"):
+            snap = R.snapshot(st)
+            got[(k, fin)] = R.finalize(st, fin)[1]
+            R.restore(st, snap)
 
     st = R.prefill(ps)
-    R.run_steps(st, [1, 4], Greedy(), cp, None, None, stop)
-    assert got[1][0] == got[4][0]
+    R.run_steps(st, [1, 4], pol(), cp, None, None, torch.tensor([stop_tok], device=R.device))
+    single = {}
+
+    def cp1(st, k, active):
+        for fin in ("think_answer", "readout"):
+            snap = R.snapshot(st)
+            single[fin] = R.finalize(st, fin)[1]
+            R.restore(st, snap)
+
+    st1 = R.prefill(ps[:1])
+    R.run_steps(st1, [4], Script([[stop_tok]]), cp1, None, None, torch.tensor([stop_tok], device=R.device))
+    for fin in ("think_answer", "readout"):
+        assert got[(1, fin)][0] == got[(4, fin)][0] == single[fin][0], fin
+
+
+def test_marker_stop_and_empty_final_text(R):
+    ps = prompts(R)[:2]
+    a, colon = R.text_ids("Answer")[0], R.text_ids(":")[0]
+    other = R.text_ids(" so")[0]
+    st = R.prefill(ps)
+    R.run_steps(st, [5], Script([[other, a, colon, other], [other, other, other, other]]), None, None, None, None,
+                marker=True)
+    assert bool(st.marker_stop[0]) and not bool(st.marker_stop[1])
+    assert int(st.n_thought[0]) == 3 and int(st.n_thought[1]) == 5
+    texts = R.finalize_texts(st, "nonthinking")
+    assert texts[0] == [] and texts[1] == R.text_ids("\nAnswer:")
+
+
+def test_hybrid_accounting(R):
+    from exp2.policies import Hybrid, Pause
+    ps = prompts(R)
+    st = R.prefill(ps)
+    R.run_steps(st, [6], Hybrid(Hidden("post"), "even", 0.5), None, None, None, None)
+    assert st.n_vocab_proj.tolist() == [3] * len(ps) and st.n_argmax.tolist() == [3] * len(ps)
+    assert st.n_latent.tolist() == [3] * len(ps) and st.n_thought.tolist() == [3] * len(ps)
+    st = R.prefill(ps)
+    R.run_steps(st, [6], Hybrid(Soft(1.0), "digits_latent"), None, None, None, None)
+    assert st.n_vocab_proj.tolist() == [6] * len(ps)
+    st = R.prefill(ps)
+    R.run_steps(st, [4], Hybrid(Pause("."), "even", 1.0), None, None, None, None)
+    assert st.n_vocab_proj.tolist() == [0] * len(ps)
+
+
+def test_parse_answer_truncates_at_eos(R):
+    t = lambda s: R.text_ids(s)
+    row = [R.im_end_id] + t("\n2 +")
+    assert R.parse_answer(row, "search") == (None, "", 1)
+    row = t(" 15") + [R.im_end_id] + t("7")
+    p, txt, n = R.parse_answer(row, "anchored")
+    assert p == 15 and n == len(t(" 15")) + 1
+    row = t(" -3\n") + t("99")
+    p, txt, n = R.parse_answer(row, "anchored")
+    assert p == -3 and n == len(t(" -3")) + 1
