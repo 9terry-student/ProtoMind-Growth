@@ -261,8 +261,10 @@ def stage4_struct():
     g_conds += [dict(g_conds[0], id="G_even10_post", policy=dict(g_conds[0]["policy"], ratio=0.1)),
                 dict(g_conds[0], id="G_explicit", policy={"type": "greedy"}),
                 dict(g_conds[0], id="G_rewrite_explicit", variant="rewrite", policy={"type": "greedy"})]
+    # every Phase G condition, the explicit references included, reads its answer after the reasoning ends:
+    # replaced steps leave no text, so a text-scored EOS row would miss answer digits written in latent steps
     for g in g_conds:
-        conds.append(dict(g, K=[0] + g["K"], batch_size=64, splits={"test": {"limit": 500}}))
+        conds.append(dict(g, K=[0] + g["K"], batch_size=64, eos_final=True, splits={"test": {"limit": 500}}))
     n_rows = {c["id"]: sum(600 if s == "struct_quads" else 500 for s in c["splits"]) for c in conds}
     return finish("stage4_struct", conds, Q, n_rows=n_rows)
 

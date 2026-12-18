@@ -163,9 +163,13 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
     cps = cond["K"] if isinstance(cond["K"], list) else [cond["K"]]
     mode, variant, final = cond.get("mode", "thinking"), cond.get("variant", "base"), cond.get("final", "think_answer")
     marker = mode == "nonthinking" and bool(cond.get("stop"))
+    # hybrids: latent steps leave no text, so an EOS ends the reasoning and the answer is read like a budget stop
+    eos_final = bool(cond.get("eos_final"))
     final_masked = "final" in (cond.get("mask", {}).get("mask_expr") or []) + (cond.get("mask", {}).get("mask_prompt") or [])
     # the first answer token must come from a forward pass made under the final-phase mask
     assert not (final_masked and (final == "readout" or marker)), "final-phase masks need appended final text"
+    # a dropped EOS leaves the post-EOS state in place until the final text is fed
+    assert not (eos_final and final == "readout"), "eos_final needs appended final text"
     max_new = cond.get("max_answer", 6 if final != "readout" else 8)
     keep_bank = cond.get("keep_bank", False)
     donors = donor_map(rows, cond["donor"]) if isinstance(policy, Replay) else None
@@ -189,6 +193,9 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
 
         def on_cp(st, k, active):
             snap = R.snapshot(st)
+            dropped = st.eos_stop.clone() if eos_final else torch.zeros_like(st.eos_stop)
+            if eos_final:
+                R.drop_eos(st)
             fixed = final_tokens(R, st, final, expressions, cond.get("reinject"))
             fixed_lens = [len(t) for t in fixed]
             pre_vocab, pre_argmax = st.n_vocab_proj.clone(), st.n_argmax.clone()
@@ -207,9 +214,10 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
                     ids = [int(s["tok_id"][i]) for s in rec.steps[:steps] if s["discrete"][i] > 0]
                     thought = R.tok.decode(ids)
                 prompt = int(st.prompt_len[i])
-                if bool(st.eos_stop[i]):
+                pred_cot, cot_src = parse_cot_text(thought) if bool(st.eos_stop[i]) else (None, None)
+                if bool(st.eos_stop[i]) and not eos_final:
                     # finished explicit text: scored from the text; production cost excludes feeding the EOS
-                    pred, src = parse_cot_text(thought)
+                    pred, src = pred_cot, cot_src
                     pred_free, ans_text, ans_free = pred, None, None
                     acct = {"fixed_len": 0, "n_answer": 0, "forward_passes": steps,
                             "vocab_proj": int(pre_vocab[i]), "argmax_ops": int(pre_argmax[i]),
@@ -217,12 +225,14 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
                 else:
                     pred, src, ans_text = preds[i], "final_numeric", texts[i]
                     pred_free, ans_free = free_preds[i], free_texts[i]
-                    # </think> is fed together with the final text (no fusion when no text is appended)
-                    fused = 1 if bool(st.think_closed[i]) and fixed_lens[i] > 0 else 0
+                    # </think> is fed together with the final text (no fusion when no text is appended);
+                    # a dropped EOS is never fed, the final text takes its place
+                    drop = int(dropped[i])
+                    fused = 1 if (bool(st.think_closed[i]) and fixed_lens[i] > 0) or drop else 0
                     acct = {"fixed_len": fixed_lens[i], "n_answer": n_ans[i],
                             "forward_passes": 1 + steps - fused + (1 if fixed_lens[i] else 0) + max(n_ans[i] - 1, 0),
                             "vocab_proj": int(pre_vocab[i]) + n_ans[i], "argmax_ops": int(pre_argmax[i]) + n_ans[i],
-                            "kv_entries": prompt + steps + fixed_lens[i] + max(n_ans[i] - 1, 0)}
+                            "kv_entries": prompt + steps - drop + fixed_lens[i] + max(n_ans[i] - 1, 0)}
                 out_rows.append(dict({
                     "example_id": r["example_id"], "K": k, "pred": pred, "answer_source": src,
                     "correct": pred is not None and pred == r["final_answer"],
@@ -231,8 +241,9 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
                     "n_latent": int(st.n_latent[i]), "n_thought": int(st.n_thought[i]),
                     "stopped": bool(not active[i]), "think_closed": bool(st.think_closed[i]),
                     "eos_stop": bool(st.eos_stop[i]), "marker_stop": bool(st.marker_stop[i]),
-                    "prompt_len": prompt, "kv_latent_attended": steps if W is None else min(W, steps),
-                    "thought": thought}, **acct))
+                    "prompt_len": prompt,
+                    "kv_latent_attended": steps - int(dropped[i]) if W is None else min(W, steps - int(dropped[i])),
+                    "thought": thought, "pred_cot": pred_cot}, **acct))
 
         R.run_steps(st, cps, policy, on_cp, mask_fn, rec, stop_ids, marker)
         a = rec.arrays()
@@ -310,6 +321,8 @@ def time_condition(R, cond, rows, bs, reps, cal_stats=None, warmup=1):
         t0 = time.perf_counter()
         st = R.prefill([R.build_prompt(r["original_expression"], mode, variant) for r in batch])
         R.run_steps(st, [K], policy, None, mask_fn, None, stop_ids, marker)
+        if cond.get("eos_final"):
+            R.drop_eos(st)
         if not bool(st.eos_stop.all()):
             R.finalize(st, final, max_new=cond.get("max_answer", 6 if final != "readout" else 8), mask_fn=mask_fn)
         torch.cuda.synchronize()

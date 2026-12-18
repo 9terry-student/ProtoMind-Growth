@@ -28,7 +28,8 @@ USER_TEMPLATES = {
 
 FINALIZERS = {
     # name: (text when thinking is still open, text after the model emitted </think>, answer-parse mode).
-    # Rows that stopped at the 'Answer:' marker get no text; rows that stopped at EOS are scored from their text.
+    # Rows that stopped at the 'Answer:' marker get no text; rows that stopped at EOS are scored from their text,
+    # unless the condition sets eos_final (hybrids: latent steps leave no text), where the EOS gives way to the text.
     # No trailing space after 'Answer:' so the model chooses ' ' or ' -' itself (Qwen splits digits, keeps ' -').
     "think_answer": ("\n</think>\n\nAnswer:", "\n\nAnswer:", "anchored"),
     "answer_prefix": ("\nAnswer:", "\n\nAnswer:", "anchored"),
@@ -81,6 +82,7 @@ class State:
         self.think_closed = torch.zeros(B, dtype=torch.bool, device=device)
         self.eos_stop = torch.zeros(B, dtype=torch.bool, device=device)
         self.marker_stop = torch.zeros(B, dtype=torch.bool, device=device)
+        self.eos_col = torch.full((B,), -1, dtype=torch.long, device=device)
         z = lambda: torch.zeros(B, dtype=torch.long, device=device)
         self.n_forward, self.n_tokens, self.n_latent, self.n_thought = z(), z(), z(), z()
         self.n_vocab_proj, self.n_argmax, self.n_fixed = z(), z(), z()
@@ -299,6 +301,8 @@ class Runner:
                     hs = d & torch.isin(ids, stop_ids)
                     st.think_closed |= hs & (ids == self.think_close_id)
                     st.eos_stop |= hs & (ids != self.think_close_id)
+                    st.eos_col = torch.where(hs & (ids != self.think_close_id),
+                                             torch.full_like(st.eos_col, st.mask.shape[1] - 1), st.eos_col)
                     hit |= hs
                 if marker:
                     hm = d & torch.isin(ids, self.colon_ids) & torch.isin(prev_disc, self.answer_ids) & ~hit
@@ -322,7 +326,7 @@ class Runner:
     def snapshot(self, st):
         return {"T": st.mask.shape[1], "mask": st.mask, "ctype": st.ctype, "next_pos": st.next_pos.clone(),
                 "post": st.post, "cap": st.cap, "phase": st.phase,
-                "flags": {k: getattr(st, k).clone() for k in ("think_closed", "eos_stop", "marker_stop")},
+                "flags": {k: getattr(st, k).clone() for k in ("think_closed", "eos_stop", "marker_stop", "eos_col")},
                 "counters": {k: getattr(st, k).clone() for k in self.COUNTERS}}
 
     def restore(self, st, snap):
@@ -334,6 +338,19 @@ class Runner:
         st.post, st.cap, st.phase = snap["post"], snap["cap"], snap["phase"]
         for k, v in list(snap["flags"].items()) + list(snap["counters"].items()):
             setattr(st, k, v.clone())
+
+    def drop_eos(self, st):
+        """End-of-reasoning readout: each EOS-stopped row loses its EOS column from the context and reuses its
+        RoPE position, as if it had stopped right before emitting it; the row then takes the final text, whose
+        forward replaces the post-EOS state (so a final text must follow)."""
+        rows = st.eos_stop.nonzero().flatten()
+        if len(rows) == 0:
+            return
+        st.mask, st.ctype = st.mask.clone(), st.ctype.clone()
+        st.mask[rows, st.eos_col[rows]] = 0
+        st.ctype[rows, st.eos_col[rows]] = PAD
+        st.next_pos = st.next_pos - st.eos_stop.long()
+        st.eos_stop = torch.zeros_like(st.eos_stop)
 
     # ---------------- finalization ----------------
     def finalize_texts(self, st, finalizer):

@@ -11,7 +11,7 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from exp2.engine import EXPR, MODEL_ID, REVISION, Runner, freeze, window_mask  # noqa: E402
+from exp2.engine import EXPR, FINALIZERS, MODEL_ID, REVISION, Runner, freeze, window_mask  # noqa: E402
 from exp2.policies import Greedy, Hidden, Replay, Soft  # noqa: E402
 from exp2 import run as runmod  # noqa: E402
 
@@ -409,6 +409,53 @@ def test_reinjection_uses_only_expression_with_matched_positions(R):
         assert len(e) == len(d)
         assert d[-len(suffix):] == suffix
         assert R.tok.decode(d[:-len(suffix)]) == "\n" + "." * len(R.text_ids(x))
+
+
+def test_drop_eos_equals_stopping_before_eos(R, tmp_path, monkeypatch):
+    """eos_final: an EOS-stopped row read through the final text must equal the same row stopped just before its
+    EOS (fresh, unbatched), and its cost must count neither the EOS forward nor its KV entry."""
+    ps = [R.build_prompt(EXPRS[1], mode="nonthinking", variant="concise"),
+          R.build_prompt(EXPRS[2], mode="nonthinking", variant="concise")]
+    x, y, z = (R.text_ids(s)[0] for s in ("4", " -", "2"))
+    eos = R.im_end_id
+    stop = torch.tensor(sorted(R.eos_ids), device=R.device)
+    st = R.prefill(ps)
+    R.run_steps(st, [4], Script([[x, y, eos, eos], [x, y, z, z]]), None, None, None, stop, False)
+    assert st.eos_stop.tolist() == [True, False]
+    snap = R.snapshot(st)
+    R.drop_eos(st)
+    R.append_texts(st, R.finalize_texts(st, "nonthinking"))
+    h_batch = st.post[0].clone()
+    p_b, t_b, _ = R.generate_numeric(st)
+    R.restore(st, snap)
+    assert st.eos_stop.tolist() == [True, False] and st.mask[0, int(st.eos_col[0])] == 1
+
+    ref = R.prefill(ps[:1])
+    R.run_steps(ref, [2], Script([[x, y]]), None, None, None, None, False)
+    R.append_texts(ref, R.finalize_texts(ref, "nonthinking"))
+    torch.testing.assert_close(h_batch, ref.post[0], **tol(R))
+    p_r, t_r, _ = R.generate_numeric(ref)
+    assert (p_b[0], t_b[0]) == (p_r[0], t_r[0])
+
+    rows = [json.loads(l) for l in open(ROOT / "data" / "dev.jsonl", encoding="utf-8")][:2]
+    rows[0]["original_expression"], rows[1]["original_expression"] = EXPRS[1], EXPRS[2]
+    monkeypatch.setattr(runmod, "build_policy", lambda *a, **k: Script([[x, y, eos, eos], [x, y, z, z]]))
+    cond = {"id": "g", "policy": {"type": "greedy"}, "K": [4], "stop": True, "mode": "nonthinking",
+            "variant": "concise", "final": "nonthinking", "eos_final": True}
+    runmod.run_condition(R, cond, "dev", rows, {"batch_size": 2, "diag": False}, tmp_path, {}, None)
+    out = [json.loads(l) for l in open(tmp_path / "g__dev.jsonl")]
+    r0 = out[0]
+    assert r0["eos_stop"] and r0["answer_source"] == "final_numeric" and r0["pred"] == p_r[0]
+    assert r0["pred_cot"] == 4  # the text-scored answer is still recorded
+    fixed = len(R.text_ids(FINALIZERS["nonthinking"][0]))
+    assert r0["fixed_len"] == fixed and r0["n_thought"] == 3
+    # prefill + the two thoughts + final text + answer tokens after the first; the EOS is neither fed nor cached
+    assert r0["forward_passes"] == 1 + 2 + 1 + r0["n_answer"] - 1
+    assert r0["kv_entries"] == r0["prompt_len"] + 2 + fixed + r0["n_answer"] - 1
+    assert r0["kv_latent_attended"] == 2
+    with pytest.raises(AssertionError, match="eos_final needs appended final text"):
+        runmod.run_condition(R, dict(cond, id="g2", final="readout"), "dev", rows, {"batch_size": 2, "diag": False},
+                             tmp_path, {}, None)
 
 
 def test_parse_answer_truncates_at_eos(R):
