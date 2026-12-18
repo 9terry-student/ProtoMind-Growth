@@ -37,6 +37,13 @@ def main():
     h6 = all(fam[k]["verdict"] == "supported" for k in ("P2a_VF_vs_A6", "P2b_VF_vs_A7", "P2c_VF_vs_A8", "P2d_VF_vs_A9"))
     result = {"selection": sel, "K": K, "family": fam,
               "H1": fam["P1_VF_vs_K0"]["verdict"], "H6_all_controls_beaten": h6}
+    # failure check 3: does the answer depend on the latent content? identical-prediction rate vs controls
+    vf = by_K(R("VF"), K)
+    agree = {}
+    for c, kk in (("VF", 0), ("A6", K), ("A7_random", K), ("A8_static_VF", K), ("A9_shuffle_VF", K)):
+        o = by_K(R(c), kk)
+        agree[f"{c}@{kk}"] = sum(vf[e]["pred"] == o[e]["pred"] for e in vf) / len(vf)
+    result["prediction_agreement_with_VF"] = agree
     # replication and generalization (exploratory, unadjusted)
     rep = {}
     for split in ["test_s17", "test_s123", "gen_unseen_values", "gen_unseen_structure", "gen_unseen_opcomp",

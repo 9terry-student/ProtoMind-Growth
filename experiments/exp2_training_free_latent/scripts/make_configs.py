@@ -198,10 +198,10 @@ def stage3_confirm():
 
 
 def stage4_struct():
-    """Phase F (struct_quads + trajectory transplants) and Phase G on test, from configs/selection.json and
-    configs/selection_g.json (Phase G conditions chosen on dev)."""
+    """Phase F (struct_quads + trajectory transplants) from configs/selection.json, and every Phase G condition of
+    stage2 rerun unchanged on the first 500 test problems (exploratory; no selection)."""
     sel = json.loads((ROOT / "configs" / "selection.json").read_text(encoding="utf-8"))
-    selg = json.loads((ROOT / "configs" / "selection_g.json").read_text(encoding="utf-8"))
+    g_conds = [c for c in stage2_screen()["conditions"] if c["id"].startswith("G_")]
     vf, K = sel["vf"], sel["vf"]["K"]
     KT = sorted(set(KS) | {K})
     Q = {"struct_quads": {}}
@@ -218,9 +218,9 @@ def stage4_struct():
         C("Q_A3_cot_concise", {"type": "greedy"}, [384], stop=True, mode="nonthinking", variant="concise",
           final="nonthinking", batch_size=32, splits=Q),
     ]
-    for g in selg["conditions"]:
-        conds.append(dict(g, splits={"test": {}}))
-    n_rows = {c["id"]: sum(600 if s == "struct_quads" else 1000 for s in c["splits"]) for c in conds}
+    for g in g_conds:
+        conds.append(dict(g, splits={"test": {"limit": 500}}))
+    n_rows = {c["id"]: sum(600 if s == "struct_quads" else 500 for s in c["splits"]) for c in conds}
     return finish("stage4_struct", conds, Q, n_rows=n_rows)
 
 
@@ -243,6 +243,42 @@ def stage4_timing():
     return {"run_name": "stage4_timing", "batch_size": 64, "diag": False, "splits": {"test": {}},
             "conditions": conds, "timing": {"split": "test", "limit": 400, "batch_sizes": [1, 16], "reps": 4,
                                             "reps_b1": 12}}
+
+
+def map_layers(policy, L_from=28, L_to=36):
+    """Transfer a 1.7B policy to a deeper model: integer layer indices scaled by depth (no re-selection)."""
+    p = json.loads(json.dumps(policy))
+    sc = lambda v: round(v * L_to / L_from) if isinstance(v, int) else v
+    for key in ("source", "layer"):
+        if key in p:
+            p[key] = [sc(v) for v in p[key]] if isinstance(p[key], list) else sc(p[key])
+    if "inner" in p:
+        p["inner"] = map_layers(p["inner"], L_from, L_to)
+    return p
+
+
+def stage5_qwen3_4b():
+    """Exploratory cross-model replication: Qwen3-4B (fp16; fp32 does not fit a 15 GiB T4), selected 1.7B
+    configuration transferred without re-selection, first 500 test problems."""
+    sel = json.loads((ROOT / "configs" / "selection.json").read_text(encoding="utf-8"))
+    vf, K = map_layers(sel["vf"]["policy"]), sel["vf"]["K"]
+    KT = sorted(set(KS) | {K})
+    S = {"test": {"limit": 500}}
+    conds = [
+        C("VF", vf, KT, keep_bank=True),
+        C("A6", sel["a6"]["policy"], KT),
+        C("A7_random", {"type": "random", "seed": 42}, KT),
+        C("A8_static_VF", {"type": "static", "inner": vf}, KT),
+        C("A9_shuffle_VF", {"type": "replay", "bank": "VF"}, KT, donor="derangement"),
+        C("VOC", sel["voc"]["policy"], sorted(set(KS) | {sel["voc"]["K"]})),
+        C("A5_greedy", {"type": "greedy"}, sorted(set(KS + [128, 256]) | {K}), stop=True),
+        C("A3_cot_concise", {"type": "greedy"}, [384], stop=True, mode="nonthinking", variant="concise",
+          final="nonthinking", batch_size=32),
+    ]
+    cfg = finish("stage5_qwen3_4b", conds, S, n_rows=500)
+    cfg.update({"model_id": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+                "dtype": "float16"})
+    return cfg
 
 
 def est_cost(c, n_rows, default_bs=64):
@@ -279,7 +315,8 @@ def finish(run_name, conds, splits, n_rows, n_groups=2):
 
 
 STAGES = {"stage1_smoke": stage1_smoke, "stage2_screen": stage2_screen, "stage3_confirm": stage3_confirm,
-          "stage4_struct": stage4_struct, "stage4_timing": stage4_timing, "stage2b_inject": stage2b_inject}
+          "stage4_struct": stage4_struct, "stage4_timing": stage4_timing, "stage2b_inject": stage2b_inject,
+          "stage5_qwen3_4b": stage5_qwen3_4b}
 
 if __name__ == "__main__":
     name = sys.argv[1]
