@@ -20,7 +20,9 @@
 ### 1.3 추론 프로토콜
 1. Problem encoding: chat template + `<think>\n` prefill.
 2. Continuous reasoning: K step 동안 정책이 만든 벡터를 `inputs_embeds`로 넣는다(B4i는 특정 층 입력 residual을 교체). vocab-free 정책은 trajectory에 LM head를 전혀 쓰지 않으며, 테스트로 projection 0회를 확인했다.
-3. Finalization(주): `\n</think>\n\nAnswer:`를 붙인 뒤 greedy로 최대 6 token, 첫 EOS에서 자르고 선두 정수를 파싱한다. K=0의 같은 finalization이 zero-latent 대조군(A1 direct answer)이다. 6 token으로는 명시적 재계산 CoT를 쓸 수 없다.
+3. Finalization(주): `\n</think>\n\nAnswer:`를 붙인 뒤 **숫자 제약 greedy decoding**을 한다. 첫 숫자 전에는 ` `, ` -`, `-`, 한 자리 숫자만 허용하고, 숫자가 시작된 뒤에는 자유롭게 decode하다 첫 비숫자 token에서 끝낸다(최대 6 token). 제약 없는 greedy readout(`pred_free`)도 함께 기록한다. K=0의 같은 finalization이 zero-latent 대조군(A1 direct answer)이다. 이 형식으로는 명시적 재계산 CoT를 쓸 수 없다.
+
+**측정 타당성 사건(사전 공개)**: 처음에는 제약 없는 readout을 주 지표로 정했다. 그런데 Stage 2b dev에서 K=0이 300/300 파싱 실패했다. 빈 think 뒤 `Answer:`에서 모델이 숫자 대신 `"  \nLet's evaluate…"`처럼 설명을 시작했기 때문이다. K>0에서는 같은 readout으로 파싱 실패가 거의 없었다(1/300). 이 차이는 계산 능력이 아니라 형식 혼입이고, 그대로 두면 latent step의 효과를 크게 부풀린다. 그래서 주 readout을 숫자 제약 decoding으로 개정하고, 선택용 dev screening을 다시 돌렸다(Stage 2R). 선택 규칙과 판정 기준은 바꾸지 않았다.
 - 하나의 궤적에서 여러 K를 평가할 때는 snapshot → finalize → KV crop → 복원을 쓰며, 결과가 fresh run과 같음을 테스트로 확인했다.
 
 ### 1.4 조건

@@ -406,7 +406,7 @@ class Runner:
             text = self.tok.decode(body)
             m = ANSWER_RE["anchored"].match(text)
             preds.append(int(m.group(1)) if m else None)
-            texts.append(self.tok.decode(row))
+            texts.append(self.tok.decode(row[:int(n_eff[b])]))
         return preds, texts, [min(int(n), len(toks)) for n in n_eff]
 
     def parse_answer(self, row, parse="anchored"):
