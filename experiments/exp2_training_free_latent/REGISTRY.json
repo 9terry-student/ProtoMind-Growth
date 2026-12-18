@@ -36,12 +36,17 @@
  "ledger": [
   {"run": "exp2-latent-probe v1", "date": "2026-12-18", "kind": "environment probe (T4x2 session)", "wall_min_est": 4, "gpu_hours": 0.13, "status": "complete"},
   {"run": "exp2-stage1-smoke v1", "date": "2026-12-18", "kind": "smoke, pre-review engine (smoke only)", "wall_min_measured_run": 10.6, "wall_min_est_total": 14, "gpu_hours": 0.47, "status": "complete"},
-  {"run": "exp2-stage2-screen v1", "date": "2026-12-18", "kind": "dev screening, 88 conditions, payload sha256 865cf9d9...", "wall_min_est_total": 130, "gpu_hours_reserved": 4.4, "status": "running"}
+  {"run": "exp2-stage2-screen v1", "date": "2026-12-18", "kind": "dev screening, 88 conditions, free readout (latent results exploratory after F-007), payload sha256 865cf9d9...", "wall_min_est_total": 130, "gpu_hours_reserved": 4.4, "status": "running"},
+  {"run": "exp2-stage2b-inject v1", "date": "2026-12-18", "kind": "B4i screening, stopped at real-model test gate (F-004/F-005)", "gpu_hours": 0.1, "status": "failed"},
+  {"run": "exp2-stage2b-inject-v2 v1", "date": "2026-12-18", "kind": "B4i screening, stopped at real-model test gate (F-005)", "gpu_hours": 0.1, "status": "failed"},
+  {"run": "exp2-stage2b-inject-v3 v1", "date": "2026-12-18", "kind": "B4i screening 19 conditions, free readout (exploratory after F-007)", "wall_min_est_total": 45, "gpu_hours": 1.5, "status": "complete"},
+  {"run": "exp2-stage2c-linsoft v1", "date": "2026-12-18", "kind": "B8lin screening, OOM at test gate (F-006)", "gpu_hours": 0.1, "status": "failed"},
+  {"run": "exp2-stage2r-screen v1", "date": "2026-12-18", "kind": "selection dev rerun, 83 conditions, numeric-constrained readout, payload sha256 8267fef4...", "wall_min_est_total": 100, "gpu_hours_reserved": 3.4, "status": "running"}
  ],
  "execution_state": {
-  "stage": "stage2_screen running on Kaggle",
-  "active_kernels": ["terryterry9/exp2-stage2-screen v1"],
-  "completed": ["dataset exp2-data-v1", "engine + tests (46 pass tiny; 12 pass real model in stage1)", "probe", "stage1 smoke", "independent engine review round 1 (8 findings fixed)"],
-  "next": "stage2 results -> dev-only selection -> write preregistration in RESEARCH_PLAN section 7 and commit -> stage3 test runs"
+  "stage": "stage2 (free readout) and stage2r (selection, numeric readout) running on Kaggle",
+  "active_kernels": ["terryterry9/exp2-stage2-screen v1", "terryterry9/exp2-stage2r-screen v1"],
+  "completed": ["dataset exp2-data-v1", "engine + tests (51 pass tiny)", "probe", "stage1 smoke", "engine reviews rounds 1-3, analysis reviews rounds 1-2 (all findings fixed)", "preregistration (cc40db3; amendments before stage2 results; readout amendment 061a933)", "stage2b v3 (exploratory)"],
+  "next": "stage2r -> scripts/select_stage3.py -> stage3_confirm (test) -> stage4 struct/G + timing -> optional Qwen3-4B -> report"
  }
 }
