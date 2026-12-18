@@ -1,0 +1,593 @@
+{
+ "run_name": "stage4_timing",
+ "batch_size": 64,
+ "diag": false,
+ "splits": {
+  "test": {}
+ },
+ "conditions": [
+  {
+   "id": "VF",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": 0,
+   "keep_bank": true,
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "VF",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": 16,
+   "keep_bank": true,
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "VF",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": 64,
+   "keep_bank": true,
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "A6",
+   "policy": {
+    "type": "pause",
+    "token": "."
+   },
+   "K": 16,
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "A7_random",
+   "policy": {
+    "type": "random",
+    "seed": 42
+   },
+   "K": 16,
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "A8_static_VF",
+   "policy": {
+    "type": "static",
+    "inner": {
+     "type": "inject",
+     "layer": 8,
+     "source": 8,
+     "scale": "raw"
+    }
+   },
+   "K": 16,
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "A5_greedy",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": 16,
+   "stop": true,
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "A5_greedy",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": 64,
+   "stop": true,
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "A3_cot_concise",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": 384,
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 32,
+   "splits": {
+    "test": {},
+    "test_s17": {},
+    "test_s123": {},
+    "gen_unseen_values": {},
+    "gen_unseen_structure": {},
+    "gen_unseen_opcomp": {},
+    "gen_deeper": {},
+    "gen_negative": {},
+    "single_token": {}
+   }
+  },
+  {
+   "id": "VOC",
+   "policy": {
+    "type": "soft",
+    "T": 1.0
+   },
+   "K": 16,
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "VOC",
+   "policy": {
+    "type": "soft",
+    "T": 1.0
+   },
+   "K": 256,
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "CAL",
+   "policy": {
+    "type": "hidden",
+    "source": "pre",
+    "transform": "cal",
+    "scale": "mean"
+   },
+   "K": 64,
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "A2_cot_think",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": 1536,
+   "stop": true,
+   "batch_size": 8,
+   "splits": {
+    "test": {
+     "limit": 300
+    }
+   }
+  },
+  {
+   "id": "A4_cot_rewrite",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": 384,
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "rewrite",
+   "final": "nonthinking",
+   "batch_size": 32,
+   "splits": {
+    "test": {}
+   }
+  }
+ ],
+ "timing": {
+  "split": "test",
+  "limit": 400,
+  "batch_sizes": [
+   1,
+   16
+  ],
+  "reps": 4,
+  "reps_b1": 12
+ }
+}

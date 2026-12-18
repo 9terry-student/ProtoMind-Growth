@@ -1,0 +1,632 @@
+{
+ "run_name": "stage4_struct",
+ "batch_size": 64,
+ "diag": true,
+ "splits": {
+  "struct_quads": {}
+ },
+ "conditions": [
+  {
+   "id": "Q_VF",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": true,
+   "splits": {
+    "struct_quads": {}
+   }
+  },
+  {
+   "id": "Q_VF_trA",
+   "policy": {
+    "type": "replay",
+    "bank": "Q_VF"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "donor": "quad:A",
+   "splits": {
+    "struct_quads": {}
+   }
+  },
+  {
+   "id": "Q_VF_trB",
+   "policy": {
+    "type": "replay",
+    "bank": "Q_VF"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "donor": "quad:B",
+   "splits": {
+    "struct_quads": {}
+   }
+  },
+  {
+   "id": "Q_A6",
+   "policy": {
+    "type": "pause",
+    "token": "."
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "splits": {
+    "struct_quads": {}
+   }
+  },
+  {
+   "id": "Q_greedy",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256
+   ],
+   "keep_bank": true,
+   "splits": {
+    "struct_quads": {}
+   }
+  },
+  {
+   "id": "Q_greedy_trA",
+   "policy": {
+    "type": "replay",
+    "bank": "Q_greedy"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256
+   ],
+   "donor": "quad:A",
+   "splits": {
+    "struct_quads": {}
+   }
+  },
+  {
+   "id": "Q_A3_cot_concise",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": [
+    384
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 32,
+   "splits": {
+    "struct_quads": {}
+   }
+  },
+  {
+   "id": "G_even25_post",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "hidden",
+     "source": "post",
+     "transform": "norm",
+     "scale": "mean"
+    },
+    "rule": "even",
+    "ratio": 0.25
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_even50_post",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "hidden",
+     "source": "post",
+     "transform": "norm",
+     "scale": "mean"
+    },
+    "rule": "even",
+    "ratio": 0.5
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_even75_post",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "hidden",
+     "source": "post",
+     "transform": "norm",
+     "scale": "mean"
+    },
+    "rule": "even",
+    "ratio": 0.75
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_even100_post",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "hidden",
+     "source": "post",
+     "transform": "norm",
+     "scale": "mean"
+    },
+    "rule": "even",
+    "ratio": 1.0
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_even50_softT1",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "soft",
+     "T": 1.0
+    },
+    "rule": "even",
+    "ratio": 0.5
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_even50_softT2",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "soft",
+     "T": 2.0
+    },
+    "rule": "even",
+    "ratio": 0.5
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_even50_pause",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "pause",
+     "token": "."
+    },
+    "rule": "even",
+    "ratio": 0.5
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_digits_post",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "hidden",
+     "source": "post",
+     "transform": "norm",
+     "scale": "mean"
+    },
+    "rule": "digits_latent"
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_digits_softT1",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "soft",
+     "T": 1.0
+    },
+    "rule": "digits_latent"
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_digits_pause",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "pause",
+     "token": "."
+    },
+    "rule": "digits_latent"
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_digits_random",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "random",
+     "seed": 42
+    },
+    "rule": "digits_latent"
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_nondigits_post",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "hidden",
+     "source": "post",
+     "transform": "norm",
+     "scale": "mean"
+    },
+    "rule": "nondigits_latent"
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_rewrite_digits_post",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "hidden",
+     "source": "post",
+     "transform": "norm",
+     "scale": "mean"
+    },
+    "rule": "digits_latent"
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "rewrite",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_even10_post",
+   "policy": {
+    "type": "hybrid",
+    "inner": {
+     "type": "hidden",
+     "source": "post",
+     "transform": "norm",
+     "scale": "mean"
+    },
+    "rule": "even",
+    "ratio": 0.1
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_explicit",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  },
+  {
+   "id": "G_rewrite_explicit",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": [
+    0,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "rewrite",
+   "final": "nonthinking",
+   "batch_size": 64,
+   "splits": {
+    "test": {
+     "limit": 500
+    }
+   }
+  }
+ ],
+ "groups": [
+  [
+   "Q_greedy",
+   "Q_greedy_trA",
+   "G_even75_post",
+   "G_even50_softT1",
+   "G_even50_pause",
+   "G_digits_softT1",
+   "G_digits_random",
+   "G_rewrite_digits_post",
+   "Q_A3_cot_concise",
+   "G_explicit"
+  ],
+  [
+   "Q_VF",
+   "Q_VF_trA",
+   "Q_VF_trB",
+   "G_even25_post",
+   "G_even50_post",
+   "G_even100_post",
+   "G_even50_softT2",
+   "G_digits_post",
+   "G_digits_pause",
+   "G_nondigits_post",
+   "G_even10_post",
+   "Q_A6",
+   "G_rewrite_explicit"
+  ]
+ ]
+}

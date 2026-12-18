@@ -1,0 +1,831 @@
+{
+ "run_name": "stage3_confirm",
+ "batch_size": 64,
+ "diag": true,
+ "splits": {
+  "test": {}
+ },
+ "conditions": [
+  {
+   "id": "VF",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "keep_bank": true,
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "A9_shuffle_VF",
+   "policy": {
+    "type": "replay",
+    "bank": "VF"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "donor": "derangement",
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "A6",
+   "policy": {
+    "type": "pause",
+    "token": "."
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "A7_random",
+   "policy": {
+    "type": "random",
+    "seed": 42
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "A8_static_VF",
+   "policy": {
+    "type": "static",
+    "inner": {
+     "type": "inject",
+     "layer": 8,
+     "source": 8,
+     "scale": "raw"
+    }
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "A5_greedy",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256
+   ],
+   "stop": true,
+   "splits": {
+    "test": {},
+    "test_s17": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "test_s123": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_values": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_structure": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_unseen_opcomp": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_deeper": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "gen_negative": {
+     "K": [
+      0,
+      16
+     ]
+    },
+    "single_token": {
+     "K": [
+      0,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "id": "A3_cot_concise",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": [
+    384
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "concise",
+   "final": "nonthinking",
+   "batch_size": 32,
+   "splits": {
+    "test": {},
+    "test_s17": {},
+    "test_s123": {},
+    "gen_unseen_values": {},
+    "gen_unseen_structure": {},
+    "gen_unseen_opcomp": {},
+    "gen_deeper": {},
+    "gen_negative": {},
+    "single_token": {}
+   }
+  },
+  {
+   "id": "VOC",
+   "policy": {
+    "type": "soft",
+    "T": 1.0
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    256
+   ],
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "CAL",
+   "policy": {
+    "type": "hidden",
+    "source": "pre",
+    "transform": "cal",
+    "scale": "mean"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "P5",
+   "policy": {
+    "type": "hidden",
+    "source": "post",
+    "transform": "norm",
+    "scale": "mean"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "A2_cot_think",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": [
+    1536
+   ],
+   "stop": true,
+   "batch_size": 8,
+   "splits": {
+    "test": {
+     "limit": 300
+    }
+   }
+  },
+  {
+   "id": "A4_cot_rewrite",
+   "policy": {
+    "type": "greedy"
+   },
+   "K": [
+    384
+   ],
+   "stop": true,
+   "mode": "nonthinking",
+   "variant": "rewrite",
+   "final": "nonthinking",
+   "batch_size": 32,
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "D_W0_VF",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "mask": {
+    "W": 0
+   },
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "D_W1_VF",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "mask": {
+    "W": 1
+   },
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "D_W4_VF",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "mask": {
+    "W": 4
+   },
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "D_W16_VF",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "mask": {
+    "W": 16
+   },
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "D_maskexpr_lat_VF",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "mask": {
+    "mask_expr": [
+     "latent"
+    ]
+   },
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "D_maskexpr_all_VF",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "mask": {
+    "mask_expr": [
+     "latent",
+     "final"
+    ]
+   },
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "D_maskprompt_fin_VF",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "mask": {
+    "mask_prompt": [
+     "final"
+    ]
+   },
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "D_maskprompt_fin_A6",
+   "policy": {
+    "type": "pause",
+    "token": "."
+   },
+   "K": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "mask": {
+    "mask_prompt": [
+     "final"
+    ]
+   },
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "D7_expression",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    16
+   ],
+   "mask": {
+    "mask_prompt": [
+     "final"
+    ]
+   },
+   "reinject": "expression",
+   "splits": {
+    "test": {}
+   }
+  },
+  {
+   "id": "D7_dots",
+   "policy": {
+    "type": "inject",
+    "layer": 8,
+    "source": 8,
+    "scale": "raw"
+   },
+   "K": [
+    0,
+    16
+   ],
+   "mask": {
+    "mask_prompt": [
+     "final"
+    ]
+   },
+   "reinject": "dots",
+   "splits": {
+    "test": {}
+   }
+  }
+ ],
+ "groups": [
+  [
+   "A2_cot_think",
+   "P5",
+   "D_W1_VF",
+   "D_W16_VF",
+   "D_maskexpr_all_VF",
+   "D_maskprompt_fin_A6",
+   "D7_dots"
+  ],
+  [
+   "A3_cot_concise",
+   "VF",
+   "A9_shuffle_VF",
+   "A5_greedy",
+   "VOC",
+   "A6",
+   "A7_random",
+   "A8_static_VF",
+   "A4_cot_rewrite",
+   "CAL",
+   "D_W0_VF",
+   "D_W4_VF",
+   "D_maskexpr_lat_VF",
+   "D_maskprompt_fin_VF",
+   "D7_expression"
+  ]
+ ]
+}

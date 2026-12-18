@@ -213,7 +213,8 @@ def stage3_confirm():
         C("VOC", sel["voc"]["policy"], sorted(set(KS) | {K, sel["voc"]["K"]}), splits=TEST_SPLITS),
         C("CAL", sel["cal"]["policy"], sorted(set(KS) | {sel["cal"]["K"]}), splits=TEST_SPLITS),
         C("P5", sel["p5"]["policy"], sorted(set(KS) | {sel["p5"]["K"]}), splits=TEST_SPLITS),
-        C("A2_cot_think", {"type": "greedy"}, [1536], stop=True, batch_size=16, splits={"test": {"limit": 300}}),
+        # fp32 weights (~7.6 GiB) + 16 rows x 1600 positions of KV (~5.6 GiB) ran out of memory on a T4 in stage2
+        C("A2_cot_think", {"type": "greedy"}, [1536], stop=True, batch_size=8, splits={"test": {"limit": 300}}),
         C("A4_cot_rewrite", {"type": "greedy"}, [384], stop=True, mode="nonthinking", variant="rewrite",
           final="nonthinking", batch_size=32, splits=TEST_SPLITS),
     ]

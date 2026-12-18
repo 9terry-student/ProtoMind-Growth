@@ -1,0 +1,55 @@
+{
+ "rule": "RESEARCH_PLAN.md section 7",
+ "source_run": "C:\\Users\\Home1\\EXP2_TRAINING_FREE_LATENT\\results_raw\\stage2r\\results\\stage2r_screen",
+ "vf": {
+  "id": "B4i_L8_same",
+  "K": 16,
+  "dev_acc": 0.29,
+  "policy": {
+   "type": "inject",
+   "layer": 8,
+   "source": 8,
+   "scale": "raw"
+  }
+ },
+ "cal": {
+  "id": "B8cal_pre",
+  "K": 64,
+  "dev_acc": 0.25666666666666665,
+  "policy": {
+   "type": "hidden",
+   "source": "pre",
+   "transform": "cal",
+   "scale": "mean"
+  }
+ },
+ "voc": {
+  "id": "B6_soft_T1",
+  "K": 256,
+  "dev_acc": 0.63,
+  "policy": {
+   "type": "soft",
+   "T": 1.0
+  }
+ },
+ "a6": {
+  "id": "A6_pause_dot",
+  "dev_acc_at_K": 0.28,
+  "policy": {
+   "type": "pause",
+   "token": "."
+  }
+ },
+ "dev_k0_acc": 0.22333333333333333,
+ "p5": {
+  "id": "B2_post_mean",
+  "K": 16,
+  "policy": {
+   "type": "hidden",
+   "source": "post",
+   "transform": "norm",
+   "scale": "mean"
+  },
+  "role": "final"
+ }
+}

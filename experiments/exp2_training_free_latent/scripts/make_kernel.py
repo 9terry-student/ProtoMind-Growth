@@ -30,7 +30,8 @@ zipfile.ZipFile(io.BytesIO(base64.b64decode(PAYLOAD))).extractall(SRC)
 cfg = json.load(open(SRC / CFG))
 run_dir = OUT / cfg["run_name"]
 run_dir.mkdir(parents=True, exist_ok=True)
-env = dict(os.environ, HF_HOME="/tmp/hf", PYTHONUNBUFFERED="1", TOKENIZERS_PARALLELISM="false")
+env = dict(os.environ, HF_HOME="/tmp/hf", PYTHONUNBUFFERED="1", TOKENIZERS_PARALLELISM="false",
+           PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True")
 def sh(cmd, log, extra=None):
     with open(log, "a") as f:
         return subprocess.run(cmd, cwd=SRC, env=dict(env, **(extra or {{}})), stdout=f, stderr=subprocess.STDOUT).returncode

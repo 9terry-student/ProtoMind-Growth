@@ -365,7 +365,8 @@ def main():
         res = []
         for c in conds:
             rows = load_rows(args.data, cfg["timing"]["split"], cfg["timing"].get("limit"))
-            for bs in cfg["timing"]["batch_sizes"]:
+            # a condition's own batch_size is its memory limit (A2 at 1536 tokens does not fit 16 rows on a T4)
+            for bs in sorted({min(b, c.get("batch_size", b)) for b in cfg["timing"]["batch_sizes"]}):
                 reps = cfg["timing"]["reps"] if bs > 1 else cfg["timing"].get("reps_b1", 16)
                 r = time_condition(R, c, rows, bs, reps, cal_stats)
                 print("[time]", json.dumps(r), flush=True)
