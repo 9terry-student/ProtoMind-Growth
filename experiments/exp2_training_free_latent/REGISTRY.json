@@ -1,0 +1,45 @@
+{
+ "experiment": "EXP2_training_free_latent",
+ "repository": {
+  "remote": "https://github.com/9terry-student/ProtoMind-Growth.git",
+  "branch": "exp2_training_free_latent",
+  "base": "orphan branch: no sft_latent_cot branch existed on the remote or in any local clone at 2026-12-18T07:05Z (git ls-remote checked); EXP2 is new independent code per user instruction",
+  "drive_mirror": "G:/내 드라이브/LatentCoT-SFT-001/experiments/exp2_training_free_latent"
+ },
+ "model": {
+  "model_id": "Qwen/Qwen3-1.7B",
+  "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+  "tokenizer_revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+  "chat_template": "tokenizer built-in (apply_chat_template, enable_thinking=True for thinking mode, False for non-thinking); '<think>\\n' appended in thinking mode",
+  "precision": "float32 weights and activations (bf16 checkpoint upcast)",
+  "quantization": "none",
+  "attention": "sdpa",
+  "sampling": "greedy only (deterministic); random-embedding control uses torch.Generator seeds",
+  "tied_embeddings": true,
+  "n_layers": 28,
+  "hidden_size": 2048,
+  "embedding_norm_mean_median": [1.5394, 1.5807],
+  "frozen": "all parameters requires_grad=False, grad mode disabled; no training of any kind"
+ },
+ "software": {
+  "kaggle": {"python": "3.13.16", "torch": "2.11.0+cu130", "transformers": "5.20.2", "gpu": "Tesla T4 x2 (15 GiB each)", "driver": "580.178.04"},
+  "local_tests": {"python": "3.13.2", "torch": "2.12.1+cpu", "transformers": "5.20.2"}
+ },
+ "seeds": {
+  "data_primary": 42,
+  "data_replication": [17, 123],
+  "rng_per_split": "int.from_bytes(sha256(f'{seed}:{split}')[:8], 'big')",
+  "random_embedding_control": "seed*1000003 + batch_index*10007 + step"
+ },
+ "gradient_registration": "none: EXP2 executes no gradient computation and updates no parameter",
+ "budget": {"gpu_hours_cap": 20, "unit": "T4 GPU-hour; a T4x2 session counts 2 per wall hour"},
+ "ledger": [
+  {"run": "exp2-latent-probe v1", "date": "2026-12-18", "kind": "environment probe", "wall_min_est": 4, "gpu_hours": 0.13, "status": "complete"}
+ ],
+ "execution_state": {
+  "stage": "stage1_smoke running",
+  "active_kernels": ["terryterry9/exp2-stage1-smoke v1"],
+  "completed": ["dataset exp2-data-v1", "engine + tests (43 pass, tiny model)", "probe"],
+  "next": "inspect stage1 outputs, then stage2 dev screening"
+ }
+}

@@ -1,0 +1,225 @@
+"""Transition policies: how the next input vector is produced from the current state.
+
+Each policy declares whether its trajectory uses vocabulary projection (`uses_vocab`) and what statistics it
+relies on (`calibration`: 'none' = nothing beyond the frozen model and the current input, 'dev_unsupervised' =
+label-free statistics measured on dev prompts). next() returns dict(embeds (B,d) float, discrete (B,) bool,
+ids (B,) long or None, mix optional diagnostics).
+"""
+import math
+
+import torch
+
+EPS = 1e-6
+
+
+def unit(x):
+    return x / (x.norm(dim=-1, keepdim=True) + EPS)
+
+
+def scale_of(R, st, scale):
+    if scale in ("mean", "median", "rms"):
+        return R.emb_stats[scale]
+    if scale == "example":
+        return st.emb_norm_example[:, None]
+    return float(scale)
+
+
+class Policy:
+    uses_vocab = False
+    calibration = "none"
+    needs = frozenset()
+
+    def start(self, R, st):
+        pass
+
+    def finish(self, R, st):
+        pass
+
+    def _out(self, st, e, ids=None, discrete=False, mix=None):
+        d = torch.full((st.B,), bool(discrete), dtype=torch.bool, device=e.device) if isinstance(discrete, bool) else discrete
+        return {"embeds": e, "discrete": d, "ids": ids, "mix": mix}
+
+
+class Hidden(Policy):
+    """Vocabulary-free feedback of a hidden representation.
+    source: 'post' (after final RMSNorm), 'pre' (last-layer residual before final norm), int layer index
+            (residual stream after that decoder layer, 0-based), or a list of these (multi-layer).
+    transform: 'raw' | 'norm' (scale * unit vector) | 'cal' (per-dim standardize with dev stats, then map to
+               the embedding matrix per-dim mean/std).
+    combine (lists): 'mean_unit' (average of unit vectors) or 'sum' (residual accumulation of raw vectors).
+    beta: optional residual mixing with the previous fed vector (B9)."""
+
+    def __init__(self, source="post", transform="norm", scale="mean", combine="mean_unit", beta=None, cal=None):
+        self.source, self.transform, self.scale, self.combine, self.beta = source, transform, scale, combine, beta
+        self.cal = cal
+        srcs = source if isinstance(source, list) else [source]
+        self.needs = frozenset(s for s in srcs if s != "post")
+        if transform == "cal":
+            self.calibration = "dev_unsupervised"
+            assert cal is not None and not isinstance(source, list)
+
+    def rep(self, st):
+        get = lambda s: st.post if s == "post" else st.cap[s]
+        if isinstance(self.source, list):
+            hs = [get(s) for s in self.source]
+            return torch.stack([unit(h) for h in hs]).mean(0) if self.combine == "mean_unit" else torch.stack(hs).sum(0)
+        return get(self.source)
+
+    def start(self, R, st):
+        self.prev = None
+
+    def next(self, R, st, t, active):
+        h = self.rep(st)
+        if self.transform == "raw":
+            e = h
+        elif self.transform == "norm":
+            e = scale_of(R, st, self.scale) * unit(h)
+        elif self.transform == "cal":
+            m, s = self.cal
+            e = R.emb_stats["dim_mean"] + R.emb_stats["dim_std"] * (h - m) / (s + EPS)
+        else:
+            raise ValueError(self.transform)
+        if self.beta is not None and self.prev is not None:
+            e = e.norm(dim=-1, keepdim=True) * unit(self.beta * unit(e) + (1 - self.beta) * unit(self.prev))
+        self.prev = e
+        return self._out(st, e)
+
+
+class Soft(Policy):
+    """Expected input embedding under the next-token distribution (B6 full vocab / B7 top-k)."""
+    uses_vocab = True
+
+    def __init__(self, T=1.0, topk=None):
+        self.T, self.topk = T, topk
+
+    def next(self, R, st, t, active):
+        lg = R.logits(st.post, st, active) / self.T
+        if self.topk:
+            v, ix = lg.topk(self.topk, dim=-1)
+            p = torch.softmax(v, -1)
+            e = torch.einsum("bk,bkd->bd", p, R.E[ix].float())
+        else:
+            p = torch.softmax(lg, -1)
+            e = p @ R.E.float()
+        H = -(p * torch.log(p.clamp_min(1e-30))).sum(-1)
+        return self._out(st, e, mix={"maxp": p.max(-1).values, "ent": H, "eff": H.exp()})
+
+
+class Greedy(Policy):
+    """Ordinary discrete greedy decoding (explicit thought tokens)."""
+    uses_vocab = True
+
+    def next(self, R, st, t, active):
+        ids = R.logits(st.post, st, active).argmax(-1)
+        st.n_argmax += active.long()
+        return self._out(st, R.E[ids].float(), ids=ids, discrete=True)
+
+
+class Pause(Policy):
+    """Fixed existing-token embedding repeated each step (A6)."""
+
+    def __init__(self, token):
+        self.token = token
+
+    def start(self, R, st):
+        ids = R.text_ids(self.token)
+        assert len(ids) == 1, (self.token, ids)
+        self.e = R.E[ids[0]].float()
+
+    def next(self, R, st, t, active):
+        return self._out(st, self.e[None].expand(st.B, -1).contiguous())
+
+
+class RandomEmb(Policy):
+    """Fresh Gaussian direction each step, scaled to an embedding norm (A7)."""
+
+    def __init__(self, seed=42, scale="mean"):
+        self.seed, self.scale = seed, scale
+        self.batch_key = 0
+
+    def next(self, R, st, t, active):
+        g = torch.Generator(device="cpu").manual_seed(self.seed * 1_000_003 + self.batch_key * 10_007 + t)
+        z = torch.randn(st.B, R.E.shape[1], generator=g).to(R.device)
+        return self._out(st, scale_of(R, st, self.scale) * unit(z))
+
+
+class Static(Policy):
+    """First vector of an inner policy repeated without update (A8)."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.needs = inner.needs
+        self.uses_vocab = inner.uses_vocab
+        self.calibration = inner.calibration
+
+    def start(self, R, st):
+        self.inner.start(R, st)
+        self.e0 = None
+
+    def next(self, R, st, t, active):
+        if self.e0 is None:
+            self.e0 = self.inner.next(R, st, t, active)["embeds"]
+        return self._out(st, self.e0)
+
+
+class Replay(Policy):
+    """Open-loop injection of stored vectors (A9 shuffled feedback, own-replay check, structural transplants).
+    bank: {example_index: tensor (K, d)}; donors set per batch: list of bank keys."""
+
+    def __init__(self, bank):
+        self.bank = bank
+        self.donors = None
+
+    def next(self, R, st, t, active):
+        e = torch.stack([self.bank[d][t] for d in self.donors]).to(R.device)
+        return self._out(st, e)
+
+
+class Hybrid(Policy):
+    """Discrete greedy thinking in which some transitions are replaced by an inner continuous policy (Phase G).
+    rule 'even': a fraction `ratio` of steps (evenly spread, causal) is continuous for all examples;
+    'digits_latent': steps whose greedy token is a digit are continuous; 'nondigits_latent': the converse."""
+    uses_vocab = True
+
+    def __init__(self, inner, rule="even", ratio=0.5):
+        self.inner, self.rule, self.ratio = inner, rule, ratio
+        self.needs = inner.needs
+
+    def start(self, R, st):
+        self.inner.start(R, st)
+
+    def next(self, R, st, t, active):
+        ids = R.logits(st.post, st, active).argmax(-1)
+        st.n_argmax += active.long()
+        cont = self.inner.next(R, st, t, active)["embeds"]
+        if self.rule == "even":
+            lat = torch.full_like(active, math.floor((t + 1) * self.ratio) > math.floor(t * self.ratio))
+        else:
+            dig = torch.isin(ids, R.digit_ids)
+            lat = dig if self.rule == "digits_latent" else ~dig
+        e = torch.where(lat[:, None], cont, R.E[ids].float())
+        return self._out(st, e, ids=ids, discrete=~lat)
+
+
+def build_policy(spec, cal_stats=None, banks=None):
+    t = spec["type"]
+    if t == "hidden":
+        src = spec.get("source", "post")
+        key = str(src)
+        return Hidden(src, spec.get("transform", "norm"), spec.get("scale", "mean"), spec.get("combine", "mean_unit"),
+                      spec.get("beta"), cal=(cal_stats or {}).get(key))
+    if t == "soft":
+        return Soft(spec.get("T", 1.0), spec.get("topk"))
+    if t == "greedy":
+        return Greedy()
+    if t == "pause":
+        return Pause(spec["token"])
+    if t == "random":
+        return RandomEmb(spec.get("seed", 42), spec.get("scale", "mean"))
+    if t == "static":
+        return Static(build_policy(spec["inner"], cal_stats, banks))
+    if t == "replay":
+        return Replay(banks[spec["bank"]])
+    if t == "hybrid":
+        return Hybrid(build_policy(spec["inner"], cal_stats, banks), spec.get("rule", "even"), spec.get("ratio", 0.5))
+    raise ValueError(t)
