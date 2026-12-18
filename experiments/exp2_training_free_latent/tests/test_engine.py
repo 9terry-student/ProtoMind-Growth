@@ -327,8 +327,39 @@ def test_hybrid_accounting(R):
     assert st.n_vocab_proj.tolist() == [0] * len(ps)
 
 
+def test_linsoft_untied_direction_and_remainder():
+    from types import SimpleNamespace
+    from exp2.policies import LinSoft
+
+    r = SimpleNamespace(E=torch.tensor([[1., 2.], [2., -1.], [-1., 5.], [2., 2.]]),
+                        W=torch.tensor([[1., -1.], [3., 0.], [0., 2.], [0., 3.]]), tok=range(3))
+    st = SimpleNamespace(B=3, post=torch.tensor([[1., 2.], [-2., 1.], [0., 0.]]))
+    mean = torch.tensor([1., 2.], dtype=torch.float64)
+    tangent = torch.tensor([[.25, .75], [-1.75, 6.], [0., 0.]], dtype=torch.float64)
+    quadratic = torch.tensor([[.875, .375], [2.875, -6.], [0., 0.]], dtype=torch.float64)
+    logits = st.post.double() @ r.W.double().T
+    # Dyadic inputs keep the first-order value exactly representable in float32.
+    for T in (512, 1024, 2048):
+        lin = LinSoft(T)
+        lin.start(r, st)
+        actual = lin.next(r, st, 0, None)["embeds"].double()
+        torch.testing.assert_close(actual, mean + tangent / T, atol=0, rtol=0)
+        exact = torch.softmax(logits / T, -1) @ r.E.double()
+        torch.testing.assert_close((exact - actual) * T**2, quadratic, atol=22 / T, rtol=0)
+
+    lin = LinSoft("dev")
+    lin.start(r, st)
+    actual = lin.next(r, st, 0, None)["embeds"].double()
+    radius = (10**.5 + 13**.5) / 3
+    norm = tangent.norm(dim=1, keepdim=True)
+    expected = mean + radius * tangent / (norm + 1e-6)
+    torch.testing.assert_close(actual, expected, atol=5e-7, rtol=0)
+    torch.testing.assert_close((actual - mean).norm(dim=1, keepdim=True),
+                               radius * norm / (norm + 1e-6), atol=5e-7, rtol=0)
+
+
 def test_linsoft_matches_soft_at_high_temperature(R):
-    """First-order expansion: E^T softmax(W h / T) - (e_bar + C h / T) = O(1/T^2), so the residual shrinks ~T^-2."""
+    """Check relative error on the model, including float32 rounding in the transition."""
     from exp2.policies import LinSoft
     st = R.prefill(prompts(R))
     h = st.post.double()
@@ -367,6 +398,17 @@ def test_numeric_readout_always_integer_and_free_readout_recorded(R, tmp_path):
     assert all(r["pred"] is not None and "pred_free" in r for r in out)
     assert all(r["vocab_proj"] == r["n_answer"] for r in out)  # vocab-free trajectory: projections = answer tokens
     assert "acc_free" in s["acc_by_K"]["0"]
+
+
+def test_reinjection_uses_only_expression_with_matched_positions(R):
+    st = R.prefill(prompts(R))
+    expr = runmod.final_tokens(R, st, "think_answer", EXPRS, "expression")
+    dots = runmod.final_tokens(R, st, "think_answer", EXPRS, "dots")
+    for e, d, x, suffix in zip(expr, dots, EXPRS, R.finalize_texts(st, "think_answer")):
+        assert R.tok.decode(e) == "\n" + x + R.tok.decode(suffix)
+        assert len(e) == len(d)
+        assert d[-len(suffix):] == suffix
+        assert R.tok.decode(d[:-len(suffix)]) == "\n" + "." * len(R.text_ids(x))
 
 
 def test_parse_answer_truncates_at_eos(R):

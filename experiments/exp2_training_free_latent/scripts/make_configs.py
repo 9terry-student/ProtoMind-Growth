@@ -200,16 +200,17 @@ def stage3_confirm():
     vf, K = sel["vf"], sel["vf"]["K"]
     KT = sorted(set(KS) | {K})
     every = dict(TEST_SPLITS, **{s: {} for s in REP_GEN})
+    paired = dict(TEST_SPLITS, **{s: {"K": [0, K]} for s in REP_GEN})
     conds = [
-        C("VF", vf["policy"], KT, keep_bank=True, splits=every),
-        C("A6", sel["a6"]["policy"], KT, splits=every),
-        C("A7_random", {"type": "random", "seed": 42}, KT, splits=every),
-        C("A8_static_VF", {"type": "static", "inner": vf["policy"]}, KT, splits=every),
-        C("A9_shuffle_VF", {"type": "replay", "bank": "VF"}, KT, donor="derangement", splits=every),
-        C("A5_greedy", {"type": "greedy"}, sorted(set(KS + [128, 256]) | {K}), stop=True, splits=every),
+        C("VF", vf["policy"], KT, keep_bank=True, splits=paired),
+        C("A6", sel["a6"]["policy"], KT, splits=paired),
+        C("A7_random", {"type": "random", "seed": 42}, KT, splits=paired),
+        C("A8_static_VF", {"type": "static", "inner": vf["policy"]}, KT, splits=paired),
+        C("A9_shuffle_VF", {"type": "replay", "bank": "VF"}, KT, donor="derangement", splits=paired),
+        C("A5_greedy", {"type": "greedy"}, sorted(set(KS + [128, 256]) | {K}), stop=True, splits=paired),
         C("A3_cot_concise", {"type": "greedy"}, [384], stop=True, mode="nonthinking", variant="concise",
           final="nonthinking", batch_size=32, splits=every),
-        C("VOC", sel["voc"]["policy"], sorted(set(KS) | {sel["voc"]["K"]}), splits=TEST_SPLITS),
+        C("VOC", sel["voc"]["policy"], sorted(set(KS) | {K, sel["voc"]["K"]}), splits=TEST_SPLITS),
         C("CAL", sel["cal"]["policy"], sorted(set(KS) | {sel["cal"]["K"]}), splits=TEST_SPLITS),
         C("P5", sel["p5"]["policy"], sorted(set(KS) | {sel["p5"]["K"]}), splits=TEST_SPLITS),
         C("A2_cot_think", {"type": "greedy"}, [1536], stop=True, batch_size=16, splits={"test": {"limit": 300}}),
@@ -227,8 +228,11 @@ def stage3_confirm():
         C("D_maskprompt_fin_VF", vf["policy"], KT, mask={"mask_prompt": ["final"]}, splits=TEST_SPLITS),
         C("D_maskprompt_fin_A6", sel["a6"]["policy"], KT, mask={"mask_prompt": ["final"]}, splits=TEST_SPLITS),
     ]
-    n_rows = {c["id"]: sum(1000 if s == "test" else (500 if s.startswith("test_s") else 300)
-                           for s in c["splits"]) for c in conds}
+    for reinject in ("expression", "dots"):
+        conds.append(C(f"D7_{reinject}", vf["policy"], [0, K], mask={"mask_prompt": ["final"]},
+                       reinject=reinject, splits=TEST_SPLITS))
+    n_rows = {c["id"]: {s: sp.get("limit", 1000 if s == "test" else (500 if s.startswith("test_s") else 300))
+                         for s, sp in c["splits"].items()} for c in conds}
     return finish("stage3_confirm", conds, TEST_SPLITS, n_rows=n_rows)
 
 
@@ -253,8 +257,11 @@ def stage4_struct():
         C("Q_A3_cot_concise", {"type": "greedy"}, [384], stop=True, mode="nonthinking", variant="concise",
           final="nonthinking", batch_size=32, splits=Q),
     ]
+    g_conds += [dict(g_conds[0], id="G_even10_post", policy=dict(g_conds[0]["policy"], ratio=0.1)),
+                dict(g_conds[0], id="G_explicit", policy={"type": "greedy"}),
+                dict(g_conds[0], id="G_rewrite_explicit", variant="rewrite", policy={"type": "greedy"})]
     for g in g_conds:
-        conds.append(dict(g, splits={"test": {"limit": 500}}))
+        conds.append(dict(g, K=[0] + g["K"], batch_size=64, splits={"test": {"limit": 500}}))
     n_rows = {c["id"]: sum(600 if s == "struct_quads" else 500 for s in c["splits"]) for c in conds}
     return finish("stage4_struct", conds, Q, n_rows=n_rows)
 
@@ -262,19 +269,11 @@ def stage4_struct():
 def stage4_timing():
     """Production-style latency (no diagnostics); run alone on one GPU."""
     sel = load_selection()
-    vf, K = sel["vf"], sel["vf"]["K"]
-    conds = [
-        C("T_K0", vf["policy"], 0),
-        C(f"T_VF_K{K}", vf["policy"], K),
-        C("T_VF_K64", vf["policy"], 64),
-        C(f"T_A6_K{K}", sel["a6"]["policy"], K),
-        C(f"T_VOC_K{K}", sel["voc"]["policy"], K),
-        C(f"T_greedy_K{K}", {"type": "greedy"}, K, stop=True),
-        C("T_greedy_K64", {"type": "greedy"}, 64, stop=True),
-        C("T_A3_cot_concise", {"type": "greedy"}, 384, stop=True, mode="nonthinking", variant="concise",
-          final="nonthinking"),
-        C("T_A2_cot_think", {"type": "greedy"}, 1536, stop=True),
-    ]
+    K = sel["vf"]["K"]
+    budgets = {"VF": {0, K, 64}, "A6": {K}, "A7_random": {K}, "A8_static_VF": {K},
+               "VOC": {K, sel["voc"]["K"]}, "CAL": {sel["cal"]["K"]}, "A5_greedy": {K, 64},
+               "A3_cot_concise": {384}, "A4_cot_rewrite": {384}, "A2_cot_think": {1536}}
+    conds = [dict(c, K=k) for c in stage3_confirm()["conditions"] for k in sorted(budgets.get(c["id"], set()))]
     return {"run_name": "stage4_timing", "batch_size": 64, "diag": False, "splits": {"test": {}},
             "conditions": conds, "timing": {"split": "test", "limit": 400, "batch_sizes": [1, 16], "reps": 4,
                                             "reps_b1": 12}}
@@ -319,6 +318,9 @@ def stage5_qwen3_4b():
 def est_cost(c, n_rows, default_bs=64):
     if isinstance(n_rows, dict):
         n_rows = n_rows[c["id"]]
+        if isinstance(n_rows, dict):
+            return sum(est_cost(dict(c, K=c["splits"][s].get("K", c["K"])), n, default_bs)
+                       for s, n in n_rows.items())
     bs = c.get("batch_size", default_bs)
     K = c["K"] if isinstance(c["K"], list) else [c["K"]]
     steps = max(K)
@@ -356,7 +358,7 @@ STAGES = {"stage1_smoke": stage1_smoke, "stage2_screen": stage2_screen, "stage3_
 if __name__ == "__main__":
     name = sys.argv[1]
     cfg = STAGES[name]()
-    ids = [c["id"] for c in cfg["conditions"]]
+    ids = [(c["id"], c["K"]) if cfg.get("timing") else c["id"] for c in cfg["conditions"]]
     assert len(ids) == len(set(ids))
     if "groups" in cfg:
         flat = [i for g in cfg["groups"] for i in g]

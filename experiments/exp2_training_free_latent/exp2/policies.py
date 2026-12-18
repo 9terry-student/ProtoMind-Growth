@@ -127,7 +127,8 @@ def emb_cross_cov(R):
 class LinSoft(Policy):
     """B8lin: first-order (high-temperature) expansion of the soft embedding,
     E^T softmax(W h / T) = e_bar + (1/T) C h + O(1/T^2), with C the input/output embedding cross-covariance.
-    scale 'dev': e = e_bar + (mean row deviation norm) * unit(C h); float T: the literal first-order term.
+    scale 'dev': rescale the tangent using real-token deviations from the all-row mean and EPS-smoothed
+    normalization (not a finite-temperature approximation); float T: the literal first-order term.
     Frozen weights only; no per-step vocabulary projection (C is d x d)."""
 
     def __init__(self, scale="dev"):

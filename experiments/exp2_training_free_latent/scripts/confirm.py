@@ -103,6 +103,43 @@ def main():
             sub[name][f"{c}@{kk}"] = sum(rows[e]["correct"] for e in ids) / max(len(ids), 1)
     result["breakdowns"] = bd
     result["subsets"] = sub
+    # exploratory comparisons on test (unadjusted): explicit baselines, KV/mask/reinject ablations, free readout
+    exp_cmp = {}
+    def add_cmp(name, ca, ka, cb, kb):
+        if (ca, "test") in res and (cb, "test") in res:
+            ra, rb = by_K(R(ca), ka), by_K(R(cb), kb)
+            ids = sorted(ra.keys() & rb.keys())
+            if ids:
+                exp_cmp[name] = compare([ra[i] for i in ids], ka, [rb[i] for i in ids], kb)
+
+    add_cmp("VF_vs_A5_greedy_sameK", "VF", K, "A5_greedy", K)
+    add_cmp("VF_vs_CAL", "VF", K, "CAL", sel["cal"]["K"])
+    add_cmp("VF_vs_A3_cot_concise", "VF", K, "A3_cot_concise", 384)
+    add_cmp("VF_vs_A4_cot_rewrite", "VF", K, "A4_cot_rewrite", 384)
+    add_cmp("VF_vs_A2_cot_think_sub300", "VF", K, "A2_cot_think", 1536)
+    for dcid in ("D_W0_VF", "D_W1_VF", "D_W4_VF", "D_W16_VF",
+                 "D_maskexpr_lat_VF", "D_maskexpr_all_VF", "D_maskprompt_fin_VF"):
+        add_cmp(f"{dcid}_vs_VF", dcid, K, "VF", K)
+        add_cmp(f"{dcid}_vs_K0", dcid, K, dcid, 0)
+    add_cmp("D_maskprompt_fin_A6_vs_A6", "D_maskprompt_fin_A6", K, "A6", K)
+    add_cmp("D7_expression_vs_D7_dots", "D7_expression", K, "D7_dots", K)
+    add_cmp("D7_expression_vs_K0", "D7_expression", K, "D7_expression", 0)
+    add_cmp("D7_dots_vs_K0", "D7_dots", K, "D7_dots", 0)
+    add_cmp("D7_expression_vs_maskprompt_fin_VF", "D7_expression", K, "D_maskprompt_fin_VF", K)
+    free_readout = {}
+    for cid, kk in (("VF", 0), ("VF", K), ("A6", K), ("A7_random", K), ("A8_static_VF", K),
+                    ("A9_shuffle_VF", K), ("VOC", sel["voc"]["K"]), ("CAL", sel["cal"]["K"]), ("A5_greedy", K)):
+        if (cid, "test") in res:
+            rs = list(by_K(R(cid), kk).values())
+            if rs and "correct_free" in rs[0]:
+                free_readout[f"{cid}@{kk}"] = {
+                    "n": len(rs),
+                    "acc_numeric": sum(r["correct"] for r in rs) / len(rs),
+                    "parse_fail_numeric": sum(r["pred"] is None for r in rs) / len(rs),
+                    "acc_free": sum(r["correct_free"] for r in rs) / len(rs),
+                    "parse_fail_free": sum(r["pred_free"] is None for r in rs) / len(rs),
+                }
+    result["exploratory"] = {"comparisons": exp_cmp, "free_readout": free_readout}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1), encoding="utf-8")
     print(json.dumps({k: {kk: (round(v[kk], 4) if isinstance(v[kk], float) else v[kk])

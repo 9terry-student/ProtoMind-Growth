@@ -44,12 +44,16 @@ if RESUME:
                 if not (run_dir / q.name).exists() and not q.name.startswith(("log_", "env", "tests_")):
                     shutil.copy2(q, run_dir / q.name)
     info["resumed_files"] = len(list(run_dir.glob("*.summary.json")))
-subprocess.run([sys.executable, "-c", "from huggingface_hub import snapshot_download as s; s('Qwen/Qwen3-1.7B', revision='{rev}')"],
+subprocess.run([sys.executable, "-c",
+                "import sys; from huggingface_hub import snapshot_download as s; s(sys.argv[1], revision=sys.argv[2])",
+                cfg.get("model_id", "Qwen/Qwen3-1.7B"), cfg.get("revision", "{rev}")],
                env=env, check=True)
+print("[launcher] model ready", flush=True)
 if RUN_TESTS:
     rc = sh([sys.executable, "-m", "pytest", "tests/test_engine.py", "-q", "-x"], run_dir / "tests_real.log",
             {{"EXP2_REAL": "1", "CUDA_VISIBLE_DEVICES": "0"}})
     info["tests_real_rc"] = rc
+    print(f"[launcher] tests_real rc={{rc}}", flush=True)
     if rc != 0:
         json.dump(info, open(run_dir / "env.json", "w"), indent=1)
         raise SystemExit("real-model tests failed; see tests_real.log")

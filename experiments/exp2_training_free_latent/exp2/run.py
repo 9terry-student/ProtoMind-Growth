@@ -138,6 +138,19 @@ def stop_tensor(R, cond):
     return torch.tensor(sorted(ids), device=R.device)
 
 
+def final_tokens(R, st, final, expressions, reinject):
+    texts = R.finalize_texts(st, final)
+    if reinject is None:
+        return texts
+    assert reinject in ("expression", "dots")
+    prefix, dot = R.text_ids("\n"), R.text_ids(".")
+    assert len(dot) == 1
+    for i, x in enumerate(expressions):
+        ids = R.text_ids(x)
+        texts[i] = prefix + (ids if reinject == "expression" else dot * len(ids)) + texts[i]
+    return texts
+
+
 def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
     tag = f"{cond['id']}__{split}"
     summ_path = out_dir / f"{tag}.summary.json"
@@ -163,7 +176,8 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
     t0 = time.time()
     for b0 in range(0, len(rows), bs):
         batch = rows[b0:b0 + bs]
-        st = R.prefill([R.build_prompt(r["original_expression"], mode, variant) for r in batch])
+        expressions = [r["original_expression"] for r in batch]
+        st = R.prefill([R.build_prompt(x, mode, variant) for x in expressions])
         p = policy
         while p is not None:
             if isinstance(p, RandomEmb):
@@ -175,10 +189,11 @@ def run_condition(R, cond, split, rows, cfg, out_dir, banks, cal_stats):
 
         def on_cp(st, k, active):
             snap = R.snapshot(st)
-            fixed_lens = [len(t) for t in R.finalize_texts(st, final)]
+            fixed = final_tokens(R, st, final, expressions, cond.get("reinject"))
+            fixed_lens = [len(t) for t in fixed]
             pre_vocab, pre_argmax = st.n_vocab_proj.clone(), st.n_argmax.clone()
             st.phase = "final"
-            R.append_texts(st, R.finalize_texts(st, final), mask_fn=mask_fn)
+            R.append_texts(st, fixed, mask_fn=mask_fn)
             snap_final = R.snapshot(st)
             free_preds, free_texts, _ = R.generate_answer(st, max_new=max_new, parse=FINALIZERS[final][2],
                                                           mask_fn=mask_fn)
@@ -295,7 +310,8 @@ def time_condition(R, cond, rows, bs, reps, cal_stats=None, warmup=1):
         t0 = time.perf_counter()
         st = R.prefill([R.build_prompt(r["original_expression"], mode, variant) for r in batch])
         R.run_steps(st, [K], policy, None, mask_fn, None, stop_ids, marker)
-        R.finalize(st, final, max_new=cond.get("max_answer", 6), mask_fn=mask_fn)
+        if not bool(st.eos_stop.all()):
+            R.finalize(st, final, max_new=cond.get("max_answer", 6 if final != "readout" else 8), mask_fn=mask_fn)
         torch.cuda.synchronize()
         if j >= warmup:
             times.append(time.perf_counter() - t0)
@@ -367,7 +383,7 @@ def main():
                 continue
             if c["id"] in needed_banks:
                 c = dict(c, keep_bank=True)
-            run_condition(R, c, split, rows, cfg, out_dir, banks, cal_stats)
+            run_condition(R, dict(c, K=sp["K"]) if "K" in sp else c, split, rows, cfg, out_dir, banks, cal_stats)
 
 
 if __name__ == "__main__":
