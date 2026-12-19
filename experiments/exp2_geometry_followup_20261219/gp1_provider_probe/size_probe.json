@@ -1,0 +1,9 @@
+{
+ "purpose": "Kaggle SaveKernel script size limit after F1 attempt 4 push returned 400",
+ "date_utc": "2026-12-19T22:40Z",
+ "f1_attempt4": {"script_bytes": 1254114, "push": "400 Client Error: Bad Request for url: https://api.kaggle.com/v1/kernels.KernelsApiService/SaveKernel", "status_after": "404 Not Found (GetKernelSessionStatus)", "listed_in_account": false},
+ "big": {"slug": "terryterry9/gp1-size-probe-big", "script_bytes": 1254076, "sha256": "49C533B2B2C37CD3DF05B1DD4D66B33E6FE503A38D71BB140BA273A9087908E1", "cpu_only": true, "push": "400 Client Error: Bad Request (SaveKernel)", "status_after": "404 Not Found"},
+ "mid": {"slug": "terryterry9/gp1-size-probe-mid", "script_bytes": 899970, "sha256": "9A969E0EA4707F69E915D8B26DE3E6C4108929044D6ACB3B8C0AA3ABA4A29352", "cpu_only": true, "push": "Kernel version 1 successfully pushed", "status_after": "RUNNING then COMPLETE"},
+ "conclusion": "limit lies between 899,970 and 1,254,076 bytes; a 400 at SaveKernel created no kernel (control big -> 404, same as attempt 4)",
+ "gpu_seconds": 0
+}

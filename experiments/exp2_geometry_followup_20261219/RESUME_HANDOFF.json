@@ -1,0 +1,20 @@
+{
+  "study": "EXP2 geometry follow-up GP1 (exploratory pilot, separate from EXP2 verdicts)",
+  "updated": "2026-12-20T08:20+09:00",
+  "authority": ["pilot/PREREG_KO.md (body + appendix A/B/C)", "FOLLOWUP_DESIGN_KO.md", "FOLLOWUP_ANALYSIS_KO.md"],
+  "user_authorization": "free Kaggle T4 up to 4 GPU-hours (14400 device-s, T4x2 counted 2 per wall second) incl. timing; no paid resources; no latency-only or Qwen3-4B runs; frozen Qwen3-1.7B; no training; no main merge",
+  "ledger": {"authoritative": "C:/Users/Home1/EXP2_TRAINING_FREE_LATENT/gp1.sqlite3", "snapshot": "ledger/gp1_snapshot_20261220.sqlite3 sha256 0de1ec70ea0eb25fb0cb930e9cec8c243d88757183b5af0549cac9e50d464c2d"},
+  "attempts": {
+    "1": "timing probe STOPPED 332 device-s",
+    "2": "cpu run d12cd82e COMPLETE 1672 s (gp1_cpu/)",
+    "3": "timing run 37bef7f0 COMPLETE 1468 device-s (full reservation, appendix B; original hold record gp1_gpu/timing/attempt_3_OVERRUN.json)",
+    "4": "F1 v1 run db85674e STOPPED 1716 device-s, push rejected 400, no GPU used (appendix C; protocol_v1_unexecuted.json)",
+    "5": "F1 v2 run 51936b77 COMPLETE 784 device-s (gp1_gpu/F1/)",
+    "6": "F2 run 865c11de COMPLETE 364 device-s (gp1_gpu/F2/)"
+  },
+  "budget_remaining_device_s": {"timing": 0, "F1": 3800, "F2": 5936, "total": 9736},
+  "results": {"report": "REPORT_KO.md", "analysis": ["analysis/gp1_cpu.json", "analysis/gp1_f1.json", "analysis/gp1_f2.json", "analysis/f1c.json"]},
+  "state": "GP1 complete: CPU pilot, timing, F1 (N=64), F2 (N=64) executed and independently recomputed; report written",
+  "open": ["F1b proposal (event = first computed digit after '='), not registered or run", "F2 small-step calibration proposal, not run", "F1-C raw-vector metrics unmeasured (no state bank)"],
+  "preservation": "see REPORT_KO.md section 11 and git branch research/exp2-geometry-followup-gp1"
+}
